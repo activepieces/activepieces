@@ -53,7 +53,7 @@ export const queryClient = new QueryClient({
         const { openDialog } =
           billingDialogHooks.useManagePlanDialogStore.getState();
         openDialog();
-      } else {
+      } else if (!mutation.meta?.inlineError) {
         internalErrorToast({ error: err, title: mutation.meta?.errorTitle });
       }
     },
@@ -62,6 +62,6 @@ export const queryClient = new QueryClient({
 
 declare module '@tanstack/react-query' {
   interface Register {
-    mutationMeta: { errorTitle?: string };
+    mutationMeta: { errorTitle?: string; inlineError?: boolean };
   }
 }
