@@ -1,5 +1,8 @@
 'use client';
 
+import { ApErrorParams } from '@activepieces/core-utils';
+import { isAxiosError, isCancel } from 'axios';
+import { t } from 'i18next';
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -10,16 +13,42 @@ import {
 import { Toaster as Sonner, toast, type ToasterProps } from 'sonner';
 
 import { useTheme } from '@/components/providers/theme-provider';
+import { apiErrors } from '@/lib/api-errors';
 
-export const INTERNAL_ERROR_MESSAGE =
-  'An unexpected error occurred. Please try again in a moment.';
+export function internalErrorMessage(): string {
+  return t('Something went wrong on our side. Try again in a moment.');
+}
 
-export function internalErrorToast() {
-  console.error('internalErrorToast', INTERNAL_ERROR_MESSAGE);
-  toast.error('Something went wrong', {
-    description: INTERNAL_ERROR_MESSAGE,
-    duration: 3000,
+export function internalErrorToast({
+  error,
+  title,
+  fallback,
+}: { error?: unknown; title?: string; fallback?: string } = {}) {
+  if (isCancel(error)) {
+    return;
+  }
+  console.error('internalErrorToast', errorSummary(error));
+  toast.error(title ?? t('Something went wrong'), {
+    description: isAxiosError(error)
+      ? apiErrors.extractServerErrorMessage(
+          error,
+          fallback ?? internalErrorMessage(),
+        )
+      : fallback ?? internalErrorMessage(),
+    duration: 5000,
   });
+}
+
+function errorSummary(error: unknown) {
+  if (isAxiosError(error)) {
+    return {
+      status: error.response?.status,
+      code:
+        (error.response?.data as ApErrorParams | undefined)?.code ?? error.code,
+      url: error.config?.url,
+    };
+  }
+  return error instanceof Error ? error.message : error;
 }
 
 function Toaster({ ...props }: ToasterProps) {
@@ -37,13 +66,8 @@ function Toaster({ ...props }: ToasterProps) {
             data-[type=warning]:text-warning-11!
             data-[type=success]:text-success-11!
           `,
-          description: `
-            data-[type=error]:text-danger-11!
-            data-[type=warning]:text-warning-11!
-            data-[type=success]:text-success-11!
-          `,
         },
-        descriptionClassName: 'text-inherit!',
+        descriptionClassName: 'text-gray-11!',
       }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,

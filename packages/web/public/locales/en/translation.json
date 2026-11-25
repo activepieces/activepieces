@@ -4122,5 +4122,11 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "No users match this filter": "No users match this filter",
-  "Try changing the status filter": "Try changing the status filter"
+  "Try changing the status filter": "Try changing the status filter",
+  "Couldn't reach the server. Check your connection and try again.": "Couldn't reach the server. Check your connection and try again.",
+  "You don't have permission to do this.": "You don't have permission to do this.",
+  "It may have been deleted. Refresh the page.": "It may have been deleted. Refresh the page.",
+  "Your plan doesn't include this feature.": "Your plan doesn't include this feature.",
+  "Some values aren't valid. Check them and try again.": "Some values aren't valid. Check them and try again.",
+  "Something went wrong on our side. Try again in a moment.": "Something went wrong on our side. Try again in a moment."
 }
