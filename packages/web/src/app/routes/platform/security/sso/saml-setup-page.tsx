@@ -22,16 +22,17 @@ import {
   AdminPageHeader,
   SettingsPanel,
   SettingsRow,
+  adminLayout,
   adminPageResources,
 } from '@/app/components/admin';
 import { DomainVerification } from '@/app/routes/platform/security/sso/domain-verification';
 import { FormActions } from '@/app/routes/platform/security/sso/form-actions';
-import { MethodConfirmDialog } from '@/app/routes/platform/security/sso/method-confirm-dialog';
 import { SamlDeletionWarning } from '@/app/routes/platform/security/sso/saml-deletion-warning';
 import { ssoPaths } from '@/app/routes/platform/security/sso/sso-paths';
 import { useSignInMethods } from '@/app/routes/platform/security/sso/use-sign-in-methods';
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -127,30 +128,8 @@ const DisableSamlRow = ({
   refetch: () => Promise<void>;
   onDisabled: () => void;
 }) => {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const samlIsOnlyMethod =
     useSignInMethods(platform).isOnlyWorkingMethod('saml');
-  const { mutate: disableSaml, isPending } = useMutation({
-    mutationFn: async () => {
-      await platformApi.update(
-        { federatedAuthProviders: { saml: null } },
-        platform.id,
-      );
-      await refetch();
-    },
-    onSuccess: () => {
-      toast.success(t('Single sign-on settings updated'), { duration: 3000 });
-      onDisabled();
-    },
-    onError: (error) => {
-      toast.error(
-        api.extractServerErrorMessage(
-          error,
-          t("Couldn't disable single sign-on"),
-        ),
-      );
-    },
-  });
 
   return (
     <SettingsPanel flush>
@@ -160,32 +139,41 @@ const DisableSamlRow = ({
           'Deletes the SAML connection. Your verified domain stays, so you can connect again later.',
         )}
       >
-        <Button
-          {...adminControl(AdminControl.SSO_SAML_DISABLE_RUN)}
-          type="button"
-          variant="destructive"
-          size="sm"
-          onClick={() => setConfirmOpen(true)}
+        <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't disable single sign-on")}
+          title={t('Disable single sign-on?')}
+          message={t(
+            'People who use single sign-on will have to sign in another way.',
+          )}
+          warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
+          confirmDisabled={samlIsOnlyMethod}
+          buttonText={t('Disable')}
+          controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
+          confirmText="disable"
+          contentClassName={adminLayout.dialog.md}
+          keepOpenOnOutsideClick
+          mutationFn={async () => {
+            await platformApi.update(
+              { federatedAuthProviders: { saml: null } },
+              platform.id,
+            );
+            await refetch();
+            toast.success(t('Single sign-on settings updated'), {
+              duration: 3000,
+            });
+            onDisabled();
+          }}
         >
-          {t('Disable')}
-        </Button>
+          <Button
+            {...adminControl(AdminControl.SSO_SAML_DISABLE_RUN)}
+            type="button"
+            variant="destructive"
+            size="sm"
+          >
+            {t('Disable')}
+          </Button>
+        </ConfirmationDeleteDialog>
       </SettingsRow>
-      <MethodConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('Disable single sign-on?')}
-        description={t(
-          'People who use single sign-on will have to sign in another way.',
-        )}
-        warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
-        confirmDisabled={samlIsOnlyMethod}
-        confirmLabel={t('Disable')}
-        destructive
-        isPending={isPending}
-        controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
-        confirmText="disable"
-        onConfirm={() => disableSaml()}
-      />
     </SettingsPanel>
   );
 };

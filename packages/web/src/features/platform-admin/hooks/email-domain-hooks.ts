@@ -109,6 +109,7 @@ export const emailDomainMutations = {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (id: string) => emailDomainApi.remove(id),
+      meta: { inlineError: true },
       onSettled: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: emailDomainKeys.all }),

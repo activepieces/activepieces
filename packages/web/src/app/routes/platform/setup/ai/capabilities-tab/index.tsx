@@ -28,7 +28,6 @@ import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
-import { internalErrorToast } from '@/components/ui/sonner';
 import {
   aiProviderQueries,
   aiToolConfigMutations,
@@ -66,9 +65,6 @@ export function CapabilitiesTab() {
 
   const { mutateAsync: remove } = aiToolConfigMutations.useDeleteAiToolConfig({
     onSuccess: () => refetchConfigs(),
-    onError: (error) => {
-      internalErrorToast({ error, title: t("Couldn't reset capability") });
-    },
   });
 
   return (
@@ -190,6 +186,8 @@ function CapabilityCard({
           <div className="flex shrink-0 items-center gap-1">
             {config && (
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't reset capability")}
+                buttonText={t('Reset')}
                 title={t('Reset {name}', { name: capabilityInfo.name })}
                 message={
                   chatProviderFallback
@@ -206,7 +204,6 @@ function CapabilityCard({
                 }
                 entityName={capabilityInfo.name}
                 showToast
-                onError={() => undefined}
                 controlId={AdminControl.AI_CAPABILITY_RESET_CONFIRM}
                 mutationFn={async () => {
                   await onDelete(config.id);

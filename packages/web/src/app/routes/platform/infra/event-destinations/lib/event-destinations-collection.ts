@@ -123,7 +123,9 @@ export const eventDestinationsCollectionUtils = {
     }),
 
   delete: async (destinationIds: string[]) => {
-    const transaction = eventDestinationsCollection.delete(destinationIds);
+    const transaction = eventDestinationsCollection.delete(destinationIds, {
+      optimistic: false,
+    });
     await transaction.isPersisted.promise;
   },
 

@@ -1,5 +1,9 @@
 import { PieceSelectorConfig } from '@activepieces/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
@@ -34,9 +38,11 @@ export const platformPiecesMutations = {
   useUpdatePieceSelectorConfig: ({
     platformId,
     refetch,
+    meta,
   }: {
     platformId: string;
     refetch: () => Promise<void>;
+    meta?: MutationMeta;
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -48,7 +54,10 @@ export const platformPiecesMutations = {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
         toast.success(t('Your changes have been saved.'), { duration: 3000 });
       },
-      meta: { errorTitle: t("Couldn't save changes") },
+      meta: {
+        errorTitle: t("Couldn't save changes"),
+        ...meta,
+      },
     });
   },
   useSyncPieces: () => {

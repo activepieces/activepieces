@@ -130,6 +130,7 @@ export const platformUserMutations = {
         onSuccess();
         toast.success(t('User deleted successfully'), { duration: 3000 });
       },
+      meta: { inlineError: true },
     });
   },
   useDeleteInvitation: ({ onSuccess }: { onSuccess: () => void }) => {
@@ -142,6 +143,7 @@ export const platformUserMutations = {
         onSuccess();
         toast.success(t('Invitation deleted successfully'), { duration: 3000 });
       },
+      meta: { inlineError: true },
     });
   },
   useUpdateUserStatus: ({

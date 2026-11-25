@@ -7,7 +7,6 @@ import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { FileText, MoreHorizontal, ShieldCheck, Trash } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import {
   AdminSection,
@@ -53,7 +52,6 @@ import {
   emailDomainQueries,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 import { DomainVerificationStatus } from '@/lib/statuses';
 
 export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
@@ -248,6 +246,7 @@ const DomainRow = ({
             </>
           )}
           <ConfirmationDeleteDialog
+            errorTitle={t("Couldn't remove domain")}
             title={
               !verified
                 ? t('Cancel verifying {domain}?', { domain })
@@ -290,14 +289,6 @@ const DomainRow = ({
             keepOpenOnOutsideClick
             showToast={verified}
             mutationFn={() => removeDomain(emailDomain.id)}
-            onError={(error) => {
-              toast.error(
-                api.extractServerErrorMessage(
-                  error,
-                  t("Couldn't remove domain"),
-                ),
-              );
-            }}
           >
             <DropdownMenuItem
               {...adminControl(AdminControl.SSO_DOMAIN_REMOVE_OPEN)}

@@ -58,6 +58,7 @@ export const globalConnectionsMutations = {
       onSuccess: () => {
         refetch();
       },
+      meta: { inlineError: true },
     }),
   useUpdateGlobalConnection: (
     refetch: () => void,

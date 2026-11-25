@@ -113,12 +113,8 @@ const EmbedHostnameForm = () => {
 
 const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert({
-    onError: (error) =>
-      setErrorMessage(
-        apiErrors.userFacingMessage(error, t("Couldn't update domain")),
-      ),
+    meta: { inlineError: true },
   });
 
   const form = useForm<GenerateEmbedSubdomainRequest>({
@@ -131,7 +127,6 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const isDirty = hostnameValue.trim() !== subdomain.hostname;
 
   const handleConfirm = async () => {
-    setErrorMessage(null);
     await mutateAsync({ hostname: hostnameValue.trim() });
     toast.success(t('Domain updated'));
   };
@@ -155,9 +150,6 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
             </FormItem>
           )}
         />
-        {errorMessage && (
-          <p className="text-sm text-danger-11">{errorMessage}</p>
-        )}
         <div className="flex justify-end mt-6">
           <Button
             {...adminControl(AdminControl.EMBEDDING_HOSTNAME_UPDATE_OPEN)}
@@ -170,6 +162,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
           </Button>
         </div>
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't change domain")}
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title={t('Change embed domain?')}

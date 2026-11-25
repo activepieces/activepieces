@@ -185,8 +185,7 @@ export const platformModelTierMutations = {
         );
         toast.success(t('Tier deleted'), { duration: TOAST_SUCCESS_MS });
       },
-      onError: (error) =>
-        toastError({ error, fallback: t('Could not delete this tier') }),
+      meta: { inlineError: true },
       onSettled: () => settle({ queryClient }),
     });
   },
