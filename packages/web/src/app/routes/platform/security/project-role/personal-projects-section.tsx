@@ -1,4 +1,3 @@
-import { tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -10,7 +9,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from '@/components/ui/item';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { useLockedFeature } from '@/features/billing';
 import {
@@ -74,32 +72,17 @@ export function PersonalProjectsSection() {
   }: {
     createForExistingMembers: boolean;
   }) => {
-    const { error } = await tryCatch(async () => {
-      if (createForExistingMembers) {
-        await createMissing();
-        await refetchPlatform();
-        return;
-      }
-      await updateSettings({ autoCreatePersonalProjects: true });
-    });
-    setOpenDialog(null);
-    if (error) {
-      internalErrorToast({ error });
+    if (createForExistingMembers) {
+      await createMissing();
+      refetchPlatform().catch(() => undefined);
+      toast.success(t('Creating personal projects for members without one.'));
       return;
     }
-    if (createForExistingMembers) {
-      toast.success(t('Creating personal projects for members without one.'));
-    }
+    await updateSettings({ autoCreatePersonalProjects: true });
   };
 
   const turnOff = async () => {
-    const { error } = await tryCatch(() =>
-      updateSettings({ autoCreatePersonalProjects: false }),
-    );
-    setOpenDialog(null);
-    if (error) {
-      internalErrorToast({ error });
-    }
+    await updateSettings({ autoCreatePersonalProjects: false });
   };
 
   return (
@@ -135,7 +118,6 @@ export function PersonalProjectsSection() {
         <TurnOnPersonalProjectsDialog
           onClose={() => setOpenDialog(null)}
           membersWithoutPersonalProject={membersToOffer}
-          isPending={isPending}
           onConfirm={turnOn}
         />
       )}
@@ -143,7 +125,6 @@ export function PersonalProjectsSection() {
         open={openDialog === 'turn-off'}
         onOpenChange={(open) => setOpenDialog(open ? 'turn-off' : null)}
         personalProjectCount={summary?.personalProjectCount ?? 0}
-        isPending={isPending}
         onConfirm={turnOff}
       />
     </section>

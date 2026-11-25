@@ -553,7 +553,7 @@ describe('SSOPage', () => {
     ).toBeNull();
   });
 
-  it('shows the server error when removing the domain fails', async () => {
+  it('keeps the remove dialog open with the server error when removing the domain fails', async () => {
     setDomains([verifiedDomain]);
     setPlatform({
       federatedAuthProviders: { saml: samlConfig },
@@ -565,9 +565,8 @@ describe('SSOPage', () => {
     typeToConfirm(screen.getByRole('dialog'), 'acme.com');
     click(findButton('Remove and turn off', screen.getByRole('dialog')));
 
-    await waitFor(() =>
-      expect(toastMock.error).toHaveBeenCalledWith('Request failed'),
-    );
+    await within(screen.getByRole('dialog')).findByText('Request failed');
+    expect(toastMock.error).not.toHaveBeenCalled();
   });
 
   it('on self-hosted, says single sign-on can be turned back on when the last domain goes while SAML is set up but off', async () => {
@@ -744,7 +743,7 @@ describe('SSOPage', () => {
     expect(screen.queryByText('No domain verified')).toBeNull();
   });
 
-  it('closes the dialog and reloads when the server refuses a single sign-on change', async () => {
+  it('keeps the dialog open with the reason and reloads when the server refuses a single sign-on change', async () => {
     setDomains([verifiedDomain]);
     setPlatform({ federatedAuthProviders: { saml: samlConfig } });
     await mount();
@@ -757,10 +756,10 @@ describe('SSOPage', () => {
     click(samlSwitch());
     click(findButton('Turn off', screen.getByRole('dialog')));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(toastMock.error).toHaveBeenCalledWith(
+    await within(screen.getByRole('dialog')).findByText(
       'Verify a domain before you turn on single sign-on.',
     );
+    expect(toastMock.error).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(ssoProviderApiMock.list.mock.calls.length).toBeGreaterThan(
         listCallsBefore,

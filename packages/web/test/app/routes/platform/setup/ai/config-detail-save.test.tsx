@@ -204,7 +204,7 @@ describe('ConfigDetail save (manual models)', () => {
   let onSave: Mock<React.ComponentProps<typeof ConfigDetail>['onSave']>;
 
   const render = (config: AIProviderWithoutSensitiveData = gatewayConfig) => {
-    onSave = vi.fn().mockResolvedValue({ error: null });
+    onSave = vi.fn().mockResolvedValue(undefined);
     act(() => {
       root.render(
         <MemoryRouter>

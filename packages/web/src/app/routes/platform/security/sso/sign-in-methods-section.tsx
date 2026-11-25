@@ -12,15 +12,16 @@ import { toast } from 'sonner';
 
 import {
   adminDocs,
+  adminLayout,
   AdminSection,
   SettingsPanel,
   SettingsRow,
   StatusDot,
 } from '@/app/components/admin';
-import { MethodConfirmDialog } from '@/app/routes/platform/security/sso/method-confirm-dialog';
 import { signInPeopleCopy } from '@/app/routes/platform/security/sso/sign-in-people-copy';
 import { ssoPaths } from '@/app/routes/platform/security/sso/sso-paths';
 import { useSignInMethods } from '@/app/routes/platform/security/sso/use-sign-in-methods';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -31,7 +32,6 @@ import {
   ssoProviderQueries,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 import { SignInMethodStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
@@ -50,9 +50,9 @@ export const SignInMethodsSection = ({
     ? samlProvider?.status === SsoProviderStatus.ENABLED
     : samlLiveOnPlatform;
   const samlActionLabel = samlSetUp ? t('Manage') : t('Set up');
-  const [samlChange, setSamlChange] = useState<boolean | null>(null);
-  const [googleChange, setGoogleChange] = useState<boolean | null>(null);
-  const [emailChange, setEmailChange] = useState<boolean | null>(null);
+  const [samlChange, setSamlChange] = useState(CLOSED_CHANGE);
+  const [googleChange, setGoogleChange] = useState(CLOSED_CHANGE);
+  const [emailChange, setEmailChange] = useState(CLOSED_CHANGE);
   const {
     selfHosted,
     cloud,
@@ -71,57 +71,47 @@ export const SignInMethodsSection = ({
     emailDomainQueries.useEmailDomains();
   const samlNeedsVerifiedDomain = !samlOn && verifiedDomains.length === 0;
 
-  const { mutate: setSamlStatus, isPending: isSamlPending } =
+  const { mutateAsync: setSamlStatus, isPending: isSamlPending } =
     ssoProviderMutations.useSetSamlStatus({
       refetchPlatform: refetch,
       onSuccess: () => {
         toast.success(
-          samlChange
+          samlChange.enable
             ? t('Single sign-on turned on')
             : t('Single sign-on turned off'),
           { duration: 3000 },
         );
-        setSamlChange(null);
       },
-      onError: (error) => {
-        setSamlChange(null);
+      onError: () => {
         refetchEmailDomains().catch(() => undefined);
-        toast.error(
-          api.extractServerErrorMessage(
-            error,
-            t("Couldn't update single sign-on"),
-          ),
-        );
       },
     });
 
-  const { mutate: toggleGoogleAuth, isPending: isGoogleAuthPending } =
+  const { mutateAsync: toggleGoogleAuth, isPending: isGoogleAuthPending } =
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
       onSuccess: () => {
         toast.success(
-          googleChange
+          googleChange.enable
             ? t('Google sign-in turned on')
             : t('Google sign-in turned off'),
           { duration: 3000 },
         );
-        setGoogleChange(null);
       },
     });
 
-  const { mutate: toggleEmailAuth, isPending: isEmailAuthPending } =
+  const { mutateAsync: toggleEmailAuth, isPending: isEmailAuthPending } =
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
       onSuccess: () => {
         toast.success(
-          emailChange
+          emailChange.enable
             ? t('Email sign-in turned on')
             : t('Email sign-in turned off'),
           { duration: 3000 },
         );
-        setEmailChange(null);
       },
     });
 
@@ -182,7 +172,9 @@ export const SignInMethodsSection = ({
                 {...adminControl(AdminControl.SSO_SAML_TOGGLE)}
                 aria-label={t('Single sign-on')}
                 checked={samlOn}
-                onCheckedChange={(checked) => setSamlChange(checked)}
+                onCheckedChange={(checked) =>
+                  setSamlChange({ open: true, enable: checked })
+                }
                 disabled={
                   locked ||
                   !providerLoaded ||
@@ -231,7 +223,9 @@ export const SignInMethodsSection = ({
             {...adminControl(AdminControl.SSO_GOOGLE_TOGGLE)}
             aria-label={t('Continue with Google')}
             checked={platform.googleAuthEnabled}
-            onCheckedChange={(checked) => setGoogleChange(checked)}
+            onCheckedChange={(checked) =>
+              setGoogleChange({ open: true, enable: checked })
+            }
             disabled={locked || isGoogleAuthPending}
           />
         </SettingsRow>
@@ -248,56 +242,73 @@ export const SignInMethodsSection = ({
             {...adminControl(AdminControl.SSO_EMAIL_LOGIN_TOGGLE)}
             aria-label={t('Email and password')}
             checked={platform.emailAuthEnabled}
-            onCheckedChange={(checked) => setEmailChange(checked)}
+            onCheckedChange={(checked) =>
+              setEmailChange({ open: true, enable: checked })
+            }
             disabled={locked || isEmailAuthPending}
           />
         </SettingsRow>
       </SettingsPanel>
 
-      <MethodConfirmDialog
-        open={samlChange !== null}
-        onOpenChange={(open) => !open && setSamlChange(null)}
+      <ConfirmationDeleteDialog
+        errorTitle={
+          samlChange.enable
+            ? t("Couldn't turn on single sign-on")
+            : t("Couldn't turn off single sign-on")
+        }
+        open={samlChange.open}
+        onOpenChange={(open) =>
+          !open && setSamlChange((change) => ({ ...change, open: false }))
+        }
         title={
-          samlChange
+          samlChange.enable
             ? t('Turn on single sign-on?')
             : t('Turn off single sign-on?')
         }
-        description={describeSamlChange({
-          turningOn: samlChange === true,
+        message={describeSamlChange({
+          turningOn: samlChange.enable,
           emailDomains: emailDomains ?? [],
         })}
-        confirmLabel={samlChange ? t('Turn on') : t('Turn off')}
-        destructive={samlChange === false}
+        buttonText={samlChange.enable ? t('Turn on') : t('Turn off')}
+        confirmVariant={samlChange.enable ? 'default' : 'destructive'}
         warning={
-          samlChange === false && samlIsLastMethod ? (
+          !samlChange.enable && samlIsLastMethod ? (
             <LastMethodWarning />
           ) : undefined
         }
-        confirmDisabled={samlChange === false && samlIsLastMethod}
-        isPending={isSamlPending}
+        confirmDisabled={!samlChange.enable && samlIsLastMethod}
         controlId={AdminControl.SSO_SAML_TOGGLE_CONFIRM}
-        onConfirm={() =>
-          samlChange !== null &&
-          !isNil(samlProvider) &&
-          setSamlStatus({
-            id: samlProvider.id,
-            status: samlChange
-              ? SsoProviderStatus.ENABLED
-              : SsoProviderStatus.DISABLED,
-          })
-        }
+        contentClassName={adminLayout.dialog.md}
+        keepOpenOnOutsideClick
+        mutationFn={async () => {
+          if (samlChange.open && !isNil(samlProvider)) {
+            await setSamlStatus({
+              id: samlProvider.id,
+              status: samlChange.enable
+                ? SsoProviderStatus.ENABLED
+                : SsoProviderStatus.DISABLED,
+            });
+          }
+        }}
       />
 
-      <MethodConfirmDialog
-        open={googleChange !== null}
-        onOpenChange={(open) => !open && setGoogleChange(null)}
+      <ConfirmationDeleteDialog
+        errorTitle={
+          googleChange.enable
+            ? t("Couldn't turn on Google sign-in")
+            : t("Couldn't turn off Google sign-in")
+        }
+        open={googleChange.open}
+        onOpenChange={(open) =>
+          !open && setGoogleChange((change) => ({ ...change, open: false }))
+        }
         title={
-          googleChange
+          googleChange.enable
             ? t('Turn on Google sign-in?')
             : t('Turn off Google sign-in?')
         }
-        description={
-          googleChange ? (
+        message={
+          googleChange.enable ? (
             <>
               {signInPeopleCopy.googleChange({
                 turningOn: true,
@@ -322,49 +333,60 @@ export const SignInMethodsSection = ({
             })
           )
         }
-        confirmLabel={googleChange ? t('Turn on') : t('Turn off')}
-        destructive={googleChange === false}
+        buttonText={googleChange.enable ? t('Turn on') : t('Turn off')}
+        confirmVariant={googleChange.enable ? 'default' : 'destructive'}
         warning={
-          googleChange === false && googleIsLastMethod ? (
+          !googleChange.enable && googleIsLastMethod ? (
             <LastMethodWarning />
           ) : undefined
         }
-        confirmDisabled={googleChange === false && googleIsLastMethod}
-        isPending={isGoogleAuthPending}
+        confirmDisabled={!googleChange.enable && googleIsLastMethod}
         controlId={AdminControl.SSO_GOOGLE_TOGGLE_CONFIRM}
-        onConfirm={() =>
-          googleChange !== null &&
-          toggleGoogleAuth({ googleAuthEnabled: googleChange })
-        }
+        contentClassName={adminLayout.dialog.md}
+        keepOpenOnOutsideClick
+        mutationFn={async () => {
+          if (googleChange.open) {
+            await toggleGoogleAuth({ googleAuthEnabled: googleChange.enable });
+          }
+        }}
       />
 
-      <MethodConfirmDialog
-        open={emailChange !== null}
-        onOpenChange={(open) => !open && setEmailChange(null)}
+      <ConfirmationDeleteDialog
+        errorTitle={
+          emailChange.enable
+            ? t("Couldn't turn on email sign-in")
+            : t("Couldn't turn off email sign-in")
+        }
+        open={emailChange.open}
+        onOpenChange={(open) =>
+          !open && setEmailChange((change) => ({ ...change, open: false }))
+        }
         title={
-          emailChange
+          emailChange.enable
             ? t('Turn on email sign-in?')
             : t('Turn off email sign-in?')
         }
-        description={signInPeopleCopy.emailChange({
-          turningOn: emailChange === true,
+        message={signInPeopleCopy.emailChange({
+          turningOn: emailChange.enable,
           emailDomains: emailDomains ?? [],
           scopedToDomains: cloud,
         })}
-        confirmLabel={emailChange ? t('Turn on') : t('Turn off')}
-        destructive={emailChange === false}
+        buttonText={emailChange.enable ? t('Turn on') : t('Turn off')}
+        confirmVariant={emailChange.enable ? 'default' : 'destructive'}
         warning={
-          emailChange === false && emailIsLastMethod ? (
+          !emailChange.enable && emailIsLastMethod ? (
             <LastMethodWarning />
           ) : undefined
         }
-        confirmDisabled={emailChange === false && emailIsLastMethod}
-        isPending={isEmailAuthPending}
+        confirmDisabled={!emailChange.enable && emailIsLastMethod}
         controlId={AdminControl.SSO_EMAIL_LOGIN_TOGGLE_CONFIRM}
-        onConfirm={() =>
-          emailChange !== null &&
-          toggleEmailAuth({ emailAuthEnabled: emailChange })
-        }
+        contentClassName={adminLayout.dialog.md}
+        keepOpenOnOutsideClick
+        mutationFn={async () => {
+          if (emailChange.open) {
+            await toggleEmailAuth({ emailAuthEnabled: emailChange.enable });
+          }
+        }}
       />
     </AdminSection>
   );
@@ -398,6 +420,10 @@ function describeSamlChange({
     'The SAML setup is kept, so you can turn it back on.',
   )}`;
 }
+
+const CLOSED_CHANGE: MethodChange = { open: false, enable: false };
+
+type MethodChange = { open: boolean; enable: boolean };
 
 const LastMethodWarning = () =>
   t(

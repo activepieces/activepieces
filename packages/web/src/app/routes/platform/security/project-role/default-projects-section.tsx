@@ -156,6 +156,7 @@ function RemoveDefaultProjectButton({
 }: RemoveDefaultProjectButtonProps) {
   return (
     <ConfirmationDeleteDialog
+      errorTitle={t("Couldn't remove default project")}
       title={t('Remove {project} from default projects?', {
         project: projectName,
       })}

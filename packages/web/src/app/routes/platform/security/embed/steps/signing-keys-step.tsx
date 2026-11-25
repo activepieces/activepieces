@@ -111,6 +111,7 @@ const SigningKeysList = ({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't delete signing key")}
                 title={t('Delete Signing Key')}
                 message={t(
                   'Deleting this signing key will invalidate any tokens signed with it.',

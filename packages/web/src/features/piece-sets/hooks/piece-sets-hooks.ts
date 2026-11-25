@@ -126,7 +126,7 @@ export const pieceSetMutations = {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
         projectCollectionUtils.refetchProjects();
       },
-      meta: { errorTitle: t("Couldn't delete piece set") },
+      meta: { inlineError: true },
     });
   },
   useDuplicatePieceSet: () => {

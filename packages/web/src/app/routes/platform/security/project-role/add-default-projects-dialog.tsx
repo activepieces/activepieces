@@ -198,6 +198,7 @@ function AddDefaultProjectsContent({
           </div>
         </DialogFooter>
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't remove default projects")}
           open={isConfirmOpen}
           onOpenChange={setIsConfirmOpen}
           title={t('removeDefaultProjectsTitle', {
@@ -212,10 +213,6 @@ function AddDefaultProjectsContent({
           entityName={t('Default projects')}
           buttonText={t('Remove')}
           mutationFn={() => onSave(selectedIds)}
-          onError={(error) => {
-            setIsConfirmOpen(false);
-            showServerError(error);
-          }}
         />
       </div>
     </Form>

@@ -26,9 +26,7 @@ export const platformHooks = {
         toast.success(t('Platform deleted successfully'));
         navigate('/sign-in');
       },
-      onError: () => {
-        toast.error(t('Failed to delete platform. Please try again.'));
-      },
+      meta: { inlineError: true },
     });
   },
   useCurrentPlatform: () => {

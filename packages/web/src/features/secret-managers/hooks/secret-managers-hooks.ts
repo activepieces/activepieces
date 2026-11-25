@@ -85,6 +85,7 @@ export const secretManagersHooks = {
     const queryClient = useQueryClient();
     return useMutation<void, Error, string>({
       mutationFn: (id) => secretManagersApi.delete(id),
+      meta: { inlineError: true },
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['secret-managers'] });
         toast.success(t('Deleted successfully'));

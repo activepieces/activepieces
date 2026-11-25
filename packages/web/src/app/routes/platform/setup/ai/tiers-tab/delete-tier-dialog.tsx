@@ -4,15 +4,7 @@ import { t } from 'i18next';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -23,109 +15,95 @@ import {
 } from '@/components/ui/select';
 import { platformModelTierMutations } from '@/features/platform-admin/hooks/platform-model-tier-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
-import { AdminControl, adminControl } from '@/lib/admin-control';
+import { AdminControl } from '@/lib/admin-control';
 
 export function DeleteTierDialog({
   tier,
   tiers,
   specificModelsVisible,
-  onOpenChange,
-  returnFocusTo,
-  onReturnFocus,
+  ...props
 }: DeleteTierDialogProps) {
+  const open = tier !== null;
+  const [wasOpen, setWasOpen] = useState(open);
+  const [shown, setShown] = useState(
+    tier && { tier, tiers, specificModelsVisible, session: 0 },
+  );
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (tier) {
+      setShown({
+        tier,
+        tiers,
+        specificModelsVisible,
+        session: (shown?.session ?? 0) + 1,
+      });
+    }
+  }
   return (
-    <Dialog open={tier !== null} onOpenChange={onOpenChange}>
-      {tier !== null && (
-        <DeleteTierForm
-          key={tier.id}
-          tier={tier}
-          tiers={tiers}
-          specificModelsVisible={specificModelsVisible}
-          onClose={() => onOpenChange(false)}
-          onReturnFocus={() => onReturnFocus({ target: returnFocusTo ?? null })}
-        />
-      )}
-    </Dialog>
+    shown && (
+      <DeleteTierConfirm
+        key={shown.session}
+        shownTier={shown.tier}
+        tiers={shown.tiers}
+        specificModelsVisible={shown.specificModelsVisible}
+        open={open}
+        {...props}
+      />
+    )
   );
 }
 
-function DeleteTierForm({
-  tier,
+function DeleteTierConfirm({
+  shownTier,
+  open,
   tiers,
   specificModelsVisible,
-  onClose,
+  onOpenChange,
+  returnFocusTo,
   onReturnFocus,
-}: {
-  tier: PlatformModelTier;
-  tiers: PlatformModelTier[];
-  specificModelsVisible: boolean;
-  onClose: () => void;
-  onReturnFocus: () => void;
+}: Omit<DeleteTierDialogProps, 'tier'> & {
+  shownTier: PlatformModelTier;
+  open: boolean;
 }) {
   const queryClient = useQueryClient();
-  const replacements = tiers.filter((candidate) => candidate.id !== tier.id);
-  const isLast = replacements.length === 0;
   const [replacedBy, setReplacedBy] = useState<string | undefined>(undefined);
-  const { mutate: remove, isPending: busy } =
-    platformModelTierMutations.useDelete();
+  const { mutateAsync: remove } = platformModelTierMutations.useDelete();
+  const replacements = tiers.filter(
+    (candidate) => candidate.id !== shownTier.id,
+  );
+  const isLast = replacements.length === 0;
   const replacement = replacements.find(
     (candidate) => candidate.id === replacedBy,
   );
   const needsFlip = isLast && !specificModelsVisible;
 
-  const keepOpen = (event: Event) => {
-    if (busy) {
-      event.preventDefault();
-    }
-  };
-
-  const confirm = () =>
-    remove(
-      { id: tier.id, replacedBy },
-      {
-        onSuccess: () => {
-          queryClient
-            .invalidateQueries({
-              queryKey: platformConfigurationHooks.queryKey,
-            })
-            .catch(() => undefined);
-          onClose();
-        },
-      },
-    );
-
   return (
-    <DialogContent
-      className="sm:max-w-md"
-      showCloseButton={!busy}
-      onEscapeKeyDown={keepOpen}
-      onPointerDownOutside={keepOpen}
-      onInteractOutside={keepOpen}
+    <ConfirmationDeleteDialog
+      errorTitle={t("Couldn't delete tier")}
+      open={open}
+      onOpenChange={onOpenChange}
+      contentClassName="sm:max-w-md"
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        onReturnFocus();
+        onReturnFocus({ target: returnFocusTo ?? null });
       }}
-    >
-      <div className="flex flex-col gap-5">
-        <DialogHeader>
-          <DialogTitle>{t('Delete {name}?', { name: tier.name })}</DialogTitle>
-          <DialogDescription>
-            {isLast
-              ? t('This is your last tier.')
-              : t('Anything using {name} moves to the tier you pick.', {
-                  name: tier.name,
-                })}
-          </DialogDescription>
-        </DialogHeader>
-
-        {isLast ? (
+      title={t('Delete {name}?', { name: shownTier.name })}
+      message={
+        isLast
+          ? t('This is your last tier.')
+          : t('Anything using {name} moves to the tier you pick.', {
+              name: shownTier.name,
+            })
+      }
+      body={
+        isLast ? (
           <div className="flex flex-col gap-2 rounded-md border border-warning-7 bg-warning-2 p-3 text-sm text-warning-11">
             <p className="flex items-start gap-2">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
               <span>
                 {t(
                   'Anything still using {name} will stop working until someone picks a new model.',
-                  { name: tier.name },
+                  { name: shownTier.name },
                 )}
               </span>
             </p>
@@ -155,43 +133,31 @@ function DeleteTierForm({
                 ))}
               </SelectContent>
             </Select>
-            {replacement !== undefined && tier.isDefault && (
+            {replacement !== undefined && shownTier.isDefault && (
               <p className="text-xs text-gray-11">
                 {t('{name} becomes the default tier.', {
                   name: replacement.name,
                 })}
               </p>
             )}
-            {replacement !== undefined && tier.isFast && (
+            {replacement !== undefined && shownTier.isFast && (
               <p className="text-xs text-gray-11">
                 {t('{name} becomes the fast tier.', { name: replacement.name })}
               </p>
             )}
           </div>
-        )}
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            loading={busy}
-            disabled={!isLast && replacedBy === undefined}
-            onClick={confirm}
-            {...adminControl(AdminControl.AI_TIER_DELETE_CONFIRM)}
-          >
-            {t('Delete tier')}
-          </Button>
-        </DialogFooter>
-      </div>
-    </DialogContent>
+        )
+      }
+      buttonText={t('Delete tier')}
+      confirmDisabled={!isLast && replacedBy === undefined}
+      controlId={AdminControl.AI_TIER_DELETE_CONFIRM}
+      mutationFn={async () => {
+        await remove({ id: shownTier.id, replacedBy });
+        queryClient
+          .invalidateQueries({ queryKey: platformConfigurationHooks.queryKey })
+          .catch(() => undefined);
+      }}
+    />
   );
 }
 

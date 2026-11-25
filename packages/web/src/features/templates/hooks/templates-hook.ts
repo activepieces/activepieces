@@ -147,6 +147,7 @@ export const templatesMutations = {
         queryClient.invalidateQueries({ queryKey: templateKeys.custom });
         onSuccess();
       },
+      meta: { inlineError: true },
     });
   },
 };

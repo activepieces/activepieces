@@ -74,7 +74,7 @@ export const projectRoleMutations = {
           duration: 3000,
         });
       },
-      meta: { errorTitle: t("Couldn't delete role") },
+      meta: { inlineError: true },
     });
   },
 };

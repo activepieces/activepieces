@@ -3,7 +3,6 @@ import { t } from 'i18next';
 import { MoreVertical, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -13,9 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { internalErrorMessage } from '@/components/ui/sonner';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { apiErrors } from '@/lib/api-errors';
 
 import { eventDestinationsCollectionUtils } from '../lib/event-destinations-collection';
 import { EVENT_STREAMING_PATH } from '../lib/event-streaming-path';
@@ -53,6 +50,7 @@ const EventDestinationActions = ({
           </DropdownMenuItem>
 
           <ConfirmationDeleteDialog
+            errorTitle={t("Couldn't delete destination")}
             title={t('Delete destination')}
             message={t('Events will stop being sent to this destination.')}
             entityName={t('destination')}
@@ -60,14 +58,6 @@ const EventDestinationActions = ({
             showToast
             mutationFn={() =>
               eventDestinationsCollectionUtils.delete([destination.id])
-            }
-            onError={(error) =>
-              toast.error(t('Error'), {
-                description: apiErrors.userFacingMessage(
-                  error,
-                  internalErrorMessage(),
-                ),
-              })
             }
             isDanger
             controlId={

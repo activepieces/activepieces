@@ -91,7 +91,10 @@ export function ConfigDetail({
   info: AiProviderInfo;
   projects: Project[];
   isSaving: boolean;
-  onSave: (request: UpdateAIProviderRequest) => Promise<{ error: unknown }>;
+  onSave: (
+    request: UpdateAIProviderRequest,
+    options: { inlineError: boolean },
+  ) => Promise<void>;
   onDelete: () => Promise<unknown>;
   onReplaceCredentials: () => void;
   initialTab?: ConfigDetailTab;
@@ -203,10 +206,10 @@ export function ConfigDetail({
       setScopeImpact(impact);
       return;
     }
-    return save();
+    save({ inlineError: false }).catch(() => undefined);
   };
 
-  const save = async (): Promise<boolean> => {
+  const save = async ({ inlineError }: { inlineError: boolean }) => {
     const manualConfigParse =
       manualModels || (syncsModels && modelsChanged({ draft, config }))
         ? ManualProviderConfig.safeParse(config.config)
@@ -214,33 +217,32 @@ export function ConfigDetail({
     const manualConfig = manualConfigParse?.success
       ? manualConfigParse.data
       : undefined;
-    if (nameMissing || saveInFlight.current) {
-      return false;
-    }
     saveInFlight.current = true;
     try {
-      const { error } = await onSave({
-        displayName: draft.name.trim(),
-        modelScope: draft.modelScope,
-        modelIds: manualModels
-          ? manualModelIdsToSave({
-              draft,
-              config,
-              sendsConfig: !isNil(manualConfig),
-            })
-          : draft.modelIds,
-        projectScope: draft.projectScope,
-        projectIds: draft.projectIds,
-        ...(manualConfig
-          ? {
-              config: {
-                ...manualConfig,
-                models: [...draft.models, ...syncedModelsOf(config)],
-              },
-            }
-          : {}),
-      });
-      return error === null || error === undefined;
+      await onSave(
+        {
+          displayName: draft.name.trim(),
+          modelScope: draft.modelScope,
+          modelIds: manualModels
+            ? manualModelIdsToSave({
+                draft,
+                config,
+                sendsConfig: !isNil(manualConfig),
+              })
+            : draft.modelIds,
+          projectScope: draft.projectScope,
+          projectIds: draft.projectIds,
+          ...(manualConfig
+            ? {
+                config: {
+                  ...manualConfig,
+                  models: [...draft.models, ...syncedModelsOf(config)],
+                },
+              }
+            : {}),
+        },
+        { inlineError },
+      );
     } finally {
       saveInFlight.current = false;
     }
@@ -487,13 +489,14 @@ export function ConfigDetail({
               </Button>
             </SettingsRow>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete key")}
+              buttonText={t('Delete')}
               open={deleteOpen}
               onOpenChange={setDeleteOpen}
               title={t('Delete {name}', { name: config.name })}
               message={t('Flows and agents that use this key will fail.')}
               entityName={config.name}
               showToast={true}
-              onError={() => undefined}
               controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}
               mutationFn={async () => {
                 await onDelete();
@@ -532,6 +535,7 @@ export function ConfigDetail({
       )}
 
       <ConfirmationDeleteDialog
+        errorTitle={t("Couldn't save key")}
         open={scopeImpact.length > 0}
         onOpenChange={(open) => {
           if (!open) {
@@ -552,11 +556,7 @@ export function ConfigDetail({
         isDanger={false}
         buttonText={t('Save anyway')}
         showToast={false}
-        mutationFn={async () => {
-          if (!(await save())) {
-            throw new Error('Saving the key failed');
-          }
-        }}
+        mutationFn={() => save({ inlineError: true })}
       />
 
       <LeaveWithoutSavingDialog
