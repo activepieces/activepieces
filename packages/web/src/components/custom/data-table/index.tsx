@@ -329,7 +329,7 @@ export function DataTable<
   const rowSelection = table.getState().rowSelection;
   const selectedRowOriginals = React.useMemo(
     () => table.getSelectedRowModel().rows.map((row) => row.original),
-    [rowSelection, syncPagingWithPage ? tableData : undefined],
+    [rowSelection, tableData],
   );
   useEffect(() => {
     if (syncPagingWithPage) {
