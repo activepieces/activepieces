@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable testing-library/no-unnecessary-act */
+import { AxiosError, AxiosResponse } from 'axios';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -28,7 +29,8 @@ vi.mock('sonner', () => ({
   toast: { success: state.toastSuccess },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
   useMutation: (options: MutationOptions) => {
     const run = (variables: SaveVariables) => {
@@ -446,7 +448,12 @@ describe('AppearanceSection', () => {
   });
 
   it('reports a failed save in place instead of confirming it', async () => {
-    state.update.mockRejectedValueOnce(new Error('network down'));
+    state.update.mockRejectedValueOnce(
+      new AxiosError('Request failed', undefined, undefined, undefined, {
+        status: 500,
+        data: {},
+      } as AxiosResponse),
+    );
     await render();
     await type({ selector: '#name', value: 'Contoso' });
     await save();

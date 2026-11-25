@@ -16,7 +16,7 @@ import { useTheme } from '@/components/providers/theme-provider';
 import { apiErrors } from '@/lib/api-errors';
 
 export function internalErrorMessage(): string {
-  return t('Something went wrong on our side. Try again in a moment.');
+  return t('Something went wrong on our side.');
 }
 
 export function internalErrorToast({

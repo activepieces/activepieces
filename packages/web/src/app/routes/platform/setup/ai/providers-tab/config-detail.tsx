@@ -43,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
@@ -117,12 +118,7 @@ export function ConfigDetail({
         toast.success(t('Models refreshed'));
       },
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          data?.params?.message ??
-            data?.message ??
-            t('Could not refresh the models'),
-        );
+        internalErrorToast({ error, title: t('Could not refresh the models') });
       },
     });
   const { data: models = [], isLoading: isLoadingModels } = useQuery({

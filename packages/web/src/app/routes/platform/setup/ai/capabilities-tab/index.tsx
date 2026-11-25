@@ -16,7 +16,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   AdminPageHeader,
@@ -29,6 +28,7 @@ import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
+import { internalErrorToast } from '@/components/ui/sonner';
 import {
   aiProviderQueries,
   aiToolConfigMutations,
@@ -67,14 +67,7 @@ export function CapabilitiesTab() {
   const { mutateAsync: remove } = aiToolConfigMutations.useDeleteAiToolConfig({
     onSuccess: () => refetchConfigs(),
     onError: (error) => {
-      const data = error.response?.data;
-      toast.error(
-        t(
-          data?.params?.message ??
-            data?.message ??
-            'Could not reset this capability',
-        ),
-      );
+      internalErrorToast({ error, title: t("Couldn't reset capability") });
     },
   });
 

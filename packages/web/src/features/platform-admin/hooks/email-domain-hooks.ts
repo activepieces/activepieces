@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
+import { internalErrorToast } from '@/components/ui/sonner';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { api } from '@/lib/api';
 
@@ -96,9 +97,7 @@ export const emailDomainMutations = {
           onLocked();
           return;
         }
-        toast.error(
-          api.extractServerErrorMessage(error, t("Couldn't verify domain")),
-        );
+        internalErrorToast({ error, title: t("Couldn't verify domain") });
       },
     });
   },
