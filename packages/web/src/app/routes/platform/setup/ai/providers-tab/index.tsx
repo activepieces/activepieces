@@ -36,6 +36,7 @@ import { Avatar, AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { internalErrorToast } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
@@ -94,14 +95,7 @@ export function ProvidersTab() {
     aiProviderMutations.useDeleteAiProvider({
       onSuccess: () => refetch(),
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ??
-              data?.message ??
-              'Could not delete this key',
-          ),
-        );
+        internalErrorToast({ error, title: t("Couldn't delete key") });
       },
     });
   const { mutate: recheckProvider, isPending: isRechecking } =
@@ -116,14 +110,7 @@ export function ProvidersTab() {
         toast.error(label ?? t('Could not reach this provider'));
       },
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ??
-              data?.message ??
-              'Could not check this key',
-          ),
-        );
+        internalErrorToast({ error, title: t("Couldn't check key") });
       },
     });
   const { mutateAsync: updateProvider, isPending: isSaving } =
@@ -133,12 +120,7 @@ export function ProvidersTab() {
         toast.success(t('Saved'));
       },
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ?? data?.message ?? 'Could not save this key',
-          ),
-        );
+        internalErrorToast({ error, title: t("Couldn't save key") });
       },
     });
 

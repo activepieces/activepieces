@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,7 +28,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { templateUtils } from '@/features/flows';
 import { templatesApi } from '@/features/templates';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+
+import { templateErrors } from './template-errors';
 
 const UpdateFlowTemplateSchema = z.object({
   displayName: z.string().min(1, t('Name is required')),
@@ -93,11 +95,9 @@ export const UpdateTemplateDialog = ({
       setOpen(false);
     },
     onError: (error) => {
-      if (api.isError(error)) {
-        form.setError('template', {
-          message: error.message,
-        });
-      }
+      form.setError('root.serverError', {
+        message: templateErrors.reason(error),
+      });
     },
   });
 
@@ -213,6 +213,12 @@ export const UpdateTemplateDialog = ({
                 </FormItem>
               )}
             />
+            {form.formState.errors.root?.serverError && (
+              <FailureAlert
+                title={t("Couldn't update template")}
+                reason={form.formState.errors.root.serverError.message}
+              />
+            )}
           </form>
         </Form>
         <DialogFooter>

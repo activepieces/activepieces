@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 
 import { adminLayout, adminSurface } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -41,6 +42,7 @@ import {
   useDebounced,
   useMover,
   workerGroupsQueries,
+  MoveFailure,
 } from './hooks';
 import { FlowBadge, OffBadge, ProjectBadge, SearchBox } from './parts';
 
@@ -91,6 +93,7 @@ function AddItemsForm({
   const [picked, setPicked] = useState<MoveItem[]>([]);
   const { move } = useMover();
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<MoveFailure | null>(null);
   const query = useDebounced({ value: search.trim(), ms: SEARCH_DEBOUNCE_MS });
   const projects = workerGroupsQueries.useProjects({
     params: {
@@ -260,6 +263,9 @@ function AddItemsForm({
           )}
         </p>
       )}
+      {failure && (
+        <FailureAlert title={failure.title} reason={failure.description} />
+      )}
       <DialogFooter className="mt-0 items-center sm:justify-between">
         <span className="text-sm text-gray-11">
           {[
@@ -284,7 +290,8 @@ function AddItemsForm({
             loading={saving}
             onClick={() => {
               setSaving(true);
-              move({ items: picked, to: label })
+              setFailure(null);
+              move({ items: picked, to: label, onError: setFailure })
                 .then((moved) => moved && onDone())
                 .catch(() => undefined)
                 .finally(() => setSaving(false));

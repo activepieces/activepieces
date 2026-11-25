@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { isCancel } from 'axios';
 import { t } from 'i18next';
 import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
@@ -290,7 +291,10 @@ function toastError({
   error: unknown;
   fallback: string;
 }): void {
-  toast.error(api.serverErrorMessage(error) ?? fallback, {
+  if (isCancel(error)) {
+    return;
+  }
+  toast.error(api.extractServerErrorMessage(error, fallback), {
     duration: TOAST_ERROR_MS,
   });
 }
