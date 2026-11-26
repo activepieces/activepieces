@@ -1,73 +1,42 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
-import {
-  fetchRecentEvents,
-  subscribeChargebeeWebhook,
-  unsubscribeChargebeeWebhook,
-} from '../common/webhook';
-
-const EVENT_TYPE = 'invoice_generated';
-const STORE_KEY = '_chargebee_invoice_generated_webhook_id';
+import { chargebeeWebhook } from '../common/webhook';
+import { invoiceEventSchema } from '../common/output-schemas';
 
 export const invoiceGenerated = createTrigger({
   auth: chargebeeAuth,
   name: 'invoice_generated',
   classification: 'READ',
   displayName: 'Invoice Generated',
-  description: 'Triggers when a new invoice is generated for a subscription.',
+  description:
+    'Triggers when a new invoice is generated for a subscription.',
   aiMetadata: {
     description:
-      'Fires when Chargebee records an invoice_generated event — a new invoice has been created (for a subscription or one-time charge). The payload carries the generated invoice.',
+      'Fires when Chargebee records an invoice_generated event — a new invoice has been created (for a subscription or one-time charge). The payload carries the generated invoice. Only deliveries carrying the per-trigger basic-auth credentials created on enable are accepted; Chargebee allows at most 5 webhook endpoints per site, and each enabled trigger uses one.',
   },
   props: {},
   type: TriggerStrategy.WEBHOOK,
-  sampleData: {
+  outputSchema: invoiceEventSchema,
+  sampleData: chargebeeWebhook.buildSampleEvent({
     id: 'ev_invoicegewwy4m2',
-    occurred_at: 1776067861,
-    source: 'admin_console',
-    object: 'event',
-    api_version: 'v2',
-    event_type: 'invoice_generated',
-    webhook_status: 'not_applicable',
+    eventType: 'invoice_generated',
     content: {
-      invoice: {
-        adjustment_credit_notes: {},
-        amount_adjusted: 0,
-        amount_due: 0,
-        amount_paid: 1000,
-        amount_to_collect: 0,
-        '...': '...',
-      },
+      invoice: chargebeeWebhook.sampleInvoice,
     },
-  },
+  }),
   async onEnable(context) {
-    const webhookId = await subscribeChargebeeWebhook(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      context.webhookUrl,
-      EVENT_TYPE
-    );
-    await context.store.put<string>(STORE_KEY, webhookId);
+    await chargebeeWebhook.enableWebhook({ context, eventType: EVENT_TYPE });
   },
   async onDisable(context) {
-    const webhookId = await context.store.get<string>(STORE_KEY);
-    if (webhookId) {
-      await unsubscribeChargebeeWebhook(
-        context.auth.props.site,
-        context.auth.props.api_key,
-        webhookId
-      );
-    }
+    await chargebeeWebhook.disableWebhook({ context, eventType: EVENT_TYPE });
   },
   async test(context) {
-    return fetchRecentEvents(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      EVENT_TYPE
-    );
+    return chargebeeWebhook.testWebhook({ context, eventType: EVENT_TYPE });
   },
   async run(context) {
-    return [context.payload.body];
+    return chargebeeWebhook.runWebhook({ context, eventType: EVENT_TYPE });
   },
 });
+
+const EVENT_TYPE = 'invoice_generated';
