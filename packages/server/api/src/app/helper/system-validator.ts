@@ -247,6 +247,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.AXIOM_DATASET]: stringValidator,
     [AppSystemProp.FRONTEND_URL]: frontendUrlValidator,
     [AppSystemProp.MCP_URL]: urlValidator,
+    [AppSystemProp.RELEASE_FEED_URL]: urlValidator,
     [AppSystemProp.CONTAINER_TYPE]: enumValidator(Object.values(ContainerType)),
     [AppSystemProp.PORT]: envValidators.port,
     [AppSystemProp.CONSOLE_API_SECRET_KEY]: stringValidator,
