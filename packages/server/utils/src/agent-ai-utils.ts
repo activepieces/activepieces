@@ -11,11 +11,15 @@ const MAX_RESPONSE_OUTPUT_TOKENS = 32_000
 const UNKNOWN_MODEL_OUTPUT_CEILING: Partial<Record<AIProviderName, number>> = {
     [AIProviderName.COHERE]: 4_000,
 }
-const KEEP_RECENT_TOOL_RESULTS = 6
-const COLLAPSE_OUTPUT_OVER_CHARS = 600
-// Tool results that are the agent's working memory of an action's input schema — never collapsed,
-// so it doesn't re-discover or guess a schema it already fetched (A5 pin-discovered-schemas).
-const SCHEMA_TOOL_NAMES = new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema'])
+const TOOL_OUTPUT_CLEARING: ToolOutputClearingConfig = {
+    triggerRatio: 0.6,
+    keepRecentRatio: 0.25,
+    keepRecentMaxChars: 160_000,
+    minFreedRatio: 0.1,
+    minClearableChars: 600,
+    pinnedTools: new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema']),
+}
+const SAVED_FILE_PATTERN = /Full output is saved as file ([^\s:"\\]+)/
 const CHARS_PER_TOKEN_ESTIMATE = 4
 
 /**
@@ -96,44 +100,67 @@ function estimateTokenCount({ messages, systemPromptLength }: { messages: ModelM
     return Math.ceil((text.length + systemPromptLength) / CHARS_PER_TOKEN_ESTIMATE) + attachmentTokens
 }
 
-/**
- * A tool result's full payload is only needed while the model is acting on it;
- * older oversized results just dilute the context and can overflow the window.
- * Keeps the most recent results intact and replaces older oversized ones with a
- * short marker. Never removes a message (keeps tool_use/tool_result pairing
- * valid) and never mutates the input. Pure.
- */
-function collapseStaleToolOutputs({ messages }: { messages: ModelMessage[] }): ModelMessage[] {
+function clearStaleToolOutputs({ messages, clearBefore, maxContextTokens, systemPromptLength, config = TOOL_OUTPUT_CLEARING }: {
+    messages: ModelMessage[]
+    clearBefore: number
+    maxContextTokens: number
+    systemPromptLength: number
+    config?: ToolOutputClearingConfig
+}): { messages: ModelMessage[], clearBefore: number } {
+    const results = clearableResults({ messages, config })
+    const current = withClearedOutputs({ messages, cleared: results.slice(0, clearBefore) })
+    if (estimateTokenCount({ messages: current, systemPromptLength }) <= maxContextTokens * config.triggerRatio) {
+        return { messages: current, clearBefore }
+    }
+    const windowChars = maxContextTokens * CHARS_PER_TOKEN_ESTIMATE
+    const sizes = results.map((result) => result.size)
+    const cut = newestKeptStart({ sizes, keepChars: Math.min(config.keepRecentMaxChars, windowChars * config.keepRecentRatio) })
+    const freed = sizes.slice(clearBefore, cut).reduce((sum, size) => sum + size, 0)
+    if (freed < windowChars * config.minFreedRatio) {
+        return { messages: current, clearBefore }
+    }
+    return { messages: withClearedOutputs({ messages, cleared: results.slice(0, cut) }), clearBefore: cut }
+}
+
+function clearableResults({ messages, config }: { messages: ModelMessage[], config: ToolOutputClearingConfig }): ClearableResult[] {
     const effectiveNames = effectiveToolNamesByCallId(messages)
-    const isPinned = (part: { toolCallId: string, toolName: string }): boolean => SCHEMA_TOOL_NAMES.has(effectiveNames.get(part.toolCallId) ?? part.toolName)
-    const totalToolResults = messages.reduce((count, message) => {
-        if (message.role !== 'tool' || !Array.isArray(message.content)) return count
-        return count + message.content.filter((part) => part.type === 'tool-result' && !isPinned(part)).length
-    }, 0)
+    return messages.flatMap((message, messageIndex) => {
+        if (message.role !== 'tool' || !Array.isArray(message.content)) return []
+        return message.content.flatMap((part, partIndex) => {
+            if (part.type !== 'tool-result') return []
+            const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
+            const output = JSON.stringify(part.output) ?? ''
+            const clearable = !config.pinnedTools.has(toolName) && output.length > config.minClearableChars
+            return clearable ? [{ key: `${messageIndex}:${partIndex}`, toolName, size: output.length, fileId: SAVED_FILE_PATTERN.exec(output)?.[1] }] : []
+        })
+    })
+}
 
-    const staleCount = totalToolResults - KEEP_RECENT_TOOL_RESULTS
-    if (staleCount <= 0) return messages
-
-    let seen = 0
-    return messages.map((message) => {
+function withClearedOutputs({ messages, cleared }: { messages: ModelMessage[], cleared: ClearableResult[] }): ModelMessage[] {
+    if (cleared.length === 0) return messages
+    const byKey = new Map(cleared.map((result) => [result.key, result]))
+    return messages.map((message, messageIndex) => {
         if (message.role !== 'tool' || !Array.isArray(message.content)) return message
-        const content = message.content.map((part) => {
-            if (part.type !== 'tool-result') return part
-            // Pin discovered schemas: never collapse a piece-props/prepare result. These are the
-            // agent's memory of an action's inputs — collapsing them makes it re-discover (or guess)
-            // a schema it already fetched. They don't consume a stale slot either.
-            if (isPinned(part)) return part
-            const isStale = seen++ < staleCount
-            if (!isStale) return part
-            const serialized = typeof part.output === 'string' ? part.output : JSON.stringify(part.output)
-            if (serialized.length <= COLLAPSE_OUTPUT_OVER_CHARS) return part
-            return {
-                ...part,
-                output: { type: 'text' as const, value: `[earlier ${part.toolName} result omitted to save context — it was used at the time]` },
-            }
+        const content = message.content.map((part, partIndex) => {
+            const result = byKey.get(`${messageIndex}:${partIndex}`)
+            return part.type === 'tool-result' && !isNil(result) ? { ...part, output: { type: 'text' as const, value: clearedMarker(result) } } : part
         })
         return { ...message, content }
     })
+}
+
+function newestKeptStart({ sizes, keepChars }: { sizes: number[], keepChars: number }): number {
+    let kept = 0
+    for (let index = sizes.length - 1; index >= 0; index--) {
+        kept += sizes[index]
+        if (kept > keepChars) return index + 1
+    }
+    return 0
+}
+
+function clearedMarker({ toolName, fileId }: ClearableResult): string {
+    const fileNote = isNil(fileId) ? '' : ` Full output: file ${fileId} via ap_run_code.`
+    return `[Earlier ${toolName} result cleared to save context. Call the tool again if you need it.]${fileNote}`
 }
 
 function effectiveToolNamesByCallId(messages: ModelMessage[]): Map<string, string> {
@@ -341,9 +368,6 @@ function buildStepParts({ content }: {
     return parts
 }
 
-const DATA_ARRAY_KEYS = ['data', 'results', 'records', 'items', 'value', 'rows', 'entries']
-const PREVIEW_RECORD_COUNT = 5
-
 const IMAGE_TOKEN_ESTIMATE = 1_600
 
 const MAX_FILE_TOKEN_ESTIMATE = 60_000
@@ -353,67 +377,6 @@ const BYTES_PER_FILE_TOKEN = 16
 const BASE64_DECODED_RATIO = 0.75
 
 const ATTACHMENT_PLACEHOLDER = '[attachment]'
-
-function findDataArray(payload: unknown): { array: unknown[], path: string } | null {
-    if (Array.isArray(payload)) {
-        return { array: payload, path: 'root' }
-    }
-    if (!isObject(payload)) {
-        return null
-    }
-    for (const key of DATA_ARRAY_KEYS) {
-        const value = payload[key]
-        if (Array.isArray(value)) {
-            return { array: value, path: key }
-        }
-    }
-    return null
-}
-
-// Builds a compact, never-mangled preview of a large tool result: a depth-capped shape sample of
-// the first few records + a clear instruction to process the FULL data with ap_run_code via the
-// offloaded fileId (so the giant payload never enters the model context). When there is no fileId
-// (backstop path), it instead steers toward narrowing/paginating.
-function buildLargeResultPreview({ payload, byteSize, fileId, label = 'Result', statusNote = '' }: {
-    payload: unknown
-    byteSize: number
-    fileId?: string
-    label?: string
-    statusNote?: string
-}): string {
-    const kb = Math.round(byteSize / 1024)
-    const found = findDataArray(payload)
-    if (found) {
-        const previewCount = Math.min(found.array.length, PREVIEW_RECORD_COUNT)
-        const preview = found.array.slice(0, previewCount).map((record) => shrinkForPreview(record, { maxDepth: 4, maxString: 200, maxArray: 4 }))
-        const how = fileId !== undefined
-            ? `→ Full result (all ${found.array.length} records) saved as file ${fileId}. Read exactly what you need with ap_read_result({ fileId: '${fileId}', path: '${found.path === 'root' ? '' : found.path}', fields: [...], offset, limit }) or find records with search. Use ap_run_code (inputFileIds:['${fileId}'], read inputs.data) only to compute over all records. Do NOT re-run this call.`
-            : `→ Narrow with a filter/limit or paginate (offset/cursor) to get the rest — or process it in ap_run_code.`
-        return `✅ ${label} completed${statusNote}. ${found.array.length} record(s) at "${found.path}", ~${kb}KB — too large to load inline.\nShape preview (first ${previewCount}, values clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
-    }
-    const preview = shrinkForPreview(payload, { maxDepth: 3, maxString: 300, maxArray: 5 })
-    const how = fileId !== undefined
-        ? `→ Full result saved as file ${fileId}. Read the part you need with ap_read_result({ fileId: '${fileId}', path: '<a.b[0].c>', fields: [...] }). Use ap_run_code (inputFileIds:['${fileId}']) only to compute over it. Do NOT re-run this call.`
-        : '→ Process it in ap_run_code or request a narrower slice.'
-    return `✅ ${label} completed${statusNote}. Large result ~${kb}KB — too large to load inline.\nShape preview (clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
-}
-
-function shrinkForPreview(value: unknown, opts: { maxDepth: number, maxString: number, maxArray: number, depth?: number }): unknown {
-    const depth = opts.depth ?? 0
-    if (typeof value === 'string') {
-        return value.length <= opts.maxString ? value : `${value.slice(0, opts.maxString)}…`
-    }
-    if (Array.isArray(value)) {
-        if (depth >= opts.maxDepth) return `[${value.length} items]`
-        const kept = value.slice(0, opts.maxArray).map((item) => shrinkForPreview(item, { ...opts, depth: depth + 1 }))
-        return value.length > opts.maxArray ? [...kept, `…+${value.length - opts.maxArray} more`] : kept
-    }
-    if (isObject(value)) {
-        if (depth >= opts.maxDepth) return '{…}'
-        return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, shrinkForPreview(val, { ...opts, depth: depth + 1 })]))
-    }
-    return value
-}
 
 async function affordableOutputTokens({ provider, modelIds, thinkingBudget }: { provider: AIProviderName, modelIds: (string | undefined)[], thinkingBudget: number }): Promise<number> {
     const catalog = await modelCatalog.load()
@@ -464,12 +427,11 @@ export const agentAiUtils = {
     sanitizeTruncatedAssistantTail,
     collectStepMessages,
     estimateTokenCount,
-    collapseStaleToolOutputs,
+    clearStaleToolOutputs,
+    TOOL_OUTPUT_CLEARING,
     ...agentProviderOptions,
     buildTelemetry,
     buildStepParts,
-    findDataArray,
-    buildLargeResultPreview,
 }
 
 export type { ContentPartLike }
@@ -486,3 +448,14 @@ export type AgentTelemetry = {
     telemetry?: TelemetryOptions<AiTraceContext>
     runtimeContext?: AiTraceContext
 }
+
+export type ToolOutputClearingConfig = {
+    triggerRatio: number
+    keepRecentRatio: number
+    keepRecentMaxChars: number
+    minFreedRatio: number
+    minClearableChars: number
+    pinnedTools: ReadonlySet<string>
+}
+
+type ClearableResult = { key: string, toolName: string, size: number, fileId: string | undefined }

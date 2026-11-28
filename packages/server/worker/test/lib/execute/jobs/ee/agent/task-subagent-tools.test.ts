@@ -149,7 +149,7 @@ describe('createTaskSubagentTools', () => {
             return {
                 ...turnResult(),
                 uiParts: [
-                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: `[LARGE RESPONSE — long values were truncated to fit, structure preserved] The full response was 80KB.\n\n${truncated}` }] } },
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }, { type: 'text', text: truncated }] } },
                 ],
             }
         })
@@ -186,7 +186,7 @@ describe('createTaskSubagentTools', () => {
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f1', toolName: 'ap_fetch_url', input: { url: 'https://ok.com' }, status: PersistedToolCallStatus.COMPLETED, output: { url: 'https://ok.com', content: 'Pricing' } },
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f2', toolName: 'ap_fetch_url', input: { url: 'https://down.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: 'Failed to fetch https://down.com: timeout' }] } },
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f3', toolName: 'ap_scrape_url', input: { url: 'https://broken.com' }, status: PersistedToolCallStatus.ERROR, output: null },
-                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f4', toolName: 'ap_scrape_url', input: { url: 'https://big.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: '[LARGE RESPONSE — long values were truncated to fit, structure preserved] {}' }] } },
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f4', toolName: 'ap_scrape_url', input: { url: 'https://big.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }, { type: 'text', text: '{}' }] } },
                 ],
             }
         })
@@ -423,21 +423,19 @@ describe('createTaskSubagentTools', () => {
         expect(params.skills).toBeUndefined()
     })
 
-    it('cuts a page a researcher reads down to a small budget', async () => {
-        let pageSize = 0
+    it('lets a task save large outputs but not a researcher, which has no ap_run_code to read them', async () => {
+        const saveLargeOutput = vi.fn(async () => 'file_1')
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
-            const page = await params.tools['ap_fetch_url'].execute?.({}, EXECUTION_OPTIONS)
-            pageSize = JSON.stringify(page).length
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const bigPage = tool({ description: 'fetch', inputSchema: z.object({}), execute: async () => ({ url: 'https://big.com', content: 'x'.repeat(200 * 1024) }) })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: { ...toolSet(['ap_web_search']), ap_fetch_url: bigPage } })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveLargeOutput, tools: toolSet(['ap_web_search']) })
 
+        await tasks['ap_run_task'].execute?.({ title: 'Build', brief: 'Do it' }, EXECUTION_OPTIONS)
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
-        expect(pageSize).toBeGreaterThan(30_000)
-        expect(pageSize).toBeLessThan(40 * 1024)
+        expect(runAgentTurn.mock.calls[0][0].saveLargeOutput).toBe(saveLargeOutput)
+        expect(runAgentTurn.mock.calls[1][0].saveLargeOutput).toBeUndefined()
     })
 
     it('shows the latest step title on the card when the task sends no status', async () => {

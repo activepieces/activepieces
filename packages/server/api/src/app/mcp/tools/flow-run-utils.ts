@@ -1,6 +1,6 @@
 import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
 import { piecePropertiesUtils } from '@activepieces/pieces-framework'
-import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
+import { largeResultUtils, MAX_TOOL_RESULT_BYTES, SaveFullOutput, toolResultView } from '@activepieces/server-utils'
 import { CodeAction, createKeyForFormInput, FlowActionType, FlowOperationType, FlowRun, FlowRunStatus, flowStructureUtil, FlowTriggerType, isFlowRunStateTerminal, McpToolResult, PieceAction, RunEnvironment, SampleDataFileType, Step, StepOutputStatus, UpdateActionRequest } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
@@ -268,9 +268,9 @@ export async function executePieceActionRun({
     }
 
     if (offload !== undefined) {
-        const offloaded = await maybeOffloadLargeResult({ outcome: actionRun, actionName: action.name, displayName: action.displayName, offload })
-        if (offloaded !== null) {
-            return offloaded
+        const bounded = await boundLargeResult({ outcome: actionRun, runId: actionRun.id, actionName: action.name, displayName: action.displayName, offload })
+        if (bounded !== null) {
+            return bounded
         }
     }
 
@@ -417,11 +417,9 @@ function slimCustomApiCallOutput(output: unknown): { payload: unknown, statusNot
     return { payload: output.body, statusNote: ok ? '' : ` (HTTP ${output.status})` }
 }
 
-// A large successful result (e.g. a 1.4MB Attio query) is offloaded to a file via the caller's
-// handler, which returns a compact preview + fileId in place of the blob. Returns null to fall
-// through to normal formatting (result small, empty, failed, or persistence declined/failed).
-async function maybeOffloadLargeResult({ outcome, actionName, displayName, offload }: {
+async function boundLargeResult({ outcome, runId, actionName, displayName, offload }: {
     outcome: ActionRunResult
+    runId: string
     actionName: string
     displayName: string
     offload: ActionRunOffload
@@ -435,19 +433,14 @@ async function maybeOffloadLargeResult({ outcome, actionName, displayName, offlo
     if (payload === undefined || looksEmpty(payload)) {
         return null
     }
-    const { data: serialized } = tryCatchSync(() => JSON.stringify(payload))
-    if (isNil(serialized)) {
+    const { data: payloadText } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    if (isNil(payloadText)) {
         return null
     }
-    const byteSize = Buffer.byteLength(serialized, 'utf8')
-    if (byteSize <= offload.thresholdBytes) {
-        return null
-    }
-    const { data: text, error } = await tryCatch(() => offload.handle({ payload, byteSize, label: displayName, statusNote }))
-    if (error || isNil(text)) {
-        return null
-    }
-    return { content: [{ type: 'text', text }] }
+    const result = { content: [{ type: 'text', text: `✅ ${displayName} completed (run ${runId})${statusNote}.` }, { type: 'text', text: payloadText }] }
+    const bounded = await largeResultUtils.boundToolResult({ result, save: offload.save })
+    const text = toolResultView.textOf(bounded)
+    return bounded === result || isNil(text) ? null : { content: [{ type: 'text', text }] }
 }
 
 // The output is stringified into the tool result here, so this is the last place it can be trimmed
@@ -464,7 +457,7 @@ function serializeOutput({ payload, summary }: { payload: unknown, summary: stri
     const fitted = largeResultUtils.fitToBudget({
         value: payload,
         maxBytes: MAX_TOOL_RESULT_BYTES,
-        wrap: (json) => `${summary}${json}\n\n(Long values above end with "…[truncated]" — shortened, not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
+        wrap: (json) => `${summary}${json}\n\n(Long values above are shortened and marked "…[N chars omitted]", not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
     })
     return fitted ?? `${summary}The output was too large to include.${sizeNote} Retry with a narrower filter or fewer items.`
 }
@@ -605,7 +598,6 @@ export type CodeActionRunResult = {
 }
 
 export type ActionRunOffload = {
-    thresholdBytes: number
-    handle: (args: { payload: unknown, byteSize: number, label: string, statusNote: string }) => Promise<string | null>
+    save: SaveFullOutput
 }
 

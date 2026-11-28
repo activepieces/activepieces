@@ -310,95 +310,70 @@ describe('buildStepParts — ap_run_code', () => {
     })
 })
 
-function toolResultMessage({ id, outputText }: { id: string, outputText: string }): ModelMessage {
-    return {
+function toolResults({ count, chars, toolName = 'ap_explore_data' }: { count: number, chars: number, toolName?: string }): ModelMessage[] {
+    return Array.from({ length: count }, (_, i): ModelMessage => ({
         role: 'tool',
-        content: [{ type: 'tool-result', toolCallId: id, toolName: 'ap_explore_data', output: { type: 'text', value: outputText } }],
-    }
+        content: [{ type: 'tool-result', toolCallId: `c${i}`, toolName, output: { type: 'text', value: String(i).padEnd(chars, 'z') } }],
+    }))
 }
 
-describe('collapseStaleToolOutputs', () => {
-    it('returns input unchanged when at or below the keep-recent count', () => {
-        const messages: ModelMessage[] = Array.from({ length: 6 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: 'z'.repeat(2000) }))
-        expect(agentAiUtils.collapseStaleToolOutputs({ messages })).toBe(messages)
+function clearedCount(messages: ModelMessage[]): number {
+    return messages.filter((message) => JSON.stringify(message).includes('cleared to save context')).length
+}
+
+describe('clearStaleToolOutputs', () => {
+    const maxContextTokens = 10_000
+    const systemPromptLength = 0
+
+    it('leaves the history alone while it is under the trigger', () => {
+        const messages = toolResults({ count: 4, chars: 5_000 })
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })).toEqual({ messages, clearBefore: 0 })
     })
 
-    it('collapses only the stale oversized outputs, keeps the most recent 6 intact, never drops a message', () => {
-        const big = 'z'.repeat(2000)
-        const messages: ModelMessage[] = Array.from({ length: 10 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-
-        expect(out).toHaveLength(messages.length)
-        const outputAt = (idx: number): unknown => {
-            const part = Array.isArray(out[idx].content) ? out[idx].content[0] : undefined
-            return part && typeof part === 'object' && 'output' in part ? part.output : undefined
-        }
-        // 10 results, keep 6 → first 4 are stale and collapsed to a marker.
-        expect(JSON.stringify(outputAt(0))).toContain('omitted to save context')
-        expect(JSON.stringify(outputAt(3))).toContain('omitted to save context')
-        expect(JSON.stringify(outputAt(4))).toContain(big)
-        expect(JSON.stringify(outputAt(9))).toContain(big)
+    it('never clears small results, however many there are', () => {
+        const messages = toolResults({ count: 300, chars: 500 })
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength }).clearBefore).toBe(0)
     })
 
-    it('leaves stale outputs under the size threshold intact', () => {
-        const messages: ModelMessage[] = Array.from({ length: 10 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: 'short' }))
-        expect(agentAiUtils.collapseStaleToolOutputs({ messages })).toEqual(messages)
+    it('clears the oldest heavy results and keeps the recent ones', () => {
+        const messages = toolResults({ count: 10, chars: 4_000 })
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+
+        expect(cleared.clearBefore).toBe(8)
+        expect(cleared.messages).toHaveLength(10)
+        expect(clearedCount(cleared.messages)).toBe(8)
+        expect(cleared.messages.slice(8)).toEqual(messages.slice(8))
     })
 
-    it('pins discovered schemas: a stale ap_get_piece_props result is never collapsed', () => {
-        const big = 'z'.repeat(2000)
-        const schemaMessage: ModelMessage = {
-            role: 'tool',
-            content: [{ type: 'tool-result', toolCallId: 'schema', toolName: 'ap_get_piece_props', output: { type: 'text', value: big } }],
-        }
-        // schema result first (oldest/stalest), then 9 ordinary big results.
-        const messages: ModelMessage[] = [schemaMessage, ...Array.from({ length: 9 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-        const outputAt = (idx: number): string => JSON.stringify(Array.isArray(out[idx].content) ? out[idx].content[0] : undefined)
-
-        expect(outputAt(0)).toContain(big) // schema preserved despite being the stalest
-        expect(outputAt(0)).not.toContain('omitted to save context')
-        expect(outputAt(1)).toContain('omitted to save context') // ordinary stale result still collapses
+    it('keeps pinned schema results', () => {
+        const messages = [...toolResults({ count: 2, chars: 5_000, toolName: 'ap_get_piece_props' }), ...toolResults({ count: 10, chars: 5_000 })]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(cleared.messages.slice(0, 2)).toEqual(messages.slice(0, 2))
     })
 
-    it('pins skill loads and wrapped ap_get_piece_props results like direct schema calls', () => {
-        const big = 'z'.repeat(2000)
-        const skillAndWrappedSchema: ModelMessage[] = [
-            {
-                role: 'assistant',
-                content: [
-                    { type: 'tool-call', toolCallId: 'skill', toolName: 'ap_load_skill', input: { skill: 'flow_building' } },
-                    { type: 'tool-call', toolCallId: 'wrapped', toolName: 'ap_lazy_tool', input: { tool: 'ap_get_piece_props', input: {} } },
-                ],
-            },
-            {
-                role: 'tool',
-                content: [
-                    { type: 'tool-result', toolCallId: 'skill', toolName: 'ap_load_skill', output: { type: 'text', value: big } },
-                    { type: 'tool-result', toolCallId: 'wrapped', toolName: 'ap_lazy_tool', output: { type: 'text', value: big } },
-                ],
-            },
+    it('changes nothing when clearing would free too little', () => {
+        const messages = toolResults({ count: 10, chars: 5_000 })
+        const config = { ...agentAiUtils.TOOL_OUTPUT_CLEARING, minFreedRatio: 2 }
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength, config })).toEqual({ messages, clearBefore: 0 })
+    })
+
+    it('keeps cleared messages byte-identical across later steps until the next batch', () => {
+        const messages = toolResults({ count: 10, chars: 5_000 })
+        const first = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const later = agentAiUtils.clearStaleToolOutputs({ messages: [...messages, ...toolResults({ count: 3, chars: 100 })], clearBefore: first.clearBefore, maxContextTokens, systemPromptLength })
+
+        expect(later.clearBefore).toBe(first.clearBefore)
+        expect(JSON.stringify(later.messages.slice(0, 10))).toBe(JSON.stringify(first.messages))
+    })
+
+    it('points a cleared result at its saved file', () => {
+        const saved = 'x'.repeat(5_000) + ' Full output is saved as file file_9: to use the rest'
+        const messages: ModelMessage[] = [
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: saved } }] },
+            ...toolResults({ count: 10, chars: 5_000 }),
         ]
-        const messages: ModelMessage[] = [...skillAndWrappedSchema, ...Array.from({ length: 9 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-
-        expect(JSON.stringify(out[1])).not.toContain('omitted to save context')
-        expect(JSON.stringify(out[2])).toContain('omitted to save context')
-    })
-
-    it('pinned schema results do not consume a keep-recent slot', () => {
-        const big = 'z'.repeat(2000)
-        const schemaMessage: ModelMessage = {
-            role: 'tool',
-            content: [{ type: 'tool-result', toolCallId: 'schema', toolName: 'ap_get_piece_props', output: { type: 'text', value: big } }],
-        }
-        const messages: ModelMessage[] = [schemaMessage, ...Array.from({ length: 6 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-        const outputAt = (idx: number): string => JSON.stringify(Array.isArray(out[idx].content) ? out[idx].content[0] : undefined)
-
-        for (let i = 0; i < messages.length; i++) {
-            expect(outputAt(i)).not.toContain('omitted to save context')
-        }
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(JSON.stringify(cleared.messages[0])).toContain('Full output: file file_9 via ap_run_code.')
     })
 })
 
@@ -407,50 +382,6 @@ describe('estimateTokenCount', () => {
         const small = agentAiUtils.estimateTokenCount({ messages: [{ role: 'user', content: 'hi' }], systemPromptLength: 0 })
         const large = agentAiUtils.estimateTokenCount({ messages: [{ role: 'user', content: 'x'.repeat(4000) }], systemPromptLength: 4000 })
         expect(large).toBeGreaterThan(small)
-    })
-})
-
-describe('findDataArray', () => {
-    it('detects a top-level array', () => {
-        expect(agentAiUtils.findDataArray([1, 2, 3])).toEqual({ array: [1, 2, 3], path: 'root' })
-    })
-
-    it('detects a nested data/results/records array (Attio-style { data: [...] })', () => {
-        expect(agentAiUtils.findDataArray({ data: [{ id: 1 }] })?.path).toBe('data')
-        expect(agentAiUtils.findDataArray({ results: [1] })?.path).toBe('results')
-        expect(agentAiUtils.findDataArray({ records: [1] })?.path).toBe('records')
-    })
-
-    it('returns null when there is no array payload', () => {
-        expect(agentAiUtils.findDataArray({ id: 1, name: 'x' })).toBeNull()
-        expect(agentAiUtils.findDataArray('plain string')).toBeNull()
-    })
-})
-
-describe('buildLargeResultPreview', () => {
-    it('previews a record array, reports the count, and points to the fileId for the rest', () => {
-        const payload = { data: Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Deal ${i}`, history: 'x'.repeat(5000) })) }
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 1_400_000, fileId: 'file_abc', label: 'List deals' })
-        expect(text).toContain('50 record(s) at "data"')
-        expect(text).toContain('file_abc')
-        expect(text).toContain('ap_run_code')
-        expect(text).toContain('inputs.data')
-        // values are clipped, not the full 5000-char history
-        expect(text.length).toBeLessThan(4000)
-    })
-
-    it('clips deep/long values so the preview never reproduces the blob', () => {
-        const payload = [{ id: 1, blob: 'y'.repeat(10_000), nested: { deep: { deeper: { deepest: 'z'.repeat(10_000) } } } }]
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 200_000, fileId: 'f1' })
-        expect(text).not.toContain('y'.repeat(1000))
-        expect(text).not.toContain('z'.repeat(1000))
-    })
-
-    it('without a fileId, steers toward narrowing/paginating instead of a dead-end', () => {
-        const payload = { data: Array.from({ length: 10 }, (_, i) => ({ id: i })) }
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 200_000 })
-        expect(text.toLowerCase()).toMatch(/paginate|filter|narrow/)
-        expect(text).not.toContain('undefined')
     })
 })
 

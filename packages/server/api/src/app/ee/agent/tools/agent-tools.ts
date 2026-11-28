@@ -1,6 +1,5 @@
 import { isNil, isObject, isString, parseToJsonIfPossible, Permission, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
 import { ActionClassification, isReadOnlyClassification } from '@activepieces/pieces-framework'
-import { agentAiUtils } from '@activepieces/server-utils'
 import { Agent, AgentActionOutcome, AgentIcon, AgentRunSource, AgentTool, agentToolClassification, AgentToolType, AppConnectionStatus, AppConnectionType, ApplicationEventName, ColorName, DEFAULT_AGENT_MAX_STEPS, FileCompression, FileType, FlowRunStatus, FlowStatus, mcpToolNameUtils, Project, RunEnvironment } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
@@ -39,7 +38,6 @@ const CROSS_PROJECT_FLOW_LIMIT = 200
 const MAX_PRODUCED_FILES = 10
 const MAX_PRODUCED_FILE_BYTES = 25 * 1024 * 1024
 const MAX_RESULT_TEXT_CHARS = 20_000
-const LARGE_RESULT_OFFLOAD_BYTES = 64 * 1024
 const FLOW_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowStatus))
 const FLOW_RUN_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowRunStatus))
 
@@ -673,9 +671,6 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
     }
 }
 
-// A large successful read (e.g. a 1.4MB Attio query) is persisted as a .json file and replaced in
-// the model context with a compact shape preview + the fileId. The agent then processes the FULL
-// data in ap_run_code (inputFileIds → inputs.data) — the blob never floods the context.
 function buildActionRunOffload({ projectId, platformId, conversationId, pieceName, actionName, log }: {
     projectId: string
     platformId?: string
@@ -688,9 +683,7 @@ function buildActionRunOffload({ projectId, platformId, conversationId, pieceNam
         return undefined
     }
     return {
-        thresholdBytes: LARGE_RESULT_OFFLOAD_BYTES,
-        handle: async ({ payload, byteSize, label, statusNote }) => {
-            const json = JSON.stringify(payload, null, 2)
+        save: async ({ json }) => {
             const fileName = `${pieceName.replace('@activepieces/piece-', '')}-${actionName}.json`
             const { data: saved, error } = await tryCatch(() => fileService(log).save({
                 projectId,
@@ -703,10 +696,10 @@ function buildActionRunOffload({ projectId, platformId, conversationId, pieceNam
                 metadata: { mimetype: 'application/json', ...spreadIfDefined('conversationId', conversationId) },
             }))
             if (error || isNil(saved)) {
-                log.warn({ error, pieceName, actionName }, '[agent] large-result offload failed; falling back to inline truncation')
+                log.warn({ error, pieceName, actionName }, '[agent] Saving a large action result failed')
                 return null
             }
-            return agentAiUtils.buildLargeResultPreview({ payload, byteSize, fileId: saved.id, label, statusNote })
+            return saved.id
         },
     }
 }
@@ -844,7 +837,7 @@ async function runAgentCode({ toolInput, projects, platformId, userId, conversat
     const jsonValues = inputFiles
         .filter((f) => f.mimeType.includes('json') || f.name.toLowerCase().endsWith('.json'))
         .map((f) => parseToJsonIfPossible(Buffer.from(f.base64, 'base64').toString('utf8')))
-        .filter((v) => isObject(v) || Array.isArray(v))
+        .filter((v) => !isNil(v))
     const input: Record<string, unknown> = { ...baseInput }
     if (inputFiles.length > 0) {
         input.files = inputFiles

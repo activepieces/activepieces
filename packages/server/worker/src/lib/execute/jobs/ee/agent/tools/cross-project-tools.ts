@@ -3,7 +3,7 @@ import { ActionPreviewEvent, agentToolClassification } from '@activepieces/share
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
-import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, stableStringify, TaintState, truncateLargeResult } from './tool-primitives'
+import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, stableStringify, TaintState } from './tool-primitives'
 
 export function createProgressGuard() {
     const failureCounts = new Map<string, number>()
@@ -211,7 +211,6 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         success: rawSuccess,
                     })
                 }
-                const result = truncateLargeResult(rawResult)
                 const resultObj = isObject(rawResult) ? rawResult as Record<string, unknown> : {}
                 const meta = isObject(resultObj['_meta']) ? resultObj['_meta'] as Record<string, unknown> : undefined
                 // A card means something *happened*. Read-only lookups (read-verb actions,
@@ -230,12 +229,12 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         pieceName: toolInput.pieceName,
                         connectionLabel: typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined,
                         status: rawSuccess ? 'success' : 'failed',
-                        output: result,
+                        output: rawResult,
                         errorMessage: !rawSuccess ? extractUserFacingError({ result: rawResult, meta }) : undefined,
                         timestamp: new Date().toISOString(),
                     })
                 }
-                return result
+                return rawResult
             },
         }),
 
@@ -248,7 +247,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             }),
             execute: async (input) => {
                 taintState.tainted = true
-                return truncateLargeResult(await executeTool('ap_list_across_projects', input))
+                return executeTool('ap_list_across_projects', input)
             },
         }),
 
@@ -268,12 +267,12 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 taintState.tainted = true
                 const rawResult = await executeTool('ap_explore_data', toolInput)
                 progressGuard.recordConnectionResult({ pieceName: toolInput.pieceName, result: rawResult })
-                return truncateLargeResult(rawResult)
+                return rawResult
             },
         }),
 
         ap_run_code: tool({
-            description: 'Write and run JavaScript/TypeScript in a secure sandbox to compute, transform data, parse content, or manipulate files/images when no piece fits or code is simpler. Reach for this when a task is best solved with code (e.g. resize/convert an image, parse a CSV, do a calculation, reformat JSON) and there is no suitable piece action. Your code MUST export a function named `code`: `export const code = async (inputs) => { ... }`. The value you return becomes the result. To use npm packages, pass a `packageJson` string with a `dependencies` map — pure-JS packages only (e.g. "papaparse", "jimp"); native/binary modules like "sharp" or "canvas" will NOT load. To create an image/graphic from scratch, build an SVG string and return it as a `.svg` file (no dependency needed). To read user attachments OR an offloaded large tool result, pass their fileIds in `inputFileIds` — each becomes `inputs.files[i]` as `{ name, mimeType, base64 }`, and any JSON file is ALSO parsed for you as `inputs.data` (the object/array directly — no decoding needed; if you pass several JSON files it is an array in order). This is how you process a big result that came back as a preview + fileId: pass that fileId, read `inputs.data`, pull just the fields you need, and return a compact summary. For an image you generated earlier, pass its URL into `input` and `fetch()` it instead. To return files/images to the user, return an object with a `files` array of `{ name, mimeType, base64 }`; those are shown to the user automatically (do not also paste them into your reply). Prefer dedicated pieces for third-party integrations and authenticated API calls.',
+            description: 'Write and run JavaScript/TypeScript in a secure sandbox to compute, transform data, parse content, or manipulate files/images when no piece fits or code is simpler. Reach for this when a task is best solved with code (e.g. resize/convert an image, parse a CSV, do a calculation, reformat JSON) and there is no suitable piece action. Your code MUST export a function named `code`: `export const code = async (inputs) => { ... }`. The value you return becomes the result. To use npm packages, pass a `packageJson` string with a `dependencies` map — pure-JS packages only (e.g. "papaparse", "jimp"); native/binary modules like "sharp" or "canvas" will NOT load. To create an image/graphic from scratch, build an SVG string and return it as a `.svg` file (no dependency needed). To read user attachments OR a saved large tool result, pass their fileIds in `inputFileIds` — each becomes `inputs.files[i]` as `{ name, mimeType, base64 }`, and any JSON file is ALSO parsed for you as `inputs.data` (the parsed value directly, an object, array or string — no decoding needed; if you pass several JSON files it is an array in order). This is how you process a big result that came back cut with a saved fileId: pass that fileId, read `inputs.data`, pull just the fields you need, and return a compact summary. For an image you generated earlier, pass its URL into `input` and `fetch()` it instead. To return files/images to the user, return an object with a `files` array of `{ name, mimeType, base64 }`; those are shown to the user automatically (do not also paste them into your reply). Prefer dedicated pieces for third-party integrations and authenticated API calls.',
             inputSchema: z.object({
                 title: z.string().optional().describe('Short human-friendly label for the tool card, e.g. "Resize image", "Parse CSV", "Compute totals"'),
                 recipe: z.array(z.string()).optional().describe('Plain-English lines describing what the code does, written for a non-technical user. 3-6 short lines, no numbering, no code/syntax/variable names — each line is one human step of the logic (what it does and why) at a high altitude, NOT a line-by-line translation. E.g. ["Open up your spreadsheet", "Add together every value in the Amount column", "Round the total to two decimal places", "Hand back the final number"].'),
@@ -305,7 +304,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 if (typeof text === 'string') {
                     return { text, producedFiles }
                 }
-                return truncateLargeResult(rawResult)
+                return rawResult
             },
         }),
 

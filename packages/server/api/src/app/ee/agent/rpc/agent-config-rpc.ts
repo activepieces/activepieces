@@ -250,7 +250,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             : [...tierRun.candidates, ...(fastModelSeesMessages && !isNil(tierRun.fast) ? [tierRun.fast] : [])].map((candidate) => ({ provider: candidate.config.provider, modelId: candidate.modelId }))
         const catalog = await modelCatalog.load()
         const llmHistory = dropImagesForTextOnlyModels({
-            messages: agentAiUtils.collapseStaleToolOutputs({ messages: allMessages }),
+            messages: allMessages,
             models: modelsSeeingMessages.map((model) => catalog.lookup(model)),
         })
 
