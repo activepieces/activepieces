@@ -280,7 +280,6 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         log.debug({ phase: phaseState.phase, continuations, emptyContinuations, streamRetries }, 'Chat turn loop iteration')
         const uiPartsCountBefore = uiParts.length
         currentAttemptMessages = []
-        const clearBeforeAtAttemptStart = clearBefore
         const result = runStreamAttempt(llmMessages)
         const drained = await drainStream(result)
         const producedVisibleOutput = uiParts.length > uiPartsCountBefore
@@ -317,7 +316,6 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             if (shouldRetryStream({ producedVisibleOutput: producedVisibleOutput || drained?.lastStepSentContent === true, streamRetries })) {
                 streamRetries++
                 log.warn({ streamRetries, error: streamError }, 'Chat stream failed before any visible output — retrying the turn')
-                clearBefore = clearBeforeAtAttemptStart
                 streamError = null
                 await delayWithJitter(STREAM_RETRY_BASE_DELAY_MS)
                 continue

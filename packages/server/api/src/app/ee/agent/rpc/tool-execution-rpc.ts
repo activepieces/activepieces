@@ -294,10 +294,6 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 const MAX_APPROVAL_BLOCK_MS = 50_000
 const CHAT_ONLY_TOOL_PREFIX = '__'
 const OWNER_SCOPED_TOOLS = ['ap_remember']
-function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
-    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
-}
-
 async function approvedByHuman({ toolName, toolInput, conversationId, runId }: { toolName: string, toolInput: Record<string, unknown>, conversationId?: string, runId?: string }): Promise<boolean> {
     const { [APPROVED_GATE_KEY]: gateId, ...requested } = toolInput
     if (typeof gateId !== 'string') {
@@ -326,6 +322,10 @@ const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
 const UNATTENDED_FORBIDDEN_TOOLS = ['ap_run_code', 'ap_execute_action', 'ap_explore_data', 'ap_list_across_projects', ...AGENT_SURFACE_TOOLS]
 const KNOWLEDGE_BASE_SEARCH_LIMIT = 5
 const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
+
+function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
+    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
+}
 
 async function pieceToolModel({ configuredRun, input, log }: { configuredRun: ConfiguredToolRun, input: ExecutePieceToolRequest, log: FastifyBaseLogger }): Promise<LanguageModel> {
     const { projectId, platformId, modelTierId } = configuredRun

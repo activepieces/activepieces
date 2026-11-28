@@ -1,4 +1,5 @@
 import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { ActionPreviewEvent, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
@@ -229,7 +230,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         pieceName: toolInput.pieceName,
                         connectionLabel: typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined,
                         status: rawSuccess ? 'success' : 'failed',
-                        output: rawResult,
+                        output: await largeResultUtils.boundToolResult({ result: rawResult, toolName: 'ap_execute_action' }),
                         errorMessage: !rawSuccess ? extractUserFacingError({ result: rawResult, meta }) : undefined,
                         timestamp: new Date().toISOString(),
                     })
