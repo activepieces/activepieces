@@ -1,5 +1,4 @@
 import { ActivepiecesError, ErrorCode, isNil, Permission } from '@activepieces/core-utils'
-import { RUN_CODE_TOOL_NAME } from '@activepieces/server-utils'
 import { AIProviderModelMetadata, CHAT_ALLOWED_MIME_TYPES, FileCompression, FileType } from '@activepieces/shared'
 import { ModelMessage, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
@@ -115,7 +114,7 @@ async function readConversationFile({ platformId, conversationId, userId, access
 
 async function canReadRuns({ userId, projectId, log }: { userId: string, projectId: string, log: FastifyBaseLogger }): Promise<boolean> {
     const checker = await resolvePermissionChecker({ userId, projectId, log })
-    return isNil(checker.check(Permission.READ_RUN, RUN_CODE_TOOL_NAME))
+    return isNil(checker.check(Permission.READ_RUN, 'ap_run_code'))
 }
 
 function dropImagesForTextOnlyModels({ messages, models }: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CUT_NOTICE_PREFIX, largeResultUtils, MAX_TOOL_RESULT_BYTES, MAX_TOOL_RESULT_CHARS } from '../src/large-result-utils'
+import { CUT_NOTICE_PREFIX, largeResultUtils, MAX_TOOL_RESULT_BYTES, MAX_TOOL_RESULT_CHARS, SaveFullOutput } from '../src/large-result-utils'
 
 function gmailSearchOutput(messageCount: number) {
     return {
@@ -81,7 +81,7 @@ describe('largeResultUtils.boundToolResult', () => {
         saved.push(json)
         return 'file_1'
     }
-    const bound = (result: unknown, save?: (args: { json: string, fileName: string }) => Promise<string | null>) => largeResultUtils.boundToolResult({ result, toolName, ...(save ? { save } : {}) })
+    const bound = (result: unknown, saveFullOutput?: SaveFullOutput) => largeResultUtils.boundToolResult({ result, toolName, ...(saveFullOutput ? { saveFullOutput } : {}) })
 
     it('returns a result under the budget as the same object', async () => {
         const result = textResult('x'.repeat(39_000))
@@ -121,8 +121,8 @@ describe('largeResultUtils.boundToolResult', () => {
 
         expect(JSON.parse(saved[0])).toEqual(result)
         expect(bounded).toMatchObject({ url: 'https://example.com' })
-        expect(JSON.parse(bodyOf(bounded)).content[0]).toEqual({ id: 0, title: 'photo 0' })
-        expect(largeResultUtils.cutBodyOf(bounded)).toMatchObject({ content: expect.any(Array) })
+        expect(JSON.parse(bodyOf(bounded))[0]).toEqual({ id: 0, title: 'photo 0' })
+        expect(largeResultUtils.cutBodyOf(bounded)).toEqual(expect.arrayContaining([{ id: 0, title: 'photo 0' }]))
     })
 
     it('leaves image parts untouched and does not count them', async () => {
@@ -143,8 +143,9 @@ describe('largeResultUtils.boundToolResult', () => {
         const bounded = await bound(textResult(text), saveInto(saved))
 
         expect(JSON.parse(saved[0])).toBe(text)
-        expect(largeResultUtils.savedFileIdOf(bounded)).toBe('file_1')
-        expect(largeResultUtils.cutBodyOf(textResult('plain'))).toBeUndefined()
+        expect(largeResultUtils.savedFileNoteOf(bounded)).toContain('file_1')
+        expect(largeResultUtils.wasCut(bounded)).toBe(true)
+        expect(largeResultUtils.wasCut(textResult('plain'))).toBe(false)
     })
 
     it('names no file when there is no save or the save fails', async () => {
@@ -154,7 +155,7 @@ describe('largeResultUtils.boundToolResult', () => {
         }
         for (const bounded of [await bound(result), await bound(result, failing)]) {
             expect(noticeOf(bounded).startsWith(CUT_NOTICE_PREFIX)).toBe(true)
-            expect(largeResultUtils.savedFileIdOf(bounded)).toBeUndefined()
+            expect(largeResultUtils.savedFileNoteOf(bounded)).toBe('')
         }
     })
 
@@ -171,6 +172,37 @@ describe('largeResultUtils.boundToolResult', () => {
         expect(bounded).toMatchObject({ billedAtCost: true, _meta: { connectionLabel: 'Work' } })
         expect(bounded).not.toHaveProperty('structuredContent')
         expect(bounded).not.toHaveProperty('other')
+    })
+
+    it('saves the payload of a summary line plus payload, and every part otherwise', async () => {
+        const saved: string[] = []
+        const payload = { rows: Array.from({ length: 2_000 }, (_, id) => ({ id, body: 'b'.repeat(40) })) }
+        await bound({ content: [{ type: 'text', text: '✅ List Rows completed (run r1).' }, { type: 'text', text: JSON.stringify(payload) }] }, saveInto(saved))
+        await bound({ content: [{ type: 'text', text: 'a'.repeat(30_000) }, { type: 'text', text: 'b'.repeat(30_000) }] }, saveInto(saved))
+
+        expect(JSON.parse(saved[0])).toEqual(payload)
+        expect(JSON.parse(saved[1])).toEqual(['a'.repeat(30_000), 'b'.repeat(30_000)])
+    })
+
+    it('keeps the failure prefix of a large text field visible first', async () => {
+        const bounded = await bound({ text: `❌ Code failed: ${'e'.repeat(80_000)}`, producedFiles: [] })
+        expect(bodyOf(bounded).startsWith('❌ Code failed')).toBe(true)
+        expect(bounded).toMatchObject({ producedFiles: [] })
+    })
+
+    it('counts audio and malformed image parts, keeping only well-formed images untouched', async () => {
+        const image = { type: 'image', data: 'i'.repeat(100_000), mimeType: 'image/png' }
+        const others = [{ type: 'audio', data: 'a'.repeat(100_000), mimeType: 'audio/mp3' }, { type: 'image', data: 'm'.repeat(100_000) }]
+        const bounded = await bound({ content: [image, ...others] })
+
+        expect(contentOf(bounded)).toContain(image)
+        expect(serializedSize({ content: contentOf(bounded).filter((part) => part !== image) })).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
+    })
+
+    it('does not over-cut escape-heavy text', async () => {
+        const bounded = await bound(textResult('"'.repeat(80_000)))
+        expect(bodyOf(bounded).length).toBeGreaterThan(15_000)
+        expect(serializedSize(bounded)).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
     })
 
     it('ignores structuredContent when measuring', async () => {

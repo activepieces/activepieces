@@ -3,6 +3,7 @@ import { ACTIVEPIECES_CHAT_TIERS, PersistedAgentPartType, PersistedToolCallStatu
 import { ModelMessage } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { agentAiUtils } from '../src/agent-ai-utils'
+import { largeResultUtils } from '../src/large-result-utils'
 import { modelCatalog } from '../src/model-catalog'
 
 const { sanitizeTruncatedAssistantTail } = agentAiUtils
@@ -366,14 +367,15 @@ describe('clearStaleToolOutputs', () => {
         expect(JSON.stringify(later.messages.slice(0, 10))).toBe(JSON.stringify(first.messages))
     })
 
-    it('points a cleared result at its saved file', () => {
-        const saved = 'x'.repeat(5_000) + ' Full output is saved as file file_9: to use the rest'
+    it('points a cleared result at its saved file', async () => {
+        const bounded = await largeResultUtils.boundToolResult({ result: { content: [{ type: 'text', text: 'x'.repeat(80_000) }] }, toolName: 'ap_explore_data', saveFullOutput: async () => 'file_9' })
         const messages: ModelMessage[] = [
-            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: saved } }] },
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'json', value: JSON.parse(JSON.stringify(bounded)) } }] },
             ...toolResults({ count: 10, chars: 5_000 }),
         ]
         const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
-        expect(JSON.stringify(cleared.messages[0])).toContain('Full output: file file_9 via ap_run_code.')
+        expect(JSON.stringify(cleared.messages[0])).toContain(largeResultUtils.savedFileNoteOf(bounded))
+        expect(largeResultUtils.savedFileNoteOf(bounded)).toContain('file_9')
     })
 })
 

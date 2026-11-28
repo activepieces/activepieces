@@ -96,7 +96,7 @@ async function runTask({ deps, title, brief, taskId, progressId, kind = 'task' }
         creditsLeft: creditsLeftFor(progressId),
         stopWhen: [isLoopFinished(), hasToolCall(TASK_COMPLETION_TOOL_NAME)],
         ...spreadIfDefined('skills', profile.skills),
-        ...spreadIfDefined('saveLargeOutput', profile.saveLargeOutput),
+        ...spreadIfDefined('saveFullOutput', profile.saveFullOutput),
         sinks: {
             drainStream: async (result) => {
                 await result.consumeStream()
@@ -323,21 +323,17 @@ function timelineFrom(parts: PersistedAgentPart[]): SubagentTimelineEntry[] {
     })
 }
 
-function unwrapLargeResponse(value: unknown): unknown {
-    return largeResultUtils.cutBodyOf(value) ?? value
-}
-
 function returnedPage(output: unknown): boolean {
     if (isNil(output)) {
         return false
     }
     const parsed = parseToJsonIfPossible(output)
     const hasPageText = isObject(parsed) && (typeof parsed['content'] === 'string' || typeof parsed['markdown'] === 'string')
-    return hasPageText || largeResultUtils.cutBodyOf(parsed) !== undefined
+    return hasPageText || largeResultUtils.wasCut(parsed)
 }
 
 function searchResults(output: unknown): SubagentLink[] {
-    const parsed = unwrapLargeResponse(parseToJsonIfPossible(output))
+    const parsed = largeResultUtils.cutBodyOf(parseToJsonIfPossible(output))
     if (!isObject(parsed) || !Array.isArray(parsed['results'])) {
         return []
     }
@@ -430,7 +426,7 @@ const PAGE_READ_TOOLS = ['ap_fetch_url', 'ap_scrape_url']
 const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS]
 
 const TASK_PROFILES: Record<TaskKind, (deps: TaskDeps) => TaskProfile> = {
-    task: ({ workerTools, models, guides, saveLargeOutput }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides }, ...spreadIfDefined('saveLargeOutput', saveLargeOutput) }),
+    task: ({ workerTools, models, guides, saveFullOutput }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides }, ...spreadIfDefined('saveFullOutput', saveFullOutput) }),
     research: ({ workerTools, researchModels }) => ({ tools: researchTools(workerTools), models: researchModels }),
 }
 
@@ -474,7 +470,7 @@ type TaskDeps = {
     eventEmitter: AgentEventEmitter
     abortSignal: AbortSignal
     log: RunAgentTurnParams['log']
-    saveLargeOutput?: RunAgentTurnParams['saveLargeOutput']
+    saveFullOutput?: RunAgentTurnParams['saveFullOutput']
 }
 
 type TaskKind = 'task' | 'research'
@@ -483,7 +479,7 @@ type TaskProfile = {
     tools: ToolSet
     models: RunAgentTurnParams['models']
     skills?: RunAgentTurnParams['skills']
-    saveLargeOutput?: RunAgentTurnParams['saveLargeOutput']
+    saveFullOutput?: RunAgentTurnParams['saveFullOutput']
 }
 
 type TaskRunOutput = {

@@ -424,18 +424,18 @@ describe('createTaskSubagentTools', () => {
     })
 
     it('lets a task save large outputs but not a researcher, which has no ap_run_code to read them', async () => {
-        const saveLargeOutput = vi.fn(async () => 'file_1')
+        const saveFullOutput = vi.fn(async () => 'file_1')
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveLargeOutput, tools: toolSet(['ap_web_search']) })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveFullOutput, tools: toolSet(['ap_web_search']) })
 
         await tasks['ap_run_task'].execute?.({ title: 'Build', brief: 'Do it' }, EXECUTION_OPTIONS)
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
-        expect(runAgentTurn.mock.calls[0][0].saveLargeOutput).toBe(saveLargeOutput)
-        expect(runAgentTurn.mock.calls[1][0].saveLargeOutput).toBeUndefined()
+        expect(runAgentTurn.mock.calls[0][0].saveFullOutput).toBe(saveFullOutput)
+        expect(runAgentTurn.mock.calls[1][0].saveFullOutput).toBeUndefined()
     })
 
     it('shows the latest step title on the card when the task sends no status', async () => {

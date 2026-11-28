@@ -268,6 +268,9 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 
         log.debug({ tool: { name: input.toolName, input: input.toolInput } }, '[agentRpc#executeAgentTool] Tool invoke')
         const startedAt = Date.now()
+        if (!isNil(input.conversationId) && loadsInputFiles(input)) {
+            await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
+        }
         const confined = input.source === AgentRunSource.CHAT
             ? null
             : await confinedRunFor({ conversationId: input.conversationId })
@@ -291,6 +294,10 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 const MAX_APPROVAL_BLOCK_MS = 50_000
 const CHAT_ONLY_TOOL_PREFIX = '__'
 const OWNER_SCOPED_TOOLS = ['ap_remember']
+function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
+    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
+}
+
 async function approvedByHuman({ toolName, toolInput, conversationId, runId }: { toolName: string, toolInput: Record<string, unknown>, conversationId?: string, runId?: string }): Promise<boolean> {
     const { [APPROVED_GATE_KEY]: gateId, ...requested } = toolInput
     if (typeof gateId !== 'string') {

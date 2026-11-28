@@ -1,20 +1,18 @@
 import { isObject, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 
-async function boundToolResult({ result, toolName, save }: { result: unknown, toolName: string, save?: SaveFullOutput }): Promise<unknown> {
+async function boundToolResult({ result, toolName, saveFullOutput }: { result: unknown, toolName: string, saveFullOutput?: SaveFullOutput }): Promise<unknown> {
     const total = visibleSize(result)
     if (total <= MAX_TOOL_RESULT_CHARS) {
         return result
     }
     const { parts, kept } = splitResult(result)
     const fullData = fullDataOf({ result, parts })
-    const fileId = await saveFullData({ fullData, fileName: `${toolName}-result.json`, save })
+    const fileId = await saveFullData({ fullData, fileName: `${toolName}-result.json`, saveFullOutput })
     const saved = fileId === null ? null : { fileId, shape: describeShape(fullData) }
-    const notice = (shown: number): string => cutNotice({ shown, total, saved })
     return fitOutput({
-        parts: parts.map((part): Part => part.kind === 'media' ? part : { kind: 'data', value: expandJson({ value: part.value }) }),
+        parts: mapData({ parts, map: (value) => expandJson({ value }) }),
         kept,
-        notice,
-        budget: MAX_TOOL_RESULT_CHARS - notice(total).length - render(kept).length,
+        notice: (shown) => cutNotice({ shown, total, saved }),
     })
 }
 
@@ -33,42 +31,48 @@ function fitToBudget<T>({ value, maxBytes, wrap }: {
     return null
 }
 
-function textOf(result: unknown): string | null {
+function textPartsOf(result: unknown): string[] | null {
     if (!isObject(result) || !Array.isArray(result['content'])) {
         return null
     }
-    return result['content']
-        .filter((part): part is { type: 'text', text: string } => isObject(part) && part['type'] === 'text' && typeof part['text'] === 'string')
-        .map((part) => part.text)
-        .join('\n')
+    return result['content'].flatMap((part) => isObject(part) && part['type'] === 'text' && typeof part['text'] === 'string' ? [part['text']] : [])
 }
 
-function modelVisibleBytes(result: unknown): number | null {
-    return byteSizeOf(textOf(result) ?? result)
-}
-
-function savedFileIdOf(output: unknown): string | undefined {
-    return SAVED_FILE_PATTERN.exec(render(output))?.[1]
+function wasCut(result: unknown): boolean {
+    return textPartsOf(result)?.at(-1)?.startsWith(CUT_NOTICE_PREFIX) ?? false
 }
 
 function cutBodyOf(result: unknown): unknown {
-    const texts = isObject(result) && Array.isArray(result['content'])
-        ? result['content'].flatMap((part) => isObject(part) && typeof part['text'] === 'string' ? [part['text']] : [])
-        : []
-    if (!(texts.at(-1)?.startsWith(CUT_NOTICE_PREFIX) ?? false)) {
-        return undefined
-    }
-    return parseJsonText(texts.slice(0, -1).join(''))
+    return wasCut(result) ? parseJsonText(textPartsOf(result)?.slice(0, -1).join('') ?? '') : result
 }
 
-function fitOutput({ parts, kept, notice, budget }: { parts: Part[], kept: Record<string, unknown>, notice: (shown: number) => string, budget: number }): Record<string, unknown> {
-    const shown = fitParts({ parts, budget: Math.max(budget, 0) })
-    const output = { content: [...shown.map(toContentPart), { type: 'text', text: notice(textSize(shown)) }], ...kept }
-    const overshoot = visibleSize(output) - MAX_TOOL_RESULT_CHARS
-    if (overshoot <= 0 || budget <= 0) {
-        return output
+function savedFileNoteOf(output: unknown): string {
+    const fileId = SAVED_FILE_PATTERN.exec(render(output))?.[1]
+    return fileId === undefined ? '' : ` Full output: file ${fileId} via ${RUN_CODE_TOOL_NAME}.`
+}
+
+function fitOutput({ parts, kept, notice }: { parts: Part[], kept: Record<string, unknown>, notice: (shown: number) => string }): Record<string, unknown> {
+    const emptyOutput = { content: [{ type: 'text', text: notice(MAX_TOOL_RESULT_CHARS) }], ...kept }
+    const fitted = fitParts({ parts, budget: MAX_TOOL_RESULT_CHARS - visibleSize(emptyOutput) })
+    const escapeTrimmed = trimOvershoot({ shown: fitted, kept, notice, ratio: escapeRatio(fitted) })
+    return toOutput({ shown: trimOvershoot({ shown: escapeTrimmed, kept, notice, ratio: 1 }), kept, notice })
+}
+
+function trimOvershoot({ shown, kept, notice, ratio }: { shown: Part[], kept: Record<string, unknown>, notice: (shown: number) => string, ratio: number }): Part[] {
+    const overshoot = visibleSize(toOutput({ shown, kept, notice })) - MAX_TOOL_RESULT_CHARS
+    if (overshoot <= 0) {
+        return shown
     }
-    return fitOutput({ parts, kept, notice, budget: budget - Math.max(overshoot, Math.ceil(budget * MIN_BUDGET_STEP)) })
+    return cutInOrder({ parts: shown, budget: Math.max(textSize(shown) - Math.ceil(overshoot / ratio) - CUT_MARGIN_CHARS, 0) })
+}
+
+function escapeRatio(parts: Part[]): number {
+    const raw = textSize(parts)
+    return raw === 0 ? 1 : Math.max(serializedPartsSize(parts) / raw, 1)
+}
+
+function toOutput({ shown, kept, notice }: { shown: Part[], kept: Record<string, unknown>, notice: (shown: number) => string }): Record<string, unknown> {
+    return { content: [...shown.map(toContentPart), { type: 'text', text: notice(textSize(shown)) }], ...kept }
 }
 
 function splitResult(result: unknown): { parts: Part[], kept: Record<string, unknown> } {
@@ -90,7 +94,8 @@ function splitResult(result: unknown): { parts: Part[], kept: Record<string, unk
             folded[key] = value
         }
     }
-    const foldedParts: Part[] = Object.keys(folded).length === 0 ? [] : [{ kind: 'data', value: folded }]
+    const foldedValues = Object.values(folded)
+    const foldedParts: Part[] = foldedValues.length === 0 ? [] : [{ kind: 'data', value: foldedValues.length === 1 && typeof foldedValues[0] === 'string' ? foldedValues[0] : folded }]
     return { parts: [...(Array.isArray(content) ? content.map(toPart) : []), ...foldedParts], kept }
 }
 
@@ -105,13 +110,14 @@ function fullDataOf({ result, parts }: { result: unknown, parts: Part[] }): unkn
         return result
     }
     const values = parts.flatMap((part) => part.kind === 'data' ? [parseJsonText(part.value)] : [])
-    if (values.length <= 1) {
-        return values[0]
+    if (values.length === 2 && isSummaryLine(values[0])) {
+        return values[1]
     }
-    const sized = values.map((value) => ({ value, size: render(value).length }))
-    const total = sized.reduce((sum, item) => sum + item.size, 0)
-    const largest = sized.reduce((best, item) => item.size > best.size ? item : best)
-    return largest.size >= total * DOMINANT_SHARE ? largest.value : values
+    return values.length === 1 ? values[0] : values
+}
+
+function isSummaryLine(value: unknown): boolean {
+    return typeof value === 'string' && value.length <= SUMMARY_LINE_CHARS && !value.includes('\n')
 }
 
 function expandJson({ value, depth = 0, ancestors = new Set<object>() }: { value: unknown, depth?: number, ancestors?: Set<object> }): unknown {
@@ -144,13 +150,17 @@ function fitParts({ parts, budget }: { parts: Part[], budget: number }): Part[] 
     }
     for (const limits of SHRINK_LADDER) {
         const shrunk = shrinkParts({ parts, limits })
-        if (textSize(shrunk) <= budget) return shrunk
+        if (serializedPartsSize(shrunk) <= budget) return shrunk
     }
     return cutInOrder({ parts: shrinkParts({ parts, limits: SMALLEST_LIMITS }), budget })
 }
 
 function shrinkParts({ parts, limits }: { parts: Part[], limits: ShrinkLimits }): Part[] {
-    return parts.map((part) => part.kind === 'media' ? part : { kind: 'data', value: shrinkValue({ value: part.value, limits }) })
+    return mapData({ parts, map: (value) => shrinkValue({ value, limits }) })
+}
+
+function mapData({ parts, map }: { parts: Part[], map: (value: unknown) => unknown }): Part[] {
+    return parts.map((part) => part.kind === 'media' ? part : { kind: 'data', value: map(part.value) })
 }
 
 function shrinkValue({ value, limits, ancestors = new Set<object>() }: { value: unknown, limits: ShrinkLimits, ancestors?: Set<object> }): unknown {
@@ -201,10 +211,10 @@ function cutString({ text, keep }: { text: string, keep: number }): string {
     return `${text.slice(0, headEnd)}…[${tailStart - headEnd} chars omitted]${text.slice(tailStart)}`
 }
 
-async function saveFullData({ fullData, fileName, save }: { fullData: unknown, fileName: string, save: SaveFullOutput | undefined }): Promise<string | null> {
+async function saveFullData({ fullData, fileName, saveFullOutput }: { fullData: unknown, fileName: string, saveFullOutput: SaveFullOutput | undefined }): Promise<string | null> {
     const json = serialize(fullData)
-    if (save === undefined || json === null) return null
-    const { data } = await tryCatch(() => save({ json, fileName }))
+    if (saveFullOutput === undefined || json === null) return null
+    const { data } = await tryCatch(() => saveFullOutput({ json, fileName }))
     return data ?? null
 }
 
@@ -235,6 +245,10 @@ function toContentPart(part: Part): unknown {
     return part.kind === 'media' ? part.part : { type: 'text', text: render(part.value) }
 }
 
+function serializedPartsSize(parts: Part[]): number {
+    return parts.reduce((sum, part) => part.kind === 'media' ? sum : sum + render(toContentPart(part)).length + 1, 0)
+}
+
 function textSize(parts: Part[]): number {
     return parts.reduce((sum, part) => part.kind === 'media' ? sum : sum + render(part.value).length, 0)
 }
@@ -248,7 +262,7 @@ function visibleSize(result: unknown): number {
 }
 
 function isMediaPart(part: unknown): boolean {
-    return isObject(part) && typeof part['type'] === 'string' && MEDIA_PART_TYPES.includes(part['type'])
+    return isObject(part) && part['type'] === 'image' && typeof part['data'] === 'string' && typeof part['mimeType'] === 'string'
 }
 
 function byteSizeOf(value: unknown): number | null {
@@ -267,8 +281,8 @@ function serialize(value: unknown): string | null {
 }
 
 const HEAD_SHARE = 0.8
-const MIN_BUDGET_STEP = 0.02
-const DOMINANT_SHARE = 0.9
+const CUT_MARGIN_CHARS = 100
+const SUMMARY_LINE_CHARS = 500
 const MAX_DEPTH = 32
 const TOO_DEEP = '…[nested too deep]'
 const SMALL_FIELD_CHARS = 200
@@ -276,8 +290,8 @@ const KEPT_FIELDS_CHARS = 1_000
 const SHAPE_FIELD_LIMIT = 8
 const SHAPE_KEY_CHARS = 40
 const SAVED_FILE_PREFIX = 'Full output is saved as file'
+const RUN_CODE_TOOL_NAME = 'ap_run_code'
 const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`)
-const MEDIA_PART_TYPES = ['image', 'media', 'file', 'audio']
 const ENVELOPE_KEYS = ['content', 'structuredContent']
 const SMALLEST_LIMITS: ShrinkLimits = { maxStringLength: 40, maxArrayItems: 10 }
 
@@ -301,15 +315,14 @@ export const MAX_TOOL_RESULT_BYTES = 128 * 1024
 
 export const CUT_NOTICE_PREFIX = '[Output cut:'
 
-export const RUN_CODE_TOOL_NAME = 'ap_run_code'
-
 export const largeResultUtils = {
     boundToolResult,
     fitToBudget,
-    textOf,
-    modelVisibleBytes,
-    savedFileIdOf,
+    byteSizeOf,
+    textPartsOf,
+    wasCut,
     cutBodyOf,
+    savedFileNoteOf,
 }
 
 export type SaveFullOutput = (args: { json: string, fileName: string }) => Promise<string | null>

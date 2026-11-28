@@ -69,7 +69,7 @@ export function drainOf({ state }: { state: StepContentState }): StreamDrain {
     return { lastStepSentContent: state.sentWhenFailed ?? state.sentInStep }
 }
 
-export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills, saveLargeOutput }: RunAgentTurnParams): Promise<AgentTurnResult> {
+export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills, saveFullOutput }: RunAgentTurnParams): Promise<AgentTurnResult> {
     const drainStream = sinks?.drainStream ?? ((result: ReturnType<typeof streamText>) => result.consumeStream())
     const onProgress = sinks?.onProgress ?? (() => {})
     const baseStopCondition = stopWhen ?? isLoopFinished()
@@ -102,7 +102,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         tokenBudgetSpent,
     ]
     const reroutedCallIds = new Set<string>()
-    const boundedTools = boundToolOutputs({ tools, saveLargeOutput })
+    const boundedTools = boundToolOutputs({ tools, saveFullOutput })
     const skillSurface = isNil(skills) ? null : buildSkillSurface({
         tools: boundedTools,
         surface: skills.surface,
@@ -634,13 +634,13 @@ function boundContextForStep({ baseMessages, steps, systemPrompt, provider, clea
     return { messages: agentAiUtils.stripThinkingBlocks(cleared.messages, provider), clearBefore: cleared.clearBefore }
 }
 
-function boundToolOutputs({ tools, saveLargeOutput }: { tools: ToolSet, saveLargeOutput: RunAgentTurnParams['saveLargeOutput'] }): ToolSet {
+function boundToolOutputs({ tools, saveFullOutput }: { tools: ToolSet, saveFullOutput: RunAgentTurnParams['saveFullOutput'] }): ToolSet {
     return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
         const execute = toolDef.execute
         if (isNil(execute) || SHAPED_OUTPUT_TOOL_NAMES.includes(name)) {
             return [name, toolDef]
         }
-        return [name, { ...toolDef, execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => largeResultUtils.boundToolResult({ result: await execute(input, options), toolName: name, ...spreadIfDefined('save', saveLargeOutput) }) }]
+        return [name, { ...toolDef, execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => largeResultUtils.boundToolResult({ result: await execute(input, options), toolName: name, ...spreadIfDefined('saveFullOutput', saveFullOutput) }) }]
     }))
 }
 
@@ -733,7 +733,7 @@ export type RunAgentTurnParams = {
     onModelOutcome?: (outcome: { turnModel: TurnModel, signal: ProviderOutcomeSignal }) => void
     onStepModel?: (turnModel: TurnModel) => void
     skills?: { surface: SkillSurface, guides: Record<string, string>, preloaded?: string[] }
-    saveLargeOutput?: SaveFullOutput
+    saveFullOutput?: SaveFullOutput
 }
 
 export type AgentTurnResult = {
