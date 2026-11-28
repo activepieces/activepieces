@@ -18,6 +18,7 @@ export function useSignInMethods(
     );
   const selfHosted = edition === ApEdition.ENTERPRISE;
   const cloud = edition === ApEdition.CLOUD;
+  const { isSuccess: domainsLoaded } = emailDomainQueries.useEmailDomains();
   const verifiedDomains = emailDomainQueries.useVerifiedDomains();
   const domainVerified = verifiedDomains.length > 0;
   const working: Record<SignInMethod, boolean> = {
@@ -29,7 +30,7 @@ export function useSignInMethods(
   return {
     selfHosted,
     cloud,
-    locked: cloud && !domainVerified,
+    locked: cloud && domainsLoaded && !domainVerified,
     verifiedDomains,
     working,
     isOnlyWorkingMethod: (method) =>

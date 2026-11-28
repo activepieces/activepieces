@@ -822,6 +822,47 @@ describe('SSOPage', () => {
     ).toBe(true);
   });
 
+  it('leaves the sign-in methods unlocked on Cloud while the domains load, then locks them', async () => {
+    flagState.edition = 'cloud';
+    let resolveList: (domains: unknown[]) => void = () => undefined;
+    emailDomainApiMock.list.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    const client = await mount({ settle: false });
+
+    expect(emailDomainApiMock.list).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(['email-domains'])?.status).toBe('pending');
+    expect(screen.queryByText('Verify your domain to unlock')).toBeNull();
+    expect(
+      screen
+        .getByRole('switch', { name: 'Email and password' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+
+    await act(async () => resolveList([]));
+
+    expect(
+      await screen.findByText('Verify your domain to unlock'),
+    ).toBeDefined();
+  });
+
+  it('does not lock the sign-in methods on Cloud when the domains fail to load', async () => {
+    flagState.edition = 'cloud';
+    emailDomainApiMock.list.mockRejectedValue(new Error('Request failed'));
+    const client = await mount();
+
+    expect(client.getQueryState(['email-domains'])?.status).toBe('error');
+    expect(screen.queryByText('Verify your domain to unlock')).toBeNull();
+    expect(
+      screen
+        .getByRole('switch', { name: 'Email and password' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
   it('unlocks the sign-in methods on Cloud and names the verified domain', async () => {
     flagState.edition = 'cloud';
     setDomains([verifiedDomain]);
@@ -1441,7 +1482,7 @@ function setPlatform(overrides: Record<string, unknown>) {
   };
 }
 
-async function mount() {
+async function mount({ settle = true }: { settle?: boolean } = {}) {
   const client = newQueryClient();
   render(
     <MemoryRouter>
@@ -1450,7 +1491,10 @@ async function mount() {
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  await waitFor(() => expect(client.isFetching()).toBe(0));
+  if (settle) {
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  }
+  return client;
 }
 
 async function mountSetupPage() {
