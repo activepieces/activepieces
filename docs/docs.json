@@ -481,7 +481,9 @@
                           "admin-guide/security/audit-logs/sso-domain-expired",
                           "admin-guide/security/audit-logs/sso-saml-connected",
                           "admin-guide/security/audit-logs/sso-saml-replaced",
-                          "admin-guide/security/audit-logs/sso-saml-disabled"
+                          "admin-guide/security/audit-logs/sso-saml-disabled",
+                          "admin-guide/security/audit-logs/sso-saml-enabled",
+                          "admin-guide/security/audit-logs/sso-saml-removed"
                         ]
                       }
                     ]
@@ -553,7 +555,9 @@
                           "admin-guide/security/audit-logs/sso-domain-expired",
                           "admin-guide/security/audit-logs/sso-saml-connected",
                           "admin-guide/security/audit-logs/sso-saml-replaced",
-                          "admin-guide/security/audit-logs/sso-saml-disabled"
+                          "admin-guide/security/audit-logs/sso-saml-disabled",
+                          "admin-guide/security/audit-logs/sso-saml-enabled",
+                          "admin-guide/security/audit-logs/sso-saml-removed"
                         ]
                       },
                       "admin-guide/guides/event-streaming"
