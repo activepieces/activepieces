@@ -9,11 +9,11 @@ export const getAiAnswerAction = createAction({
   classification: 'READ',
   displayName: 'Get AI Answer',
   description:
-    'Get the answer that Google AI Mode, the Google AI Overview, Bing AI Mode, the Bing AI Overview, ChatGPT or Gemini shows for a prompt, with the sources it cites.',
+    'Get the answer that Google AI Mode, the Google AI Overview, Bing AI Mode, the Bing AI Overview, ChatGPT, Gemini or Meta AI shows for a prompt, with the sources it cites.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Sends a prompt to one AI search engine (Google AI Mode, Google AI Overview, Bing AI Mode, Bing AI Overview, ChatGPT or Gemini) in one country and returns the answer users see, as Markdown and plain text, with the cited source URLs. Use it to check what an AI engine says about a topic or a brand; use Search Google for plain web results. Takes 15 to 60 seconds and uses cloro credits; safe to retry.',
+      'Sends a prompt to one AI search engine (Google AI Mode, Google AI Overview, Bing AI Mode, Bing AI Overview, ChatGPT, Gemini or Meta AI) in one country and returns the answer users see, as Markdown and plain text, with the cited source URLs. Use it to check what an AI engine says about a topic or a brand; use Search Google for plain web results. Takes 15 to 60 seconds and uses cloro credits; safe to retry.',
     idempotent: true,
   },
   props: {
@@ -30,6 +30,7 @@ export const getAiAnswerAction = createAction({
           { label: 'Bing AI Overview', value: 'bing_ai_overview' },
           { label: 'ChatGPT', value: 'chatgpt' },
           { label: 'Gemini', value: 'gemini' },
+          { label: 'Meta AI', value: 'meta_ai' },
         ],
       },
     }),
@@ -139,6 +140,7 @@ const ENGINE_PATHS: Record<string, string> = {
   bing_ai_mode: '/v1/monitor/bing/aimode',
   chatgpt: '/v1/monitor/chatgpt',
   gemini: '/v1/monitor/gemini',
+  meta_ai: '/v1/monitor/meta-ai',
 };
 
 const AI_OVERVIEW_PATHS: Record<string, string> = {

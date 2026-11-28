@@ -211,6 +211,7 @@ describe('Get AI Answer', () => {
     ['bing_ai_mode', '/v1/monitor/bing/aimode'],
     ['chatgpt', '/v1/monitor/chatgpt'],
     ['gemini', '/v1/monitor/gemini'],
+    ['meta_ai', '/v1/monitor/meta-ai'],
   ])('asks %s and returns a flat answer with its sources', async (engine, path) => {
     sendRequest.mockResolvedValue(ok(ANSWER));
     const answer = await runAction(getAiAnswerAction, { engine, prompt: 'What is a SERP?', country: 'US' });

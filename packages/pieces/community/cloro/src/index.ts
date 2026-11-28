@@ -10,7 +10,7 @@ import { CLORO_API_URL, cloroApi } from './lib/common/client';
 export const cloro = createPiece({
   displayName: 'cloro',
   description:
-    'Live Google, Google News and Bing results, and the answers of Google AI Mode, the Google AI Overview, Bing AI Mode, the Bing AI Overview, ChatGPT and Gemini, with their sources.',
+    'Live Google, Google News and Bing results, and the answers of Google AI Mode, the Google AI Overview, Bing AI Mode, the Bing AI Overview, ChatGPT, Gemini and Meta AI, with their sources.',
   auth: cloroAuth,
   minimumSupportedRelease: '0.36.1',
   logoUrl: 'https://cdn.activepieces.com/pieces/cloro.png',
