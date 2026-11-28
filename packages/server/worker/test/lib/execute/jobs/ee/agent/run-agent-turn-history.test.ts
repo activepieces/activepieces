@@ -143,9 +143,10 @@ describe('the history a turn leaves behind', () => {
             sinks: { drainStream: async (result) => { await result.consumeStream(); return undefined } },
         })
 
+        const saved = JSON.stringify(turn.accumulatedResponseMessages)
         expect(prompts.some((prompt) => prompt.includes('cleared to save context'))).toBe(true)
-        expect(JSON.stringify(turn.accumulatedResponseMessages)).not.toContain('cleared to save context')
-        expect(JSON.stringify(turn.accumulatedResponseMessages)).toContain('r'.repeat(5_000))
+        expect(saved).not.toContain('cleared to save context')
+        expect(saved).toContain('r'.repeat(5_000))
     })
 })
 

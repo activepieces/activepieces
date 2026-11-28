@@ -1,5 +1,5 @@
 import { isNil, Permission, PlatformId, tryCatch } from '@activepieces/core-utils'
-import { toolResultView } from '@activepieces/server-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { agentToolClassification, FlowActionType, FlowOperationType, flowStructureUtil, FlowTrigger, FlowTriggerType, McpToolContext, McpToolDefinition, PopulatedFlow } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -107,7 +107,7 @@ async function applyInOrder({ flowId, operations, toolsByType, disabledTools, lo
             return toolsByType[type].execute({ ...targeted, flowId })
         })
         const result = isNil(error) && !isNil(data) ? data : mcpUtils.mcpToolError('Invalid operation', error)
-        const text = toolResultView.textOf(result) ?? ''
+        const text = largeResultUtils.textOf(result) ?? ''
         if (result.isError === true || agentToolClassification.hasFailureTextPrefix(text)) {
             return { applied, failure: { index, type, reason: text.replace(/^❌\s*/, ''), ran: true } }
         }

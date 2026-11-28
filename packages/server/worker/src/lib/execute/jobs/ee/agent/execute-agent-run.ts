@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
-import { aiUtils, wideEvent } from '@activepieces/server-utils'
+import { aiUtils, SaveFullOutput, wideEvent } from '@activepieces/server-utils'
 import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
 import { createUIMessageStream, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
 import { FireAndForgetJobResult, JobContext, JobHandler, JobResultKind } from '../../../types'
@@ -263,8 +263,8 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 },
             })
 
-            const saveLargeOutput = async ({ json, fileName }: { json: string, fileName: string }): Promise<string> => {
-                const saved = await ctx.apiClient.saveAgentFile({ platformId, conversationId, data: Buffer.from(json, 'utf8'), mediaType: 'application/json', fileName, ...spreadIfDefined('projectId', projectId ?? undefined) })
+            const saveLargeOutput: SaveFullOutput = async ({ json, fileName }) => {
+                const saved = await ctx.apiClient.saveAgentFile({ platformId, conversationId, data: Buffer.from(json, 'utf8'), mediaType: 'application/json', fileName, ...spreadIfDefined('projectId', projectId ?? config.projects[0]?.id) })
                 return saved.fileId
             }
 

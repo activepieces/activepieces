@@ -1,6 +1,6 @@
 import { isNil, isObject, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
 import { PiecePropertyMap } from '@activepieces/pieces-framework'
-import { toolResultView } from '@activepieces/server-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { EngineResponse, EngineResponseStatus, FlowVersion, McpToolDefinition, ProjectScopedMcpServer, SampleDataFileType, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -151,7 +151,7 @@ function propForText(prop: PropSummary): PropSummary & { optionsTotal?: number }
 }
 
 function resultText(result: ComponentDescription): string {
-    return toolResultView.textOf(result) ?? ''
+    return largeResultUtils.textOf(result) ?? ''
 }
 
 export const apGetPiecePropsTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseLogger): McpToolDefinition => {

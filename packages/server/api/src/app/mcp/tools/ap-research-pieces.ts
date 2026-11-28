@@ -1,5 +1,5 @@
 import { isNil, LocalesEnum, spreadIfDefined } from '@activepieces/core-utils'
-import { MODEL_RESULT_OFFLOAD_BYTES, toolResultView } from '@activepieces/server-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { McpToolDefinition, PieceAudienceFilter, PieceCategory, ProjectScopedMcpServer, SuggestionType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -7,6 +7,7 @@ import { pieceMetadataService } from '../../pieces/metadata/piece-metadata-servi
 import { ActionCardinality, mcpUtils } from './mcp-utils'
 
 const BULK_LOOKUP_CAP = 20
+const SEARCH_RESULT_BUDGET_BYTES = 32 * 1024
 
 const researchPiecesSchema = z.object({
     pieceNames: z.array(z.string()).optional().describe('Exact piece names to look up (e.g. ["gmail", "slack", "@activepieces/piece-google-sheets"]). Always returns actions and triggers for each piece.'),
@@ -281,7 +282,7 @@ function pieceSearchResult({ pieces, overflowHint, totalCount, trimmed }: {
 }
 
 function fitsBudget(result: PieceSearchResult): boolean {
-    return (toolResultView.modelVisibleBytes(result) ?? 0) <= MODEL_RESULT_OFFLOAD_BYTES
+    return (largeResultUtils.modelVisibleBytes(result) ?? 0) <= SEARCH_RESULT_BUDGET_BYTES
 }
 
 function emptySearchResult(searchQuery: string | undefined): { content: [{ type: 'text', text: string }], structuredContent: Record<string, unknown> } {

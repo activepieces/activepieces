@@ -46,7 +46,7 @@ describe('ap_web_search over the provider\'s own search', () => {
 
     it('keeps the mark when an oversized result is cut', async () => {
         const result = await runSearch({ search: async () => ({ text: 'x'.repeat(300_000), sources: [] }), taintState: { tainted: false }, billedAtCost: true })
-        const bounded = await largeResultUtils.boundToolResult({ result })
+        const bounded = await largeResultUtils.boundToolResult({ result, toolName: 'ap_web_search' })
 
         expect(bounded).toMatchObject({ billedAtCost: true })
         expect(bounded).not.toHaveProperty('answer')

@@ -1,12 +1,12 @@
 import { isNil, isObject, omit, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { CUT_NOTICE_PREFIX } from '@activepieces/server-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { AGENT_SURFACE_TOOLS, AgentPhase, BeginAgentTaskResponse, chatBilling, FinishAgentTaskRequest, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus, SkillSurface, SubagentActivity, SubagentLink, subagentProgressId, SubagentTaskArtifact, SubagentTimelineEntry, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { hasToolCall, isLoopFinished, ModelMessage, tool, ToolSet } from 'ai'
 import pLimit from 'p-limit'
 import { z } from 'zod'
 import { AgentTurnResult, runAgentTurn, RunAgentTurnParams } from '../run-agent-turn'
 import { taskContext } from './task-context'
-import { AgentEventEmitter, extractResultText, RESEARCH_TOOL_NAME, TASK_TOOL_NAME } from './tool-primitives'
+import { AgentEventEmitter, RESEARCH_TOOL_NAME, TASK_TOOL_NAME } from './tool-primitives'
 
 export function createTaskSubagentTools({ tools, taskPrompt, ...rest }: Omit<TaskDeps, 'workerTools' | 'taskPrompt'> & {
     tools: ToolSet
@@ -324,14 +324,7 @@ function timelineFrom(parts: PersistedAgentPart[]): SubagentTimelineEntry[] {
 }
 
 function unwrapLargeResponse(value: unknown): unknown {
-    if (!isCutOutput(value)) {
-        return value
-    }
-    return parseToJsonIfPossible(value['content'].slice(1).map((part) => isObject(part) && typeof part['text'] === 'string' ? part['text'] : '').join(''))
-}
-
-function isCutOutput(value: unknown): value is { content: unknown[] } {
-    return isObject(value) && Array.isArray(value['content']) && extractResultText(value).startsWith(CUT_NOTICE_PREFIX)
+    return largeResultUtils.cutBodyOf(value) ?? value
 }
 
 function returnedPage(output: unknown): boolean {
@@ -340,7 +333,7 @@ function returnedPage(output: unknown): boolean {
     }
     const parsed = parseToJsonIfPossible(output)
     const hasPageText = isObject(parsed) && (typeof parsed['content'] === 'string' || typeof parsed['markdown'] === 'string')
-    return hasPageText || isCutOutput(parsed)
+    return hasPageText || largeResultUtils.cutBodyOf(parsed) !== undefined
 }
 
 function searchResults(output: unknown): SubagentLink[] {

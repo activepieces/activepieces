@@ -1,5 +1,5 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils } from '@activepieces/server-utils'
+import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, SaveFullOutput } from '@activepieces/server-utils'
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
@@ -640,8 +640,7 @@ function boundToolOutputs({ tools, saveLargeOutput }: { tools: ToolSet, saveLarg
         if (isNil(execute) || SHAPED_OUTPUT_TOOL_NAMES.includes(name)) {
             return [name, toolDef]
         }
-        const save = isNil(saveLargeOutput) ? undefined : ({ json }: { json: string }) => saveLargeOutput({ json, fileName: `${name}-result.json` })
-        return [name, { ...toolDef, execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => largeResultUtils.boundToolResult({ result: await execute(input, options), save }) }]
+        return [name, { ...toolDef, execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => largeResultUtils.boundToolResult({ result: await execute(input, options), toolName: name, ...spreadIfDefined('save', saveLargeOutput) }) }]
     }))
 }
 
@@ -734,7 +733,7 @@ export type RunAgentTurnParams = {
     onModelOutcome?: (outcome: { turnModel: TurnModel, signal: ProviderOutcomeSignal }) => void
     onStepModel?: (turnModel: TurnModel) => void
     skills?: { surface: SkillSurface, guides: Record<string, string>, preloaded?: string[] }
-    saveLargeOutput?: (args: { json: string, fileName: string }) => Promise<string | null>
+    saveLargeOutput?: SaveFullOutput
 }
 
 export type AgentTurnResult = {

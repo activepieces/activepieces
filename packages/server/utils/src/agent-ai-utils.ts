@@ -4,6 +4,7 @@ import { agentProviderOptions } from './agent-provider-options'
 import { AI_TRACE_RUNTIME_CONTEXT, AiTraceContext, aiObservability } from './ai-observability'
 import { ModelMessage, TelemetryOptions } from 'ai'
 import { createEvlogIntegration } from 'evlog/ai'
+import { largeResultUtils, RUN_CODE_TOOL_NAME } from './large-result-utils'
 import { modelCatalog } from './model-catalog'
 import { wideEvent } from './wide-event'
 
@@ -19,7 +20,6 @@ const TOOL_OUTPUT_CLEARING: ToolOutputClearingConfig = {
     minClearableChars: 600,
     pinnedTools: new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema']),
 }
-const SAVED_FILE_PATTERN = /Full output is saved as file ([^\s:"\\]+)/
 const CHARS_PER_TOKEN_ESTIMATE = 4
 
 /**
@@ -131,7 +131,7 @@ function clearableResults({ messages, config }: { messages: ModelMessage[], conf
             const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
             const output = JSON.stringify(part.output) ?? ''
             const clearable = !config.pinnedTools.has(toolName) && output.length > config.minClearableChars
-            return clearable ? [{ key: `${messageIndex}:${partIndex}`, toolName, size: output.length, fileId: SAVED_FILE_PATTERN.exec(output)?.[1] }] : []
+            return clearable ? [{ key: `${messageIndex}:${partIndex}`, toolName, size: output.length, fileId: largeResultUtils.savedFileIdOf(output) }] : []
         })
     })
 }
@@ -159,7 +159,7 @@ function newestKeptStart({ sizes, keepChars }: { sizes: number[], keepChars: num
 }
 
 function clearedMarker({ toolName, fileId }: ClearableResult): string {
-    const fileNote = isNil(fileId) ? '' : ` Full output: file ${fileId} via ap_run_code.`
+    const fileNote = isNil(fileId) ? '' : ` Full output: file ${fileId} via ${RUN_CODE_TOOL_NAME}.`
     return `[Earlier ${toolName} result cleared to save context. Call the tool again if you need it.]${fileNote}`
 }
 
@@ -449,7 +449,7 @@ export type AgentTelemetry = {
     runtimeContext?: AiTraceContext
 }
 
-export type ToolOutputClearingConfig = {
+type ToolOutputClearingConfig = {
     triggerRatio: number
     keepRecentRatio: number
     keepRecentMaxChars: number

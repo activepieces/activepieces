@@ -1,6 +1,6 @@
 import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
 import { piecePropertiesUtils } from '@activepieces/pieces-framework'
-import { largeResultUtils, MAX_TOOL_RESULT_BYTES, SaveFullOutput, toolResultView } from '@activepieces/server-utils'
+import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
 import { CodeAction, createKeyForFormInput, FlowActionType, FlowOperationType, FlowRun, FlowRunStatus, flowStructureUtil, FlowTriggerType, isFlowRunStateTerminal, McpToolResult, PieceAction, RunEnvironment, SampleDataFileType, Step, StepOutputStatus, UpdateActionRequest } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
@@ -125,7 +125,7 @@ export async function executePieceActionRun({
     actionName,
     input,
     connectionExternalId,
-    offload,
+    fullOutput,
     log,
 }: {
     projectId: string
@@ -134,7 +134,7 @@ export async function executePieceActionRun({
     actionName: string
     input?: Record<string, unknown>
     connectionExternalId?: string
-    offload?: ActionRunOffload
+    fullOutput?: boolean
     log: FastifyBaseLogger
 }): Promise<McpToolResult> {
     const inputWithoutAuth = omit(input ?? {}, ['auth'])
@@ -267,14 +267,7 @@ export async function executePieceActionRun({
         }
     }
 
-    if (offload !== undefined) {
-        const bounded = await boundLargeResult({ outcome: actionRun, runId: actionRun.id, actionName: action.name, displayName: action.displayName, offload })
-        if (bounded !== null) {
-            return bounded
-        }
-    }
-
-    return formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name })
+    return formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name, fullOutput })
 }
 
 export async function executeCodeActionRun({
@@ -417,38 +410,12 @@ function slimCustomApiCallOutput(output: unknown): { payload: unknown, statusNot
     return { payload: output.body, statusNote: ok ? '' : ` (HTTP ${output.status})` }
 }
 
-async function boundLargeResult({ outcome, runId, actionName, displayName, offload }: {
-    outcome: ActionRunResult
-    runId: string
-    actionName: string
-    displayName: string
-    offload: ActionRunOffload
-}): Promise<McpToolResult | null> {
-    if (outcome.status !== FlowRunStatus.SUCCEEDED) {
-        return null
-    }
-    const { payload, statusNote } = actionName === 'custom_api_call'
-        ? slimCustomApiCallOutput(outcome.output)
-        : { payload: outcome.output, statusNote: '' }
-    if (payload === undefined || looksEmpty(payload)) {
-        return null
-    }
-    const { data: payloadText } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
-    if (isNil(payloadText)) {
-        return null
-    }
-    const result = { content: [{ type: 'text', text: `✅ ${displayName} completed (run ${runId})${statusNote}.` }, { type: 'text', text: payloadText }] }
-    const bounded = await largeResultUtils.boundToolResult({ result, save: offload.save })
-    const text = toolResultView.textOf(bounded)
-    return bounded === result || isNil(text) ? null : { content: [{ type: 'text', text }] }
-}
-
 // The output is stringified into the tool result here, so this is the last place it can be trimmed
 // with its shape intact. Past this point it is one long string, and a consumer that has to shorten
 // it can only cut a prefix — which is how a five-email search arrived as 2KB of DKIM headers.
 function serializeOutput({ payload, summary }: { payload: unknown, summary: string }): string {
     if (payload === undefined) return `${summary}(no output)`
-    const { data: inline } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    const inline = inlineText(payload)
     const size = isNil(inline) ? undefined : Buffer.byteLength(inline, 'utf8')
     if (!isNil(inline) && size !== undefined && size <= MAX_TOOL_RESULT_BYTES) {
         return `${summary}${inline}`
@@ -462,17 +429,28 @@ function serializeOutput({ payload, summary }: { payload: unknown, summary: stri
     return fitted ?? `${summary}The output was too large to include.${sizeNote} Retry with a narrower filter or fewer items.`
 }
 
-export function formatPieceActionRunResult({ outcome, runId, displayName, actionName }: {
+function inlineText(payload: unknown): string | null {
+    const { data } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    return data ?? null
+}
+
+export function formatPieceActionRunResult({ outcome, runId, displayName, actionName, fullOutput = false }: {
     outcome: ActionRunResult
     runId: string
     displayName: string
     actionName?: string
+    fullOutput?: boolean
 }): McpToolResult {
     if (outcome.status === FlowRunStatus.SUCCEEDED) {
         const { payload, statusNote } = actionName === 'custom_api_call'
             ? slimCustomApiCallOutput(outcome.output)
             : { payload: outcome.output, statusNote: '' }
-        const text = serializeOutput({ payload, summary: `✅ ${displayName} completed (run ${runId})${statusNote}.\n\n` })
+        const summary = `✅ ${displayName} completed (run ${runId})${statusNote}.`
+        if (fullOutput) {
+            const texts = [summary, inlineText(payload) ?? '(no output)', ...(looksEmpty(payload) ? [emptyResultNote(actionName)] : [])]
+            return { content: texts.map((text) => ({ type: 'text', text })) }
+        }
+        const text = serializeOutput({ payload, summary: `${summary}\n\n` })
         if (looksEmpty(payload)) {
             return { content: [{ type: 'text', text: `${text}\n\n${emptyResultNote(actionName)}` }] }
         }
@@ -596,8 +574,3 @@ export type CodeActionRunResult = {
     errorMessage?: string
     runId?: string
 }
-
-export type ActionRunOffload = {
-    save: SaveFullOutput
-}
-

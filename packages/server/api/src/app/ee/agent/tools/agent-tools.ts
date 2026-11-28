@@ -12,7 +12,7 @@ import { domainHelper } from '../../../helper/domain-helper'
 import { resolvePermissionChecker } from '../../../mcp/mcp-permissions'
 import { formatFlowLine } from '../../../mcp/tools/ap-list-flows'
 import { runActionInput } from '../../../mcp/tools/ap-run-action'
-import { ActionRunOffload, executeCodeActionRun, executePieceActionRun, formatRunSummary } from '../../../mcp/tools/flow-run-utils'
+import { executeCodeActionRun, executePieceActionRun, formatRunSummary } from '../../../mcp/tools/flow-run-utils'
 import { mcpUtils } from '../../../mcp/tools/mcp-utils'
 import { pieceMetadataService } from '../../../pieces/metadata/piece-metadata-service'
 import { tableService } from '../../../tables/table/table.service'
@@ -37,7 +37,6 @@ const CLOCK_SKEW_BUFFER_S = 5 * 60
 const CROSS_PROJECT_FLOW_LIMIT = 200
 const MAX_PRODUCED_FILES = 10
 const MAX_PRODUCED_FILE_BYTES = 25 * 1024 * 1024
-const MAX_RESULT_TEXT_CHARS = 20_000
 const FLOW_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowStatus))
 const FLOW_RUN_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowRunStatus))
 
@@ -671,39 +670,6 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
     }
 }
 
-function buildActionRunOffload({ projectId, platformId, conversationId, pieceName, actionName, log }: {
-    projectId: string
-    platformId?: string
-    conversationId?: string
-    pieceName: string
-    actionName: string
-    log: FastifyBaseLogger
-}): ActionRunOffload | undefined {
-    if (isNil(platformId)) {
-        return undefined
-    }
-    return {
-        save: async ({ json }) => {
-            const fileName = `${pieceName.replace('@activepieces/piece-', '')}-${actionName}.json`
-            const { data: saved, error } = await tryCatch(() => fileService(log).save({
-                projectId,
-                platformId,
-                data: Buffer.from(json, 'utf8'),
-                size: Buffer.byteLength(json, 'utf8'),
-                type: FileType.FLOW_STEP_FILE,
-                fileName,
-                compression: FileCompression.NONE,
-                metadata: { mimetype: 'application/json', ...spreadIfDefined('conversationId', conversationId) },
-            }))
-            if (error || isNil(saved)) {
-                log.warn({ error, pieceName, actionName }, '[agent] Saving a large action result failed')
-                return null
-            }
-            return saved.id
-        },
-    }
-}
-
 async function runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, requireWritePermission, readOnlyOnly, log }: {
     toolInput: Record<string, unknown>
     projects: Project[]
@@ -740,7 +706,7 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
         actionName,
         input: parsedInput,
         connectionExternalId,
-        ...spreadIfDefined('offload', buildActionRunOffload({ projectId: resolvedProjectId, platformId, conversationId, pieceName: normalizedPiece, actionName, log })),
+        fullOutput: true,
         log,
     })
 
@@ -914,8 +880,7 @@ function buildCodeResultText({ rest, producedFiles }: { rest: unknown, producedF
         return fileNote.length > 0 ? `✅ Code ran. ${fileNote}` : '✅ Code ran (no output returned).'
     }
     const outStr = typeof rest === 'string' ? rest : JSON.stringify(rest)
-    const truncated = outStr.length > MAX_RESULT_TEXT_CHARS ? `${outStr.slice(0, MAX_RESULT_TEXT_CHARS)}… (truncated)` : outStr
-    return ['✅ Code ran.', truncated, fileNote].filter((s) => s.length > 0).join('\n\n')
+    return ['✅ Code ran.', outStr, fileNote].filter((s) => s.length > 0).join('\n\n')
 }
 
 function resolveConnectionInfo({ status, type, value }: { status: AppConnectionStatus, type: AppConnectionType, value: unknown }): { status: AppConnectionStatus, grantedScopes: string[] } {
