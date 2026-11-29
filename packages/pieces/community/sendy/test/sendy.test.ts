@@ -175,6 +175,7 @@ describe('create campaign', () => {
         for (const key of ['plain_text', 'exclude_list_ids', 'segment_ids', 'query_string', 'schedule_date_time', 'schedule_timezone']) {
             expect(body).not.toHaveProperty(key);
         }
+        expect(body.exclude_segments_ids).toBe('56');
         expect(body.send_campaign).toBe('0');
     });
 });
