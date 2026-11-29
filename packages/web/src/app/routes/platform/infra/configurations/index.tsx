@@ -10,7 +10,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { platformConfigurationApi } from '@/api/platform-configuration-api';
 import {
@@ -72,24 +71,30 @@ const ConfigurationsContent = ({
     mode: 'onChange',
   });
 
+  const willReload = (saved: PlatformConfiguration) =>
+    form.formState.defaultValues?.isProductTelemetryEnabled !==
+    saved.isProductTelemetryEnabled;
+
   const { mutate: saveConfiguration, isPending } = useMutation({
     mutationFn: (values: PlatformConfigurationSettings) =>
       platformConfigurationApi.update(values),
     onSuccess: async (saved) => {
-      const productAnalyticsChanged =
-        form.formState.defaultValues?.isProductTelemetryEnabled !==
-        saved.isProductTelemetryEnabled;
+      const productAnalyticsChanged = willReload(saved);
       form.reset(toFormValues(saved));
       await queryClient.invalidateQueries({
         queryKey: platformConfigurationHooks.queryKey,
       });
       if (productAnalyticsChanged) {
         window.location.reload();
-        return;
       }
-      toast.success(t('Your changes have been saved.'), { duration: 3000 });
     },
-    meta: { errorTitle: t("Couldn't save changes") },
+    meta: {
+      errorTitle: t("Couldn't save changes"),
+      success: (_: never, saved: PlatformConfiguration) => ({
+        verb: 'saved',
+        name: willReload(saved) ? '' : t('Configurations'),
+      }),
+    },
   });
 
   return (

@@ -148,6 +148,9 @@ const DisableSamlRow = ({
           warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
           confirmDisabled={samlIsOnlyMethod}
           buttonText={t('Disable')}
+          showToast
+          entityName={t('Single sign-on')}
+          successVerb="disabled"
           controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
           confirmText="disable"
           contentClassName={adminLayout.dialog.md}
@@ -158,9 +161,6 @@ const DisableSamlRow = ({
               platform.id,
             );
             await refetch();
-            toast.success(t('Single sign-on settings updated'), {
-              duration: 3000,
-            });
             onDisabled();
           }}
         >
@@ -361,10 +361,7 @@ const SamlStep = ({
       await platformApi.update(request, platform.id);
       await refetch();
     },
-    onSuccess: () => {
-      toast.success(t('Single sign-on settings updated'), { duration: 3000 });
-      onClose();
-    },
+    onSuccess: onClose,
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
@@ -374,6 +371,7 @@ const SamlStep = ({
         ),
       });
     },
+    meta: { success: { verb: 'saved', name: t('Single sign-on') } },
   });
 
   return (

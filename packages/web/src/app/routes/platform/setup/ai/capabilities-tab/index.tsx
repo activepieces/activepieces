@@ -188,6 +188,7 @@ function CapabilityCard({
               <ConfirmationDeleteDialog
                 errorTitle={t("Couldn't reset capability")}
                 buttonText={t('Reset')}
+                successVerb="reset"
                 title={t('Reset {name}', { name: capabilityInfo.name })}
                 message={
                   chatProviderFallback

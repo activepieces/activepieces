@@ -110,12 +110,14 @@ const AssignProjectsForm = ({
       if (added.length > 0) {
         await assignMutation.mutateAsync({
           id: pieceSet.id,
+          name: pieceSet.name,
           projectIds: added,
         });
       }
       if (removed.length > 0) {
         await removeMutation.mutateAsync({
           id: pieceSet.id,
+          name: pieceSet.name,
           projectIds: removed,
         });
       }

@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { CirclePause, Clock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import { platformApi } from '@/api/platforms-api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -115,7 +114,6 @@ function AuditLogRetentionForm({
       ]);
     },
     onSuccess: () => {
-      toast.success(t('Your changes have been saved.'), { duration: 3000 });
       setTimeout(() => {
         queryClient
           .invalidateQueries({ queryKey: auditLogKeys.root })
@@ -123,7 +121,10 @@ function AuditLogRetentionForm({
       }, RETENTION_EVENT_REFRESH_DELAY_MS);
       onClose();
     },
-    meta: { errorTitle: t("Couldn't save changes") },
+    meta: {
+      errorTitle: t("Couldn't save changes"),
+      success: { verb: 'saved', name: t('Audit log retention') },
+    },
   });
 
   return (

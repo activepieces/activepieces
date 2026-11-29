@@ -219,8 +219,9 @@ function VariablesPage() {
                 message={t(
                   'This permanently deletes the selected variables. Flows that reference them will fail at runtime.',
                 )}
-                entityName={t('variable')}
+                entityName={t('Variables')}
                 buttonText={t('Delete')}
+                successVerb="deleted"
                 isDanger
                 showToast
                 open={showBulkDeleteDialog}
@@ -307,6 +308,7 @@ function VariablesPage() {
           'This permanently deletes the variable. Flows that reference it will fail at runtime.',
         )}
         entityName={deleting?.name ?? ''}
+        successVerb="deleted"
         isDanger
         showToast
         open={!!deleting}

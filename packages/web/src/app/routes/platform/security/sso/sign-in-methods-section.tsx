@@ -1,9 +1,11 @@
-import { PlatformWithoutSensitiveData } from '@activepieces/shared';
+import {
+  PlatformWithoutSensitiveData,
+  UpdatePlatformRequestBody,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, Lock, LockKeyhole, MailIcon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   adminDocs,
@@ -52,18 +54,20 @@ export const SignInMethodsSection = ({
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
-      onSuccess: () => {
-        toast.success(t('Google authentication updated'), { duration: 3000 });
-      },
+      success: ({ googleAuthEnabled }: UpdatePlatformRequestBody) => ({
+        verb: googleAuthEnabled ? 'enabled' : 'disabled',
+        name: t('Google sign-in'),
+      }),
     });
 
   const { mutateAsync: toggleEmailAuth, isPending: isEmailAuthPending } =
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
-      onSuccess: () => {
-        toast.success(t('Email authentication updated'), { duration: 3000 });
-      },
+      success: ({ emailAuthEnabled }: UpdatePlatformRequestBody) => ({
+        verb: emailAuthEnabled ? 'enabled' : 'disabled',
+        name: t('Email sign-in'),
+      }),
     });
 
   return (

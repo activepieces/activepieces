@@ -112,7 +112,6 @@ export function ProvidersTab() {
     });
   const onProviderSaved = () => {
     refetch();
-    toast.success(t('Saved'));
   };
   const { mutateAsync: updateProvider, isPending: isUpdating } =
     aiProviderMutations.useUpdateAiProvider({
@@ -158,7 +157,6 @@ export function ProvidersTab() {
         queryKey: aiProviderKeys.configModels(),
       }),
     ]);
-    toast.success(t('Saved'));
     if (createdId) {
       openConfig(createdId);
       return;
@@ -511,6 +509,7 @@ function ConfigRow({
         <ConfirmationDeleteDialog
           errorTitle={t("Couldn't delete key")}
           buttonText={t('Delete')}
+          successVerb="deleted"
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           title={t('Delete {name}', { name: config.name })}

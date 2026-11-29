@@ -18,15 +18,18 @@ import { flagsHooks } from './flags-hooks';
 export const platformHooks = {
   useDeletePlatform: () => {
     const navigate = useNavigate();
+    const { platform } = platformHooks.useCurrentPlatform();
     return useMutation({
       mutationFn: async () => {
         await platformApi.deletePlatform();
       },
       onSuccess: () => {
-        toast.success(t('Platform deleted successfully'));
         navigate('/sign-in');
       },
-      meta: { inlineError: true },
+      meta: {
+        inlineError: true,
+        success: { verb: 'deleted', name: platform.name },
+      },
     });
   },
   useCurrentPlatform: () => {

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,7 +14,13 @@ const { toastMock, collectionUtilsMock } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('i18next', () => ({
+  t: (key: string, values?: Record<string, string>) =>
+    Object.entries(values ?? {}).reduce(
+      (text, [name, value]) => text.replace(`{${name}}`, value),
+      key,
+    ),
+}));
 
 vi.mock('sonner', () => ({ toast: toastMock }));
 
@@ -109,6 +115,7 @@ vi.mock('@/components/ui/button', () => ({
   }) => <button {...props}>{children}</button>,
 }));
 
+import { queryClient } from '@/app/query-client';
 import EventDestinationActions from '@/app/routes/platform/infra/event-destinations/components/event-destination-actions';
 
 import { makeDestination } from '../event-destination-fixtures';
@@ -120,9 +127,7 @@ const serverError = new Error('Destination not reachable');
 function mount(element: React.ReactElement) {
   render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
-        {element}
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -184,7 +189,9 @@ describe('EventDestinationActions delete', () => {
     confirmDelete();
     await settle();
 
-    expect(toastMock.success).toHaveBeenCalledWith('Removed {entityName}');
+    expect(toastMock.success).toHaveBeenCalledWith('Destination deleted', {
+      id: 'Destination deleted',
+    });
     expect(toastMock.error).not.toHaveBeenCalled();
     expect(dialogs()).toHaveLength(0);
   });
