@@ -131,7 +131,7 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 flex items-center w-full pl-[calc(var(--notch-clearance,0.5rem)+3.625rem)] pointer-events-none"
+      className="z-50 absolute bottom-2 left-0 flex items-center w-full pointer-events-none"
     >
       <div className=" absolute flex max-md:ml-2 ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
         <CanvasControlButton
@@ -141,6 +141,7 @@ const CanvasControls = ({
           onClick={() => setShowMinimap(!showMinimap)}
         />
       </div>
+      <div className="w-[calc(var(--notch-clearance,0.5rem)+3.625rem)] shrink-0"></div>
       <div className="grow"></div>
 
       <div className="bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
