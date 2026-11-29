@@ -42,6 +42,7 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
             globalConnectionExternalIds: canAttachGlobalConnections ? requestedGlobalConnectionExternalIds : undefined,
             alertReceiverEmail: request.body.alertReceiverEmail ?? undefined,
             sensitive: request.body.sensitive ?? undefined,
+            pieceSetId: request.body.pieceSetId,
         })
         await reply.status(StatusCodes.CREATED).send(projectWithUsage)
     })
