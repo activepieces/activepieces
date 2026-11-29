@@ -138,6 +138,12 @@ describe('append', () => {
         expect(feed[0].avoid).toEqual({ reason: 'Upgrade to 0.93.2 instead.' })
     })
 
+    it('writes a file that reads back unchanged when the entry has releaseNotes and avoid', () => {
+        const feed = releaseFeed.append({ feed: [], entry: feedEntry({ tag: '0.93.1' }), releaseNotes: [writtenNote({ version: '0.93.1', avoid: 'Skip it.', body: 'Notes.' })] })
+        const text = releaseFeed.serialize({ feed })
+        expect(releaseFeed.serialize({ feed: releaseFeed.parseFeed({ text, source: 'test' }) })).toBe(text)
+    })
+
     it('replaces an entry for the same tag on a rerun', () => {
         const feed = releaseFeed.append({ feed: [feedEntry({ tag: '0.93.0' })], entry: { ...feedEntry({ tag: '0.93.0' }), releasedAt: '2026-11-25T14:00:00Z' }, releaseNotes: [] })
         expect(feed).toHaveLength(1)
@@ -183,7 +189,34 @@ describe('merge', () => {
     })
 })
 
+describe('verifyPublished', () => {
+    it('passes when the published copy holds every uploaded tag with current notes', () => {
+        const uploaded = [feedEntry({ tag: '0.94.0' })]
+        const published = [feedEntry({ tag: '0.95.0' }), feedEntry({ tag: '0.94.0' })]
+        expect(releaseFeed.verifyPublished({ expected: uploaded, published, releaseNotes: [] })).toEqual([])
+    })
+
+    it('reports a tag another publish dropped', () => {
+        const problems = releaseFeed.verifyPublished({ expected: [feedEntry({ tag: '0.94.0' })], published: [feedEntry({ tag: '0.95.0' })], releaseNotes: [] })
+        expect(problems).toEqual(['0.94.0 is missing from the published feed'])
+    })
+
+    it('reports an avoid that an older checkout stripped', () => {
+        const problems = releaseFeed.verifyPublished({
+            expected: [feedEntry({ tag: '0.94.0' })],
+            published: [feedEntry({ tag: '0.94.0' })],
+            releaseNotes: [writtenNote({ version: '0.94.0', avoid: 'Wait for 0.94.1.' })],
+        })
+        expect(problems).toEqual(['0.94.0 has releaseNotes or avoid that differ from its release note file'])
+    })
+})
+
 describe('parseFeed', () => {
+    it('rejects a tag that is not a strict version', () => {
+        const text = JSON.stringify([{ ...feedEntry({ tag: '0.94.0' }), tag: '0.094.0' }])
+        expect(() => releaseFeed.parseFeed({ text, source: 'test' })).toThrow('tag')
+    })
+
     it('rejects a feed that lists a tag twice', () => {
         const text = JSON.stringify([feedEntry({ tag: '0.93.0' }), feedEntry({ tag: '0.93.0' })])
         expect(() => releaseFeed.parseFeed({ text, source: 'test' })).toThrow('0.93.0 appears more than once')

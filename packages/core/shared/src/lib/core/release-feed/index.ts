@@ -8,7 +8,7 @@ export enum ReleaseKind {
     RC = 'rc',
 }
 
-export const ReleaseTag = z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/)
+export const ReleaseTag = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(rc|hotfix)\.(0|[1-9]\d*))?$/)
 
 export const ReleaseNote = z.object({
     id: z.string().min(1),
@@ -36,7 +36,7 @@ export const ReleasePieceMigration = z.object({
 export const ReleaseFeedEntry = z.object({
     tag: ReleaseTag,
     releasedAt: z.iso.datetime(),
-    line: z.string().regex(/^\d+\.\d+$/),
+    line: z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/),
     kind: z.enum(ReleaseKind),
     imageDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/),
     avoid: z.object({

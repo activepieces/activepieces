@@ -49,7 +49,14 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
   const currentVersion = release?.current;
 
   const versionStatus = React.useMemo(() => {
-    if (!currentVersion || !latestVersion) return HealthCheckStatus.UNKNOWN;
+    if (
+      !currentVersion ||
+      !latestVersion ||
+      !semver.valid(currentVersion) ||
+      !semver.valid(latestVersion)
+    ) {
+      return HealthCheckStatus.UNKNOWN;
+    }
     return semver.gte(currentVersion, latestVersion)
       ? HealthCheckStatus.PASSED
       : HealthCheckStatus.FAILED;
