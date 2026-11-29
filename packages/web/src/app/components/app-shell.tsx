@@ -47,10 +47,7 @@ import {
 } from './chat-panel/chat-content-column';
 import { ChatNotch } from './chat-panel/chat-notch';
 import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
-import {
-  NotchShownContext,
-  useIsNotchVisible,
-} from './chat-panel/use-notch-shown';
+import { useNotchShown } from './chat-panel/use-notch-shown';
 import {
   ChatPanel,
   useChatSheet,
@@ -118,8 +115,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
   const chatWidth = useChatWidth();
-  const notchVisible = useIsNotchVisible();
-  const notchShown = chatOn && notchVisible;
+  const notchShown = useNotchShown() && chatOn;
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
   const headerProjectId =
@@ -155,72 +151,70 @@ function AppShell({ handle }: { handle: RouteHandle }) {
           )}
         >
           <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
-            <NotchShownContext.Provider value={notchShown}>
+            <div
+              style={notchClearanceStyle(notchShown)}
+              className={cn(
+                'relative flex-1 flex flex-col overflow-hidden',
+                !embedded &&
+                  (tightInset
+                    ? 'p-1.5'
+                    : 'pr-2 pt-3 pb-3 max-md:pl-2 max-md:pt-2'),
+              )}
+            >
               <div
-                style={notchClearanceStyle(notchShown)}
                 className={cn(
-                  'relative flex-1 flex flex-col overflow-hidden',
-                  !embedded &&
-                    (tightInset
-                      ? 'p-1.5'
-                      : 'pr-2 pt-3 pb-3 max-md:pl-2 max-md:pt-2'),
+                  'relative flex h-full overflow-clip [view-transition-name:ap-card]',
+                  isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',
+                  !embedded && 'rounded-xl shadow-panel border',
+                  embedded && isBuilder && 'border-l',
                 )}
               >
-                <div
-                  className={cn(
-                    'relative flex h-full overflow-clip [view-transition-name:ap-card]',
-                    isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',
-                    !embedded && 'rounded-xl shadow-panel border',
-                    embedded && isBuilder && 'border-l',
-                  )}
-                >
-                  {chatOn && (
-                    <ErrorBoundary
-                      fallbackRender={({ resetErrorBoundary }) => (
-                        <ChatPanelError
-                          onRetry={resetErrorBoundary}
-                          onClose={() => {
-                            useChatPanel.getState().setOpen(false);
-                            resetErrorBoundary();
-                          }}
-                        />
-                      )}
-                      onError={(error, info) =>
-                        errorReporting.report({
-                          error,
-                          componentStack: info.componentStack,
-                          source: 'react-error-boundary',
-                        })
-                      }
-                    >
-                      <ChatPanel />
-                    </ErrorBoundary>
-                  )}
-                  <ChatContentColumn>
-                    {!isBuilder && <SelfServeTrialEndingAlert />}
-                    {!isNil(headerProjectId) && (
-                      <ProjectHeader projectId={headerProjectId} />
-                    )}
-                    {handle.shell === 'project' && <ProjectCreditsAlert />}
-                    <div
-                      ref={pageRef}
-                      className={cn('relative', PAGE_CLASS[handle.shell])}
-                    >
-                      <Suspense fallback={<PageFallback />}>
-                        <Outlet />
-                      </Suspense>
-                    </div>
-                  </ChatContentColumn>
-                </div>
                 {chatOn && (
-                  <ChatNotch
-                    className={
-                      isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
+                  <ErrorBoundary
+                    fallbackRender={({ resetErrorBoundary }) => (
+                      <ChatPanelError
+                        onRetry={resetErrorBoundary}
+                        onClose={() => {
+                          useChatPanel.getState().setOpen(false);
+                          resetErrorBoundary();
+                        }}
+                      />
+                    )}
+                    onError={(error, info) =>
+                      errorReporting.report({
+                        error,
+                        componentStack: info.componentStack,
+                        source: 'react-error-boundary',
+                      })
                     }
-                  />
+                  >
+                    <ChatPanel />
+                  </ErrorBoundary>
                 )}
+                <ChatContentColumn>
+                  {!isBuilder && <SelfServeTrialEndingAlert />}
+                  {!isNil(headerProjectId) && (
+                    <ProjectHeader projectId={headerProjectId} />
+                  )}
+                  {handle.shell === 'project' && <ProjectCreditsAlert />}
+                  <div
+                    ref={pageRef}
+                    className={cn('relative', PAGE_CLASS[handle.shell])}
+                  >
+                    <Suspense fallback={<PageFallback />}>
+                      <Outlet />
+                    </Suspense>
+                  </div>
+                </ChatContentColumn>
               </div>
-            </NotchShownContext.Provider>
+              {chatOn && (
+                <ChatNotch
+                  className={
+                    isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
+                  }
+                />
+              )}
+            </div>
           </SidebarInset>
         </div>
       </div>

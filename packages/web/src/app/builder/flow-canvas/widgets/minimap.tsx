@@ -7,16 +7,13 @@ import { colorsUtils } from '@/lib/color-utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
 
-import { useCanShowMinimap } from './use-can-show-minimap';
-
 const NODE_COLOR_STRENGTH = 72;
 
 const Minimap = () => {
   const [showMinimap] = useBuilderStateContext((state) => [state.showMinimap]);
-  const canShowMinimap = useCanShowMinimap();
   return (
     <>
-      {showMinimap && canShowMinimap && (
+      {showMinimap && (
         <MiniMap
           position="bottom-left"
           className="!rounded-md border border-gray-6 left-0! ml-(--notch-clearance,0.5rem)! overflow-hidden !bottom-[45px] animate-in fade-in duration-300"

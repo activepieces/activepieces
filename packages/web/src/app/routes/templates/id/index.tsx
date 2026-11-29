@@ -14,7 +14,6 @@ import { useMemo, useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { FlowCanvas } from '@/app/builder/flow-canvas';
-import { NotchShownContext } from '@/app/components/chat-panel/use-notch-shown';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
@@ -238,6 +237,7 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
             </div>
           </ScrollArea>
 
+          {/* The notch is not beside this pane: drop the shell clearance. */}
           <div
             ref={canvasContainerRef}
             className="bg-gray-2 h-full w-full relative overflow-hidden border-l [--notch-clearance:initial]"
@@ -245,35 +245,27 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
             {mockFlow && renderKey > 0 ? (
               <div key={renderKey} className="h-full w-full">
                 <ReactFlowProvider>
-                  {/* The notch is not beside this pane: no clearance, no hiding. */}
-                  <NotchShownContext.Provider value={false}>
-                    <BuilderStateProvider
-                      flow={mockFlow}
-                      flowVersion={mockFlow.version}
-                      readonly={true}
-                      hideTestWidget={true}
-                      run={null}
-                      outputSampleData={{}}
-                      inputSampleData={{}}
-                    >
-                      <FlowCanvas
-                        setHasCanvasBeenInitialised={
-                          setHasCanvasBeenInitialised
-                        }
+                  <BuilderStateProvider
+                    flow={mockFlow}
+                    flowVersion={mockFlow.version}
+                    readonly={true}
+                    hideTestWidget={true}
+                    run={null}
+                    outputSampleData={{}}
+                    inputSampleData={{}}
+                  >
+                    <FlowCanvas
+                      setHasCanvasBeenInitialised={setHasCanvasBeenInitialised}
+                    />
+                    {canvasContainerRef.current && hasCanvasBeenInitialised && (
+                      <CanvasControls
+                        canvasHeight={canvasContainerRef.current.clientHeight}
+                        canvasWidth={canvasContainerRef.current.clientWidth}
+                        hasCanvasBeenInitialised={hasCanvasBeenInitialised}
+                        selectedStep={null}
                       />
-                      {canvasContainerRef.current &&
-                        hasCanvasBeenInitialised && (
-                          <CanvasControls
-                            canvasHeight={
-                              canvasContainerRef.current.clientHeight
-                            }
-                            canvasWidth={canvasContainerRef.current.clientWidth}
-                            hasCanvasBeenInitialised={hasCanvasBeenInitialised}
-                            selectedStep={null}
-                          />
-                        )}
-                    </BuilderStateProvider>
-                  </NotchShownContext.Provider>
+                    )}
+                  </BuilderStateProvider>
                 </ReactFlowProvider>
               </div>
             ) : mockFlow ? (

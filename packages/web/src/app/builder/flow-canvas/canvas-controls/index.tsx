@@ -25,8 +25,6 @@ import { NoteDragOverlayMode } from '../../state/notes-state';
 import { flowCanvasConsts } from '../utils/consts';
 import { flowScreenshotUtils } from '../utils/flow-screenshot-utils';
 
-import { useCanShowMinimap } from '../widgets/use-can-show-minimap';
-
 import { CanvasControlButton } from './canvas-control-button';
 import { useFitToView } from './use-fit-to-view';
 
@@ -124,7 +122,6 @@ const CanvasControls = ({
     );
   };
 
-  const canShowMinimap = useCanShowMinimap();
   const spacePressed = useKeyPress('Space');
   const shiftPressed = useKeyPress('Shift');
   const isInGrabMode =
@@ -134,13 +131,9 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(var(--notch-clearance,0px),1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
+      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
     >
-      <div
-        className={`${
-          canShowMinimap ? 'flex' : 'hidden'
-        } w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6`}
-      >
+      <div className="flex w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
         <CanvasControlButton
           tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
           icon={Map}

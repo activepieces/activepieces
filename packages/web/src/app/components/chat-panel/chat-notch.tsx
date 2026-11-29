@@ -14,10 +14,10 @@ import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
 import { NOTCH, NOTCH_BOX, NOTCH_FILLET } from './chat-notch-geometry';
-import { useIsNotchVisible } from './use-notch-shown';
+import { useNotchShown } from './use-notch-shown';
 
 export function ChatNotch({ className }: { className?: string }) {
-  const hidden = !useIsNotchVisible();
+  const hidden = !useNotchShown();
   const needsYou = useChatPanel((s) => s.gateOpen);
   return (
     <div
