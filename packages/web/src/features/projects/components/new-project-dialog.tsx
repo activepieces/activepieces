@@ -8,11 +8,13 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { DefaultTag } from '@/components/custom/global-connection-utils';
 import { MultiSelectPieceProperty } from '@/components/custom/multi-select-piece-property';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,10 +33,18 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { internalErrorToast } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { globalConnectionsQueries } from '@/features/connections';
+import { pieceSetQueries } from '@/features/piece-sets';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -69,8 +79,8 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Create Project')}</DialogTitle>
-          <DialogDescription>
+          <DialogTitle>{t('New project')}</DialogTitle>
+          <DialogDescription className="sr-only">
             {t(
               'Set up a new project to organize your automations and connections.',
             )}
@@ -111,6 +121,17 @@ const NewProjectForm = ({
   const platformRole = userHooks.getCurrentUserPlatformRole();
   const canToggleSensitive =
     platform.plan.environmentsEnabled && platformRole === PlatformRole.ADMIN;
+  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({
+    limit: 100,
+  });
+  const pieceSets = (pieceSetsPage?.data ?? []).filter(
+    (pieceSet) => pieceSet.generatedForProjectId === null,
+  );
+  const defaultPieceSet = pieceSets.find((pieceSet) => pieceSet.isDefault);
+  const showPieceSet =
+    platform.plan.managePiecesEnabled && pieceSets.length >= 2;
+  const [pieceSetId, setPieceSetId] = useState<string | undefined>(undefined);
+  const selectedPieceSetId = pieceSetId ?? defaultPieceSet?.id;
   const preselectedConnectionExternalIds = globalConnections
     .filter((connection) => connection.preSelectForNewProjects)
     .map((connection) => connection.externalId);
@@ -153,13 +174,17 @@ const NewProjectForm = ({
   const handleCreate = () => {
     const values = form.getValues();
     const alertReceiverEmail = values.alertReceiverEmail?.trim();
-    mutate({
+    const request: CreatePlatformProjectRequest = {
       ...values,
       alertReceiverEmail:
         alertReceiverEmail && alertReceiverEmail.length > 0
           ? alertReceiverEmail
           : null,
-    });
+      ...(showPieceSet && selectedPieceSetId
+        ? { pieceSetId: selectedPieceSetId }
+        : {}),
+    };
+    mutate(request);
   };
 
   const { mutate, isPending } = projectCollectionUtils.useCreateProject(
@@ -192,7 +217,7 @@ const NewProjectForm = ({
             render={({ field }) => (
               <FormItem className="grid space-y-2">
                 <Label htmlFor="displayName" showRequiredIndicator>
-                  {t('Project Name')}
+                  {t('Name')}
                 </Label>
                 <Input
                   {...field}
@@ -204,6 +229,31 @@ const NewProjectForm = ({
               </FormItem>
             )}
           />
+          {showPieceSet && (
+            <div className="grid space-y-2">
+              <Label htmlFor="pieceSetId">{t('Piece set')}</Label>
+              <Select value={selectedPieceSetId} onValueChange={setPieceSetId}>
+                <SelectTrigger
+                  id="pieceSetId"
+                  data-testid="new-project-piece-set"
+                >
+                  <SelectValue placeholder={t('Select a piece set')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {pieceSets.map((pieceSet) => (
+                    <SelectItem key={pieceSet.id} value={pieceSet.id}>
+                      <span className="flex items-center gap-2">
+                        {pieceSet.name}
+                        {pieceSet.isDefault && (
+                          <Badge variant="secondary">{t('Default')}</Badge>
+                        )}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <FormField
             name="alertReceiverEmail"
             render={({ field }) => (
@@ -308,7 +358,7 @@ const NewProjectForm = ({
                 submit(e);
               }}
             >
-              {t('Create Project')}
+              {t('Create')}
             </Button>
           </DialogFooter>
         </form>
