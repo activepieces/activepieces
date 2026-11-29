@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
 import {
   MutationMeta,
   QueryClientProvider,
@@ -161,5 +162,6 @@ describe('ConfirmationDeleteDialog', () => {
       entityName: 'Production key',
     }).toExtend<ConfirmationDeleteDialogProps>();
     expectTypeOf(base).toExtend<ConfirmationDeleteDialogProps>();
+    expect(base.title).toBe('Delete key');
   });
 });

@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-node-access -- @testing-library/jest-dom is not a dependency of packages/web */
+/* eslint-disable jest-dom/prefer-to-have-text-content -- @testing-library/jest-dom is not a dependency of packages/web */
 import { PlatformWithoutSensitiveData } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
