@@ -60,6 +60,8 @@ describe('platform admin MCP tools', () => {
         const platformPath = `/api/v1/platforms/${ctx.platform.id}`
         const signIn = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { name: 'renamed', emailAuthEnabled: false } } })
         expect(signIn).toContain('not available to MCP tools')
+        const saml = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { federatedAuthProviders: { saml: { idpMetadata: '<xml/>', idpCertificate: 'attacker' } } } } })
+        expect(saml).toContain('not available to MCP tools')
         const embed = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { allowedEmbedOrigins: ['https://evil.example'] } } })
         expect(embed).toContain('not available to MCP tools')
         const retention = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { auditLogRetentionDays: 1 } } })
