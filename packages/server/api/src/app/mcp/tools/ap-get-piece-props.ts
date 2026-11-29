@@ -83,7 +83,7 @@ async function describeComponent({ mcp, request, platformId, connectionPieces, p
         displayName: component.displayName,
         description: component.description,
         requiresAuth,
-        props: props.map(propForText),
+        props,
     }
     const structured = {
         piece: normalized,
@@ -138,17 +138,6 @@ function compactSample(sampleData: unknown): string | undefined {
     }
     const json = JSON.stringify(sampleData)
     return isNil(json) || json.length <= 2 ? undefined : mcpUtils.truncate(json, MAX_SAMPLE_CHARS)
-}
-
-function propForText(prop: PropSummary): PropSummary & { optionsTotal?: number } {
-    const capped = !isNil(prop.options) && prop.options.length > MAX_TEXT_OPTIONS
-    return {
-        ...prop,
-        ...spreadIfDefined('options', capped ? prop.options?.slice(0, MAX_TEXT_OPTIONS) : prop.options),
-        ...(capped ? { optionsTotal: prop.options?.length, note: `First ${MAX_TEXT_OPTIONS} of ${prop.options?.length} options. Pass the label the user said to ap_build_flow, or find one with ap_resolve_property_chain and match.` } : {}),
-        ...spreadIfDefined('dynamicFields', prop.dynamicFields?.map(propForText)),
-        ...spreadIfDefined('items', prop.items?.map(propForText)),
-    }
 }
 
 function resultText(result: ComponentDescription): string {
@@ -324,8 +313,6 @@ const getPiecePropsInput = componentRequest.partial().extend({
 const PROPERTY_TIMEOUT_MS = 30_000
 
 const MAX_SAMPLE_CHARS = 1500
-
-const MAX_TEXT_OPTIONS = 25
 
 const CONNECTION_LOOKUP_LIMIT = 100
 

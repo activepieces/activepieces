@@ -1,3 +1,4 @@
+import { PropertyType } from '@activepieces/pieces-framework'
 import { McpServerType, ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,5 +49,28 @@ describe('ap_get_piece_props batch', () => {
         expect(text).toContain('"@activepieces/piece-slack/list_channels"')
         expect(text).toContain('"@activepieces/piece-slack/new_message"')
         expect(text).toContain('"missing" not found in "@activepieces/piece-gmail"')
+    })
+
+    it('lists every dropdown option in the text', async () => {
+        const options = Array.from({ length: 30 }, (_, i) => ({ label: `Option ${i}`, value: `value-${i}` }))
+        get.mockResolvedValue({
+            name: '@activepieces/piece-slack',
+            version: '0.1.0',
+            actions: {
+                send_message: {
+                    ...component('send_message'),
+                    props: { channel: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Channel', required: true, options: { options } } },
+                },
+            },
+            triggers: {},
+        })
+        const tool = apGetPiecePropsTool({ type: McpServerType.PLATFORM, platformId: 'platform-1', projectId: 'project-1' } as unknown as ProjectScopedMcpServer, log)
+        const result = await tool.execute({ pieceName: 'slack', actionOrTriggerName: 'send_message', type: 'action' })
+
+        const [first] = result.content
+        const text = 'text' in first ? first.text : ''
+        const schemaJson = text.slice(text.indexOf('\n{'), text.indexOf('\n\n🧪'))
+        expect(schemaJson).toContain('"value-29"')
+        expect(schemaJson).not.toContain('optionsTotal')
     })
 })
