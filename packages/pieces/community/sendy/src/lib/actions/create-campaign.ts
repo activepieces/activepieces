@@ -140,7 +140,7 @@ export const createCampaignAction = createAction({
     }),
     schedule: Property.DateTime({
       displayName: 'Schedule',
-      description: 'With Send Campaign on, sends at this time; minutes in steps of 5.',
+      description: 'Scheduled if a valid date and time is given; minutes in steps of 5.',
       placeholder: '2026-06-15T18:05:00Z',
       required: false,
     }),
