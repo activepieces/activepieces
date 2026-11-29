@@ -16,7 +16,7 @@ export const updateManualSegmentAction = createAction({
     segmentId: dittofeedProps.manualSegmentId({ description: 'The manual segment to add users to. Only Manual segments are listed.' }),
     userIds: Property.Array({
       displayName: 'User IDs',
-      description: 'The user IDs to add (up to 1000). A JSON array of strings is also accepted.',
+      description: 'The user IDs to add (up to 1000).',
       required: true,
     }),
   },

@@ -53,12 +53,13 @@ function isManualSegment(item: unknown): boolean {
     return false;
   }
   const type: unknown = Reflect.get(item, 'type');
-  if (type === 'Manual') {
-    return true;
-  }
   const definition: unknown = Reflect.get(item, 'definition');
   const node: unknown = definition && typeof definition === 'object' ? Reflect.get(definition, 'entryNode') : undefined;
-  return !!node && typeof node === 'object' && Reflect.get(node, 'type') === 'Manual';
+  const nodeType: unknown = node && typeof node === 'object' ? Reflect.get(node, 'type') : undefined;
+  if (type === undefined && nodeType === undefined) {
+    return true;
+  }
+  return type === 'Manual' || nodeType === 'Manual';
 }
 
 function userIdProp() {

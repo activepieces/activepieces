@@ -128,11 +128,17 @@ function resolveTimestamp({ timestamp }: { timestamp?: string | null }): string 
   if (!value) {
     return undefined;
   }
-  const parsed = ISO_8601.test(value) ? Date.parse(value) : Number.NaN;
+  const parsed = ISO_8601.test(value) ? Date.parse(withUtcDefault({ value })) : Number.NaN;
   if (Number.isNaN(parsed) || !isRealCalendarDate({ value })) {
     throw new Error('Timestamp must be an ISO 8601 date, for example 2026-01-31T12:00:00Z.');
   }
   return new Date(parsed).toISOString();
+}
+
+function withUtcDefault({ value }: { value: string }): string {
+  const hasTime = /[T ]\d{2}:\d{2}/.test(value);
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  return hasTime && !hasZone ? `${value.replace(' ', 'T')}Z` : value;
 }
 
 function isRealCalendarDate({ value }: { value: string }): boolean {
@@ -176,16 +182,20 @@ function parseUserIds({ value }: { value: unknown }): string[] {
     try {
       list = JSON.parse(text);
     } catch {
-      throw new Error('User IDs must be a list or a JSON array of strings, for example ["user-1","user-2"].');
+      throw new Error('User IDs must be a list of strings, for example ["user-1","user-2"].');
     }
   }
   if (list === undefined || list === null) {
     return [];
   }
-  if (!Array.isArray(list) || list.some((id) => typeof id !== 'string' && typeof id !== 'number')) {
-    throw new Error('User IDs must be a list or a JSON array of strings, for example ["user-1","user-2"].');
+  if (!Array.isArray(list)) {
+    throw new Error('User IDs must be a list of strings, for example ["user-1","user-2"].');
   }
-  return [...new Set(list.map((id) => String(id).trim()).filter((id) => id.length > 0))];
+  const present = list.filter((id) => id !== undefined && id !== null && id !== '');
+  if (present.some((id) => typeof id !== 'string' && typeof id !== 'number')) {
+    throw new Error('User IDs must be a list of strings, for example ["user-1","user-2"].');
+  }
+  return [...new Set(present.map((id) => String(id).trim()).filter((id) => id.length > 0))];
 }
 
 function messageId(): string {

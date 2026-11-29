@@ -399,10 +399,19 @@ describe('preflight fixes', () => {
     expect(dittofeedClient.parseUserIds({ value: '["x","y"]' })).toEqual(['x', 'y']);
   });
 
+  it('parseUserIds drops empty Array rows instead of failing', () => {
+    expect(dittofeedClient.parseUserIds({ value: ['a', null, undefined, '', '  ', 'b'] })).toEqual(['a', 'b']);
+  });
+
+  it('resolveTimestamp reads a date-time without a zone as UTC', () => {
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31T12:00' })).toBe('2026-01-31T12:00:00.000Z');
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31 12:00:00' })).toBe('2026-01-31T12:00:00.000Z');
+  });
+
   it('parseUserIds rejects a non-array string and objects', () => {
-    expect(() => dittofeedClient.parseUserIds({ value: 'x,y' })).toThrow('JSON array of strings');
-    expect(() => dittofeedClient.parseUserIds({ value: '{"a":1}' })).toThrow('JSON array of strings');
-    expect(() => dittofeedClient.parseUserIds({ value: [{ a: 1 }] })).toThrow('JSON array of strings');
+    expect(() => dittofeedClient.parseUserIds({ value: 'x,y' })).toThrow('list of strings');
+    expect(() => dittofeedClient.parseUserIds({ value: '{"a":1}' })).toThrow('list of strings');
+    expect(() => dittofeedClient.parseUserIds({ value: [{ a: 1 }] })).toThrow('list of strings');
   });
 
   it('update_manual_segment sends userIds given as a JSON string', async () => {
