@@ -1,7 +1,5 @@
-import { environmentMigrations } from '@activepieces/server-utils'
-
 function env(prop: string) {
-    return environmentMigrations.migrate(prop)
+    return process.env[prop]
 }
 
 function getApiUrl(): string {

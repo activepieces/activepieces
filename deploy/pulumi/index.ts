@@ -243,7 +243,7 @@ if (usePostgres) {
     containerEnvironmentVars.push(
         {
             name: "AP_DB_TYPE",
-            value: "SQLITE3"
+            value: "PGLITE"
         });
 }
 
@@ -291,7 +291,7 @@ if (useRedis) {
 } else {
     containerEnvironmentVars.push(
         {
-            name: "AP_QUEUE_MODE",
+            name: "AP_REDIS_TYPE",
             value: "MEMORY"
         });
 }
