@@ -27,6 +27,7 @@ interface ConfirmationDeleteDialogProps {
   mutationFn: () => Promise<void>;
   entityName: string;
   children?: React.ReactNode;
+  details?: React.ReactNode;
   open?: boolean;
   isDanger?: boolean;
   buttonText?: string;
@@ -52,6 +53,7 @@ export const ConfirmationDeleteDialog = ({
   entityName,
   buttonText,
   children,
+  details,
   open,
   onError,
   onOpenChange,
@@ -112,6 +114,7 @@ export const ConfirmationDeleteDialog = ({
             {message}
           </DialogDescription>
         </DialogHeader>
+        {details}
         {warning && (
           <Alert variant="warning">
             <TriangleAlert className="h-4 w-4" />

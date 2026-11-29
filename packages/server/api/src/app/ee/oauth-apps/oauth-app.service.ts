@@ -1,7 +1,7 @@
 import { ActivepiecesError, apId, deleteProps, ErrorCode, isNil, SeekPage } from '@activepieces/core-utils'
 import { ListOAuth2AppRequest, OAuthApp, UpsertOAuth2AppRequest } from '@activepieces/shared'
 import { repoFactory } from '../../core/db/repo-factory'
-import { encryptUtils } from '../../helper/encryption'
+import { EncryptedObject, encryptUtils } from '../../helper/encryption'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { OAuthAppEntity, OAuthAppWithSecret } from './oauth-app.entity'
@@ -16,11 +16,13 @@ export const oauthAppService = {
         platformId: string
         request: UpsertOAuth2AppRequest
     }): Promise<OAuthApp> {
+        const encryptedClientSecret = await resolveEncryptedClientSecret({ platformId, request })
         await oauthRepo().upsert(
             {
                 platformId,
-                ...request,
-                clientSecret: await encryptUtils.encryptString(request.clientSecret),
+                pieceName: request.pieceName,
+                clientId: request.clientId,
+                clientSecret: encryptedClientSecret,
                 id: apId(),
             },
             ['platformId', 'pieceName'],
@@ -90,4 +92,29 @@ export const oauthAppService = {
         }
         await oauthRepo().delete({ platformId, id })
     },
+}
+
+async function resolveEncryptedClientSecret({
+    platformId,
+    request,
+}: {
+    platformId: string
+    request: UpsertOAuth2AppRequest
+}): Promise<EncryptedObject> {
+    if (!isNil(request.clientSecret)) {
+        return encryptUtils.encryptString(request.clientSecret)
+    }
+    const existingApp = await oauthRepo().findOneBy({
+        platformId,
+        pieceName: request.pieceName,
+    })
+    if (isNil(existingApp)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.GENERIC_ERROR,
+            params: {
+                message: 'clientSecret is required when creating a new OAuth app',
+            },
+        })
+    }
+    return existingApp.clientSecret
 }

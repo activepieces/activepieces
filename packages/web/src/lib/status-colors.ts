@@ -22,6 +22,7 @@ import {
   TestEventStatus,
   WorkerHealth,
   BatchChildStatus,
+  ConnectionHealth,
 } from './statuses';
 
 function colorsOf(status: Status): StatusColors {
@@ -31,6 +32,7 @@ function colorsOf(status: Status): StatusColors {
     case StepOutputStatus.STOPPED:
     case AgentConversationStatus.IDLE:
     case AppConnectionStatus.ACTIVE:
+    case ConnectionHealth.HEALTHY:
     case FlowApprovalRequestState.APPROVED:
     case StepNodeBadgeStatus.TESTED:
     case McpActivityStatus.enum.SUCCEEDED:
@@ -64,6 +66,7 @@ function colorsOf(status: Status): StatusColors {
     case SecretManagerStatus.DISCONNECTED:
     case BatchChildStatus.FAILED_TO_START:
       return DANGER;
+    case ConnectionHealth.NEEDS_RECONNECTING:
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
     case HandlerFlowStatus.DRAFT:
@@ -80,6 +83,7 @@ function colorsOf(status: Status): StatusColors {
     case FlowRunStatus.CANCELED:
     case StepOutputStatus.PAUSED:
     case AppConnectionStatus.MISSING:
+    case ConnectionHealth.MISSING:
     case FlowApprovalRequestState.PENDING:
     case UserStatus.INACTIVE:
     case PieceSelectionMode.EXCLUDE_ALL:
@@ -183,7 +187,8 @@ export type Status =
   | DomainVerificationStatus
   | SecretManagerStatus
   | SaveBarStatus
-  | BatchChildStatus;
+  | BatchChildStatus
+  | ConnectionHealth;
 
 export type StatusColors = {
   text: string;
