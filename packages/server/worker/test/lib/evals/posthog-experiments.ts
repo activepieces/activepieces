@@ -11,6 +11,7 @@ async function upload({ runs, suiteKey, runSource, applicationVersion, modelVers
     const id = randomUUID()
     const uploaded = runs.map((run) => ({ run, itemId: randomUUID() }))
     const results = uploaded.flatMap(({ run, itemId }) => resultsFor({ scores: run.scores, itemId, scorers }))
+    const toolDefinitionsItemId = randomUUID()
     await posthogDataset.request({
         path: EXPERIMENTS_PATH,
         method: 'POST',
@@ -24,7 +25,7 @@ async function upload({ runs, suiteKey, runSource, applicationVersion, modelVers
             model_version: modelVersion,
             prompt_version: promptVersion,
             expected_item_count: uploaded.length + 1,
-            expected_result_count: results.length,
+            expected_result_count: results.length + 1,
         },
     })
     for (const batch of chunk(uploaded, UPLOAD_BATCH_RUNS)) {
@@ -37,7 +38,10 @@ async function upload({ runs, suiteKey, runSource, applicationVersion, modelVers
     await posthogDataset.request({
         path: `${EXPERIMENTS_PATH}${id}/upload/`,
         method: 'POST',
-        body: { items: [{ id: randomUUID(), case_key: TOOL_DEFINITIONS_KEY, trial: '0', payload: { input: { tools: toolFingerprints }, output: '', expected_output: {}, metadata: {} } }], results: [] },
+        body: {
+            items: [{ id: toolDefinitionsItemId, case_key: TOOL_DEFINITIONS_KEY, trial: '0', payload: { input: { tools: toolFingerprints }, output: '', expected_output: {}, metadata: {} } }],
+            results: [{ item_id: toolDefinitionsItemId, scorer_version_id: scorers.problemType, status: 'not_applicable', value: null, evaluated_at: new Date().toISOString() }],
+        },
     })
     await posthogDataset.request({ path: `${EXPERIMENTS_PATH}${id}/complete/`, method: 'POST', body: {} })
     return id
@@ -75,7 +79,10 @@ async function baseline({ suiteKey, modelVersion }: { suiteKey: string, modelVer
         return values.length === gates.length ? 'pass' : 'unknown'
     }
     const counts = new Map<string, VerdictCounts>()
-    const caseVersionIds = new Map(items.flatMap((item) => isNil(item.dataset_item_version_id) ? [] : [[item.case_key, item.dataset_item_version_id] as const]))
+    const caseVersionIds = new Map(items.flatMap((item) => {
+        const versionId = item.dataset_item_version_identifier ?? item.dataset_item_version_id
+        return isNil(versionId) ? [] : [[item.case_key, versionId] as const]
+    }))
     for (const key of new Set(items.map((item) => item.case_key).filter((key) => key !== TOOL_DEFINITIONS_KEY))) {
         const verdicts = items.filter((item) => item.case_key === key).map((item) => verdictOf(item.id))
         counts.set(key, { pass: verdicts.filter((verdict) => verdict === 'pass').length, fail: verdicts.filter((verdict) => verdict === 'fail').length })
@@ -108,7 +115,7 @@ function itemFor({ run, itemId }: { run: UploadedRun, itemId: string }): Record<
         case_key: caseKey(run.candidate),
         trial: String(run.trial),
         dataset_item_identifier: run.candidate.id,
-        dataset_item_version_id: run.candidate.versionId,
+        dataset_item_version_identifier: run.candidate.versionId,
         payload: {
             input: { userMessage: run.candidate.userMessage, cutBeforeStep: run.candidate.cutBeforeStep ?? null, targetTool: run.candidate.targetTool ?? null },
             output: run.transcript.slice(0, TRANSCRIPT_MAX_CHARS),
@@ -211,7 +218,7 @@ const TRANSCRIPT_MAX_CHARS = 20_000
 const Scorer = z.object({ id: z.string(), name: z.string(), archived: z.boolean(), current_version_id: z.string() })
 const ScorerPage = z.object({ results: z.array(Scorer) })
 const ExperimentPage = z.object({ results: z.array(z.object({ id: z.string(), application_version: z.string().nullable() })) })
-const ExperimentItem = z.object({ id: z.string(), case_key: z.string(), dataset_item_version_id: z.string().nullish() })
+const ExperimentItem = z.object({ id: z.string(), case_key: z.string(), dataset_item_version_id: z.string().nullish(), dataset_item_version_identifier: z.string().nullish() })
 const ItemPage = z.object({ next_cursor: z.string().nullable(), results: z.array(ExperimentItem) })
 const ToolDefinitionsPayload = z.object({ data: z.object({ input: z.object({ tools: z.record(z.string(), z.string()) }) }).nullable() })
 const ResultCells = z.object({ results: z.array(z.object({ item_id: z.string(), status: z.string(), value: z.unknown() })) })
