@@ -168,10 +168,7 @@ export const ConfirmationDeleteDialog = ({
         {error && !onError && (
           <FailureAlert
             title={errorTitle}
-            reason={apiErrors.userFacingMessage(
-              error,
-              internalErrorMessage(),
-            )}
+            reason={apiErrors.userFacingMessage(error, internalErrorMessage())}
           />
         )}
         <DialogFooter className="mt-3">

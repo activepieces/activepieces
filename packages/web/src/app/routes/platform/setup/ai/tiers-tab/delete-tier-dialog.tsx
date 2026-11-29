@@ -25,18 +25,11 @@ export function DeleteTierDialog({
 }: DeleteTierDialogProps) {
   const open = tier !== null;
   const [wasOpen, setWasOpen] = useState(open);
-  const [shown, setShown] = useState(
-    tier && { tier, tiers, specificModelsVisible, session: 0 },
-  );
+  const [shown, setShown] = useState(tier && { tier, session: 0 });
   if (open !== wasOpen) {
     setWasOpen(open);
     if (tier) {
-      setShown({
-        tier,
-        tiers,
-        specificModelsVisible,
-        session: (shown?.session ?? 0) + 1,
-      });
+      setShown({ tier, session: (shown?.session ?? 0) + 1 });
     }
   }
   return (
@@ -44,8 +37,8 @@ export function DeleteTierDialog({
       <DeleteTierConfirm
         key={shown.session}
         shownTier={shown.tier}
-        tiers={shown.tiers}
-        specificModelsVisible={shown.specificModelsVisible}
+        tiers={tiers}
+        specificModelsVisible={specificModelsVisible}
         open={open}
         {...props}
       />
@@ -149,10 +142,10 @@ function DeleteTierConfirm({
         )
       }
       buttonText={t('Delete tier')}
-      confirmDisabled={!isLast && replacedBy === undefined}
+      confirmDisabled={!isLast && replacement === undefined}
       controlId={AdminControl.AI_TIER_DELETE_CONFIRM}
       mutationFn={async () => {
-        await remove({ id: shownTier.id, replacedBy });
+        await remove({ id: shownTier.id, replacedBy: replacement?.id });
         queryClient
           .invalidateQueries({ queryKey: platformConfigurationHooks.queryKey })
           .catch(() => undefined);
