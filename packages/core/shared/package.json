@@ -10,6 +10,7 @@
     "@activepieces/core-formula": "workspace:*",
     "@activepieces/core-piece-types": "workspace:*",
     "@activepieces/core-utils": "workspace:*",
+    "date-fns": "4.1.0",
     "dayjs": "1.11.9",
     "expr-eval": "2.0.2",
     "ipaddr.js": "2.3.0",

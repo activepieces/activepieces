@@ -128,6 +128,7 @@ import { platformModule } from './platform/platform.module'
 import { projectHooks } from './project/project-hooks'
 import { storeEntryModule } from './store-entry/store-entry.module'
 import { tablesModule } from './tables/tables.module'
+import { tablesV2Module } from './tables-v2/tables-v2.module'
 import { templateModule } from './template/template.module'
 import { toolSearchReindexJob } from './tool-search/tool-search-reindex.job'
 import { appEventRoutingModule } from './trigger/app-event-routing/app-event-routing.module'
@@ -285,6 +286,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     await app.register(platformModelTierModule)
     await app.register(licenseKeyUsageReportModule)
     await app.register(tablesModule)
+    await app.register(tablesV2Module)
     await app.register(knowledgeBaseModule)
     await app.register(userModule)
     await app.register(templateModule)

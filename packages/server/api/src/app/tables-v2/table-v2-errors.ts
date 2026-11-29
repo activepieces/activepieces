@@ -17,6 +17,10 @@ function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unkn
     }
 }
 
+function isLockNotAvailable(error: unknown): boolean {
+    return postgresCodeOf(error) === LOCK_NOT_AVAILABLE
+}
+
 function postgresCodeOf(error: unknown): string | undefined {
     if (!(error instanceof QueryFailedError)) {
         return undefined
@@ -41,6 +45,7 @@ const UNIQUE_VIOLATION = '23505'
 
 export const tableV2Errors = {
     toTableV2Error,
+    isLockNotAvailable,
 }
 
 type ToTableV2ErrorParams = {
