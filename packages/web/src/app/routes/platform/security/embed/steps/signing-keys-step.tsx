@@ -116,9 +116,11 @@ const SigningKeysList = ({
                 message={t(
                   'Deleting this signing key will invalidate any tokens signed with it.',
                 )}
-                entityName={t('Signing Key')}
+                entityName={signingKey.displayName}
                 buttonText={t('Delete')}
                 pendingText={t('Deleting…')}
+                successVerb="deleted"
+                showToast
                 mutationFn={async () => {
                   await signingKeyApi.delete(signingKey.id);
                   refetch();

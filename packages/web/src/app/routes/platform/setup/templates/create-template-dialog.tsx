@@ -1,4 +1,5 @@
 import {
+  Template,
   TemplateTag as TemplateTagType,
   FlowVersionTemplate,
   TemplateType,
@@ -96,6 +97,12 @@ export const CreateTemplateDialog = ({
     onSuccess: () => {
       onDone();
       setOpen(false);
+    },
+    meta: {
+      success: (_: unknown, template: Template) => ({
+        verb: 'created',
+        name: template.name,
+      }),
     },
     onError: (error) => {
       form.setError('root.serverError', {

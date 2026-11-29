@@ -63,7 +63,13 @@ export const embedSubdomainMutations = {
         });
       },
       onError,
-      meta,
+      meta: {
+        ...meta,
+        success: (_: unknown, saved: EmbedSubdomain) => ({
+          verb: 'saved',
+          name: saved.hostname,
+        }),
+      },
     });
   },
 };

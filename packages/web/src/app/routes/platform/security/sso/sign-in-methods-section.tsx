@@ -3,6 +3,7 @@ import {
   EmailDomainWithUsage,
   PlatformWithoutSensitiveData,
   SsoProviderStatus,
+  UpdatePlatformRequestBody,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, Lock, LockKeyhole, MailIcon } from 'lucide-react';
@@ -91,28 +92,20 @@ export const SignInMethodsSection = ({
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
-      onSuccess: () => {
-        toast.success(
-          googleChange.enable
-            ? t('Google sign-in turned on')
-            : t('Google sign-in turned off'),
-          { duration: 3000 },
-        );
-      },
+      success: ({ googleAuthEnabled }: UpdatePlatformRequestBody) => ({
+        verb: googleAuthEnabled ? 'enabled' : 'disabled',
+        name: t('Google sign-in'),
+      }),
     });
 
   const { mutateAsync: toggleEmailAuth, isPending: isEmailAuthPending } =
     ssoMutations.useUpdatePlatformSso({
       platformId: platform.id,
       refetch,
-      onSuccess: () => {
-        toast.success(
-          emailChange.enable
-            ? t('Email sign-in turned on')
-            : t('Email sign-in turned off'),
-          { duration: 3000 },
-        );
-      },
+      success: ({ emailAuthEnabled }: UpdatePlatformRequestBody) => ({
+        verb: emailAuthEnabled ? 'enabled' : 'disabled',
+        name: t('Email sign-in'),
+      }),
     });
 
   return (

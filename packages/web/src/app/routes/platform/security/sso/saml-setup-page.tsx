@@ -159,10 +159,7 @@ const RemoveSamlSetupRow = ({
     useSignInMethods(platform).isOnlyWorkingMethod('saml');
   const { mutateAsync: removeSetup } = ssoProviderMutations.useRemoveSamlSetup({
     refetchPlatform: refetch,
-    onSuccess: () => {
-      toast.success(t('SAML setup deleted'), { duration: 3000 });
-      onRemoved();
-    },
+    onSuccess: onRemoved,
   });
 
   return (
@@ -187,6 +184,9 @@ const RemoveSamlSetupRow = ({
           confirmDisabled={samlIsOnlyMethod}
           buttonText={t('Delete')}
           pendingText={t('Deleting…')}
+          showToast
+          entityName={t('SAML setup')}
+          successVerb="deleted"
           controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
           confirmText="delete"
           contentClassName={adminLayout.dialog.md}

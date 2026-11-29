@@ -22,7 +22,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('i18next', () => ({
-  t: (key: string) => key,
+  t: (key: string, values?: Record<string, string>) =>
+    key.replace(/\{(\w+)\}/g, (_, name) => values?.[name] ?? name),
 }));
 
 vi.mock('sonner', () => ({
@@ -35,7 +36,10 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
   useMutation: (options: MutationOptions) => {
     const run = (variables: SaveVariables) => {
       state.saving = options.mutationFn(variables).then(
-        (data: unknown) => options.onSuccess(data, variables),
+        (data: unknown) => {
+          successToast.show({ success: options.meta.success, variables, data });
+          options.onSuccess(data, variables);
+        },
         (error: unknown) => options.onError(error),
       );
       return state.saving;
@@ -136,6 +140,7 @@ vi.mock('@/features/billing', () => ({
 }));
 
 import { AppearanceSection } from '@/app/routes/platform/setup/general/appearance-section';
+import { MutationSuccess, successToast } from '@/lib/success-toast';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -433,7 +438,10 @@ describe('AppearanceSection', () => {
       { queryKey: ['platform', 'platform-1'] },
       { queryKey: ['flags'] },
     ]);
-    expect(state.toastSuccess).toHaveBeenCalled();
+    expect(state.toastSuccess).toHaveBeenCalledWith(
+      'General settings saved',
+      expect.anything(),
+    );
   });
 
   it('lets the admin retry after a failed save', async () => {
@@ -536,6 +544,7 @@ type MutationOptions = {
   mutationFn: (variables: SaveVariables) => Promise<unknown>;
   onSuccess: (data: unknown, variables: SaveVariables) => void;
   onError: (error: unknown) => void;
+  meta: { success: MutationSuccess };
 };
 
 type ButtonMockProps = {
