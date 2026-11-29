@@ -56,7 +56,7 @@ export const jotform = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/jotform.svg',
   categories: [PieceCategory.FORMS_AND_SURVEYS],
-  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud", "PFernandez98"],
+  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud", "PFernandez98", "Talaljaber"],
   auth: jotformAuth,
   actions: [
     getUserDetails,

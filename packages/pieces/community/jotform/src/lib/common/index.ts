@@ -28,7 +28,7 @@ export const jotformCommon = {
       }
       const authProp = auth.props;
       const { data: options, error } = await tryCatch(() =>
-        getUserForms(authProp.apiKey, authProp.region)
+        getUserForms({ apiKey: authProp.apiKey, region: authProp.region })
       );
       if (error || !options) {
         return {
@@ -193,10 +193,13 @@ async function request<T>({
   return response.body.content;
 }
 
-async function getUserForms(
-  apiKey: string,
-  region: string
-): Promise<{ label: string; value: string }[]> {
+async function getUserForms({
+  apiKey,
+  region,
+}: {
+  apiKey: string;
+  region: string;
+}): Promise<{ label: string; value: string }[]> {
   const forms = await request<JotformForm[]>({
     method: HttpMethod.GET,
     path: '/user/forms',
