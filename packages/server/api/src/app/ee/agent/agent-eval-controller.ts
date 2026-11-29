@@ -71,7 +71,7 @@ const agentEvalController: FastifyPluginAsyncZod = async (app) => {
         }
         const project = await agentEvalWorkspaceService(request.log).resolveBaseProject({ platformId: platform.id, baseProjectId: undefined })
         if (isNil(project)) {
-            return reply.status(StatusCodes.NOT_FOUND).send({ message: 'The platform owner has no project to run evals in' })
+            return reply.status(StatusCodes.NOT_FOUND).send({ message: 'The eval platform has no project other than eval workspaces to run evals in' })
         }
         const conversation = await agentConversationService(request.log).createConversation({ platformId: platform.id, userId: platform.ownerId, request: { projectId: project.id }, id: (EVAL_CONVERSATION_ID_PREFIX + apId()).slice(0, 21) })
         return reply.status(StatusCodes.OK).send({ ...credentials, conversationId: conversation.id, projectId: project.id, projectName: project.displayName })
