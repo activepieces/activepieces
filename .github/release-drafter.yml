@@ -11,9 +11,6 @@ categories:
   - title: "⛓️‍💥 Breaking Changes"
     labels:
       - "⛓️‍💥 breaking-change"
-  - title: "⚠️ Changes to Watch When Upgrading"
-    labels:
-      - "tier-high"
   - title: "✨ Exciting New Features"
     labels:
       - "🌟 feature"

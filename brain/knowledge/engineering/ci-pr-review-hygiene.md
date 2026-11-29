@@ -23,7 +23,7 @@ Enforcement is the **`Codeowners review` repository ruleset** (active on the def
 
 ## Review tiers
 `pr-tier.yml` + `tools/scripts/pr-tier.ts` label every PR `tier-low`, `tier-medium` or `tier-high` from the GitHub file list. **Tier = cost if the PR is wrong: blast radius × how hard it is to undo × how late we'd notice.**
-- **high**: any non-test file in a risk zone: database and migrations, the run path and shared runtime (engine, worker, sandbox, execution, job queue, the API's `flows/`, `pieces/` and `ai/` modules, core pieces), money and access (auth, billing, AppSumo, roles, secrets, OAuth connections), code pieces share (framework, common, core-utils), CI and deploy (except e2e workflows). The PR must fill `### If this goes wrong`, and release notes list it under "Changes to Watch When Upgrading".
+- **high**: any non-test file in a risk zone: database and migrations, the run path and shared runtime (engine, worker, sandbox, execution, job queue, the API's `flows/`, `pieces/` and `ai/` modules, core pieces), money and access (auth, billing, AppSumo, roles, secrets, OAuth connections), code pieces share (framework, common, core-utils), CI and deploy (except e2e workflows). The PR must fill `### If this goes wrong`. Release notes don't use the tier: at a third of all PRs it would bury real breaking changes.
 - **medium**: other app code (including runtime prompts under `src/`), community piece triggers, auth, deps, new pieces, more than one piece, deleted, skipped or unreadable test diffs, files AI agents follow (`.claude/`, `.agents/`, any `CLAUDE.md`).
 - **low**: docs, brain, translations, added or changed tests, an action fix in one community piece.
 
