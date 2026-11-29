@@ -449,6 +449,15 @@ describe('preflight fixes', () => {
     expect(result).toEqual({ disabled: false, options: [{ label: 'Manual one', value: 's1' }, { label: 'Flat', value: 's3' }] });
   });
 
+  it('manual segment dropdown keeps a segment whose type the list does not include', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { segments: [
+      { id: 's4', name: 'Untyped' },
+      { id: 's5', name: 'Computed', type: 'Trait' },
+    ] } });
+    const result = await dropdownOptions({ prop: updateManualSegmentAction.props.segmentId, auth: { props } });
+    expect(result).toEqual({ disabled: false, options: [{ label: 'Untyped', value: 's4' }] });
+  });
+
   it('dropdown shows the error as a placeholder', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 500, responseBody: { message: 'boom' } }));
     const result = await dropdownOptions({ prop: updateUserSubscriptionAction.props.subscriptionGroupId, auth: { props } });
