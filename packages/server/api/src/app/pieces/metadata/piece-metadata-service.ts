@@ -1,7 +1,7 @@
 import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil, LocalesEnum, PlatformId } from '@activepieces/core-utils'
 import { PieceMetadata, PieceMetadataModel, PieceMetadataModelSummary, PiecePackageInformation, pieceTranslation } from '@activepieces/pieces-framework'
 import { apVersionUtil } from '@activepieces/server-utils'
-import { ActionExistence, EXACT_VERSION_REGEX, flowPieceUtil, PackageType, PieceAudienceFilter, PieceCategory, PieceOrderBy, PiecePackage, PieceSortBy, PieceType, PrivatePiecePackage, PublicPiecePackage, SuggestionType } from '@activepieces/shared'
+import { ActionExistence, EXACT_VERSION_REGEX, FlowActionType, flowPieceUtil, flowStructureUtil, FlowTriggerType, FlowVersion, GetPieceUsageResponse, PackageType, PieceAudienceFilter, PieceCategory, PieceOrderBy, PiecePackage, PieceSortBy, PieceType, PieceUsageFlow, PrivatePiecePackage, PublicPiecePackage, SuggestionType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import semVer from 'semver'
@@ -11,7 +11,7 @@ import { transaction } from '../../core/db/transaction'
 import { distributedStore } from '../../database/redis-connections'
 import { resolveVisibility, VisibilityPolicy } from '../../ee/pieces/filters/piece-filtering-utils'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
-import { projectService } from '../../project/project-service'
+import { projectRepo, projectService } from '../../project/project-service'
 import { pieceCache, PieceRegistryEntry } from './piece-cache'
 import { PieceMetadataEntity, PieceMetadataSchema } from './piece-metadata-entity'
 import { pieceTranslationService } from './piece-translation-service'
@@ -196,16 +196,21 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             if (flowsUsingPiece.length > 0) {
                 throw new ActivepiecesError({
                     code: ErrorCode.VALIDATION,
-                    params: { message: buildPieceInUseMessage(flowsUsingPiece) },
+                    params: { message: buildPieceInUseMessage(flowsUsingPiece.map((flow) => flow.displayName)) },
                 })
             }
             await pieceRepos().delete({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
             await pieceCache(log).invalidate()
         },
+
+        async getUsage({ pieceName, platformId }: { pieceName: string, platformId: PlatformId }): Promise<GetPieceUsageResponse> {
+            const flows = await findFlowsUsingPiece({ pieceName, platformId, log })
+            return { flows }
+        },
     }
 }
 
-async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsingPieceParams): Promise<string[]> {
+async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsingPieceParams): Promise<PieceUsageFlow[]> {
     const projectIds = await projectService(log).getProjectIdsByPlatform(platformId)
     if (projectIds.length === 0) {
         return []
@@ -218,19 +223,59 @@ async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsin
         .limit(1)
 
     const candidates = await flowVersionRepo().createQueryBuilder('flow_version')
-        .innerJoin('flow_version.flow', 'flow')
+        .innerJoinAndSelect('flow_version.flow', 'flow')
         .where('flow."projectId" IN (:...projectIds)', { projectIds })
         .andWhere('flow_version.trigger::text LIKE :needle', { needle: `%"${pieceName}"%` })
         .andWhere(`(flow_version.id = flow."publishedVersionId" OR flow_version.id = (${latestVersionSubquery.getQuery()}))`)
         .getMany()
 
-    const flowNamesById = new Map<string, string>()
+    const flowsById = new Map<string, { displayName: string, projectId: string, published: boolean, actionNames: string[] }>()
     for (const flowVersion of candidates) {
-        if (!flowNamesById.has(flowVersion.flowId) && flowPieceUtil.getUsedPieces(flowVersion.trigger).includes(pieceName)) {
-            flowNamesById.set(flowVersion.flowId, flowVersion.displayName)
+        if (!flowPieceUtil.getUsedPieces(flowVersion.trigger).includes(pieceName)) {
+            continue
         }
+        const isPublishedVersion = flowVersion.id === flowVersion.flow.publishedVersionId
+        const existing = flowsById.get(flowVersion.flowId)
+        if (!isNil(existing) && (existing.published || !isPublishedVersion)) {
+            continue
+        }
+        flowsById.set(flowVersion.flowId, {
+            displayName: flowVersion.displayName,
+            projectId: flowVersion.flow.projectId,
+            published: isPublishedVersion,
+            actionNames: getPieceComponentNamesInFlowVersion({ flowVersion, pieceName }),
+        })
     }
-    return [...flowNamesById.values()]
+    if (flowsById.size === 0) {
+        return []
+    }
+    const usedProjectIds = [...new Set([...flowsById.values()].map((flow) => flow.projectId))]
+    const projects = await projectRepo().find({
+        where: { id: In(usedProjectIds), platformId },
+        select: ['id', 'displayName'],
+    })
+    const projectNamesById = new Map(projects.map((project) => [project.id, project.displayName]))
+    return [...flowsById.entries()].map(([id, flow]) => ({
+        id,
+        displayName: flow.displayName,
+        projectId: flow.projectId,
+        projectName: projectNamesById.get(flow.projectId) ?? '',
+        published: flow.published,
+        actionNames: flow.actionNames,
+    }))
+}
+
+function getPieceComponentNamesInFlowVersion({ flowVersion, pieceName }: { flowVersion: Pick<FlowVersion, 'trigger'>, pieceName: string }): string[] {
+    const names = flowStructureUtil.getAllSteps(flowVersion.trigger).flatMap((step) => {
+        if (step.type === FlowActionType.PIECE && step.settings.pieceName === pieceName && !isNil(step.settings.actionName)) {
+            return [step.settings.actionName]
+        }
+        if (step.type === FlowTriggerType.PIECE && step.settings.pieceName === pieceName && !isNil(step.settings.triggerName)) {
+            return [step.settings.triggerName]
+        }
+        return []
+    })
+    return [...new Set(names)]
 }
 
 function pieceAlreadyExistsError({ name, version }: PieceAlreadyExistsErrorParams): ActivepiecesError {

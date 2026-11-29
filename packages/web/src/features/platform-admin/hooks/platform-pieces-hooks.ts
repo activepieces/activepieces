@@ -31,7 +31,7 @@ export const platformPiecesMutations = {
       },
     });
   },
-  useUpdatePieceSelectorConfig: ({
+  useSavePieceSelector: ({
     platformId,
     refetch,
   }: {
@@ -40,13 +40,22 @@ export const platformPiecesMutations = {
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async (pieceSelectorConfig: PieceSelectorConfig | null) => {
-        await platformApi.update({ pieceSelectorConfig }, platformId);
+      mutationFn: async ({
+        successMessage: _successMessage,
+        ...request
+      }: {
+        pieceSelectorConfig: PieceSelectorConfig | null;
+        pinnedPieces: string[];
+        successMessage?: string;
+      }) => {
+        await platformApi.update(request, platformId);
         await refetch();
       },
-      onSuccess: () => {
+      onSuccess: (_data, { successMessage }) => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
+        toast.success(successMessage ?? t('Your changes have been saved.'), {
+          duration: 3000,
+        });
       },
       onError: () => {
         toast.error(t('Failed to save changes. Please try again.'));
