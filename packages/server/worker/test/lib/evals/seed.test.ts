@@ -72,6 +72,17 @@ describe('evalSeed.create', () => {
         await expect(evalSeed.create({ mcp, seed: { flows: [{ flowName: 'Broken' }], tables: [] }, answers: NO_ANSWERS })).rejects.toThrow('could not seed flow "Broken": ❌ Piece "@activepieces/piece-nope" not found')
     })
 
+    it('fails when ap_build_flow skipped a seed step, and accepts a flow whose steps are only incomplete', async () => {
+        const built = ({ skippedSteps }: { skippedSteps: string[] }) => mcpWith({
+            ap_build_flow: async () => result({ text: '⚠️ Flow "Partial" created (id: flow-1) with 1 step (0 valid, 1 invalid: notify).', structured: { flowId: 'flow-1', invalidSteps: ['notify'], skippedSteps } }),
+        }).mcp
+        const seed = { flows: [{ flowName: 'Partial' }], tables: [] }
+
+        await expect(evalSeed.create({ mcp: built({ skippedSteps: ['Notify (piece "@activepieces/piece-nope" not found)'] }), seed, answers: NO_ANSWERS }))
+            .rejects.toThrow('could not seed flow "Partial": skipped Notify (piece "@activepieces/piece-nope" not found)')
+        expect(await evalSeed.create({ mcp: built({ skippedSteps: [] }), seed, answers: NO_ANSWERS })).toEqual({ flows: [{ name: 'Partial', id: 'flow-1' }], tables: [] })
+    })
+
     it('builds a seed flow with the plain externalId and skips the run when a connection is missing', async () => {
         const { mcp, calls } = mcpWith({
             ap_list_connections: async () => ({ structuredContent: { connections: [{ externalId: 'slack-team', displayName: 'Team Slack', status: 'ACTIVE' }] } }),

@@ -1,9 +1,10 @@
-import { AppConnection, Project } from '@activepieces/shared'
+import { AppConnection, Project, ProjectType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as appConnectionServiceModule from '../../../../src/app/app-connection/app-connection-service/app-connection-service'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { platformProjectJobs } from '../../../../src/app/ee/projects/platform-project-service'
 import { encryptUtils } from '../../../../src/app/helper/encryption'
 import * as projectRepoModule from '../../../../src/app/project/project-repo'
 import { db } from '../../../helpers/db'
@@ -24,6 +25,7 @@ beforeAll(async () => {
 beforeEach(() => {
     previousEnvironment = process.env['AP_ENVIRONMENT']
     process.env['AP_ENVIRONMENT'] = 'dev'
+    vi.spyOn(platformProjectJobs, 'scheduleHardDeleteProjectJob').mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -65,6 +67,18 @@ describe('eval workspace', () => {
         const gone = await findProject(body.projectId)
         expect(gone?.deleted).not.toBeNull()
         expect(await connectionProjectIds(connection.id)).toEqual([ctx.project.id])
+    })
+
+    it('falls back to the first project that is not an eval workspace when no base project is named', async () => {
+        const ctx = await context()
+        await db.update('project', ctx.project.id, { displayName: 'zz base', type: ProjectType.TEAM })
+        const first = (await evalRequest({ method: 'POST', url: WORKSPACE_URL, body: { baseProjectId: ctx.project.id } })).json()
+
+        const second = await evalRequest({ method: 'POST', url: WORKSPACE_URL, body: {} })
+
+        expect(second.statusCode).toBe(StatusCodes.OK)
+        expect(second.json().baseProjectId).toBe(ctx.project.id)
+        expect(second.json().projectId).not.toBe(first.projectId)
     })
 
     it('records only the connections it shared', async () => {
