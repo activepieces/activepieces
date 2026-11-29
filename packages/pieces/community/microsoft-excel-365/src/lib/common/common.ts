@@ -170,7 +170,7 @@ export const excelCommon = {
 	tableValues: Property.DynamicProperties({
 		auth: excelAuth,
 		displayName: 'Values',
-		description: 'The values to insert',
+		description: 'One value per table column.',
 		required: true,
 		refreshers: ['storageSource','siteId','documentId','workbookId', 'worksheetId', 'tableId'],
 		props: async ({ auth, storageSource, siteId, documentId, workbookId, worksheetId, tableId }) => {
@@ -203,7 +203,6 @@ export const excelCommon = {
 			for (const key in headers) {
 				properties[key] = Property.ShortText({
 					displayName: headers[key].toString(),
-					description: headers[key].toString(),
 					required: false,
 					defaultValue: '',
 				});
