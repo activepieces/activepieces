@@ -111,10 +111,7 @@ export const projectCollectionUtils = {
       },
     });
   },
-  useUpdateProject: (
-    onSuccess: () => void,
-    onError: (error: Error) => void,
-  ) => {
+  useUpdateProject: (onSuccess: () => void) => {
     return useMutation({
       mutationFn: ({
         projectId,
@@ -128,7 +125,7 @@ export const projectCollectionUtils = {
         projectCollection.utils.writeUpdate(data);
         onSuccess();
       },
-      onError,
+      meta: { inlineError: true },
     });
   },
   useSetDefaultProjects: () => {

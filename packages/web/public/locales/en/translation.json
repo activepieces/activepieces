@@ -2823,7 +2823,6 @@
   "templates": "templates",
   "Edit template": "Edit template",
   "Update Template": "Update Template",
-  "Couldn't change role": "Couldn't change role",
   "Please select a project": "Please select a project",
   "Please select a project role": "Please select a project role",
   "Update User Role": "Update User Role",
@@ -4156,5 +4155,10 @@
   "Couldn't move all from {group}": "Couldn't move all from {group}",
   "Nothing was changed.": "Nothing was changed.",
   "couldntSendInvites": "{count, plural, =1 {Couldn't send invite} other {Couldn't send invites}}",
-  "Couldn't update subscription": "Couldn't update subscription"
+  "Couldn't update subscription": "Couldn't update subscription",
+  "Couldn't create API key": "Couldn't create API key",
+  "Couldn't save project": "Couldn't save project",
+  "Couldn't save connection": "Couldn't save connection",
+  "Couldn't save user": "Couldn't save user",
+  "Couldn't create role": "Couldn't create role"
 }

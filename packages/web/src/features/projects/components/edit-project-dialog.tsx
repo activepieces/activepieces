@@ -9,6 +9,7 @@ import { t } from 'i18next';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { GlobalConnectionWarning } from '@/components/custom/global-connection-utils';
 import { MultiSelectPieceProperty } from '@/components/custom/multi-select-piece-property';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SkeletonList } from '@/components/ui/skeleton';
-import { internalErrorToast } from '@/components/ui/sonner';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { globalConnectionsQueries } from '@/features/connections/hooks/global-connections-hooks';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
@@ -37,6 +38,7 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 interface EditProjectDialogProps {
   open: boolean;
@@ -66,9 +68,33 @@ export function EditProjectDialog({
 
   const globalConnections = globalConnectionsPage?.data ?? [];
 
+  const queryClient = useQueryClient();
+  const { mutate, isPending, error, reset } =
+    projectCollectionUtils.useUpdateProject(() => {
+      queryClient.invalidateQueries({
+        queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
+      });
+      toast.success(t('Your changes have been saved.'), {
+        duration: 3000,
+      });
+      close();
+    });
+
+  const close = () => {
+    reset();
+    onClose();
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md w-full">
+    <Dialog
+      open={open}
+      onOpenChange={() => {
+        if (!isPending) {
+          close();
+        }
+      }}
+    >
+      <DialogContent className="max-w-md w-full" showCloseButton={!isPending}>
         <DialogHeader>
           {' '}
           <DialogTitle>
@@ -78,7 +104,10 @@ export function EditProjectDialog({
 
         {!globalConnectionsEnabled || !isLoadingConnections ? (
           <EditProjectForm
-            onClose={onClose}
+            onClose={close}
+            onSave={(request) => mutate({ projectId, request })}
+            isPending={isPending}
+            error={error}
             projectId={projectId}
             initialValues={initialValues}
             globalConnections={globalConnections}
@@ -94,12 +123,18 @@ export function EditProjectDialog({
 
 const EditProjectForm = ({
   onClose,
+  onSave,
+  isPending,
+  error,
   projectId,
   initialValues,
   globalConnections,
   globalConnectionsEnabled,
 }: {
   onClose: () => void;
+  onSave: (request: UpdateProjectPlatformRequest) => void;
+  isPending: boolean;
+  error: Error | null;
   projectId: string;
   initialValues?: EditProjectDialogProps['initialValues'];
   globalConnections: AppConnectionWithoutSensitiveData[];
@@ -108,27 +143,10 @@ const EditProjectForm = ({
   const { checkAccess } = useAuthorization();
   const { platform } = platformHooks.useCurrentPlatform();
   const platformRole = userHooks.getCurrentUserPlatformRole();
-  const queryClient = useQueryClient();
 
   const currentConnectionExternalIds = globalConnections
     .filter((connection) => connection.projectIds.includes(projectId))
     .map((connection) => connection.externalId);
-
-  const { mutate, isPending } = projectCollectionUtils.useUpdateProject(
-    () => {
-      queryClient.invalidateQueries({
-        queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
-      });
-      toast.success(t('Your changes have been saved.'), {
-        duration: 3000,
-      });
-      onClose();
-    },
-    (error) => {
-      console.error(error);
-      internalErrorToast({ error });
-    },
-  );
 
   const form = useForm<UpdateProjectPlatformRequest>({
     defaultValues: {
@@ -145,14 +163,11 @@ const EditProjectForm = ({
       <form
         className="space-y-4"
         onSubmit={form.handleSubmit((values) => {
-          mutate({
-            projectId,
-            request: {
-              displayName: values.displayName,
-              externalId: values.externalId,
-              sensitive: values.sensitive,
-              globalConnectionExternalIds: values.globalConnectionExternalIds,
-            },
+          onSave({
+            displayName: values.displayName,
+            externalId: values.externalId,
+            sensitive: values.sensitive,
+            globalConnectionExternalIds: values.globalConnectionExternalIds,
           });
         })}
       >
@@ -244,8 +259,20 @@ const EditProjectForm = ({
           />
         )}
 
+        {error && (
+          <FailureAlert
+            title={t("Couldn't save project")}
+            reason={apiErrors.userFacingMessage(error, internalErrorMessage())}
+          />
+        )}
+
         <DialogFooter className="justify-end mt-6">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={onClose}
+          >
             {t('Cancel')}
           </Button>
           <Button
