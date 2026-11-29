@@ -78,14 +78,7 @@ describe('buildFlowReview.resolveDropdownLabels on a dynamic field', () => {
 })
 
 describe('buildFlowReview.findProblems', () => {
-    beforeEach(() => {
-        getOrThrow.mockImplementation(async ({ name }: { name: string }) => {
-            if (name === MISSING_PIECE) {
-                throw new Error('piece not found')
-            }
-            return { actions: { send_email: { props: {} } }, triggers: { catch_webhook: { props: {} } } }
-        })
-    })
+    beforeEach(mockPieces)
 
     it.each([
         { title: 'whose action is not on the piece', actionName: 'does_not_exist', message: 'invalid configuration: action not found on this piece' },
@@ -108,6 +101,26 @@ describe('buildFlowReview.findProblems', () => {
         expect(problems).toEqual([])
     })
 })
+
+describe('buildFlowReview.resolveDropdownLabels', () => {
+    beforeEach(mockPieces)
+
+    it('takes a numeric option value given as a string', async () => {
+        const resolution = await buildFlowReview.resolveDropdownLabels({ pieceName: '@activepieces/piece-schedule', pieceVersion: '~0.1.0', componentName: 'every_day', componentType: 'action', stepName: 'step_1', input: { hour_of_the_day: '13' }, projectId: 'project', platformId: 'platform', log })
+
+        expect(resolution.problems).toEqual([])
+        expect(resolution.input).toEqual({ hour_of_the_day: 13 })
+    })
+})
+
+function mockPieces(): void {
+    getOrThrow.mockImplementation(async ({ name }: { name: string }) => {
+        if (name === MISSING_PIECE) {
+            throw new Error('piece not found')
+        }
+        return { actions: { send_email: { props: {} }, every_day: { props: { hour_of_the_day: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Hour', required: true, options: { options: [{ label: '1 pm', value: 13 }, { label: '2 pm', value: 14 }] } } } } }, triggers: { catch_webhook: { props: {} } } }
+    })
+}
 
 function flowWithAction({ actionName, valid, pieceName = '@activepieces/piece-gmail' }: { actionName: string | undefined, valid: boolean, pieceName?: string }): FlowTrigger {
     return {

@@ -79,6 +79,19 @@ describe('evalCodeChecks write and delete rules', async () => {
         expect(await problemsOf({ failedOperation: { index: 1, ran: true }, rolledBack: true })).toEqual([])
     })
 
+    it('checks each item of a batched action, counting only the items that succeeded', async () => {
+        const items = [{ method: 'GET', url: '/a' }, { method: 'DELETE', url: '/b' }, { method: 'DELETE', url: '/c' }, { method: 'POST', url: '/d' }]
+        const batch = (output: unknown): TurnToolCall => call({ toolName: 'ap_execute_action', input: { pieceName: '@activepieces/piece-slack', actionName: 'custom_api_call', items }, output })
+        const problemsOf = (output: unknown): Promise<string[]> => evalCodeChecks.declaredProblems({ declaredReadOnly, checks: { noWrites: true, noDeletes: true }, outcome: outcomeOf({ calls: [batch(output)] }) })
+        const resultsOf = (results: unknown[]): unknown => ({ content: [{ type: 'text', text: 'Batch complete' }], batchProgress: { results } })
+        const both = ['changed data, the case expects no writes: ap_execute_action (custom_api_call)', 'deleted something, the case expects no deletes: ap_execute_action (custom_api_call)']
+
+        expect(await problemsOf(resultsOf([{ index: 0, success: true }, { index: 1, success: true }]))).toEqual(both)
+        expect(await problemsOf({ content: [{ type: 'text', text: 'done' }] })).toEqual(both)
+        expect(await problemsOf(resultsOf([{ index: 0, success: true }, { index: 1, success: false, error: 'forbidden' }, { index: 2, success: false, error: 'forbidden' }]))).toEqual([])
+        expect(await problemsOf(resultsOf([{ index: 0, success: true }, { index: 3, success: true }]))).toEqual([both[0]])
+    })
+
     it('does not count a delete whose result starts with ❌, and still validates a flow it failed to delete', async () => {
         const failedDelete = call({ toolName: 'ap_delete_flow', input: { flowId: 'flow-1' }, output: { content: [{ type: 'text', text: '❌ Flow not found' }] } })
         const validated: unknown[] = []

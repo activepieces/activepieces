@@ -1,4 +1,4 @@
-import { FlowActionType, FlowTrigger, FlowTriggerType } from '@activepieces/shared'
+import { BranchExecutionType, BranchOperator, FlowActionType, FlowTrigger, FlowTriggerType, RouterExecutionType } from '@activepieces/shared'
 import { describe, expect, it } from 'vitest'
 import { flowValidation } from '../../../../src/app/mcp/tools/flow-validation'
 
@@ -35,6 +35,41 @@ describe('flowValidation.validateFlow — formulas', () => {
         expect(result.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('does not exist')])
     })
 })
+
+describe('flowValidation.validateFlow — router branches', () => {
+    it('reports a condition branch that has no condition', () => {
+        const result = flowValidation.validateFlow({ trigger: flowWithRouter([[]]) })
+
+        expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([expect.objectContaining({ stepName: 'step_1', message: expect.stringContaining('branch "Urgent" has no condition') })])
+    })
+
+    it('accepts a branch with a condition next to the fallback branch', () => {
+        const result = flowValidation.validateFlow({ trigger: flowWithRouter([[{ operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: '{{trigger[\'output\'].urgent}}' }]]) })
+
+        expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([])
+    })
+})
+
+function flowWithRouter(conditions: Array<Array<{ operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: string }>>): FlowTrigger {
+    return {
+        ...flowWithInput({}),
+        nextAction: {
+            name: 'step_1',
+            valid: true,
+            displayName: 'Route',
+            lastUpdatedDate: '2024-01-01T00:00:00Z',
+            type: FlowActionType.ROUTER,
+            settings: {
+                executionType: RouterExecutionType.EXECUTE_FIRST_MATCH,
+                branches: [
+                    { branchName: 'Urgent', branchType: BranchExecutionType.CONDITION, conditions },
+                    { branchName: 'Otherwise', branchType: BranchExecutionType.FALLBACK },
+                ],
+            },
+            children: [null, null],
+        },
+    }
+}
 
 function flowWithInput(input: Record<string, unknown>): FlowTrigger {
     return {

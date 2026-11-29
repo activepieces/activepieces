@@ -294,6 +294,10 @@ function pickOption({ options, label }: { options: DropdownOption[], label: stri
     if (options.some((option) => option.value === label)) {
         return { value: label, changed: false }
     }
+    const scalar = options.find((option) => (typeof option.value === 'number' || typeof option.value === 'boolean') && String(option.value) === label.trim())
+    if (!isNil(scalar)) {
+        return { value: scalar.value, changed: true }
+    }
     const byKey = optionByObjectKey({ options, label })
     if (!isNil(byKey)) {
         return { value: byKey.value, changed: true }

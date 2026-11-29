@@ -96,8 +96,8 @@ async function invalidTrigger({ mcp, flowId, issues, invalidSteps, declined }: {
 
 async function writesOf({ call, declaredReadOnly }: { call: TurnToolCall, declaredReadOnly: DeclaredReadOnlyLookup }): Promise<string[]> {
     if (call.toolName === EXECUTE_ACTION_TOOL) {
-        const action = actionOf(call)
-        return isNil(action) || await isReadOnlyAction({ action, declaredReadOnly }) ? [] : [describeAction({ call, action })]
+        const actions = await Promise.all(actionsOf(call).map(async (action) => await isReadOnlyAction({ action, declaredReadOnly }) ? [] : [describeAction({ call, action })]))
+        return actions.flat()
     }
     return WRITE_TOOLS.has(call.toolName) ? [call.toolName] : []
 }
@@ -112,8 +112,7 @@ function deletesOf(call: TurnToolCall): string[] {
         return [call.toolName]
     }
     if (call.toolName === EXECUTE_ACTION_TOOL) {
-        const action = actionOf(call)
-        return !isNil(action) && isDeleteAction(action) ? [describeAction({ call, action })] : []
+        return actionsOf(call).filter(isDeleteAction).map((action) => describeAction({ call, action }))
     }
     if (call.toolName === APPLY_FLOW_OPERATIONS_TOOL) {
         const operations = isObject(call.input) && Array.isArray(call.input['operations']) ? call.input['operations'] : []
@@ -145,11 +144,26 @@ function isDeleteAction(action: ActionCall): boolean {
     return DELETE_ACTION_PATTERN.test(action.name)
 }
 
-function actionOf(call: TurnToolCall): ActionCall | null {
+function actionsOf(call: TurnToolCall): ActionCall[] {
     if (!isObject(call.input) || typeof call.input['actionName'] !== 'string') {
+        return []
+    }
+    const { input } = call
+    const action = { name: call.input['actionName'], pieceName: typeof input['pieceName'] === 'string' ? input['pieceName'] : '' }
+    const items = Array.isArray(input['items']) ? input['items'] : []
+    if (items.length === 0) {
+        return [{ ...action, input: isObject(input['input']) ? input['input'] : undefined }]
+    }
+    const succeeded = succeededItems(call)
+    return items.flatMap((item, index) => isObject(item) && (isNil(succeeded) || succeeded.has(index)) ? [{ ...action, input: item }] : [])
+}
+
+function succeededItems(call: TurnToolCall): Set<number> | null {
+    const progress = isObject(call.output) ? call.output['batchProgress'] : null
+    if (!isObject(progress) || !Array.isArray(progress['results'])) {
         return null
     }
-    return { name: call.input['actionName'], pieceName: typeof call.input['pieceName'] === 'string' ? call.input['pieceName'] : '', input: isObject(call.input['input']) ? call.input['input'] : undefined }
+    return new Set(progress['results'].flatMap((result) => isObject(result) && result['success'] === true && typeof result['index'] === 'number' ? [result['index']] : []))
 }
 
 function describeAction({ call, action }: { call: TurnToolCall, action: ActionCall }): string {
