@@ -17,7 +17,6 @@ import {
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { useChatNotchClearance } from '@/app/components/chat-panel/chat-notch';
 import { Separator } from '@/components/ui/separator';
 import { isMac } from '@/lib/dom-utils';
 
@@ -123,7 +122,6 @@ const CanvasControls = ({
     );
   };
 
-  const clearance = useChatNotchClearance();
   const spacePressed = useKeyPress('Space');
   const shiftPressed = useKeyPress('Shift');
   const isInGrabMode =
@@ -135,10 +133,7 @@ const CanvasControls = ({
       id="canvas-controls"
       className="z-50 absolute bottom-2 left-0 flex items-center  w-full pointer-events-none "
     >
-      <div
-        style={clearance}
-        className=" absolute flex ml-2 md:ml-(--notch-clearance) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6"
-      >
+      <div className=" absolute flex max-md:ml-2 ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
         <CanvasControlButton
           tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
           icon={Map}

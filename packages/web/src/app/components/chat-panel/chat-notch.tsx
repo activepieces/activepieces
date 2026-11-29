@@ -1,5 +1,4 @@
 import { t } from 'i18next';
-import type { CSSProperties } from 'react';
 
 import { Dot } from '@/components/custom/dot';
 import { Shortcut } from '@/components/custom/shortcut';
@@ -12,9 +11,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { cn } from '@/lib/utils';
 
+import { NOTCH, NOTCH_BOX, NOTCH_FILLET } from './chat-notch-clearance';
 import { useChatWidth } from './chat-window';
 
 export function ChatNotch({ className }: { className?: string }) {
@@ -89,7 +88,7 @@ function notchOutline(): { edge: string; fill: string } {
   const b = NOTCH_BOX;
   const w = NOTCH;
   const h = NOTCH;
-  const fillet = Math.min(MAX_FILLET, Math.min(w, h) * FILLET_SHARE);
+  const fillet = NOTCH_FILLET;
   const corner = fillet;
   const kF = 0.78;
   const kR = 0.62;
@@ -114,27 +113,5 @@ function notchOutline(): { edge: string; fill: string } {
   return { edge, fill };
 }
 
-const NOTCH = 48;
-const NOTCH_BOX = 100;
-const MAX_FILLET = 22;
-const FILLET_SHARE = 0.37;
 const SHADOW_COVER = 4;
 const OUTLINE = notchOutline();
-
-const NOTCH_GAP = 12;
-const NOTCH_RIGHT_EDGE =
-  NOTCH + Math.min(MAX_FILLET, Math.min(NOTCH, NOTCH) * FILLET_SHARE);
-
-/**
- * Left offset (from the canvas edge) for bottom-left canvas UI so it sits
- * right of the notch. Only applies when the notch is rendered and visible
- * (md and up); otherwise the normal 0.5rem inset.
- */
-export function useChatNotchClearance(): CSSProperties {
-  const chatOn = useChatOn();
-  return {
-    '--notch-clearance': chatOn
-      ? `${NOTCH_RIGHT_EDGE + NOTCH_GAP}px`
-      : '0.5rem',
-  } as CSSProperties;
-}

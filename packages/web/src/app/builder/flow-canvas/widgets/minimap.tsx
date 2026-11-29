@@ -2,7 +2,6 @@ import { isNil } from '@activepieces/core-utils';
 import { flowStructureUtil, Step } from '@activepieces/shared';
 import { MiniMap, MiniMapNodeProps } from '@xyflow/react';
 
-import { useChatNotchClearance } from '@/app/components/chat-panel/chat-notch';
 import { stepsHooks, StepMetadata } from '@/features/pieces';
 import { colorsUtils } from '@/lib/color-utils';
 
@@ -12,14 +11,12 @@ const NODE_COLOR_STRENGTH = 72;
 
 const Minimap = () => {
   const [showMinimap] = useBuilderStateContext((state) => [state.showMinimap]);
-  const clearance = useChatNotchClearance();
   return (
     <>
       {showMinimap && (
         <MiniMap
           position="bottom-left"
-          style={clearance}
-          className="!rounded-md border border-gray-6 !left-0 !ml-2 md:!ml-(--notch-clearance) overflow-hidden !bottom-[45px] animate-in fade-in duration-300"
+          className="!rounded-md border border-gray-6 left-0! max-md:ml-2! ml-(--notch-clearance,0.5rem)! overflow-hidden !bottom-[45px] animate-in fade-in duration-300"
           zoomable
           pannable
           zoomStep={0.3}
