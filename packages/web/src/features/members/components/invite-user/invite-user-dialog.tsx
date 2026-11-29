@@ -33,6 +33,7 @@ import {
 import { FormField, FormItem, Form, FormMessage } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { useSeatLimitGuard } from '@/features/billing';
 import { userInvitationApi } from '@/features/members/api/user-invitation';
 import { PlatformRoleSelect } from '@/features/members/components/platform-role-select';
@@ -47,8 +48,10 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { HttpError } from '@/lib/api';
 import { apiErrors } from '@/lib/api-errors';
+import { sharedFailureReason } from '@/lib/bulk-delete-failure-toast';
 import { errorReporting } from '@/lib/error-reporting';
 import { formatUtils } from '@/lib/format-utils';
+import { runEach, RunEachResult } from '@/lib/run-each';
 
 import { userInvitationsHooks } from '../../hooks/user-invitations-hooks';
 import { InviteRewardHint } from '../invite-reward/invite-reward-hint';
@@ -130,6 +133,9 @@ const InviteUserDialogInternal = ({
     UserInvitationWithLink[]
   >([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [failedInvitations, setFailedInvitations] = useState<
+    FailedInvitation[]
+  >([]);
   const { platform, refetch: refetchPlatform } =
     platformHooks.useCurrentPlatform();
   const { activeDefaultProjectIds, personalProjectsActive } =
@@ -166,12 +172,12 @@ const InviteUserDialogInternal = ({
   ).length;
 
   const { mutate, isPending } = useMutation<
-    UserInvitationWithLink[],
+    RunEachResult<string, UserInvitationWithLink>,
     HttpError,
     FormSchema
   >({
-    mutationFn: async (data) => {
-      const promises = data.emails.map((email) =>
+    mutationFn: (data) =>
+      runEach(data.emails, (email) =>
         data.type === InvitationType.PLATFORM || isNil(project)
           ? userInvitationApi.invite({
               email: email.trim().toLowerCase(),
@@ -189,18 +195,52 @@ const InviteUserDialogInternal = ({
               projectRole: data.projectRole!,
               projectId: project.id,
             }),
-      );
-
-      return Promise.all(promises);
-    },
-    onSuccess: (results) => {
+      ),
+    onSuccess: ({ done, failed }) => {
+      const results = done.map(({ value }) => value);
       const addedCount = results.filter((result) =>
         wasAddedNow({ result }),
       ).length;
       const invitedCount = results.filter((r) => r.link).length;
 
-      if (invitedCount > 0) {
-        setInvitationResults(results);
+      if (failed.length > 0) {
+        if (results.length > 0) {
+          refetch();
+          refetchPlatform().catch(() => undefined);
+          onInviteSuccess?.();
+        }
+        if (invitedCount > 0) {
+          setInvitationResults((previous) =>
+            withRetried({ previous, results }),
+          );
+        }
+        setFailedInvitations(
+          failed.map(({ item, error }) => ({
+            email: item,
+            reason: apiErrors.userFacingMessage(error, internalErrorMessage()),
+          })),
+        );
+        form.setValue(
+          'emails',
+          failed.map(({ item }) => item),
+        );
+        failed.some(
+          ({ error }) => error instanceof Error && handleSeatLimitError(error),
+        );
+        if (results.length > 0) {
+          toast.error(
+            t("Couldn't invite {failed} of {total}", {
+              failed: failed.length,
+              total: results.length + failed.length,
+            }),
+            { description: sharedFailureReason(failed), duration: 4000 },
+          );
+        }
+        return;
+      }
+
+      if (invitedCount > 0 || hasLinks) {
+        setInvitationResults((previous) => withRetried({ previous, results }));
       } else {
         setOpen(false);
         form.reset();
@@ -261,6 +301,9 @@ const InviteUserDialogInternal = ({
   );
   const selectedPlatformRole = form.watch('platformRole');
   const enteredEmails = form.watch('emails');
+  const visibleFailures = failedInvitations.filter((failure) =>
+    enteredEmails.includes(failure.email),
+  );
   const invitesSomeoneNew =
     enteredEmails.length === 0 ||
     enteredEmails.some(
@@ -350,6 +393,7 @@ const InviteUserDialogInternal = ({
       return;
     }
 
+    setFailedInvitations([]);
     mutate({ ...data, emails: emailsToInvite });
   };
 
@@ -403,6 +447,7 @@ const InviteUserDialogInternal = ({
             setOpen(open);
             form.reset();
             setInvitationResults([]);
+            setFailedInvitations([]);
             setSuggestionsOpen(false);
           }}
         >
@@ -449,6 +494,7 @@ const InviteUserDialogInternal = ({
                           </p>
                         ))}
                         <FormMessage />
+                        <FailedInvitationsList failed={visibleFailures} />
                       </FormItem>
                     )}
                   />
@@ -536,6 +582,20 @@ const InviteUserDialogInternal = ({
               </Form>
             ) : (
               <div className="flex flex-col gap-3">
+                {visibleFailures.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <FailedInvitationsList failed={visibleFailures} />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      loading={isPending}
+                      onClick={form.handleSubmit(onSubmit)}
+                      {...adminControl(AdminControl.USERS_INVITE_SUBMIT)}
+                    >
+                      {t('Try again')}
+                    </Button>
+                  </div>
+                )}
                 <ScrollArea className="max-h-[300px]">
                   <div className="flex flex-col gap-3">
                     {resultsWithLinks.map((result) => (
@@ -583,6 +643,41 @@ const InviteUserDialogInternal = ({
     </>
   );
 };
+
+function withRetried({
+  previous,
+  results,
+}: {
+  previous: UserInvitationWithLink[];
+  results: UserInvitationWithLink[];
+}): UserInvitationWithLink[] {
+  const retried = new Set(results.map((result) => result.email));
+  return [
+    ...previous.filter((result) => !retried.has(result.email)),
+    ...results,
+  ];
+}
+
+function FailedInvitationsList({ failed }: { failed: FailedInvitation[] }) {
+  if (failed.length === 0) {
+    return null;
+  }
+  return (
+    <ul
+      className="flex flex-col gap-1 text-sm text-danger-11"
+      aria-live="polite"
+    >
+      {failed.map((failure) => (
+        <li key={failure.email} className="break-words">
+          {t("Couldn't invite {email}. {reason}", {
+            email: failure.email,
+            reason: failure.reason,
+          })}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function wasAddedNow({ result }: WasAddedNowParams): boolean {
   return result.addedNow === true;
@@ -819,6 +914,11 @@ type InvitedProjectFieldsParams = {
   data: FormSchema;
   projectRolesEnabled: boolean;
   personalProjectsActive: boolean;
+};
+
+type FailedInvitation = {
+  email: string;
+  reason: string;
 };
 
 type WasAddedNowParams = {
