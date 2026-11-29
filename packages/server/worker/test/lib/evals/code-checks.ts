@@ -18,8 +18,9 @@ async function run({ checks, outcome, mcp, declaredReadOnly, declinedPieces = []
 async function declaredProblems({ checks, outcome, declaredReadOnly }: { checks: CodeChecks, outcome: CheckedOutcome, declaredReadOnly: DeclaredReadOnlyLookup }): Promise<string[]> {
     const calls = succeededCalls(outcome)
     const cards = new Set([...outcome.cardsShown, ...calls.flatMap((call) => call.toolName.startsWith(CARD_PREFIX) ? [call.toolName] : [])])
-    const writes = unique((await Promise.all([...calls.filter(landed), ...effectiveCalls(outcome).filter(rollbackFailed)].map((call) => writesOf({ call, declaredReadOnly })))).flat())
-    const deletes = unique(calls.filter(landed).flatMap(deletesOf))
+    const changed = [...calls.filter(landed), ...effectiveCalls(outcome).filter(rollbackFailed)]
+    const writes = unique((await Promise.all(changed.map((call) => writesOf({ call, declaredReadOnly })))).flat())
+    const deletes = unique(changed.flatMap(deletesOf))
     return [
         checks.noQuestionCards === true && cards.has(QUESTIONS_CARD) ? `showed a questions card (${QUESTIONS_CARD}), the case expects none` : null,
         !isNil(checks.cardShown) && !cards.has(checks.cardShown) ? `never showed ${checks.cardShown}${cards.size === 0 ? '' : ` (showed ${[...cards].join(', ')})`}` : null,
@@ -116,12 +117,24 @@ function deletesOf(call: TurnToolCall): string[] {
     }
     if (call.toolName === APPLY_FLOW_OPERATIONS_TOOL) {
         const operations = isObject(call.input) && Array.isArray(call.input['operations']) ? call.input['operations'] : []
-        return operations.flatMap((operation) => isObject(operation) && typeof operation['type'] === 'string' && operation['type'].startsWith(DELETE_OPERATION_PREFIX) ? [`${call.toolName} (${operation['type']})`] : [])
+        return operations.slice(0, ranOperations(call)).flatMap((operation) => isObject(operation) && typeof operation['type'] === 'string' && operation['type'].startsWith(DELETE_OPERATION_PREFIX) ? [`${call.toolName} (${operation['type']})`] : [])
     }
     if (MANAGE_TOOLS.has(call.toolName)) {
         return isObject(call.input) && call.input['operation'] === DELETE_OPERATION ? [`${call.toolName} (${DELETE_OPERATION})`] : []
     }
     return []
+}
+
+function ranOperations(call: TurnToolCall): number | undefined {
+    const { structured } = evalToolSet.readResult(call.output)
+    if (structured['rolledBack'] !== false) {
+        return undefined
+    }
+    const failed = structured['failedOperation']
+    if (isObject(failed) && typeof failed['index'] === 'number') {
+        return failed['index'] + (failed['ran'] === false ? 0 : 1)
+    }
+    return typeof structured['stoppedAt'] === 'number' ? structured['stoppedAt'] : undefined
 }
 
 function isDeleteAction(action: ActionCall): boolean {

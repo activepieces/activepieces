@@ -294,10 +294,13 @@ function changedFlowIds(toolCalls: TurnToolCall[]): string[] {
 
 function changedFlowIdsOf(call: TurnToolCall): string[] {
     const { toolName, input } = agentToolSkills.effectiveToolCall({ toolName: call.toolName, input: call.input })
+    const structured = isObject(call.output) && isObject(call.output['structuredContent']) ? call.output['structuredContent'] : {}
+    if (EDIT_FLOW_TOOLS.has(toolName) && structured['rolledBack'] === false) {
+        return isObject(input) && typeof input['flowId'] === 'string' ? [input['flowId']] : []
+    }
     if (call.errored || replay.isStopOutput(call.output)) {
         return []
     }
-    const structured = isObject(call.output) && isObject(call.output['structuredContent']) ? call.output['structuredContent'] : {}
     const fromOutput = typeof structured['flowId'] === 'string' ? [structured['flowId']] : []
     if (CREATE_FLOW_TOOLS.has(toolName)) {
         return fromOutput
