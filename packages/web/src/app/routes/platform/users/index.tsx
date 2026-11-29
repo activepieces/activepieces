@@ -36,7 +36,7 @@ import {
   useLockedFeature,
   useSeatLimitGuard,
 } from '@/features/billing';
-import { InviteUserDialog } from '@/features/members';
+import { InviteRewardHint, InviteUserDialog } from '@/features/members';
 import {
   platformUserHooks,
   platformUserKeys,
@@ -199,6 +199,7 @@ export default function UsersPage() {
           </Button>
         </LockedFeatureUsage>
       </AdminPageHeader>
+      <InviteRewardHint />
       <AdminDataTable
         emptyStateTextTitle={
           isFiltered ? t('No users match this filter') : t('No users found')
