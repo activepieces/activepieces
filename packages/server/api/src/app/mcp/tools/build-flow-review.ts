@@ -264,7 +264,10 @@ function remapDynamicKeys({ stepName, field, value, schema }: {
     const entries = Object.entries(value).map(([key, item]) => ({ key, item, target: dynamicKeyFor({ key, schema }) }))
     const renamed = entries.filter((entry) => !isNil(entry.target) && entry.target !== entry.key)
     const unknownKeys = entries.filter((entry) => isNil(entry.target)).map((entry) => JSON.stringify(entry.key))
-    const problems = unknownKeys.length === 0 ? [] : [{ step: stepName, field, message: `unknown key ${unknownKeys.join(', ')}, valid keys: ${formatDynamicKeys(schema)}` }]
+    const unknownProblems = unknownKeys.length === 0 ? [] : [{ step: stepName, field, message: `unknown key ${unknownKeys.join(', ')}, valid keys: ${formatDynamicKeys(schema)}` }]
+    const duplicateTargets = [...new Set(entries.filter((entry) => !isNil(entry.target) && entries.some((other) => other !== entry && other.target === entry.target)).map((entry) => JSON.stringify(entry.target)))]
+    const duplicateProblems = duplicateTargets.map((target) => ({ step: stepName, field, message: `several keys map to the same field ${target}; pick one value` }))
+    const problems = [...unknownProblems, ...duplicateProblems]
     return {
         input: Object.fromEntries(entries.map((entry) => [entry.target ?? entry.key, entry.item])),
         resolved: renamed.map((entry) => `${stepName}.${field}: key "${entry.key}" → ${JSON.stringify(entry.target)}`),

@@ -61,6 +61,12 @@ describe('buildFlowReview.resolveDropdownLabels on a dynamic field', () => {
         expect(result.problems).toEqual([{ step: 'step_1', field: 'values', message: 'unknown key "Phone", valid keys: A (Email), B (Name)' }])
     })
 
+    it('reports two keys that map to the same field', async () => {
+        const result = await resolve({ Email: 'first', A: 'second' })
+
+        expect(result.problems).toEqual([{ step: 'step_1', field: 'values', message: 'several keys map to the same field "A"; pick one value' }])
+    })
+
     it('leaves the value untouched when the schema cannot be resolved', async () => {
         executePropertyResolution.mockResolvedValue({ status: 'failed', message: 'no auth' })
 
