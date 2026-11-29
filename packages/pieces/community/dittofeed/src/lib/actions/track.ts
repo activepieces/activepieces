@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { dittofeedAuth } from '../..';
+import { dittofeedAuth } from '../auth';
+import { dittofeedClient } from '../common/client';
+import { dittofeedProps } from '../common/props';
 
 export const trackAction = createAction({
   name: 'track',
@@ -8,12 +9,11 @@ export const trackAction = createAction({
   displayName: 'Track Event',
   description: 'Track an event for a user.',
   audience: 'both',
-  aiMetadata: { description: 'Sends a track event to Dittofeed recording a named action a user performed (e.g. "Purchase Completed", "Signup"), optionally with event properties. Use to log user behavior that can drive segmentation and messaging campaigns. Requires a userId and event name; each call appends a new event with a unique messageId, so it is not idempotent.', idempotent: false },
+  classification: 'WRITE',
+  aiMetadata: { description: 'Sends a track event to Dittofeed recording a named action a user performed (e.g. "Purchase Completed", "Signup"), optionally with event properties. Use to log behavior that drives segments and journeys. Provide exactly one of userId or anonymousId plus the event name. Each call appends a new event with a fresh messageId, so it is not idempotent.', idempotent: false },
   props: {
-    userId: Property.ShortText({
-      displayName: 'User ID',
-      required: true,
-    }),
+    userId: dittofeedProps.userIdProp(),
+    anonymousId: dittofeedProps.anonymousIdProp(),
     event: Property.ShortText({
       displayName: 'Event Name',
       required: true,
@@ -21,40 +21,29 @@ export const trackAction = createAction({
     properties: Property.Object({
       displayName: 'Event Properties',
       required: false,
-    }), 
+    }),
+    timestamp: dittofeedProps.timestampProp(),
+  },
+  outputSchema: {
+    fields: [
+      { key: 'success', label: 'Success', format: 'boolean' },
+      { key: 'messageId', label: 'Message ID' },
+      { key: 'event', label: 'Event Name' },
+      { key: 'userId', label: 'User ID' },
+      { key: 'anonymousId', label: 'Anonymous ID' },
+    ],
   },
   async run(context) {
-    const { userId, event, properties } = context.propsValue;
-    const { apiKey, baseUrl } = context.auth.props;
-
-    try {
-      const response = await httpClient.sendRequest({
-        method: HttpMethod.POST,
-        url: `${baseUrl}/api/public/apps/track`,
-        headers: {
-          Authorization: apiKey,
-        },
-        body: {
-          type: 'track',
-          messageId: `track-${userId}-${event}-${Date.now()}`,
-          userId,
-          event,
-          properties,
-        },
-      });
-
-      return response.body;
-    } catch (error: any) {
-      if (error.response?.status === 401) {
-        throw new Error('Authentication failed. Please check your API key.');
-      } else if (error.response?.status === 404) {
-        throw new Error(`Dittofeed API endpoint not found. Please check your base URL: ${baseUrl}`);
-      } else if (error.response?.status === 429) {
-        throw new Error('Rate limit exceeded. Please try again later.');
-      } else if (error.response?.status >= 500) {
-        throw new Error(`Dittofeed server error: ${error.response?.body?.message || error.message}`);
-      }
-      throw new Error(`Failed to track event in Dittofeed: ${error.message || 'Unknown error'}`);
-    }
+    const { event, properties } = context.propsValue;
+    const identity = dittofeedClient.resolveIdentity(context.propsValue);
+    const timestamp = dittofeedClient.resolveTimestamp(context.propsValue);
+    const messageId = dittofeedClient.messageId();
+    await dittofeedClient.publicRequest({
+      auth: context.auth.props,
+      path: 'track',
+      operation: 'track event',
+      body: { type: 'track', messageId, ...identity, event, properties: properties ?? undefined, timestamp },
+    });
+    return { success: true, messageId, event, userId: identity.userId ?? null, anonymousId: identity.anonymousId ?? null };
   },
 });
