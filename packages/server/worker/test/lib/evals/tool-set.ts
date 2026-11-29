@@ -39,6 +39,11 @@ function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp
     const taintState = agentWorkerTools.createTaintState({ carried: false })
     const eventEmitter = agentWorkerTools.createEventEmitter({ sendEvent: async () => {}, userId: EVAL_USER_ID, conversationId: mcp.conversationId })
     const declaredReadOnly = readOnlyLookup({ mcp })
+    const progressGuard = agentWorkerTools.createProgressGuard()
+    const actionRequiresAuth = async ({ pieceName, actionName }: { pieceName: string, actionName: string }): Promise<boolean | undefined> => {
+        const result = await executeOnDevServer({ toolName: ACTION_REQUIRES_AUTH_TOOL, toolInput: { pieceName, actionName }, conversationId: mcp.conversationId })
+        return typeof result === 'boolean' ? result : undefined
+    }
     const executeTool = async (toolName: string, toolInput: Record<string, unknown>): Promise<unknown> => replay.resolveCall({
         caseReplay,
         mode,
@@ -51,6 +56,7 @@ function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp
     const dismissCard = async (): Promise<GateDecision> => ({ outcome: 'declined' })
     const noop = async (): Promise<void> => {}
     const storeSelectedConnection = async (toolInput: { pieceName: string, connectionExternalId: string, label: string, projectId: string }): Promise<void> => {
+        progressGuard.connectionPicked({ pieceName: toolInput.pieceName })
         const { data, error } = await tryCatch(() => executeOnDevServer({ toolName: STORE_SELECTED_CONNECTION_TOOL, toolInput, conversationId: mcp.conversationId }))
         const failure = !isNil(error) ? error.message : failureOf(data)
         if (!isNil(failure)) {
@@ -70,7 +76,7 @@ function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp
         groups: {
             local: agentWorkerTools.createLocalTools({ onSetProjectContext: async () => ({ success: true }), projects: [project] }),
             display: agentWorkerTools.createDisplayTools({ waitForApproval: user?.waitForApproval ?? dismissCard, displayToolTimeoutMs: DISPLAY_TOOL_TIMEOUT_MS, onConnectionSelected: storeSelectedConnection, onGateOpened: user?.onGateOpened ?? noop }),
-            crossProject: agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: approve, onGateOpened: noop, taintState }),
+            crossProject: agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: approve, onGateOpened: noop, actionRequiresAuth, taintState, progressGuard }),
             web: replayed({
                 tools: {
                     ...agentWorkerTools.createWebTools({ taintState }),
@@ -191,6 +197,7 @@ const ExecuteToolResponse = z.object({ result: z.unknown() })
 const LIST_CONNECTIONS_TOOL = 'ap_list_connections'
 const STORE_SELECTED_CONNECTION_TOOL = '__store_selected_connection'
 const ACTION_READ_ONLY_TOOL = '__action_read_only'
+const ACTION_REQUIRES_AUTH_TOOL = '__action_requires_auth'
 const ListConnectionsOutput = z.object({ structuredContent: z.object({ connections: z.array(ProjectConnection) }) })
 
 const silentLog = Fastify({ logger: false }).log

@@ -68,6 +68,38 @@ describe('evalToolSet.build', () => {
         expect(notes).toEqual([expect.stringContaining('could not save the scripted connection pick "Work Gmail" for @activepieces/piece-gmail')])
         expect(notes[0]).toContain('404 conversation not found')
     })
+
+    it('stops calls to a piece with no connection like production, until the scripted user picks one', async () => {
+        vi.stubEnv('AP_API_KEY', 'eval-key')
+        const executed: string[] = []
+        vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+            const { toolName } = JSON.parse(init.body)
+            executed.push(toolName)
+            const result = toolName === 'ap_execute_action'
+                ? { success: false, missingConnection: true, error: '❌ No Gmail account is selected in this conversation.' }
+                : true
+            return new Response(JSON.stringify({ result }), { status: 200 })
+        })
+        const user = scriptedUser.create({
+            answers: { questions: null, connections: {} },
+            listConnections: async () => [{ externalId: 'gmail-conn', displayName: 'Work Gmail', status: 'ACTIVE' }],
+            projectId: EVAL_PROJECT_ID,
+        })
+        const tools = buildWith({ mcpTools: {}, user })
+        const search = (toolCallId: string): Promise<unknown> => Promise.resolve(tools['ap_execute_action']?.execute?.({ pieceName: '@activepieces/piece-gmail', actionName: 'gmail_search_mail', input: { subject: toolCallId } }, { toolCallId, messages: [], context: undefined }))
+        const runs = (): number => executed.filter((toolName) => toolName === 'ap_execute_action').length
+
+        await search('s1')
+        await search('s2')
+        const blocked = await search('s3')
+        expect(JSON.stringify(blocked)).toContain('Stop calling')
+        expect(runs()).toBe(2)
+        expect(executed).toContain('__action_requires_auth')
+
+        await tools['ap_show_connection_picker']?.execute?.({ piece: 'gmail', displayName: 'Gmail' }, { toolCallId: 'pick-1', messages: [], context: undefined })
+        await search('s4')
+        expect(runs()).toBe(3)
+    })
 })
 
 function buildWith({ mcpTools, user = null, onNote }: { mcpTools: ToolSet, user?: ScriptedUser | null, onNote?: (note: string) => void }): ToolSet {
