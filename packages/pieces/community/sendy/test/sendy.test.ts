@@ -9,6 +9,7 @@ import { createCampaignAction } from '../src/lib/actions/create-campaign';
 import { subscribeAction } from '../src/lib/actions/subscribe';
 import { subscribeMultipleAction } from '../src/lib/actions/subscribe-multiple';
 import { sendyAuth, SendyAuthType } from '../src/lib/auth';
+import { sendyApi } from '../src/lib/api';
 import { buildListDropdown } from '../src/lib/props';
 
 const sendRequest = vi.fn();
@@ -205,6 +206,48 @@ describe('api', () => {
 
         expect(sentRequest().body.include_hidden).toBe('yes');
         expect(result.options).toEqual([{ label: 'Hidden list', value: 'a' }]);
+    });
+});
+
+describe('api results', () => {
+    it('keeps a plain-text true from Sendy as a successful result', async () => {
+        respond(true);
+
+        await expect(sendyApi.subscribe({ auth: TEST_AUTH, data: { list: 'l', email: 'a@b.co' } })).resolves.toEqual({
+            success: true,
+            text: true,
+            data: [],
+        });
+    });
+
+    it('reports a Sendy error message as unsuccessful', async () => {
+        respond('Invalid email address.');
+
+        await expect(sendyApi.unsubscribe({ auth: TEST_AUTH, data: { list: 'l', email: 'x' } })).resolves.toEqual({
+            success: false,
+            text: 'Invalid email address.',
+            data: [],
+        });
+    });
+
+    it('treats a numeric subscriber count as success', async () => {
+        respond(42);
+
+        await expect(sendyApi.count({ auth: TEST_AUTH, data: { list_id: 'l' } })).resolves.toEqual({
+            success: true,
+            text: 42,
+            data: [],
+        });
+    });
+
+    it('returns the values of a JSON object response as data', async () => {
+        respond({ brand1: { id: '1', name: 'Acme' } });
+
+        await expect(sendyApi.getBrands({ auth: TEST_AUTH })).resolves.toEqual({
+            success: true,
+            text: 'Success',
+            data: [{ id: '1', name: 'Acme' }],
+        });
     });
 });
 

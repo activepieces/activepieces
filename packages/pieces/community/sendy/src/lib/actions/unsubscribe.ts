@@ -2,9 +2,9 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { unsubscribe } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -24,7 +24,7 @@ export const unsubscribeAction = createAction({
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     email: Property.ShortText({
       displayName: 'Email',
@@ -38,9 +38,12 @@ export const unsubscribeAction = createAction({
       email: z.string().check(z.email()),
     });
 
-    return await unsubscribe(context.auth, {
-      list: context.propsValue.list,
-      email: context.propsValue.email,
+    return await sendyApi.unsubscribe({
+      auth: context.auth,
+      data: {
+        list: context.propsValue.list,
+        email: context.propsValue.email,
+      },
     });
   },
 });

@@ -2,9 +2,9 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { subscribe } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -24,7 +24,7 @@ export const subscribeMultipleAction = createAction({
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     email: Property.ShortText({
       displayName: 'Email',
@@ -84,18 +84,21 @@ export const subscribeMultipleAction = createAction({
       referrer: z.optional(z.string().check(z.url())),
     });
 
-    const returnValues: Awaited<ReturnType<typeof subscribe>>[] = [];
+    const returnValues: Awaited<ReturnType<typeof sendyApi.subscribe>>[] = [];
 
     for (const list of context.propsValue.lists) {
-      const rc = await subscribe(context.auth, {
-        list: list,
-        email: context.propsValue.email,
-        name: context.propsValue.name,
-        country: context.propsValue.country,
-        ipaddress: context.propsValue.ipaddress,
-        referrer: context.propsValue.referrer,
-        gdpr: context.propsValue.gdpr,
-        silent: context.propsValue.silent,
+      const rc = await sendyApi.subscribe({
+        auth: context.auth,
+        data: {
+          list: list,
+          email: context.propsValue.email,
+          name: context.propsValue.name,
+          country: context.propsValue.country,
+          ipaddress: context.propsValue.ipaddress,
+          referrer: context.propsValue.referrer,
+          gdpr: context.propsValue.gdpr,
+          silent: context.propsValue.silent,
+        },
       });
       returnValues.push(rc);
     }

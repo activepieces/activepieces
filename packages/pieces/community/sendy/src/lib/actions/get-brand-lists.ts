@@ -1,5 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { getLists } from '../api';
+import { sendyApi } from '../api';
 import { sendyAuth } from '../auth';
 
 export const getListsAction = createAction({
@@ -19,8 +19,11 @@ export const getListsAction = createAction({
     }),
   },
   async run(context) {
-    return await getLists(context.auth, {
-      include_hidden: context.propsValue.includeHidden ? 'yes' : 'no',
+    return await sendyApi.getLists({
+      auth: context.auth,
+      data: {
+        include_hidden: context.propsValue.includeHidden ? 'yes' : 'no',
+      },
     });
   },
 });

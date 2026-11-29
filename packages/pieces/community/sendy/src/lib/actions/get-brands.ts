@@ -1,5 +1,5 @@
 import { createAction } from '@activepieces/pieces-framework';
-import { getBrands } from '../api';
+import { sendyApi } from '../api';
 import { sendyAuth } from '../auth';
 
 export const getBrandsAction = createAction({
@@ -12,6 +12,6 @@ export const getBrandsAction = createAction({
   aiMetadata: { description: 'Retrieves all brands configured in the connected Sendy installation. Use to discover available brand IDs, e.g. before listing a brand\'s lists. Takes no input and is read-only and idempotent.', idempotent: true },
   props: {},
   async run(context) {
-    return await getBrands(context.auth);
+    return await sendyApi.getBrands({ auth: context.auth });
   },
 });

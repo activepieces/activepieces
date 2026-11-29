@@ -3,12 +3,10 @@ import {
   PieceAuth,
   Property,
 } from '@activepieces/pieces-framework';
-import { getLists } from './api';
+import { sendyApi } from './api';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 import { AppConnectionType } from '@activepieces/pieces-framework';
-
-export type SendyAuthType = AppConnectionValueForAuthProperty<typeof sendyAuth>;
 
 const markdownDescription = `
 To connect Sendy:
@@ -55,20 +53,22 @@ export const sendyAuth = PieceAuth.CustomAuth({
     } catch (e) {
       return {
         valid: false,
-        error: (e as Error)?.message,
+        error: e instanceof Error ? e.message : String(e),
       };
     }
   },
   required: true,
 });
 
-const validateAuth = async (auth: SendyAuthType) => {
-  const response = await getLists(auth);
-  if (response.success !== true && response.text.trim() !== NO_LISTS_FOUND) {
+async function validateAuth(auth: SendyAuthType) {
+  const response = await sendyApi.getLists({ auth });
+  if (response.success !== true && String(response.text).trim() !== NO_LISTS_FOUND) {
     throw new Error(
       `Authentication failed. Please check your domain and API key and try again. ${response.text}`
     );
   }
-};
+}
 
 const NO_LISTS_FOUND = 'No lists found';
+
+export type SendyAuthType = AppConnectionValueForAuthProperty<typeof sendyAuth>;

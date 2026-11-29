@@ -3,9 +3,9 @@ import {
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { createCampaign } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 
 export const createCampaignAction = createAction({
   name: 'create_campaign',
@@ -72,7 +72,7 @@ export const createCampaignAction = createAction({
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     excludeLists: Property.MultiSelectDropdown({
       auth: sendyAuth,
@@ -81,7 +81,7 @@ export const createCampaignAction = createAction({
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     segments: Property.ShortText({
       displayName: 'Segment IDs',
@@ -140,7 +140,7 @@ export const createCampaignAction = createAction({
     }),
     schedule: Property.DateTime({
       displayName: 'Schedule',
-      description: 'With Send Campaign on, sends at this time; minutes must be in steps of 5.',
+      description: 'With Send Campaign on, sends at this time; minutes in steps of 5.',
       placeholder: '2026-06-15T18:05:00Z',
       required: false,
     }),
@@ -652,24 +652,27 @@ export const createCampaignAction = createAction({
     { key: 'sending', display: 'section', label: 'Sending', icon: 'calendar', props: ['autoSend', 'schedule', 'timezone'] },
   ],
   async run(context) {
-    return await createCampaign(context.auth, {
-      list_ids: context.propsValue.lists?.join(','),
-      title: context.propsValue.title,
-      from_name: context.propsValue.fromName,
-      from_email: context.propsValue.fromEmail,
-      reply_to: context.propsValue.replyTo,
-      subject: context.propsValue.subject,
-      plain_text: context.propsValue.plainText,
-      html_text: context.propsValue.html,
-      exclude_list_ids: context.propsValue.excludeLists?.join(','),
-      segment_ids: context.propsValue.segments,
-      exclude_segment_ids: context.propsValue.excludeSegments,
-      query_string: context.propsValue.queryString,
-      track_clicks: context.propsValue.trackClicks,
-      track_opens: context.propsValue.trackOpens,
-      send_campaign: context.propsValue.autoSend ? '1' : '0',
-      schedule_date_time: context.propsValue.schedule,
-      schedule_timezone: context.propsValue.timezone,
+    return await sendyApi.createCampaign({
+      auth: context.auth,
+      data: {
+        list_ids: context.propsValue.lists?.join(','),
+        title: context.propsValue.title,
+        from_name: context.propsValue.fromName,
+        from_email: context.propsValue.fromEmail,
+        reply_to: context.propsValue.replyTo,
+        subject: context.propsValue.subject,
+        plain_text: context.propsValue.plainText,
+        html_text: context.propsValue.html,
+        exclude_list_ids: context.propsValue.excludeLists?.join(','),
+        segment_ids: context.propsValue.segments,
+        exclude_segment_ids: context.propsValue.excludeSegments,
+        query_string: context.propsValue.queryString,
+        track_clicks: context.propsValue.trackClicks,
+        track_opens: context.propsValue.trackOpens,
+        send_campaign: context.propsValue.autoSend ? '1' : '0',
+        schedule_date_time: context.propsValue.schedule,
+        schedule_timezone: context.propsValue.timezone,
+      },
     });
   },
 });

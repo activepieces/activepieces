@@ -4,9 +4,9 @@ import {
 } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
-import { deleteSubscriber } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 
 export const deleteAction = createAction({
   name: 'delete_subscriber',
@@ -24,7 +24,7 @@ export const deleteAction = createAction({
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     email: Property.ShortText({
       displayName: 'Email',
@@ -38,9 +38,12 @@ export const deleteAction = createAction({
       email: z.string().check(z.email()),
     });
 
-    return await deleteSubscriber(context.auth, {
-      list_id: context.propsValue.list,
-      email: context.propsValue.email,
+    return await sendyApi.deleteSubscriber({
+      auth: context.auth,
+      data: {
+        list_id: context.propsValue.list,
+        email: context.propsValue.email,
+      },
     });
   },
 });

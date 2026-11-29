@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { count } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 
 export const countAction = createAction({
   name: 'count_subscribers',
@@ -19,12 +19,15 @@ export const countAction = createAction({
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
   },
   async run(context) {
-    return await count(context.auth, {
-      list_id: context.propsValue.list,
+    return await sendyApi.count({
+      auth: context.auth,
+      data: {
+        list_id: context.propsValue.list,
+      },
     });
   },
 });

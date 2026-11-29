@@ -2,9 +2,9 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { status } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -24,7 +24,7 @@ export const statusAction = createAction({
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     email: Property.ShortText({
       displayName: 'Email',
@@ -38,9 +38,12 @@ export const statusAction = createAction({
       email: z.string().check(z.email()),
     });
 
-    return await status(context.auth, {
-      list_id: context.propsValue.list,
-      email: context.propsValue.email,
+    return await sendyApi.status({
+      auth: context.auth,
+      data: {
+        list_id: context.propsValue.list,
+        email: context.propsValue.email,
+      },
     });
   },
 });
