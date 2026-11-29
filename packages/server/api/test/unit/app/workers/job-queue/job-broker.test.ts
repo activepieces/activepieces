@@ -291,7 +291,7 @@ describe('tryDequeue', () => {
         )
     })
 
-    it('should report queueWaitMs on the first pickup only', async () => {
+    it('should report queueWaitMs and pickupWaitMs on the first pickup only', async () => {
         const firstPickup = createMockJob('job-first')
         vi.mocked(mockWorker.getNextJob).mockResolvedValueOnce(firstPickup)
         mockPreDispatch.mockResolvedValueOnce({ verdict: InterceptorVerdict.ALLOW })
@@ -307,5 +307,9 @@ describe('tryDequeue', () => {
         const retry = await tryDequeue(mockWorker, 'test-queue', mockLog)
 
         expect(retry!.queueWaitMs).toBeUndefined()
+        expect(mockLog.info).toHaveBeenCalledWith(
+            expect.objectContaining({ job: { id: 'job-retried', pickupWaitMs: undefined } }),
+            '[jobBroker#tryDequeue] Dequeued job',
+        )
     })
 })
