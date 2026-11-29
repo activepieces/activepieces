@@ -81,7 +81,7 @@ async function sendyPostAPI({
 
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${domain}${api}`,
+    url: `${domain.replace(/\/+$/, '')}${api}`,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: {
       ...withoutBlankValues(body),
@@ -108,15 +108,24 @@ function toSendyResult(body: unknown): SendyResult {
 }
 
 function isSuccess(text: string) {
-  const lowercase = text.toLowerCase();
-  return SUCCESS_TERMS.some((term) => lowercase.includes(term));
+  const lowercase = text.trim().toLowerCase();
+  return (
+    EXACT_SUCCESS_TERMS.includes(lowercase) ||
+    SUCCESS_TERMS.some((term) => lowercase.includes(term))
+  );
+}
+
+function isBlank(value: string | boolean | null | undefined) {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && value.trim() === '')
+  );
 }
 
 function withoutBlankValues(body: KeyValuePair) {
   return Object.fromEntries(
-    Object.entries(body).filter(
-      ([, value]) => value !== undefined && value !== ''
-    )
+    Object.entries(body).filter(([, value]) => !isBlank(value))
   );
 }
 
@@ -127,11 +136,13 @@ const SUCCESS_TERMS = [
   'unconfirmed',
   'bounced',
   'complained',
-  'true',
-  '1',
 ];
 
-type KeyValuePair = { [key: string]: string | boolean | undefined };
+const EXACT_SUCCESS_TERMS = ['true', '1'];
+
+type KeyValuePair = {
+  [key: string]: string | boolean | null | undefined;
+};
 
 type SendyCallParams = { auth: SendyAuthType; data?: KeyValuePair };
 

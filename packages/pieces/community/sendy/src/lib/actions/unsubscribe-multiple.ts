@@ -15,7 +15,7 @@ export const unsubscribeMultipleAction = createAction({
   displayName: 'Unsubscribe from Multiple Lists',
   description: 'Unsubscribe someone from several lists at once.',
   audience: 'both',
-  aiMetadata: { description: 'Marks the same subscriber, identified by email, as unsubscribed across several Sendy lists in one call, iterating over each selected list while keeping the records. Use to opt a contact out of multiple lists at once; for a single list use Unsubscribe. Requires the lists and a valid email; repeating the call on already-unsubscribed lists has no further effect, so it is idempotent.', idempotent: true },
+  aiMetadata: { description: 'Marks the same subscriber, identified by email, as unsubscribed across several Sendy lists in one call, iterating over each selected list. Use to opt a contact out of multiple lists at once; for a single list use Unsubscribe. Requires the lists and a valid email.', idempotent: true },
   props: {
     lists: Property.MultiSelectDropdown({
       auth: sendyAuth,

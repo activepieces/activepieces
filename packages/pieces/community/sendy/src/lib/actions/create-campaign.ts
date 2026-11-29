@@ -14,7 +14,7 @@ export const createCampaignAction = createAction({
   displayName: 'Create Campaign',
   description: 'Create a campaign as a draft, or send or schedule it.',
   audience: 'both',
-  aiMetadata: { description: 'Creates a new email campaign in Sendy from the supplied from/reply-to addresses, subject, and HTML (plus optional plain text), targeting selected lists/segments. By default it is saved as a draft, but it can instead be sent immediately or scheduled for a future date/time via the auto-send and schedule options. Use to author or dispatch a campaign; HTML body and sender fields are required. Not idempotent — each call creates (and may send) a separate campaign.', idempotent: false },
+  aiMetadata: { description: 'Creates a new email campaign in Sendy from the supplied from/reply-to addresses, subject, and HTML (plus optional plain text), targeting selected lists/segments. By default it is saved as a draft, but it can instead be sent immediately or scheduled for a future date/time via the auto-send and schedule options (Sendy needs a cron job set up for sending or scheduling). Use to author or dispatch a campaign; HTML body and sender fields are required. Not idempotent — each call creates (and may send) a separate campaign.', idempotent: false },
   props: {
     fromName: Property.ShortText({
       displayName: 'From Name',
@@ -38,7 +38,7 @@ export const createCampaignAction = createAction({
     }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: "Internal name, shown in Sendy's campaign list.",
+      description: "The campaign's title in Sendy.",
       placeholder: 'Newsletter #12',
       required: true,
       width: 'half',
@@ -134,13 +134,13 @@ export const createCampaignAction = createAction({
     }),
     autoSend: Property.Checkbox({
       displayName: 'Send Campaign',
-      description: 'Off saves the campaign as a draft.',
+      description: 'Off saves a draft; sending needs a cron job set up in Sendy.',
       required: false,
       defaultValue: false,
     }),
     schedule: Property.DateTime({
       displayName: 'Schedule',
-      description: 'Scheduled if a valid date and time is given; minutes in steps of 5.',
+      description: 'Scheduling needs a cron job set up in Sendy; minutes in steps of 5.',
       placeholder: '2026-06-15T18:05:00Z',
       required: false,
     }),

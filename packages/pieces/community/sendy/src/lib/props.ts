@@ -13,12 +13,18 @@ export async function buildListDropdown(auth: SendyAuthType | undefined) {
     auth,
     data: { include_hidden: 'yes' },
   });
-  return {
-    options: response.data.filter(isListRecord).map((list) => ({
-      label: String(list.name),
-      value: String(list.id),
-    })),
-  };
+  const options = response.data.filter(isListRecord).map((list) => ({
+    label: String(list.name),
+    value: String(list.id),
+  }));
+  if (options.length === 0 && !response.success) {
+    return {
+      options: [],
+      disabled: true,
+      placeholder: String(response.text),
+    };
+  }
+  return { options };
 }
 
 function isListRecord(record: unknown): record is ListRecord {

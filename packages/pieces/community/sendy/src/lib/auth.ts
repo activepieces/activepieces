@@ -2,6 +2,7 @@ import {
   AppConnectionValueForAuthProperty,
   PieceAuth,
   Property,
+  tryCatch,
 } from '@activepieces/pieces-framework';
 import { sendyApi } from './api';
 import * as z from 'zod/mini'
@@ -13,7 +14,7 @@ export const sendyAuth = PieceAuth.CustomAuth({
 To connect Sendy:
 1. **Sendy Domain**: the address of your Sendy installation, e.g. https://sendy.example.com
 2. **API Key**: in Sendy, open **Settings** and copy the API key.
-3. **Brand ID**: on the Brands page, the ID is in the first column.
+3. **Brand ID**: on the Brands page, copy the number in the ID column.
 `,
   props: {
     domain: Property.ShortText({
@@ -37,7 +38,7 @@ To connect Sendy:
   validate: async ({ auth }) => {
     try {
       await propsValidation.validateZod(auth, {
-        domain: z.string().check(z.url()),
+        domain: z.string().check(z.url(), z.refine((value) => !/[?#]/.test(value))),
         apiKey: z.string().check(z.minLength(1), z.regex(/^\S+$/)),
         brandId: z.string().check(z.regex(/^[0-9]+$/)),
       });
@@ -59,14 +60,21 @@ To connect Sendy:
 });
 
 async function validateAuth(auth: SendyAuthType) {
-  const response = await sendyApi.getLists({ auth });
-  if (response.success !== true && String(response.text).trim() !== NO_LISTS_FOUND) {
+  const { data: response, error } = await tryCatch(() =>
+    sendyApi.getLists({ auth })
+  );
+  if (error) {
+    throw new Error(
+      'Could not reach Sendy. Please check the Sendy Domain and try again.'
+    );
+  }
+  if (response.success !== true && !NO_LISTS_FOUND.test(String(response.text).trim())) {
     throw new Error(
       `Authentication failed. Please check your domain and API key and try again. ${response.text}`
     );
   }
 }
 
-const NO_LISTS_FOUND = 'No lists found';
+const NO_LISTS_FOUND = /^(error:\s*)?no lists found\.?$/i;
 
 export type SendyAuthType = AppConnectionValueForAuthProperty<typeof sendyAuth>;

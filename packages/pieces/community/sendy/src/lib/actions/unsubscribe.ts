@@ -13,9 +13,9 @@ export const unsubscribeAction = createAction({
   classification: 'DESTRUCTIVE',
   auth: sendyAuth,
   displayName: 'Unsubscribe',
-  description: 'Unsubscribe someone from a list without deleting them.',
+  description: 'Unsubscribe someone from a list.',
   audience: 'both',
-  aiMetadata: { description: 'Marks a subscriber, identified by email, as unsubscribed from a single Sendy list while keeping the record (unlike Delete Subscriber, which removes it). Use to opt a contact out of one list; for several lists use Unsubscribe from Multiple Lists. Requires the list and a valid email; unsubscribing an already-unsubscribed contact has no further effect, so repeating the call is idempotent.', idempotent: true },
+  aiMetadata: { description: 'Marks a subscriber, identified by email, as unsubscribed from a single Sendy list. Use to opt a contact out of one list; use Delete Subscriber to remove them from the list instead; for several lists use Unsubscribe from Multiple Lists. Requires the list and a valid email.', idempotent: true },
   props: {
     list: Property.Dropdown({
       auth: sendyAuth,

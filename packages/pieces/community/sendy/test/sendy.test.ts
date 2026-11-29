@@ -5,9 +5,17 @@ import {
     StaticPropsValue,
 } from '@activepieces/pieces-framework';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { countAction } from '../src/lib/actions/count-subscriber';
 import { createCampaignAction } from '../src/lib/actions/create-campaign';
+import { deleteAction } from '../src/lib/actions/delete-subscriber';
+import { getListsAction } from '../src/lib/actions/get-brand-lists';
+import { getBrandsAction } from '../src/lib/actions/get-brands';
+import { statusAction } from '../src/lib/actions/get-subscription-status';
 import { subscribeAction } from '../src/lib/actions/subscribe';
 import { subscribeMultipleAction } from '../src/lib/actions/subscribe-multiple';
+import { unsubscribeAction } from '../src/lib/actions/unsubscribe';
+import { unsubscribeMultipleAction } from '../src/lib/actions/unsubscribe-multiple';
+import { sendy } from '../src';
 import { sendyAuth, SendyAuthType } from '../src/lib/auth';
 import { sendyApi } from '../src/lib/api';
 import { buildListDropdown } from '../src/lib/props';
@@ -258,10 +266,167 @@ describe('auth', () => {
         await expect(validateAuth()).resolves.toEqual({ valid: true });
     });
 
+    it('accepts the prefixed no-lists reply', async () => {
+        respond('Error: No lists found');
+
+        await expect(validateAuth()).resolves.toEqual({ valid: true });
+    });
+
+    it('reports an unreachable domain in one line', async () => {
+        sendRequest.mockRejectedValueOnce(new Error('{"status":502,"body":"<html>page</html>"}'));
+
+        await expect(validateAuth()).resolves.toEqual({
+            valid: false,
+            error: 'Could not reach Sendy. Please check the Sendy Domain and try again.',
+        });
+    });
+
+    it('rejects a domain with a query or fragment', async () => {
+        const { apiUrl, publicUrl } = createMockActionContext<InputPropertyMap>({ propsValue: {} }).server;
+
+        await expect(
+            sendyAuth.validate?.({
+                auth: { ...TEST_AUTH.props, domain: 'https://sendy.example.com/?x=1' },
+                server: { apiUrl, publicUrl, mintOidcToken: async () => 'test-oidc-token' },
+            })
+        ).resolves.toMatchObject({ valid: false });
+        expect(sendRequest).not.toHaveBeenCalled();
+    });
+
     it('rejects an invalid API key', async () => {
         respond('Invalid API key');
 
         await expect(validateAuth()).resolves.toMatchObject({ valid: false });
+    });
+});
+
+describe('requests', () => {
+    it('registers the ten actions', () => {
+        expect(Object.keys(sendy.actions()).sort()).toEqual([
+            'count_subscribers',
+            'create_campaign',
+            'delete_subscriber',
+            'get_brand_lists',
+            'get_brands',
+            'get_subscription_status',
+            'subscribe',
+            'subscribe_multiple_lists',
+            'unsubscribe',
+            'unsubscribe_multiple',
+        ]);
+    });
+
+    it('posts every action to its Sendy endpoint', async () => {
+        const runs: { path: string; run: () => Promise<unknown> }[] = [
+            { path: '/api/subscribers/active-subscriber-count.php', run: () => countAction.run(actionContext<typeof countAction.props>({ list: 'l' })) },
+            { path: '/api/subscribers/delete.php', run: () => deleteAction.run(actionContext<typeof deleteAction.props>({ list: 'l', email: 'a@b.co' })) },
+            { path: '/api/lists/get-lists.php', run: () => getListsAction.run(actionContext<typeof getListsAction.props>({ includeHidden: false })) },
+            { path: '/api/brands/get-brands.php', run: () => getBrandsAction.run(actionContext<typeof getBrandsAction.props>({})) },
+            { path: '/api/subscribers/subscription-status.php', run: () => statusAction.run(actionContext<typeof statusAction.props>({ list: 'l', email: 'a@b.co' })) },
+            { path: '/unsubscribe', run: () => unsubscribeAction.run(actionContext<typeof unsubscribeAction.props>({ list: 'l', email: 'a@b.co' })) },
+            { path: '/unsubscribe', run: () => unsubscribeMultipleAction.run(actionContext<typeof unsubscribeMultipleAction.props>({ lists: ['l'], email: 'a@b.co' })) },
+        ];
+
+        for (const { path, run } of runs) {
+            sendRequest.mockReset();
+            respond('true');
+            await run();
+            expect(sentRequest().method).toBe('POST');
+            expect(sentRequest().url).toBe(`https://sendy.example.com${path}`);
+        }
+    });
+
+    it('posts Create Campaign and Subscribe to Multiple Lists to their endpoints', async () => {
+        respond('Campaign created');
+        await createCampaignAction.run(
+            actionContext<typeof createCampaignAction.props>({
+                fromName: 'Acme',
+                fromEmail: 'news@example.com',
+                replyTo: 'support@example.com',
+                title: 'Newsletter',
+                subject: 'News',
+                html: '<p>Hi</p>',
+                plainText: undefined,
+                audienceInfo: undefined,
+                lists: ['list-1'],
+                excludeLists: [],
+                segments: '',
+                excludeSegments: undefined,
+                trackOpens: '1',
+                trackClicks: '1',
+                queryString: undefined,
+                autoSend: false,
+                schedule: undefined,
+                timezone: undefined,
+            })
+        );
+        expect(sentRequest().method).toBe('POST');
+        expect(sentRequest().url).toBe('https://sendy.example.com/api/campaigns/create.php');
+
+        sendRequest.mockReset();
+        respond('true');
+        await subscribeMultipleAction.run(
+            actionContext<typeof subscribeMultipleAction.props>({
+                lists: ['a'],
+                email: 'jane@example.com',
+                name: undefined,
+                country: undefined,
+                ipaddress: undefined,
+                referrer: undefined,
+                gdpr: false,
+                silent: false,
+            })
+        );
+        expect(sentRequest().url).toBe('https://sendy.example.com/subscribe');
+    });
+
+    it('ignores a trailing slash on the Sendy Domain', async () => {
+        respond('true');
+
+        await sendyApi.subscribe({
+            auth: { ...TEST_AUTH, props: { ...TEST_AUTH.props, domain: 'https://sendy.example.com/' } },
+            data: { list: 'l', email: 'a@b.co' },
+        });
+
+        expect(sentRequest().url).toBe('https://sendy.example.com/subscribe');
+    });
+
+    it('leaves whitespace-only and null values out of the body', async () => {
+        respond('true');
+
+        await sendyApi.subscribe({
+            auth: TEST_AUTH,
+            data: { list: 'l', email: 'a@b.co', name: ' ', country: null },
+        });
+
+        expect(sentRequest().body).not.toHaveProperty('name');
+        expect(sentRequest().body).not.toHaveProperty('country');
+    });
+
+    it('does not read an HTML page that holds a 1 as success', async () => {
+        respond('<html><body>Maintenance 2026-11-10</body></html>');
+
+        await expect(sendyApi.subscribe({ auth: TEST_AUTH, data: { list: 'l', email: 'a@b.co' } })).resolves.toMatchObject({
+            success: false,
+        });
+    });
+
+    it('treats a plain 1 as success', async () => {
+        respond('1');
+
+        await expect(sendyApi.subscribe({ auth: TEST_AUTH, data: { list: 'l', email: 'a@b.co' } })).resolves.toMatchObject({
+            success: true,
+        });
+    });
+
+    it('shows the Sendy error as the list dropdown placeholder', async () => {
+        respond('Invalid API key');
+
+        await expect(buildListDropdown(TEST_AUTH)).resolves.toEqual({
+            options: [],
+            disabled: true,
+            placeholder: 'Invalid API key',
+        });
     });
 });
 
