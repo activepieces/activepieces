@@ -30,7 +30,7 @@ import {
   useLockedFeature,
   useSeatLimitGuard,
 } from '@/features/billing';
-import { InviteUserDialog } from '@/features/members';
+import { InviteRewardHint, InviteUserDialog } from '@/features/members';
 import {
   platformUserHooks,
   platformUserMutations,
@@ -226,6 +226,7 @@ export default function UsersPage() {
           </Button>
         </LockedFeatureUsage>
       </AdminPageHeader>
+      <InviteRewardHint />
       <AdminDataTable
         emptyStateTextTitle={
           hiddenUsersCount > 0
