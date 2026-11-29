@@ -460,6 +460,10 @@ async function lookupPieceComponent({ pieceName, componentName, componentType, p
         return { error: mcpToolError('Validation failed', new Error('Either platformId or projectId is required to look up a piece')) }
     }
     const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId })
+    return pickPieceComponent({ piece, pieceName: normalized, componentName, componentType })
+}
+
+function pickPieceComponent({ piece, pieceName: normalized, componentName, componentType }: PickPieceComponentParams): LookupPieceComponentResult {
     if (isNil(piece)) {
         return { error: { content: [{ type: 'text', text: `❌ Piece "${normalized}" not found. Use ap_research_pieces to get valid piece names.` }], isError: true } }
     }
@@ -1018,6 +1022,7 @@ export const mcpUtils = {
     deriveFieldPathsFromSample,
     normalizePieceName,
     lookupPieceComponent,
+    pickPieceComponent,
     findResolvableProps,
     resolveConnectionExternalId,
     validateAuth,
@@ -1104,6 +1109,13 @@ type LookupPieceComponentParams = {
     projectId: string | undefined
     platformId?: string
     log: FastifyBaseLogger
+}
+
+type PickPieceComponentParams = {
+    piece: PieceMetadataModel | undefined
+    pieceName: string
+    componentName: string
+    componentType: 'action' | 'trigger'
 }
 
 type LookupPieceComponentResult =
