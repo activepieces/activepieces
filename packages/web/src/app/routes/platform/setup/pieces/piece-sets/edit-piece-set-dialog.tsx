@@ -1,3 +1,4 @@
+import { ErrorCode } from '@activepieces/core-utils';
 import { formErrors } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
@@ -5,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,21 +26,33 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { pieceSetMutations } from '@/features/piece-sets';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { api } from '@/lib/api';
 
-const formSchema = z.object({
-  name: z.string().min(1, { message: formErrors.required }),
-  key: z.string().optional(),
-});
-
-type FormValues = z.infer<typeof formSchema>;
-
-type EditPieceSetDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  id: string;
-  currentName: string;
-  currentKey: string | null;
+export const EditPieceSetDialog = ({
+  open,
+  onOpenChange,
+  id,
+  currentName,
+  currentKey,
+}: EditPieceSetDialogProps) => {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={adminLayout.dialog.sm}>
+        <DialogHeader>
+          <DialogTitle>{t('Edit set')}</DialogTitle>
+        </DialogHeader>
+        <EditPieceSetForm
+          key={open ? 'open' : 'closed'}
+          onOpenChange={onOpenChange}
+          id={id}
+          currentName={currentName}
+          currentKey={currentKey}
+        />
+      </DialogContent>
+    </Dialog>
+  );
 };
 
 const EditPieceSetForm = ({
@@ -46,20 +60,15 @@ const EditPieceSetForm = ({
   id,
   currentName,
   currentKey,
-}: {
-  onOpenChange: (open: boolean) => void;
-  id: string;
-  currentName: string;
-  currentKey: string | null;
-}) => {
+}: Omit<EditPieceSetDialogProps, 'open'>) => {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const showEmbedKey = platform.plan.embeddingEnabled;
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: currentName,
-      key: currentKey ?? '',
-    },
+    defaultValues: defaultFormValues({ currentName, currentKey }),
     mode: 'onChange',
   });
+  const keyValue = form.watch('key') ?? '';
 
   const { mutate: updateSet, isPending } =
     pieceSetMutations.useUpdatePieceSet();
@@ -70,10 +79,20 @@ const EditPieceSetForm = ({
         id,
         request: {
           name,
-          key: key || undefined,
+          key: showEmbedKey ? key || undefined : undefined,
         },
       },
-      { onSuccess: () => onOpenChange(false) },
+      {
+        onSuccess: () => onOpenChange(false),
+        onError: (error) => {
+          if (api.isApError(error, ErrorCode.VALIDATION)) {
+            form.setError('key', {
+              type: 'manual',
+              message: t('Piece set key already used'),
+            });
+          }
+        },
+      },
     );
   };
 
@@ -96,22 +115,37 @@ const EditPieceSetForm = ({
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name="key"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Key')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t('e.g. my-set')} {...field} />
-              </FormControl>
-              <FormDescription>
-                {t('Used in the Embed SDK to assign this set to a project')}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {showEmbedKey && (
+          <FormField
+            control={form.control}
+            name="key"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Embed key')}</FormLabel>
+                <div className="relative">
+                  <FormControl>
+                    <Input
+                      {...field}
+                      className="pr-10 font-mono"
+                      placeholder={t('e.g. my-set')}
+                    />
+                  </FormControl>
+                  <CopyButton
+                    value={keyValue}
+                    variant="ghost"
+                    size="icon-xs"
+                    className="absolute top-1 right-1"
+                    disabled={keyValue.length === 0}
+                  />
+                </div>
+                <FormDescription>
+                  {t('Embed tokens use this key to pick the set.')}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <DialogFooter>
           <Button
             type="button"
@@ -133,27 +167,27 @@ const EditPieceSetForm = ({
   );
 };
 
-export const EditPieceSetDialog = ({
-  open,
-  onOpenChange,
-  id,
+function defaultFormValues({
   currentName,
   currentKey,
-}: EditPieceSetDialogProps) => {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={adminLayout.dialog.md}>
-        <DialogHeader>
-          <DialogTitle>{t('Edit Piece Set')}</DialogTitle>
-        </DialogHeader>
-        <EditPieceSetForm
-          key={open ? 'open' : 'closed'}
-          onOpenChange={onOpenChange}
-          id={id}
-          currentName={currentName}
-          currentKey={currentKey}
-        />
-      </DialogContent>
-    </Dialog>
-  );
+}: {
+  currentName: string;
+  currentKey: string | null;
+}): FormValues {
+  return { name: currentName, key: currentKey ?? '' };
+}
+
+const formSchema = z.object({
+  name: z.string().min(1, { message: formErrors.required }),
+  key: z.string().optional(),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+type EditPieceSetDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  id: string;
+  currentName: string;
+  currentKey: string | null;
 };
