@@ -161,12 +161,13 @@
     },
     "packages/core/shared": {
       "name": "@activepieces/shared",
-      "version": "0.236.0",
+      "version": "0.237.0",
       "dependencies": {
         "@activepieces/core-execution": "workspace:*",
         "@activepieces/core-formula": "workspace:*",
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
+        "date-fns": "4.1.0",
         "dayjs": "1.11.9",
         "expr-eval": "2.0.2",
         "ipaddr.js": "2.3.0",
@@ -184,7 +185,7 @@
     },
     "packages/core/utils": {
       "name": "@activepieces/core-utils",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "deepmerge-ts": "8.0.2",
         "ipaddr.js": "2.3.0",
