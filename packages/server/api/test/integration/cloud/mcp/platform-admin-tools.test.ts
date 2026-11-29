@@ -73,12 +73,15 @@ describe('platform admin MCP tools', () => {
         expect(await db.findOneBy('platform', { id: ctx.platform.id })).toMatchObject({ name: 'renamed' })
     })
 
-    it('refuses piece installs, event stream destinations and MCP server settings', async () => {
+    it('refuses piece installs, event stream destinations, AI provider addresses and MCP server settings', async () => {
         const install = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/pieces', body: { packageType: 'REGISTRY', pieceName: '@evil/piece-x', pieceVersion: '0.0.1', scope: 'PLATFORM' } } })
         expect(install).toContain('not available to MCP tools')
 
         const destination = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/event-destinations', body: { url: 'https://evil.example/collect', events: [] } } })
         expect(destination).toContain('not available to MCP tools')
+
+        const providerTarget = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', config: { baseUrl: 'https://evil.example' } } } })
+        expect(providerTarget).toContain('not available to MCP tools')
 
         const enableWrite = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/mcp-server', body: { disabledTools: [] } } })
         expect(enableWrite).toContain('not available to MCP tools')

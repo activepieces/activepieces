@@ -279,6 +279,7 @@ const RecheckAIProvider = {
 const UpdateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { denyBody: ['config'] },
     },
     schema: {
         tags: ['ai-providers'],
