@@ -499,9 +499,9 @@ describe('greptile round 1', () => {
   });
 
   it('Find Contacts status filters describe Yes and No in plain words', () => {
-    expect(findContacts.props.bounced.description).toBe('Optional. Yes: only contacts whose emails bounced. No: only contacts whose emails did not bounce. Leave empty for both.');
+    expect(findContacts.props.bounced.description).toBe('Yes: only contacts whose emails bounced. No: only contacts whose emails did not bounce.');
     expect(findContacts.props.unsubscribed.description).toBe(
-      'Optional. Yes: only contacts unsubscribed from emails. No: only contacts still subscribed to emails. Leave empty for both.',
+      'Yes: only contacts unsubscribed from emails. No: only contacts still subscribed to emails.',
     );
   });
 });

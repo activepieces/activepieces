@@ -16,16 +16,25 @@ export const findContacts = createAction({
       'Lists Systeme.io contacts matching optional filters: email (exact, case-insensitive), tag ids (contacts must have all of them), a registration date range, and unsubscribed/bounced/needs-confirmation status; with no filters it lists every contact, newest first (Systeme.io ignores any other order). Use to build a segment or check who matches before tagging or enrolling; use Find Contact by Email for a single lookup. Pages automatically up to Max Results and returns a cursor to continue. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'contact', display: 'builder', label: 'Contact', icon: 'user', props: ['email', 'tag_ids'] },
+    { key: 'signup', display: 'builder', label: 'Sign-up Date', icon: 'calendar', props: ['registered_after', 'registered_before'] },
+    { key: 'status', display: 'builder', label: 'Status', icon: 'filter', props: ['unsubscribed', 'bounced', 'needs_confirmation'] },
+    { key: 'results', display: 'builder', label: 'Results', icon: 'sliders', props: ['max_results', 'starting_after'] },
+  ],
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Optional email address, matched exactly but ignoring case, e.g. "jane@example.com".',
+      description: 'Matched exactly, ignoring case.',
+      placeholder: 'jane@example.com',
+      icon: 'inbox',
       required: false,
     }),
     tag_ids: Property.MultiSelectDropdown({
       auth: systemeIoAuth,
       displayName: 'Has All Tags',
-      description: 'Optional. Only contacts that have every selected tag. Agents can pass numeric tag ids.',
+      description: 'Only contacts that have every selected tag.',
+      icon: 'tag',
       required: false,
       refreshers: [],
       refreshOnSearch: true,
@@ -33,12 +42,16 @@ export const findContacts = createAction({
     }),
     registered_after: Property.DateTime({
       displayName: 'Registered After',
-      description: 'Optional ISO 8601 date-time, e.g. "2026-01-01T00:00:00Z".',
+      description: 'Only contacts who signed up after this date.',
+      placeholder: '2026-01-01T00:00:00Z',
+      icon: 'calendar',
       required: false,
     }),
     registered_before: Property.DateTime({
       displayName: 'Registered Before',
-      description: 'Optional ISO 8601 date-time, e.g. "2026-02-01T00:00:00Z".',
+      description: 'Only contacts who signed up before this date.',
+      placeholder: '2026-01-01T00:00:00Z',
+      icon: 'calendar',
       required: false,
     }),
     unsubscribed: statusFilter({ displayName: 'Unsubscribed', yes: 'unsubscribed from emails', no: 'still subscribed to emails' }),
@@ -50,13 +63,16 @@ export const findContacts = createAction({
     }),
     max_results: Property.Number({
       displayName: 'Max Results',
-      description: 'How many contacts to return at most (1-1000). Default 100.',
+      description: 'Most contacts to return, up to 1,000.',
+      icon: 'sliders',
       required: false,
       defaultValue: 100,
     }),
     starting_after: Property.ShortText({
-      displayName: 'Continue After (cursor)',
-      description: 'Optional. The Next Cursor value from a previous run, to fetch the following contacts.',
+      displayName: 'Continue After',
+      description: "Fetches the contacts after a previous run's Next Cursor.",
+      placeholder: '123456',
+      icon: 'sliders',
       required: false,
     }),
   },
@@ -92,7 +108,8 @@ export const findContacts = createAction({
 function statusFilter({ displayName, yes, no }: { displayName: string; yes: string; no: string }) {
   return Property.StaticDropdown({
     displayName,
-    description: `Optional. Yes: only contacts ${yes}. No: only contacts ${no}. Leave empty for both.`,
+    description: `Yes: only contacts ${yes}. No: only contacts ${no}.`,
+    icon: 'filter',
     required: false,
     options: {
       disabled: false,
