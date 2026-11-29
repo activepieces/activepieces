@@ -22,14 +22,23 @@ Which team gets asked to review comes entirely from `.github/CODEOWNERS` — the
 Enforcement is the **`Codeowners review` repository ruleset** (active on the default branch), not classic branch protection: `require_code_owner_review: true` plus `required_approving_review_count: 1` and `required_review_thread_resolution: true`. Eight bypass actors are configured, which is why an owner-team request can look non-blocking on some PRs.
 
 ## Review tiers
-`pr-tier.yml` + `tools/scripts/pr-tier.ts` label every PR `tier-low`, `tier-medium` or `tier-high` from the GitHub file list. **Tier = cost if the PR is wrong: blast radius × how hard it is to undo × how late we'd notice.**
-- **high**: any non-test file in a risk zone: database and migrations, the run path and shared runtime (engine, worker, sandbox, execution, job queue, the API's `flows/`, `pieces/` and `ai/` modules, core pieces), money and access (auth, billing, AppSumo, roles, secrets, OAuth connections), code pieces share (framework, common, core-utils), CI and deploy (except e2e workflows). The PR must fill `### If this goes wrong`. Release notes don't use the tier: at a third of all PRs it would bury real breaking changes.
-- **medium**: other app code (including runtime prompts under `src/`), community piece triggers, auth, deps, new pieces, more than one piece, deleted, skipped or unreadable test diffs, files AI agents follow (`.claude/`, `.agents/`, any `CLAUDE.md`).
+`pr-tier.yml` + `tools/scripts/pr-tier.ts` label every PR `tier-low`, `tier-medium` or `tier-high` from the GitHub file list. **Tier = cost if the PR is wrong: blast radius × how hard it is to undo × how late we'd notice.** High means "needs a close second look", so it is kept to about a quarter of PRs.
+- **high**: a non-test file in a risk zone:
+  - database, migrations and the piece upgrade register (stored flows)
+  - the flow run path (engine, worker minus chat agents, sandbox, job queue, the API's `flows/`, `pieces/` and `ai/` modules, and the engine and flow-schema parts of `core/execution`)
+  - money and access (server auth, roles, AppSumo, plans, secrets, signing keys, connections, web OAuth and feature-gating utils)
+  - code pieces share (framework, common, core-utils)
+  - release and deploy (cloud deploy, rollback, the self-hosted release, Docker, Helm, CODEOWNERS)
+  - core piece triggers
+  - any workflow line that adds `pull_request_target`, `workflow_run` or a `write` permission
+
+  The PR must fill `### If this goes wrong`.
+- **medium**: other app code (chat, web UI, prompts), CI and e2e workflows, core piece actions, community piece triggers, auth, deps, new pieces, more than one piece, deleted, skipped or unreadable test diffs, files AI agents follow.
 - **low**: docs, brain, translations, added or changed tests, an action fix in one community piece.
 
-The zones are an explicit directory list in `RISK_ZONES`, never keywords. A wrong tier is fixed by editing that list. People can raise a tier by adding the label, and the bot never lowers one. `pr-tier-auto-approve.ts` approves only PRs whose every file is under `docs/` or `packages/web/public/locales/` (green checks, Greptile 5/5, 15 min hold). It runs as a dry run until the shadow period ends. The labeler dismisses its approval on any later push.
+The zones are an explicit list in `RISK_ZONES`, never keywords. A wrong tier is fixed by editing that list and re-running `bun tools/scripts/pr-tier-backtest.ts <since> [--list]` to see the effect. People can raise a tier by adding the label, and the bot never lowers one. `pr-tier-auto-approve.ts` approves only PRs whose every file is under `docs/` or `packages/web/public/locales/` (green checks, Greptile 5/5, 15 min hold). It runs as a dry run until the shadow period ends. The labeler dismisses its approval on any later push. Release notes don't use the tier.
 
-Calibration (2026-11): on 1,026 main commits since October, high is 34%, medium 52%, low 15%. Of 44 PRs since June that a later fix or revert traced back, 36 were high, 8 medium and 0 low. Low PRs already got human approval in a median of 25 min, while high PRs waited 31 h. The tier exists to shrink that high queue, not to speed up low PRs.
+Calibration (2026-11, 1,021 main PRs since October): high 23%, medium 63%, low 13%. About 76% of a hand-checked sample of 50 high PRs deserved a close look. Of 44 PRs since June that a later fix or revert traced back, 34 were high, 10 medium and 0 low. The 10 medium misses are web UI and community pieces, which path rules can't tell apart. Low PRs already got human approval in a median of 25 min, while high PRs waited 31 h.
 
 ## Gotchas
 - **A bot approval can't satisfy code-owner review.** A GitHub App can't be a code owner, so auto-approve only unblocks paths with an empty owner in CODEOWNERS. Only `/docs/` and `/packages/web/public/locales/` are both unowned and auto-approvable. Never release `*.md`, `**/test/` or `**/i18n/` broadly: runtime chat prompts are `.md` under `src/assets/prompts`, `src/**/test/` can hold shipped code, and `tools/i18n/` runs with Crowdin secrets.

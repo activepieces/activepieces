@@ -16,25 +16,49 @@ const versionBump = (piece: string) => file(`packages/pieces/community/${piece}/
     patch: `@@ -1,4 +1,4 @@\n {\n   "name": "@activepieces/piece-${piece}",\n-  "version": "0.9.1",\n+  "version": "0.9.2",`,
 })
 
-describe('classify', () => {
-    it('puts every risk zone in tier-high, new files included', () => {
-        expect(tierOf([file('packages/server/api/src/app/database/migration/postgres/1764000000000-AddThing.ts', { status: 'added' })])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/flows/flow-version/migrations/migrate-v20.ts', { status: 'added' })])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/flows/flow/flow.entity.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/flows/flow/flow.service.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/pieces/metadata/piece-metadata-service.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/server/engine/src/lib/handler/flow-executor.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/workers/job-queue/new-broker.ts', { status: 'added' })])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/ee/appsumo/appsumo.service.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/web/src/features/connections/utils/oauth2-utils.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/pieces/common/src/lib/http/axios-client.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/pieces/core/http/src/lib/actions/send-http-request.ts')])).toBe('tier-high')
-        expect(tierOf([file('.github/workflows/ci.yml')])).toBe('tier-high')
-        expect(tierOf([file('tools/i18n/crowdin-rename.ts')])).toBe('tier-high')
-    })
+const version = (path: string) => file(path, { patch: '-  "version": "0.9.1",\n+  "version": "0.9.2",' })
 
-    it('leaves e2e workflow edits out of the CI zone', () => {
-        expect(tierOf([file('.github/workflows/e2e-matrix.yml')])).toBe('tier-medium')
+const REAL_PRS: { pr: string, files: PrFile[], tier: string }[] = [
+    { pr: '#15972 default projects with a migration', tier: 'tier-high', files: [file('packages/server/api/src/app/database/migration/postgres/1877000000000-AddIsDefaultToProject.ts', { status: 'added' }), file('packages/web/src/app/routes/platform/security/project-role/index.tsx')] },
+    { pr: '#16893 jobs stuck after a worker reconnects', tier: 'tier-high', files: [file('packages/server/api/src/app/workers/job-queue/job-broker.ts'), file('packages/server/api/src/app/workers/job-queue/queue-dispatcher.ts')] },
+    { pr: '#17232 sandbox disk-pressure threshold', tier: 'tier-high', files: [file('packages/server/sandbox/src/lib/cache/code-cache-eviction.ts')] },
+    { pr: '#16518 flow edits lost when two people save', tier: 'tier-high', files: [file('packages/server/api/src/app/flows/flow/flow.service.ts')] },
+    { pr: '#16543 polling trigger kept on republish', tier: 'tier-high', files: [file('packages/server/api/src/app/flows/flow/flow-publish-utils.ts'), version('packages/core/execution/package.json')] },
+    { pr: 'project-role scoped to the caller platform', tier: 'tier-high', files: [file('packages/server/api/src/app/ee/projects/project-role/project-role.service.ts'), file('packages/server/api/test/integration/cloud/project-role/project-role.test.ts')] },
+    { pr: '#17528 several email domains', tier: 'tier-high', files: [file('packages/server/api/src/app/authentication/authentication.service.ts'), file('packages/web/src/app/routes/platform/security/sso/index.tsx')] },
+    { pr: '#15704 managed AI credit keys leaking', tier: 'tier-high', files: [file('packages/server/api/src/app/ai/ai-provider-service.ts')] },
+    { pr: '#16620 piece i18n in the framework', tier: 'tier-high', files: [file('packages/pieces/framework/src/lib/i18n.ts')] },
+    { pr: '#17630 warm deno cache', tier: 'tier-high', files: [file('packages/core/utils/src/lib/deno.ts'), file('packages/server/engine/src/lib/core/code/code-sandbox-common.ts')] },
+    { pr: 'tables trigger keeps listening after a flow is off', tier: 'tier-high', files: [file('packages/pieces/core/tables/src/lib/triggers/new-record.ts'), version('packages/pieces/core/tables/package.json')] },
+    { pr: '#16643 piece upgrade register', tier: 'tier-high', files: [file('packages/server/api/src/assets/piece-upgrade-register.json')] },
+    { pr: '#14879 oauth2 connection save', tier: 'tier-high', files: [file('packages/web/src/features/connections/utils/oauth2-utils.ts')] },
+    { pr: '#15958 web feature gating', tier: 'tier-high', files: [file('packages/web/src/features/billing/utils/feature-tier.ts')] },
+    { pr: 'node upgrade in the image', tier: 'tier-high', files: [file('Dockerfile'), file('Dockerfile.worker')] },
+    { pr: '#16996 cloud deploy gate', tier: 'tier-high', files: [file('.github/workflows/continuous-delivery-cloud.yml')] },
+    { pr: '#16822 workflow moves to pull_request_target', tier: 'tier-high', files: [file('.github/workflows/linear-ticket-check.yml', { patch: '-  pull_request:\n+  pull_request_target:' })] },
+    { pr: '#17160 workflow gains pull-requests: write', tier: 'tier-high', files: [file('.github/workflows/request-reviewer.yml', { patch: '+permissions:\n+  pull-requests: write' })] },
+    { pr: '#16170 chat task agents panel', tier: 'tier-medium', files: [file('packages/core/execution/src/lib/workers/agent-events.ts'), file('packages/web/src/app/components/chat-panel/agent-panel.tsx')] },
+    { pr: '#17447 slow web search in chat', tier: 'tier-medium', files: [file('packages/server/worker/src/lib/execute/jobs/ee/agent/tools/web-search.ts')] },
+    { pr: '#16571 trigger icon tooltip', tier: 'tier-medium', files: [file('packages/core/execution/src/lib/flows/dto/list-flows-request.ts'), version('packages/core/execution/package.json'), file('packages/web/src/app/routes/flows/flows-table.tsx')] },
+    { pr: '#17903 trial card in the collapsed sidebar', tier: 'tier-medium', files: [file('packages/web/src/features/billing/components/self-serve-trial-sidebar.tsx')] },
+    { pr: '#15005 builder notes', tier: 'tier-medium', files: [file('packages/web/src/app/components/builder-layout/index.tsx')] },
+    { pr: '#17766 cloud gate schedule on staging', tier: 'tier-medium', files: [file('.github/workflows/continuous-delivery-stg.yml', { patch: "-    - cron: '0 8 * * 0-4'\n+    - cron: '0 8 * * 0-3'" })] },
+    { pr: '#17872 stop posting to Discord', tier: 'tier-medium', files: [file('.github/workflows/release-pieces.yml', { patch: '-            ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}' })] },
+    { pr: '#16358 http piece UI improvement', tier: 'tier-medium', files: [file('packages/pieces/core/http/src/lib/actions/send-http-request.ts'), version('packages/pieces/core/http/package.json')] },
+    { pr: 'PIE-892 RabbitMQ trigger fix', tier: 'tier-medium', files: [file('packages/pieces/community/rabbitmq/src/lib/triggers/message-received.ts'), versionBump('rabbitmq')] },
+    { pr: '#14668 new RingCentral piece', tier: 'tier-medium', files: [file('packages/pieces/community/ringcentral/package.json', { status: 'added' }), file('packages/pieces/community/ringcentral/src/index.ts', { status: 'added', patch: '+  auth: ringcentralAuth,' })] },
+    { pr: 'chat system prompt edit', tier: 'tier-medium', files: [file('packages/server/api/src/assets/prompts/chat-system-prompt.md')] },
+    { pr: 'tools/i18n crowdin script', tier: 'tier-medium', files: [file('tools/i18n/crowdin-rename.ts')] },
+    { pr: '#17867 teams piece UI improvement', tier: 'tier-low', files: [file('packages/pieces/community/microsoft-teams/src/lib/actions/send-chat-message.ts'), versionBump('microsoft-teams')] },
+    { pr: '#17880 translation files', tier: 'tier-low', files: [file('packages/web/public/locales/fr/translation.json'), file('packages/pieces/community/slack/src/i18n/fr.json'), file('packages/pieces/core/http/src/i18n/fr.json')] },
+    { pr: '#17911 test only', tier: 'tier-low', files: [file('packages/server/api/test/integration/ce/pieces/piece-metadata.test.ts')] },
+    { pr: '#17881 worker vitest setup', tier: 'tier-low', files: [file('packages/server/worker/vitest.setup.ts')] },
+    { pr: '#17897 brain page', tier: 'tier-low', files: [file('brain/knowledge/engineering/staging.md')] },
+]
+
+describe('classify', () => {
+    it.each(REAL_PRS)('$pr is $tier', ({ files, tier }) => {
+        expect(tierOf(files)).toBe(tier)
     })
 
     it('treats a move out of a risk zone as tier-high', () => {
@@ -43,30 +67,23 @@ describe('classify', () => {
     })
 
     it('does not treat shipped source as docs or tests', () => {
-        expect(tierOf([file('packages/server/api/src/assets/prompts/chat-system-prompt.md')])).toBe('tier-medium')
         expect(tierOf([file('packages/server/engine/src/lib/README.md')])).toBe('tier-high')
         expect(tierOf([file('packages/server/api/src/app/authentication/test/helper.ts', { status: 'added' })])).toBe('tier-high')
     })
 
+    it('ignores a version-only package.json bump in a zone', () => {
+        expect(tierOf([version('packages/core/execution/package.json')])).toBe('tier-low')
+        expect(tierOf([file('packages/core/execution/package.json', { patch: '+    "zod": "4.1.0",' })])).toBe('tier-medium')
+    })
+
+    it('only flags added workflow lines that widen triggers or permissions', () => {
+        expect(tierOf([file('.github/workflows/ci.yml', { patch: '-  pull_request_target:\n+  pull_request:' })])).toBe('tier-medium')
+        expect(tierOf([file('.github/workflows/ci.yml', { patch: '+  # pull_request_target is not used here' })])).toBe('tier-medium')
+        expect(tierOf([file('.github/workflows/ci.yml', { patch: undefined })])).toBe('tier-high')
+    })
+
     it('fails closed when the file list is truncated', () => {
         expect(tierOf(Array.from({ length: 3000 }, (_, index) => file(`docs/page-${index}.md`)))).toBe('tier-high')
-    })
-
-    it('puts other app code in tier-medium', () => {
-        expect(tierOf([file('packages/web/src/app/builder/index.tsx', { status: 'removed' })])).toBe('tier-medium')
-        expect(tierOf([file('packages/server/api/src/app/tables/table.service.ts')])).toBe('tier-medium')
-    })
-
-    it('puts docs, brain, translations and added or changed tests in tier-low', () => {
-        expect(tierOf([
-            file('docs/install/overview.mdx'),
-            file('brain/knowledge/engineering/pr-tiers.md'),
-            file('packages/server/api/test/integration/flows.test.ts'),
-            file('packages/server/engine/test/handler/flow-executor.test.ts'),
-            file('packages/web/public/locales/fr/translation.json'),
-            file('packages/pieces/community/slack/src/i18n/fr.json'),
-            file('packages/pieces/community/gmail/src/i18n/fr.json'),
-        ])).toBe('tier-low')
     })
 
     it('puts deleted, skipped or unreadable test changes in tier-medium', () => {
@@ -82,36 +99,23 @@ describe('classify', () => {
         expect(tierOf([file('.claude/rules/safe-http.md')])).toBe('tier-medium')
         expect(tierOf([file('.agents/skills/piece-builder/SKILL.md')])).toBe('tier-medium')
         expect(tierOf([file('packages/core/execution/CLAUDE.md')])).toBe('tier-medium')
-        expect(tierOf([file('docs/CLAUDE.md')])).toBe('tier-medium')
     })
 
-    it('puts an action fix in one community piece with a version bump in tier-low', () => {
-        expect(tierOf([file('packages/pieces/community/slack/src/lib/actions/send-message.ts'), versionBump('slack')])).toBe('tier-low')
+    it('reads piece auth from the index file only when the change mentions auth', () => {
+        expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: '+  auth: PieceAuth.OAuth2({' })])).toBe('tier-medium')
         expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: '+    sendMessage,' })])).toBe('tier-low')
         expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: "+  authors: ['someone']," })])).toBe('tier-low')
     })
 
-    it('puts piece triggers, auth, dependencies, new pieces, removals and several pieces in tier-medium', () => {
-        expect(tierOf([file('packages/pieces/community/rabbitmq/src/lib/triggers/message-received.ts')])).toBe('tier-medium')
-        expect(tierOf([file('packages/pieces/community/slack/src/lib/auth.ts')])).toBe('tier-medium')
-        expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: '+  auth: PieceAuth.OAuth2({' })])).toBe('tier-medium')
+    it('puts piece dependencies, removals and several pieces in tier-medium', () => {
         expect(tierOf([file('packages/pieces/community/slack/package.json', { patch: '-    "axios": "1.6.0"\n+    "axios": "1.7.0"' })])).toBe('tier-medium')
-        expect(tierOf([file('packages/pieces/community/salla/package.json', { status: 'added' })])).toBe('tier-medium')
         expect(tierOf([file('packages/pieces/community/slack/src/a.ts', { status: 'removed' })])).toBe('tier-medium')
         expect(tierOf([file('packages/pieces/community/slack/src/a.ts'), file('packages/pieces/community/gmail/src/a.ts')])).toBe('tier-medium')
     })
 
     it('ignores a lockfile change that only mirrors a piece version bump', () => {
         expect(tierOf([file('bun.lock', { patch: '@@ -1,3 +1,3 @@\n     "packages/pieces/community/slack": {\n-      "version": "0.9.0",\n+      "version": "0.10.0",' })])).toBe('tier-low')
-    })
-
-    it('treats other lockfile changes and unknown areas as tier-medium', () => {
         expect(tierOf([file('bun.lock')])).toBe('tier-medium')
-        expect(tierOf([file('scripts/something.ts')])).toBe('tier-medium')
-    })
-
-    it('lets the highest tier win', () => {
-        expect(tierOf([file('docs/a.md'), file('packages/server/api/src/app/database/migration/x.ts', { status: 'added' })])).toBe('tier-high')
     })
 
     it('covers every path CODEOWNERS gives to the platform team', () => {
@@ -119,9 +123,10 @@ describe('classify', () => {
             .split('\n')
             .filter((line) => line.includes('@activepieces/platform'))
             .map((line) => line.split(/\s+/)[0].replace(/^\//, ''))
+        const zonePrefixes = prTier.RISK_ZONES.flatMap((zone) => zone.prefixes)
         expect(platformPaths.length).toBeGreaterThan(0)
         for (const path of platformPaths) {
-            expect(tierOf([file(`${path}some-file.ts`)])).toBe('tier-high')
+            expect(zonePrefixes.some((prefix) => prefix.startsWith(path) || path.startsWith(prefix))).toBe(true)
         }
     })
 })

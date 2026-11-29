@@ -7,8 +7,12 @@ const DATABASE_PATTERNS: RegExp[] = [/\/migrations?\//, /\.entity\.ts$/]
 
 const RISK_ZONES: { zone: string, prefixes: string[] }[] = [
     {
-        zone: 'database',
-        prefixes: ['packages/server/api/src/app/database/', 'packages/server/api/src/app/ee/database/'],
+        zone: 'database and stored flows',
+        prefixes: [
+            'packages/server/api/src/app/database/',
+            'packages/server/api/src/app/ee/database/',
+            'packages/server/api/src/assets/piece-upgrade-register',
+        ],
     },
     {
         zone: 'run path and shared runtime',
@@ -16,13 +20,20 @@ const RISK_ZONES: { zone: string, prefixes: string[] }[] = [
             'packages/server/engine/',
             'packages/server/worker/',
             'packages/server/sandbox/',
-            'packages/core/execution/',
+            'packages/core/execution/src/lib/engine/',
+            'packages/core/execution/src/lib/flow-run/execution/',
+            'packages/core/execution/src/lib/flow-run/waitpoint/',
+            'packages/core/execution/src/lib/flows/operations/',
+            'packages/core/execution/src/lib/flows/actions/',
+            'packages/core/execution/src/lib/flows/triggers/',
+            'packages/core/execution/src/lib/flows/properties/',
+            'packages/core/execution/src/lib/workers/job-data.ts',
+            'packages/core/execution/src/lib/workers/worker-contract.ts',
             'packages/server/api/src/app/workers/',
             'packages/server/api/src/app/helper/system-jobs/',
             'packages/server/api/src/app/flows/',
             'packages/server/api/src/app/pieces/',
             'packages/server/api/src/app/ai/',
-            'packages/pieces/core/',
         ],
     },
     {
@@ -40,10 +51,8 @@ const RISK_ZONES: { zone: string, prefixes: string[] }[] = [
             'packages/server/api/src/app/ee/projects/project-role/',
             'packages/server/api/src/app/ee/platform/platform-plan/',
             'packages/server/api/src/app/mcp/oauth/',
-            'packages/web/src/features/billing/',
-            'packages/web/src/features/authentication/',
-            'packages/web/src/features/connections/',
-            'packages/web/src/app/routes/platform/billing/',
+            'packages/web/src/features/connections/utils/oauth2',
+            'packages/web/src/features/billing/utils/',
         ],
     },
     {
@@ -57,16 +66,32 @@ const RISK_ZONES: { zone: string, prefixes: string[] }[] = [
         ],
     },
     {
-        zone: 'CI and deploy',
-        prefixes: ['.github/', 'tools/', 'deploy/', 'Dockerfile', 'docker-compose'],
+        zone: 'release, deploy and review rules',
+        prefixes: [
+            '.github/CODEOWNERS',
+            '.github/workflows/continuous-delivery-cloud',
+            '.github/workflows/continuous-delivery-release',
+            '.github/workflows/continuous-delivery-rollback',
+            '.github/workflows/emergency-cloud-deploy',
+            '.github/workflows/build-cloud-image',
+            '.github/workflows/release-self-hosted',
+            '.github/workflows/helm-chart',
+            '.github/workflows/pr-tier',
+            'tools/scripts/pr-tier',
+            'deploy/',
+            'Dockerfile',
+            'docker-compose',
+        ],
     },
 ]
 
-const ZONE_EXCEPTIONS: RegExp[] = [/^\.github\/workflows\/e2e/]
+const ZONE_EXCEPTIONS: RegExp[] = [
+    /^packages\/server\/worker\/src\/lib\/execute\/jobs\/(ee\/agent|ai)\//,
+]
 
 const APP_CODE_PREFIXES = ['packages/server/', 'packages/core/', 'packages/web/', 'packages/ee/', 'packages/cli/']
 
-const TEST_PATTERNS: RegExp[] = [...prSizeCheck.TEST_PATTERNS, /\.snap$/]
+const TEST_PATTERNS: RegExp[] = [...prSizeCheck.TEST_PATTERNS, /\.snap$/, /(^|\/)vitest\.setup\.[cm]?[jt]s$/]
 
 const TEST_SUFFIX = /\.(test|spec)\.[cm]?[jt]sx?$/
 
@@ -81,6 +106,10 @@ const PIECE_PATTERN = /^packages\/pieces\/(community|core|custom)\/([^/]+)\//
 const LOCKFILE_PATTERN = /(^|\/)(bun\.lock|package-lock\.json)$/
 
 const SKIPPED_TEST = /\bx(it|describe|test)\(|\.(skip|only|todo|skipIf|runIf)\b/
+
+const WORKFLOW_FILE = /^\.github\/workflows\//
+
+const WORKFLOW_PRIVILEGE = /^\+(?!\s*#).*(pull_request_target|workflow_run|:\s*write\b)/
 
 const PIECE_AUTH = /\bauth\b|PieceAuth/i
 
@@ -101,7 +130,7 @@ function riskZoneOf({ path }: { path: string }): string | undefined {
         return undefined
     }
     if (matchesAny({ path, patterns: DATABASE_PATTERNS })) {
-        return 'database'
+        return 'database and stored flows'
     }
     return RISK_ZONES.find(({ prefixes }) => prefixes.some((prefix) => path.startsWith(prefix)))?.zone
 }
@@ -154,11 +183,17 @@ function pieceFileReason({ file }: { file: PrFile }): Reason | undefined {
     if (file.status === 'removed') {
         return medium({ text: `${path}: removes existing piece code` })
     }
+    if (/\/triggers?\//.test(path) && path.startsWith('packages/pieces/core/')) {
+        return { tier: 'tier-high', text: `${path}: changes a core piece trigger most flows can use` }
+    }
     if (/\/triggers?\//.test(path)) {
         return medium({ text: `${path}: changes a trigger (check for lost, duplicate or silently stopped events)` })
     }
     if (/\/auth\/|(^|\/)auth[^/]*\.ts$/.test(path) || touchesAuthInIndex) {
         return medium({ text: `${path}: changes piece auth` })
+    }
+    if (path.startsWith('packages/pieces/core/') && !isPackageJson) {
+        return medium({ text: `${path}: changes a core piece many flows use` })
     }
     if (isPackageJson && file.status === 'added') {
         return medium({ text: `${path}: adds a new piece` })
@@ -183,6 +218,13 @@ function fileReason({ file }: { file: PrFile }): Reason | undefined {
         return medium({ text: `${path}: instructions AI agents follow` })
     }
     if (isDoc({ path })) {
+        return undefined
+    }
+    const touchesWorkflowPrivilege = WORKFLOW_FILE.test(path) && (file.patch === undefined || changedLines({ patch: file.patch }).some((line) => WORKFLOW_PRIVILEGE.test(line)))
+    if (touchesWorkflowPrivilege) {
+        return { tier: 'tier-high', text: `${path}: changes workflow triggers, secrets or permissions` }
+    }
+    if (path.endsWith('package.json') && isVersionOnlyPatch({ patch: file.patch })) {
         return undefined
     }
     if (zone !== undefined) {
