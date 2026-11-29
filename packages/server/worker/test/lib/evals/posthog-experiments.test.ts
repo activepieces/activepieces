@@ -169,9 +169,10 @@ describe('posthogExperiments.upload', () => {
         request.mockImplementation(async ({ path, query }) => path === '/llm_analytics/score_definitions/'
             ? { results: [{ id: 'def', name: query?.['search'], archived: false, current_version_id: `ver-${query?.['search']}` }] }
             : {})
-        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [] }
-        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '' } }
-        const runs = [0, 1].map((trial) => ({ candidate, trial, verdict: 'pass' as const, scores, stops: [], transcript: '' }))
+        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [], live: null }
+        const speed = { totalMs: 1200, modelCalls: 1, modelMs: 800, modelMsPerCall: [800], toolMs: 300, toolCalls: 2, toolCallsByName: { ap_list_flows: 2 }, wasted: { rejectedInputs: 0, repeatedPieceProps: 0, fixRoundsAfterBuild: 0 }, inputTokens: 10, outputTokens: 5, cachedInputTokens: null, reasoningTokens: null, firstBuildMs: null }
+        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, codeChecks: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '', codeChecks: '' }, judge: null }
+        const runs = [0, 1].map((trial) => ({ candidate, trial, verdict: 'pass' as const, scores: { ...scores, speed: trial === 0 ? null : speed }, stops: [], transcript: '' }))
 
         await posthogExperiments.upload({ runs, suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: { ap_list_flows: 'abc123' } })
 
