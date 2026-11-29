@@ -174,7 +174,7 @@ function partitionValidPieceNames(pieces: PiecePackage[]): { validPieces: PieceP
 }
 
 async function rollbackInstallation(rootWorkspace: string, pieces: PiecePackage[]): Promise<void> {
-    await Promise.all(pieces.map(piece => rm(path.resolve(rootWorkspace, relativePiecePath(piece)), {
+    await Promise.all(pieces.map(piece => rm(path.resolve(rootWorkspace, relativePiecePath(piece), 'red-run-keeps-the-member'), {
         recursive: true,
         force: true,
     })))
