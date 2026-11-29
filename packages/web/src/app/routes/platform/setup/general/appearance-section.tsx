@@ -26,6 +26,7 @@ import {
   SaveBarLock,
   SettingsPanel,
   SettingsRow,
+  useSaveBarGuard,
 } from '@/app/components/admin';
 import { ColorPicker } from '@/components/custom/color-picker';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import {
   SelfServeTrialSalesLink,
   LockedGem,
@@ -182,19 +184,26 @@ export const AppearanceSection = ({
     },
     onSuccess: (_data, { includeBranding }) => {
       toast.success(t('Your changes have been saved.'), { duration: 3000 });
-      if (!includeBranding) {
+      if (includeBranding) {
+        clearImages();
+        form.reset(form.getValues());
+      } else {
         form.resetField('name', { defaultValue: form.getValues('name') });
-        return;
       }
-      clearImages();
-      form.reset(form.getValues());
+      leaveGuard.leaveIfWaiting();
     },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(error, t("Couldn't save changes")),
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
       });
     },
+  });
+
+  const saveBarDirty = previewingLockedBranding ? nameDirty : hasChanges;
+  const leaveGuard = useSaveBarGuard({
+    dirty: saveBarDirty,
+    saving: isPending,
   });
 
   const brandingIsComplete = (): boolean => {
@@ -280,17 +289,12 @@ export const AppearanceSection = ({
           footer={
             <SaveBar
               width="content"
-              dirty={previewingLockedBranding ? nameDirty : hasChanges}
+              dirty={saveBarDirty}
               canDiscard={hasChanges}
               saving={isPending}
               disabled={brandingLocked ? !!errors.name : hasFieldErrors}
-              status={
-                form.formState.errors.root?.serverError ? (
-                  <FormMessage>
-                    {form.formState.errors.root.serverError.message}
-                  </FormMessage>
-                ) : undefined
-              }
+              error={errors.root?.serverError?.message}
+              leaveGuard={leaveGuard}
               locked={lockedSave}
               saveLabel={previewingLockedBranding ? t('Save name') : undefined}
               onDiscard={() => {

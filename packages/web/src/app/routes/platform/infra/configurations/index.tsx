@@ -8,6 +8,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -20,12 +21,15 @@ import {
   SettingsPanel,
   SettingsRow,
   adminPageResources,
+  useSaveBarGuard,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
+import { apiErrors } from '@/lib/api-errors';
 
 import { TelemetrySection } from './telemetry-section';
 
@@ -72,6 +76,8 @@ const ConfigurationsContent = ({
     mode: 'onChange',
   });
 
+  const reloading = useRef(false);
+
   const { mutate: saveConfiguration, isPending } = useMutation({
     mutationFn: (values: PlatformConfigurationSettings) =>
       platformConfigurationApi.update(values),
@@ -79,6 +85,9 @@ const ConfigurationsContent = ({
       const productAnalyticsChanged =
         form.formState.defaultValues?.isProductTelemetryEnabled !==
         saved.isProductTelemetryEnabled;
+      if (productAnalyticsChanged) {
+        reloading.current = true;
+      }
       form.reset(toFormValues(saved));
       await queryClient.invalidateQueries({
         queryKey: platformConfigurationHooks.queryKey,
@@ -88,8 +97,20 @@ const ConfigurationsContent = ({
         return;
       }
       toast.success(t('Your changes have been saved.'), { duration: 3000 });
+      leaveGuard.leaveIfWaiting();
     },
-    meta: { errorTitle: t("Couldn't save changes") },
+    onError: (error) => {
+      form.setError('root.serverError', {
+        type: 'manual',
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
+      });
+    },
+  });
+
+  const leaveGuard = useSaveBarGuard({
+    dirty: form.formState.isDirty,
+    saving: isPending,
+    standDown: reloading,
   });
 
   return (
@@ -105,6 +126,8 @@ const ConfigurationsContent = ({
               width="content"
               dirty={form.formState.isDirty}
               saving={isPending}
+              error={form.formState.errors.root?.serverError?.message}
+              leaveGuard={leaveGuard}
               onDiscard={() => form.reset()}
             />
           }
