@@ -47,12 +47,12 @@ import {
 } from './chat-panel/chat-content-column';
 import { ChatNotch } from './chat-panel/chat-notch';
 import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
-import { useNotchShown } from './chat-panel/use-notch-shown';
 import {
   ChatPanel,
   useChatSheet,
   useChatWidth,
 } from './chat-panel/chat-window';
+import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
 import { AppSidebar } from './sidebar/app-sidebar';
