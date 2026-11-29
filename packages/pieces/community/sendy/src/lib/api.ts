@@ -5,6 +5,17 @@ import {
 } from '@activepieces/pieces-common';
 import { SendyAuthType } from './auth';
 
+export const sendyApi = {
+  getBrands,
+  getLists,
+  subscribe,
+  unsubscribe,
+  deleteSubscriber,
+  status,
+  count,
+  createCampaign,
+};
+
 async function getBrands({ auth }: { auth: SendyAuthType }) {
   return sendyPostAPI({ api: '/api/brands/get-brands.php', auth });
 }
@@ -56,17 +67,6 @@ async function count({ auth, data = {} }: SendyCallParams) {
 async function createCampaign({ auth, data = {} }: SendyCallParams) {
   return sendyPostAPI({ api: '/api/campaigns/create.php', auth, body: data });
 }
-
-export const sendyApi = {
-  getBrands,
-  getLists,
-  subscribe,
-  unsubscribe,
-  deleteSubscriber,
-  status,
-  count,
-  createCampaign,
-};
 
 async function sendyPostAPI({
   api,

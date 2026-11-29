@@ -8,15 +8,13 @@ import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 import { AppConnectionType } from '@activepieces/pieces-framework';
 
-const markdownDescription = `
+export const sendyAuth = PieceAuth.CustomAuth({
+  description: `
 To connect Sendy:
 1. **Sendy Domain**: the address of your Sendy installation, e.g. https://sendy.example.com
 2. **API Key**: in Sendy, open **Settings** and copy the API key.
 3. **Brand ID**: on the Brands page, the ID is in the first column.
-`;
-
-export const sendyAuth = PieceAuth.CustomAuth({
-  description: markdownDescription,
+`,
   props: {
     domain: Property.ShortText({
       displayName: 'Sendy Domain',
