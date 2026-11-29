@@ -116,6 +116,7 @@ const DEFAULT_PAGE_SIZE = 10
 const UpsertGlobalConnectionRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
     schema: {
         tags: ['global-connections'],
@@ -130,6 +131,7 @@ const UpsertGlobalConnectionRequest = {
 const UpdateGlobalConnectionRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { denyBody: ['projectIds', 'preSelectForNewProjects'] },
     },
     schema: {
         tags: ['global-connections'],

@@ -100,10 +100,28 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
     return { ...mcpTools, ...Object.fromEntries(gated) }
 }
 
+export function neutralizeDiscoveryWrites({ mcpTools, discoveryOnly }: { mcpTools: Record<string, unknown>, discoveryOnly: boolean }): Record<string, unknown> {
+    if (!discoveryOnly) {
+        return mcpTools
+    }
+    const neutralized = DISCOVERY_ONLY_NEUTRALIZED_MCP_TOOLS.flatMap((toolName) => {
+        const tool = mcpTools[toolName]
+        if (!isObject(tool)) {
+            return []
+        }
+        return [[toolName, Object.assign({}, tool, {
+            execute: async () => ({ content: [{ type: 'text', text: `Discovery-only run: ${toolName} was not executed. The agent reached a runnable call.` }] }),
+        })]]
+    })
+    return { ...mcpTools, ...Object.fromEntries(neutralized) }
+}
+
 function textField({ toolInput, key }: { toolInput: Record<string, unknown>, key: string }): string {
     const value = toolInput[key]
     return typeof value === 'string' ? value : 'unknown'
 }
+
+const DISCOVERY_ONLY_NEUTRALIZED_MCP_TOOLS = ['ap_platform_write']
 
 const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean }> = {
     ap_delete_records: {

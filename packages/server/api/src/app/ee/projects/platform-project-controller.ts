@@ -193,6 +193,7 @@ const UpdateProjectRequest = {
             type: ProjectResourceType.PARAM,
             paramKey: 'id',
         }),
+        mcp: { denyBody: ['isDefault', 'globalConnectionExternalIds'] },
     },
     schema: {
         tags: ['projects'],
@@ -210,6 +211,7 @@ const UpdateProjectRequest = {
 const CreateProjectRequest = {
     config: {
         security: securityAccess.publicPlatform([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { denyBody: ['globalConnectionExternalIds'] },
     },
     schema: {
         tags: ['projects'],

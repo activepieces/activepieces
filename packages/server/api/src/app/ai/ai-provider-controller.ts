@@ -227,6 +227,7 @@ const ListModels = {
 const CreateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
     schema: {
@@ -279,7 +280,7 @@ const RecheckAIProvider = {
 const UpdateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { denyBody: ['config'] },
+        mcp: { denyBody: ['config', 'enabledForChat'] },
     },
     schema: {
         tags: ['ai-providers'],

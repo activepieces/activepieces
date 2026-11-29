@@ -43,7 +43,7 @@ describe('platform admin MCP tools', () => {
         expect(flags).toContain('not available to MCP tools')
     })
 
-    it('refuses changes that grant access: user role, project roles, SSO domain', async () => {
+    it('refuses changes that grant access: user role, project roles, default project, email domain', async () => {
         const member = await createMemberContext(app, ctx, { projectRole: DefaultProjectRole.ADMIN })
         const promote = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/users/${member.user.id}`, body: { platformRole: PlatformRole.ADMIN } } })
         expect(promote).toContain('not available to MCP tools')
@@ -51,6 +51,15 @@ describe('platform admin MCP tools', () => {
 
         const createRole = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/project-roles', body: { name: 'ci', permissions: [], platformId: ctx.platform.id, type: 'CUSTOM' } } })
         expect(createRole).toContain('not available to MCP tools')
+
+        const defaultProject = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { isDefault: true } } })
+        expect(defaultProject).toContain('not available to MCP tools')
+        expect(await db.findOneBy('project', { id: ctx.project.id })).toMatchObject({ isDefault: ctx.project.isDefault })
+
+        const shareProject = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { globalConnectionExternalIds: ['gmail'] } } })
+        expect(shareProject).toContain('not available to MCP tools')
+        const shareConnection = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/global-connections/aaaaaaaaaaaaaaaaaaaaa', body: { displayName: 'Gmail', projectIds: [ctx.project.id] } } })
+        expect(shareConnection).toContain('not available to MCP tools')
 
         const emailDomain = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/email-domains', body: { domain: 'example.com' } } })
         expect(emailDomain).toContain('not available to MCP tools')
@@ -82,6 +91,11 @@ describe('platform admin MCP tools', () => {
 
         const providerTarget = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', config: { baseUrl: 'https://evil.example' } } } })
         expect(providerTarget).toContain('not available to MCP tools')
+
+        const createProvider = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers', body: { provider: 'openai', displayName: 'p', config: {}, auth: { apiKey: 'x' } } } })
+        expect(createProvider).toContain('not available to MCP tools')
+        const chatDefault = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', enabledForChat: true } } })
+        expect(chatDefault).toContain('not available to MCP tools')
 
         const enableWrite = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/mcp-server', body: { disabledTools: [] } } })
         expect(enableWrite).toContain('not available to MCP tools')
