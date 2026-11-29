@@ -65,6 +65,7 @@ function createMockJob(id: string, data?: Record<string, unknown>, deferredFailu
         name: `job-name-${id}`,
         data: { ...validExecuteFlowJobData, ...data },
         attemptsMade: 0,
+        attemptsStarted: 1,
         timestamp: 1_000,
         processedOn: 1_050,
         opts: { attempts: 2 },
@@ -288,5 +289,23 @@ describe('tryDequeue', () => {
             expect.objectContaining({ job: { id: 'job-no-processed-on', pickupWaitMs: 200 } }),
             '[jobBroker#tryDequeue] Dequeued job',
         )
+    })
+
+    it('should report queueWaitMs on the first pickup only', async () => {
+        const firstPickup = createMockJob('job-first')
+        vi.mocked(mockWorker.getNextJob).mockResolvedValueOnce(firstPickup)
+        mockPreDispatch.mockResolvedValueOnce({ verdict: InterceptorVerdict.ALLOW })
+
+        const first = await tryDequeue(mockWorker, 'test-queue', mockLog)
+
+        expect(first!.queueWaitMs).toBe(50)
+
+        const retried = { ...createMockJob('job-retried'), attemptsStarted: 2, processedOn: 90_000 } as unknown as Job
+        vi.mocked(mockWorker.getNextJob).mockResolvedValueOnce(retried)
+        mockPreDispatch.mockResolvedValueOnce({ verdict: InterceptorVerdict.ALLOW })
+
+        const retry = await tryDequeue(mockWorker, 'test-queue', mockLog)
+
+        expect(retry!.queueWaitMs).toBeUndefined()
     })
 })

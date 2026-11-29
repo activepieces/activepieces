@@ -167,7 +167,7 @@ async function tryDequeue(worker: BullMQWorker, queueName: string, log: FastifyB
         jobData: migratedData,
         attempsStarted: job.attemptsMade,
         lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
-        queueWaitMs: Math.max(0, Date.now() - job.timestamp - (job.opts.delay ?? 0)),
+        queueWaitMs: firstPickupWaitMs({ job }),
         engineToken,
         token,
         queueName,
@@ -259,6 +259,13 @@ async function runInterceptors({ jobId, jobData, job, log }: { jobId: string, jo
         passed.push(interceptor)
     }
     return null
+}
+
+function firstPickupWaitMs({ job }: { job: Job }): number | undefined {
+    if (job.attemptsStarted !== 1) {
+        return undefined
+    }
+    return Math.max(0, (job.processedOn ?? Date.now()) - job.timestamp - (job.opts.delay ?? 0))
 }
 
 function buildFailedReason(errorMessage: string, logs?: string): string {
