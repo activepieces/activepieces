@@ -70,11 +70,11 @@ export const createWorksheetAction = createAction({
       const address = `A1:${endColumn}1`;
 
       await client
-        .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${newWorksheetName}/range(address='${address}')`)
+        .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(newWorksheetName)}/range(address='${address}')`)
         .patch({ values: [headersArray] });
 
       const createTableResponse = await client
-        .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${newWorksheetName}/tables/add`)
+        .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(newWorksheetName)}/tables/add`)
         .post({ address: address, hasHeaders: true });
 
       return createTableResponse;

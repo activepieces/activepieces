@@ -39,7 +39,7 @@ export const getWorksheetAction = createAction({
 
         const client = createMSGraphClient(access_token, cloud);
         const response = await client
-            .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}`)
+            .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`)
             .get();
 
         return response;

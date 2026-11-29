@@ -5,21 +5,19 @@ import {
 	AppConnectionValueForAuthProperty,
 	TriggerStrategy,
 } from '@activepieces/pieces-framework';
-import { microsoftTeamsCommon } from '../common';
-import { createGraphClient, withGraphRetry } from '../common/graph';
-import { PageCollection } from '@microsoft/microsoft-graph-client';
-import { ChatMessage } from '@microsoft/microsoft-graph-types';
+import { Client } from '@microsoft/microsoft-graph-client';
+import { microsoftTeamsProps } from '../common/props';
+import { microsoftTeamsClient } from '../common/client';
+import { microsoftTeamsUtils } from '../common/utils';
+import type { ChatMessage, MicrosoftTeamsPage } from '../common/types';
 import dayjs from 'dayjs';
 
-import { isNil } from '@activepieces/pieces-framework';
-
-type Props = {
-	chatId: string;
-};
+import { newChatMessageOutputSchema } from '../output-schemas';
 
 export const newChatMessageTrigger = createTrigger({
 	auth: microsoftTeamsAuth,
 	name: 'new-chat-message',
+	outputSchema: newChatMessageOutputSchema,
 	classification: 'READ',
 	displayName: 'New Chat Message',
 	description: 'Triggers when a new message is received in a chat.',
@@ -27,7 +25,7 @@ export const newChatMessageTrigger = createTrigger({
 		description: 'Fires when a new message is received in the selected Microsoft Teams chat (by chat ID). Each event represents the new chat message and its content. Polls periodically, so events appear with a short delay rather than instantly.',
 	},
 	props: {
-		chatId: microsoftTeamsCommon.chatId,
+		chatId: microsoftTeamsProps.chatId({ required: true }),
 	},
 	type: TriggerStrategy.POLLING,
 	async onEnable(context) {
@@ -82,45 +80,16 @@ export const newChatMessageTrigger = createTrigger({
 
 const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftTeamsAuth>, Props> = {
 	strategy: DedupeStrategy.TIMEBASED,
-	async items({ auth, propsValue, lastFetchEpochMS, store }) {
+	async items({ auth, propsValue, lastFetchEpochMS }) {
 		const { chatId } = propsValue;
-		const cloud = auth.props?.['cloud'] as string | undefined;
-		const client = createGraphClient(auth.access_token, cloud);
+		const client = microsoftTeamsClient.create({ auth });
 
-		const messages: ChatMessage[] = [];
+		const messages =
+			lastFetchEpochMS === 0
+				? await listLatestMessages({ client, chatId })
+				: await listMessagesChangedSince({ client, chatId, since: lastFetchEpochMS });
 
-		if (lastFetchEpochMS === 0) {
-			const response: PageCollection = await withGraphRetry(() =>
-				client.api(`/chats/${chatId}/messages`).top(5).get(),
-			);
-
-			if (!isNil(response.value)) {
-				messages.push(...(response.value as ChatMessage[]));
-			}
-		} else {
-			const requestUrl =
-				(await store.get<string>('deltalink')) ?? `/chats/${chatId}/messages/delta`;
-			let nextLink: string | null = requestUrl;
-
-			// https://learn.microsoft.com/graph/api/chatmessage-delta?view=graph-rest-1.0&tabs=http
-			while (nextLink) {
-				const url = nextLink;
-				const response: PageCollection = await withGraphRetry(() => client.api(url).get());
-				const chatMessages = response.value as ChatMessage[];
-
-				if (Array.isArray(chatMessages)) {
-					messages.push(...chatMessages);
-				}
-
-				nextLink = response['@odata.nextLink'] ?? null;
-
-				if (response['@odata.deltaLink']) {
-					await store.put<string>('deltalink', response['@odata.deltaLink']);
-				}
-			}
-		}
-
-		return messages.map((message: ChatMessage) => {
+		return messages.filter(microsoftTeamsUtils.isPostedMessage).map((message: ChatMessage) => {
 			return {
 				epochMilliSeconds: dayjs(message.createdDateTime).valueOf(),
 				data: message,
@@ -129,4 +98,42 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftTeamsAu
 	},
 };
 
+async function listLatestMessages({ client, chatId }: { client: Client; chatId: string }): Promise<ChatMessage[]> {
+	const response: MicrosoftTeamsPage<ChatMessage> = await microsoftTeamsClient.withRetry(() =>
+		client.api(`/chats/${chatId}/messages`).top(5).get(),
+	);
+	return response.value ?? [];
+}
 
+async function listMessagesChangedSince({
+	client,
+	chatId,
+	since,
+}: {
+	client: Client;
+	chatId: string;
+	since: number;
+}): Promise<ChatMessage[]> {
+	const messages: ChatMessage[] = [];
+	let response: MicrosoftTeamsPage<ChatMessage> = await microsoftTeamsClient.withRetry(() =>
+		client
+			.api(`/chats/${chatId}/messages`)
+			.filter(`lastModifiedDateTime gt ${new Date(since).toISOString()}`)
+			.orderby('lastModifiedDateTime desc')
+			.top(PAGE_SIZE)
+			.get(),
+	);
+	messages.push(...(response.value ?? []));
+	while (response['@odata.nextLink']) {
+		const nextLink = response['@odata.nextLink'];
+		response = await microsoftTeamsClient.withRetry(() => client.api(nextLink).get());
+		messages.push(...(response.value ?? []));
+	}
+	return messages;
+}
+
+const PAGE_SIZE = 50;
+
+type Props = {
+	chatId: string;
+};

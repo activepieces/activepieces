@@ -55,7 +55,7 @@ export const renameWorksheetAction = createAction({
 
     const client = createMSGraphClient(access_token, cloud);
     const response = await client
-      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}`)
+      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`)
       .patch({ name: new_name });
 
     return response;

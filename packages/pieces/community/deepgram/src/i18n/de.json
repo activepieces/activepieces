@@ -311,5 +311,7 @@
   "GET": "ERHALTEN",
   "PATCH": "PATCH",
   "DELETE": "LÖSCHEN",
-  "HEAD": "HEAD"
+  "HEAD": "HEAD",
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten"
 }
