@@ -11,7 +11,7 @@ export const deleteRecordAction = createAction({
   name: 'delete_record',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Record',
-  description: 'Permanently delete a record of any Odoo model. This cannot be undone.',
+  description: 'Permanently delete a record. This cannot be undone.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,7 +21,7 @@ export const deleteRecordAction = createAction({
   outputSchema: deleteRecordOutputSchema,
   props: {
     model: odooProps.modelDropdown(),
-    record_id: odooProps.recordDropdown({ displayName: 'Record to Delete' }),
+    record_id: odooProps.recordDropdown({ displayName: 'Record' }),
   },
   async run(context) {
     const model = odooInput.toModelName(context.propsValue.model);
