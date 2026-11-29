@@ -60,6 +60,10 @@ import { CellEntity } from '../tables/record/cell.entity'
 import { RecordEntity } from '../tables/record/record.entity'
 import { TableWebhookEntity } from '../tables/table/table-webhook.entity'
 import { TableEntity } from '../tables/table/table.entity'
+import { TableV2FieldOptionEntity } from '../tables-v2/field/table-v2-field-option.entity'
+import { TableV2FieldEntity } from '../tables-v2/field/table-v2-field.entity'
+import { TableV2WebhookEntity } from '../tables-v2/table/table-v2-webhook.entity'
+import { TableV2Entity } from '../tables-v2/table/table-v2.entity'
 import { TemplateEntity } from '../template/template.entity'
 import { ToolSearchIndexEntity } from '../tool-search/tool-search-index.entity'
 import { AppEventRoutingEntity } from '../trigger/app-event-routing/app-event-routing.entity'
@@ -111,6 +115,10 @@ function getEntities(): EntitySchema<unknown>[] {
         RecordEntity,
         CellEntity,
         TableWebhookEntity,
+        TableV2Entity,
+        TableV2FieldEntity,
+        TableV2FieldOptionEntity,
+        TableV2WebhookEntity,
         UserIdentityEntity,
         McpActivityEntity,
         McpServerEntity,

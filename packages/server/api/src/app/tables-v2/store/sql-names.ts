@@ -12,6 +12,10 @@ function dataTablePath(tableId: string): string {
     return `${DATA_TABLE_SCHEMA}.${dataTableName(tableId)}`
 }
 
+function dataTableCreatedSeqIndex(tableId: string): string {
+    return quoteIdentifier(`${dataTableName(tableId)}_created_seq`)
+}
+
 function fieldColumn(fieldId: string): string {
     return quoteIdentifier(`${FIELD_COLUMN_PREFIX}${assertServerId(fieldId)}`)
 }
@@ -40,6 +44,7 @@ export const sqlNames = {
     quoteIdentifier,
     dataTable,
     dataTablePath,
+    dataTableCreatedSeqIndex,
     fieldColumn,
     isDataTableName,
 }
