@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { FileText } from 'lucide-react';
 import { useId, useState } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Source } from '@/components/prompt-kit/source';
 
 import { SourceItem } from '../lib/message-blocks';
@@ -37,9 +38,9 @@ export function MessageSources({ sources }: { sources: SourceItem[] }) {
         ) : (
           <span key={source.key} className={CHIP_CLASS}>
             <FileText className="size-3.5 shrink-0 text-gray-11" />
-            <span className="max-w-48 truncate text-gray-12">
-              {source.title}
-            </span>
+            <TextWithTooltip tooltipMessage={source.title ?? ''}>
+              <span className="max-w-48 text-gray-12">{source.title}</span>
+            </TextWithTooltip>
           </span>
         ),
       )}
