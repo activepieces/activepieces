@@ -1,4 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
+import { PropertyType } from '@activepieces/pieces-framework'
 import { ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { mcpUtils, PropertyResolutionResult, PropSummary } from './mcp-utils'
@@ -35,6 +36,7 @@ async function resolve({ mcp, log, pieceName, actionOrTriggerName, type, propert
         propertyChain,
         initialInput: { ...(currentInput ?? {}), ...(hasAuth ? { auth: `{{connections['${auth}']}}` } : {}) },
         resolveOne,
+        multiSelectProperties: new Set(propertyChain.map((item) => item.propertyName).filter((name) => MULTI_SELECT_TYPES.has(component.props[name].type))),
     })
     return {
         content: [{ type: 'text', text: summarize({ resolvedProperties, needsAuth: !isNil(piece.auth), hasAuth }) }],
@@ -42,16 +44,17 @@ async function resolve({ mcp, log, pieceName, actionOrTriggerName, type, propert
     }
 }
 
-async function walkChain({ propertyChain, initialInput, resolveOne }: {
+async function walkChain({ propertyChain, initialInput, resolveOne, multiSelectProperties = new Set() }: {
     propertyChain: ChainItem[]
     initialInput: Record<string, unknown>
     resolveOne: (params: { item: ChainItem, input: Record<string, unknown> }) => Promise<PropertyResolutionResult>
+    multiSelectProperties?: ReadonlySet<string>
 }): Promise<ResolvedProperty[]> {
     const resolved: ResolvedProperty[] = []
     let input = initialInput
     for (const item of propertyChain) {
         const step = isNil(item.selectedValue)
-            ? resolveStep({ item, result: await resolveOne({ item, input }) })
+            ? resolveStep({ item, result: await resolveOne({ item, input }), multiSelect: multiSelectProperties.has(item.propertyName) })
             : { resolved: { propertyName: item.propertyName, selectedValue: item.selectedValue, resolved: true }, chosen: { value: item.selectedValue } }
         resolved.push(step.resolved)
         if (isNil(step.chosen)) {
@@ -62,7 +65,7 @@ async function walkChain({ propertyChain, initialInput, resolveOne }: {
     return resolved
 }
 
-function resolveStep({ item, result }: { item: ChainItem, result: PropertyResolutionResult }): { resolved: ResolvedProperty, chosen?: { value: unknown } } {
+function resolveStep({ item, result, multiSelect }: { item: ChainItem, result: PropertyResolutionResult, multiSelect: boolean }): { resolved: ResolvedProperty, chosen?: { value: unknown } } {
     const { propertyName } = item
     if (result.status === 'failed') {
         return { resolved: { propertyName, options: [], resolved: false, error: `Could not resolve options for "${propertyName}". You may use the user's value directly; it may work at runtime, but the dropdown will appear unset.` } }
@@ -72,9 +75,10 @@ function resolveStep({ item, result }: { item: ChainItem, result: PropertyResolu
     }
     const choice = propertyOptionMatch.choose({ options: result.options, match: item.match })
     if (!isNil(choice.picked)) {
+        const value = multiSelect && !Array.isArray(choice.picked.value) ? [choice.picked.value] : choice.picked.value
         return {
-            resolved: { propertyName, optionCount: result.options.length, selectedValue: choice.picked.value, selectedLabel: choice.picked.label, pickedBy: choice.reason, resolved: true },
-            chosen: { value: choice.picked.value },
+            resolved: { propertyName, optionCount: result.options.length, selectedValue: value, selectedLabel: choice.picked.label, pickedBy: choice.reason, resolved: true },
+            chosen: { value },
         }
     }
     return { resolved: { propertyName, options: choice.candidates.length > 0 ? choice.candidates : result.options, resolved: false } }
@@ -155,6 +159,8 @@ function matchScore({ label, needle }: { label: string, needle: string }): numbe
 function normalizeLabel(text: string): string {
     return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
+
+const MULTI_SELECT_TYPES = new Set<PropertyType>([PropertyType.MULTI_SELECT_DROPDOWN, PropertyType.STATIC_MULTI_SELECT_DROPDOWN])
 
 const EXACT_MATCH_SCORE = 3
 

@@ -53,18 +53,23 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
             const publishedWarning = mcpUtils.publishedFlowWarning(flow.publishedVersionId)
             const loadVersion = async (): Promise<FlowVersion> => (await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })).version
             const loadTrigger = async (): Promise<FlowTrigger> => (await loadVersion()).trigger
-            const readMarker = async (): Promise<string> => draftMarker(await loadVersion())
-            const { applied, failure, stoppedAt, marker } = await applyInOrder({ flowId, operations, toolsByType, disabledTools: mcp.disabledTools ?? [], loadTrigger, readMarker, initialMarker: draftMarker(flow.version), publishedWarning })
+            const readMarker = async (): Promise<string | null> => (await tryCatch(async () => draftMarker(await loadVersion()))).data
+            const { applied, failure, stoppedAt, marker, draftUnreadable } = await applyInOrder({ flowId, operations, toolsByType, disabledTools: mcp.disabledTools ?? [], loadTrigger, readMarker, initialMarker: draftMarker(flow.version), publishedWarning })
 
             if (!isNil(stoppedAt)) {
-                return foreignWriteResult({ headline: `⚠️ Stopped before operation ${stoppedAt + 1}: someone else saved this flow while the operations ran.`, applied, structured: { stoppedAt } })
+                const reason = draftUnreadable ? 'the flow could not be read back to check for someone else\'s edit.' : 'someone else saved this flow while the operations ran.'
+                return foreignWriteResult({ headline: `⚠️ Stopped before operation ${stoppedAt + 1}: ${reason}`, applied, draftUnreadable, structured: { stoppedAt } })
             }
 
             if (!isNil(failure)) {
                 const failedLine = `❌ Operation ${failure.index + 1} (${failure.type}) failed: ${failure.reason}`
                 const needsRollback = applied.length > 0 || failure.ran
-                if (needsRollback && await readMarker() !== marker) {
-                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ Someone else saved this flow while the operations ran.`, applied, structured: { failedOperation: failure } })
+                const current = needsRollback ? await readMarker() : marker
+                if (isNil(current) || isNil(marker)) {
+                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ The flow could not be read back to check for someone else's edit.`, applied, draftUnreadable: true, structured: { failedOperation: failure } })
+                }
+                if (current !== marker) {
+                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ Someone else saved this flow while the operations ran.`, applied, draftUnreadable: false, structured: { failedOperation: failure } })
                 }
                 const rollback = needsRollback
                     ? await tryCatch(() => restoreDraft({ flow, projectId: mcp.projectId, platformId: project.platformId, userId, log }))
@@ -107,19 +112,20 @@ async function applyInOrder({ flowId, operations, toolsByType, disabledTools, lo
     toolsByType: Record<OperationType, McpToolDefinition>
     disabledTools: string[]
     loadTrigger: () => Promise<FlowTrigger>
-    readMarker: () => Promise<string>
+    readMarker: () => Promise<string | null>
     initialMarker: string
     publishedWarning: string
 }): Promise<BatchOutcome> {
     const applied: AppliedOperation[] = []
-    let marker = initialMarker
+    let marker: string | null = initialMarker
     for (const [index, { type, ...fields }] of operations.entries()) {
         const toolName = `ap_${type}`
         if (disabledTools.includes(toolName)) {
-            return { applied, failure: { index, type, reason: `${toolName} is disabled on this MCP server.`, ran: false }, stoppedAt: null, marker }
+            return { applied, failure: { index, type, reason: `${toolName} is disabled on this MCP server.`, ran: false }, stoppedAt: null, marker, draftUnreadable: false }
         }
-        if (await readMarker() !== marker) {
-            return { applied, failure: null, stoppedAt: index, marker }
+        const current = await readMarker()
+        if (current !== marker || isNil(current)) {
+            return { applied, failure: null, stoppedAt: index, marker, draftUnreadable: isNil(current) || isNil(marker) }
         }
         const { data, error } = await tryCatch(async () => {
             const targeted = type === 'delete_branch' || type === 'update_branch' ? await withBranchTarget({ type, fields, loadTrigger }) : fields
@@ -129,25 +135,27 @@ async function applyInOrder({ flowId, operations, toolsByType, disabledTools, lo
         marker = await readMarker()
         const text = toolResultView.textOf(result) ?? ''
         if (result.isError === true || agentToolClassification.hasFailureTextPrefix(text)) {
-            return { applied, failure: { index, type, reason: text.replace(/^❌\s*/, ''), ran: true }, stoppedAt: null, marker }
+            return { applied, failure: { index, type, reason: text.replace(/^❌\s*/, ''), ran: true }, stoppedAt: null, marker, draftUnreadable: false }
         }
         applied.push({ index, type, result: text.replace(publishedWarning, '').trim() })
     }
-    return { applied, failure: null, stoppedAt: null, marker }
+    return { applied, failure: null, stoppedAt: null, marker, draftUnreadable: false }
 }
 
 function draftMarker(version: FlowVersion): string {
     return `${version.id}:${version.updated}`
 }
 
-function foreignWriteResult({ headline, applied, structured }: {
+function foreignWriteResult({ headline, applied, draftUnreadable, structured }: {
     headline: string
     applied: AppliedOperation[]
+    draftUnreadable: boolean
     structured: Record<string, unknown>
 }): { content: Array<{ type: 'text', text: string }>, structuredContent: Record<string, unknown>, isError: true } {
     const stillApplied = applied.length === 0 ? 'No operation of this call was applied.' : `Operations ${applied.map((operation) => operation.index + 1).join(', ')} stay applied.`
+    const skipped = draftUnreadable ? 'Rollback was skipped so it cannot overwrite an edit that could not be checked.' : 'Rollback was skipped to keep their edit.'
     return {
-        content: [{ type: 'text', text: `${headline}\n${stillApplied} Rollback was skipped to keep their edit. Check the flow with ap_flow_structure, then send only the operations still needed.` }],
+        content: [{ type: 'text', text: `${headline}\n${stillApplied} ${skipped} Check the flow with ap_flow_structure, then send only the operations still needed.` }],
         structuredContent: { ...structured, applied, rolledBack: false, rollbackSkipped: true },
         isError: true,
     }
@@ -284,8 +292,12 @@ const applyFlowOperationsInput = z.object({
     })).min(1).describe('Edits applied in order; each sees the result of the ones before it. Each holds the fields of ap_<type> except flowId.'),
 })
 
+export const applyFlowOperations = {
+    applyInOrder,
+}
+
 type OperationType = typeof OPERATION_TYPES[number]
 type Operation = z.infer<typeof applyFlowOperationsInput>['operations'][number]
 type AppliedOperation = { index: number, type: OperationType, result: string }
 type FailedOperation = { index: number, type: OperationType, reason: string, ran: boolean }
-type BatchOutcome = { applied: AppliedOperation[], failure: FailedOperation | null, stoppedAt: number | null, marker: string }
+type BatchOutcome = { applied: AppliedOperation[], failure: FailedOperation | null, stoppedAt: number | null, marker: string | null, draftUnreadable: boolean }
