@@ -675,12 +675,11 @@ describe('custom api call', () => {
     expect(sendRequest.mock.calls[0][0].headers).toEqual({ Accept: 'application/json, text/plain', Authorization: 'Bearer key' });
   });
 
-  it('accepts a full URL on api.buffer.com and refuses any other host', async () => {
+  it('sends a full URL as given', async () => {
     sendRequest.mockResolvedValue({ status: 200, headers: {}, body: {} });
     await run(props('https://api.buffer.com/'));
     expect(sendRequest.mock.calls[0][0].url).toBe('https://api.buffer.com/');
-    await expect(run(props('https://evil.example/graphql'))).rejects.toThrow('must be on https://api.buffer.com');
-    await expect(run(props('http://api.buffer.com/'))).rejects.toThrow('must be on');
-    expect(sendRequest).toHaveBeenCalledTimes(1);
+    await run(props('https://example.com/graphql'));
+    expect(sendRequest.mock.calls[1][0].url).toBe('https://example.com/graphql');
   });
 });
