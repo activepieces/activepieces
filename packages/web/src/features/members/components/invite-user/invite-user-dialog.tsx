@@ -19,6 +19,7 @@ import { z } from 'zod';
 
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +34,7 @@ import {
 import { FormField, FormItem, Form, FormMessage } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { useSeatLimitGuard } from '@/features/billing';
 import { userInvitationApi } from '@/features/members/api/user-invitation';
 import { PlatformRoleSelect } from '@/features/members/components/platform-role-select';
@@ -165,7 +167,7 @@ const InviteUserDialogInternal = ({
     wasAddedNow({ result }),
   ).length;
 
-  const { mutate, isPending } = useMutation<
+  const { mutate, isPending, variables } = useMutation<
     UserInvitationWithLink[],
     HttpError,
     FormSchema
@@ -219,15 +221,12 @@ const InviteUserDialogInternal = ({
       refetchPlatform().catch(() => undefined);
       onInviteSuccess?.();
     },
-    onError: (error, { emails }) => {
+    onError: (error) => {
       if (handleSeatLimitError(error)) {
         return;
       }
-      form.setError('emails', {
-        message: apiErrors.userFacingMessage(
-          error,
-          t('couldntSendInvites', { count: emails.length }),
-        ),
+      form.setError('root.serverError', {
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
       });
     },
   });
@@ -298,6 +297,7 @@ const InviteUserDialogInternal = ({
       const filtered = isPlatformInvite
         ? emails
         : emails.filter((e) => !projectMemberEmails.has(e.toLowerCase()));
+      form.clearErrors('root.serverError');
       form.setValue('emails', [...filtered]);
       form.trigger('emails');
     },
@@ -400,6 +400,9 @@ const InviteUserDialogInternal = ({
           open={open}
           modal
           onOpenChange={(open) => {
+            if (isPending) {
+              return;
+            }
             setOpen(open);
             form.reset();
             setInvitationResults([]);
@@ -408,6 +411,7 @@ const InviteUserDialogInternal = ({
         >
           <DialogContent
             className="sm:max-w-[475px]"
+            showCloseButton={!isPending}
             onEscapeKeyDown={(e) => {
               if (suggestionsOpen) e.preventDefault();
             }}
@@ -512,14 +516,21 @@ const InviteUserDialogInternal = ({
                     />
                   )}
 
-                  {form?.formState?.errors?.root?.serverError && (
-                    <FormMessage>
-                      {form.formState.errors.root.serverError.message}
-                    </FormMessage>
+                  {form.formState.errors.root?.serverError && (
+                    <FailureAlert
+                      title={t('couldntSendInvites', {
+                        count: variables?.emails.length ?? 1,
+                      })}
+                      reason={form.formState.errors.root.serverError.message}
+                    />
                   )}
                   <DialogFooter>
                     <DialogClose asChild>
-                      <Button type="button" variant={'outline'}>
+                      <Button
+                        type="button"
+                        variant={'outline'}
+                        disabled={isPending}
+                      >
                         {t('Cancel')}
                       </Button>
                     </DialogClose>

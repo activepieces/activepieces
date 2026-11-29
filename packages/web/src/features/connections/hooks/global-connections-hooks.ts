@@ -7,8 +7,9 @@ import { t } from 'i18next';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { internalErrorToast } from '@/components/ui/sonner';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { apiErrors } from '@/lib/api-errors';
 
 import { globalConnectionsApi } from '../api/global-connections';
 import {
@@ -122,7 +123,9 @@ export const globalConnectionsMutations = {
             message: error.message,
           });
         } else {
-          internalErrorToast({ error });
+          editConnectionForm.setError('root.serverError', {
+            message: apiErrors.userFacingMessage(error, internalErrorMessage()),
+          });
         }
       },
     }),

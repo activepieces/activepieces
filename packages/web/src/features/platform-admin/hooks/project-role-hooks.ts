@@ -1,10 +1,16 @@
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
 import { projectRoleApi } from '../api/project-role-api';
 
 const PROJECT_ROLE_MEMBERS_PAGE_SIZE = 100;
+const UPSERT_PROJECT_ROLE_KEY = ['upsert-project-role'];
 
 export const projectRoleKeys = {
   all: ['project-roles'] as const,
@@ -35,6 +41,7 @@ export const projectRoleQueries = {
 export const projectRoleMutations = {
   useUpsertProjectRole: ({ onSave, onError }: UpsertProjectRoleHandlers) => {
     return useMutation({
+      mutationKey: UPSERT_PROJECT_ROLE_KEY,
       mutationFn: async ({
         mode,
         roleId,
@@ -64,6 +71,8 @@ export const projectRoleMutations = {
       },
     });
   },
+  useIsSavingProjectRole: () =>
+    useIsMutating({ mutationKey: UPSERT_PROJECT_ROLE_KEY }) > 0,
   useDeleteProjectRole: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationKey: ['delete-project-role'],
