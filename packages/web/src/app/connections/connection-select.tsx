@@ -54,6 +54,7 @@ import {
 } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { statusColors } from '@/lib/status-colors';
+import { connectionHealthUtils } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 export function ConnectionSelect({
@@ -353,7 +354,9 @@ function getConnectionStatusDisplay(status: AppConnectionStatus): {
   iconClassName: string;
   label: string;
 } {
-  const iconClassName = statusColors.of(status).text;
+  const iconClassName = statusColors.of(
+    connectionHealthUtils.ofConnection(status),
+  ).text;
   switch (status) {
     case AppConnectionStatus.ACTIVE:
       return {
