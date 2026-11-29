@@ -119,6 +119,13 @@ describe('SystemHealthTab version row', () => {
     expect(text).not.toContain('Needs attention');
   });
 
+  it('shows Unknown instead of crashing when the latest version is not valid semver', () => {
+    const text = readTabText(versions.running, { latestVersion: '0.094.0' });
+
+    expect(text.match(/Unknown/g)).toHaveLength(1);
+    expect(text).not.toContain('Needs attention');
+  });
+
   it('shows a hotfix released on the running line', () => {
     const text = readTabText(versions.running, {
       latestVersion: versions.running,
