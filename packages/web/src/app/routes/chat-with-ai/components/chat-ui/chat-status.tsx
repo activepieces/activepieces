@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 
+import { statusColors } from '@/lib/status-colors';
 import {
   ChatStatus,
   chatStatusUtils,
@@ -14,7 +15,9 @@ export function ChatStatusIcon({ status, className }: ChatStatusIconProps) {
       aria-hidden
       className={cn(
         'size-4 shrink-0',
-        ICON_COLOR[status],
+        status === ChatStatus.UNREAD
+          ? statusColors.of(status).text
+          : statusColors.of(status).solid,
         status === ChatStatus.WORKING && 'motion-safe:animate-spin',
         className,
       )}
@@ -33,7 +36,12 @@ export function ChatStatusText({ status, children }: ChatStatusTextProps) {
       )}
     >
       <ChatStatusIcon status={status} />
-      <span className={cn('text-xs leading-5 font-medium', TEXT_COLOR[status])}>
+      <span
+        className={cn(
+          'text-xs leading-5 font-medium',
+          statusColors.of(status).text,
+        )}
+      >
         {children ?? chatStatusUtils.statusLabel(status)}
       </span>
     </span>
@@ -107,21 +115,6 @@ function StatusGlyph({ status }: { status: ChatStatus }) {
       return <circle cx="8" cy="8" r="3" fill="currentColor" />;
   }
 }
-
-const ICON_COLOR: Record<ChatStatus, string> = {
-  [ChatStatus.WORKING]: 'text-accent-10',
-  [ChatStatus.NEEDS_YOU]: 'text-accent-10',
-  [ChatStatus.FAILED]: 'text-danger-9',
-  [ChatStatus.INTERRUPTED]: 'text-gray-9',
-  [ChatStatus.UNREAD]: 'text-gray-12',
-};
-
-const TEXT_COLOR: Record<LabelledChatStatus, string> = {
-  [ChatStatus.WORKING]: 'text-accent-11',
-  [ChatStatus.NEEDS_YOU]: 'text-accent-11',
-  [ChatStatus.FAILED]: 'text-danger-11',
-  [ChatStatus.UNREAD]: 'text-gray-12',
-};
 
 type ChatStatusIconProps = {
   status: ChatStatus;

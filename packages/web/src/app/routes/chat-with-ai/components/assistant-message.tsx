@@ -167,7 +167,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 
           <MessageActions
             className={cn(
-              '-ml-1.25 gap-1 pt-2 transition-opacity duration-(--dur-micro) ease-[ease]',
+              'gap-1 pt-2 transition-opacity duration-(--dur-micro) ease-[ease]',
               isLastMessage
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100',
