@@ -1,0 +1,299 @@
+import { apId, ErrorCode, FieldType, TableV2Field, TableV2FieldOption } from '@activepieces/shared'
+import { FastifyInstance } from 'fastify'
+import { transaction } from '../../../../src/app/core/db/transaction'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
+import { recordValues, TableV2ValueErrorReason } from '../../../../src/app/tables-v2/record/record-values'
+import { dataTableDml } from '../../../../src/app/tables-v2/store/data-table-dml'
+import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
+import { tableV2Cleanup } from '../../../../src/app/tables-v2/table/table-v2-cleanup'
+import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
+import { createTestContext } from '../../../helpers/test-context'
+import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
+
+let app: FastifyInstance | null = null
+
+beforeAll(async () => {
+    app = await setupTestEnvironment()
+})
+
+afterAll(async () => {
+    await teardownTestEnvironment()
+})
+
+describe('Tables v2 values', () => {
+    describe('checks per Field type', () => {
+        it.each([
+            { value: ' 12 ', stored: '12' },
+            { value: '1e3', stored: '1e3' },
+            { value: '12.50', stored: '12.50' },
+            { value: 12.5, stored: '12.5' },
+            { value: 0.1 + 0.2, stored: '0.30000000000000004' },
+            { value: '', stored: null },
+            { value: null, stored: null },
+        ])('stores the Number $value as $stored', ({ value, stored }) => {
+            expect(check({ type: FieldType.NUMBER, value })).toEqual(stored)
+        })
+
+        it.each([
+            { value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER },
+            { value: 'NaN', reason: TableV2ValueErrorReason.NOT_A_NUMBER },
+            { value: 'Infinity', reason: TableV2ValueErrorReason.NOT_A_NUMBER },
+            { value: true, reason: TableV2ValueErrorReason.NOT_A_NUMBER },
+            { value: Infinity, reason: TableV2ValueErrorReason.NUMBER_TOO_LONG },
+            { value: '1e400', reason: TableV2ValueErrorReason.NUMBER_TOO_LONG },
+            { value: '1234567890123456', reason: TableV2ValueErrorReason.NUMBER_TOO_LONG },
+        ])('rejects the Number $value', ({ value, reason }) => {
+            expect(() => check({ type: FieldType.NUMBER, value })).toThrow(expect.objectContaining({ error: expect.objectContaining({ params: expect.objectContaining({ reason }) }) }))
+        })
+
+        it('accepts ISO 8601 dates and other formats only with typecast', () => {
+            expect(check({ type: FieldType.DATE, value: '2026-11-14' })).toBe('2026-11-14')
+            expect(check({ type: FieldType.DATETIME, value: '2026-11-14T10:00:00Z' })).toBe('2026-11-14T10:00:00Z')
+            expect(check({ type: FieldType.DATE, value: '11/14/2026', typecast: true })).toBe('11/14/2026')
+            expect(() => check({ type: FieldType.DATE, value: '11/14/2026' })).toThrow(reasonError(TableV2ValueErrorReason.NOT_A_DATE))
+            expect(() => check({ type: FieldType.DATE, value: 1 })).toThrow(reasonError(TableV2ValueErrorReason.NOT_A_DATE))
+            expect(() => check({ type: FieldType.DATE, value: '2026-02-30' })).toThrow(reasonError(TableV2ValueErrorReason.NOT_A_DATE))
+            expect(check({ type: FieldType.DATE, value: '' })).toBeNull()
+        })
+
+        it('keeps empty text and rejects a value that is not text', () => {
+            expect(check({ type: FieldType.TEXT, value: '' })).toBe('')
+            expect(check({ type: FieldType.TEXT, value: 'Hello' })).toBe('Hello')
+            expect(() => check({ type: FieldType.TEXT, value: 5 })).toThrow(reasonError(TableV2ValueErrorReason.NOT_TEXT))
+        })
+
+        it('stores the option id for a Dropdown value or { id }', () => {
+            const options = [option({ id: 'opt_open', value: 'Open' })]
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: ' Open ', options })).toBe('opt_open')
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: { id: 'opt_open' }, options })).toBe('opt_open')
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: '', options })).toBeNull()
+            expect(() => check({ type: FieldType.STATIC_DROPDOWN, value: 'open', options })).toThrow(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
+            expect(() => check({ type: FieldType.STATIC_DROPDOWN, value: { id: 'other' }, options })).toThrow(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
+        })
+
+        it('gives the Field, the value, the reason and the record index in the 409', () => {
+            const amount = field({ type: FieldType.NUMBER })
+            const run = (): unknown => recordValues.validateAndCastWithOptions({
+                fields: [amount],
+                options: [],
+                records: [{ [amount.externalId]: 1 }, { [amount.externalId]: 'N/A' }],
+                typecast: false,
+            })
+            expect(run).toThrow(expect.objectContaining({
+                error: {
+                    code: ErrorCode.TABLES_VALIDATION,
+                    params: expect.objectContaining({ fieldId: amount.externalId, value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER, recordIndex: 1 }),
+                },
+            }))
+        })
+
+        it('returns only the Fields the record sends', () => {
+            const name = field({ type: FieldType.TEXT })
+            const amount = field({ type: FieldType.NUMBER })
+            const [row] = recordValues.validateAndCastWithOptions({ fields: [name, amount], options: [], records: [{ [amount.externalId]: 3 }], typecast: false })
+            expect(row).toEqual({ [amount.id]: '3' })
+        })
+    })
+
+    describe('accepted input contract', () => {
+        it.each([
+            ['12', '12'], ['-12', '-12'], ['+12', '+12'], ['007', '007'], ['.5', '.5'], ['12.', '12.'], ['12.50', '12.50'],
+            ['1e3', '1e3'], ['2.5E-4', '2.5E-4'], [' 12 ', '12'], ['123456789012.345', '123456789012.345'], ['', null],
+        ])('accepts the Number text %j', (value, stored) => {
+            expect(check({ type: FieldType.NUMBER, value })).toEqual(stored)
+        })
+
+        it.each([
+            '  ', '0x1A', '0b101', '0o17', '1_000', '1,000', '$12', '12abc', 'Infinity', 'NaN', '--1', '1e', '.', '1234567890123456', '1e400',
+        ])('rejects the Number text %j', (value) => {
+            expect(() => check({ type: FieldType.NUMBER, value })).toThrow()
+        })
+
+        it.each([
+            '2026-11-14', '2024-02-29', '2026-11-14T10:00', '2026-11-14T10:00Z', '2026-11-14T10:00+02:00', '2026-11-14T10:00:00', '2026-11-14T10:00:00Z', '2026-11-14T10:00:00.123Z', '2026-11-14T10:00:00+02:00',
+        ])('accepts the ISO date %j without typecast', (value) => {
+            expect(check({ type: FieldType.DATE, value })).toBe(value)
+        })
+
+        it.each([
+            '2026-02-30', '2026-13-01', '2026-11', '2026-11-14 10:00', '2026-11-14T10:00:00+0200', '11/14/2026', 'Nov 14 2026', '20261114', '0000-01-01',
+        ])('rejects the date %j without typecast', (value) => {
+            expect(() => check({ type: FieldType.DATE, value })).toThrow(reasonError(TableV2ValueErrorReason.NOT_A_DATE))
+        })
+    })
+
+    describe('minutes with a time zone', () => {
+        it.each([
+            { text: '2026-11-14T10:00Z', stored: '2026-11-14T10:00:00.000Z' },
+            { text: '2026-11-14T10:00+02:00', stored: '2026-11-14T08:00:00.000Z' },
+        ])('accepts $text without seconds and stores $stored, although zod 4.5 dropped this form', async ({ text, stored }) => {
+            const value = check({ type: FieldType.DATETIME, value: text })
+            expect(value).toBe(text)
+            expect(await readAsTimestamp(value)).toBe(stored)
+        })
+    })
+
+    describe('typecast date contract', () => {
+        it.each([
+            'today', 'Today', 'today 10:00', 'tomorrow', 'yesterday', 'now', 'epoch', 'infinity', '-infinity', '2026-11-14 allballs', '0000-01-01',
+        ])('rejects the special date %j even with typecast', (value) => {
+            expect(() => check({ type: FieldType.DATE, value, typecast: true })).toThrow(reasonError(TableV2ValueErrorReason.NOT_A_DATE))
+        })
+
+        it.each([
+            { text: '11/14/2026', stored: '2026-11-14T00:00:00.000Z' },
+            { text: 'Nov 14 2026', stored: '2026-11-14T00:00:00.000Z' },
+            { text: '11/14/2026 10:00', stored: '2026-11-14T10:00:00.000Z' },
+            { text: '2026-11-14T10:00:00+02:00', stored: '2026-11-14T08:00:00.000Z' },
+        ])('PostgreSQL reads the typecast date $text as $stored', async ({ text, stored }) => {
+            const value = check({ type: FieldType.DATE, value: text, typecast: true })
+            expect(await readAsTimestamp(value)).toBe(stored)
+        })
+
+        it.each(['2026-02-30', '14/11/2026', 'next tuesday', '01/01/0000'])('PostgreSQL rejects the typecast date %j', async (text) => {
+            const value = check({ type: FieldType.DATE, value: text, typecast: true })
+            await expect(readAsTimestamp(value)).rejects.toThrow()
+        })
+    })
+
+    describe('typecast', () => {
+        it('adds missing Dropdown options once, after the existing ones', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Blocked' }, { [status.externalId]: ' Done ' }]
+
+            const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true }))
+            await transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true }))
+
+            const saved: { id: string, value: string, position: number }[] = await databaseConnection().query(
+                'SELECT "id", "value", "position" FROM "table_v2_field_option" WHERE "fieldId" = $1 ORDER BY "position", "id"',
+                [status.id],
+            )
+            expect(saved.map(({ value, position }) => ({ value, position }))).toEqual([
+                { value: 'Open', position: 0 },
+                { value: 'Done', position: 1 },
+                { value: 'Blocked', position: 2 },
+            ])
+            const idOf = (value: string): string | undefined => saved.find((row) => row.value === value)?.id
+            expect(rows.map((row) => row[status.id])).toEqual([idOf('Done'), idOf('Blocked'), idOf('Done')])
+        })
+
+        it('refuses to run outside a transaction', async () => {
+            await expect(recordValues.validateAndCast({ manager: databaseConnection().manager, fields: [], records: [], typecast: true }))
+                .rejects.toThrow('must run inside the write transaction')
+        })
+
+        it('rolls back the added options when a later value in the same write fails', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Amount', type: FieldType.NUMBER })
+            const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Open', [amount.externalId]: 'N/A' }]
+
+            await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status, amount], records, typecast: true })))
+                .rejects.toMatchObject(reasonError(TableV2ValueErrorReason.NOT_A_NUMBER))
+            const saved: { value: string }[] = await databaseConnection().query('SELECT "value" FROM "table_v2_field_option" WHERE "fieldId" = $1', [status.id])
+            expect(saved.map((row) => row.value)).toEqual(['Open'])
+        })
+
+        it('rejects a missing option without typecast and adds nothing', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+
+            await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records: [{ [status.externalId]: 'Done' }], typecast: false })))
+                .rejects.toMatchObject(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
+            const saved: unknown[] = await databaseConnection().query('SELECT 1 FROM "table_v2_field_option" WHERE "fieldId" = $1', [status.id])
+            expect(saved).toHaveLength(1)
+        })
+    })
+
+    describe('date rules', () => {
+        it.each([
+            { text: '03/04/2026 10:00', stored: '2026-03-04T10:00:00.000Z' },
+            { text: 'March 4 2026', stored: '2026-03-04T00:00:00.000Z' },
+            { text: '2026-03-04T10:00:00+02:00', stored: '2026-03-04T08:00:00.000Z' },
+        ])('reads $text as $stored, month first and UTC when no time zone is given', async ({ text, stored }) => {
+            const rows = await transaction(async (manager) => {
+                await dataTableDml.applyDateRules({ manager })
+                const result: { value: Date }[] = await manager.query('SELECT $1::timestamptz AS value', [text])
+                return result
+            })
+            expect(rows[0].value.toISOString()).toBe(stored)
+        })
+    })
+
+    describe('cleanup job', () => {
+        it('drops data tables with no entry, keeps the others and repairs the record counter', async () => {
+            const { project } = await createTestContext(app!)
+            const kept = await tableV2Service.create({ projectId: project.id, name: 'Kept' })
+            const deleted = await tableV2Service.create({ projectId: project.id, name: 'Deleted' })
+            await tableV2Service.delete({ projectId: project.id, externalId: deleted.externalId })
+            await databaseConnection().query('UPDATE "table_v2" SET "recordCount" = 5 WHERE "id" = $1', [kept.id])
+
+            const infoLogs = vi.spyOn(app!.log, 'info')
+            await tableV2Cleanup(app!.log).run()
+
+            expect(infoLogs).toHaveBeenCalledWith({ table: { id: deleted.id } }, expect.stringContaining('dropped a data table'))
+            expect(infoLogs).toHaveBeenCalledWith(
+                expect.objectContaining({ droppedCount: expect.any(Number), repairedCount: expect.any(Number), dropFailedCount: 0, recountFailedCount: 0 }),
+                '[tableV2Cleanup#run] finished',
+            )
+            infoLogs.mockRestore()
+            expect(await dataTableExists(deleted.id)).toBe(false)
+            expect(await dataTableExists(kept.id)).toBe(true)
+            const rows: { recordCount: number }[] = await databaseConnection().query('SELECT "recordCount" FROM "table_v2" WHERE "id" = $1', [kept.id])
+            expect(rows[0].recordCount).toBe(0)
+        })
+    })
+
+    describe('column limit', () => {
+        it('refuses a new Field when deleted Fields used up the column slots', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Churn' })
+            const name = sqlNames.dataTable(table.id).replaceAll('\'', '\'\'')
+            await databaseConnection().query(`DO $$ BEGIN
+                FOR i IN 1..1396 LOOP
+                    EXECUTE format('ALTER TABLE %s ADD COLUMN x%s int', '${name}', i);
+                    EXECUTE format('ALTER TABLE %s DROP COLUMN x%s', '${name}', i);
+                END LOOP;
+            END $$`)
+
+            await expect(tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'One more', type: FieldType.TEXT }))
+                .rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
+        })
+    })
+})
+
+function check({ type, value, typecast = false, options = [] }: { type: FieldType, value: unknown, typecast?: boolean, options?: TableV2FieldOption[] }): string | null {
+    const target = field({ type, id: options[0]?.fieldId })
+    const [row] = recordValues.validateAndCastWithOptions({ fields: [target], options, records: [{ [target.externalId]: value }], typecast })
+    return row[target.id]
+}
+
+function field({ type, id = 'fld_values_test_000001' }: { type: FieldType, id?: string }): TableV2Field {
+    return { id, created: '', updated: '', tableId: apId(), externalId: `${type}-key`, name: type, type, description: null, position: 0 }
+}
+
+function option({ id, value }: { id: string, value: string }): TableV2FieldOption {
+    return { id, created: '', updated: '', fieldId: 'fld_values_test_000001', value, color: null, position: 0 }
+}
+
+function reasonError(reason: TableV2ValueErrorReason): { error: { params: { reason: TableV2ValueErrorReason } } } {
+    return expect.objectContaining({ error: expect.objectContaining({ params: expect.objectContaining({ reason }) }) })
+}
+
+async function dataTableExists(tableId: string): Promise<boolean> {
+    const rows: { found: string | null }[] = await databaseConnection().query('SELECT to_regclass($1) AS found', [sqlNames.dataTable(tableId)])
+    return rows[0].found !== null
+}
+
+async function readAsTimestamp(value: string | null): Promise<string> {
+    return transaction(async (manager) => {
+        await dataTableDml.applyDateRules({ manager })
+        const rows: { value: Date }[] = await manager.query('SELECT $1::timestamptz AS value', [value])
+        return rows[0].value.toISOString()
+    })
+}

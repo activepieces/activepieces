@@ -24,6 +24,10 @@ function isDataTableName(name: string): boolean {
     return DATA_TABLE_NAME_PATTERN.test(name)
 }
 
+function tableIdOfDataTableName(name: string): string | null {
+    return isDataTableName(name) ? name.slice(DATA_TABLE_PREFIX.length) : null
+}
+
 function dataTableName(tableId: string): string {
     return `${DATA_TABLE_PREFIX}${assertServerId(tableId)}`
 }
@@ -47,4 +51,7 @@ export const sqlNames = {
     dataTableCreatedSeqIndex,
     fieldColumn,
     isDataTableName,
+    tableIdOfDataTableName,
+    DATA_TABLE_SCHEMA,
+    DATA_TABLE_PREFIX,
 }
