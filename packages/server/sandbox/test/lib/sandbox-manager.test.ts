@@ -217,6 +217,32 @@ describe('sandbox-manager recycle threshold', () => {
         expect(first.shutdown).not.toHaveBeenCalled()
     })
 
+    it('waits for the old sandbox to be killed before creating the fresh one', async () => {
+        const { createSandboxForJob } = await import('../../src/lib/create-sandbox-for-job')
+        const order: string[] = []
+        vi.mocked(createSandboxForJob).mockImplementation(() => {
+            order.push('create')
+            return {
+                id: 'sandbox-1',
+                isReady: () => true,
+                getPid: () => 4242,
+                shutdown: vi.fn().mockImplementation(async () => {
+                    await new Promise((resolve) => setTimeout(resolve, 20))
+                    order.push('killed')
+                }),
+            } as never
+        })
+        await acquireTwice({ recycleSandboxAt: '80', reuseSandbox: 'true', memoryBytes: 820 * MB })
+        expect(order).toEqual(['create', 'killed', 'create'])
+    })
+
+    it('warns once and keeps the sandbox when its memory cannot be read', async () => {
+        const { createSandboxForJob } = await acquireTwice({ recycleSandboxAt: '80', reuseSandbox: 'true', memoryBytes: 0 })
+        await acquireTwice({ recycleSandboxAt: '80', reuseSandbox: 'true', memoryBytes: 0 })
+        expect(createSandboxForJob).toHaveBeenCalledTimes(2)
+        expect((log as { warn: ReturnType<typeof vi.fn> }).warn).toHaveBeenCalledTimes(1)
+    })
+
     it('never measures memory when the threshold is unset', async () => {
         const { createSandboxForJob } = await acquireTwice({ recycleSandboxAt: undefined, reuseSandbox: 'true', memoryBytes: 2000 * MB })
         expect(createSandboxForJob).toHaveBeenCalledTimes(1)

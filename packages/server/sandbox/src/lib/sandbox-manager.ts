@@ -8,6 +8,7 @@ import { SandboxSettings } from './types'
 const BYTES_PER_KB = 1024
 
 let devPiecesGeneration = 0
+let warnedMemoryUnreadable = false
 
 export function markDevPiecesRebuilt(): void {
     devPiecesGeneration++
@@ -21,15 +22,18 @@ export function createSandboxManager({ boxId, basePath, getSettings }: { boxId: 
         async acquire(params: { log: ApLogger }): Promise<Sandbox> {
             const builtBeforeDevPiecesRebuild = currentSandboxDevPiecesGeneration < devPiecesGeneration
             const reusableSandbox = canReuseSandbox(getSettings) && currentSandbox && currentSandbox.isReady() && !builtBeforeDevPiecesRebuild ? currentSandbox : null
-            const reachedRecycleThreshold = !isNil(reusableSandbox) && await hasReachedRecycleThreshold({ sandbox: reusableSandbox, settings: getSettings() })
+            const reachedRecycleThreshold = !isNil(reusableSandbox) && await hasReachedRecycleThreshold({ sandbox: reusableSandbox, settings: getSettings(), log: params.log })
             if (!isNil(reusableSandbox) && !reachedRecycleThreshold) {
                 return reusableSandbox
             }
             if (currentSandbox) {
                 params.log.info({ sandbox: { id: currentSandbox.id } }, replaceReason({ reachedRecycleThreshold, builtBeforeDevPiecesRebuild }))
-                currentSandbox.shutdown().catch((err) =>
+                const shutdown = currentSandbox.shutdown().catch((err) =>
                     params.log.error({ error: err }, 'Error shutting down previous sandbox'),
                 )
+                if (reachedRecycleThreshold) {
+                    await shutdown
+                }
             }
             currentSandbox = createSandboxForJob({ ...params, boxId, reusable: canReuseSandbox(getSettings), basePath, getSettings })
             currentSandboxDevPiecesGeneration = devPiecesGeneration
@@ -71,7 +75,7 @@ export function createSandboxManager({ boxId, basePath, getSettings }: { boxId: 
     }
 }
 
-async function hasReachedRecycleThreshold({ sandbox, settings }: { sandbox: Sandbox, settings: SandboxSettings }): Promise<boolean> {
+async function hasReachedRecycleThreshold({ sandbox, settings, log }: { sandbox: Sandbox, settings: SandboxSettings, log: ApLogger }): Promise<boolean> {
     const thresholdPercent = Number(settings.RECYCLE_SANDBOX_AT)
     const memoryLimitKb = Number(settings.SANDBOX_MEMORY_LIMIT)
     const pid = sandbox.getPid()
@@ -79,7 +83,12 @@ async function hasReachedRecycleThreshold({ sandbox, settings }: { sandbox: Sand
         return false
     }
     const memoryByPid = await systemUsage.getProcessTreeMemoryBytesByPids([pid])
-    return (memoryByPid.get(pid) ?? 0) >= memoryLimitKb * BYTES_PER_KB * thresholdPercent / 100
+    const memoryBytes = memoryByPid.get(pid) ?? 0
+    if (memoryBytes === 0 && !warnedMemoryUnreadable) {
+        warnedMemoryUnreadable = true
+        log.warn({ sandbox: { id: sandbox.id } }, 'Could not read sandbox memory, AP_RECYCLE_SANDBOX_AT has no effect until it can be read')
+    }
+    return memoryBytes >= memoryLimitKb * BYTES_PER_KB * thresholdPercent / 100
 }
 
 function replaceReason({ reachedRecycleThreshold, builtBeforeDevPiecesRebuild }: { reachedRecycleThreshold: boolean, builtBeforeDevPiecesRebuild: boolean }): string {
