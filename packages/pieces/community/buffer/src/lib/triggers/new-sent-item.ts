@@ -12,48 +12,6 @@ import { bufferAuth } from '../common/auth';
 import { bufferProps, bufferFetch, BufferPost } from '../common/props';
 import { postTriggerOutputSchema } from '../common/output-schemas';
 
-const LOOKBACK_MS = 24 * 60 * 60 * 1000;
-
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof bufferAuth>,
-  { organizationId: string; channelIds?: string[] }
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  async items({ auth, propsValue, lastFetchEpochMS }) {
-    const posts = await loadSentPosts({ auth, propsValue, lastPoll: lastFetchEpochMS });
-    return posts.map((post) => ({ epochMilliSeconds: sentEpoch(post), data: post }));
-  },
-};
-
-function loadSentPosts({
-  auth,
-  propsValue,
-  lastPoll,
-}: {
-  auth: AppConnectionValueForAuthProperty<typeof bufferAuth>;
-  propsValue: { organizationId: string; channelIds?: string[] };
-  lastPoll: number;
-}): Promise<BufferPost[]> {
-  return bufferFetch.fetchNewPosts({
-    accessToken: auth.secret_text,
-    organizationId: propsValue.organizationId,
-    channelIds: propsValue.channelIds,
-    statuses: ['sent'],
-    sortField: 'dueAt',
-    sortDirection: 'desc',
-    windowField: 'dueAt',
-    windowStart: lastPoll > 0 ? new Date(lastPoll - LOOKBACK_MS).toISOString() : undefined,
-    firstPageOnly: lastPoll <= 0,
-  });
-}
-
-function sentEpoch(post: BufferPost): number {
-  if (post.sentAt) {
-    return new Date(post.sentAt).getTime();
-  }
-  return post.createdAt ? new Date(post.createdAt).getTime() : 0;
-}
-
 export const newSentItem = createTrigger({
   auth: bufferAuth,
   name: 'new_sent_item',
@@ -109,3 +67,45 @@ export const newSentItem = createTrigger({
     });
   },
 });
+
+const LOOKBACK_MS = 24 * 60 * 60 * 1000;
+
+const polling: Polling<
+  AppConnectionValueForAuthProperty<typeof bufferAuth>,
+  { organizationId: string; channelIds?: string[] }
+> = {
+  strategy: DedupeStrategy.TIMEBASED,
+  async items({ auth, propsValue, lastFetchEpochMS }) {
+    const posts = await loadSentPosts({ auth, propsValue, lastPoll: lastFetchEpochMS });
+    return posts.map((post) => ({ epochMilliSeconds: sentEpoch(post), data: post }));
+  },
+};
+
+function loadSentPosts({
+  auth,
+  propsValue,
+  lastPoll,
+}: {
+  auth: AppConnectionValueForAuthProperty<typeof bufferAuth>;
+  propsValue: { organizationId: string; channelIds?: string[] };
+  lastPoll: number;
+}): Promise<BufferPost[]> {
+  return bufferFetch.fetchNewPosts({
+    accessToken: auth.secret_text,
+    organizationId: propsValue.organizationId,
+    channelIds: propsValue.channelIds,
+    statuses: ['sent'],
+    sortField: 'dueAt',
+    sortDirection: 'desc',
+    windowField: 'dueAt',
+    windowStart: lastPoll > 0 ? new Date(lastPoll - LOOKBACK_MS).toISOString() : undefined,
+    firstPageOnly: lastPoll <= 0,
+  });
+}
+
+function sentEpoch(post: BufferPost): number {
+  if (post.sentAt) {
+    return new Date(post.sentAt).getTime();
+  }
+  return post.createdAt ? new Date(post.createdAt).getTime() : 0;
+}

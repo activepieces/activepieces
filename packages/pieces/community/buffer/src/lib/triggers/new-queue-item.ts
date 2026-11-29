@@ -12,45 +12,6 @@ import { bufferAuth } from '../common/auth';
 import { bufferProps, bufferFetch, BufferPost } from '../common/props';
 import { postTriggerOutputSchema } from '../common/output-schemas';
 
-const QUEUED_STATUSES = ['draft', 'needs_approval', 'scheduled', 'sending'];
-
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof bufferAuth>,
-  { organizationId: string; channelIds?: string[] }
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  async items({ auth, propsValue, lastFetchEpochMS }) {
-    const posts = await loadQueuedPosts({ auth, propsValue, lastPoll: lastFetchEpochMS });
-    return posts.map((post) => ({ epochMilliSeconds: createdEpoch(post), data: post }));
-  },
-};
-
-function loadQueuedPosts({
-  auth,
-  propsValue,
-  lastPoll,
-}: {
-  auth: AppConnectionValueForAuthProperty<typeof bufferAuth>;
-  propsValue: { organizationId: string; channelIds?: string[] };
-  lastPoll: number;
-}): Promise<BufferPost[]> {
-  return bufferFetch.fetchNewPosts({
-    accessToken: auth.secret_text,
-    organizationId: propsValue.organizationId,
-    channelIds: propsValue.channelIds,
-    statuses: QUEUED_STATUSES,
-    sortField: 'createdAt',
-    sortDirection: lastPoll > 0 ? 'asc' : 'desc',
-    windowField: 'createdAt',
-    windowStart: lastPoll > 0 ? new Date(lastPoll - 1).toISOString() : undefined,
-    firstPageOnly: lastPoll <= 0,
-  });
-}
-
-function createdEpoch(post: BufferPost): number {
-  return post.createdAt ? new Date(post.createdAt).getTime() : 0;
-}
-
 export const newQueueItem = createTrigger({
   auth: bufferAuth,
   name: 'new_queue_item',
@@ -106,3 +67,42 @@ export const newQueueItem = createTrigger({
     });
   },
 });
+
+const QUEUED_STATUSES = ['draft', 'needs_approval', 'scheduled', 'sending'];
+
+const polling: Polling<
+  AppConnectionValueForAuthProperty<typeof bufferAuth>,
+  { organizationId: string; channelIds?: string[] }
+> = {
+  strategy: DedupeStrategy.TIMEBASED,
+  async items({ auth, propsValue, lastFetchEpochMS }) {
+    const posts = await loadQueuedPosts({ auth, propsValue, lastPoll: lastFetchEpochMS });
+    return posts.map((post) => ({ epochMilliSeconds: createdEpoch(post), data: post }));
+  },
+};
+
+function loadQueuedPosts({
+  auth,
+  propsValue,
+  lastPoll,
+}: {
+  auth: AppConnectionValueForAuthProperty<typeof bufferAuth>;
+  propsValue: { organizationId: string; channelIds?: string[] };
+  lastPoll: number;
+}): Promise<BufferPost[]> {
+  return bufferFetch.fetchNewPosts({
+    accessToken: auth.secret_text,
+    organizationId: propsValue.organizationId,
+    channelIds: propsValue.channelIds,
+    statuses: QUEUED_STATUSES,
+    sortField: 'createdAt',
+    sortDirection: lastPoll > 0 ? 'asc' : 'desc',
+    windowField: 'createdAt',
+    windowStart: lastPoll > 0 ? new Date(lastPoll - 1).toISOString() : undefined,
+    firstPageOnly: lastPoll <= 0,
+  });
+}
+
+function createdEpoch(post: BufferPost): number {
+  return post.createdAt ? new Date(post.createdAt).getTime() : 0;
+}

@@ -141,7 +141,7 @@ describe('piece metadata', () => {
     expect(createPost.props.youtubeCategoryId.defaultValue).toBeUndefined();
     expect(createPost.props.mode.options.options.map((option) => option.value)).toEqual(['addToQueue', 'shareNext', 'shareNow', 'customScheduled']);
     expect(createPost.props.schedulingType.options.options.map((option) => option.value)).toEqual(['automatic', 'notification']);
-    expect(Object.keys(createIdea.props)).toEqual(['organizationId', 'groupId', 'title', 'text', 'imageUrls', 'aiAssisted']);
+    expect(Object.keys(createIdea.props)).toEqual(['organizationId', 'groupId', 'ideaContentNote', 'title', 'text', 'imageUrls', 'aiAssisted']);
   });
 });
 
