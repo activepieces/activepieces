@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -197,8 +198,12 @@ export const PieceSetProjectsDialog = ({
   pieceSet,
 }: PieceSetProjectsDialogProps) => {
   const [open, setOpen] = useState(false);
-  const { data: platformsData, isLoading } =
-    projectHooks.useProjectsForPlatforms();
+  const {
+    data: platformsData,
+    isLoading,
+    isLoadingError,
+    refetch,
+  } = projectHooks.useProjectsForPlatforms();
 
   const allProjects = useMemo<ProjectWithLimits[]>(
     () => platformsData?.flatMap((p) => p.projects) ?? [],
@@ -215,6 +220,16 @@ export const PieceSetProjectsDialog = ({
     () => assignedProjects.map((project) => project.id),
     [assignedProjects],
   );
+
+  if (isLoadingError) {
+    return (
+      <DataFetchErrorState
+        variant="inline"
+        entity={t('projects')}
+        onRetry={refetch}
+      />
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

@@ -34,9 +34,22 @@ export const embedSubdomainQueries = {
     });
   },
   useCurrentEmbedSubdomain: () => {
-    const { data, isLoading, isError, refetch } =
-      embedSubdomainQueries.useEmbedSubdomain();
-    return { subdomain: data ?? undefined, isLoading, isError, refetch };
+    const {
+      data,
+      isLoading,
+      isLoadingError,
+      isRefetchError,
+      dataUpdatedAt,
+      refetch,
+    } = embedSubdomainQueries.useEmbedSubdomain();
+    return {
+      subdomain: data ?? undefined,
+      isLoading,
+      isLoadingError,
+      isRefetchError,
+      dataUpdatedAt,
+      refetch,
+    };
   },
 };
 

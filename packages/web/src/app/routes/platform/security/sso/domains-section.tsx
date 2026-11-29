@@ -61,7 +61,7 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
   const { cloud } = useSignInMethods(platform);
   const {
     data: domains,
-    isError,
+    isLoadingError,
     refetch: refetchDomains,
   } = emailDomainQueries.useEmailDomains();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -103,7 +103,7 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
         />
       }
     >
-      {isError ? (
+      {isLoadingError ? (
         <DataFetchErrorState
           entity={t('domains')}
           onRetry={() => refetchDomains()}
