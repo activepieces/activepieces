@@ -71,7 +71,7 @@ export default function UsersPage() {
   const {
     data: usersPage,
     isLoading,
-    isError,
+    isLoadingError: isError,
     isPlaceholderData,
   } = platformUserHooks.useUsersWithInvitationsPage({
     statuses: selectedStatuses,

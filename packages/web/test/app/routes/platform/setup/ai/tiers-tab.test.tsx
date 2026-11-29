@@ -9,7 +9,12 @@ import {
   AIProviderWithoutSensitiveData,
   PlatformModelTier,
 } from '@activepieces/shared';
-import { render, screen } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,15 +27,23 @@ const state = vi.hoisted(() => ({
   tiers: {
     data: undefined as PlatformModelTier[] | undefined,
     isLoading: false,
-    isError: false,
+    isLoadingError: false,
     refetch: () => Promise.resolve(),
   },
   configs: {
     data: undefined as AIProviderWithoutSensitiveData[] | undefined,
     isLoading: false,
-    isError: false,
+    isLoadingError: false,
     refetch: () => Promise.resolve(),
   },
+  useRealTiersQuery: undefined as
+    | (() => {
+        data: PlatformModelTier[] | undefined;
+        isLoading: boolean;
+        isLoadingError: boolean;
+        refetch: () => Promise<unknown>;
+      })
+    | undefined,
   keyModels: {} as KeyModelsById,
   projects: [] as { id: string; displayName: string }[],
   configuration: {
@@ -56,7 +69,7 @@ vi.mock('i18next', () => ({
 vi.mock('@/features/platform-admin/hooks/platform-model-tier-hooks', () => ({
   platformModelTierKeys: { admin: ['platform-model-tiers', 'admin'] },
   platformModelTierQueries: {
-    useAdminList: () => state.tiers,
+    useAdminList: () => state.useRealTiersQuery?.() ?? state.tiers,
     useKeyModels: () => state.keyModels,
   },
   platformModelTierMutations: {
@@ -105,16 +118,17 @@ function renderTab() {
 }
 
 beforeEach(() => {
+  state.useRealTiersQuery = undefined;
   state.tiers = {
     data: [],
     isLoading: false,
-    isError: false,
+    isLoadingError: false,
     refetch: () => Promise.resolve(),
   };
   state.configs = {
     data: [key('k1')],
     isLoading: false,
-    isError: false,
+    isLoadingError: false,
     refetch: () => Promise.resolve(),
   };
   state.keyModels = {
@@ -125,7 +139,7 @@ beforeEach(() => {
       ],
       isLoading: false,
       isFetching: false,
-      isError: false,
+      isLoadingError: false,
       refetch: () => undefined,
     },
   };
@@ -144,25 +158,44 @@ describe('TiersTab states', () => {
   });
 
   it('shows the fetch error placeholder when the tiers list fails', () => {
-    state.tiers = { ...state.tiers, data: undefined, isError: true };
+    state.tiers = { ...state.tiers, data: undefined, isLoadingError: true };
     renderTab();
-    expect(screen.getByText('Trouble loading tiers')).toBeDefined();
+    expect(screen.getByText("Couldn't load tiers")).toBeDefined();
   });
 
-  it('keeps the cards when a refetch fails after data loaded', () => {
-    state.tiers = {
-      ...state.tiers,
-      isError: true,
-      data: [
+  it('keeps the cards when a refetch fails after data loaded', async () => {
+    const tiersQueryKey = ['tiers-refetch-test'];
+    const fetchTiers = vi
+      .fn<() => Promise<PlatformModelTier[]>>()
+      .mockResolvedValueOnce([
         tier('expert', {
           name: 'Expert',
           entries: [{ configId: 'k1', modelId: 'sonnet' }],
         }),
-      ],
-    };
-    renderTab();
+      ])
+      .mockRejectedValueOnce(new Error('network down'));
+    state.useRealTiersQuery = () =>
+      useQuery({ queryKey: tiersQueryKey, queryFn: fetchTiers, retry: false });
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <TooltipProvider>
+            <TiersTab />
+          </TooltipProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Expert');
+
+    await act(() => queryClient.refetchQueries({ queryKey: tiersQueryKey }));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(tiersQueryKey)?.status).toBe('error'),
+    );
+
+    expect(fetchTiers).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Expert')).toBeDefined();
-    expect(screen.queryByText('Trouble loading tiers')).toBeNull();
+    expect(screen.queryByText("Couldn't load tiers")).toBeNull();
   });
 
   it('still shows existing tiers when the platform has no own keys left', () => {

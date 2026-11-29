@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -193,7 +194,11 @@ function CapabilityForm({
   const source = form.watch('source');
   const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
@@ -342,44 +347,52 @@ function CapabilityForm({
                   <FormLabel>
                     {isEmbeddings ? t('Embedding model') : t('Image model')}
                   </FormLabel>
-                  <Select
-                    key={source}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger data-testid="ai-capability-model">
-                        <SelectValue placeholder={t('Choose a model')}>
-                          {selectedModel && (
-                            <span className="flex min-w-0 items-baseline gap-2">
-                              <span className="truncate">
-                                {selectedModel.name}
+                  {isModelsError ? (
+                    <DataFetchErrorState
+                      variant="inline"
+                      entity={t('models')}
+                      onRetry={refetchModels}
+                    />
+                  ) : (
+                    <Select
+                      key={source}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="ai-capability-model">
+                          <SelectValue placeholder={t('Choose a model')}>
+                            {selectedModel && (
+                              <span className="flex min-w-0 items-baseline gap-2">
+                                <span className="truncate">
+                                  {selectedModel.name}
+                                </span>
+                                {selectedModel.name !== selectedModel.id && (
+                                  <span className="truncate text-xs text-gray-11">
+                                    {selectedModel.id}
+                                  </span>
+                                )}
                               </span>
-                              {selectedModel.name !== selectedModel.id && (
-                                <span className="truncate text-xs text-gray-11">
-                                  {selectedModel.id}
+                            )}
+                          </SelectValue>
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {modelOptions.map((model) => (
+                          <SelectItem key={model.id} value={model.id}>
+                            <span className="flex flex-col">
+                              <span>{model.name}</span>
+                              {model.name !== model.id && (
+                                <span className="text-xs text-gray-11">
+                                  {model.id}
                                 </span>
                               )}
                             </span>
-                          )}
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {modelOptions.map((model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          <span className="flex flex-col">
-                            <span>{model.name}</span>
-                            {model.name !== model.id && (
-                              <span className="text-xs text-gray-11">
-                                {model.id}
-                              </span>
-                            )}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -496,7 +509,10 @@ function CapabilityForm({
             </Button>
             <Button
               type="submit"
-              disabled={sourceCount === 0}
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
               loading={saving}
               {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
               data-testid="ai-capability-submit"

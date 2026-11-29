@@ -12,6 +12,7 @@ import {
 import {
   ChatStatus,
   CreditsSeverity,
+  DataFetchStatus,
   DomainVerificationStatus,
   HandlerFlowStatus,
   HealthCheckStatus,
@@ -73,6 +74,7 @@ function colorsOf(status: Status): StatusColors {
     case DomainVerificationStatus.VERIFYING:
     case SaveBarStatus.UNSAVED:
     case MemberStatus.INVITED:
+    case DataFetchStatus.LOAD_FAILED:
       return WARNING;
     case SaveBarStatus.LOCKED:
     case StepNodeBadgeStatus.TESTING:
@@ -180,6 +182,7 @@ export type Status =
   | McpActivityStatus
   | UserStatus
   | MemberStatus
+  | DataFetchStatus
   | PieceSelectionMode
   | WorkerHealth
   | HandlerFlowStatus
