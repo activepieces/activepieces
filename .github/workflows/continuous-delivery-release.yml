@@ -132,7 +132,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: write
     steps:
+      - name: Add the release to the release feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.weekly-release.outputs.release }}
+        run: gh workflow run add-release-to-feed.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+
       - uses: actions/checkout@v5
         with:
           ref: main
