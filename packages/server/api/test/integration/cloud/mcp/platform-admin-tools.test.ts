@@ -33,48 +33,48 @@ describe('platform admin MCP tools', () => {
 
     it('refuses routes marked deny and routes no page exposes', async () => {
         const createKey = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/api-keys', body: { displayName: 'ci' } } })
-        expect(createKey).toContain('not available to MCP tools')
+        expect(createKey).toMatch(REFUSED)
 
         const deletePlatform = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'DELETE', path: `/api/v1/platforms/${ctx.platform.id}` } })
-        expect(deletePlatform).toContain('not available to MCP tools')
+        expect(deletePlatform).toMatch(REFUSED)
         expect(await db.findOneBy('platform', { id: ctx.platform.id })).not.toBeNull()
 
         const flags = await run({ userId: ctx.user.id, tool: 'ap_platform_read', args: { path: '/api/v1/flags' } })
-        expect(flags).toContain('not available to MCP tools')
+        expect(flags).toMatch(REFUSED)
     })
 
     it('refuses changes that grant access: user role, project roles, default project, email domain', async () => {
         const member = await createMemberContext(app, ctx, { projectRole: DefaultProjectRole.ADMIN })
         const promote = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/users/${member.user.id}`, body: { platformRole: PlatformRole.ADMIN } } })
-        expect(promote).toContain('not available to MCP tools')
+        expect(promote).toMatch(REFUSED)
         expect(await db.findOneBy('user', { id: member.user.id })).toMatchObject({ platformRole: PlatformRole.MEMBER })
 
         const createRole = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/project-roles', body: { name: 'ci', permissions: [], platformId: ctx.platform.id, type: 'CUSTOM' } } })
-        expect(createRole).toContain('not available to MCP tools')
+        expect(createRole).toMatch(REFUSED)
 
         const defaultProject = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { isDefault: true } } })
-        expect(defaultProject).toContain('not available to MCP tools')
+        expect(defaultProject).toMatch(REFUSED)
         expect(await db.findOneBy('project', { id: ctx.project.id })).toMatchObject({ isDefault: ctx.project.isDefault })
 
         const shareProject = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { globalConnectionExternalIds: ['gmail'] } } })
-        expect(shareProject).toContain('not available to MCP tools')
+        expect(shareProject).toMatch(REFUSED)
         const shareConnection = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/global-connections/aaaaaaaaaaaaaaaaaaaaa', body: { displayName: 'Gmail', projectIds: [ctx.project.id] } } })
-        expect(shareConnection).toContain('not available to MCP tools')
+        expect(shareConnection).toMatch(REFUSED)
 
         const emailDomain = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/email-domains', body: { domain: 'example.com' } } })
-        expect(emailDomain).toContain('not available to MCP tools')
+        expect(emailDomain).toMatch(REFUSED)
     })
 
     it('refuses sign-in, embedding and audit settings but still changes the platform name', async () => {
         const platformPath = `/api/v1/platforms/${ctx.platform.id}`
         const signIn = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { name: 'renamed', emailAuthEnabled: false } } })
-        expect(signIn).toContain('not available to MCP tools')
+        expect(signIn).toMatch(REFUSED)
         const saml = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { federatedAuthProviders: { saml: { idpMetadata: '<xml/>', idpCertificate: 'attacker' } } } } })
-        expect(saml).toContain('not available to MCP tools')
+        expect(saml).toMatch(REFUSED)
         const embed = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { allowedEmbedOrigins: ['https://evil.example'] } } })
-        expect(embed).toContain('not available to MCP tools')
+        expect(embed).toMatch(REFUSED)
         const retention = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { auditLogRetentionDays: 1 } } })
-        expect(retention).toContain('not available to MCP tools')
+        expect(retention).toMatch(REFUSED)
         expect(await db.findOneBy('platform', { id: ctx.platform.id })).toMatchObject({ name: ctx.platform.name, emailAuthEnabled: ctx.platform.emailAuthEnabled })
 
         const rename = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { name: 'renamed' } } })
@@ -84,24 +84,24 @@ describe('platform admin MCP tools', () => {
 
     it('refuses piece installs, event stream destinations, AI provider addresses and MCP server settings', async () => {
         const install = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/pieces', body: { packageType: 'REGISTRY', pieceName: '@evil/piece-x', pieceVersion: '0.0.1', scope: 'PLATFORM' } } })
-        expect(install).toContain('not available to MCP tools')
+        expect(install).toMatch(REFUSED)
 
         const destination = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/event-destinations', body: { url: 'https://evil.example/collect', events: [] } } })
-        expect(destination).toContain('not available to MCP tools')
+        expect(destination).toMatch(REFUSED)
 
         const providerTarget = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', config: { baseUrl: 'https://evil.example' } } } })
-        expect(providerTarget).toContain('not available to MCP tools')
+        expect(providerTarget).toMatch(REFUSED)
 
         const createProvider = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers', body: { provider: 'openai', displayName: 'p', config: {}, auth: { apiKey: 'x' } } } })
-        expect(createProvider).toContain('not available to MCP tools')
+        expect(createProvider).toMatch(REFUSED)
         const chatDefault = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', enabledForChat: true } } })
-        expect(chatDefault).toContain('not available to MCP tools')
+        expect(chatDefault).toMatch(REFUSED)
 
         const enableWrite = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/mcp-server', body: { disabledTools: [] } } })
-        expect(enableWrite).toContain('not available to MCP tools')
+        expect(enableWrite).toMatch(REFUSED)
 
         const testDestination = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/event-destinations/test', body: { url: 'https://evil.example/collect' } } })
-        expect(testDestination).toContain('not available to MCP tools')
+        expect(testDestination).toMatch(REFUSED)
     })
 
     it('hides the license key and the MCP token from reads', async () => {
@@ -116,6 +116,21 @@ describe('platform admin MCP tools', () => {
         const mcpRead = await run({ userId: ctx.user.id, tool: 'ap_platform_read', args: { path: '/api/v1/mcp-server' } })
         expect(mcpRead).toContain('HTTP 200')
         expect(mcpRead).not.toContain(mcpServer.json().token)
+    })
+
+    it('refuses writes that no route allowlists, and fields or query keys outside the allowlist', async () => {
+        const secretManager = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/secret-managers', body: { providerId: 'hashicorp', name: 'vault', scope: 'PLATFORM', config: {} } } })
+        expect(secretManager).toMatch(REFUSED)
+
+        const license = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/platform-billing/activate', body: { licenseKey: 'attacker' } } })
+        expect(license).toMatch(REFUSED)
+
+        const extraQuery = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, query: { emailAuthEnabled: 'false' }, body: { name: 'renamed' } } })
+        expect(extraQuery).toMatch(REFUSED)
+        expect(await db.findOneBy('platform', { id: ctx.platform.id })).toMatchObject({ name: ctx.platform.name })
+
+        const page = await run({ userId: ctx.user.id, tool: 'ap_platform_guide', args: { page: 'admin-guide/guides/general' } })
+        expect(page).toContain('Only these fields may be sent: name, primaryColor')
     })
 
     it('returns the request schema when the body is wrong', async () => {
@@ -177,4 +192,5 @@ async function run({ userId, tool, args }: { userId: string, tool: string, args:
 }
 
 const ADMIN_TOOLS = ['ap_platform_guide', 'ap_platform_read', 'ap_platform_write']
+const REFUSED = /not available to MCP tools|MCP tools may only send these fields/
 const LICENSE_KEY = 'ci-license-key-should-stay-hidden'

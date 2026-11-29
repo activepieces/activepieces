@@ -120,6 +120,7 @@ const DeleteSecretManagerConnection = {
 
 const ClearSecretManagerCache = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

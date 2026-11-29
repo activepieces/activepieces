@@ -67,6 +67,7 @@ const ListPlatformModelTiersForAdmin = {
 
 const CreatePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['name', 'emoji', 'description', 'entries', 'thinkingBudget'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -83,6 +84,7 @@ const CreatePlatformModelTier = {
 
 const ReorderPlatformModelTiers = {
     config: {
+        mcp: { writableFields: ['tierIds'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -99,6 +101,7 @@ const ReorderPlatformModelTiers = {
 
 const UpdatePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['name', 'emoji', 'description', 'entries', 'thinkingBudget', 'isDefault', 'isFast'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -116,6 +119,7 @@ const UpdatePlatformModelTier = {
 
 const DeletePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['replacedBy'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

@@ -43,6 +43,7 @@ const ListAiToolConfigs = {
 
 const UpsertAiToolConfig = {
     config: {
+        mcp: { writableFields: ['capability', 'provider', 'auth', 'enabled'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -55,6 +56,7 @@ const UpsertAiToolConfig = {
 
 const UpdateAiToolConfig = {
     config: {
+        mcp: { writableFields: ['provider', 'auth', 'enabled'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -70,6 +72,7 @@ const UpdateAiToolConfig = {
 
 const DeleteAiToolConfig = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

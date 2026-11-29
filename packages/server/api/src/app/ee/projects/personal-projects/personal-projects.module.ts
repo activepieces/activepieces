@@ -38,6 +38,7 @@ const SummaryRequest = {
 
 const CreateMissingRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
     },
     schema: {

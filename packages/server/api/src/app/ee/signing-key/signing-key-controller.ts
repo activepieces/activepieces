@@ -96,6 +96,7 @@ const GetSigningKeyRequest = {
 
 const DeleteSigningKeyRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
     },
     schema: {

@@ -243,6 +243,7 @@ const CreateAIProvider = {
 
 const RefreshAIProviderModels = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -260,6 +261,7 @@ const RefreshAIProviderModels = {
 
 const RecheckAIProvider = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -280,7 +282,7 @@ const RecheckAIProvider = {
 const UpdateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { denyBody: ['config', 'enabledForChat'] },
+        mcp: { writableFields: ['displayName', 'modelScope', 'modelIds'] },
     },
     schema: {
         tags: ['ai-providers'],
@@ -298,6 +300,7 @@ const UpdateAIProvider = {
 
 const DeleteAIProvider = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

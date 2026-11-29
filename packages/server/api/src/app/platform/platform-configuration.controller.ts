@@ -38,6 +38,7 @@ const GetPlatformConfigurationEndpoint = {
 
 const UpdatePlatformConfigurationEndpoint = {
     config: {
+        mcp: { writableFields: ['isProductTelemetryEnabled', 'isInfraSetupTelemetryEnabled', 'maxBarrierSignals', 'aiSpecificModelsVisible', 'defaultChatModel'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

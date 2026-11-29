@@ -178,7 +178,7 @@ const ListAssignedFlowsRequestOptions = {
 }
 
 const AssignProjectsRequestOptions = {
-    config: adminOnly,
+    config: { ...adminOnly, mcp: { writableFields: ['projects', 'workerGroupId'] } },
     schema: {
         tags: ['worker-groups'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -189,7 +189,7 @@ const AssignProjectsRequestOptions = {
 }
 
 const AssignFlowsRequestOptions = {
-    config: adminOnly,
+    config: { ...adminOnly, mcp: { writableFields: ['flows', 'workerGroupId'] } },
     schema: {
         tags: ['worker-groups'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -200,7 +200,7 @@ const AssignFlowsRequestOptions = {
 }
 
 const MoveAllRequestOptions = {
-    config: adminOnly,
+    config: { ...adminOnly, mcp: { writableFields: ['from', 'to', 'scope'] } },
     schema: {
         tags: ['worker-groups'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],

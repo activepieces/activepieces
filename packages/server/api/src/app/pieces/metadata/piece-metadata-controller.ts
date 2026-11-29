@@ -287,7 +287,7 @@ const SyncPiecesRequest = {
 const DeletePieceRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { doc: 'admin-guide/guides/manage-pieces' },
+        mcp: { doc: 'admin-guide/guides/manage-pieces', writableFields: [] },
     },
     schema: {
         tags: ['pieces'],

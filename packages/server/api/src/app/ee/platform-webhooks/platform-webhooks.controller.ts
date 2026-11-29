@@ -105,6 +105,7 @@ export const DeleteEventDestinationRequest = {
         }),
     },
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
 }

@@ -61,6 +61,7 @@ const oauthAppController: FastifyPluginAsyncZod = async (app) => {
         {
             config: {
                 security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+                mcp: { writableFields: [] },
             },
             schema: {
                 params: GetIdParams,

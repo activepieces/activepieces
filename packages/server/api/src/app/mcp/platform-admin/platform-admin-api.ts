@@ -22,11 +22,18 @@ function collectRoutes(app: FastifyInstance): void {
 }
 
 function guardMcpCalls(app: FastifyInstance): void {
-    app.addHook('preHandler', async (request, reply) => {
+    app.addHook('preValidation', async (request, reply) => {
+        if (!isMcpCall(request)) {
+            return
+        }
         const mcp = request.routeOptions.config.mcp
-        const isBlockedMcpCall = isMcpCall(request) && (!isExposed(mcp) || touchesDeniedField({ body: request.body, fields: mcp.denyBody ?? [] }))
-        if (isBlockedMcpCall) {
+        if (isNil(exposedDoc({ mcp, method: request.method }))) {
             return reply.code(StatusCodes.FORBIDDEN).send({ message: 'This endpoint is not available to MCP tools. Do not retry it: tell the user to do this in Platform Admin themselves.' })
+        }
+        const writableFields = mcp?.writableFields ?? []
+        const sendsOnlyWritableFields = request.method === 'GET' || [request.body, request.query].every((part) => sendsOnly({ part, fields: writableFields }))
+        if (!sendsOnlyWritableFields) {
+            return reply.code(StatusCodes.FORBIDDEN).send({ message: `MCP tools may only send these fields to this endpoint: ${writableFields.join(', ') || 'none'}. Do not retry other fields: tell the user to change them in Platform Admin themselves.` })
         }
     })
     app.addHook('onSend', async (request, reply) => {
@@ -54,16 +61,25 @@ function routes(): PlatformAdminRoute[] {
 }
 
 function exposedRoutes(): ExposedRoute[] {
-    exposedRoutesCache ??= routes().flatMap(({ method, url, mcp, schema }) => isExposed(mcp) ? [{ method, url, doc: mcp.doc, redact: mcp.redact ?? [], schema: describeSchema(schema) }] : [])
+    exposedRoutesCache ??= routes().flatMap(({ method, url, mcp, schema }) => {
+        const doc = exposedDoc({ mcp, method })
+        return isNil(doc) ? [] : [{ method, url, doc, redact: mcp?.redact ?? [], writableFields: method === 'GET' ? null : mcp?.writableFields ?? [], schema: describeSchema(schema) }]
+    })
     return exposedRoutesCache
 }
 
-function isExposed(mcp: McpRouteConfig | undefined): mcp is McpRouteConfig & { doc: string } {
-    return !isNil(mcp?.doc) && mcp.deny !== true
+function exposedDoc({ mcp, method }: { mcp: McpRouteConfig | undefined, method: string }): string | null {
+    const doc = mcp?.doc
+    const isReadOrAllowlistedWrite = method === 'GET' || !isNil(mcp?.writableFields)
+    const isExposed = !isNil(doc) && mcp?.deny !== true && isReadOrAllowlistedWrite
+    return isExposed ? doc : null
 }
 
-function touchesDeniedField({ body, fields }: { body: unknown, fields: string[] }): boolean {
-    return isObject(body) && fields.some((field) => field in body)
+function sendsOnly({ part, fields }: { part: unknown, fields: string[] }): boolean {
+    if (isNil(part)) {
+        return true
+    }
+    return isObject(part) && Object.keys(part).every((key) => fields.includes(key))
 }
 
 function isMcpCall(request: FastifyRequest): boolean {
@@ -131,7 +147,7 @@ const TOKEN_TTL_SECONDS = 60
 export type McpRouteConfig = {
     doc?: string
     deny?: boolean
-    denyBody?: string[]
+    writableFields?: string[]
     redact?: string[]
 }
 
@@ -147,6 +163,7 @@ type ExposedRoute = {
     url: string
     doc: string
     redact: string[]
+    writableFields: string[] | null
     schema: Record<string, unknown>
 }
 

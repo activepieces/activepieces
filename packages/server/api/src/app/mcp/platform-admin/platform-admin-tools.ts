@@ -111,8 +111,16 @@ function renderPage(page: string): string {
     const { title, body } = readPlatformDoc(page)
     const endpoints = platformAdminApi.exposedRoutes()
         .filter((route) => route.doc === page)
-        .map((route) => `- ${route.method} ${route.url} ${JSON.stringify(route.schema)}`)
+        .map(describeEndpoint)
     return [`# ${title}`, body, '## Endpoints', 'Path parameters such as :id are replaced with real values. Files cannot be uploaded.', ...endpoints].join('\n\n')
+}
+
+function describeEndpoint({ method, url, schema, writableFields }: { method: string, url: string, schema: Record<string, unknown>, writableFields: string[] | null }): string {
+    const line = `- ${method} ${url} ${JSON.stringify(schema)}`
+    if (isNil(writableFields)) {
+        return line
+    }
+    return `${line} Only these fields may be sent: ${writableFields.length === 0 ? 'none' : writableFields.join(', ')}.`
 }
 
 function pageDocs(): string[] {

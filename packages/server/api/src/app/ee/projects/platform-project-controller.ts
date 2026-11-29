@@ -193,7 +193,7 @@ const UpdateProjectRequest = {
             type: ProjectResourceType.PARAM,
             paramKey: 'id',
         }),
-        mcp: { denyBody: ['isDefault', 'globalConnectionExternalIds'] },
+        mcp: { writableFields: ['displayName', 'icon', 'releasesEnabled', 'notifyFlowOwnerOnFailure', 'plan', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -211,7 +211,7 @@ const UpdateProjectRequest = {
 const CreateProjectRequest = {
     config: {
         security: securityAccess.publicPlatform([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { denyBody: ['globalConnectionExternalIds'] },
+        mcp: { writableFields: ['displayName', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -239,6 +239,7 @@ const ListProjectRequestForPlatform = {
 
 const DeleteProjectRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

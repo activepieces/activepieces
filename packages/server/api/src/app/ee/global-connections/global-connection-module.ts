@@ -131,7 +131,7 @@ const UpsertGlobalConnectionRequest = {
 const UpdateGlobalConnectionRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { denyBody: ['projectIds', 'preSelectForNewProjects'] },
+        mcp: { writableFields: ['displayName'] },
     },
     schema: {
         tags: ['global-connections'],
@@ -159,6 +159,7 @@ const ListGlobalConnectionsRequest = {
 
 const DeleteGlobalConnectionRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

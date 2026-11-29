@@ -72,6 +72,7 @@ const CreateRequest = {
 
 const DeleteRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
     },
     schema: {
