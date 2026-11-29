@@ -12,13 +12,8 @@ export const createPost = createAction({
   classification: 'WRITE',
   displayName: 'Create Post',
   description:
-<<<<<<< HEAD
-    'Queue, schedule or publish a post on one or more Buffer channels.',
-  audience: 'both',
-=======
-    'Create a post in Buffer and add it to the queue, share it next, share it now, or schedule it for a custom time. Each run also loads your channel list (one extra Buffer API request, counted against your plan limit; Free: 600 a day).',
+    'Queue, schedule or publish a post on one or more Buffer channels. Each run also loads your channel list (one extra Buffer API request, counted against your plan limit; Free: 600 a day).',
   audience: 'human',
->>>>>>> origin/main
   aiMetadata: {
     description:
       'Creates one Buffer post per selected channel, with a share mode that controls timing. Each call creates new posts.',
@@ -114,13 +109,9 @@ export const createPost = createAction({
     }),
     linkUrl: Property.ShortText({
       displayName: 'Link URL',
-<<<<<<< HEAD
-      description: 'Shown on the post as a link preview.',
-      placeholder: 'https://example.com/article',
-=======
       description:
         'A link to share. On Facebook, LinkedIn, Threads, Bluesky and Substack it becomes a link preview card when no images are attached; otherwise it is added to the end of the text.',
->>>>>>> origin/main
+      placeholder: 'https://example.com/article',
       required: false,
     }),
     youtubeTitle: Property.ShortText({
@@ -138,7 +129,6 @@ export const createPost = createAction({
       },
     }),
   },
-<<<<<<< HEAD
   propertyGroups: [
     {
       key: 'destination',
@@ -152,7 +142,7 @@ export const createPost = createAction({
       display: 'section',
       label: 'Content',
       icon: 'text',
-      props: ['text', 'imageUrls', 'linkUrl'],
+      props: ['text', 'imageUrls', 'linkUrl', 'youtubeTitle', 'youtubeCategoryId'],
     },
     {
       key: 'publishing',
@@ -162,9 +152,7 @@ export const createPost = createAction({
       props: ['mode', 'dueAt', 'schedulingType', 'saveToDraft'],
     },
   ],
-=======
   outputSchema: createPostOutputSchema,
->>>>>>> origin/main
   async run(context) {
     const {
       organizationId,
@@ -182,7 +170,7 @@ export const createPost = createAction({
 
     if (mode === 'customScheduled' && !dueAt) {
       throw new Error(
-        'Pick a Scheduled Time to schedule this post.',
+        'Scheduled Time is required to schedule this post.',
       );
     }
     const images = bufferAiProps.cleanList(imageUrls);

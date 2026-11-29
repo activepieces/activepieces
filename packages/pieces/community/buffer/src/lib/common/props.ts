@@ -39,57 +39,15 @@ async function fetchNewPosts({
   organizationId,
   channelIds,
   statuses,
-<<<<<<< HEAD
-  statusFilter,
-  first = 50,
-=======
   sortField,
   sortDirection,
   windowField,
   windowStart,
   firstPageOnly,
->>>>>>> origin/main
 }: {
   accessToken: string;
   organizationId: string;
   channelIds?: string[];
-<<<<<<< HEAD
-  statuses?: string[];
-  statusFilter?: (status: string | undefined) => boolean;
-  first?: number;
-}): Promise<BufferPost[]> {
-  const filter: Record<string, unknown> = {};
-  if (channelIds && channelIds.length > 0) filter['channelIds'] = channelIds;
-  if (statuses && statuses.length > 0) filter['status'] = statuses;
-
-  const data = await bufferClient.graphql<{
-    posts: { edges?: Array<{ node: BufferPost }> };
-  }>({
-    accessToken,
-    query: `query Posts($input: PostsInput!, $first: Int) {
-      posts(input: $input, first: $first) {
-        edges {
-          node {
-            id
-            text
-            status
-            createdAt
-            updatedAt
-            dueAt
-            sentAt
-            channelId
-            channelService
-            channel { id name service }
-            tags { id name }
-          }
-        }
-      }
-    }`,
-    variables: {
-      input: {
-        organizationId,
-        ...(Object.keys(filter).length > 0 ? { filter } : {}),
-=======
   statuses: string[];
   sortField: 'createdAt' | 'dueAt';
   sortDirection: 'asc' | 'desc';
@@ -116,7 +74,6 @@ async function fetchNewPosts({
         input: { organizationId, filter, sort: [{ field: sortField, direction: sortDirection }] },
         first: firstPageOnly ? TEST_PAGE_SIZE : TRIGGER_PAGE_SIZE,
         ...(after === undefined ? {} : { after }),
->>>>>>> origin/main
       },
       operation: 'load posts',
     });
@@ -214,6 +171,13 @@ async function channelOptions({ auth, organizationId }: { auth: { secret_text: s
   }
   try {
     const channels = await fetchChannels({ accessToken: auth.secret_text, organizationId });
+    if (channels.length === 0) {
+      return {
+        disabled: false,
+        placeholder: 'No channels found. Connect one in Buffer first.',
+        options: [],
+      };
+    }
     return {
       disabled: false,
       options: channels.map((channel) => ({
@@ -251,8 +215,8 @@ export const bufferProps = {
           if (organizations.length === 0) {
             return {
               disabled: false,
-              options: [],
               placeholder: 'No organizations found.',
+              options: [],
             };
           }
           return {
@@ -265,11 +229,7 @@ export const bufferProps = {
         } catch (error) {
           return {
             disabled: true,
-<<<<<<< HEAD
-            placeholder: 'Failed to load organizations. Check your connection.',
-=======
             placeholder: `Failed to load organizations: ${reasonOf(error)}`,
->>>>>>> origin/main
             options: [],
           };
         }
@@ -283,43 +243,6 @@ export const bufferProps = {
       description: 'One post is created for each channel you pick.',
       required,
       refreshers: ['organizationId'],
-<<<<<<< HEAD
-      options: async ({ auth, organizationId }) => {
-        if (!auth || !organizationId) {
-          return {
-            disabled: true,
-            placeholder: 'Select an organization first.',
-            options: [],
-          };
-        }
-        try {
-          const channels = await fetchChannels(
-            auth.secret_text,
-            organizationId as string,
-          );
-          if (channels.length === 0) {
-            return {
-              disabled: false,
-              options: [],
-              placeholder: 'No channels found. Connect one in Buffer first.',
-            };
-          }
-          return {
-            disabled: false,
-            options: channels.map((channel) => ({
-              label: `${channel.name} (${channel.service})`,
-              value: channel.id,
-            })),
-          };
-        } catch {
-          return {
-            disabled: true,
-            placeholder: 'Failed to load channels. Check your connection.',
-            options: [],
-          };
-        }
-      },
-=======
       options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
     }),
 
@@ -327,11 +250,10 @@ export const bufferProps = {
     Property.MultiSelectDropdown<string, false, typeof bufferAuth>({
       auth: bufferAuth,
       displayName: 'Channels',
-      description: 'Limit results to specific channels (optional).',
+      description: 'Leave empty to watch every channel.',
       required: false,
       refreshers: ['organizationId'],
       options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
->>>>>>> origin/main
     }),
 
   channelId: () =>
@@ -360,21 +282,7 @@ export const bufferProps = {
           };
         }
         try {
-<<<<<<< HEAD
-          const channels = await fetchChannels(
-            auth.secret_text,
-            organizationId as string,
-          );
-          if (channels.length === 0) {
-            return {
-              disabled: false,
-              options: [],
-              placeholder: 'No channels found. Connect one in Buffer first.',
-            };
-          }
-=======
           const groups = await fetchIdeaGroups({ accessToken: auth.secret_text, organizationId });
->>>>>>> origin/main
           return {
             disabled: false,
             options: groups.map((group) => ({ label: group.name, value: group.id })),
@@ -382,11 +290,7 @@ export const bufferProps = {
         } catch (error) {
           return {
             disabled: true,
-<<<<<<< HEAD
-            placeholder: 'Failed to load channels. Check your connection.',
-=======
             placeholder: `Failed to load idea groups: ${reasonOf(error)}`,
->>>>>>> origin/main
             options: [],
           };
         }

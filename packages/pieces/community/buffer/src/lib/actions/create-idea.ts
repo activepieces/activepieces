@@ -24,14 +24,11 @@ export const createIdea = createAction({
   },
   props: {
     organizationId: bufferProps.organizationId(),
-<<<<<<< HEAD
+    groupId: bufferProps.ideaGroupId(),
     ideaContentNote: Property.MarkDown({
       value: 'An idea needs at least a title, text or one image.',
       variant: MarkdownVariant.INFO,
     }),
-=======
-    groupId: bufferProps.ideaGroupId(),
->>>>>>> origin/main
     title: Property.ShortText({
       displayName: 'Title',
       description: 'A short headline for the idea.',
@@ -57,14 +54,13 @@ export const createIdea = createAction({
       defaultValue: false,
     }),
   },
-<<<<<<< HEAD
   propertyGroups: [
     {
       key: 'destination',
       display: 'section',
       label: 'Save to',
       icon: 'inbox',
-      props: ['organizationId'],
+      props: ['organizationId', 'groupId'],
     },
     {
       key: 'idea',
@@ -74,9 +70,7 @@ export const createIdea = createAction({
       props: ['ideaContentNote', 'title', 'text', 'imageUrls'],
     },
   ],
-=======
   outputSchema: createIdeaOutputSchema,
->>>>>>> origin/main
   async run(context) {
     const { organizationId, groupId, title, text, imageUrls, aiAssisted } =
       context.propsValue;

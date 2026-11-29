@@ -19,28 +19,9 @@ const polling: Polling<
   { organizationId: string; channelIds?: string[] }
 > = {
   strategy: DedupeStrategy.TIMEBASED,
-<<<<<<< HEAD
-  async items({ auth, propsValue }) {
-    const posts = await bufferQueries.fetchPosts({
-      accessToken: auth.secret_text,
-      organizationId: propsValue.organizationId,
-      channelIds: propsValue.channelIds,
-      statuses: ['sent'],
-      statusFilter: (status) => status?.toLowerCase() === 'sent',
-    });
-    return posts.map((post) => ({
-      epochMilliSeconds: post.sentAt
-        ? new Date(post.sentAt).getTime()
-        : post.createdAt
-          ? new Date(post.createdAt).getTime()
-          : 0,
-      data: post,
-    }));
-=======
   async items({ auth, propsValue, lastFetchEpochMS }) {
     const posts = await loadSentPosts({ auth, propsValue, lastPoll: lastFetchEpochMS });
     return posts.map((post) => ({ epochMilliSeconds: sentEpoch(post), data: post }));
->>>>>>> origin/main
   },
 };
 
@@ -86,49 +67,7 @@ export const newSentItem = createTrigger({
   type: TriggerStrategy.POLLING,
   props: {
     organizationId: bufferProps.organizationId(),
-<<<<<<< HEAD
-    channelIds: Property.MultiSelectDropdown<string, false, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Channels',
-      description: 'Leave empty to watch every channel.',
-      required: false,
-      refreshers: ['organizationId'],
-      options: async ({ auth, organizationId }) => {
-        if (!auth || !organizationId) {
-          return {
-            disabled: true,
-            placeholder: 'Select an organization first.',
-            options: [],
-          };
-        }
-        try {
-          const channels = await bufferQueries.fetchChannels(
-            auth.secret_text,
-            organizationId as string,
-          );
-          if (channels.length === 0) {
-            return {
-              disabled: false,
-              options: [],
-              placeholder: 'No channels found. Connect one in Buffer first.',
-            };
-          }
-          return {
-            disabled: false,
-            options: channels.map((channel) => ({
-              label: `${channel.name} (${channel.service})`,
-              value: channel.id,
-            })),
-          };
-        } catch {
-          return {
-            disabled: true,
-            placeholder: 'Failed to load channels. Check your connection.',
-            options: [],
-          };
-        }
-      },
-    }),
+    channelIds: bufferProps.channelFilter(),
   },
   propertyGroups: [
     {
@@ -139,11 +78,7 @@ export const newSentItem = createTrigger({
       props: ['organizationId', 'channelIds'],
     },
   ],
-=======
-    channelIds: bufferProps.channelFilter(),
-  },
   outputSchema: postTriggerOutputSchema,
->>>>>>> origin/main
   sampleData: {
     id: 'post_id_example',
     text: 'Hello from Buffer!',
