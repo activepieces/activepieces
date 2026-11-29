@@ -1,5 +1,5 @@
 import { resolveTxt } from 'dns/promises'
-import { EmailDomain, SsoDomainVerification, SsoDomainVerificationRecordType, SsoDomainVerificationStatus } from '@activepieces/shared'
+import { ApplicationEventName, EmailDomain, SsoDomainVerification, SsoDomainVerificationRecordType, SsoDomainVerificationStatus } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -47,9 +47,10 @@ describe('POST /v1/authn/saml/sso-domain/verify', () => {
     })
 
     it('refuses a verification when the domain was removed during the DNS lookup', async () => {
-        const ctx = await createPlatformWithPendingDomain('verify-removed.example.com')
+        const ctx = await createPlatformWithPendingDomain('verify-removed.example.com', { auditLogEnabled: true })
         vi.mocked(resolveTxt).mockImplementation(async () => {
             await authnSsoSamlService(app.log).updateSsoDomain({ platformId: ctx.platform.id, ssoDomain: null, userId: ctx.user.id, ip: '127.0.0.1' })
+            await vi.waitFor(async () => expect(await countAuditEvents({ platformId: ctx.platform.id, action: ApplicationEventName.SSO_DOMAIN_VERIFICATION_CANCELLED })).toBe(1))
             return [[TXT_VALUE]]
         })
 
@@ -61,9 +62,13 @@ describe('POST /v1/authn/saml/sso-domain/verify', () => {
     })
 
     it('refuses a verification when the domain was changed during the DNS lookup', async () => {
-        const ctx = await createPlatformWithPendingDomain('verify-changed.example.com')
+        const ctx = await createPlatformWithPendingDomain('verify-changed.example.com', { auditLogEnabled: true })
         vi.mocked(resolveTxt).mockImplementation(async () => {
             await authnSsoSamlService(app.log).updateSsoDomain({ platformId: ctx.platform.id, ssoDomain: 'verify-other.example.com', userId: ctx.user.id, ip: '127.0.0.1' })
+            await vi.waitFor(async () => {
+                expect(await countAuditEvents({ platformId: ctx.platform.id, action: ApplicationEventName.SSO_DOMAIN_VERIFICATION_CANCELLED })).toBe(1)
+                expect(await countAuditEvents({ platformId: ctx.platform.id, action: ApplicationEventName.SSO_DOMAIN_ADDED })).toBe(1)
+            })
             return [[TXT_VALUE]]
         })
 
@@ -81,9 +86,9 @@ describe('POST /v1/authn/saml/sso-domain/verify', () => {
     })
 })
 
-async function createPlatformWithPendingDomain(domain: string): Promise<TestContext> {
+async function createPlatformWithPendingDomain(domain: string, plan: { auditLogEnabled?: boolean } = {}): Promise<TestContext> {
     return createTestContext(app, {
-        plan: { ssoEnabled: true },
+        plan: { ssoEnabled: true, ...plan },
         platform: {
             ssoDomain: domain,
             ssoDomainVerification: {
@@ -97,6 +102,10 @@ async function createPlatformWithPendingDomain(domain: string): Promise<TestCont
 
 async function findEmailDomains(platformId: string): Promise<EmailDomain[]> {
     return databaseConnection().getRepository<EmailDomain>('email_domain').findBy({ platformId })
+}
+
+async function countAuditEvents({ platformId, action }: { platformId: string, action: ApplicationEventName }): Promise<number> {
+    return databaseConnection().getRepository('audit_event').countBy({ platformId, action })
 }
 
 async function findPlatformDomain(id: string): Promise<PlatformDomainRow> {
