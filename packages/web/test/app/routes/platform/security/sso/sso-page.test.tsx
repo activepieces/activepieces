@@ -583,14 +583,19 @@ describe('SSOPage', () => {
     ).toBeDefined();
   });
 
-  it('on self-hosted, still counts the members who lose single sign-on with the last domain', async () => {
+  it('on self-hosted, says everyone loses single sign-on with the last domain instead of counting its members', async () => {
     setDomains([{ ...verifiedDomain, peopleCount: 3 }]);
     setPlatform({ federatedAuthProviders: { saml: samlConfig } });
     await mount();
 
     click(menuItem('Remove domain'));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('domainRemoveLosesSso')).toBeDefined();
+    expect(within(dialog).queryByText('domainRemoveLosesSso')).toBeNull();
+    expect(
+      within(dialog).getByText(
+        'People who use single sign-on will have to sign in another way.',
+      ),
+    ).toBeDefined();
     expect(
       within(dialog).getByText(
         'This disables single sign-on and deletes its SAML connection.',
@@ -884,7 +889,11 @@ describe('SSOPage', () => {
 
   it('names every verified domain on Cloud', async () => {
     flagState.edition = 'cloud';
-    setDomains([verifiedDomain, otherVerifiedDomain, { ...pendingDomain, id: 'domain-3', domain: 'later.com' }]);
+    setDomains([
+      verifiedDomain,
+      otherVerifiedDomain,
+      { ...pendingDomain, id: 'domain-3', domain: 'later.com' },
+    ]);
     await mount();
 
     expect(

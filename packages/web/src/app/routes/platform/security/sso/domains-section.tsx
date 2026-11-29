@@ -175,10 +175,7 @@ const DomainRow = ({
     ? t('domainPeopleCount', { count: emailDomain.peopleCount })
     : undefined;
   const losesSso =
-    verified &&
-    samlConnected &&
-    emailDomain.peopleCount > 0 &&
-    (removesSaml || cloud)
+    verified && samlConnected && emailDomain.peopleCount > 0 && cloud
       ? t('domainRemoveLosesSso', { count: emailDomain.peopleCount, domain })
       : undefined;
 
