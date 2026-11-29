@@ -106,8 +106,6 @@
   "Create a variable to reference a value from any step input.": "Create a variable to reference a value from any step input.",
   "New variable": "New variable",
   "Failed to capture the flow image": "Failed to capture the flow image",
-  "Minimap (⌘ + M)": "Minimap (⌘ + M)",
-  "Minimap (Ctrl + M)": "Minimap (Ctrl + M)",
   "Zoom in": "Zoom in",
   "Zoom out": "Zoom out",
   "Fit to view": "Fit to view",

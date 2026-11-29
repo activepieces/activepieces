@@ -106,8 +106,6 @@
   "Create a variable to reference a value from any step input.": "任意のステップ入力から値を参照する変数を作成します。",
   "New variable": "新しい変数",
   "Failed to capture the flow image": "Failed to capture the flow image",
-  "Minimap (⌘ + M)": "",
-  "Minimap (Ctrl + M)": "",
   "Zoom in": "拡大",
   "Zoom out": "縮小",
   "Fit to view": "表示に合わせる",

@@ -35,6 +35,7 @@ import { flowCanvasHooks } from './hooks';
 import { flowCanvasConsts } from './utils/consts';
 import { flowCanvasUtils } from './utils/flow-canvas-utils';
 import { AboveFlowWidgets } from './widgets';
+import { useCanShowMinimap } from './widgets/use-can-show-minimap';
 import Minimap from './widgets/minimap';
 import { useShowChevronNextToSelection } from './widgets/selection-chevron-button';
 
@@ -71,7 +72,7 @@ export const FlowCanvas = React.memo(
     useShowChevronNextToSelection();
     flowCanvasHooks.useFocusOnStep();
     flowCanvasHooks.usePanToFlashedStep();
-    useHandleKeyPressOnCanvas();
+    useHandleKeyPressOnCanvas({ canShowMinimap: useCanShowMinimap() });
     flowCanvasHooks.useResizeCanvas(containerRef, setHasCanvasBeenInitialised);
     const reactFlowStore = useStoreApi();
     const isShiftKeyPressed = useKeyPress('Shift');

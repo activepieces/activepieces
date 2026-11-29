@@ -1,5 +1,5 @@
 import { tryCatch } from '@activepieces/core-utils';
-import { useKeyPress, useReactFlow, useStore } from '@xyflow/react';
+import { useKeyPress, useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
 import {
   Fullscreen,
@@ -24,6 +24,8 @@ import { useBuilderStateContext } from '../../builder-hooks';
 import { NoteDragOverlayMode } from '../../state/notes-state';
 import { flowCanvasConsts } from '../utils/consts';
 import { flowScreenshotUtils } from '../utils/flow-screenshot-utils';
+
+import { useCanShowMinimap } from '../widgets/use-can-show-minimap';
 
 import { CanvasControlButton } from './canvas-control-button';
 import { useFitToView } from './use-fit-to-view';
@@ -122,9 +124,7 @@ const CanvasControls = ({
     );
   };
 
-  const canShowMinimap = useStore(
-    (state) => state.width >= flowCanvasConsts.MINIMAP_MIN_CANVAS_WIDTH,
-  );
+  const canShowMinimap = useCanShowMinimap();
   const spacePressed = useKeyPress('Space');
   const shiftPressed = useKeyPress('Shift');
   const isInGrabMode =
@@ -134,21 +134,20 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center w-full pointer-events-none"
+      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(var(--notch-clearance,0px),1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
     >
-      {canShowMinimap && (
-        <div className="pl-(--notch-clearance,0.5rem)">
-          <div className="flex w-fit items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
-            <CanvasControlButton
-              tooltip={isMac() ? t('Minimap (⌘ + M)') : t('Minimap (Ctrl + M)')}
-              icon={Map}
-              active={showMinimap}
-              onClick={() => setShowMinimap(!showMinimap)}
-            />
-          </div>
-        </div>
-      )}
-
+      <div
+        className={`${
+          canShowMinimap ? 'flex' : 'hidden'
+        } w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6`}
+      >
+        <CanvasControlButton
+          tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
+          icon={Map}
+          active={showMinimap}
+          onClick={() => setShowMinimap(!showMinimap)}
+        />
+      </div>
       <div className="col-start-2 bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
         <CanvasControlButton
           tooltip={t('Zoom in')}

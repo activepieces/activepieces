@@ -11,7 +11,9 @@ import { CanvasShortcutsProps } from './flow-canvas/context-menu/canvas-context-
 import { canvasBulkActions } from './flow-canvas/utils/bulk-actions';
 import { flowCanvasConsts } from './flow-canvas/utils/consts';
 
-export const useHandleKeyPressOnCanvas = () => {
+export const useHandleKeyPressOnCanvas = ({
+  canShowMinimap = true,
+}: { canShowMinimap?: boolean } = {}) => {
   const [
     selectedNodes,
     flowVersion,
@@ -58,7 +60,9 @@ export const useHandleKeyPressOnCanvas = () => {
 
       shortcutHandler(e, {
         Minimap: () => {
-          setShowMinimap(!showMinimap);
+          if (canShowMinimap) {
+            setShowMinimap(!showMinimap);
+          }
         },
         Copy: () => {
           if (
@@ -147,6 +151,7 @@ export const useHandleKeyPressOnCanvas = () => {
       readonly,
       setShowMinimap,
       showMinimap,
+      canShowMinimap,
       setDraggedNote,
       setDraggedStep,
     ],

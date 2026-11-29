@@ -131,7 +131,4 @@ export const flowCanvasConsts = {
   DEFAULT_NOTE_CONTENT: '<br>',
   DEFAULT_NOTE_COLOR: NoteColorVariant.BLUE,
   BUILDER_HEADER_HEIGHT: 60,
-  // Below this canvas width the minimap and its toggle are hidden: the
-  // controls bar needs the room.
-  MINIMAP_MIN_CANVAS_WIDTH: 500,
 };

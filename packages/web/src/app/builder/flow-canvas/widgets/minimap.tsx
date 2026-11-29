@@ -1,20 +1,19 @@
 import { isNil } from '@activepieces/core-utils';
 import { flowStructureUtil, Step } from '@activepieces/shared';
-import { MiniMap, MiniMapNodeProps, useStore } from '@xyflow/react';
+import { MiniMap, MiniMapNodeProps } from '@xyflow/react';
 
 import { stepsHooks, StepMetadata } from '@/features/pieces';
 import { colorsUtils } from '@/lib/color-utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
-import { flowCanvasConsts } from '../utils/consts';
+
+import { useCanShowMinimap } from './use-can-show-minimap';
 
 const NODE_COLOR_STRENGTH = 72;
 
 const Minimap = () => {
   const [showMinimap] = useBuilderStateContext((state) => [state.showMinimap]);
-  const canShowMinimap = useStore(
-    (state) => state.width >= flowCanvasConsts.MINIMAP_MIN_CANVAS_WIDTH,
-  );
+  const canShowMinimap = useCanShowMinimap();
   return (
     <>
       {showMinimap && canShowMinimap && (
