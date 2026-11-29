@@ -36,6 +36,8 @@ export enum MemberStatus {
 export enum SaveBarStatus {
   LOCKED = 'LOCKED',
   UNSAVED = 'UNSAVED',
+  SAVING = 'SAVING',
+  FAILED = 'FAILED',
 }
 
 export enum HandlerFlowStatus {

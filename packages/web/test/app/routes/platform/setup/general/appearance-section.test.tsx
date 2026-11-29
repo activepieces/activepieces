@@ -110,6 +110,11 @@ vi.mock('@/components/ui/input', () => {
   return { Input };
 });
 
+vi.mock('@/components/custom/leave-without-saving', () => ({
+  useWarnBeforeLosingChanges: () => ({ state: 'unblocked' }),
+  LeaveWithoutSavingDialog: () => null,
+}));
+
 vi.mock('@/components/custom/color-picker', () => ({
   ColorPicker: ({ value, onChange }: ColorPickerMockProps) => (
     <input
