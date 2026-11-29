@@ -22,7 +22,7 @@ test.describe('Platform connections', { tag: ['@feature:pconn', '@surface'] }, (
     );
 
     await test.step('Create a global connection for the project', async () => {
-      await connectionsPage.visitGlobal();
+      await connectionsPage.visit();
       const connectionId = await connectionsPage.createGlobalConnection({
         pieceName: 'Activepieces Platform',
         name: connectionName,
@@ -62,7 +62,7 @@ test.describe('Platform connections', { tag: ['@feature:pconn', '@surface'] }, (
       await platformConnections.seedInProject({ displayName: e2eFlows.uniqueName('pconn other') });
     });
 
-    await test.step('Search the All table by the prefix', async () => {
+    await test.step('Search the connections table by the prefix', async () => {
       await connectionsPage.visit();
       await connectionsPage.filterByName(prefix);
       await expect(connectionsPage.row(`${prefix} global`)).toBeVisible();
