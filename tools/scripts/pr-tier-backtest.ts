@@ -1,6 +1,8 @@
 import { execSync } from 'child_process'
 import { PrFile, prTier, Tier } from './pr-tier'
 
+const TIERS: Tier[] = ['tier-high', 'tier-medium', 'tier-low']
+
 const PATCHED_FILES = /(package\.json|bun\.lock|index\.ts|\.(test|spec)\.[cm]?[jt]sx?)$|^\.github\/workflows\//
 
 function git({ args }: { args: string }): string {
@@ -35,5 +37,3 @@ function main(): void {
 }
 
 main()
-
-const TIERS: Tier[] = ['tier-high', 'tier-medium', 'tier-low']
