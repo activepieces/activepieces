@@ -665,7 +665,7 @@ export const createCampaignAction = createAction({
         html_text: context.propsValue.html,
         exclude_list_ids: context.propsValue.excludeLists?.join(','),
         segment_ids: context.propsValue.segments,
-        exclude_segments_ids: context.propsValue.excludeSegments,
+        exclude_segment_ids: context.propsValue.excludeSegments,
         query_string: context.propsValue.queryString,
         track_clicks: context.propsValue.trackClicks,
         track_opens: context.propsValue.trackOpens,
