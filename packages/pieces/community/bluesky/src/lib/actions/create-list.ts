@@ -49,7 +49,7 @@ export const createList = createAction({
     }
     const purpose = propsValue.purpose;
     if (purpose !== 'app.bsky.graph.defs#curatelist' && purpose !== 'app.bsky.graph.defs#modlist') {
-      throw new Error('List Type must be a user list or a moderation list.');
+      throw new Error('List Type must be Curated or Moderation.');
     }
     return blueskyClient.withBluesky({
       auth: auth.props,
