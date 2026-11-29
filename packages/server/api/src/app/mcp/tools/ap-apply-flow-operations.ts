@@ -1,8 +1,9 @@
 import { isNil, Permission, PlatformId, tryCatch } from '@activepieces/core-utils'
 import { toolResultView } from '@activepieces/server-utils'
-import { agentToolClassification, FlowActionType, FlowOperationType, flowStructureUtil, FlowTrigger, FlowTriggerType, McpToolContext, McpToolDefinition, PopulatedFlow } from '@activepieces/shared'
+import { agentToolClassification, FileType, FlowActionType, FlowOperationType, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, McpToolContext, McpToolDefinition, PopulatedFlow, SampleDataSettings } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
+import { fileService } from '../../file/file.service'
 import { flowService } from '../../flows/flow/flow.service'
 import { flowVersionValidationUtil } from '../../flows/flow-version/flow-version-validator-util'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
@@ -50,19 +51,31 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
             }
 
             const publishedWarning = mcpUtils.publishedFlowWarning(flow.publishedVersionId)
-            const loadTrigger = async (): Promise<FlowTrigger> => (await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })).version.trigger
-            const { applied, failure } = await applyInOrder({ flowId, operations, toolsByType, disabledTools: mcp.disabledTools ?? [], loadTrigger, publishedWarning })
+            const loadVersion = async (): Promise<FlowVersion> => (await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })).version
+            const loadTrigger = async (): Promise<FlowTrigger> => (await loadVersion()).trigger
+            const readMarker = async (): Promise<string> => draftMarker(await loadVersion())
+            const { applied, failure, stoppedAt, marker } = await applyInOrder({ flowId, operations, toolsByType, disabledTools: mcp.disabledTools ?? [], loadTrigger, readMarker, initialMarker: draftMarker(flow.version), publishedWarning })
+
+            if (!isNil(stoppedAt)) {
+                return foreignWriteResult({ headline: `⚠️ Stopped before operation ${stoppedAt + 1}: someone else saved this flow while the operations ran.`, applied, structured: { stoppedAt } })
+            }
 
             if (!isNil(failure)) {
                 const failedLine = `❌ Operation ${failure.index + 1} (${failure.type}) failed: ${failure.reason}`
-                const { error: rollbackError } = applied.length === 0 && !failure.ran
-                    ? { error: null }
-                    : await tryCatch(() => restoreDraft({ flow, projectId: mcp.projectId, platformId: project.platformId, userId, log }))
+                const needsRollback = applied.length > 0 || failure.ran
+                if (needsRollback && await readMarker() !== marker) {
+                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ Someone else saved this flow while the operations ran.`, applied, structured: { failedOperation: failure } })
+                }
+                const rollback = needsRollback
+                    ? await tryCatch(() => restoreDraft({ flow, projectId: mcp.projectId, platformId: project.platformId, userId, log }))
+                    : { data: { triggerSampleDataLost: false }, error: null }
+                const rollbackError = rollback.error
                 const deletedTestData = applied.some((operation) => operation.type === 'delete_step' || operation.type === 'delete_branch')
                     ? ' Saved test data of the deleted steps could not be restored, so test them again.'
                     : ''
+                const triggerTestData = rollback.data?.triggerSampleDataLost === true ? ' Saved test data of the trigger could not be restored, so test the trigger again.' : ''
                 const outcome = isNil(rollbackError)
-                    ? `Nothing was changed: the flow is as it was before this call (${applied.length} earlier operation(s) undone).${deletedTestData} Fix operation ${failure.index + 1} and resend all operations.`
+                    ? `Nothing was changed: the flow is as it was before this call (${applied.length} earlier operation(s) undone).${deletedTestData}${triggerTestData} Fix operation ${failure.index + 1} and resend all operations.`
                     : `⚠️ Rollback failed (${rollbackError.message}). Operations 1-${applied.length} are still applied; check with ap_flow_structure.`
                 return {
                     content: [{ type: 'text', text: `${failedLine}\n${outcome}` }],
@@ -88,32 +101,56 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
     }
 }
 
-async function applyInOrder({ flowId, operations, toolsByType, disabledTools, loadTrigger, publishedWarning }: {
+async function applyInOrder({ flowId, operations, toolsByType, disabledTools, loadTrigger, readMarker, initialMarker, publishedWarning }: {
     flowId: string
     operations: Operation[]
     toolsByType: Record<OperationType, McpToolDefinition>
     disabledTools: string[]
     loadTrigger: () => Promise<FlowTrigger>
+    readMarker: () => Promise<string>
+    initialMarker: string
     publishedWarning: string
-}): Promise<{ applied: AppliedOperation[], failure: FailedOperation | null }> {
+}): Promise<BatchOutcome> {
     const applied: AppliedOperation[] = []
+    let marker = initialMarker
     for (const [index, { type, ...fields }] of operations.entries()) {
         const toolName = `ap_${type}`
         if (disabledTools.includes(toolName)) {
-            return { applied, failure: { index, type, reason: `${toolName} is disabled on this MCP server.`, ran: false } }
+            return { applied, failure: { index, type, reason: `${toolName} is disabled on this MCP server.`, ran: false }, stoppedAt: null, marker }
+        }
+        if (await readMarker() !== marker) {
+            return { applied, failure: null, stoppedAt: index, marker }
         }
         const { data, error } = await tryCatch(async () => {
             const targeted = type === 'delete_branch' || type === 'update_branch' ? await withBranchTarget({ type, fields, loadTrigger }) : fields
             return toolsByType[type].execute({ ...targeted, flowId })
         })
         const result = isNil(error) && !isNil(data) ? data : mcpUtils.mcpToolError('Invalid operation', error)
+        marker = await readMarker()
         const text = toolResultView.textOf(result) ?? ''
         if (result.isError === true || agentToolClassification.hasFailureTextPrefix(text)) {
-            return { applied, failure: { index, type, reason: text.replace(/^❌\s*/, ''), ran: true } }
+            return { applied, failure: { index, type, reason: text.replace(/^❌\s*/, ''), ran: true }, stoppedAt: null, marker }
         }
         applied.push({ index, type, result: text.replace(publishedWarning, '').trim() })
     }
-    return { applied, failure: null }
+    return { applied, failure: null, stoppedAt: null, marker }
+}
+
+function draftMarker(version: FlowVersion): string {
+    return `${version.id}:${version.updated}`
+}
+
+function foreignWriteResult({ headline, applied, structured }: {
+    headline: string
+    applied: AppliedOperation[]
+    structured: Record<string, unknown>
+}): { content: Array<{ type: 'text', text: string }>, structuredContent: Record<string, unknown>, isError: true } {
+    const stillApplied = applied.length === 0 ? 'No operation of this call was applied.' : `Operations ${applied.map((operation) => operation.index + 1).join(', ')} stay applied.`
+    return {
+        content: [{ type: 'text', text: `${headline}\n${stillApplied} Rollback was skipped to keep their edit. Check the flow with ap_flow_structure, then send only the operations still needed.` }],
+        structuredContent: { ...structured, applied, rolledBack: false, rollbackSkipped: true },
+        isError: true,
+    }
 }
 
 async function restoreDraft({ flow, projectId, platformId, userId, log }: {
@@ -122,7 +159,7 @@ async function restoreDraft({ flow, projectId, platformId, userId, log }: {
     platformId: PlatformId
     userId: string | undefined
     log: FastifyBaseLogger
-}): Promise<void> {
+}): Promise<{ triggerSampleDataLost: boolean }> {
     const { version } = flow
     const restored = await flowService(log).update({
         id: flow.id,
@@ -142,18 +179,51 @@ async function restoreDraft({ flow, projectId, platformId, userId, log }: {
     if (!isNil(version.notes) && version.notes.length > 0) {
         await flowVersionRepo().update({ id: restored.version.id, flowId: flow.id }, { notes: version.notes })
     }
-    if (version.trigger.type === FlowTriggerType.PIECE && !isNil(version.trigger.settings.sampleData)) {
-        await flowService(log).update({
-            id: flow.id,
-            projectId,
-            platformId,
-            userId: userId ?? null,
-            operation: {
-                type: FlowOperationType.UPDATE_SAMPLE_DATA_INFO,
-                request: { stepName: version.trigger.name, sampleDataSettings: version.trigger.settings.sampleData },
-            },
-        })
+    if (version.trigger.type !== FlowTriggerType.PIECE || isNil(version.trigger.settings.sampleData)) {
+        return { triggerSampleDataLost: false }
     }
+    const { sampleDataSettings, lost } = await survivingSampleData({ sampleData: version.trigger.settings.sampleData, projectId, log })
+    await flowService(log).update({
+        id: flow.id,
+        projectId,
+        platformId,
+        userId: userId ?? null,
+        operation: {
+            type: FlowOperationType.UPDATE_SAMPLE_DATA_INFO,
+            request: { stepName: version.trigger.name, sampleDataSettings },
+        },
+    })
+    return { triggerSampleDataLost: lost }
+}
+
+async function survivingSampleData({ sampleData, projectId, log }: {
+    sampleData: SampleDataSettings
+    projectId: string
+    log: FastifyBaseLogger
+}): Promise<{ sampleDataSettings: SampleDataSettings, lost: boolean }> {
+    const [outputExists, inputExists] = await Promise.all([
+        sampleFileExists({ fileId: sampleData.sampleDataFileId, type: FileType.SAMPLE_DATA, projectId, log }),
+        sampleFileExists({ fileId: sampleData.sampleDataInputFileId, type: FileType.SAMPLE_DATA_INPUT, projectId, log }),
+    ])
+    const lost = (!isNil(sampleData.sampleDataFileId) && !outputExists) || (!isNil(sampleData.sampleDataInputFileId) && !inputExists)
+    return {
+        sampleDataSettings: {
+            ...sampleData,
+            sampleDataFileId: outputExists ? sampleData.sampleDataFileId : undefined,
+            sampleDataInputFileId: inputExists ? sampleData.sampleDataInputFileId : undefined,
+            lastTestDate: lost ? undefined : sampleData.lastTestDate,
+        },
+        lost,
+    }
+}
+
+async function sampleFileExists({ fileId, type, projectId, log }: {
+    fileId: string | undefined
+    type: FileType
+    projectId: string
+    log: FastifyBaseLogger
+}): Promise<boolean> {
+    return !isNil(fileId) && await fileService(log).exists({ projectId, fileId, type })
 }
 
 async function remainingProblems({ trigger, platformId, log }: {
@@ -218,3 +288,4 @@ type OperationType = typeof OPERATION_TYPES[number]
 type Operation = z.infer<typeof applyFlowOperationsInput>['operations'][number]
 type AppliedOperation = { index: number, type: OperationType, result: string }
 type FailedOperation = { index: number, type: OperationType, reason: string, ran: boolean }
+type BatchOutcome = { applied: AppliedOperation[], failure: FailedOperation | null, stoppedAt: number | null, marker: string }
