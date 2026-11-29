@@ -90,11 +90,14 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
                 }
             }
 
-            const { data: review } = await tryCatch(async () => {
+            const { data: review, error: reviewError } = await tryCatch(async () => {
                 const { version } = await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })
                 const problems = await remainingProblems({ trigger: version.trigger, platformId: project.platformId, log })
                 return { problems, displayName: version.displayName, flowSteps: buildFlowReview.flowStepStates({ trigger: version.trigger, problemStepNames: new Set(Object.keys(problems)) }) }
             })
+            if (!isNil(reviewError)) {
+                log.warn({ error: { name: reviewError.name, message: reviewError.message }, flow: { id: flowId }, project: { id: mcp.projectId } }, '[apApplyFlowOperationsTool] operations applied but the flow could not be read back')
+            }
             return appliedResult({ applied, flowId, publishedWarning, review })
         },
     }

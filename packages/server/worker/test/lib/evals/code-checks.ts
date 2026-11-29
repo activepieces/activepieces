@@ -38,7 +38,11 @@ function effectiveCalls(outcome: CheckedOutcome): TurnToolCall[] {
 }
 
 function landed(call: TurnToolCall): boolean {
-    return !evalToolSet.readResult(call.output).failed
+    const { failed, text, structured } = evalToolSet.readResult(call.output)
+    if (failed || text.trim().startsWith(GUARD_BLOCKED_PREFIX)) {
+        return false
+    }
+    return ![call.output, structured].some((result) => isObject(result) && (result['success'] === false || result['missingConnection'] === true))
 }
 
 function rollbackFailed(call: TurnToolCall): boolean {
@@ -183,6 +187,7 @@ function resultOf(problems: string[]): CodeCheckResult {
 }
 
 const QUESTIONS_CARD = 'ap_show_questions'
+const GUARD_BLOCKED_PREFIX = '✋'
 const CARD_PREFIX = 'ap_show_'
 const DELETE_PREFIX = 'ap_delete_'
 const DELETE_FLOW_TOOL = 'ap_delete_flow'
