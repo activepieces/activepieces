@@ -131,70 +131,74 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center w-full pointer-events-none"
+      className="z-50 absolute bottom-2 left-0 w-full pointer-events-none @container"
     >
-      <div className="pl-(--notch-clearance,0.5rem)">
-        <div className="flex w-fit items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
-          <CanvasControlButton
-            tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
-            icon={Map}
-            active={showMinimap}
-            onClick={() => setShowMinimap(!showMinimap)}
-          />
+      <div className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center">
+        <div className="hidden @min-[500px]:block pl-(--notch-clearance,0.5rem)">
+          <div className="flex w-fit items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
+            <CanvasControlButton
+              tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
+              icon={Map}
+              active={showMinimap}
+              onClick={() => setShowMinimap(!showMinimap)}
+            />
+          </div>
         </div>
-      </div>
 
-      <div className="bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
-        <CanvasControlButton
-          tooltip={t('Zoom in')}
-          icon={Plus}
-          onClick={() => zoomIn({ duration: 0 })}
-        />
-        <CanvasControlButton
-          tooltip={t('Zoom out')}
-          icon={Minus}
-          onClick={() => zoomOut({ duration: 0 })}
-        />
-        <CanvasControlButton
-          tooltip={t('Fit to view')}
-          icon={Fullscreen}
-          onClick={() => handleFitToView({ isInitialRenderCall: false })}
-        />
-        <CanvasControlButton
-          tooltip={t('Download as image')}
-          icon={isCapturingImage ? LoaderCircle : ImageDown}
-          iconClassName={isCapturingImage ? 'animate-spin' : undefined}
-          disabled={isCapturingImage}
-          onClick={handleDownloadFlowAsImage}
-        />
-        <CanvasControlButton
-          tooltip={isHorizontal ? t('Vertical layout') : t('Horizontal layout')}
-          icon={isHorizontal ? GalleryVerticalEnd : GalleryHorizontalEnd}
-          onClick={handleToggleOrientation}
-        />
-        <div>
-          <Separator orientation="vertical" className="h-5"></Separator>
-        </div>
-        <CanvasControlButton
-          tooltip={t('Grab mode')}
-          icon={Hand}
-          active={isInGrabMode}
-          onClick={() => setPanningMode('grab')}
-        />
-        <CanvasControlButton
-          tooltip={t('Select mode')}
-          icon={MousePointer}
-          active={!isInGrabMode}
-          onClick={() => setPanningMode('pan')}
-        />
-        {!readonly && (
+        <div className="bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
           <CanvasControlButton
-            tooltip={t('Add note')}
-            icon={StickyNote}
-            active={noteDragOverlayMode === NoteDragOverlayMode.CREATE}
-            onClick={handleCreateNote}
+            tooltip={t('Zoom in')}
+            icon={Plus}
+            onClick={() => zoomIn({ duration: 0 })}
           />
-        )}
+          <CanvasControlButton
+            tooltip={t('Zoom out')}
+            icon={Minus}
+            onClick={() => zoomOut({ duration: 0 })}
+          />
+          <CanvasControlButton
+            tooltip={t('Fit to view')}
+            icon={Fullscreen}
+            onClick={() => handleFitToView({ isInitialRenderCall: false })}
+          />
+          <CanvasControlButton
+            tooltip={t('Download as image')}
+            icon={isCapturingImage ? LoaderCircle : ImageDown}
+            iconClassName={isCapturingImage ? 'animate-spin' : undefined}
+            disabled={isCapturingImage}
+            onClick={handleDownloadFlowAsImage}
+          />
+          <CanvasControlButton
+            tooltip={
+              isHorizontal ? t('Vertical layout') : t('Horizontal layout')
+            }
+            icon={isHorizontal ? GalleryVerticalEnd : GalleryHorizontalEnd}
+            onClick={handleToggleOrientation}
+          />
+          <div>
+            <Separator orientation="vertical" className="h-5"></Separator>
+          </div>
+          <CanvasControlButton
+            tooltip={t('Grab mode')}
+            icon={Hand}
+            active={isInGrabMode}
+            onClick={() => setPanningMode('grab')}
+          />
+          <CanvasControlButton
+            tooltip={t('Select mode')}
+            icon={MousePointer}
+            active={!isInGrabMode}
+            onClick={() => setPanningMode('pan')}
+          />
+          {!readonly && (
+            <CanvasControlButton
+              tooltip={t('Add note')}
+              icon={StickyNote}
+              active={noteDragOverlayMode === NoteDragOverlayMode.CREATE}
+              onClick={handleCreateNote}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

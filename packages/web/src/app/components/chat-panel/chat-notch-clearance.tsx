@@ -6,17 +6,6 @@ import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useChatWidth } from './chat-window';
 import type { ChatWidth } from '@/features/workspace/lib/chat-layout';
 
-export const NOTCH = 48;
-export const NOTCH_BOX = 100;
-const MAX_FILLET = 22;
-const FILLET_SHARE = 0.37;
-export const NOTCH_FILLET = Math.min(MAX_FILLET, NOTCH * FILLET_SHARE);
-// Gap between the notch and UI placed to its right. The notch is drawn flush
-// with the left edge of the page, so there is no extra inset to add.
-const NOTCH_GAP = 12;
-
-const CLEARANCE_VAR = '--notch-clearance';
-
 function notchClearance({
   chatOn,
   chatWidth,
@@ -62,3 +51,14 @@ function NotchClearanceContainer({
 }
 
 export { notchClearance, NotchClearanceContainer };
+
+export const NOTCH = 48;
+export const NOTCH_BOX = 100;
+const MAX_FILLET = 22;
+const FILLET_SHARE = 0.37;
+export const NOTCH_FILLET = Math.min(MAX_FILLET, NOTCH * FILLET_SHARE);
+// Gap between the notch and UI placed to its right. The notch is drawn flush
+// with the left edge of the page, so there is no extra inset to add.
+const NOTCH_GAP = 12;
+
+const CLEARANCE_VAR = '--notch-clearance';
