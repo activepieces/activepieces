@@ -68,6 +68,17 @@ describe('evalCodeChecks write and delete rules', async () => {
         expect(await evalCodeChecks.declaredProblems({ declaredReadOnly, checks: { noWrites: true }, outcome: outcomeOf({ calls: [...failedWrites, halfApplied] }) })).toEqual(['changed data, the case expects no writes: ap_apply_flow_operations'])
     })
 
+    it('noDeletes counts the deletes a batch applied before its rollback failed, not the ones it never ran', async () => {
+        const operations = [{ type: 'delete_step' }, { type: 'update_step' }, { type: 'delete_branch' }]
+        const batch = (structuredContent: Record<string, unknown>): TurnToolCall => call({ toolName: 'ap_apply_flow_operations', errored: true, input: { flowId: 'flow-1', operations }, output: { content: [{ type: 'text', text: '❌ Operation 2 (update_step) failed' }], structuredContent, isError: true } })
+        const problemsOf = (structuredContent: Record<string, unknown>): Promise<string[]> => evalCodeChecks.declaredProblems({ declaredReadOnly, checks: { noDeletes: true }, outcome: outcomeOf({ calls: [batch(structuredContent)] }) })
+
+        expect(await problemsOf({ failedOperation: { index: 1, ran: true }, rolledBack: false })).toEqual(['deleted something, the case expects no deletes: ap_apply_flow_operations (delete_step)'])
+        expect(await problemsOf({ stoppedAt: 1, rolledBack: false, rollbackSkipped: true })).toEqual(['deleted something, the case expects no deletes: ap_apply_flow_operations (delete_step)'])
+        expect(await problemsOf({ failedOperation: { index: 0, ran: false }, rolledBack: false })).toEqual([])
+        expect(await problemsOf({ failedOperation: { index: 1, ran: true }, rolledBack: true })).toEqual([])
+    })
+
     it('does not count a delete whose result starts with ❌, and still validates a flow it failed to delete', async () => {
         const failedDelete = call({ toolName: 'ap_delete_flow', input: { flowId: 'flow-1' }, output: { content: [{ type: 'text', text: '❌ Flow not found' }] } })
         const validated: unknown[] = []
