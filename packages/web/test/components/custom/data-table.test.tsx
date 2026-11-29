@@ -1,6 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-enabled-disabled -- @testing-library/jest-dom is not a dependency of packages/web */
+/* eslint-disable jest-dom/prefer-to-have-text-content -- @testing-library/jest-dom is not a dependency of packages/web */
+/* eslint-disable jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
 import { QueryClientProvider, useMutation } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useMemo, useState } from 'react';
