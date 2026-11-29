@@ -73,7 +73,7 @@ const GetMcpReachRoute = {
 const UpdatePlatformMcpRoute = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { redact: ['token'] },
+        mcp: { deny: true },
     },
     schema: {
         tags: ['mcp'],

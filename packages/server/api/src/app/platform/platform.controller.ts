@@ -229,7 +229,7 @@ const CreatePlatformEndpoint = {
 const UpdatePlatformRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { redact: ['plan.licenseKey'] },
+        mcp: { redact: ['plan.licenseKey'], denyBody: ['federatedAuthProviders', 'cloudAuthEnabled', 'googleAuthEnabled', 'emailAuthEnabled', 'allowedAuthDomains', 'enforceAllowedAuthDomains', 'allowedEmbedOrigins', 'auditLogRetentionDays'] },
     },
     preValidation: attachMultipartFieldsToBody,
     schema: {

@@ -46,7 +46,7 @@ export const signingKeyController: FastifyPluginAsyncZod = async (app) => {
         const signingKey = await signingKeyService.get({
             id: req.params.id,
         })
-        if (isNil(signingKey)) {
+        if (isNil(signingKey) || signingKey.platformId !== platformId) {
             throw new ActivepiecesError({
                 code: ErrorCode.ENTITY_NOT_FOUND,
                 params: {

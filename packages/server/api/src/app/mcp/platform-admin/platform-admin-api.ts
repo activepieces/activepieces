@@ -1,4 +1,4 @@
-import { assertNotNullOrUndefined, isNil } from '@activepieces/core-utils'
+import { assertNotNullOrUndefined, isNil, isObject } from '@activepieces/core-utils'
 import { PrincipalType } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance, FastifyRequest, HTTPMethods, RouteOptions } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
@@ -23,7 +23,8 @@ function collectRoutes(app: FastifyInstance): void {
 
 function guardMcpCalls(app: FastifyInstance): void {
     app.addHook('preHandler', async (request, reply) => {
-        const isBlockedMcpCall = isMcpCall(request) && !isExposed(request.routeOptions.config.mcp)
+        const mcp = request.routeOptions.config.mcp
+        const isBlockedMcpCall = isMcpCall(request) && (!isExposed(mcp) || touchesDeniedField({ body: request.body, fields: mcp.denyBody ?? [] }))
         if (isBlockedMcpCall) {
             return reply.code(StatusCodes.FORBIDDEN).send({ message: 'This endpoint is not available to MCP tools. Do not retry it: tell the user to do this in Platform Admin themselves.' })
         }
@@ -59,6 +60,10 @@ function exposedRoutes(): ExposedRoute[] {
 
 function isExposed(mcp: McpRouteConfig | undefined): mcp is McpRouteConfig & { doc: string } {
     return !isNil(mcp?.doc) && mcp.deny !== true
+}
+
+function touchesDeniedField({ body, fields }: { body: unknown, fields: string[] }): boolean {
+    return isObject(body) && fields.some((field) => field in body)
 }
 
 function isMcpCall(request: FastifyRequest): boolean {
@@ -126,6 +131,7 @@ const TOKEN_TTL_SECONDS = 60
 export type McpRouteConfig = {
     doc?: string
     deny?: boolean
+    denyBody?: string[]
     redact?: string[]
 }
 

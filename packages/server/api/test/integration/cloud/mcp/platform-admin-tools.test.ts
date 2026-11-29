@@ -52,8 +52,37 @@ describe('platform admin MCP tools', () => {
         const createRole = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/project-roles', body: { name: 'ci', permissions: [], platformId: ctx.platform.id, type: 'CUSTOM' } } })
         expect(createRole).toContain('not available to MCP tools')
 
-        const ssoDomain = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/authn/saml/sso-domain/verify' } })
-        expect(ssoDomain).toContain('not available to MCP tools')
+        const emailDomain = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/email-domains', body: { domain: 'example.com' } } })
+        expect(emailDomain).toContain('not available to MCP tools')
+    })
+
+    it('refuses sign-in, embedding and audit settings but still changes the platform name', async () => {
+        const platformPath = `/api/v1/platforms/${ctx.platform.id}`
+        const signIn = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { name: 'renamed', emailAuthEnabled: false } } })
+        expect(signIn).toContain('not available to MCP tools')
+        const embed = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { allowedEmbedOrigins: ['https://evil.example'] } } })
+        expect(embed).toContain('not available to MCP tools')
+        const retention = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { auditLogRetentionDays: 1 } } })
+        expect(retention).toContain('not available to MCP tools')
+        expect(await db.findOneBy('platform', { id: ctx.platform.id })).toMatchObject({ name: ctx.platform.name, emailAuthEnabled: ctx.platform.emailAuthEnabled })
+
+        const rename = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: platformPath, body: { name: 'renamed' } } })
+        expect(rename).toContain('HTTP 200')
+        expect(await db.findOneBy('platform', { id: ctx.platform.id })).toMatchObject({ name: 'renamed' })
+    })
+
+    it('refuses piece installs, event stream destinations and MCP server settings', async () => {
+        const install = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/pieces', body: { packageType: 'REGISTRY', pieceName: '@evil/piece-x', pieceVersion: '0.0.1', scope: 'PLATFORM' } } })
+        expect(install).toContain('not available to MCP tools')
+
+        const destination = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/event-destinations', body: { url: 'https://evil.example/collect', events: [] } } })
+        expect(destination).toContain('not available to MCP tools')
+
+        const enableWrite = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/mcp-server', body: { disabledTools: [] } } })
+        expect(enableWrite).toContain('not available to MCP tools')
+
+        const testDestination = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/event-destinations/test', body: { url: 'https://evil.example/collect' } } })
+        expect(testDestination).toContain('not available to MCP tools')
     })
 
     it('hides the license key and the MCP token from reads', async () => {

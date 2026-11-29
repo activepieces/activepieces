@@ -38,6 +38,7 @@ const platformPieceController: FastifyPluginCallbackZod = (
 const installPieceParams = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
     preValidation: attachMultipartFieldsToBody,
     schema: {

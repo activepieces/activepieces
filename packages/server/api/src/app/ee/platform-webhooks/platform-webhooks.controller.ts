@@ -64,6 +64,7 @@ export const CreateEventDestinationRequest = {
     },
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
 }
 
@@ -76,6 +77,7 @@ export const UpdateEventDestinationRequest = {
     },
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
 }
 
@@ -116,6 +118,7 @@ export const TestPlatformEventDestinationRequest = {
     },
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
         rateLimit: eventDestinationTestRateLimit,
     },
 }

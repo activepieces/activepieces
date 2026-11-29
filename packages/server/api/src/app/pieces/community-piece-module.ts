@@ -18,6 +18,7 @@ const communityPiecesController: FastifyPluginAsyncZod = async (app) => {
         {
             config: {
                 security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+                mcp: { deny: true },
             },
             preValidation: attachMultipartFieldsToBody,
             schema: {
