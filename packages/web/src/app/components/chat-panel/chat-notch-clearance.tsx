@@ -24,8 +24,8 @@ function notchClearance({
 }
 
 /**
- * Canvas container that sets `--notch-clearance` while the chat notch shows,
- * so bottom-left canvas UI sits right of it. Lives here, not in the page, so
+ * Container that sets `--notch-clearance` while the chat notch shows,
+ * so bottom-left UI (canvas controls, table footer, save bar) sits right of it. Lives here, not in the page, so
  * chat changes only re-render this wrapper.
  */
 function NotchClearanceContainer({
@@ -33,7 +33,7 @@ function NotchClearanceContainer({
   className,
   children,
 }: {
-  ref: Ref<HTMLDivElement>;
+  ref?: Ref<HTMLDivElement>;
   className?: string;
   children: ReactNode;
 }) {

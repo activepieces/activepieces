@@ -1,6 +1,7 @@
 import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 
+import { NotchClearanceContainer } from '@/app/components/chat-panel/chat-notch-clearance';
 import { flagsHooks } from '@/hooks/flags-hooks';
 
 import { useTableState } from './ap-table-state-provider';
@@ -25,7 +26,7 @@ const ApTableFooter = ({
   const areAllRecordsSelected =
     selectedRecords.size === recordsCount && recordsCount > 0;
   return (
-    <div className="flex items-center justify-between bg-gray-3/30 px-2 h-[40px]">
+    <NotchClearanceContainer className="flex items-center justify-between bg-gray-3/30 pr-2 pl-(--notch-clearance,0.5rem) h-[40px]">
       <div className="flex items-center gap-2">
         <div className="text-sm mt-1">
           {!areAllRecordsSelected && (
@@ -47,7 +48,7 @@ const ApTableFooter = ({
           {t('fieldsCount', { fieldsCount })} ({fieldsPercentage.toFixed(2)}%)
         </div>
       </div>
-    </div>
+    </NotchClearanceContainer>
   );
 };
 
