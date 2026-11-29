@@ -44,7 +44,6 @@ const systemPropDefaultValues: Partial<Record<SystemProp, string>> = {
     [AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB]: '32',
     [AppSystemProp.MAX_WEBHOOK_PAYLOAD_SIZE_MB]: '25',
     [AppSystemProp.WEBHOOK_PAYLOAD_INLINE_THRESHOLD_KB]: '512',
-    [AppSystemProp.FILE_STORAGE_LOCATION]: FileLocation.DB,
     [AppSystemProp.SANDBOX_MEMORY_LIMIT]: '1048576',
     [AppSystemProp.FLOW_TIMEOUT_SECONDS]: '600',
     [AppSystemProp.TRIGGER_TIMEOUT_SECONDS]: '60',
@@ -197,5 +196,14 @@ export const system = {
 }
 
 const getEnvVarOrReturnDefaultValue = (prop: SystemProp): string | undefined => {
-    return environmentVariables.getEnvironment(prop) ?? systemPropDefaultValues[prop]
+    return environmentVariables.getEnvironment(prop) ?? systemPropDerivedDefaultValues[prop]?.() ?? systemPropDefaultValues[prop]
+}
+
+function fileStorageLocationFromBucket(): string {
+    const bucket = environmentVariables.getEnvironment(AppSystemProp.S3_BUCKET)
+    return isNil(bucket) || bucket.trim() === '' ? FileLocation.DB : FileLocation.S3
+}
+
+const systemPropDerivedDefaultValues: Partial<Record<SystemProp, () => string>> = {
+    [AppSystemProp.FILE_STORAGE_LOCATION]: fileStorageLocationFromBucket,
 }

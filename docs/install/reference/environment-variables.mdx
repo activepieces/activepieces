@@ -267,7 +267,7 @@ S3-compatible bucket.
 
 | Variable | Description | Default |
 |---|---|---|
-| `AP_FILE_STORAGE_LOCATION` | Where files are stored: `DB` (database) or `S3` (S3-compatible storage). | `DB` |
+| `AP_FILE_STORAGE_LOCATION` | Where files are stored: `DB` (database) or `S3` (S3-compatible storage). | `S3` when `AP_S3_BUCKET` is set, otherwise `DB` |
 | `AP_S3_ENDPOINT` | Endpoint URL of the S3-compatible service, e.g. `https://s3.amazonaws.com`. Not required if `AWS_ENDPOINT_URL` is set. | `None` |
 | `AP_S3_BUCKET` | Name of the S3 bucket. | `None` |
 | `AP_S3_REGION` | Region of the S3 bucket, e.g. `us-east-1`. Not required if `AWS_REGION` is set. | `None` |
