@@ -140,7 +140,7 @@ export const createCampaignAction = createAction({
     }),
     schedule: Property.DateTime({
       displayName: 'Schedule',
-      description: 'Scheduling needs a cron job set up in Sendy; minutes in steps of 5.',
+      description: 'Scheduled if a valid date and time is given, and a cron job is set up in Sendy; minutes in steps of 5.',
       placeholder: '2026-06-15T18:05:00Z',
       required: false,
     }),

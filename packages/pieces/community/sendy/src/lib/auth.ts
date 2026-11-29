@@ -38,7 +38,7 @@ To connect Sendy:
   validate: async ({ auth }) => {
     try {
       await propsValidation.validateZod(auth, {
-        domain: z.string().check(z.url(), z.refine((value) => !/[?#]/.test(value))),
+        domain: z.string().check(z.url(), z.refine((value) => !/[?#]/.test(value), 'The Sendy Domain must not include a query or fragment.')),
         apiKey: z.string().check(z.minLength(1), z.regex(/^\S+$/)),
         brandId: z.string().check(z.regex(/^[0-9]+$/)),
       });
@@ -65,7 +65,7 @@ async function validateAuth(auth: SendyAuthType) {
   );
   if (error) {
     throw new Error(
-      'Could not reach Sendy. Please check the Sendy Domain and try again.'
+      `Could not connect to Sendy (${error.message.slice(0, 150)}). Please check the Sendy Domain and try again.`
     );
   }
   if (response.success !== true && !NO_LISTS_FOUND.test(String(response.text).trim())) {

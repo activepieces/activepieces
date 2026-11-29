@@ -9,7 +9,7 @@ export const getBrandsAction = createAction({
   displayName: 'Get Brands',
   description: 'List the brands in your Sendy installation.',
   audience: 'both',
-  aiMetadata: { description: 'Retrieves all brands configured in the connected Sendy installation. Use to see which brands exist in the installation; every other action uses the connection\'s own brand. Takes no input and is read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Retrieves all brands configured in the connected Sendy installation. Use to see which brands exist in the installation; the Brand ID itself is set on the connection. Takes no input and is read-only and idempotent.', idempotent: true },
   props: {},
   async run(context) {
     return await sendyApi.getBrands({ auth: context.auth });

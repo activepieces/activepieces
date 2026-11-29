@@ -266,6 +266,12 @@ describe('auth', () => {
         await expect(validateAuth()).resolves.toEqual({ valid: true });
     });
 
+    it('accepts the no-lists reply with a trailing period', async () => {
+        respond('No lists found.');
+
+        await expect(validateAuth()).resolves.toEqual({ valid: true });
+    });
+
     it('accepts the prefixed no-lists reply', async () => {
         respond('Error: No lists found');
 
@@ -277,7 +283,7 @@ describe('auth', () => {
 
         await expect(validateAuth()).resolves.toEqual({
             valid: false,
-            error: 'Could not reach Sendy. Please check the Sendy Domain and try again.',
+            error: 'Could not connect to Sendy ({"status":502,"body":"<html>page</html>"}). Please check the Sendy Domain and try again.',
         });
     });
 
@@ -408,6 +414,34 @@ describe('requests', () => {
 
         await expect(sendyApi.subscribe({ auth: TEST_AUTH, data: { list: 'l', email: 'a@b.co' } })).resolves.toMatchObject({
             success: false,
+        });
+    });
+
+    it('recognises every documented success reply', async () => {
+        for (const reply of ['Campaign created', 'Campaign created and now sending', 'Campaign scheduled', 'Subscribed', 'Unsubscribed', 'Unconfirmed', 'Bounced', 'Soft bounced', 'Complained']) {
+            sendRequest.mockReset();
+            respond(reply);
+            await expect(sendyApi.status({ auth: TEST_AUTH, data: { list_id: 'l', email: 'a@b.co' } })).resolves.toMatchObject({
+                success: true,
+            });
+        }
+    });
+
+    it('shows no lists found as the dropdown placeholder for an empty brand', async () => {
+        respond('No lists found');
+
+        await expect(buildListDropdown(TEST_AUTH)).resolves.toEqual({
+            options: [],
+            disabled: true,
+            placeholder: 'No lists found',
+        });
+    });
+
+    it('replaces a long non-Sendy reply in the dropdown placeholder', async () => {
+        respond(`<html>${'x'.repeat(200)}</html>`);
+
+        await expect(buildListDropdown(TEST_AUTH)).resolves.toMatchObject({
+            placeholder: 'Could not load lists. Check the connection.',
         });
     });
 

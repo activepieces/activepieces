@@ -21,10 +21,14 @@ export async function buildListDropdown(auth: SendyAuthType | undefined) {
     return {
       options: [],
       disabled: true,
-      placeholder: String(response.text),
+      placeholder: toPlaceholder(String(response.text)),
     };
   }
   return { options };
+}
+
+function toPlaceholder(text: string) {
+  return text.length > 100 ? 'Could not load lists. Check the connection.' : text;
 }
 
 function isListRecord(record: unknown): record is ListRecord {
