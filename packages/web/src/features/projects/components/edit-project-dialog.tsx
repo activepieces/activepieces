@@ -1,4 +1,4 @@
-import { Permission } from '@activepieces/core-utils';
+import { Permission, SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   UpdateProjectPlatformRequest,
@@ -159,6 +159,12 @@ const EditProjectForm = ({
         {globalConnectionsEnabled && <GlobalConnectionWarning />}
         <FormField
           name="displayName"
+          rules={{
+            pattern: {
+              value: new RegExp(SAFE_STRING_PATTERN),
+              message: t("Names can't contain a dot or slash"),
+            },
+          }}
           render={({ field }) => (
             <FormItem>
               <Label htmlFor="displayName">{t('Project Name')}</Label>

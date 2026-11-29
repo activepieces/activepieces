@@ -4259,5 +4259,8 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
-  "New response": "New response"
+  "New response": "New response",
+  "Names can't contain a dot or slash": "Names can't contain a dot or slash",
+  "Couldn't read file. Choose it again.": "Couldn't read file. Choose it again.",
+  "You can't deactivate or delete your own account": "You can't deactivate or delete your own account"
 }

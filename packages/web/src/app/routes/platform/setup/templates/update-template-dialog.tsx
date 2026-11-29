@@ -24,10 +24,11 @@ import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { templateUtils } from '@/features/flows';
 import { templatesApi } from '@/features/templates';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+
+import { readTemplateFile } from './read-template-file';
 
 const UpdateFlowTemplateSchema = z.object({
   displayName: z.string().min(1, t('Name is required')),
@@ -193,19 +194,13 @@ export const UpdateTemplateDialog = ({
                   <Input
                     type="file"
                     accept=".json"
-                    onChange={(e) => {
-                      e.target.files &&
-                        e.target.files[0].text().then((text) => {
-                          const flowTemplate = templateUtils.extractFlow(text);
-                          if (flowTemplate) {
-                            field.onChange(flowTemplate);
-                          } else {
-                            form.setError('template', {
-                              message: t('Invalid JSON'),
-                            });
-                          }
-                        });
-                    }}
+                    onChange={(e) =>
+                      readTemplateFile(e.target.files, {
+                        onTemplate: field.onChange,
+                        onError: (message) =>
+                          form.setError('template', { message }),
+                      })
+                    }
                     id="template"
                     placeholder={t('Template')}
                   />
