@@ -106,6 +106,8 @@
   "Create a variable to reference a value from any step input.": "创建一个变量来引用任何一步输入的值。",
   "New variable": "新变量",
   "Failed to capture the flow image": "Failed to capture the flow image",
+  "Minimap (⌘ + M)": "",
+  "Minimap (Ctrl + M)": "",
   "Zoom in": "缩放",
   "Zoom out": "缩放",
   "Fit to view": "适合查看",
