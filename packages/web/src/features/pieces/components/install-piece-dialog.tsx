@@ -16,7 +16,6 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { ApMarkdown } from '@/components/custom/markdown';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,25 +27,21 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import {
+  FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { LockedGem } from '@/features/billing';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -54,6 +49,7 @@ import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { piecesApi } from '../api/pieces-api';
+
 const FormSchema = z.object({
   packageType: z.nativeEnum(PackageType),
   pieceName: z.string().optional(),
@@ -65,10 +61,19 @@ const FormSchema = z.object({
 type InstallPieceDialogProps = {
   onInstallPiece: () => void;
   scope: PieceScope;
+  pieceName?: string;
+  currentVersion?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
+
 const InstallPieceDialog = ({
   onInstallPiece,
   scope,
+  pieceName,
+  currentVersion,
+  open,
+  onOpenChange,
 }: InstallPieceDialogProps) => {
   const { platform } = platformHooks.useCurrentPlatform();
   const isEnabled = platform.plan.managePiecesEnabled;
@@ -76,19 +81,31 @@ const InstallPieceDialog = ({
   const lockedReason = t(
     'Installing custom pieces is not available on your plan.',
   );
-  const [isOpen, setIsOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = isControlled ? open : internalOpen;
+  const setOpen = (value: boolean) => {
+    if (!isControlled) {
+      setInternalOpen(value);
+    }
+    onOpenChange?.(value);
+  };
+  const isNewVersion = pieceName !== undefined;
 
   const { data: privatePiecesEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.PRIVATE_PIECES_ENABLED,
   );
+  const archiveDisabled = !isEnabled || !privatePiecesEnabled;
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       scope,
       packageType: PackageType.REGISTRY,
+      pieceName,
     },
   });
+  const packageType = form.watch('packageType');
 
   const handleArchiveUpload = async (file: File) => {
     if (file && file.name.endsWith('.tgz')) {
@@ -129,15 +146,10 @@ const InstallPieceDialog = ({
       if (data.packageType === PackageType.REGISTRY) {
         if (!data.pieceName) {
           form.setError('pieceName', {
-            message: t('Piece name is required for NPM Registry'),
+            message: t('Package name is required'),
           });
         }
-        if (!data.pieceVersion) {
-          form.setError('pieceVersion', {
-            message: t('Piece version is required for NPM Registry'),
-          });
-        }
-        if (!data.pieceName || !data.pieceVersion) {
+        if (!data.pieceName) {
           throw new Error('Validation failed');
         }
       }
@@ -145,7 +157,7 @@ const InstallPieceDialog = ({
       await piecesApi.install(data);
     },
     onSuccess: () => {
-      setIsOpen(false);
+      setOpen(false);
       form.reset();
       onInstallPiece();
       toast.success(t('Piece installed'), {
@@ -164,7 +176,8 @@ const InstallPieceDialog = ({
         }
         const responseData = error.response?.data as ApErrorParams | undefined;
         if (
-          responseData?.code === ErrorCode.ENGINE_OPERATION_FAILURE &&
+          (responseData?.code === ErrorCode.ENGINE_OPERATION_FAILURE ||
+            responseData?.code === ErrorCode.VALIDATION) &&
           responseData.params.message
         ) {
           form.setError('root.serverError', {
@@ -179,52 +192,70 @@ const InstallPieceDialog = ({
     },
   });
 
-  return (
-    <Dialog open={isOpen} onOpenChange={(open) => setIsOpen(open)}>
-      {lockedOnPlan ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              className="inline-flex"
-              tabIndex={0}
-              role="button"
-              aria-disabled
-              aria-label={lockedReason}
-            >
-              <AnimatedIconButton
-                icon={PlusIcon}
-                iconSize={16}
-                size="sm"
-                disabled
-              >
-                {t('Install Piece')}
-              </AnimatedIconButton>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{lockedReason}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <DialogTrigger asChild>
-          <AnimatedIconButton
-            {...adminControl(AdminControl.PIECES_INSTALL_OPEN)}
-            icon={PlusIcon}
-            iconSize={16}
-            size="sm"
-          >
-            {t('Install Piece')}
+  const handlePackageTypeChange = (value: string) => {
+    const next = value as PackageType;
+    form.setValue('packageType', next);
+    if (next === PackageType.ARCHIVE) {
+      form.setValue('pieceName', undefined);
+      form.setValue('pieceVersion', undefined);
+    } else if (isNewVersion) {
+      form.setValue('pieceName', pieceName);
+    }
+    form.clearErrors();
+  };
+
+  const archiveTrigger = (
+    <TabsTrigger
+      value={PackageType.ARCHIVE}
+      disabled={archiveDisabled}
+      data-testid="install-piece-archive-tab"
+      className="flex-1 gap-1.5"
+    >
+      {t('Upload a file')}
+      {archiveDisabled && <LockedGem className="text-accent-11" />}
+    </TabsTrigger>
+  );
+
+  const trigger = isControlled ? null : lockedOnPlan ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className="inline-flex"
+          tabIndex={0}
+          role="button"
+          aria-disabled
+          aria-label={lockedReason}
+        >
+          <AnimatedIconButton icon={PlusIcon} iconSize={16} size="sm" disabled>
+            {t('Install piece')}
+            <LockedGem />
           </AnimatedIconButton>
-        </DialogTrigger>
-      )}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{lockedReason}</TooltipContent>
+    </Tooltip>
+  ) : (
+    <DialogTrigger asChild>
+      <AnimatedIconButton
+        {...adminControl(AdminControl.PIECES_INSTALL_OPEN)}
+        icon={PlusIcon}
+        iconSize={16}
+        size="sm"
+      >
+        {t('Install piece')}
+      </AnimatedIconButton>
+    </DialogTrigger>
+  );
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setOpen}>
+      {trigger}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Install a piece')}</DialogTitle>
-          <DialogDescription>
-            <ApMarkdown
-              markdown={
-                'Use this to install a [custom piece](https://www.activepieces.com/docs/build-pieces/building-pieces/create-action) that you (or someone else) created. Once the piece is installed, you can use it in the flow builder.\n\nWarning: Make sure you trust the author as the piece will have access to your flow data and it might not be compatible with the current version of Activepieces.'
-              }
-            />
-          </DialogDescription>
+          <DialogTitle>
+            {isNewVersion ? t('Install a new version') : t('Install a piece')}
+          </DialogTitle>
+          <DialogDescription>{t('From npm or a file.')}</DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
           <form
@@ -233,71 +264,58 @@ const InstallPieceDialog = ({
               mutate({
                 projectId: authenticationSession.getProjectId()!,
                 ...data,
+                pieceVersion: data.pieceVersion || undefined,
               } as AddPieceRequestBody),
             )}
           >
-            <FormField
-              name="packageType"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel htmlFor="packageType">
-                    {t('Package Type')}
-                  </FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={(value) => {
-                      field.onChange(value);
-                      if (value === PackageType.ARCHIVE) {
-                        form.setValue('pieceName', undefined);
-                        form.setValue('pieceVersion', undefined);
-                      }
-                      form.clearErrors();
-                    }}
-                    defaultValue={PackageType.REGISTRY}
-                  >
-                    <SelectTrigger
-                      id="packageType"
-                      data-testid="install-piece-package-type"
-                    >
-                      <SelectValue defaultValue={PackageType.REGISTRY} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value={PackageType.REGISTRY}>
-                          {t('NPM Registry')}
-                        </SelectItem>
-                        <SelectItem
-                          value={PackageType.ARCHIVE}
-                          disabled={!isEnabled || !privatePiecesEnabled}
-                        >
-                          {t('Packed Archive (.tgz)')}
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <Tabs value={packageType} onValueChange={handlePackageTypeChange}>
+              <TabsList className="w-full">
+                <TabsTrigger
+                  value={PackageType.REGISTRY}
+                  data-testid="install-piece-registry-tab"
+                  className="flex-1"
+                >
+                  {t('From npm')}
+                </TabsTrigger>
+                {archiveDisabled ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="flex flex-1" tabIndex={0}>
+                        {archiveTrigger}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t(
+                        'Uploading a piece file is not available on your edition.',
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  archiveTrigger
+                )}
+              </TabsList>
+            </Tabs>
 
-            {form.watch('packageType') === PackageType.REGISTRY && (
-              <>
+            {packageType === PackageType.REGISTRY && (
+              <div className="grid grid-cols-[1fr_auto] gap-3">
                 <FormField
                   name="pieceName"
                   control={form.control}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel htmlFor="pieceName">
-                        {t('Piece Name')}
+                    <FormItem className="min-w-0">
+                      <FormLabel showRequiredIndicator>
+                        {t('Package name')}
                       </FormLabel>
-                      <Input
-                        {...field}
-                        value={field.value || ''}
-                        id="pieceName"
-                        type="text"
-                        placeholder="@activepieces/piece-name"
-                      />
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value || ''}
+                          type="text"
+                          readOnly={isNewVersion}
+                          placeholder="@acme/piece-billing"
+                          className="font-mono"
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -306,25 +324,32 @@ const InstallPieceDialog = ({
                   name="pieceVersion"
                   control={form.control}
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel htmlFor="pieceVersion">
-                        {t('Piece Version')}
-                      </FormLabel>
-                      <Input
-                        {...field}
-                        value={field.value || ''}
-                        id="pieceVersion"
-                        type="text"
-                        placeholder="0.0.1"
-                      />
+                    <FormItem className="w-32">
+                      <FormLabel>{t('Version')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value || ''}
+                          type="text"
+                          placeholder="latest"
+                          className="font-mono"
+                        />
+                      </FormControl>
+                      {currentVersion && (
+                        <FormDescription>
+                          {t('Current version: {version}', {
+                            version: currentVersion,
+                          })}
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              </>
+              </div>
             )}
 
-            {form.watch('packageType') === PackageType.ARCHIVE && (
+            {packageType === PackageType.ARCHIVE && (
               <FormField
                 name="pieceArchive"
                 control={form.control}
@@ -332,41 +357,55 @@ const InstallPieceDialog = ({
                   field: { value: _value, onChange, ...fieldProps },
                 }) => (
                   <FormItem>
-                    <FormLabel htmlFor="pieceArchive">
-                      {t('Package Archive')}
+                    <FormLabel showRequiredIndicator>
+                      {t('Piece file')}
                     </FormLabel>
-                    <Input
-                      {...fieldProps}
-                      id="pieceArchive"
-                      data-testid="install-piece-archive"
-                      type="file"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) {
-                          onChange(file);
-                          handleArchiveUpload(file);
-                        }
-                      }}
-                      placeholder={t('Package archive')}
-                    />
+                    <FormControl>
+                      <Input
+                        {...fieldProps}
+                        data-testid="install-piece-archive"
+                        type="file"
+                        accept=".tgz"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) {
+                            onChange(file);
+                            handleArchiveUpload(file);
+                          }
+                        }}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             )}
 
-            {form?.formState?.errors?.root?.serverError && (
+            {form.formState.errors.root?.serverError && (
               <FormMessage>
                 {form.formState.errors.root.serverError.message}
               </FormMessage>
             )}
-            <Button
-              {...adminControl(AdminControl.PIECES_INSTALL_SUBMIT)}
-              loading={isPending}
-              type="submit"
-            >
-              {t('Install')}
-            </Button>
+
+            <div className="flex items-center gap-2">
+              <p className="mr-auto text-sm text-gray-11">
+                {t('Only install pieces you trust.')}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
+                {t('Cancel')}
+              </Button>
+              <Button
+                {...adminControl(AdminControl.PIECES_INSTALL_SUBMIT)}
+                loading={isPending}
+                type="submit"
+              >
+                {t('Install')}
+              </Button>
+            </div>
           </form>
         </FormProvider>
       </DialogContent>
