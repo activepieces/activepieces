@@ -68,6 +68,7 @@ const EMPTY_BUILD_IDS: ReadonlySet<string> = new Set();
 const RISE_PX = 4;
 const SLIDE_PX = 8;
 const STAGGER_S = 0.03;
+const MIN_SHOWN_TOOL_MS = 1000;
 
 export const AssistantMessage = memo(function AssistantMessage({
   message,
@@ -247,12 +248,54 @@ export const AssistantMessage = memo(function AssistantMessage({
                 )}
               </>
             )}
+            {!isStreaming && message.thinkingDurationMs !== undefined && (
+              <span className="ml-1 text-xs tabular-nums text-gray-11">
+                {formatTurnDuration({
+                  totalMs: message.thinkingDurationMs,
+                  toolMs: message.toolDurationMs,
+                })}
+              </span>
+            )}
           </MessageActions>
         </div>
       </Message>
     </motion.div>
   );
 });
+
+function formatTurnDuration({
+  totalMs,
+  toolMs,
+}: {
+  totalMs: number;
+  toolMs: number | undefined;
+}): string {
+  const duration = formatDuration(totalMs);
+  if (toolMs === undefined || toolMs < MIN_SHOWN_TOOL_MS) {
+    return t('Took {duration}', { duration });
+  }
+  return t('Took {duration} ({tools} in tools)', {
+    duration,
+    tools: formatDuration(toolMs),
+  });
+}
+
+function formatDuration(ms: number): string {
+  const totalSeconds = ms / 1000;
+  const rounded = Math.round(totalSeconds);
+  if (rounded < 60) {
+    return t('{seconds} sec', {
+      seconds:
+        totalSeconds < 10
+          ? (Math.round(totalSeconds * 10) / 10).toString()
+          : rounded.toString(),
+    });
+  }
+  return t('{minutes} min {seconds} sec', {
+    minutes: Math.floor(rounded / 60),
+    seconds: rounded % 60,
+  });
+}
 
 function MessageBlocks({
   blocks,
@@ -345,11 +388,7 @@ function MessageBlocks({
                   isStreaming={isMessageStreaming}
                   thinkingDurationMs={
                     i === lastThinkingIdx
-                      ? (
-                          message as ChatUIMessage & {
-                            thinkingDurationMs?: number;
-                          }
-                        ).thinkingDurationMs
+                      ? message.thinkingDurationMs
                       : undefined
                   }
                   onOpenChange={setIsAccordionOpen}
