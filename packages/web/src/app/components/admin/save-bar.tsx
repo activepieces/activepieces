@@ -1,5 +1,6 @@
 import { t } from 'i18next';
 import { ReactNode, RefObject, useRef } from 'react';
+import { createPath } from 'react-router-dom';
 
 import {
   LeaveWithoutSavingDialog,
@@ -113,6 +114,14 @@ export function useSaveBarGuard({
       if (latest.state === 'blocked') {
         latest.proceed();
       }
+    },
+    reload: () => {
+      const latest = blockerRef.current;
+      if (latest.state === 'blocked') {
+        window.location.assign(createPath(latest.location));
+        return;
+      }
+      window.location.reload();
     },
   };
 }
