@@ -27,6 +27,22 @@ describe('evalAgentTurn.changedFlowIds', () => {
     })
 })
 
+describe('evalAgentTurn.toolResultLine', () => {
+    it('adds the output of each batch item that succeeded under the batch summary', () => {
+        const output = {
+            content: [{ type: 'text', text: 'Batch complete: 2/3 succeeded, 1 failed.\n\nFailed items:\n#2: not found' }],
+            batchProgress: { results: [
+                { index: 0, success: true, output: { content: [{ type: 'text', text: '{"name":"Ann"}' }] } },
+                { index: 1, success: false, error: 'not found' },
+                { index: 2, success: true, output: { structuredContent: { name: 'Bob' } } },
+            ] },
+        }
+
+        expect(evalAgentTurn.toolResultLine({ toolName: 'ap_execute_action', output })).toBe('TOOL_RESULT: Batch complete: 2/3 succeeded, 1 failed.\n\nFailed items:\n#2: not found\n#1: {"name":"Ann"}\n#3: {"name":"Bob"}')
+        expect(evalAgentTurn.toolResultLine({ toolName: 'ap_execute_action', output: { content: [{ type: 'text', text: 'done' }] } })).toBe('TOOL_RESULT: done')
+    })
+})
+
 describe('evalAgentTurn.changedFlowIds only trusts flows the turn proved exist', () => {
     it('ignores flow ids passed to tools that are not flow edits, like a build plan placeholder', () => {
         expect(evalAgentTurn.changedFlowIds([call({ toolName: 'ap_set_build_plan', input: { phase: 'building', flowId: 'placeholder' }, output: { ok: true } })])).toEqual([])

@@ -242,7 +242,14 @@ function resultText(output: unknown): string {
     if (isObject(output) && output['isError'] !== true && !isNil(output['structuredContent'])) {
         return JSON.stringify(output['structuredContent'])
     }
-    return contentText(isObject(output) ? output['content'] : output) ?? JSON.stringify(output ?? null)
+    const text = contentText(isObject(output) ? output['content'] : output) ?? JSON.stringify(output ?? null)
+    return [text, ...batchItemLines(output)].join('\n')
+}
+
+function batchItemLines(output: unknown): string[] {
+    const progress = isObject(output) ? output['batchProgress'] : null
+    const results = isObject(progress) && Array.isArray(progress['results']) ? progress['results'] : []
+    return results.flatMap((result) => isObject(result) && result['success'] === true && typeof result['index'] === 'number' ? [`#${result['index'] + 1}: ${resultText(result['output'])}`] : [])
 }
 
 function contentText(content: unknown): string | null {
