@@ -1,5 +1,5 @@
 name: Publish release feed
-description: Merges releases.json with the published copy by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from docs/install/reference/releases/, uploads it to https://cdn.activepieces.com/releases/releases.json and verifies it is served. Needs bun and the repo dependencies installed.
+description: Merges releases.json with the published copy by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, uploads it to https://cdn.activepieces.com/releases/releases.json, reads it back and retries when another publish overwrote it, then verifies it is served. Needs bun and the repo dependencies installed, and a checkout that can fetch origin.
 
 inputs:
   access-key-id:
@@ -22,7 +22,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Merge with the published copy
+    - name: Merge, upload and read back
       shell: bash
       env:
         AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
@@ -33,35 +33,40 @@ runs:
         BUCKET: ${{ inputs.bucket }}
         ENDPOINT: ${{ inputs.endpoint }}
       run: |
-        PUBLISHED="$RUNNER_TEMP/releases.published.json"
-        if ! aws s3 cp "s3://$BUCKET/releases/releases.json" "$PUBLISHED" --endpoint-url "$ENDPOINT" 2> "$RUNNER_TEMP/s3-download.err"; then
-          if grep -qE '\(404\)|NoSuchKey|does not exist' "$RUNNER_TEMP/s3-download.err"; then
-            echo "No published release feed yet, starting from an empty list."
-            echo '[]' > "$PUBLISHED"
-          else
-            cat "$RUNNER_TEMP/s3-download.err"
-            exit 1
+        NOTES_PATH=docs/install/reference/releases
+        download() {
+          if ! aws s3 cp "s3://$BUCKET/releases/releases.json" "$1" --endpoint-url "$ENDPOINT" 2> "$RUNNER_TEMP/s3-download.err"; then
+            if grep -qE '\(404\)|NoSuchKey|does not exist' "$RUNNER_TEMP/s3-download.err"; then
+              echo "No published release feed yet, starting from an empty list."
+              echo '[]' > "$1"
+            else
+              cat "$RUNNER_TEMP/s3-download.err"
+              exit 1
+            fi
           fi
-        fi
-        bun tools/scripts/release-feed.ts merge --cdn "$PUBLISHED" --out "$RUNNER_TEMP/releases.merged.json"
-
-    - name: Upload to CDN
-      shell: bash
-      env:
-        AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
-        AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
-        AWS_DEFAULT_REGION: us-east-1
-        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        BUCKET: ${{ inputs.bucket }}
-        ENDPOINT: ${{ inputs.endpoint }}
-      run: |
-        aws s3 cp "$RUNNER_TEMP/releases.merged.json" \
-          "s3://$BUCKET/releases/releases.json" \
-          --endpoint-url "$ENDPOINT" \
-          --content-type "application/json" \
-          --cache-control "max-age=300" \
-          --acl public-read
+        }
+        for ATTEMPT in 1 2 3 4 5; do
+          NOTES_ROOT="$RUNNER_TEMP/release-notes-$ATTEMPT"
+          mkdir -p "$NOTES_ROOT/$NOTES_PATH"
+          git fetch --no-tags --depth=1 origin main
+          git archive FETCH_HEAD "$NOTES_PATH" | tar -x -C "$NOTES_ROOT"
+          download "$RUNNER_TEMP/releases.published.json"
+          bun tools/scripts/release-feed.ts merge --cdn "$RUNNER_TEMP/releases.published.json" --notes-dir "$NOTES_ROOT/$NOTES_PATH" --out "$RUNNER_TEMP/releases.merged.json"
+          aws s3 cp "$RUNNER_TEMP/releases.merged.json" \
+            "s3://$BUCKET/releases/releases.json" \
+            --endpoint-url "$ENDPOINT" \
+            --content-type "application/json" \
+            --cache-control "max-age=300" \
+            --acl public-read
+          sleep 15
+          download "$RUNNER_TEMP/releases.readback.json"
+          if bun tools/scripts/release-feed.ts verify --cdn "$RUNNER_TEMP/releases.readback.json" --expect "$RUNNER_TEMP/releases.merged.json" --notes-dir "$NOTES_ROOT/$NOTES_PATH"; then
+            exit 0
+          fi
+          echo "Another publish changed the feed during attempt $ATTEMPT, merging again."
+        done
+        echo "::error::The release feed did not hold this publish after 5 attempts."
+        exit 1
 
     - name: Verify publish
       shell: bash

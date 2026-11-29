@@ -45,7 +45,7 @@ describe('Release feed API', () => {
 
     it('serves the fetched feed with fetchedAt and skips entries that do not match the schema', async () => {
         clockOffsetMs += 6 * MINUTE_MS
-        feedResponse = () => Promise.resolve({ data: [...FEED, { tag: 'not-a-release' }] })
+        feedResponse = () => Promise.resolve({ data: [...FEED, { tag: 'not-a-release' }, { ...feedEntry({ tag: `${major}.${minor + 3}.0`, kind: ReleaseKind.MINOR }), tag: `${major}.0${minor + 3}.0` }] })
         const ctx = await createTestContext(app!)
 
         const response = await ctx.get('/v1/releases')

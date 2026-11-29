@@ -60,11 +60,11 @@ function rebuild({ feed, releaseNotes }: { feed: ReleaseFeed, releaseNotes: Writ
     return sortFeed({
         feed: feed.map(({ avoid: _avoid, releaseNotes: _releaseNotes, ...entry }) => {
             const note = byVersion.get(entry.tag)
-            return {
+            return ReleaseFeedEntry.parse({
                 ...entry,
                 ...(note?.avoid === undefined ? {} : { avoid: { reason: note.avoid } }),
                 ...(note?.body === undefined ? {} : { releaseNotes: note.body }),
-            }
+            })
         }),
     })
 }
@@ -100,6 +100,17 @@ function sortFeed({ feed }: { feed: ReleaseFeed }): ReleaseFeed {
     return [...feed].sort((a, b) => breakingChangesRender.compareVersions({ a: b.tag, b: a.tag }))
 }
 
+function verifyPublished({ expected, published, releaseNotes }: { expected: ReleaseFeed, published: ReleaseFeed, releaseNotes: WrittenReleaseNote[] }): string[] {
+    const publishedTags = new Set(published.map((entry) => entry.tag))
+    const missing = expected.filter((entry) => !publishedTags.has(entry.tag)).map((entry) => `${entry.tag} is missing from the published feed`)
+    const current = new Map(rebuild({ feed: published, releaseNotes }).map((entry) => [entry.tag, entry]))
+    const stale = published.filter((entry) => {
+        const rebuilt = current.get(entry.tag)
+        return rebuilt?.releaseNotes !== entry.releaseNotes || rebuilt?.avoid?.reason !== entry.avoid?.reason
+    }).map((entry) => `${entry.tag} has releaseNotes or avoid that differ from its release note file`)
+    return [...missing, ...stale]
+}
+
 function parseFeed({ text, source }: { text: string, source: string }): ReleaseFeed {
     const parsed = ReleaseFeed.safeParse(JSON.parse(text))
     if (!parsed.success) {
@@ -132,10 +143,13 @@ function main(): void {
             'migrations': { type: 'string' },
             'cdn': { type: 'string' },
             'out': { type: 'string' },
+            'expect': { type: 'string' },
+            'notes-dir': { type: 'string', default: RELEASE_NOTES_DIR },
         },
     })
     const command = positionals[0]
     const file = values.file
+    const notesDir = values['notes-dir']
     if (command === 'append') {
         const { tag, digest, migrations } = values
         const releasedAt = values['released-at']
@@ -149,7 +163,7 @@ function main(): void {
             migrations: ReleaseMigrations.parse(JSON.parse(migrations)),
             entries: breakingChangesRender.readEntries({ dir: ENTRIES_DIR }),
         })
-        const feed = append({ feed: readFeed({ file }), entry, releaseNotes: readReleaseNoteFiles({ dir: RELEASE_NOTES_DIR }) })
+        const feed = append({ feed: readFeed({ file }), entry, releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
         writeFileSync(file, serialize({ feed }))
         const written = feed.find((candidate) => candidate.tag === entry.tag)
         console.log(`${file}: ${entry.tag} (${entry.kind}, line ${entry.line}) with ${entry.notes.length} note(s), ${entry.migrations.blocking} blocking and ${entry.migrations.background} background migration(s), ${written?.releaseNotes === undefined ? 'no' : 'with'} written release notes${written?.avoid === undefined ? '' : ', marked avoid'}.`)
@@ -160,15 +174,27 @@ function main(): void {
         if (cdn === undefined || out === undefined) {
             fail({ message: USAGE })
         }
-        const releaseNotes = readReleaseNoteFiles({ dir: RELEASE_NOTES_DIR })
+        const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
         const merged = merge({ repo: readFeed({ file }), cdn: readFeed({ file: cdn }), releaseNotes })
         writeFileSync(out, serialize({ feed: merged }))
-        console.log(`${out}: ${merged.length} release(s) from ${file} merged with ${cdn}, releaseNotes and avoid rebuilt from ${releaseNotes.length} file(s) in ${RELEASE_NOTES_DIR}.`)
+        console.log(`${out}: ${merged.length} release(s) from ${file} merged with ${cdn}, releaseNotes and avoid rebuilt from ${releaseNotes.length} file(s) in ${notesDir}.`)
+        return
+    }
+    if (command === 'verify') {
+        const { cdn, expect } = values
+        if (cdn === undefined || expect === undefined) {
+            fail({ message: USAGE })
+        }
+        const problems = verifyPublished({ expected: readFeed({ file: expect }), published: readFeed({ file: cdn }), releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
+        if (problems.length > 0) {
+            fail({ message: problems.join('\n') })
+        }
+        console.log(`${cdn} holds every release in ${expect} with current releaseNotes and avoid.`)
         return
     }
     if (command === 'check-notes') {
-        const releaseNotes = readReleaseNoteFiles({ dir: RELEASE_NOTES_DIR })
-        console.log(`${RELEASE_NOTES_DIR}: ${releaseNotes.length} release note file(s) match the schema.`)
+        const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
+        console.log(`${notesDir}: ${releaseNotes.length} release note file(s) match the schema.`)
         return
     }
     if (command === 'check') {
@@ -190,16 +216,17 @@ function fail({ message }: { message: string }): never {
 
 const USAGE = [
     'usage:',
-    '  bun tools/scripts/release-feed.ts append --tag <tag> --released-at <iso> --digest <sha256:...> --migrations <json> [--file releases.json]',
-    '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json]',
+    '  bun tools/scripts/release-feed.ts append --tag <tag> --released-at <iso> --digest <sha256:...> --migrations <json> [--file releases.json] [--notes-dir <dir>]',
+    '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
-    '  bun tools/scripts/release-feed.ts check-notes',
+    '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
+    '  bun tools/scripts/release-feed.ts verify --cdn <published copy> --expect <uploaded file> [--notes-dir <dir>]',
 ].join('\n')
 
 export const RELEASES_FILE = 'releases.json'
 export const RELEASE_NOTES_DIR = 'docs/install/reference/releases'
 
-export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize }
+export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, verifyPublished, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize }
 
 export type WrittenReleaseNote = {
     version: string
