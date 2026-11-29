@@ -11,11 +11,11 @@ export const requestApprovalDirectMessage = createAction({
   name: 'request_approval_direct_message',
   outputSchema: requestApprovalDirectMessageOutputSchema,
   classification: 'WRITE',
-  displayName: 'Request Approval from a User',
+  displayName: 'Request Approval in Chat',
   description: 'Sends an approval request to a chat and waits for the answer.',
   audience: 'both',
   aiMetadata: {
-    description: 'Posts an adaptive card with a single button linking to a confirmation page (where the recipient chooses Approve or Disapprove) into a Microsoft Teams chat (by chat ID) and pauses the flow until they respond, then resumes reporting whether it was approved. Use as a human-in-the-loop gate targeting a specific person via direct chat; for a channel-wide gate use Request Approval in Channel instead. Not idempotent — each call posts another approval message and creates a new wait.',
+    description: 'Posts an adaptive card with a single button linking to a confirmation page (where the recipient chooses Approve or Disapprove) into a Microsoft Teams chat (by chat ID) and pauses the flow until they respond, then resumes reporting whether it was approved. Use as a human-in-the-loop gate for the members of a one-on-one or group chat; for a channel-wide gate use Request Approval in Channel instead. Not idempotent — each call posts another approval message and creates a new wait.',
     idempotent: false,
   },
   props: {
