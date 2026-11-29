@@ -1,5 +1,5 @@
 import { assertNotNullOrUndefined } from '@activepieces/core-utils'
-import { PrincipalType, TelemetryEventName, UserIdentityProvider } from '@activepieces/shared'
+import { TelemetryEventName, UserIdentityProvider } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { authenticationSideEffects } from '../../../authentication/authentication-side-effects'
@@ -7,13 +7,10 @@ import { securityAccess } from '../../../core/security/authorization/fastify-sec
 import { networkUtils } from '../../../helper/network-utils'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
 import { telemetry } from '../../../helper/telemetry.utils'
-import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { platformUtils } from '../../../platform/platform.utils'
-import { platformMustHaveFeatureEnabled } from '../ee-authorization'
 import { authnSsoSamlService } from './authn-sso-saml-service'
 
 export const authnSsoSamlController: FastifyPluginAsyncZod = async (app) => {
-    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/sso'))
     app.get('/login', LoginRequest, async (req, res) => {
         const platformId = req.query.platformId ?? await platformUtils.getPlatformIdForRequest(req)
         assertNotNullOrUndefined(platformId, 'Platform Id should not be null')
@@ -57,23 +54,6 @@ export const authnSsoSamlController: FastifyPluginAsyncZod = async (app) => {
     app.post('/discover', DiscoverRequest, async (req) => {
         return authnSsoSamlService(req.log).discoverByDomain(req.body.domain)
     })
-
-    app.post('/sso-domain', UpdateSsoDomainRequest, async (req) => {
-        return authnSsoSamlService(req.log).updateSsoDomain({
-            platformId: req.principal.platform.id,
-            ssoDomain: req.body.ssoDomain,
-            userId: req.principal.id,
-            ip: networkUtils.clientIp(req),
-        })
-    })
-
-    app.post('/sso-domain/verify', VerifySsoDomainRequest, async (req) => {
-        return authnSsoSamlService(req.log).verifySsoDomain({
-            platformId: req.principal.platform.id,
-            userId: req.principal.id,
-            ip: networkUtils.clientIp(req),
-        })
-    })
 }
 
 const AcsRequest = {
@@ -113,25 +93,4 @@ const DiscoverRequest = {
             }),
         },
     },
-}
-
-const UpdateSsoDomainRequest = {
-    config: {
-        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { deny: true },
-    },
-    preHandler: platformMustHaveFeatureEnabled((platform) => platform.plan.ssoEnabled),
-    schema: {
-        body: z.object({
-            ssoDomain: z.string().max(253).nullable(),
-        }),
-    },
-}
-
-const VerifySsoDomainRequest = {
-    config: {
-        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { deny: true },
-    },
-    preHandler: platformMustHaveFeatureEnabled((platform) => platform.plan.ssoEnabled),
 }

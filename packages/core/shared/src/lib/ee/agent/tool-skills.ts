@@ -24,15 +24,27 @@ function isMetaTool(toolName: string): boolean {
 }
 
 function effectiveToolCall({ toolName, input }: { toolName: string, input: unknown }): EffectiveToolCall {
-    if (toolName !== LAZY_TOOL_NAME || !isRecord(input) || typeof input['tool'] !== 'string') {
+    const call = toolName === LAZY_TOOL_NAME ? lazyCall(input) : undefined
+    if (call === undefined) {
         return { toolName, input }
     }
-    const innerInput = input['input']
+    const innerInput = call['input']
     if (!isRecord(innerInput)) {
-        return { toolName: input['tool'], input: innerInput }
+        return { toolName: call.tool, input: innerInput }
     }
-    const outerTitles = Object.fromEntries(CARD_TITLE_KEYS.filter((key) => typeof input[key] === 'string' && innerInput[key] === undefined).map((key) => [key, input[key]]))
-    return { toolName: input['tool'], input: { ...innerInput, ...outerTitles } }
+    const outerTitles = Object.fromEntries(CARD_TITLE_KEYS.filter((key) => typeof call[key] === 'string' && innerInput[key] === undefined).map((key) => [key, call[key]]))
+    return { toolName: call.tool, input: { ...innerInput, ...outerTitles } }
+}
+
+function lazyCall(input: unknown): (Record<string, unknown> & { tool: string }) | undefined {
+    if (!isRecord(input)) {
+        return undefined
+    }
+    if (typeof input['tool'] === 'string') {
+        return { ...input, tool: input['tool'] }
+    }
+    const { input: wrapped, ...outer } = input
+    return isRecord(wrapped) && typeof wrapped['tool'] === 'string' ? { ...outer, ...wrapped, tool: wrapped['tool'] } : undefined
 }
 
 function uncataloguedToolNames({ surface, allToolNames }: { surface: SkillSurface, allToolNames: string[] }): string[] {
@@ -99,9 +111,9 @@ const CORE_TOOL_NAMES: Record<SkillSurface, readonly string[]> = {
         'ap_show_connection_required',
         'ap_discover_action_auth',
         'ap_get_piece_props',
-        'ap_resolve_property_options',
         'ap_resolve_property_chain',
         'ap_run_task',
+        'ap_read_result',
     ],
     AGENT: [
         LOAD_SKILL_NAME,
@@ -132,6 +144,7 @@ const AGENT_SKILLS: readonly AgentSkill[] = [
             'ap_build_flow', 'ap_create_folder', 'ap_add_step', 'ap_update_step', 'ap_delete_step', 'ap_update_trigger',
             'ap_validate_flow', 'ap_validate_step_config', 'ap_test_flow', 'ap_test_step',
             'ap_search_actions', 'ap_search_triggers', 'ap_set_build_plan', 'ap_lock_and_publish',
+            'ap_resolve_property_options',
         ],
     },
     {

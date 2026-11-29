@@ -26,6 +26,16 @@ describe('agentToolSkills', () => {
         expect(agentToolSkills.effectiveToolCall({ toolName: LAZY_TOOL_NAME, input: { input: {} } }).toolName).toBe(LAZY_TOOL_NAME)
     })
 
+    it('unwraps a lazy call wrapped in an extra input object', () => {
+        expect(agentToolSkills.effectiveToolCall({ toolName: LAZY_TOOL_NAME, input: { input: { tool: 'ap_validate_flow', input: { flowId: 'x' } } } }))
+            .toEqual({ toolName: 'ap_validate_flow', input: { flowId: 'x' } })
+    })
+
+    it('keeps the labels set next to the extra input wrapper', () => {
+        expect(agentToolSkills.effectiveToolCall({ toolName: LAZY_TOOL_NAME, input: { title: 'Your flow', input: { tool: 'ap_validate_flow', input: { flowId: 'x' } } } }))
+            .toEqual({ toolName: 'ap_validate_flow', input: { flowId: 'x', title: 'Your flow' } })
+    })
+
     it('carries pill labels from the outer call into the inner input without overriding inner ones', () => {
         const effective = agentToolSkills.effectiveToolCall({
             toolName: LAZY_TOOL_NAME,
@@ -43,7 +53,7 @@ describe('agentToolSkills', () => {
     })
 
     it('sends the tools the model tends to guess directly, so the provider checks their arguments', () => {
-        for (const tool of ['ap_show_connection_picker', 'ap_show_connection_required', 'ap_discover_action_auth', 'ap_show_questions', 'ap_get_piece_props', 'ap_resolve_property_options', 'ap_resolve_property_chain']) {
+        for (const tool of ['ap_show_connection_picker', 'ap_show_connection_required', 'ap_discover_action_auth', 'ap_show_questions', 'ap_get_piece_props', 'ap_resolve_property_chain']) {
             expect(CORE_TOOL_NAMES.CHAT).toContain(tool)
         }
         expect(CORE_TOOL_NAMES.AGENT).toContain('ap_show_connection_picker')
