@@ -106,28 +106,28 @@ jobs:
             workerReplicas: 0
             fileStorage: DB
             executionMode: SANDBOX_CODE_ONLY
-            grepInvert: Piece isolation|@quarantine
+            grepInvert: '@quarantine'
           - name: ee, split, s3 signed urls, process sandbox
             edition: ee
             containerType: APP
             workerReplicas: 1
             fileStorage: S3
             executionMode: SANDBOX_PROCESS
-            grepInvert: Piece isolation|@quarantine|@surface
+            grepInvert: '@quarantine|@surface'
           - name: ce, shared, s3 signed urls, unsandboxed
             edition: ce
             containerType: WORKER_AND_APP
             workerReplicas: 0
             fileStorage: S3
             executionMode: UNSANDBOXED
-            grepInvert: Piece isolation|@quarantine
+            grepInvert: '@quarantine'
           - name: ce, split, db, unsandboxed
             edition: ce
             containerType: APP
             workerReplicas: 1
             fileStorage: DB
             executionMode: UNSANDBOXED
-            grepInvert: Piece isolation|@quarantine|@surface
+            grepInvert: '@quarantine|@surface'
     env:
       # The EE configs add the mail catcher. The CE configs keep no SMTP, so the invite dialog still shows the link.
       COMPOSE_FILE: benchmark/docker-compose.yml${{ matrix.fileStorage == 'S3' && ':benchmark/docker-compose.minio.yml' || '' }}${{ matrix.edition == 'ee' && ':benchmark/docker-compose.mail.yml' || '' }}
@@ -225,7 +225,6 @@ jobs:
 
       # The container joins the stack network and mounts the workspace at the same path, so the env paths hold.
       # If the background pull is still running, this pull joins it.
-      # Piece isolation exercises the Cloud piece sync, which this stack turns off.
       # The filter goes in E2E_GREP_INVERT, not --grep-invert: Playwright runs a dependency project, here the parallel one before platform-state, without the CLI filters.
       - name: Run E2E tests
         env:
