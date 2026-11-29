@@ -27,6 +27,7 @@ const EXPECTED_MAPPING: [string, Permission | undefined, Permission | undefined]
     ['folders', Permission.READ_FOLDER, Permission.WRITE_FOLDER],
     ['tables', Permission.READ_TABLE, Permission.WRITE_TABLE],
     ['agents', Permission.READ_AGENT, Permission.WRITE_AGENT],
+    ['evals', Permission.READ_EVAL, Permission.WRITE_EVAL],
     [
       'knowledge-base',
       Permission.READ_KNOWLEDGE_BASE,
@@ -83,8 +84,8 @@ describe('the permission grid mapping', () => {
     expect(missing).toEqual([Permission.PUBLISH_SENSITIVE_FLOW_ACCESS]);
   });
 
-  it('has 30 boxes, which is what the counter promises', () => {
-    expect(rolePermissionModel.totalBoxes()).toBe(30);
+  it('has 32 boxes, which is what the counter promises', () => {
+    expect(rolePermissionModel.totalBoxes()).toBe(32);
   });
 
   it('keeps view permanently on only where a role cannot function without it', () => {
@@ -99,8 +100,8 @@ describe('the permission grid mapping', () => {
 describe('the built-in bases', () => {
   it.each([
     ['Nothing' as const, [Permission.READ_FLOW, Permission.READ_PROJECT], 2],
-    ['Viewer' as const, rolePermissions[DefaultProjectRole.VIEWER], 12],
-    ['Editor' as const, rolePermissions[DefaultProjectRole.EDITOR], 25],
+    ['Viewer' as const, rolePermissions[DefaultProjectRole.VIEWER], 13],
+    ['Editor' as const, rolePermissions[DefaultProjectRole.EDITOR], 27],
   ])('%s seeds the stored set and counts %i', (base, expected, count) => {
     const permissions = rolePermissionModel.basePermissions({ base });
     expect(new Set(permissions)).toEqual(new Set(expected));
