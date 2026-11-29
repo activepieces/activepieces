@@ -142,13 +142,12 @@ const PieceSelectorContent = ({
     }
   }, [isOpen]);
   const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
-  const { pieceModel: aiPieceModel, isSuccess: isAiPieceLoaded } =
-    piecesHooks.usePiece({
-      name: '@activepieces/piece-ai',
-      projectId: authenticationSession.getProjectId() ?? undefined,
-    });
+  const { pieceModel: aiPieceModel } = piecesHooks.useAvailablePiece({
+    name: '@activepieces/piece-ai',
+    projectId: authenticationSession.getProjectId() ?? undefined,
+  });
   const isAiPieceAvailable =
-    isAiPieceLoaded && Object.keys(aiPieceModel?.actions ?? {}).length > 0;
+    Object.keys(aiPieceModel?.actions ?? {}).length > 0;
   const clearSearch = () => {
     setSearchQuery('');
     setSelectedPieceMetadataInPieceSelector(null);

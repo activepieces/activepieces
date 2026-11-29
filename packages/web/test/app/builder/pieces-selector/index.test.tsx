@@ -6,7 +6,11 @@ import {
   PieceSelectorConfig,
   StepLocationRelativeToParent,
 } from '@activepieces/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -95,7 +99,7 @@ vi.mock('@/app/builder/pieces-selector/pieces-card-list', () => ({
 }));
 
 import { PieceSelector } from '@/app/builder/pieces-selector';
-import { PieceSelectorOperation } from '@/features/pieces';
+import { pieceCacheUtils, PieceSelectorOperation } from '@/features/pieces';
 
 globalThis.ResizeObserver = class {
   observe() {}
@@ -120,28 +124,76 @@ describe('PieceSelector AI & Agents tab', () => {
     expect(aiTab()).toBeNull();
   });
 
-  it('stays hidden on every open when the AI piece is excluded by a piece set', async () => {
-    const firstOpenRefetch = Promise.withResolvers<never>();
+  it('requests an excluded AI piece once across reopens, a new selector and a window focus', async () => {
+    mocks.getPiece.mockRejectedValue(apiError(404));
+    const queryClient = createQueryClient();
+    const { rerender } = render(
+      selectorTree({ queryClient, withSecondSelector: false }),
+    );
+    await waitFor(() => expect(mocks.getPiece).toHaveBeenCalledTimes(1));
+    await settle();
+
+    for (let open = 0; open < 5; open++) {
+      await openSelector();
+      expect(aiTab()).toBeNull();
+      act(() => mocks.setOpenedSelectorId(null));
+    }
+
+    rerender(selectorTree({ queryClient, withSecondSelector: true }));
+    await settle();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await openSelector();
+
+    expect(aiTab()).toBeNull();
+    expect(mocks.getPiece).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays hidden after a server error and asks again on the next open', async () => {
+    const retry = Promise.withResolvers<ReturnType<typeof aiPiece>>();
     mocks.getPiece
-      .mockRejectedValueOnce(pieceNotFoundError())
-      .mockReturnValueOnce(firstOpenRefetch.promise)
-      .mockReturnValueOnce(new Promise(() => undefined));
+      .mockRejectedValueOnce(apiError(500))
+      .mockReturnValueOnce(retry.promise);
     const queryClient = mountSelector();
     await waitFor(() => expect(aiPieceQueryStatus(queryClient)).toBe('error'));
 
     await openSelector();
 
     expect(mocks.getPiece).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('tab', { name: 'Apps' })).toBeTruthy();
     expect(aiTab()).toBeNull();
 
-    firstOpenRefetch.reject(pieceNotFoundError());
-    await waitFor(() => expect(aiPieceQueryStatus(queryClient)).toBe('error'));
-    act(() => mocks.setOpenedSelectorId(null));
+    await act(async () => retry.resolve(aiPiece()));
+
+    expect(
+      await screen.findByRole('tab', { name: 'AI & Agents' }),
+    ).toBeTruthy();
+  });
+
+  it('follows a piece set change once the piece caches are invalidated', async () => {
+    const refetch = Promise.withResolvers<ReturnType<typeof aiPiece>>();
+    mocks.getPiece
+      .mockRejectedValueOnce(apiError(404))
+      .mockReturnValueOnce(refetch.promise);
+    const queryClient = mountSelector();
+    await waitFor(() =>
+      expect(aiPieceQueryStatus(queryClient)).toBe('success'),
+    );
     await openSelector();
 
-    expect(mocks.getPiece).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      pieceCacheUtils.invalidatePieceCaches(queryClient).catch(() => undefined);
+    });
+
+    expect(mocks.getPiece).toHaveBeenCalledTimes(2);
     expect(aiTab()).toBeNull();
+
+    await act(async () => refetch.resolve(aiPiece()));
+
+    expect(
+      await screen.findByRole('tab', { name: 'AI & Agents' }),
+    ).toBeTruthy();
   });
 
   it('stays hidden when the AI piece loads without actions', async () => {
@@ -206,19 +258,42 @@ const ADD_ACTION: PieceSelectorOperation = {
 };
 
 function mountSelector(): QueryClient {
-  const queryClient = new QueryClient();
-  render(
+  const queryClient = createQueryClient();
+  render(selectorTree({ queryClient, withSecondSelector: false }));
+  return queryClient;
+}
+
+function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function selectorTree({
+  queryClient,
+  withSecondSelector,
+}: {
+  queryClient: QueryClient;
+  withSecondSelector: boolean;
+}) {
+  return (
     <QueryClientProvider client={queryClient}>
       <PieceSelector id="add-step" operation={ADD_ACTION}>
         <button type="button">{'Add step'}</button>
       </PieceSelector>
-    </QueryClientProvider>,
+      {withSecondSelector && (
+        <PieceSelector id="add-another-step" operation={ADD_ACTION}>
+          <button type="button">{'Add another step'}</button>
+        </PieceSelector>
+      )}
+    </QueryClientProvider>
   );
-  return queryClient;
 }
 
 async function openSelector() {
   fireEvent.click(screen.getByRole('button', { name: 'Add step' }));
+  await settle();
+}
+
+async function settle() {
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
@@ -229,8 +304,8 @@ function aiTab() {
 function aiPieceQueryStatus(queryClient: QueryClient) {
   return queryClient
     .getQueryCache()
-    .findAll({ queryKey: ['piece', '@activepieces/piece-ai'] })[0]?.state
-    .status;
+    .findAll({ queryKey: ['piece-availability', '@activepieces/piece-ai'] })[0]
+    ?.state.status;
 }
 
 function aiPiece() {
@@ -242,13 +317,13 @@ function aiPiece() {
   };
 }
 
-function pieceNotFoundError() {
+function apiError(status: number) {
   const config = { headers: new AxiosHeaders() };
-  return new AxiosError('Not Found', 'ERR_BAD_REQUEST', config, undefined, {
-    data: { code: 'ENTITY_NOT_FOUND', params: {} },
-    status: 404,
-    statusText: 'Not Found',
-    headers: {},
+  return new AxiosError(
+    `Request failed with status code ${status}`,
+    'ERR_BAD_RESPONSE',
     config,
-  });
+    undefined,
+    { data: {}, status, statusText: '', headers: {}, config },
+  );
 }
