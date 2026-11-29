@@ -23,7 +23,6 @@ GET /v1/worker-machines/sandbox-metrics/prometheus
 | `activepieces_sandbox_external_memory_bytes` | `worker_id`, `host`, `box_id` | Memory held outside the V8 heap by JS objects, mostly `Buffer` data. Not capped by `AP_SANDBOX_MEMORY_LIMIT` |
 | `activepieces_sandbox_busy` | `worker_id`, `host`, `box_id` | `1` while the sandbox runs a job, `0` when idle |
 | `activepieces_sandbox_piece_memory_usage_bytes` | `worker_id`, `host`, `box_id`, `piece`, `version` | Estimated live JS heap held by each piece loaded in the sandbox. Refreshed every 60 seconds, not every 15 like the other sandbox metrics |
-| `activepieces_sandbox_memory_limit_bytes` | `worker_id`, `host` | Configured `AP_SANDBOX_MEMORY_LIMIT`. Caps the V8 heap only |
 
 ```
 # HELP activepieces_sandbox_memory_usage_bytes Total resident memory of the sandbox process and its children: V8 heap plus buffers, native memory and the Node runtime. This is what counts against the container memory limit

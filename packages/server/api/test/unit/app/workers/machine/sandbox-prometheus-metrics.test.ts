@@ -2,7 +2,7 @@ import { WorkerMachineStatus, WorkerMachineType, WorkerMachineWithStatus } from 
 import { describe, expect, it } from 'vitest'
 import { sandboxPrometheusMetrics } from '../../../../../src/app/workers/machine/sandbox-prometheus-metrics'
 
-function fakeWorker({ workerId, sandboxes, memoryLimitKb }: FakeWorkerParams): WorkerMachineWithStatus {
+function fakeWorker({ workerId, sandboxes }: FakeWorkerParams): WorkerMachineWithStatus {
     return {
         id: workerId,
         created: '2026-01-01T00:00:00.000Z',
@@ -17,7 +17,7 @@ function fakeWorker({ workerId, sandboxes, memoryLimitKb }: FakeWorkerParams): W
             totalCpuCores: 2,
             ip: 'worker-"a"',
             diskInfo: { total: 100, free: 25, used: 75, percentage: 75 },
-            workerProps: { SANDBOX_MEMORY_LIMIT: memoryLimitKb },
+            workerProps: { SANDBOX_MEMORY_LIMIT: '1048576' },
             sandboxes,
         },
     }
@@ -28,7 +28,6 @@ describe('sandboxPrometheusMetrics.format', () => {
         const output = sandboxPrometheusMetrics.format({
             workers: [fakeWorker({
                 workerId: 'w1',
-                memoryLimitKb: '1048576',
                 sandboxes: [
                     {
                         sandboxId: 'sb-a',
@@ -64,16 +63,13 @@ describe('sandboxPrometheusMetrics.format', () => {
             '# HELP activepieces_sandbox_piece_memory_usage_bytes Estimated live JS heap held by each piece loaded in the sandbox. Each sandbox refreshes it every 60 seconds, the other sandbox metrics every 15',
             '# TYPE activepieces_sandbox_piece_memory_usage_bytes gauge',
             'activepieces_sandbox_piece_memory_usage_bytes{worker_id="w1",host="worker-\\"a\\"",box_id="1",piece="@activepieces/piece-slack",version="0.9.1"} 120',
-            '# HELP activepieces_sandbox_memory_limit_bytes Configured AP_SANDBOX_MEMORY_LIMIT for each sandbox on the worker. It caps the V8 heap only, not activepieces_sandbox_memory_usage_bytes',
-            '# TYPE activepieces_sandbox_memory_limit_bytes gauge',
-            'activepieces_sandbox_memory_limit_bytes{worker_id="w1",host="worker-\\"a\\""} 1073741824',
             '',
         ].join('\n'))
     })
 
     it('omits metrics that have no samples', () => {
         const output = sandboxPrometheusMetrics.format({
-            workers: [fakeWorker({ workerId: 'w1', memoryLimitKb: undefined, sandboxes: [] })],
+            workers: [fakeWorker({ workerId: 'w1', sandboxes: [] })],
         })
 
         expect(output).toBe('\n')
@@ -86,6 +82,5 @@ describe('sandboxPrometheusMetrics.format', () => {
 
 type FakeWorkerParams = {
     workerId: string
-    memoryLimitKb: string | undefined
     sandboxes: WorkerMachineWithStatus['information']['sandboxes']
 }

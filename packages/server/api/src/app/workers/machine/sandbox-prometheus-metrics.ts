@@ -1,23 +1,6 @@
 import { isNil } from '@activepieces/core-utils'
 import { SandboxHeapUsage, WorkerMachineWithStatus } from '@activepieces/shared'
 
-export const sandboxPrometheusMetrics = {
-    format: ({ workers }: FormatParams): string => {
-        return METRICS
-            .map((metric) => ({ metric, samples: workers.flatMap(metric.collect) }))
-            .filter(({ samples }) => samples.length > 0)
-            .map(({ metric, samples }) => [
-                `# HELP ${metric.name} ${metric.help}`,
-                `# TYPE ${metric.name} gauge`,
-                ...samples.map((sample) => `${metric.name}{${formatLabels(sample.labels)}} ${sample.value}`),
-            ].join('\n'))
-            .join('\n')
-            .concat('\n')
-    },
-}
-
-const BYTES_PER_KB = 1024
-
 const METRICS: Metric[] = [
     {
         name: 'activepieces_sandbox_memory_usage_bytes',
@@ -58,17 +41,6 @@ const METRICS: Metric[] = [
             value: piece.memoryUsageBytes,
         }))),
     },
-    {
-        name: 'activepieces_sandbox_memory_limit_bytes',
-        help: 'Configured AP_SANDBOX_MEMORY_LIMIT for each sandbox on the worker. It caps the V8 heap only, not activepieces_sandbox_memory_usage_bytes',
-        collect: (worker) => {
-            const limitKb = Number(worker.information.workerProps.SANDBOX_MEMORY_LIMIT)
-            if (isNil(worker.information.workerProps.SANDBOX_MEMORY_LIMIT) || !Number.isFinite(limitKb)) {
-                return []
-            }
-            return [{ labels: workerLabels(worker), value: limitKb * BYTES_PER_KB }]
-        },
-    },
 ]
 
 function heapSamples({ worker, read }: HeapSamplesParams): Sample[] {
@@ -89,6 +61,21 @@ function formatLabels(labels: Record<string, string>): string {
     return Object.entries(labels)
         .map(([key, value]) => `${key}="${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`)
         .join(',')
+}
+
+export const sandboxPrometheusMetrics = {
+    format: ({ workers }: FormatParams): string => {
+        return METRICS
+            .map((metric) => ({ metric, samples: workers.flatMap(metric.collect) }))
+            .filter(({ samples }) => samples.length > 0)
+            .map(({ metric, samples }) => [
+                `# HELP ${metric.name} ${metric.help}`,
+                `# TYPE ${metric.name} gauge`,
+                ...samples.map((sample) => `${metric.name}{${formatLabels(sample.labels)}} ${sample.value}`),
+            ].join('\n'))
+            .join('\n')
+            .concat('\n')
+    },
 }
 
 type FormatParams = {
