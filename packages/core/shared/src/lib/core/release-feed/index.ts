@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { BreakingChangeEdition, BreakingChangeImpact, BreakingChangeInstallMethod } from '../breaking-change'
 
+export * from './release-version'
+
 export enum ReleaseKind {
     MINOR = 'minor',
     PATCH = 'patch',

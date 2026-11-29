@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { ReleaseFeedEntry, ReleaseKind } from '@activepieces/shared'
+import { ReleaseFeedEntry, ReleaseKind, releaseVersion } from '@activepieces/shared'
 import fs from 'fs'
 import path from 'path'
 import { apLogger } from './ap-logger'
@@ -31,29 +31,7 @@ function readCurrentRelease(): string {
 }
 
 function highestTag({ entries }: { entries: ReleaseFeedEntry[] }): string | null {
-    return entries.reduce<string | null>((highest, entry) => isNil(highest) || compareTags({ a: entry.tag, b: highest }) > 0 ? entry.tag : highest, null)
-}
-
-function compareTags({ a, b }: { a: string, b: string }): number {
-    const [coreA, preA] = a.split('-', 2)
-    const [coreB, preB] = b.split('-', 2)
-    const partsA = coreA.split('.').map(Number)
-    const partsB = coreB.split('.').map(Number)
-    for (let i = 0; i < 3; i++) {
-        if (partsA[i] !== partsB[i]) {
-            return partsA[i] - partsB[i]
-        }
-    }
-    if (preA === preB) {
-        return 0
-    }
-    if (preA === undefined) {
-        return -1
-    }
-    if (preB === undefined) {
-        return 1
-    }
-    return preA.localeCompare(preB, undefined, { numeric: true })
+    return entries.reduce<string | null>((highest, entry) => isNil(highest) || releaseVersion.compare({ a: entry.tag, b: highest }) > 0 ? entry.tag : highest, null)
 }
 
 export const apVersionUtil = {
@@ -69,9 +47,8 @@ export const apVersionUtil = {
     },
     getHotfixOnLine({ entries, running }: { entries: ReleaseFeedEntry[], running: string }): string | null {
         const line = running.split('.').slice(0, 2).join('.')
-        return highestTag({ entries: entries.filter((entry) => entry.kind === ReleaseKind.HOTFIX && entry.line === line && compareTags({ a: entry.tag, b: running }) > 0) })
+        return highestTag({ entries: entries.filter((entry) => entry.kind === ReleaseKind.HOTFIX && entry.line === line && releaseVersion.compare({ a: entry.tag, b: running }) > 0) })
     },
-    compareTags,
     //could be null if the other is running on something older than 0.85.0
     versionsAreCompatible({ versionA, versionB }: { versionA: string | undefined, versionB: string | undefined }): boolean {
         if (isNil(versionA) || isNil(versionB)) {
