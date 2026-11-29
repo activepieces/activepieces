@@ -15,7 +15,7 @@ export const countAction = createAction({
     list: Property.Dropdown({ 
       auth: sendyAuth,
       displayName: 'List',
-      description: 'Only confirmed, subscribed people are counted.',
+      description: 'The list to count.',
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>

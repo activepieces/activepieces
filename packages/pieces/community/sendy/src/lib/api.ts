@@ -23,6 +23,13 @@ const isSuccess = (text: string) => {
   return terms.some((term) => lowercase.includes(term.toLowerCase()));
 };
 
+const withoutBlankValues = (body: KeyValuePair) =>
+  Object.fromEntries(
+    Object.entries(body).filter(
+      ([, value]) => value !== undefined && value !== ''
+    )
+  );
+
 const sendyPostAPI = async (
   api: string,
   auth: SendyAuthType,
@@ -30,14 +37,16 @@ const sendyPostAPI = async (
 ) => {
   const { apiKey, domain, brandId } = auth.props;
 
-  body['api_key'] = apiKey;
-  body['brand_id'] = brandId;
-
   const request: HttpRequest = {
     method: HttpMethod.POST,
     url: `${domain}${api}`,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body,
+    body: {
+      ...withoutBlankValues(body),
+      api_key: apiKey,
+      brand_id: brandId,
+    },
+    redactBodyInErrors: true,
   };
   const response = await httpClient.sendRequest(request);
 

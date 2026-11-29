@@ -13,7 +13,7 @@ export const deleteAction = createAction({
   classification: 'DESTRUCTIVE',
   auth: sendyAuth,
   displayName: 'Delete Subscriber',
-  description: 'Remove a subscriber from a list for good.',
+  description: 'Delete a subscriber from a list.',
   audience: 'both',
   aiMetadata: { description: 'Permanently removes a subscriber, identified by email, from a specific Sendy list. Use to purge a contact rather than just unsubscribing them. Requires the list and a valid email; deleting an already-absent subscriber has no further effect, so repeating the call is effectively idempotent.', idempotent: true },
   props: {

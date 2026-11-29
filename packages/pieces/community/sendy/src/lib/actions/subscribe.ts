@@ -15,7 +15,7 @@ export const subscribeAction = createAction({
   displayName: 'Subscribe',
   description: 'Add a subscriber to a list.',
   audience: 'both',
-  aiMetadata: { description: 'Adds a subscriber (by email, plus optional name, country, IP, referrer) to a single Sendy list. Use to opt a contact into one list; for several lists at once use Subscribe Multiple Lists instead. Honors the list\'s double opt-in unless the silent flag forces single opt-in. Effectively an upsert on the email, so re-running with the same email is safe.', idempotent: true },
+  aiMetadata: { description: 'Adds a subscriber (by email, plus optional name, country, IP, referrer) to a single Sendy list. Use to opt a contact into one list; for several lists at once use Subscribe to Multiple Lists instead. Honors the list\'s double opt-in unless the silent flag forces single opt-in. Effectively an upsert on the email, so re-running with the same email is safe.', idempotent: true },
   props: {
     list: Property.Dropdown({
       auth: sendyAuth,
@@ -34,7 +34,7 @@ export const subscribeAction = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Fills the [Name] tag in your emails.',
+      description: "The subscriber's name.",
       placeholder: 'Jane Doe',
       width: 'half',
       required: false,

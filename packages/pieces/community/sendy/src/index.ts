@@ -19,7 +19,7 @@ export const sendy = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/sendy.png',
   categories: [PieceCategory.MARKETING],
-  authors: ["joeworkman","kishanprmr","abuaboud"],
+  authors: ["joeworkman","kishanprmr","abuaboud","Talaljaber"],
   actions: [
     countAction,
     createCampaignAction,

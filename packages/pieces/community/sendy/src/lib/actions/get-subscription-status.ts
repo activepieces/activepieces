@@ -20,7 +20,7 @@ export const statusAction = createAction({
     list: Property.Dropdown({
       auth: sendyAuth,
       displayName: 'List',
-      description: 'Returns Subscribed, Unsubscribed, Unconfirmed, Bounced or Complained.',
+      description: 'The list to check the subscriber on.',
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>

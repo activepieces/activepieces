@@ -64,9 +64,11 @@ export const sendyAuth = PieceAuth.CustomAuth({
 
 const validateAuth = async (auth: SendyAuthType) => {
   const response = await getLists(auth);
-  if (response.success !== true) {
+  if (response.success !== true && response.text.trim() !== NO_LISTS_FOUND) {
     throw new Error(
       `Authentication failed. Please check your domain and API key and try again. ${response.text}`
     );
   }
 };
+
+const NO_LISTS_FOUND = 'No lists found';

@@ -26,7 +26,7 @@ export async function buildListDropdown(auth: SendyAuthType) {
       placeholder: 'Please connect your account first',
     };
   }
-  const response = await getLists(auth);
+  const response = await getLists(auth, { include_hidden: 'yes' });
   const options = response.data.map((list) => {
     return { label: list.name, value: list.id };
   });

@@ -34,7 +34,7 @@ export const subscribeMultipleAction = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Fills the [Name] tag in your emails.',
+      description: "The subscriber's name.",
       placeholder: 'Jane Doe',
       width: 'half',
       required: false,

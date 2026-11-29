@@ -6,8 +6,6 @@ import {
 import { createCampaign } from '../api';
 import { buildListDropdown } from '../props';
 import { sendyAuth, SendyAuthType } from '../auth';
-import * as z from 'zod/mini'
-import { propsValidation } from '@activepieces/pieces-common';
 
 export const createCampaignAction = createAction({
   name: 'create_campaign',
@@ -129,7 +127,7 @@ export const createCampaignAction = createAction({
     }),
     queryString: Property.ShortText({
       displayName: 'Link Tracking Tags',
-      description: 'Added to every link, e.g. Google Analytics UTM tags.',
+      description: 'Tracking tags for links, e.g. Google Analytics UTM tags.',
       placeholder: 'utm_source=sendy&utm_medium=email',
       required: false,
       advanced: true,
@@ -142,13 +140,13 @@ export const createCampaignAction = createAction({
     }),
     schedule: Property.DateTime({
       displayName: 'Schedule',
-      description: 'With Send Campaign on, sends at this time. Minutes in steps of 5.',
+      description: 'With Send Campaign on, sends at this time; minutes must be in steps of 5.',
       placeholder: '2026-06-15T18:05:00Z',
       required: false,
     }),
     timezone: Property.StaticDropdown({
       displayName: 'Timezone',
-      description: 'For the schedule. Empty uses your Sendy timezone.',
+      description: 'Only applies with a Schedule; empty uses your Sendy default timezone.',
       required: false,
       options: {
         options: [
