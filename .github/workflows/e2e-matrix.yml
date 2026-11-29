@@ -159,6 +159,7 @@ jobs:
       # Global setup activates this key on the new platform; the app reads no license from its env.
       E2E_LICENSE_KEY: ${{ matrix.edition == 'ee' && secrets.E2E_LICENSE_KEY || '' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/packages/tests-e2e/test-results/results.json
+      E2E_UPLOAD_PATH: ${{ matrix.edition == 'ee' && 'packages/tests-e2e/test-results/results.json' || 'packages/tests-e2e/test-results/' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -256,8 +257,16 @@ jobs:
         id: license-key-check
         if: always()
         run: |
-          if [ -n "$E2E_LICENSE_KEY" ] && grep -rqsF -- "$E2E_LICENSE_KEY" packages/tests-e2e/test-results/; then
+          [ -n "$E2E_LICENSE_KEY" ] || exit 0
+          if grep -rqsF -- "$E2E_LICENSE_KEY" "$E2E_UPLOAD_PATH"; then
             echo "::error::The test results hold E2E_LICENSE_KEY, so they are not uploaded"
+            exit 1
+          fi
+          # The JSON reporter stores attachment bodies and binary output as base64, which the grep cannot see.
+          if [ -f "$PLAYWRIGHT_JSON_OUTPUT_FILE" ] && ! jq -e --arg key "$E2E_LICENSE_KEY" \
+            'all(.. | objects | (.attachments[]?.body, .stdout[]?.buffer, .stderr[]?.buffer) | strings | @base64d; contains($key) | not)' \
+            "$PLAYWRIGHT_JSON_OUTPUT_FILE" > /dev/null; then
+            echo "::error::The base64 attachments or output in results.json hold E2E_LICENSE_KEY, or the file does not parse, so the results are not uploaded"
             exit 1
           fi
 
@@ -266,7 +275,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: e2e-matrix-${{ strategy.job-index }}
-          path: ${{ matrix.edition == 'ee' && 'packages/tests-e2e/test-results/results.json' || 'packages/tests-e2e/test-results/' }}
+          path: ${{ env.E2E_UPLOAD_PATH }}
           retention-days: 14
 
       - name: Teardown
