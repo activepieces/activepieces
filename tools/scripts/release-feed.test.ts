@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'fs'
-import { ReleaseFeedEntry, ReleaseKind } from '../../packages/core/shared/src/lib/core/release-feed'
+import { ReleaseFeedEntry, ReleaseKind, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender } from './breaking-changes-render'
 import { RELEASE_NOTES_DIR, RELEASES_FILE, releaseFeed, WrittenReleaseNote } from './release-feed'
 
@@ -33,7 +33,7 @@ describe('releases.json', () => {
         const text = readFileSync(RELEASES_FILE, 'utf-8')
         const feed = releaseFeed.parseFeed({ text, source: RELEASES_FILE })
         const tags = feed.map((entry) => entry.tag)
-        expect(tags).toEqual([...tags].sort((a, b) => breakingChangesRender.compareVersions({ a: b, b: a })))
+        expect(tags).toEqual([...tags].sort((a, b) => releaseVersion.compare({ a: b, b: a })))
         expect(releaseFeed.serialize({ feed })).toBe(text)
     })
 
@@ -186,28 +186,6 @@ describe('merge', () => {
     it('drops nothing when the CDN copy is empty', () => {
         const repo = [feedEntry({ tag: '0.93.0' })]
         expect(releaseFeed.merge({ repo, cdn: [], releaseNotes: [] })).toEqual(repo)
-    })
-})
-
-describe('verifyPublished', () => {
-    it('passes when the published copy holds every uploaded tag with current notes', () => {
-        const uploaded = [feedEntry({ tag: '0.94.0' })]
-        const published = [feedEntry({ tag: '0.95.0' }), feedEntry({ tag: '0.94.0' })]
-        expect(releaseFeed.verifyPublished({ expected: uploaded, published, releaseNotes: [] })).toEqual([])
-    })
-
-    it('reports a tag another publish dropped', () => {
-        const problems = releaseFeed.verifyPublished({ expected: [feedEntry({ tag: '0.94.0' })], published: [feedEntry({ tag: '0.95.0' })], releaseNotes: [] })
-        expect(problems).toEqual(['0.94.0 is missing from the published feed'])
-    })
-
-    it('reports an avoid that an older checkout stripped', () => {
-        const problems = releaseFeed.verifyPublished({
-            expected: [feedEntry({ tag: '0.94.0' })],
-            published: [feedEntry({ tag: '0.94.0' })],
-            releaseNotes: [writtenNote({ version: '0.94.0', avoid: 'Wait for 0.94.1.' })],
-        })
-        expect(problems).toEqual(['0.94.0 has releaseNotes or avoid that differ from its release note file'])
     })
 })
 

@@ -341,7 +341,7 @@ jobs:
             linux/arm64
           push: true
           build-args: |
-            AP_RELEASE_TAG=${{ inputs.tag }}
+            AP_RELEASE_TAG=${{ needs.cut.outputs.tag }}
           tags: |
             activepieces/activepieces:${{ needs.cut.outputs.tag }}
             ghcr.io/activepieces/activepieces:${{ needs.cut.outputs.tag }}

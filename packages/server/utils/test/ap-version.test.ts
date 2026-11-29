@@ -138,6 +138,16 @@ describe('apVersionUtil.getLatestRelease', () => {
         expect(apVersionUtil.getLatestRelease({ entries })).toBe('0.93.1')
     })
 
+    it('ranks a release above its own rc and a later rc above both', async () => {
+        const apVersionUtil = await loadApVersionUtil()
+        const entries = [
+            feedEntry({ tag: '0.93.0', kind: ReleaseKind.MINOR }),
+            feedEntry({ tag: '0.93.0-rc.3', kind: ReleaseKind.MINOR }),
+        ]
+        expect(apVersionUtil.getLatestRelease({ entries })).toBe('0.93.0')
+        expect(apVersionUtil.getLatestRelease({ entries: [...entries, feedEntry({ tag: '0.93.1', kind: ReleaseKind.PATCH })] })).toBe('0.93.1')
+    })
+
     it('returns null for an empty feed instead of 0.0.0', async () => {
         const apVersionUtil = await loadApVersionUtil()
         expect(apVersionUtil.getLatestRelease({ entries: [] })).toBeNull()
@@ -164,6 +174,16 @@ describe('apVersionUtil.getHotfixOnLine', () => {
         ]
         expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-hotfix.2' })).toBeNull()
         expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-hotfix.1' })).toBe('0.92.3-hotfix.2')
+    })
+
+    it('offers the hotfix to an instance on an rc of the same release, and orders hotfix numbers numerically', async () => {
+        const apVersionUtil = await loadApVersionUtil()
+        const entries = [
+            feedEntry({ tag: '0.92.3-hotfix.2', kind: ReleaseKind.HOTFIX }),
+            feedEntry({ tag: '0.92.3-hotfix.10', kind: ReleaseKind.HOTFIX }),
+        ]
+        expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-rc.1' })).toBe('0.92.3-hotfix.10')
+        expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-hotfix.10' })).toBeNull()
     })
 
     it('returns null when the only hotfixes on the line are older than the running release', async () => {
