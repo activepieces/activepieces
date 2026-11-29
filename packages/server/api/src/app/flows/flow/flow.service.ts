@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { ActivepiecesError, apId, Cursor, ErrorCode, FlowId, FlowVersionId, isNil, Metadata, PlatformId, ProjectId, SeekPage, tryCatch, UserId } from '@activepieces/core-utils'
 import { apDayjs, apDayjsDuration } from '@activepieces/server-utils'
 import { CreateFlowRequest, Flow, FlowCreator, FlowOperationRequest, FlowOperationStatus, FlowOperationType, flowPieceUtil, FlowStatus, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, FlowVersionState, PopulatedFlow, requiredActionsUtil, SharedTemplate, TelemetryEventName, TemplateStatus, TemplateType, TriggerSource, UncategorizedFolderId, UserWithMetaInformation } from '@activepieces/shared'
@@ -336,10 +335,6 @@ export const flowService = (log: FastifyBaseLogger) => ({
 
         assertFlowIsNotNull(flow)
         return flow
-    },
-
-    async runWithDraftLock<T>({ flowId, fn }: { flowId: FlowId, fn: () => Promise<T> }): Promise<T> {
-        return withDraftLock({ flowId, log, fn })
     },
 
     async update({
@@ -825,15 +820,10 @@ async function withDraftLock<T>({ flowId, log, fn }: {
     log: FastifyBaseLogger
     fn: () => Promise<T>
 }): Promise<T> {
-    const key = `flow-draft-update-${flowId}`
-    const held = heldDraftLocks.getStore() ?? []
-    if (held.includes(key)) {
-        return fn()
-    }
     return distributedLock(log).runExclusive({
-        key,
+        key: `flow-draft-update-${flowId}`,
         timeoutInSeconds: DRAFT_UPDATE_LOCK_TIMEOUT_SECONDS,
-        fn: () => heldDraftLocks.run([...held, key], fn),
+        fn,
     })
 }
 
@@ -1347,4 +1337,3 @@ async function createNewDraftIfVersionIsPublished({
 }
 
 const DRAFT_UPDATE_LOCK_TIMEOUT_SECONDS = 60
-const heldDraftLocks = new AsyncLocalStorage<string[]>()

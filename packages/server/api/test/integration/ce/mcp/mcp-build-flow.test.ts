@@ -1,5 +1,6 @@
 import { apId } from '@activepieces/core-utils'
 import { EngineResponseStatus, FlowActionType, FlowOperationType, flowStructureUtil, FlowTrigger, FlowTriggerType, McpServerType, Note, NoteColorVariant, PackageType, PieceType, ProjectScopedMcpServer, SampleDataFileType, StepLocationRelativeToParent } from '@activepieces/shared'
+import { toolResultView } from '@activepieces/server-utils'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -344,35 +345,37 @@ describe('ap_apply_flow_operations', () => {
         expect(after.version.notes).toEqual([teammateNote])
     })
 
-    it('keeps a teammate\'s save made while the batch runs when the batch rolls back', async () => {
+    it('stops and skips rollback when a teammate saves between operations', async () => {
         const { mcp, projectId, flowId } = await setupFlowWithCodeStep()
-        const { platformId } = await projectService(mockLog).getOneOrThrow(projectId)
-        const batchRunning = new Promise<void>((resolve) => {
-            vi.spyOn(userInteractionWatcher, 'submitAndWaitForResponse').mockImplementation(async () => {
-                resolve()
-                await new Promise((wait) => setTimeout(wait, 500))
-                return { status: EngineResponseStatus.OK, response: { options: LABEL_OPTIONS } }
-            })
+        const draft = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId })
+        const textOf = toolResultView.textOf
+        const teammateSaves: Promise<unknown>[] = []
+        vi.spyOn(toolResultView, 'textOf').mockImplementation((result) => {
+            if (teammateSaves.length === 0) {
+                teammateSaves.push(db.update('flow_version', draft.version.id, { displayName: 'Teammate title', updated: new Date(Date.now() + 1000).toISOString() }))
+            }
+            return textOf(result)
         })
 
         const batch = apApplyFlowOperationsTool({ mcp }, mockLog).execute({
             flowId,
             operations: [
-                { type: 'update_step', stepName: 'step_1', displayName: 'Should Not Stick' },
-                { type: 'add_step', displayName: 'Label it', pieceName: MAIL, actionName: 'label_email', input: { label: 'Input/To Respond' }, parentStepName: 'step_1', stepLocationRelativeToParent: 'AFTER' },
+                { type: 'update_step', stepName: 'step_1', displayName: 'Ours' },
+                { type: 'update_step', stepName: 'step_1', displayName: 'Never Applied' },
                 { type: 'delete_step', stepName: 'step_does_not_exist' },
             ],
         })
-        await batchRunning
-        const teammateSave = flowService(mockLog).update({ id: flowId, projectId, platformId, userId: null, operation: { type: FlowOperationType.CHANGE_NAME, request: { displayName: 'Teammate title' } } })
-        const [result] = await Promise.all([batch, teammateSave])
+        const result = await batch
+        await Promise.all(teammateSaves)
         vi.restoreAllMocks()
 
-        expect(failureSchema.parse(result.structuredContent)).toMatchObject({ rolledBack: true })
+        expect(result.isError).toBe(true)
+        expect(text(result)).toContain('Stopped before operation 2')
+        expect(text(result)).toContain('Rollback was skipped')
+        expect(result.structuredContent).toMatchObject({ stoppedAt: 1, rolledBack: false, rollbackSkipped: true })
         const after = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId })
         expect(after.version.displayName).toBe('Teammate title')
-        expect(flowStructureUtil.getStep('step_1', after.version.trigger)?.displayName).toBe('My Code')
-        expect(flowStructureUtil.getAllSteps(after.version.trigger).map(s => s.name)).toEqual(['trigger', 'step_1'])
+        expect(flowStructureUtil.getStep('step_1', after.version.trigger)?.displayName).toBe('Ours')
     })
 
     it('does not restore trigger sample data files that a changed trigger deleted', async () => {
