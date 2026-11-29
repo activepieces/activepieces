@@ -15,7 +15,6 @@ import {
 import { DataSelector } from '@/app/builder/data-selector';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { RightSideBarType } from '@/app/builder/types';
-import { NotchClearanceContainer } from '@/app/components/chat-panel/chat-notch-clearance';
 import { ChatDrawer } from '@/app/routes/chat/chat-drawer';
 import { ShowPoweredBy } from '@/components/custom/show-powered-by';
 import {
@@ -166,10 +165,7 @@ const BuilderPage = () => {
       </div>
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize="100%" id="flow-canvas">
-          <NotchClearanceContainer
-            ref={middlePanelRef}
-            className="relative h-full w-full"
-          >
+          <div ref={middlePanelRef} className="relative h-full w-full">
             <CursorPositionProvider>
               <FlowCanvas
                 setHasCanvasBeenInitialised={setHasCanvasBeenInitialised}
@@ -195,7 +191,7 @@ const BuilderPage = () => {
               parentHeight={middlePanelSize.height}
               parentWidth={middlePanelSize.width}
             ></DataSelector>
-          </NotchClearanceContainer>
+          </div>
         </ResizablePanel>
 
         <ResizableHandle

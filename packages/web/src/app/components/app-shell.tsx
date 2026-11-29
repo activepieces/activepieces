@@ -32,6 +32,7 @@ import { templatesHooks } from '@/features/templates';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
+import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { useSessionProjectId } from '@/hooks/use-session-project-id';
@@ -46,6 +47,7 @@ import {
   PageSkeleton,
 } from './chat-panel/chat-content-column';
 import { ChatNotch } from './chat-panel/chat-notch';
+import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
 import {
   ChatPanel,
   useChatSheet,
@@ -113,6 +115,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
   const chatWidth = useChatWidth();
+  const phone = windowSizeHooks.useIsPhone();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
   const headerProjectId =
@@ -149,6 +152,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
         >
           <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
             <div
+              style={notchClearanceStyle({ chatOn, chatWidth, phone })}
               className={cn(
                 'relative flex-1 flex flex-col overflow-hidden',
                 !embedded &&

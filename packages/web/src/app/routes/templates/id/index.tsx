@@ -239,7 +239,7 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
 
           <div
             ref={canvasContainerRef}
-            className="bg-gray-2 h-full w-full relative overflow-hidden border-l"
+            className="bg-gray-2 h-full w-full relative overflow-hidden border-l [--notch-clearance:initial]"
           >
             {mockFlow && renderKey > 0 ? (
               <div key={renderKey} className="h-full w-full">
