@@ -80,7 +80,20 @@ function fullUrlOf(value: unknown): string {
   if (!absolute) {
     return `${bufferClient.apiUrl}/${raw.replace(/^\/+/, '')}`;
   }
-  return raw;
+  const allowed = new URL(bufferClient.apiUrl);
+  const parsed = safeUrl(raw);
+  if (parsed === undefined || parsed.protocol !== 'https:' || parsed.host !== allowed.host || parsed.username !== '' || parsed.password !== '') {
+    throw new Error(`The URL must be on ${allowed.origin}, so your Buffer API key is not sent anywhere else.`);
+  }
+  return parsed.toString();
+}
+
+function safeUrl(value: string): URL | undefined {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
 }
 
 function methodOf(value: unknown): HttpMethod {
