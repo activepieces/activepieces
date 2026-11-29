@@ -83,6 +83,8 @@ A turn is kept alive / reclaimed by three separate mechanisms in `execute-agent-
 - **Only the in-app chat token gets an actor id.** The id is set only when the request uses the internal chat client and the conversation belongs to that user and platform. Outside clients sending `x-ap-conversation-id` still push `editorSessionId: null`.
 - **Queue and offer row:** Enter during a reply queues the message and sends it once the reply ends; when the AI opens a resource while the user is busy on the page, an "Open it?" row offers to open it beside or stay.
 
+- **A missing step label is filled by the web, not the worker.** The schema the model sees marks `title`, `activeTitle` and `doneTitle` on `ap_lazy_tool` as required, but validation does not reject a call without them, and the worker stores no fallback. The web picks the label from `TOOL_LABELS` by the inner tool name (e.g. "Validating automation"), so a server-side fallback would override it and get saved into history.
+
 ### Key files
 Entry point: `agentModule`, the Fastify plugin registered in `packages/server/api/src/app/app.ts`.
 
