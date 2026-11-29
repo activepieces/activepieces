@@ -572,14 +572,20 @@ async function buildSandboxInfo(): Promise<SandboxInformation[]> {
         return []
     }
     const memoryByPid = await systemUsage.getProcessTreeMemoryBytesByPids(activeExecutors.map((executor) => executor.pid))
-    const memoryUsage = await Promise.all(activeExecutors.map((executor) => tryCatch(() => executor.getMemoryUsage())))
+    const memoryUsage = await Promise.all(activeExecutors.map(async (executor) => {
+        const { data, error } = await tryCatch(() => executor.getMemoryUsage())
+        if (error) {
+            logger.warn({ error, sandbox: { id: executor.sandboxId } }, 'Failed to read sandbox memory usage')
+        }
+        return data
+    }))
     return activeExecutors.map((executor, index) => ({
         sandboxId: executor.sandboxId,
         boxId: executor.boxId,
         busy: executor.busy,
         memoryUsageBytes: memoryByPid.get(executor.pid) ?? 0,
-        sandboxPiecesUsage: memoryUsage[index]?.data?.pieces ?? [],
-        heapUsage: memoryUsage[index]?.data?.heap,
+        sandboxPiecesUsage: memoryUsage[index]?.pieces ?? [],
+        heapUsage: memoryUsage[index]?.heap,
     }))
 }
 

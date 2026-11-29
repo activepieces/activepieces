@@ -19,8 +19,8 @@ export const pieceLoader = {
                 devPieces,
             })
             const piecePath = await pieceLoader.getPiecePath({ packageName, devPieces })
-            pieceMemorySampler.trackPiece({ pieceName, pieceVersion, piecePath })
             const module = await requireWithReinstallRetry({ piecePath, pieceName, pieceVersion })
+            pieceMemorySampler.trackPiece({ pieceName, pieceVersion, piecePath })
 
             const piece = extractPieceFromModule<Piece>({
                 module,

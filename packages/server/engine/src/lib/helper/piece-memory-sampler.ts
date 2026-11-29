@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import { Session } from 'node:inspector/promises'
 import path from 'node:path'
+import { EngineGenericError, SandboxPieceUsage } from '@activepieces/core-execution'
 import { isNil, tryCatch, tryCatchSync } from '@activepieces/core-utils'
-import { EngineGenericError, SandboxPieceUsage } from '@activepieces/shared'
 
 const SAMPLING_INTERVAL_BYTES = 32768
 
