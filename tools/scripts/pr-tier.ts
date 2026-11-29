@@ -119,8 +119,6 @@ const FILE_LIST_CAP = 3000
 
 const UNDO_HEADING = '### If this goes wrong'
 
-const APPROVAL_MARKER = '<!-- pr-tier-auto-approve -->'
-
 function matchesAny({ path, patterns }: { path: string, patterns: RegExp[] }): boolean {
     return patterns.some((pattern) => pattern.test(path))
 }
@@ -345,19 +343,6 @@ async function applyLabel({ token, repo, prNumber, tier, current }: { token: str
     }
 }
 
-async function dismissStaleAutoApprovals({ token, repo, prNumber, headSha }: { token: string, repo: string, prNumber: number, headSha: string }): Promise<void> {
-    const reviews = await github<{ id: number, state: string, body: string | null, commit_id: string }[]>({ token, path: `/repos/${repo}/pulls/${prNumber}/reviews?per_page=100` })
-    const stale = reviews.filter((review) => review.state === 'APPROVED' && review.body?.includes(APPROVAL_MARKER) && review.commit_id !== headSha)
-    for (const review of stale) {
-        await send({
-            token,
-            path: `/repos/${repo}/pulls/${prNumber}/reviews/${review.id}/dismissals`,
-            method: 'PUT',
-            body: { message: 'New commits since the auto-approval, so it needs a fresh review.', event: 'DISMISS' },
-        })
-    }
-}
-
 async function main(): Promise<void> {
     const token = process.env.GITHUB_TOKEN ?? ''
     const repo = process.env.GITHUB_REPOSITORY ?? 'activepieces/activepieces'
@@ -369,7 +354,6 @@ async function main(): Promise<void> {
     const tier = finalTier({ computed: result.tier, labels: current })
     const undoMissing = tier === 'tier-high' && !hasUndoPlan({ body: process.env.PR_BODY ?? '' })
     writeSummary({ summary: renderSummary({ result, tier, undoMissing }) })
-    await dismissStaleAutoApprovals({ token, repo, prNumber, headSha: process.env.PR_HEAD_SHA ?? '' })
     await applyLabel({ token, repo, prNumber, tier, current })
     if (undoMissing) {
         process.exitCode = 1
@@ -402,4 +386,4 @@ type TierResult = {
 }
 
 export type { PrFile, Tier, TierResult }
-export const prTier = { classify, finalTier, hasUndoPlan, isVersionOnlyPatch, listFiles, paginate, github, send, writeSummary, RISK_ZONES, APPROVAL_MARKER }
+export const prTier = { classify, finalTier, hasUndoPlan, isVersionOnlyPatch, RISK_ZONES }

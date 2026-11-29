@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'bun:test'
 import { PrFile, prTier } from './pr-tier'
-import { prTierAutoApprove } from './pr-tier-auto-approve'
 
 const file = (filename: string, overrides: Partial<PrFile> = {}): PrFile => ({
     filename,
@@ -154,70 +153,5 @@ describe('hasUndoPlan', () => {
 describe('isVersionOnlyPatch', () => {
     it('rejects missing patches', () => {
         expect(prTier.isVersionOnlyPatch({ patch: undefined })).toBe(false)
-    })
-})
-
-const SHA = 'a'.repeat(40)
-const REPO = 'activepieces/activepieces'
-const greptile = (score: number, sha = SHA) => ({
-    user: { login: 'greptile-apps[bot]' },
-    body: `<!-- greptile_summary -->\n<!-- greptile_confidence_score:${score} -->\nLast reviewed commit: ["fix"](https://github.com/activepieces/activepieces/commit/${sha}) · Reviewed by Greptile`,
-})
-const run = (overrides = {}) => ({ name: 'build', status: 'completed', conclusion: 'success', started_at: '2026-11-29T10:00:00Z', ...overrides })
-const pr = { number: 1, draft: false, labels: [{ name: 'tier-low' }], head: { sha: SHA, repo: { full_name: REPO } } }
-const base = {
-    pr,
-    files: [file('docs/a.md'), file('packages/web/public/locales/fr/translation.json')],
-    reviews: [{ user: { login: 'greptile-apps[bot]' }, body: '', commit_id: SHA, state: 'COMMENTED' }],
-    checkRuns: [run()],
-    statuses: [],
-    comments: [greptile(5)],
-    now: new Date('2026-11-29T10:20:00Z'),
-}
-
-describe('auto-approve', () => {
-    it('approves a ready docs or translations PR', () => {
-        expect(prTierAutoApprove.evaluate(base).ok).toBe(true)
-    })
-
-    it('waits for the 15 minute hold', () => {
-        const verdict = prTierAutoApprove.evaluate({ ...base, now: new Date('2026-11-29T10:10:00Z') })
-        expect(verdict.ok).toBe(false)
-        expect(verdict.reason).toContain('on hold')
-    })
-
-    it('skips when a person reviewed it', () => {
-        expect(prTierAutoApprove.evaluate({ ...base, reviews: [{ user: { login: 'hazemadelkhalel' }, body: '', commit_id: SHA, state: 'COMMENTED' }] }).ok).toBe(false)
-    })
-
-    it('skips when a check is red or still running', () => {
-        expect(prTierAutoApprove.evaluate({ ...base, checkRuns: [run(), run({ name: 'e2e', conclusion: 'failure' })] }).ok).toBe(false)
-        expect(prTierAutoApprove.evaluate({ ...base, checkRuns: [run({ status: 'in_progress', conclusion: null })] }).ok).toBe(false)
-        expect(prTierAutoApprove.evaluate({ ...base, statuses: [{ context: 'GitGuardian', state: 'failure' }] }).ok).toBe(false)
-    })
-
-    it('skips unless Greptile gave 5/5 on the head commit', () => {
-        expect(prTierAutoApprove.evaluate({ ...base, comments: [greptile(4)] }).ok).toBe(false)
-        expect(prTierAutoApprove.evaluate({ ...base, comments: [greptile(5, 'b'.repeat(40))] }).ok).toBe(false)
-        expect(prTierAutoApprove.evaluate({ ...base, comments: [] }).ok).toBe(false)
-    })
-
-    it('only approves docs and web translations, never tests, brain, prompts or pieces', () => {
-        for (const path of ['packages/server/api/test/a.test.ts', 'brain/knowledge/a.md', 'packages/server/api/src/assets/prompts/chat-system-prompt.md', 'packages/pieces/community/slack/src/lib/actions/send-message.ts', '.claude/rules/a.md']) {
-            const verdict = prTierAutoApprove.evaluate({ ...base, files: [...base.files, file(path)] })
-            expect(verdict.ok).toBe(false)
-            expect(verdict.reason).toContain('only docs and translations')
-        }
-    })
-
-    it('skips PRs it already approved at this commit', () => {
-        expect(prTierAutoApprove.evaluate({ ...base, reviews: [{ user: { login: 'ap-release[bot]' }, body: prTier.APPROVAL_MARKER, commit_id: SHA, state: 'APPROVED' }] }).ok).toBe(false)
-    })
-
-    it('only considers open tier-low PRs from this repo', () => {
-        expect(prTierAutoApprove.isCandidate({ pr, repo: REPO })).toBe(true)
-        expect(prTierAutoApprove.isCandidate({ pr: { ...pr, draft: true }, repo: REPO })).toBe(false)
-        expect(prTierAutoApprove.isCandidate({ pr: { ...pr, head: { sha: SHA, repo: { full_name: 'someone/activepieces' } } }, repo: REPO })).toBe(false)
-        expect(prTierAutoApprove.isCandidate({ pr: { ...pr, labels: [{ name: 'tier-medium' }] }, repo: REPO })).toBe(false)
     })
 })
