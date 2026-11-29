@@ -120,9 +120,6 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-1
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           BUCKET: ${{ secrets.CDN_S3_BUCKET }}
           ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
           DIGEST: ${{ steps.release.outputs.digest }}
@@ -131,6 +128,8 @@ jobs:
         run: |
           git config --local user.email "abdulyki+automatedcommits@activepieces.com"
           git config --local user.name "automated-commits-ap"
+          S3_REQUEST="$RUNNER_TEMP/s3-request.sh"
+          cp .github/actions/publish-release-feed/s3-request.sh "$S3_REQUEST"
           for ATTEMPT in 1 2 3 4 5; do
             git fetch --no-tags --depth=1 origin main
             LEASE="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
@@ -138,7 +137,12 @@ jobs:
             git checkout -q -B "$BRANCH" FETCH_HEAD
             bun tools/scripts/breaking-changes-rollover.ts "$TAG" > /dev/null
             bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")"
-            aws s3api get-object --bucket "$BUCKET" --key releases/releases.json --endpoint-url "$ENDPOINT" "$RUNNER_TEMP/releases.current.json" > /dev/null
+            STATUS="$(bash "$S3_REQUEST" GET releases/releases.json "$RUNNER_TEMP/releases.current.json")"
+            if [ "$STATUS" != "200" ]; then
+              echo "::error::Reading releases/releases.json from the CDN bucket returned HTTP $STATUS."
+              cat "$RUNNER_TEMP/releases.current.json" 2> /dev/null || true
+              exit 1
+            fi
             bun tools/scripts/release-feed.ts merge --cdn "$RUNNER_TEMP/releases.current.json" --out releases.json
             if git diff --quiet -- releases.json; then
               echo "releases.json on main already holds $TAG and every other published release."
