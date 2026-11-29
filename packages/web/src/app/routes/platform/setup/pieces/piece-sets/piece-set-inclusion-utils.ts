@@ -86,9 +86,62 @@ function determineSelectionCheckboxState({
   return checkedCount === totalCount ? true : 'indeterminate';
 }
 
+function flipSelectionMode({
+  current,
+  mode,
+  knownPieceNames,
+}: {
+  current: PieceSelection;
+  mode: PieceSelectionMode;
+  knownPieceNames: string[];
+}): PieceSelection {
+  if (current.mode === mode) {
+    return current;
+  }
+  const listed = new Set(current.exceptions);
+  return {
+    mode,
+    exceptions: knownPieceNames.filter((name) => !listed.has(name)),
+  };
+}
+
+function summarizeComponents({
+  pieceSet,
+  piece,
+}: {
+  pieceSet: PieceSet;
+  piece: { name: string; actions: number; triggers: number };
+}): ComponentsSummary {
+  const { selectedActions, selectedTriggers } = pieceSet.config;
+  const total = piece.actions + piece.triggers;
+  const selected =
+    (selectedActions[piece.name]?.length ?? piece.actions) +
+    (selectedTriggers[piece.name]?.length ?? piece.triggers);
+  return { selected, total, limited: selected < total };
+}
+
+function hasRequiredActions({
+  pieceSet,
+  pieceName,
+}: {
+  pieceSet: PieceSet;
+  pieceName: string;
+}): boolean {
+  return (pieceSet.config.requiredActions.actions[pieceName]?.length ?? 0) > 0;
+}
+
 export const pieceSetInclusionUtils = {
   setPiecesIncluded,
+  flipSelectionMode,
+  summarizeComponents,
+  hasRequiredActions,
   findExcludedRequiredActions,
   hasExcludedRequiredActions,
   determineSelectionCheckboxState,
+};
+
+type ComponentsSummary = {
+  selected: number;
+  total: number;
+  limited: boolean;
 };

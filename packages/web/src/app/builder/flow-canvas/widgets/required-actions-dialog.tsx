@@ -8,6 +8,7 @@ import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import {
   FlowActionType,
   FlowOperationType,
+  flowStructureUtil,
   FlowVersion,
   RequiredActionsCheckResult,
   RequiredActionsMode,
@@ -38,12 +39,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  pieceSetQueryOptions,
-  RequiredActionGroupHeader,
-} from '@/features/piece-sets';
-import { pieceQueryOptions, stepUtils } from '@/features/pieces';
-import { projectCollectionUtils } from '@/features/projects';
+import { pieceSetQueryOptions } from '@/features/piece-sets';
+import { PieceIcon, pieceQueryOptions, stepUtils } from '@/features/pieces';
+import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { cn } from '@/lib/utils';
 
@@ -122,10 +120,10 @@ function RequiredActionsDialogContent({
 }) {
   const { result, piecesByName } = failedCheck;
   const { fitView } = useReactFlow();
+  const { project } = projectCollectionUtils.useCurrentProject();
   const [flowVersion, handleAddingOrUpdatingStep] = useBuilderStateContext(
     (state) => [state.flowVersion, state.handleAddingOrUpdatingStep],
   );
-  const areAllActionsRequired = result.mode === RequiredActionsMode.ALL;
   const missingRequiredActionsGroupedByPiece = buildMissingRequiredActionGroups(
     {
       result,
@@ -135,6 +133,9 @@ function RequiredActionsDialogContent({
   const missingRequiredActions = missingRequiredActionsGroupedByPiece.flatMap(
     (group) => group.actions,
   );
+  const areAllActionsRequired =
+    result.mode === RequiredActionsMode.ALL ||
+    missingRequiredActions.length === 1;
   const [requiredActionsToAdd, setRequiredActionsToAdd] = useState<
     Record<string, string[]>
   >(() =>
@@ -154,6 +155,8 @@ function RequiredActionsDialogContent({
     );
 
   const [showNoActionError, setShowNoActionError] = useState(false);
+  const firstStepNumber =
+    flowStructureUtil.getAllSteps(flowVersion.trigger).length + 1;
 
   const addSteps = () => {
     if (missingRequiredActionsToAdd.length === 0) {
@@ -181,56 +184,82 @@ function RequiredActionsDialogContent({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {areAllActionsRequired
-            ? t('Add required actions')
-            : t('Add a required action')}
-        </DialogTitle>
+        <DialogTitle>{t('One more step before publishing')}</DialogTitle>
         <DialogDescription>
           {areAllActionsRequired
-            ? t('You must include these actions to publish.')
-            : t('You must include one of these actions to publish.')}
+            ? t(
+                '{count, plural, one {Every flow in {projectName} must use this action.} other {Every flow in {projectName} must use these actions.}}',
+                {
+                  count: missingRequiredActions.length,
+                  projectName: getProjectName(project),
+                },
+              )
+            : t(
+                'Every flow in {projectName} must use at least one of these actions.',
+                { projectName: getProjectName(project) },
+              )}
         </DialogDescription>
       </DialogHeader>
       <ScrollArea viewPortClassName="max-h-96">
-        <div className="flex flex-col gap-3">
-          {missingRequiredActionsGroupedByPiece.map((group) => (
-            <div key={group.pieceName} className="flex flex-col">
-              <RequiredActionGroupHeader
-                displayName={group.displayName}
-                logoUrl={group.logoUrl}
+        <div className="flex flex-col divide-y rounded-lg border">
+          {missingRequiredActions.map((action) =>
+            areAllActionsRequired ? (
+              <RequiredActionRow
+                key={`${action.pieceName}/${action.actionName}`}
+                action={action}
               />
-              {group.actions.map((action) =>
-                areAllActionsRequired ? (
-                  <RequiredActionRow key={action.actionName} action={action} />
-                ) : (
-                  <SelectableRequiredActionRow
-                    key={action.actionName}
-                    action={action}
-                    checked={willBeAdded({ requiredActionsToAdd, action })}
-                    onToggle={() => toggleRequiredActionToAdd(action)}
-                  />
-                ),
-              )}
-            </div>
-          ))}
+            ) : (
+              <SelectableRequiredActionRow
+                key={`${action.pieceName}/${action.actionName}`}
+                action={action}
+                checked={willBeAdded({ requiredActionsToAdd, action })}
+                onToggle={() => toggleRequiredActionToAdd(action)}
+              />
+            ),
+          )}
         </div>
       </ScrollArea>
-      {showNoActionError && missingRequiredActionsToAdd.length === 0 && (
+      {showNoActionError && missingRequiredActionsToAdd.length === 0 ? (
         <p className="text-sm font-medium text-danger-11">
           {t('Select at least one action to add.')}
         </p>
+      ) : (
+        <p className="text-sm text-gray-11">
+          {t("We'll open the new step for setup. Then publish again.")}
+        </p>
       )}
       <DialogFooter>
+        <span className="mr-auto self-center text-sm text-gray-11">
+          {t('Set by your admin')}
+        </span>
         <Button type="button" variant="outline" onClick={onClose}>
           {t('Cancel')}
         </Button>
         <Button type="button" onClick={addSteps}>
-          {t('addActionsCount', { count: missingRequiredActionsToAdd.length })}
+          {addStepsLabel({
+            firstStepNumber,
+            count: missingRequiredActionsToAdd.length,
+          })}
         </Button>
       </DialogFooter>
     </>
   );
+}
+
+function addStepsLabel({
+  firstStepNumber,
+  count,
+}: {
+  firstStepNumber: number;
+  count: number;
+}): string {
+  if (count <= 1) {
+    return t('Add as step {step}', { step: firstStepNumber });
+  }
+  return t('Add as steps {first}–{last}', {
+    first: firstStepNumber,
+    last: firstStepNumber + count - 1,
+  });
 }
 
 async function loadAndCheckRequiredActions({
@@ -338,8 +367,8 @@ function buildActionExistence({
 
 function RequiredActionRow({ action }: { action: MissingRequiredAction }) {
   return (
-    <div className="flex min-h-10 items-center gap-3 py-1.5 pl-9">
-      <RequiredActionName action={action} />
+    <div className="flex items-center gap-3 px-4 py-3">
+      <RequiredActionContent action={action} />
     </div>
   );
 }
@@ -354,25 +383,36 @@ function SelectableRequiredActionRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-3 py-1.5 pl-1">
+    <label
+      className={cn(
+        'flex cursor-pointer items-center gap-3 px-4 py-3',
+        checked && 'bg-accent-3',
+      )}
+    >
       <Checkbox checked={checked} onCheckedChange={onToggle} />
-      <RequiredActionName action={action} className="pl-2" />
+      <RequiredActionContent action={action} />
     </label>
   );
 }
 
-function RequiredActionName({
-  action,
-  className,
-}: {
-  action: MissingRequiredAction;
-  className?: string;
-}) {
+function RequiredActionContent({ action }: { action: MissingRequiredAction }) {
   return (
     <>
-      <span className={cn('flex-1 text-sm', className)}>
-        {action.displayName}
-      </span>
+      <PieceIcon
+        size="xs"
+        border={false}
+        displayName={action.pieceDisplayName}
+        logoUrl={action.logoUrl}
+        showTooltip={false}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-medium">
+          {action.displayName}
+        </span>
+        <span className="truncate text-xs text-gray-11">
+          {action.pieceDisplayName}
+        </span>
+      </div>
       {action.skipped && (
         <Badge variant="outline" className="shrink-0">
           {t('Skipped')}
@@ -407,6 +447,8 @@ function buildMissingRequiredActionGroups({
       actions: actionNames.map((actionName) => ({
         pieceName,
         actionName,
+        pieceDisplayName: piece?.displayName ?? pieceName,
+        logoUrl: piece?.logoUrl,
         displayName: piece?.actions[actionName]?.displayName ?? actionName,
         skipped: skippedActionNames.includes(actionName),
       })),
@@ -509,6 +551,8 @@ export type FailedRequiredActionsCheck = {
 type MissingRequiredAction = {
   pieceName: string;
   actionName: string;
+  pieceDisplayName: string;
+  logoUrl: string | undefined;
   displayName: string;
   skipped: boolean;
 };
