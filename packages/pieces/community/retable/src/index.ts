@@ -39,7 +39,7 @@ export const retable = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/retable.png',
   categories: [PieceCategory.PRODUCTIVITY],
-  authors: ["kishanprmr","MoShizzle","abuaboud"],
+  authors: ["kishanprmr","MoShizzle","abuaboud","Talaljaber"],
   actions: [
     retableCreateRecordAction,
     retableGetAllWorkspacesAction,
