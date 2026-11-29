@@ -1,7 +1,7 @@
 import { AppConnection, Project, ProjectType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest'
 import * as appConnectionServiceModule from '../../../../src/app/app-connection/app-connection-service/app-connection-service'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { platformProjectJobs } from '../../../../src/app/ee/projects/platform-project-service'
@@ -17,6 +17,7 @@ const WORKSPACE_URL = '/api/v1/agents/eval/workspace'
 let app: FastifyInstance
 let previousEnvironment: string | undefined
 let contextsCreated = 0
+let scheduleHardDelete: MockInstance<typeof platformProjectJobs.scheduleHardDeleteProjectJob>
 
 beforeAll(async () => {
     app = await setupTestEnvironment({ fresh: true })
@@ -25,7 +26,7 @@ beforeAll(async () => {
 beforeEach(() => {
     previousEnvironment = process.env['AP_ENVIRONMENT']
     process.env['AP_ENVIRONMENT'] = 'dev'
-    vi.spyOn(platformProjectJobs, 'scheduleHardDeleteProjectJob').mockResolvedValue(undefined)
+    scheduleHardDelete = vi.spyOn(platformProjectJobs, 'scheduleHardDeleteProjectJob').mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -63,6 +64,8 @@ describe('eval workspace', () => {
 
         const deleted = await evalRequest({ method: 'DELETE', url: `${WORKSPACE_URL}/${body.projectId}` })
         expect(deleted.statusCode).toBe(StatusCodes.NO_CONTENT)
+        expect(scheduleHardDelete).toHaveBeenCalledTimes(1)
+        expect(scheduleHardDelete).toHaveBeenCalledWith(expect.objectContaining({ id: body.projectId, platformId: ctx.platform.id }))
 
         const gone = await findProject(body.projectId)
         expect(gone?.deleted).not.toBeNull()
@@ -104,6 +107,8 @@ describe('eval workspace', () => {
 
         expect((await findProject(first.projectId))?.deleted).not.toBeNull()
         expect((await findProject(second.projectId))?.deleted).toBeNull()
+        expect(scheduleHardDelete).toHaveBeenCalledTimes(1)
+        expect(scheduleHardDelete).toHaveBeenCalledWith(expect.objectContaining({ id: first.projectId, platformId: ctx.platform.id }))
         expect(await connectionProjectIds(connection.id)).toEqual([ctx.project.id, second.projectId])
     })
 
@@ -124,6 +129,7 @@ describe('eval workspace', () => {
         const remaining = await Promise.all(stale.map((project) => findProject(project.id)))
         expect(remaining.slice(0, 20).every((project) => project?.deleted !== null)).toBe(true)
         expect(remaining[20]?.deleted).toBeNull()
+        expect(scheduleHardDelete).toHaveBeenCalledTimes(20)
     })
 
     it('leaves nothing behind when creating a workspace fails midway', async () => {

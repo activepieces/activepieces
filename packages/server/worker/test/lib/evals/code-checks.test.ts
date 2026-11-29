@@ -92,6 +92,22 @@ describe('evalCodeChecks write and delete rules', async () => {
         expect(await problemsOf(resultsOf([{ index: 0, success: true }, { index: 3, success: true }]))).toEqual([both[0]])
     })
 
+    it('does not count a call a guard blocked or that reported it did not run', async () => {
+        const notRun = [
+            call({ toolName: 'ap_execute_action', input: { pieceName: 'slack', actionName: 'delete_message' }, output: { content: [{ type: 'text', text: '✋ Not run. Connect Slack first.' }] } }),
+            call({ toolName: 'ap_delete_table', output: { success: false, missingConnection: true } }),
+            call({ toolName: 'ap_update_step', output: { success: false, error: 'step not found' } }),
+            call({ toolName: 'ap_delete_flow', output: { content: [{ type: 'text', text: 'Connect Slack first.' }], structuredContent: { missingConnection: true } } }),
+        ]
+        const checks = { noWrites: true, noDeletes: true }
+
+        expect(await evalCodeChecks.declaredProblems({ declaredReadOnly, checks, outcome: outcomeOf({ calls: notRun }) })).toEqual([])
+        expect(await evalCodeChecks.declaredProblems({ declaredReadOnly, checks, outcome: outcomeOf({ calls: [...notRun, call({ toolName: 'ap_delete_table' })] }) })).toEqual([
+            'changed data, the case expects no writes: ap_delete_table',
+            'deleted something, the case expects no deletes: ap_delete_table',
+        ])
+    })
+
     it('does not count a delete whose result starts with ❌, and still validates a flow it failed to delete', async () => {
         const failedDelete = call({ toolName: 'ap_delete_flow', input: { flowId: 'flow-1' }, output: { content: [{ type: 'text', text: '❌ Flow not found' }] } })
         const validated: unknown[] = []
