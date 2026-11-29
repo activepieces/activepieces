@@ -78,14 +78,14 @@ const GeneralPage = React.lazy(() =>
     default: m.GeneralPage,
   })),
 );
-const GlobalConnectionsTable = React.lazy(() =>
-  import('./platform/setup/connections').then((m) => ({
-    default: m.GlobalConnectionsTable,
-  })),
-);
 const PiecesListPage = React.lazy(() =>
   import('./platform/setup/pieces').then((m) => ({
     default: m.PiecesListTab,
+  })),
+);
+const PiecePage = React.lazy(() =>
+  import('./platform/setup/pieces/piece-page').then((m) => ({
+    default: m.PiecePage,
   })),
 );
 const PieceSetsPage = React.lazy(() =>
@@ -97,6 +97,11 @@ const PieceSetDetailsPage = React.lazy(() =>
   import('./platform/setup/pieces/piece-sets/piece-set-details-page').then(
     (m) => ({ default: m.PieceSetDetailsPage }),
   ),
+);
+const PieceSelectorPage = React.lazy(() =>
+  import('./platform/setup/pieces/selector').then((m) => ({
+    default: m.PieceSelectorPage,
+  })),
 );
 const PlatformTemplatesPage = React.lazy(() =>
   import('./platform/setup/templates').then((m) => ({
@@ -338,18 +343,32 @@ export const platformRoutes = [
     ),
   },
   {
-    path: '/platform/connections/global',
+    path: '/platform/pieces/selector',
     element: (
       <PlatformAdminGuard>
-        <PageTitle title="Global Connections">
-          <PlanFeatureSample feature="globalConnections">
-            <SuspenseWrapper>
-              <GlobalConnectionsTable />
-            </SuspenseWrapper>
-          </PlanFeatureSample>
+        <PageTitle title="Piece selector">
+          <SuspenseWrapper>
+            <PieceSelectorPage />
+          </SuspenseWrapper>
         </PageTitle>
       </PlatformAdminGuard>
     ),
+  },
+  {
+    path: '/platform/pieces/:pieceName',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Piece">
+          <SuspenseWrapper>
+            <PiecePage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/connections/global',
+    element: <Navigate to="/platform/connections" replace />,
   },
   {
     path: '/platform/templates',
