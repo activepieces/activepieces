@@ -7,7 +7,7 @@ describe('legacyPathUtils.resolve', () => {
     ['/platform/security/sso', '/platform/sso'],
     ['/platform/security/embed', '/platform/embedding'],
     ['/platform/security/project-roles', '/platform/users/roles'],
-    ['/platform/setup/connections', '/platform/connections/global'],
+    ['/platform/setup/connections', '/platform/connections'],
     ['/platform/setup/branding', '/platform/general'],
     ['/platform/setup/ai-capabilities', '/platform/ai/capabilities'],
     ['/platform/setup/ai/capabilities', '/platform/ai/capabilities'],

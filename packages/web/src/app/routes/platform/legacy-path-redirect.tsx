@@ -28,7 +28,7 @@ const LEGACY_PATHS: LegacyPath[] = [
   { from: '/platform/setup/branding', to: '/platform/general' },
   { from: '/platform/setup/ai', to: '/platform/ai' },
   { from: '/platform/setup/mcp', to: '/platform/mcp' },
-  { from: '/platform/setup/connections', to: '/platform/connections/global' },
+  { from: '/platform/setup/connections', to: '/platform/connections' },
   { from: '/platform/setup/pieces', to: '/platform/pieces' },
   { from: '/platform/setup/templates', to: '/platform/templates' },
   { from: '/platform/setup/billing', to: '/platform/billing' },
