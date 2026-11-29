@@ -8,6 +8,11 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Denser.ai — Process Input Text is no longer an AI agent tool
+- **Piece:** `@activepieces/piece-denser-ai` 0.1.9
+- **Change:** The `Process input text` action (`processInputText`) is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action (`ask_chatbot`) instead.
+- **Impact:** Agents that had Process input text as a tool lose it after upgrading; add Ask Chatbot to the agent. Existing flow steps keep their saved inputs, with these differences: vendor errors that Denser.ai returns with HTTP 200 (chatbot/conversation not found, quota exceeded) now fail the step instead of succeeding, so a flow that branched on the returned status code stops at this step; a model value saved with extra spaces is now sent trimmed; empty optional fields are no longer sent; a query that takes longer than 120 seconds now fails with a timeout error; and failed requests show a clearer error message instead of "Unexpected error: …".
+
 #### `ap_get_piece_props` no longer returns the project's connections
 
 External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).

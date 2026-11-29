@@ -1,0 +1,185 @@
+import { OutputSchema } from '@activepieces/pieces-framework';
+import { DenserAiAuthValue, DenserAiConversation, DenserAiListFilters, denserAiClient } from '../common/client';
+
+const PAGE_SIZE = 100;
+const MAX_SCAN_PAGES = 100;
+const MAX_ITEMS_PER_POLL = 500;
+
+function timestampOf({ conversation, field }: { conversation: DenserAiConversation; field: PollField }): number | undefined {
+  const value = conversation[field];
+  if (value === null) {
+    return undefined;
+  }
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+function seenKey({ conversation, config }: { conversation: DenserAiConversation; config: PollConfig }): string {
+  return config.keyIncludesTimestamp ? `${conversation.id}|${conversation[config.field] ?? ''}` : conversation.id;
+}
+
+async function fetchPage({ config, cursor }: { config: PollConfig; cursor: string | undefined }) {
+  return denserAiClient.listConversations({
+    auth: config.auth,
+    filters: {
+      includeMessages: false,
+      ...config.filters,
+      sortBy: config.field,
+      sortOrder: 'desc',
+      limit: PAGE_SIZE,
+      cursor,
+    },
+  });
+}
+
+async function collectNew({ config, state }: { config: PollConfig; state: PollState }) {
+  const seen = new Set(state.seenIds);
+  const fresh: DenserAiConversation[] = [];
+  const freshKeys = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_SCAN_PAGES; page++) {
+    const result = await fetchPage({ config, cursor });
+    let reachedOld = false;
+    for (const conversation of result.conversations) {
+      const ts = timestampOf({ conversation, field: config.field });
+      if (ts === undefined) {
+        continue;
+      }
+      if (ts < state.watermark) {
+        reachedOld = true;
+        break;
+      }
+      const key = seenKey({ conversation, config });
+      if (ts === state.watermark && seen.has(key)) {
+        continue;
+      }
+      if (!freshKeys.has(key)) {
+        freshKeys.add(key);
+        fresh.push(conversation);
+        if (fresh.length > MAX_ITEMS_PER_POLL) {
+          fresh.shift();
+        }
+      }
+    }
+    if (reachedOld || !result.has_more || result.next_cursor === null) {
+      break;
+    }
+    cursor = result.next_cursor;
+  }
+  return fresh;
+}
+
+function nextState({ config, state, fresh }: { config: PollConfig; state: PollState; fresh: DenserAiConversation[] }): PollState {
+  let watermark = state.watermark;
+  for (const conversation of fresh) {
+    const ts = timestampOf({ conversation, field: config.field });
+    if (ts !== undefined && ts > watermark) {
+      watermark = ts;
+    }
+  }
+  const keys = new Set(watermark === state.watermark ? state.seenIds : []);
+  for (const conversation of fresh) {
+    if (timestampOf({ conversation, field: config.field }) === watermark) {
+      keys.add(seenKey({ conversation, config }));
+    }
+  }
+  return { watermark, seenIds: [...keys] };
+}
+
+function isPollState(value: unknown): value is PollState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'watermark' in value &&
+    typeof value.watermark === 'number' &&
+    'seenIds' in value &&
+    Array.isArray(value.seenIds)
+  );
+}
+
+async function pollConversations({
+  config,
+  state,
+}: {
+  config: PollConfig;
+  state: PollState;
+}): Promise<{ items: DenserAiConversation[]; state: PollState }> {
+  const fresh = await collectNew({ config, state });
+  const items = [...fresh]
+    .sort((a, b) => (timestampOf({ conversation: a, field: config.field }) ?? 0) - (timestampOf({ conversation: b, field: config.field }) ?? 0))
+    .slice(0, MAX_ITEMS_PER_POLL);
+  return { items, state: nextState({ config, state, fresh: items }) };
+}
+
+async function baselineState({ config }: { config: PollConfig }): Promise<PollState> {
+  const result = await fetchPage({ config, cursor: undefined });
+  return nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: result.conversations });
+}
+
+async function enableState<T>({
+  store,
+  key,
+  isState,
+  seed,
+}: {
+  store: { get: (key: string) => Promise<unknown>; put: (key: string, value: T) => Promise<unknown> };
+  key: string;
+  isState: (value: unknown) => boolean;
+  seed: () => Promise<T>;
+}): Promise<void> {
+  if (isState(await store.get(key))) {
+    return;
+  }
+  await store.put(key, await seed());
+}
+
+const conversationFields: OutputSchemaFields = [
+  { key: 'id', label: 'Conversation ID' },
+  { key: 'title', label: 'Title' },
+  { key: 'status', label: 'Status' },
+  { key: 'clientType', label: 'Client Type' },
+  { key: 'userId', label: 'User ID' },
+  { key: 'currentAgent', label: 'Current Agent' },
+  { key: 'createdAt', label: 'Created At', format: 'datetime' },
+  { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  {
+    key: 'lastMessage',
+    label: 'Last Message',
+    children: [
+      { key: 'content', label: 'Content' },
+      { key: 'role', label: 'Role' },
+      { key: 'createdAt', label: 'Created At', format: 'datetime' },
+    ],
+  },
+];
+
+const messagesField: OutputSchemaFields[number] = {
+  key: 'messages',
+  label: 'Messages',
+  listItems: [
+    { key: 'id', label: 'Message ID' },
+    { key: 'role', label: 'Role' },
+    { key: 'content', label: 'Content' },
+    { key: 'createdAt', label: 'Created At', format: 'datetime' },
+    { key: 'userFeedback', label: 'User Feedback' },
+  ],
+};
+
+export const conversationPoller = { poll: pollConversations, baseline: baselineState, isState: isPollState, enableState };
+
+export const conversationOutputFields = conversationFields;
+
+export const conversationMessagesField = messagesField;
+
+export type PollField = 'createdAt' | 'updatedAt';
+
+export type PollState = { watermark: number; seenIds: string[] };
+
+export type PollConfig = {
+  auth: DenserAiAuthValue;
+  field: PollField;
+  keyIncludesTimestamp: boolean;
+  filters: Pick<DenserAiListFilters, 'clientType' | 'status' | 'includeMessages'>;
+};
+
+type OutputSchemaFields = OutputSchema['fields'];
