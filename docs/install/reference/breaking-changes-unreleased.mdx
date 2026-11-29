@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### `ap_get_piece_props` no longer returns the project's connections
+
+External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).
+
+#### What you need to do
+
+If an MCP client or prompt reads connections from `ap_get_piece_props`, call `ap_list_connections` instead, or let the user pick one in the connection picker.
+
 #### Microsoft Excel 365 0.10.0: trigger outputs and Get Worksheets change
 
 - **New Row in Table** now keys `values` by the table's header names when Use Header Names is on. Before, the header lookup failed silently and the keys were column letters. The trigger also stops re-sending rows it has already sent.
@@ -22,4 +30,3 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - If you relied on an empty Limit in Get Worksheets returning nothing, set the Limit you want.
 
 Steps keep running on the version they were built with until you upgrade them.
-
