@@ -218,7 +218,7 @@ describe('Tables v2 values', () => {
     describe('typecast', () => {
         it('adds missing Dropdown options once, after the existing ones', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Blocked' }, { [status.externalId]: ' Done ' }]
 
@@ -240,7 +240,7 @@ describe('Tables v2 values', () => {
 
         it('reuses an option in other letter case, and adds a new name once whatever its letter case', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Done'] })
             const records = [{ [status.externalId]: 'done' }, { [status.externalId]: ' DONE ' }, { [status.externalId]: 'blocked' }, { [status.externalId]: 'Blocked' }]
 
@@ -257,7 +257,7 @@ describe('Tables v2 values', () => {
 
         it('refuses a new option over 255 characters, naming its record', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
             const records = [{ [status.externalId]: 'b'.repeat(255) }, { [status.externalId]: 'a'.repeat(256) }]
 
@@ -267,7 +267,7 @@ describe('Tables v2 values', () => {
 
         it('refuses a new option once the Field has 1,000 options, naming the first record over the limit', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const options = Array.from({ length: 999 }, (_, index) => `Option ${index}`)
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options })
             const records = [{ [status.externalId]: 'Option 0' }, { [status.externalId]: 'New A' }, { [status.externalId]: 'New B' }]
@@ -285,7 +285,7 @@ describe('Tables v2 values', () => {
 
         it('rolls back the added options when a later value in the same write fails', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
             const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Amount', type: FieldType.NUMBER })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Open', [amount.externalId]: 'N/A' }]
@@ -298,7 +298,7 @@ describe('Tables v2 values', () => {
 
         it('rejects a missing option without typecast and adds nothing', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records: [{ [status.externalId]: 'Done' }], typecast: false })))
@@ -311,8 +311,8 @@ describe('Tables v2 values', () => {
     describe('cleanup job', () => {
         it('drops data tables with no entry, keeps the others and repairs the record counter', async () => {
             const { project } = await createTestContext(app!)
-            const kept = await tableV2Service.create({ projectId: project.id, name: 'Kept' })
-            const deleted = await tableV2Service.create({ projectId: project.id, name: 'Deleted' })
+            const kept = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Kept' })
+            const deleted = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Deleted' })
             await tableV2Service.delete({ projectId: project.id, externalId: deleted.externalId })
             await databaseConnection().query('UPDATE "table_v2" SET "recordCount" = 5 WHERE "id" = $1', [kept.id])
 
@@ -335,7 +335,7 @@ describe('Tables v2 values', () => {
     describe('column limit', () => {
         it('refuses a new Field when deleted Fields used up the column slots', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Churn' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Churn' })
             const name = sqlNames.dataTable(table.id).replaceAll('\'', '\'\'')
             await databaseConnection().query(`DO $$ BEGIN
                 FOR i IN 1..1396 LOOP
