@@ -93,7 +93,7 @@ const ConfigurationsContent = ({
         queryKey: platformConfigurationHooks.queryKey,
       });
       if (productAnalyticsChanged) {
-        window.location.reload();
+        leaveGuard.reload();
         return;
       }
       toast.success(t('Your changes have been saved.'), { duration: 3000 });
