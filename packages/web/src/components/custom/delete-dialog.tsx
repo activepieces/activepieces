@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { internalErrorMessage } from '@/components/ui/sonner';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 
 type ConfirmationDeleteDialogProps = {
@@ -151,7 +151,7 @@ export const ConfirmationDeleteDialog = ({
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (typed.confirmed && !isPending) {
+              if (isOpen && typed.confirmed && !isPending) {
                 mutate();
               }
             }}
@@ -168,7 +168,7 @@ export const ConfirmationDeleteDialog = ({
         {error && !onError && (
           <FailureAlert
             title={errorTitle}
-            reason={api.extractServerErrorMessage(
+            reason={apiErrors.userFacingMessage(
               error,
               internalErrorMessage(),
             )}
@@ -187,7 +187,7 @@ export const ConfirmationDeleteDialog = ({
             disabled={confirmDisabled || !typed.confirmed}
             aria-busy={isPending}
             onClick={() => {
-              if (!isPending) {
+              if (isOpen && !isPending) {
                 mutate();
               }
             }}

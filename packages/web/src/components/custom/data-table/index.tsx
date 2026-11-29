@@ -2,12 +2,14 @@
 
 import { apId, isNil, SeekPage } from '@activepieces/core-utils';
 import {
+  CellContext,
   ColumnDef as TanstackColumnDef,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  HeaderContext,
   RowData,
   SortingState,
   useReactTable,
@@ -765,25 +767,8 @@ function selectColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
     size: 40,
     minSize: 40,
     maxSize: 40,
-    header: ({ table }) => (
-      <div className="flex items-center h-full">
-        <Checkbox
-          data-testid="data-table-select-all"
-          aria-label={t('Select all')}
-          checked={table.getIsAllPageRowsSelected()}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        />
-      </div>
-    ),
-    cell: ({ row }) => (
-      <div className="flex items-center h-full">
-        <Checkbox
-          checked={row.getIsSelected()}
-          disabled={!row.getCanSelect()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-        />
-      </div>
-    ),
+    header: SelectAllHeader,
+    cell: SelectRowCell,
   };
 }
 
@@ -796,21 +781,55 @@ function actionsColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
     size: 60,
     minSize: 60,
     maxSize: 60,
-    header: ({ column }) => <DataTableColumnHeader column={column} title="" />,
-    cell: ({ row, table }) => {
-      return (
-        <div className="flex justify-end gap-4">
-          {table.options.meta?.rowActions?.map((action, index) => {
-            return (
-              <React.Fragment key={index}>
-                {action(row.original)}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      );
-    },
+    header: RowActionsHeader,
+    cell: RowActionsCell,
   };
+}
+
+function SelectAllHeader<TData, TValue>({
+  table,
+}: HeaderContext<TData, TValue>) {
+  return (
+    <div className="flex items-center h-full">
+      <Checkbox
+        data-testid="data-table-select-all"
+        aria-label={t('Select all')}
+        checked={table.getIsAllPageRowsSelected()}
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+      />
+    </div>
+  );
+}
+
+function SelectRowCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
+  return (
+    <div className="flex items-center h-full">
+      <Checkbox
+        checked={row.getIsSelected()}
+        disabled={!row.getCanSelect()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+      />
+    </div>
+  );
+}
+
+function RowActionsHeader<TData, TValue>({
+  column,
+}: HeaderContext<TData, TValue>) {
+  return <DataTableColumnHeader column={column} title="" />;
+}
+
+function RowActionsCell<TData, TValue>({
+  row,
+  table,
+}: CellContext<TData, TValue>) {
+  return (
+    <div className="flex justify-end gap-4">
+      {table.options.meta?.rowActions?.map((action, index) => (
+        <React.Fragment key={index}>{action(row.original)}</React.Fragment>
+      ))}
+    </div>
+  );
 }
 
 declare module '@tanstack/react-table' {
