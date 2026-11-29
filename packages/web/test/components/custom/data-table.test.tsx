@@ -28,23 +28,20 @@ const page = {
   previous: null,
 };
 
-function Page({ request }: { request: () => Promise<void> }) {
+function Page({
+  request,
+  memoizeColumns,
+}: {
+  request: () => Promise<void>;
+  memoizeColumns: boolean;
+}) {
   const [renders, setRenders] = useState(0);
   const remove = useMutation({
     mutationFn: request,
     meta: { inlineError: true },
   });
-  const columns = useMemo(
-    () => [
-      {
-        accessorKey: 'name',
-        cell: ({ row }: { row: { original: Row } }) => (
-          <MountCounter label={`cell ${row.original.id}`} />
-        ),
-      },
-    ],
-    [],
-  );
+  const memoizedColumns = useMemo(() => nameColumns(), []);
+  const columns = memoizeColumns ? memoizedColumns : nameColumns();
   return (
     <>
       <button onClick={() => setRenders(renders + 1)}>Re-render</button>
@@ -77,11 +74,25 @@ function Page({ request }: { request: () => Promise<void> }) {
   );
 }
 
-function mount(request: () => Promise<void> = async () => undefined) {
+function nameColumns() {
+  return [
+    {
+      accessorKey: 'name',
+      cell: ({ row }: { row: { original: Row } }) => (
+        <MountCounter label={`cell ${row.original.id}`} />
+      ),
+    },
+  ];
+}
+
+function mount(
+  request: () => Promise<void> = async () => undefined,
+  memoizeColumns = true,
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <Page request={request} />
+        <Page request={request} memoizeColumns={memoizeColumns} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -99,6 +110,15 @@ describe('DataTable', () => {
     fireEvent.click(screen.getByText('Re-render'));
 
     expect(mounts).toEqual(mountsBefore);
+  });
+
+  it('keeps action cells mounted when the page rebuilds its columns on every render', () => {
+    mount(undefined, false);
+    const actionMountsBefore = mounts.get('action row-1');
+    fireEvent.click(screen.getByText('Re-render'));
+    fireEvent.click(screen.getByText('Re-render'));
+
+    expect(mounts.get('action row-1')).toBe(actionMountsBefore);
   });
 
   it('keeps a confirm dialog in a row open while the page re-renders during its request', async () => {

@@ -228,11 +228,9 @@ export const SignInMethodsSection = ({
         controlId={AdminControl.SSO_GOOGLE_TOGGLE_CONFIRM}
         contentClassName={adminLayout.dialog.md}
         keepOpenOnOutsideClick
-        mutationFn={async () => {
-          if (googleChange.open) {
-            await toggleGoogleAuth({ googleAuthEnabled: googleChange.enable });
-          }
-        }}
+        mutationFn={() =>
+          toggleGoogleAuth({ googleAuthEnabled: googleChange.enable })
+        }
       />
 
       <ConfirmationDeleteDialog
@@ -266,11 +264,9 @@ export const SignInMethodsSection = ({
         controlId={AdminControl.SSO_EMAIL_LOGIN_TOGGLE_CONFIRM}
         contentClassName={adminLayout.dialog.md}
         keepOpenOnOutsideClick
-        mutationFn={async () => {
-          if (emailChange.open) {
-            await toggleEmailAuth({ emailAuthEnabled: emailChange.enable });
-          }
-        }}
+        mutationFn={() =>
+          toggleEmailAuth({ emailAuthEnabled: emailChange.enable })
+        }
       />
     </AdminSection>
   );
