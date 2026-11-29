@@ -255,6 +255,9 @@ export const createContact = createAction({
         
         try {
           const tag = await systemeOps.getOrCreateTag({ apiKey: context.auth.secret_text, name: tagName });
+          if (tag.created) {
+            newTagsCreated += 1;
+          }
           const tagId = systemeIoInput.requireId({ value: tag.id, name: 'Tag ID' });
           const tagAssignResponse = await systemeIoCommon.apiCall({
             method: HttpMethod.POST,
@@ -265,9 +268,6 @@ export const createContact = createAction({
             auth: context.auth.secret_text,
           });
 
-          if (tag.created) {
-            newTagsCreated += 1;
-          }
           tagResults.push({
             tagId,
             tagName: tagName,
