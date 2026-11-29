@@ -108,6 +108,13 @@ export const jotform = createPiece({
         auth?
         jotformCommon.baseUrl(auth.props.region) : '',
       auth: jotformAuth,
+      props: {
+        url: {
+          description:
+            "Full URL, or a path relative to your region's Jotform API address.",
+          placeholder: '/user/forms',
+        },
+      },
       authMapping: async (auth) => ({
         APIKEY: auth.props.apiKey,
       }),
