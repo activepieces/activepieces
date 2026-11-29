@@ -5,9 +5,9 @@ import { z } from 'zod'
 import { fieldService } from '../../tables/field/field.service'
 import { recordService } from '../../tables/record/record.service'
 import { mcpUtils } from './mcp-utils'
-import { resolveFieldNameToId, resolveInternalTableId, tableNotFoundError } from './table-utils'
+import { formatPopulatedRecord, resolveFieldNameToId, resolveInternalTableId, tableNotFoundError } from './table-utils'
 
-const DEFAULT_LIMIT = 10
+const DEFAULT_LIMIT = 50
 
 const OPERATOR_VALUES = [
     FilterOperator.EQ,
@@ -40,7 +40,7 @@ export const apFindRecordsTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseL
     return {
         title: 'ap_find_records',
         permission: Permission.READ_TABLE,
-        description: `Query records from a table with optional AND filters. Returns a compact preview (default ${DEFAULT_LIMIT} records) and whether more match; pass fields to pick columns. Operators: eq, neq, gt, gte, lt, lte, co, exists, not_exists.`,
+        description: 'Query records from a table with optional filtering. Pass fields to pick columns; the result says when more records match. Operators: eq, neq, gt, gte, lt, lte, co, exists, not_exists.',
         inputSchema: findRecordsInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
@@ -91,21 +91,21 @@ export const apFindRecordsTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseL
                 const selectedFieldIds = isNil(requestedFields) || requestedFields.length === 0
                     ? null
                     : new Set(requestedFields.flatMap(k => fieldMap.get(k) ?? []))
-                const records = result.data.slice(0, effectiveLimit).map(r => ({
+                const shown = result.data.slice(0, effectiveLimit).map(r => ({
+                    ...r,
+                    cells: Object.fromEntries(Object.entries(r.cells).filter(([fieldId]) => isNil(selectedFieldIds) || selectedFieldIds.has(fieldId))),
+                }))
+                const records = shown.map(r => ({
                     id: r.id,
-                    cells: Object.fromEntries(
-                        Object.entries(r.cells)
-                            .filter(([fieldId]) => isNil(selectedFieldIds) || selectedFieldIds.has(fieldId))
-                            .map(([fieldId, c]) => [c.fieldName ?? fieldId, c.value]),
-                    ),
+                    cells: Object.fromEntries(Object.entries(r.cells).map(([fieldId, c]) => [c.fieldName ?? fieldId, c.value])),
                 }))
 
-                const lines = records.map(r => `- ${r.id}: ${Object.entries(r.cells).map(([k, v]) => `${k}=${isNil(v) ? '(empty)' : String(v)}`).join(' | ')}`)
+                const formatted = shown.map(r => formatPopulatedRecord(r)).join('\n\n')
                 const moreNote = hasMore ? '\n\nMore records match. Raise limit or narrow with filters.' : ''
                 return {
                     content: [{
                         type: 'text',
-                        text: `Showing ${records.length} record(s):\n${lines.join('\n')}${moreNote}`,
+                        text: `Found ${records.length} record(s):\n\n${formatted}${moreNote}`,
                     }],
                     structuredContent: { records, count: records.length, hasMore },
                 }
