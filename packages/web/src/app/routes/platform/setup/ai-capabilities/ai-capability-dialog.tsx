@@ -54,7 +54,7 @@ import {
   aiToolConfigMutations,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiCapabilitySources, AiToolCapabilityInfo } from './catalog';
 
@@ -222,7 +222,7 @@ function CapabilityForm({
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: api.extractServerErrorMessage(
+        message: apiErrors.userFacingMessage(
           error,
           t('Failed to save. Please check the API key and try again.'),
         ),

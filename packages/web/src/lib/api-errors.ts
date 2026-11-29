@@ -10,19 +10,6 @@ import { t } from 'i18next';
 
 const GENERIC_FEATURE_DISABLED_MESSAGE = 'Feature is disabled';
 
-const USER_FACING_AUTHORIZATION_MESSAGES = new Set([
-  'Cannot update official or shared templates',
-  'Cannot delete official or shared templates',
-  'Only custom pieces can be deleted',
-  'You can only own one platform',
-  'Users cannot change their own platform role or deactivate themselves',
-  'Only the platform owner can update the platform owner',
-  'Platform connections must be deleted from the platform admin connections page',
-  'Your role in that project cannot create or change agents there',
-  'Only the person who created an agent, or a project admin, can change who sees it',
-  'That conversation belongs to someone else',
-]);
-
 function serverErrorMessage(error: unknown): string | undefined {
   if (!isAxiosError(error)) {
     return undefined;
@@ -35,6 +22,17 @@ function serverErrorMessage(error: unknown): string | undefined {
 }
 
 function extractServerErrorMessage(error: unknown, fallback: string): string {
+  const serverMessage = serverErrorMessage(error);
+  if (serverMessage !== undefined) {
+    return serverMessage;
+  }
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+  return fallback;
+}
+
+function userFacingMessage(error: unknown, fallback: string): string {
   if (isCancel(error)) {
     return fallback;
   }
@@ -63,9 +61,7 @@ function httpErrorMessage(error: AxiosError): string | undefined {
   switch (code) {
     case ErrorCode.AUTHORIZATION:
     case ErrorCode.PERMISSION_DENIED:
-      return !isNil(message) && USER_FACING_AUTHORIZATION_MESSAGES.has(message)
-        ? message
-        : t("You don't have permission to do this.");
+      return message ?? t("You don't have permission to do this.");
     case ErrorCode.FEATURE_DISABLED:
       return isNil(message) || message === GENERIC_FEATURE_DISABLED_MESSAGE
         ? t("Your plan doesn't include this feature.")
@@ -105,4 +101,5 @@ function clientErrorMessage({
 export const apiErrors = {
   serverErrorMessage,
   extractServerErrorMessage,
+  userFacingMessage,
 };

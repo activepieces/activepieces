@@ -36,6 +36,7 @@ import { projectRoleMutations } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 
 import { PermissionGrid } from './permission-grid';
@@ -119,9 +120,9 @@ function RoleDialogBody({
         setSaveError(
           isDuplicateNameError(error)
             ? t('nameAlreadyTaken', { name: name.trim() })
-            : api.extractServerErrorMessage(
+            : apiErrors.userFacingMessage(
                 error,
-                t('Could not save the role. Try again.'),
+                t("Couldn't save role"),
               ),
         ),
     });

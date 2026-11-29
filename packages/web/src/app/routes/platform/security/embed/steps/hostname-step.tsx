@@ -21,7 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { embedSubdomainMutations } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { StepShell } from '../stepper';
 
@@ -57,7 +57,7 @@ const EmbedHostnameForm = () => {
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: api.extractServerErrorMessage(
+        message: apiErrors.userFacingMessage(
           error,
           t("Couldn't save domain"),
         ),
@@ -120,7 +120,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert({
     onError: (error) =>
       setErrorMessage(
-        api.extractServerErrorMessage(error, t("Couldn't update domain")),
+        apiErrors.userFacingMessage(error, t("Couldn't update domain")),
       ),
   });
 

@@ -30,7 +30,7 @@ export function internalErrorToast({
   console.error('internalErrorToast', errorSummary(error));
   toast.error(title ?? t('Something went wrong'), {
     description: isAxiosError(error)
-      ? apiErrors.extractServerErrorMessage(
+      ? apiErrors.userFacingMessage(
           error,
           fallback ?? internalErrorMessage(),
         )

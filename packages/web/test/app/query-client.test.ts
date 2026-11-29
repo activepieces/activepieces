@@ -37,7 +37,7 @@ it('toasts the reason of a failed mutation under its title', async () => {
       status: 403,
       data: {
         code: 'AUTHORIZATION',
-        params: { message: 'not owned by current project' },
+        params: {},
       },
     } as AxiosResponse,
   );

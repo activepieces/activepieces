@@ -33,7 +33,7 @@ import { InvitedProjectSelect } from '@/features/members/components/invite-user/
 import { ProjectRoleSelect } from '@/features/members/components/project-role-select';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 export const UpdateUserDialog = ({
   children,
@@ -91,9 +91,9 @@ export const UpdateUserDialog = ({
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: api.extractServerErrorMessage(
+        message: apiErrors.userFacingMessage(
           error,
-          t("Couldn't change the role. Try again."),
+          t("Couldn't change role"),
         ),
       });
     },

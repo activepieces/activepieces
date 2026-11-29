@@ -32,6 +32,7 @@ vi.mock('@/lib/chat-debug-logger', () => ({
 }));
 
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 import { editorSession } from '@/lib/editor-session';
 
 describe('the Editor Session id on API requests', () => {
@@ -63,7 +64,7 @@ describe('the Editor Session id on API requests', () => {
   });
 });
 
-describe('api.extractServerErrorMessage', () => {
+describe('apiErrors.userFacingMessage', () => {
   const fallback = 'fallback';
 
   function httpError(status?: number, data?: unknown): AxiosError {
@@ -89,13 +90,13 @@ describe('api.extractServerErrorMessage', () => {
       "Couldn't reach the server. Check your connection and try again.",
     ],
     [
-      '403 with an allowlisted reason',
+      '403 with a server reason',
       apError(403, 'AUTHORIZATION', 'Only custom pieces can be deleted'),
       'Only custom pieces can be deleted',
     ],
     [
-      '403 with other text',
-      apError(403, 'AUTHORIZATION', 'not owned by current project'),
+      '403 without a reason',
+      apError(403, 'AUTHORIZATION'),
       "You don't have permission to do this.",
     ],
     [
@@ -128,6 +129,43 @@ describe('api.extractServerErrorMessage', () => {
       fallback,
     ],
     ['cancelled request', new CanceledError(), fallback],
+    ['plain Error', new Error('Chat session expired'), 'Chat session expired'],
+    ['plain Error without a message', new Error(''), fallback],
+  ])('%s', (_, error, expected) => {
+    expect(apiErrors.userFacingMessage(error, fallback)).toBe(expected);
+  });
+});
+
+describe('api.extractServerErrorMessage', () => {
+  const fallback = 'fallback';
+
+  function httpError(status?: number, data?: unknown): AxiosError {
+    const response =
+      status === undefined ? undefined : ({ status, data } as AxiosResponse);
+    return new AxiosError(
+      `Request failed with status code ${status}`,
+      undefined,
+      undefined,
+      undefined,
+      response,
+    );
+  }
+
+  function apError(status: number, code: string, message?: string) {
+    return httpError(status, { code, params: message ? { message } : {} });
+  }
+
+  it.each([
+    [
+      '403 with a server reason',
+      apError(403, 'AUTHORIZATION', 'Only the person who created an agent'),
+      'Only the person who created an agent',
+    ],
+    [
+      '404 with a server reason',
+      apError(404, 'ENTITY_NOT_FOUND', 'Chat session not found'),
+      'Chat session not found',
+    ],
     ['plain Error', new Error('Chat session expired'), 'Chat session expired'],
     ['plain Error without a message', new Error(''), fallback],
   ])('%s', (_, error, expected) => {
