@@ -37,20 +37,24 @@ describe('flowValidation.validateFlow — formulas', () => {
 })
 
 describe('flowValidation.validateFlow — router branches', () => {
-    it('reports a condition branch that has no condition', () => {
-        const result = flowValidation.validateFlow({ trigger: flowWithRouter([[]]) })
+    it.each([
+        { title: 'whose only group is empty', conditions: [[]], reason: 'has a condition group with no condition, so it would match every run' },
+        { title: 'with an empty group next to a filled one', conditions: [[CONDITION], []], reason: 'has a condition group with no condition, so it would match every run' },
+        { title: 'with no group at all', conditions: [], reason: 'has no condition, so it never matches' },
+    ])('reports a condition branch $title', ({ conditions, reason }) => {
+        const result = flowValidation.validateFlow({ trigger: flowWithRouter(conditions) })
 
-        expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([expect.objectContaining({ stepName: 'step_1', message: expect.stringContaining('branch "Urgent" has no condition') })])
+        expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([expect.objectContaining({ stepName: 'step_1', message: expect.stringContaining(`branch "Urgent" ${reason}. Set its conditions with ap_update_branch.`) })])
     })
 
     it('accepts a branch with a condition next to the fallback branch', () => {
-        const result = flowValidation.validateFlow({ trigger: flowWithRouter([[{ operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: '{{trigger[\'output\'].urgent}}' }]]) })
+        const result = flowValidation.validateFlow({ trigger: flowWithRouter([[CONDITION]]) })
 
         expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([])
     })
 })
 
-function flowWithRouter(conditions: Array<Array<{ operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: string }>>): FlowTrigger {
+function flowWithRouter(conditions: Array<Array<typeof CONDITION>>): FlowTrigger {
     return {
         ...flowWithInput({}),
         nextAction: {
@@ -89,3 +93,5 @@ function flowWithInput(input: Record<string, unknown>): FlowTrigger {
         },
     }
 }
+
+const CONDITION: { operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: string } = { operator: BranchOperator.BOOLEAN_IS_TRUE, firstValue: '{{trigger[\'output\'].urgent}}' }
