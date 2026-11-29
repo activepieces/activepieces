@@ -248,6 +248,7 @@ export const UserMemory = z.object({
     userId: z.string(),
     instructions: Nullable(z.string()),
     memories: z.array(z.string()).default([]),
+    importNudgeShownAt: Nullable(z.string()),
 })
 export type UserMemory = z.infer<typeof UserMemory>
 
@@ -284,6 +285,16 @@ export const GetAgentMemoryResponse = z.object({
 })
 export type GetAgentMemoryResponse = z.infer<typeof GetAgentMemoryResponse>
 
+export const MemoryImportNudgeResponse = z.object({
+    eligible: z.boolean(),
+})
+export type MemoryImportNudgeResponse = z.infer<typeof MemoryImportNudgeResponse>
+
+export const MemoryImportNudgeClaimResponse = z.object({
+    claimed: z.boolean(),
+})
+export type MemoryImportNudgeClaimResponse = z.infer<typeof MemoryImportNudgeClaimResponse>
+
 export const UpdateAgentMemoryRequest = z.object({
     instructions: Nullable(z.string()),
     memories: z.optional(z.object({
@@ -311,6 +322,7 @@ export const SendAgentMessageRequest = z.object({
     runId: z.string().optional(),
     files: z.array(AgentMessageFile).max(10).optional(),
     messageSource: AgentMessageSource.optional(),
+    pageContext: z.unknown().optional(),
 }).refine(
     (val) => val.content.length > 0 || (val.files && val.files.length > 0),
     { message: formErrors.messageRequiresContentOrFiles },
