@@ -9,11 +9,11 @@ import { retableGetAllWorkspacesAction } from './lib/actions/get-all-workspaces'
 import { retableCreateRecordAction } from './lib/actions/insert-record';
 import { retableCommon } from './lib/common';
 const markdown = `
-To obtain your API key, follow these steps:
+To get your API key:
 
-1. Go to Account Overview by clicking your profile-pic (top-right).
-2. Go to API section and enable API key.
-3. Copy API key.`;
+1. In Retable, click your profile picture (top right) and open **Account Overview**.
+2. Open the **API** section and enable the API key.
+3. Copy the key. It starts with \`RTBLv1-\`.`;
 
 export const retableAuth = PieceAuth.SecretText({
   displayName: 'API Key',
@@ -36,7 +36,7 @@ export const retable = createPiece({
   description: 'Turn your spreadsheets into smart database apps',
 
   auth: retableAuth,
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/retable.png',
   categories: [PieceCategory.PRODUCTIVITY],
   authors: ["kishanprmr","MoShizzle","abuaboud"],
@@ -50,6 +50,12 @@ export const retable = createPiece({
     createCustomApiCallAction({
       baseUrl: () => retableCommon.baseUrl,
       auth: retableAuth,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${retableCommon.baseUrl}`,
+          placeholder: '/workspace',
+        },
+      },
       authMapping: async (auth) => ({
         ApiKey: auth.secret_text,
       }), 
