@@ -385,7 +385,7 @@ async function executeJob(apiClient: WorkerToApiContract, job: ConsumeJobRequest
     const isAgentJob = jobData.jobType === WorkerJobType.EXECUTE_AGENT_RUN
     const fields = {
         event: 'job.execute',
-        job: { id: job.jobId, type: jobData.jobType },
+        job: { id: job.jobId, type: jobData.jobType, ...spreadIfDefined('queueWaitMs', job.queueWaitMs) },
         ...spreadIfDefined('requestId', 'requestId' in jobData ? jobData.requestId : 'httpRequestId' in jobData ? jobData.httpRequestId : undefined),
         ...spreadIfDefined('project', 'projectId' in jobData && jobData.projectId != null ? { id: jobData.projectId } : undefined),
         ...spreadIfDefined('platform', 'platformId' in jobData ? { id: jobData.platformId } : undefined),

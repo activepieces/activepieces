@@ -316,6 +316,7 @@ const SCOPE_ENVIRONMENT: Record<AiUsageScope, AiUsageEnvironment | null> = {
     all: null,
     production: AiUsageEnvironment.PRODUCTION,
     testing: AiUsageEnvironment.TESTING,
+    eval: AiUsageEnvironment.EVAL,
 }
 
 const EMPTY_ROW: UsageRow = {

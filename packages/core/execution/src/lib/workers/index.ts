@@ -109,6 +109,7 @@ export const ConsumeJobRequest = z.object({
     jobData: JobData,
     attempsStarted: z.number(),
     lastAttempt: z.boolean().optional(),
+    queueWaitMs: z.number().optional(),
     engineToken: z.string(),
     token: z.string(),
     queueName: z.string(),

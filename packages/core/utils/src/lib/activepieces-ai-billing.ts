@@ -38,6 +38,7 @@ export enum AiUsageOrigin {
 export enum AiUsageEnvironment {
     PRODUCTION = 'PRODUCTION',
     TESTING = 'TESTING',
+    EVAL = 'EVAL',
 }
 
 export const AiCallContext = z.object({

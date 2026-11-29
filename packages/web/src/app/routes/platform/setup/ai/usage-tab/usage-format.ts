@@ -191,6 +191,8 @@ function scopeLabel({ scope }: { scope: AiUsageScope }): string {
       return t('Published');
     case 'testing':
       return t('Testing');
+    case 'eval':
+      return t('Evals');
     case 'all':
       return t('All');
   }

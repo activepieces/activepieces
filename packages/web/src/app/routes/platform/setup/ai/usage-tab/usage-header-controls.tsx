@@ -8,6 +8,7 @@ import { t } from 'i18next';
 import {
   Activity,
   CalendarClock,
+  ClipboardCheck,
   FlaskConical,
   Layers,
   LucideIcon,
@@ -165,8 +166,10 @@ function scopeHint({ scope }: { scope: AiUsageScope }): string {
       return t('Live flows, agents and chat');
     case 'testing':
       return t('Test runs from the builders');
+    case 'eval':
+      return t('Eval runs and production scoring');
     case 'all':
-      return t('Published and testing together');
+      return t('Published, testing and evals together');
   }
 }
 
@@ -176,6 +179,7 @@ const SCOPE_ICONS: Record<AiUsageScope, LucideIcon> = {
   all: Layers,
   production: Activity,
   testing: FlaskConical,
+  eval: ClipboardCheck,
 };
 const DEFAULT_PERIOD: AiUsagePeriod = '7d';
 const DEFAULT_SCOPE: AiUsageScope = 'production';

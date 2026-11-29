@@ -167,6 +167,7 @@ async function tryDequeue(worker: BullMQWorker, queueName: string, log: FastifyB
         jobData: migratedData,
         attempsStarted: job.attemptsMade,
         lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+        queueWaitMs: Math.max(0, Date.now() - job.timestamp - (job.opts.delay ?? 0)),
         engineToken,
         token,
         queueName,
