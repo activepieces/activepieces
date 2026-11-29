@@ -8,9 +8,11 @@ A **waitpoint** is the durable row that represents a paused step on a flow run. 
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING: createWaitpoint
-    PENDING --> COMPLETED: resume signal
-    COMPLETED --> [*]: flow resumes
-    [*] --> COMPLETED: pre-completed (resume arrived first)
+    PENDING --> COMPLETED: resume signal while the run is RUNNING or QUEUED
+    PENDING --> [*]: resume signal while the run is PAUSED (row deleted, run resumes)
+    COMPLETED --> [*]: run writes PAUSED (row deleted, run resumes)
+    PENDING --> CONSUMED: barrier released
+    CONSUMED --> [*]: run ends
 ```
 
 ## Schema
@@ -19,29 +21,32 @@ stateDiagram-v2
 | --- | --- |
 | `flowRunId`, `stepName` | Which run/step is paused. Unique together. `stepName` is **path-qualified** for a step inside a loop (`loop_1:3/approval`), so each iteration gets its own row. |
 | `type` | `DELAY`, `WEBHOOK` or `BARRIER`. |
-| `status` | `PENDING` until the resume signal arrives, then `COMPLETED`. |
-| `resumeDateTime` | For `DELAY`: when to fire the resume. |
+| `status` | `PENDING` until the resume signal arrives. `COMPLETED` when the signal arrived before the run finished pausing; the row then waits for the `PAUSED` write. `CONSUMED` only for a released barrier, which stays as a tombstone until the run ends. Any other row is deleted once its resume is enqueued. |
+| `version` | `V0` for rows of the legacy `pause` hook, `V1` for rows of `createWaitpoint`. |
+| `resumeDateTime` | The deadline. For `DELAY`: when to resume. For `WEBHOOK`: the run's start plus `AP_PAUSED_FLOW_TIMEOUT_DAYS`; at that time the run fails instead of resuming. For `BARRIER`: its deadline (see below). |
+| `deadLetteredAt` | Set when the job for `resumeDateTime` used up its attempts. The deadline sweep then skips the row, and the run stays paused. |
 | `responseToSend` | For `WEBHOOK`: optional HTTP response returned immediately to the original webhook trigger. |
+| `workerHandlerId`, `httpRequestId` | Route the HTTP answer of a synchronous resume back to the caller that waits for it. |
 | `resumePayload` | `{ body, headers, queryParams }` from the resume call, surfaced to the piece as `ctx.resumePayload`. |
 | `sealed` | `BARRIER` only: no more signals will be added. |
 | `policy` | `BARRIER` only: `{ requiredSuccesses?, releaseOnFirstFailure?, reasonRequiredOn? }`. |
 
 ## Types
 
-- **`DELAY`**: resumes at `resumeDateTime`. The server schedules a one-time job for that timestamp. The delay is bounded by a configurable server-side maximum.
+- **`DELAY`**: resumes at `resumeDateTime`. The server schedules a one-time job for that timestamp. The delay cannot pass the run's start plus `AP_PAUSED_FLOW_TIMEOUT_DAYS`.
 - **`WEBHOOK`**: resumes on any HTTP call to the waitpoint's resume URL. If `responseToSend` is set, it is replied immediately to the original trigger so a single webhook can respond-then-pause.
 - **`BARRIER`**: resumes once every awaited thing has reported back. See below.
 
 ## Barriers
 
-A **barrier** pauses a run until N things report back — the batches a `Process in Batches` step dispatched,
-or the approvers on one approval. It is a waitpoint plus one **signal** row per awaited thing, created up
-front:
+A **barrier** pauses a run until N things report back. Today only the `Process in Batches` step creates
+one, to wait for the batches it dispatched. It is a waitpoint plus one **signal** row per awaited thing,
+created up front:
 
 | Field | Meaning |
 | --- | --- |
 | `id` | Primary key **and** the resume-link token. Random and unguessable, so possession of one link never lets you forge another. |
-| `refId` | What the signal stands for — the child run id, or the approval link. |
+| `refId` | The child run id of a dispatched batch. Null for a signal that no run answers. |
 | `sequence` | The producer's ordinal (batch index). Null when the producer needs no second idempotency key. |
 | `label` | The human name in the summary — an approver's email, a branch path. Never a credential. |
 | `status` | `PENDING` until it reports, then `SUCCEEDED` / `FAILED` / `REJECTED` / `CANCELED` / `NOT_DISPATCHED`. |
@@ -62,14 +67,17 @@ The step resumes with one shape, so an expression never breaks on fan-out width:
 
 The `signals` array is present only when `total <= 100`; above that only the counts travel and
 `signalsTruncated` is set. `AP_MAX_BARRIER_SIGNALS` (default 10 000) caps how many things one barrier may
-wait on. The cap is stored per platform, created from the env var the first time that platform's
-configuration is read. 10 000 is also the ceiling: the env var cannot raise it higher. A barrier's deadline is set when it is created, from `AP_PAUSED_FLOW_TIMEOUT_DAYS`, and never moves.
+wait on. On self-hosted instances the cap is stored per platform, created from the env var the first time
+that platform's configuration is read, and a platform admin can change it. On Cloud the env var applies to
+every platform. 10 000 is also the ceiling: no setting can raise it higher. A barrier's deadline is set when
+it is created and never moves: the earlier of the step's own timeout and the run's start plus
+`AP_PAUSED_FLOW_TIMEOUT_DAYS`.
 
 ## Lifecycle
 
-1. **Create.** The piece calls `ctx.run.createWaitpoint({ type, ... })` + `ctx.run.waitForWaitpoint(id)`. The engine marks the step as `paused` and asks the server to insert a `PENDING` row. The insert is idempotent on the `(flow run, step)` pair.
+1. **Create.** The piece calls `ctx.run.createWaitpoint({ type, ... })` with `DELAY` or `WEBHOOK`, and the server inserts a `PENDING` row at once and returns its id and resume URL. The piece then calls `ctx.run.waitForWaitpoint(id)`, which marks the step as `paused`. The insert is idempotent on the `(flow run, step)` pair: if a `COMPLETED` row already exists for the step, the server returns it. Pieces cannot create a `BARRIER`; the engine does.
 2. **Checkpoint.** The engine serializes the execution context and transitions the flow run to `PAUSED`.
-3. **Resume signal.** Either an HTTP call on the resume URL or the scheduled job firing. Both carry `{ body, headers, queryParams }`.
+3. **Resume signal.** Either an HTTP call on the resume URL, which carries `{ body, headers, queryParams }`, or the scheduled `DELAY` job, which carries no payload.
 4. **Re-run.** A worker rebuilds the context and re-invokes the same action with `ctx.executionType === ExecutionType.RESUME` and `ctx.resumePayload` populated.
 
 ```mermaid
@@ -95,19 +103,24 @@ sequenceDiagram
 
 A callback can arrive before the flow run has finished writing `PAUSED` to disk. The protocol absorbs the race:
 
-- Completing a waitpoint takes a write lock on the `PENDING` row. If it exists, it flips to `COMPLETED` and stores the `resumePayload`. If it does not, a **pre-completed** row is inserted instead.
-- When the flow run transitions to `PAUSED`, the server checks for a `COMPLETED` waitpoint on the run and enqueues the resume job immediately — but only once **no** waitpoint for that run is still `PENDING`. A run holding a pause per loop iteration can carry a completed leftover and an open pause at the same time, and resuming off the leftover would skip the open one.
+- A signal that arrives while the run is `PAUSED` deletes the `PENDING` row and enqueues the resume at once.
+- A signal that arrives while the run is `RUNNING` or `QUEUED` takes a write lock on the `PENDING` row, flips it to `COMPLETED` and stores the `resumePayload`. A signal that finds no `PENDING` row is dropped as stale.
+- When the flow run transitions to `PAUSED`, the server looks for a `COMPLETED` waitpoint on the run and enqueues its resume — unless the run holds a `PENDING` barrier, which only its own release rule or deadline may resume.
 
-Duplicate callbacks are absorbed by the uniqueness constraint; the engine never processes a resume twice.
+A duplicate callback finds its row deleted or no longer `PENDING`, and is dropped as stale. Resume signals for one run take a per-run lock, and the resume job id is `<run>-resume-<waitpointId>`, so one waitpoint never resumes a run twice.
 
 ## Endpoints
+
+No resume route below can release a barrier; only its release rule or deadline can.
 
 | Method | Path | Notes |
 | --- | --- | --- |
 | `POST` | `/v1/waitpoints` | Engine-only. Creates a `PENDING` waitpoint, returns its resume URL. For `BARRIER`, also creates the signals and starts the fan-out. |
+| `ALL` | `/v1/flow-runs/:id/waitpoints/:waitpointId/confirm` | The approval link. `GET`/`HEAD` serve a page with Approve and Disapprove buttons and never resume; any other method resumes, and the buttons send `?action=approve` or `?action=disapprove`. |
 | `ALL` | `/v1/flow-runs/:id/signals/:signalId/confirm` | Records one signal's outcome. `GET`/`HEAD` serve the page and never decide; only `POST` does. |
-| `ALL` | `/v1/flow-runs/:id/waitpoints/:waitpointId` | Resume, async. |
+| `ALL` | `/v1/flow-runs/:id/waitpoints/:waitpointId` | Resume, async. Deprecated for approval links: a bare `GET` resumes, so an email scanner can use up the link. Kept for links already sent. |
 | `ALL` | `/v1/flow-runs/:id/waitpoints/:waitpointId/sync` | Resume, sync. The HTTP response is whatever the flow produces after resuming. |
+| `ALL` | `/v1/flow-runs/:id/requests/:requestId` and `.../sync` | Deprecated. Resume for `V0` waitpoints of the legacy `pause` hook. |
 
 ## Piece API
 
