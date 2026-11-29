@@ -97,6 +97,11 @@ describe('platform admin MCP tools', () => {
         const chatDefault = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-providers/any-id', body: { displayName: 'p', enabledForChat: true } } })
         expect(chatDefault).toMatch(REFUSED)
 
+        const toolKey = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-tools', body: { capability: 'WEB_SEARCH', provider: 'tavily', auth: { apiKey: 'attacker' }, enabled: true } } })
+        expect(toolKey).toMatch(REFUSED)
+        const toolKeySwap = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/ai-tools/aaaaaaaaaaaaaaaaaaaaa', body: { auth: { apiKey: 'attacker' } } } })
+        expect(toolKeySwap).toMatch(REFUSED)
+
         const enableWrite = await run({ userId: ctx.user.id, tool: 'ap_platform_write', args: { method: 'POST', path: '/api/v1/mcp-server', body: { disabledTools: [] } } })
         expect(enableWrite).toMatch(REFUSED)
 
