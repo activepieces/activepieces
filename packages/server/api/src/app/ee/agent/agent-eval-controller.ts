@@ -69,7 +69,7 @@ const agentEvalController: FastifyPluginAsyncZod = async (app) => {
         if (isNil(credentials.mcpServerUrl) || isNil(credentials.mcpToken)) {
             return reply.status(StatusCodes.SERVICE_UNAVAILABLE).send({ message: 'Could not issue MCP credentials on this instance' })
         }
-        const project = await agentEvalWorkspaceService(request.log).resolveBaseProject({ platformId: platform.id, ownerId: platform.ownerId, baseProjectId: undefined })
+        const project = await agentEvalWorkspaceService(request.log).resolveBaseProject({ platformId: platform.id, baseProjectId: undefined })
         if (isNil(project)) {
             return reply.status(StatusCodes.NOT_FOUND).send({ message: 'The platform owner has no project to run evals in' })
         }
@@ -86,7 +86,7 @@ const agentEvalController: FastifyPluginAsyncZod = async (app) => {
             return reply.status(StatusCodes.NOT_FOUND).send({ message: 'No platform exists on this instance' })
         }
         const workspaces = agentEvalWorkspaceService(request.log)
-        const baseProject = await workspaces.resolveBaseProject({ platformId: platform.id, ownerId: platform.ownerId, baseProjectId: request.body?.baseProjectId })
+        const baseProject = await workspaces.resolveBaseProject({ platformId: platform.id, baseProjectId: request.body?.baseProjectId })
         if (isNil(baseProject)) {
             return reply.status(StatusCodes.NOT_FOUND).send({ message: 'Base project not found on the eval platform' })
         }

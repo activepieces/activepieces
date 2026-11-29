@@ -42,6 +42,12 @@ describe('evalAgentTurn.changedFlowIds only trusts flows the turn proved exist',
         expect(evalAgentTurn.changedFlowIds(calls)).toEqual([])
     })
 
+    it('keeps the flow of a failed batch whose rollback failed, and drops one that was rolled back', () => {
+        const batch = ({ flowId, rolledBack }: { flowId: string, rolledBack: boolean }) => ({ ...call({ toolName: 'ap_apply_flow_operations', input: { flowId, operations: [] }, output: { content: [{ type: 'text', text: '❌ Operation 2 failed' }], structuredContent: { rolledBack }, isError: true } }), errored: true })
+
+        expect(evalAgentTurn.changedFlowIds([batch({ flowId: 'half', rolledBack: false }), batch({ flowId: 'undone', rolledBack: true })])).toEqual(['half'])
+    })
+
     it('keeps a built flow the tool reports with problems, since its id proves it exists', () => {
         const built = call({ toolName: 'ap_build_flow', input: { flowName: 'F' }, output: { content: [{ type: 'text', text: '❌ Flow "F" created (id: f1), but some settings were dropped' }], structuredContent: { flowId: 'f1' } } })
 

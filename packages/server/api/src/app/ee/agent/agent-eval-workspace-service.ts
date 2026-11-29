@@ -12,13 +12,21 @@ import { platformProjectJobs } from '../projects/platform-project-service'
 import { ProjectPlanEntity } from '../projects/project-plan/project-plan.entity'
 
 export const agentEvalWorkspaceService = (log: FastifyBaseLogger) => ({
-    async resolveBaseProject({ platformId, ownerId, baseProjectId }: ResolveBaseProjectParams): Promise<Project | null> {
+    async resolveBaseProject({ platformId, baseProjectId }: ResolveBaseProjectParams): Promise<Project | null> {
         if (!isNil(baseProjectId)) {
             const project = await projectRepo().findOneBy({ id: baseProjectId, platformId })
             return isNil(project) || isEvalWorkspace(project) ? null : project
         }
-        const projects = await projectService(log).getAllForUser({ platformId, userId: ownerId, isPrivileged: true })
-        return projects.find((project) => !isEvalWorkspace(project)) ?? null
+        return projectRepo()
+            .createQueryBuilder('project')
+            .where('project."platformId" = :platformId', { platformId })
+            .andWhere('project.deleted IS NULL')
+            .andWhere('(project."displayName" NOT LIKE :evalNamePattern OR project.metadata ->> :markerKey IS DISTINCT FROM \'true\')', { evalNamePattern: `${EVAL_WORKSPACE_NAME_PREFIX}%`, markerKey: EVAL_WORKSPACE_METADATA_KEY })
+            .orderBy('project.type', 'ASC')
+            .addOrderBy('project.displayName', 'ASC')
+            .addOrderBy('project.id', 'ASC')
+            .limit(1)
+            .getOne()
     },
 
     async create({ platformId, ownerId, baseProjectId }: CreateWorkspaceParams): Promise<Project> {
@@ -145,7 +153,6 @@ const UpdatedRows = z.array(z.object({ id: z.string() }))
 
 type ResolveBaseProjectParams = {
     platformId: string
-    ownerId: string
     baseProjectId: string | undefined
 }
 

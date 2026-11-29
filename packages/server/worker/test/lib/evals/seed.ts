@@ -41,6 +41,10 @@ async function seedFlow({ mcp, flow }: { mcp: McpTools, flow: SeedFlow }): Promi
     if (typeof flowId !== 'string') {
         throw new Error(`could not seed flow "${flow.flowName}": ${result.text}`)
     }
+    const skippedSteps = result.structured['skippedSteps']
+    if (Array.isArray(skippedSteps) && skippedSteps.length > 0) {
+        throw new Error(`could not seed flow "${flow.flowName}": skipped ${skippedSteps.join(', ')}`)
+    }
     return { name: flow.flowName, id: flowId }
 }
 
