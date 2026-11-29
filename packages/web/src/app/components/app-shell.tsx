@@ -115,7 +115,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
   const chatWidth = useChatWidth();
-  const notchShown = useNotchShown() && chatOn;
+  const notchShown = useNotchShown();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
   const headerProjectId =
