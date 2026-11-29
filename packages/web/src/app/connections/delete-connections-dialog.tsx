@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import { AppConnectionWithoutSensitiveData } from '@activepieces/shared';
 import { t } from 'i18next';
 import { BotIcon, WorkflowIcon } from 'lucide-react';
@@ -17,6 +18,8 @@ function DeleteConnectionsDialog({
   open,
   onOpenChange,
   controlId,
+  buttonText,
+  usageMessage,
   children,
 }: DeleteConnectionsDialogProps) {
   const {
@@ -30,17 +33,22 @@ function DeleteConnectionsDialog({
   const flows = usage?.flows ?? [];
   const agents = usage?.agents ?? [];
   const stillUsed = flows.length > 0 || agents.length > 0;
+  const showUsageAsMessage = !isNil(usageMessage) && !isNil(usage);
 
   return (
     <ConfirmationDeleteDialog
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      message={message}
+      message={
+        showUsageAsMessage
+          ? usageMessage({ flowCount: flows.length, agentCount: agents.length })
+          : message
+      }
       warning={
         isError ? (
           <DeleteConnectionWarning />
-        ) : stillUsed ? (
+        ) : stillUsed && isNil(usageMessage) ? (
           <div className="flex flex-col gap-2">
             {t(
               'These still use the connection and stop working if you delete it:',
@@ -74,7 +82,7 @@ function DeleteConnectionsDialog({
       }
       mutationFn={mutationFn}
       entityName={t('connection')}
-      buttonText={t('Delete')}
+      buttonText={buttonText ?? t('Delete')}
       confirmDisabled={isLoading || isError}
       controlId={controlId}
       showToast
@@ -94,5 +102,7 @@ type DeleteConnectionsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   controlId?: AdminControl;
+  buttonText?: string;
+  usageMessage?: (usage: { flowCount: number; agentCount: number }) => string;
   children?: React.ReactNode;
 };

@@ -1,5 +1,7 @@
+import { Permission } from '@activepieces/core-utils';
 import {
-  AppConnectionScope,
+  ApEdition,
+  ApFlagId,
   AppConnectionStatus,
   MAX_PLATFORM_APP_CONNECTION_OWNERS,
   PlatformAppConnectionsListItem,
@@ -7,46 +9,101 @@ import {
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
-  Activity,
+  AppWindow,
   CheckIcon,
-  Clock,
-  Folder,
   Globe,
-  Puzzle,
-  Shield,
-  Unplug,
+  Link,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RotateCw,
+  Trash2,
   User,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ComponentType, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useDebouncedCallback } from 'use-debounce';
 
 import {
   AdminDataTable,
+  AdminEmpty,
   AdminPage,
   AdminPageHeader,
   StatusDot,
   adminPageResources,
 } from '@/app/components/admin';
-import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
+import { globalConnectionAccessUtils } from '@/app/connections/global-connection-access-fields';
 import {
-  DataTableFilters,
+  CURSOR_QUERY_PARAM,
   RowDataWithActions,
 } from '@/components/custom/data-table';
-import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
+import { DataTableFilter } from '@/components/custom/data-table/data-table-filter';
+import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
 import { FormattedDate } from '@/components/custom/formatted-date';
+import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
-import { platformAppConnectionsQueries } from '@/features/platform-admin/hooks/platform-app-connections-hooks';
+import { LockedFeatureRow } from '@/features/billing';
+import { PieceIconWithPieceName } from '@/features/pieces';
+import {
+  PLATFORM_CONNECTIONS_WHERE_GLOBAL,
+  PLATFORM_CONNECTIONS_WHERE_PARAM,
+  platformAppConnectionsQueries,
+} from '@/features/platform-admin/hooks/platform-app-connections-hooks';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
-import { AdminControl } from '@/lib/admin-control';
-import { formatUtils } from '@/lib/format-utils';
+import { useAuthorization } from '@/hooks/authorization-hooks';
+import { flagsHooks } from '@/hooks/flags-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
+import { AdminControl, adminControl } from '@/lib/admin-control';
+import { statusColors } from '@/lib/status-colors';
+import { connectionHealthUtils } from '@/lib/statuses';
+import { cn } from '@/lib/utils';
+
+import { AddGlobalConnectionDialog } from './add-global-connection-dialog';
+import {
+  DeletePlatformConnectionDialog,
+  ReconnectPlatformConnectionDialog,
+  RenamePlatformConnectionDialog,
+} from './connection-dialogs';
+import { connectionLabels } from './connection-labels';
+import { ConnectionSheet } from './connection-sheet';
+
+const SEARCH_PARAM = 'displayName';
+const CONNECTION_ID_PARAM = 'connectionId';
+const FILTER_PARAMS = [
+  SEARCH_PARAM,
+  'status',
+  PLATFORM_CONNECTIONS_WHERE_PARAM,
+  'ownerIds',
+];
+const STATUS_FILTER_ORDER = [
+  AppConnectionStatus.ACTIVE,
+  AppConnectionStatus.ERROR,
+  AppConnectionStatus.MISSING,
+];
 
 export default function PlatformConnectionsPage() {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const isCommunity = edition === ApEdition.COMMUNITY;
+  const globalEnabled = platform.plan.globalConnectionsEnabled && !isCommunity;
+  const { checkAccess } = useAuthorization();
+  const canWrite = checkAccess(Permission.WRITE_APP_CONNECTION);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedConnectionId = searchParams.get(CONNECTION_ID_PARAM);
+
   const {
     data: connections,
     isLoading,
@@ -54,260 +111,510 @@ export default function PlatformConnectionsPage() {
     refetch,
   } = platformAppConnectionsQueries.useList();
   const { data: owners } = platformAppConnectionsQueries.useOwners();
-  const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
-  const { pieces } = piecesHooks.usePieces({});
 
-  const filters: DataTableFilters<
-    keyof PlatformAppConnectionsListItem | 'ownerIds'
-  >[] = [
-    {
-      type: 'input',
-      title: t('Name'),
-      accessorKey: 'displayName',
-      icon: Unplug,
-    },
-    {
-      type: 'select',
-      title: t('Status'),
-      accessorKey: 'status',
-      icon: CheckIcon,
-      options: Object.values(AppConnectionStatus).map((status) => ({
-        label: formatUtils.convertEnumToHumanReadable(status),
-        value: status,
-      })),
-    },
-    {
-      type: 'select',
-      title: t('Piece'),
-      accessorKey: 'pieceName',
-      icon: Puzzle,
-      options: (pieces ?? []).map((piece) => ({
-        label: piece.displayName,
-        value: piece.name,
-      })),
-    },
-    {
-      type: 'select',
-      title: t('Project'),
-      accessorKey: 'projectIds',
-      icon: Folder,
-      options: (projects ?? []).map((project) => ({
-        label: getProjectName(project),
-        value: project.id,
-      })),
-    },
-    {
-      type: 'select',
-      title: t('Owner'),
-      accessorKey: 'ownerIds',
-      icon: User,
-      options: (owners?.data ?? []).map((owner) => ({
-        label: owner.email,
-        value: owner.id,
-      })),
-    },
-  ];
+  const [activeId, setActiveId] = useState<string | null>(linkedConnectionId);
+  const [dialog, setDialog] = useState<RowDialog | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(linkedConnectionId !== null);
+  const setSheetOpenAndClearLink = (open: boolean) => {
+    setSheetOpen(open);
+    if (!open && searchParams.has(CONNECTION_ID_PARAM)) {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.delete(CONNECTION_ID_PARAM);
+          return params;
+        },
+        { replace: true },
+      );
+    }
+  };
 
-  const columns: ColumnDef<
+  const active =
+    connections?.data.find((connection) => connection.id === activeId) ?? null;
+  const canManage = (connection: PlatformAppConnectionsListItem) =>
+    canWrite && (!connectionLabels.isGlobal(connection) || globalEnabled);
+
+  const openDialog = ({
+    connection,
+    kind,
+  }: {
+    connection: PlatformAppConnectionsListItem;
+    kind: RowDialog;
+  }) => {
+    setActiveId(connection.id);
+    setDialog(kind);
+  };
+
+  const hasFilters = FILTER_PARAMS.some((key) => searchParams.has(key));
+  const isFirstPage = !searchParams.has(CURSOR_QUERY_PARAM);
+  const hasNoConnections =
+    !isLoading &&
+    !isError &&
+    !hasFilters &&
+    isFirstPage &&
+    connections?.data.length === 0;
+
+  const columns: (ColumnDef<
     RowDataWithActions<PlatformAppConnectionsListItem>
-  >[] = [
+  > & { notClickable?: boolean })[] = [
     {
-      accessorKey: 'displayName',
-      size: 280,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Name')}
-          icon={Unplug}
-        />
-      ),
-      cell: ({ row }) => (
-        <CopyTextTooltip
-          title={t('External ID')}
-          text={row.original.externalId || ''}
-          controlId={AdminControl.CONNECTIONS_EXTERNAL_ID_COPY}
-        >
-          <div className="flex items-center gap-2 w-fit min-w-0">
-            <PieceIconWithPieceName
-              pieceName={row.original.pieceName}
-              showTooltip={false}
-              size="sm"
-            />
-            <TextWithTooltip tooltipMessage={row.original.displayName}>
-              <span className="truncate max-w-[160px] 2xl:max-w-[260px]">
-                {row.original.displayName}
-              </span>
-            </TextWithTooltip>
-          </div>
-        </CopyTextTooltip>
-      ),
-    },
-    {
-      accessorKey: 'status',
-      size: 130,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Status')}
-          icon={Activity}
-        />
-      ),
-      cell: ({ row }) => (
-        <StatusDot status={row.original.status}>
-          {formatUtils.convertEnumToHumanReadable(row.original.status)}
-        </StatusDot>
-      ),
-    },
-    {
-      accessorKey: 'projects',
-      size: 220,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Project')}
-          icon={Folder}
-        />
-      ),
-      cell: ({ row }) => <ProjectsCell projects={row.original.projects} />,
-    },
-    {
-      accessorKey: 'scope',
-      size: 120,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Scope')}
-          icon={Shield}
-        />
-      ),
-      cell: ({ row }) => <ScopeBadge scope={row.original.scope} />,
-    },
-    {
-      accessorKey: 'owner',
+      id: 'connection',
       size: 200,
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('Owner')} icon={User} />
+      header: () => t('Connection'),
+      cell: ({ row }) => (
+        <div className="flex min-w-0 items-center gap-2">
+          <PieceIconWithPieceName
+            pieceName={row.original.pieceName}
+            showTooltip={false}
+            size="sm"
+          />
+          <TextWithTooltip tooltipMessage={row.original.displayName}>
+            <span className="truncate text-gray-12">
+              {row.original.displayName}
+            </span>
+          </TextWithTooltip>
+        </div>
       ),
+    },
+    {
+      id: 'where',
+      size: 175,
+      header: () => t('Where'),
+      cell: ({ row }) => <WhereCell connection={row.original} />,
+    },
+    {
+      id: 'owner',
+      size: 140,
+      header: () => t('Owner'),
       cell: ({ row }) => {
-        const owner = row.original.owner;
-        if (!owner) {
-          return <span className="text-gray-11">{t('N/A')}</span>;
-        }
-        const fullName = [owner.firstName, owner.lastName]
-          .filter(Boolean)
-          .join(' ');
-        const label = fullName || owner.email;
+        const name = connectionLabels.ownerName(row.original);
         return (
-          <TextWithTooltip tooltipMessage={owner.email}>
-            <span className="truncate max-w-[180px]">{label}</span>
+          <TextWithTooltip tooltipMessage={row.original.owner?.email ?? ''}>
+            <span className="truncate text-gray-11">{name ?? t('N/A')}</span>
           </TextWithTooltip>
         );
       },
     },
     {
-      accessorKey: 'updated',
-      size: 150,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Connected At')}
-          icon={Clock}
+      id: 'connectionStatus',
+      size: 165,
+      header: () => t('Status'),
+      cell: ({ row }) => (
+        <StatusDot
+          status={connectionHealthUtils.ofConnection(row.original.status)}
+        >
+          {connectionLabels.status(row.original.status)}
+        </StatusDot>
+      ),
+    },
+    {
+      id: 'updated',
+      size: 100,
+      header: () => t('Updated'),
+      cell: ({ row }) => (
+        <FormattedDate
+          date={new Date(row.original.updated)}
+          className="text-gray-11"
         />
       ),
-      cell: ({ row }) => (
-        <FormattedDate date={new Date(row.original.updated)} />
-      ),
+    },
+    {
+      id: 'actions',
+      size: 144,
+      header: () => null,
+      notClickable: true,
+      cell: ({ row }) => {
+        const connection = row.original;
+        if (!canManage(connection)) {
+          return null;
+        }
+        return (
+          <div
+            className="flex items-center justify-end gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {connection.status === AppConnectionStatus.ERROR && (
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-xs"
+                onClick={() => openDialog({ connection, kind: 'reconnect' })}
+                {...adminControl(
+                  AdminControl.CONNECTIONS_CONNECTION_RECONNECT_OPEN,
+                )}
+              >
+                {t('Reconnect')}
+              </Button>
+            )}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t('More actions')}
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => openDialog({ connection, kind: 'reconnect' })}
+                >
+                  <RotateCw />
+                  {t('Reconnect')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => openDialog({ connection, kind: 'rename' })}
+                >
+                  <Pencil />
+                  {t('Rename')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => openDialog({ connection, kind: 'delete' })}
+                >
+                  <Trash2 />
+                  {t('Delete connection')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
     },
   ];
 
+  const refresh = () => {
+    refetch().catch(() => undefined);
+  };
+
   return (
-    <AdminPage>
+    <AdminPage width="wide">
       <AdminPageHeader
         title={t('Connections')}
-        description={t(
-          'All app connections across every project on this platform',
-        )}
+        description={
+          globalEnabled
+            ? t(
+                'Every connection in your projects, plus global connections shared with projects.',
+              )
+            : t('Every connection builders made in your projects.')
+        }
         resources={adminPageResources.connections}
-      />
-      <div className="flex flex-col gap-2">
-        {owners?.truncated && (
-          <p className="text-xs text-gray-11">
-            {t('Owner filter is limited to the first {count} owners', {
-              count: MAX_PLATFORM_APP_CONNECTION_OWNERS,
-            })}
-          </p>
+      >
+        {globalEnabled && canWrite && (
+          <AddGlobalConnectionDialog onConnectionCreated={refresh}>
+            <Button {...adminControl(AdminControl.CONNECTIONS_CONNECTION_OPEN)}>
+              <Plus className="size-4" />
+              {t('Add global connection')}
+            </Button>
+          </AddGlobalConnectionDialog>
         )}
-        <AdminDataTable
-          emptyStateTextTitle={t('No connections found')}
-          emptyStateTextDescription={t(
-            'Connections created in any project on this platform will appear here.',
-          )}
-          emptyStateIcon={<Unplug />}
-          columns={columns}
-          page={connections}
-          isLoading={isLoading}
-          isError={isError}
-          errorStateEntity={t('connections')}
-          onRetry={refetch}
-          filters={filters}
+      </AdminPageHeader>
+      {!isCommunity && (
+        <LockedFeatureRow
+          unlocked={platform.plan.globalConnectionsEnabled}
+          featureKey="GLOBAL_CONNECTIONS"
+          line={t('Global connections are locked.')}
         />
-      </div>
+      )}
+      {hasNoConnections ? (
+        <AdminEmpty
+          icon={<Link />}
+          title={t('No connections yet')}
+          description={
+            globalEnabled && canWrite
+              ? t(
+                  'Connections show up here when builders sign in to an app. Add a global connection to give many projects the same account.',
+                )
+              : t('Connections show up here when builders sign in to an app.')
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {owners?.truncated && (
+            <p className="text-xs text-gray-11">
+              {t('Owner filter is limited to the first {count} owners', {
+                count: MAX_PLATFORM_APP_CONNECTION_OWNERS,
+              })}
+            </p>
+          )}
+          <AdminDataTable
+            emptyStateTextTitle={t('No matching connections')}
+            emptyStateTextDescription={t('Try a different search or filter.')}
+            emptyStateIcon={<Link />}
+            columns={columns}
+            page={connections}
+            isLoading={isLoading}
+            isError={isError}
+            errorStateEntity={t('connections')}
+            onRetry={refresh}
+            customFilters={[
+              <ConnectionsSearch key="search" />,
+              <DataTableFilter
+                key="status"
+                type="select"
+                title={t('Status')}
+                accessorKey="status"
+                icon={CheckIcon}
+                iconInBadge
+                options={STATUS_FILTER_ORDER.map((status) => ({
+                  label: connectionLabels.status(status),
+                  value: status,
+                  icon: STATUS_DOT_ICONS[status],
+                }))}
+              />,
+              <WhereFilter key="where" includeGlobal={!isCommunity} />,
+              <DataTableFilter
+                key="owner"
+                type="select"
+                title={t('Owner')}
+                accessorKey="ownerIds"
+                icon={User}
+                options={(owners?.data ?? []).map((owner) => ({
+                  label: owner.email,
+                  value: owner.id,
+                }))}
+              />,
+              ...(hasFilters ? [<ClearFiltersLink key="clear" />] : []),
+            ]}
+            onRowClick={(row) => {
+              setActiveId(row.id);
+              setSheetOpen(true);
+            }}
+          />
+        </div>
+      )}
+
+      <ConnectionSheet
+        connection={active}
+        open={sheetOpen && active !== null}
+        onOpenChange={setSheetOpenAndClearLink}
+        canManage={active ? canManage(active) : false}
+        onReconnect={() => setDialog('reconnect')}
+        onDelete={() => setDialog('delete')}
+        onSaved={refresh}
+      />
+      {active && (
+        <>
+          <ReconnectPlatformConnectionDialog
+            connection={active}
+            open={dialog === 'reconnect'}
+            onOpenChange={(open) => setDialog(open ? 'reconnect' : null)}
+            onReconnected={refresh}
+          />
+          <RenamePlatformConnectionDialog
+            connection={active}
+            open={dialog === 'rename'}
+            onOpenChange={(open) => setDialog(open ? 'rename' : null)}
+            onRenamed={refresh}
+          />
+          <DeletePlatformConnectionDialog
+            connection={active}
+            open={dialog === 'delete'}
+            onOpenChange={(open) => setDialog(open ? 'delete' : null)}
+            onDeleted={() => {
+              setSheetOpenAndClearLink(false);
+              refresh();
+            }}
+          />
+        </>
+      )}
     </AdminPage>
   );
 }
 
-const ScopeBadge = ({ scope }: { scope: AppConnectionScope }) => {
-  if (scope === AppConnectionScope.PLATFORM) {
+function ClearFiltersLink() {
+  const [, setSearchParams] = useSearchParams();
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="h-9 px-2"
+      onClick={() =>
+        setSearchParams(
+          (prev) => {
+            const params = new URLSearchParams(prev);
+            [...FILTER_PARAMS, CURSOR_QUERY_PARAM].forEach((key) =>
+              params.delete(key),
+            );
+            return params;
+          },
+          { replace: true },
+        )
+      }
+    >
+      {t('Clear')}
+    </Button>
+  );
+}
+
+function ConnectionsSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const applied = searchParams.get(SEARCH_PARAM);
+  const [value, setValue] = useState(applied ?? '');
+  useEffect(() => {
+    if (applied === null) {
+      setValue('');
+    }
+  }, [applied]);
+  const apply = useDebouncedCallback((next: string) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.delete(SEARCH_PARAM);
+        params.delete(CURSOR_QUERY_PARAM);
+        if (next.trim().length > 0) {
+          params.set(SEARCH_PARAM, next.trim());
+        }
+        return params;
+      },
+      { replace: true },
+    );
+  }, 300);
+  return (
+    <div className="w-64">
+      <SearchInput
+        value={value}
+        placeholder={t('Search by name or piece')}
+        onChange={(next) => {
+          setValue(next);
+          apply(next);
+        }}
+      />
+    </div>
+  );
+}
+
+function WhereFilter({ includeGlobal }: { includeGlobal: boolean }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
+  const current = searchParams.get(PLATFORM_CONNECTIONS_WHERE_PARAM);
+  const options = [
+    ...(includeGlobal
+      ? [
+          {
+            label: t('Global'),
+            value: PLATFORM_CONNECTIONS_WHERE_GLOBAL,
+            icon: Globe,
+          },
+        ]
+      : []),
+    ...(projects ?? []).map((project) => ({
+      label: getProjectName(project),
+      value: project.id,
+      icon: AppWindow,
+    })),
+  ];
+  return (
+    <DataTableSelectPopover
+      title={t('Where')}
+      selectedValues={new Set(current ? [current] : [])}
+      options={options}
+      handleFilterChange={(values) => {
+        const next = values.find((value) => value !== current) ?? null;
+        setSearchParams(
+          (prev) => {
+            const params = new URLSearchParams(prev);
+            params.delete(PLATFORM_CONNECTIONS_WHERE_PARAM);
+            params.delete(CURSOR_QUERY_PARAM);
+            if (next) {
+              params.set(PLATFORM_CONNECTIONS_WHERE_PARAM, next);
+            }
+            return params;
+          },
+          { replace: true },
+        );
+      }}
+    />
+  );
+}
+
+function statusDotIcon(status: AppConnectionStatus) {
+  function StatusOptionDot({ className }: { className?: string }) {
     return (
-      <Badge variant="secondary">
-        <Globe />
-        {t('Global')}
-      </Badge>
+      <span
+        aria-hidden
+        className={cn('flex shrink-0 items-center justify-center', className)}
+      >
+        <span
+          className={cn(
+            'size-2 rounded-full',
+            statusColors.of(connectionHealthUtils.ofConnection(status)).dot,
+          )}
+        />
+      </span>
     );
   }
-  return <Badge variant="outline">{t('Project')}</Badge>;
+  return StatusOptionDot;
+}
+
+const STATUS_DOT_ICONS: Record<
+  AppConnectionStatus,
+  ComponentType<{ className?: string }>
+> = {
+  [AppConnectionStatus.ACTIVE]: statusDotIcon(AppConnectionStatus.ACTIVE),
+  [AppConnectionStatus.ERROR]: statusDotIcon(AppConnectionStatus.ERROR),
+  [AppConnectionStatus.MISSING]: statusDotIcon(AppConnectionStatus.MISSING),
 };
 
-const ProjectsCell = ({
-  projects,
+function WhereCell({
+  connection,
 }: {
-  projects: PlatformAppConnectionsListItem['projects'];
-}) => {
-  if (projects.length === 0) {
-    return <span className="text-gray-11">{t('N/A')}</span>;
-  }
-  if (projects.length === 1) {
-    const project = projects[0];
-    const name = getProjectName(project);
+  connection: PlatformAppConnectionsListItem;
+}) {
+  const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
+  if (connectionLabels.isGlobal(connection)) {
+    const count = connection.projects.length;
+    const sharedWithAll = globalConnectionAccessUtils.isSharedWithAllProjects({
+      projectIds: connection.projectIds,
+      preSelectForNewProjects: connection.preSelectForNewProjects ?? false,
+      allProjectIds: (projects ?? []).map((project) => project.id),
+    });
     return (
-      <Link to={`/projects/${project.id}`}>
-        <TextWithTooltip tooltipMessage={name}>
-          <span className="truncate max-w-[200px] text-accent-11 hover:underline">
-            {name}
-          </span>
-        </TextWithTooltip>
-      </Link>
+      <span className="flex min-w-0 items-center gap-1.5 text-gray-12">
+        <Globe className="size-4 shrink-0 text-gray-11" />
+        <span className="shrink-0">{t('Global')}</span>
+        <span className="text-gray-11">·</span>
+        {count === 0 ? (
+          <span>{t('No projects')}</span>
+        ) : sharedWithAll ? (
+          <span className="truncate">{t('All projects')}</span>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="cursor-default truncate underline decoration-dashed underline-offset-2">
+                {t('{count, plural, =1 {1 project} other {# projects}}', {
+                  count,
+                })}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <ul className="flex max-w-64 flex-col gap-1">
+                {connection.projects.map((project) => (
+                  <li key={project.id} className="truncate">
+                    {getProjectName(project)}
+                  </li>
+                ))}
+              </ul>
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </span>
     );
   }
-  const label = t('{count, plural, =1 {1 project} other {# projects}}', {
-    count: projects.length,
-  });
+  const project = connection.projects[0];
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="cursor-default underline decoration-dashed underline-offset-2">
-          {label}
+    <span className="flex min-w-0 items-center gap-1.5 text-gray-12">
+      <AppWindow className="size-4 shrink-0 text-gray-11" />
+      <TextWithTooltip tooltipMessage={project ? getProjectName(project) : ''}>
+        <span className="truncate">
+          {project ? getProjectName(project) : t('N/A')}
         </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        <ul className="flex flex-col gap-1 max-w-[260px]">
-          {projects.map((project) => (
-            <li key={project.id} className="truncate">
-              {getProjectName(project)}
-            </li>
-          ))}
-        </ul>
-      </TooltipContent>
-    </Tooltip>
+      </TextWithTooltip>
+    </span>
   );
-};
+}
+
+type RowDialog = 'reconnect' | 'rename' | 'delete';
