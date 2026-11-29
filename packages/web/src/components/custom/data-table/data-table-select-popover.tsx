@@ -32,6 +32,7 @@ type DataTableSelectPopoverProps = {
   facets?: Map<any, number>;
   handleFilterChange: (filterValue: string[]) => void;
   className?: string;
+  iconInBadge?: boolean;
 };
 
 const DataTableSelectPopover = ({
@@ -41,6 +42,7 @@ const DataTableSelectPopover = ({
   handleFilterChange,
   facets,
   className,
+  iconInBadge = false,
 }: DataTableSelectPopoverProps) => {
   return (
     <Popover>
@@ -68,6 +70,11 @@ const DataTableSelectPopover = ({
                         key={option.value}
                         className="font-normal"
                       >
+                        {iconInBadge &&
+                          option.icon &&
+                          typeof option.icon !== 'string' && (
+                            <option.icon className="size-3" />
+                          )}
                         {option.label}
                       </Badge>
                     ))

@@ -13,7 +13,7 @@ export type OAuthApp = z.infer<typeof OAuthApp>
 export const UpsertOAuth2AppRequest = z.object({
     pieceName: z.string(),
     clientId: z.string(),
-    clientSecret: z.string(),
+    clientSecret: z.string().optional(),
 })
 
 export type UpsertOAuth2AppRequest = z.infer<typeof UpsertOAuth2AppRequest>

@@ -13,8 +13,11 @@ import {
 } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
+import { statusColors } from '@/lib/status-colors';
 import {
   BatchChildStatus,
+  ConnectionHealth,
+  connectionHealthUtils,
   CreditsSeverity,
   DomainVerificationStatus,
   HandlerFlowStatus,
@@ -49,6 +52,7 @@ const STATUS_ENUMS: Record<string, readonly string[]> = {
   TestEventStatus: Object.values(TestEventStatus),
   WorkerHealth: Object.values(WorkerHealth),
   BatchChildStatus: Object.values(BatchChildStatus),
+  ConnectionHealth: Object.values(ConnectionHealth),
 };
 
 const SHARED_WORDS = [
@@ -73,6 +77,14 @@ const STATUS_COLOR_CLASS =
   /\b(?:text|bg|border)-(?:success|danger|warning|accent)-\d+/;
 
 describe('status colours', () => {
+  it('shows a connection that needs reconnecting in amber', () => {
+    const health = connectionHealthUtils.ofConnection(
+      AppConnectionStatus.ERROR,
+    );
+    expect(health).toBe(ConnectionHealth.NEEDS_RECONNECTING);
+    expect(statusColors.of(health).text).toBe('text-warning-11');
+  });
+
   it('gives a word shared by two status enums the same meaning on purpose', () => {
     const owners = new Map<string, string[]>();
     for (const [name, values] of Object.entries(STATUS_ENUMS)) {
@@ -82,7 +94,7 @@ describe('status colours', () => {
     }
     const unexpected = [...owners.entries()]
       .filter(
-        ([value, names]) => names.length > 1 && !SHARED_WORDS.includes(value)
+        ([value, names]) => names.length > 1 && !SHARED_WORDS.includes(value),
       )
       .map(([value, names]) => `${value}: ${names.join(', ')}`);
     expect(unexpected).toEqual([]);
@@ -91,7 +103,7 @@ describe('status colours', () => {
   it('maps a status to colour classes only in the shared file and the chart files', () => {
     const enumNames = Object.keys(STATUS_ENUMS).join('|');
     const statusSwitch = new RegExp(
-      `case (?:${enumNames})\\.|Record<\\s*(?:${enumNames})\\b`
+      `case (?:${enumNames})\\.|Record<\\s*(?:${enumNames})\\b`,
     );
     const offenders = listSourceFiles(SRC)
       .map((path) => relative(SRC, path))
@@ -103,7 +115,7 @@ describe('status colours', () => {
             statusSwitch.test(line) &&
             lines
               .slice(index, index + NEARBY_LINES)
-              .some((nearby) => STATUS_COLOR_CLASS.test(nearby))
+              .some((nearby) => STATUS_COLOR_CLASS.test(nearby)),
         );
       });
     expect(offenders).toEqual([]);

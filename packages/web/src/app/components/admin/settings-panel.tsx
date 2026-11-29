@@ -69,6 +69,7 @@ export function SettingsRow({
   media,
   title,
   description,
+  value,
   children,
   below,
   className,
@@ -89,7 +90,8 @@ export function SettingsRow({
       <div className="flex flex-wrap items-center gap-4">
         <div
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-4',
+            'flex min-w-0 items-center gap-4',
+            value !== undefined ? 'w-56 max-w-full flex-none' : 'flex-1',
             media || icon ? 'basis-68' : 'basis-56',
           )}
         >
@@ -113,6 +115,11 @@ export function SettingsRow({
             )}
           </div>
         </div>
+        {value !== undefined && (
+          <div className="min-w-0 flex-1 truncate text-sm text-gray-11">
+            {value}
+          </div>
+        )}
         {children && (
           <div className="ml-auto flex max-w-full shrink-0 items-center gap-2">
             {children}
@@ -147,5 +154,6 @@ type SettingsRowProps = Omit<React.ComponentProps<'div'>, 'title'> & {
   media?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
+  value?: ReactNode;
   below?: ReactNode;
 };
