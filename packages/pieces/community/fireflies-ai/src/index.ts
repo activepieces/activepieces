@@ -1,10 +1,4 @@
-<<<<<<< HEAD
-import { createPiece } from '@activepieces/pieces-framework';
-import { PieceCategory } from '@activepieces/pieces-framework';
-
-=======
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
->>>>>>> origin/main
 import { findMeetingByIdAction } from './lib/actions/find-meeting-by-id';
 import { findRecentMeetingAction } from './lib/actions/find-recent-meeting';
 import { findMeetingByQueryAction } from './lib/actions/find-meeting-by-query';
@@ -33,23 +27,6 @@ import { meetingSummarizedTrigger } from './lib/triggers/meeting-summarized';
 import { firefliesAiAuth } from './lib/auth';
 
 export const firefliesAi = createPiece({
-<<<<<<< HEAD
-	displayName: 'Fireflies.ai',
-	description: 'Meeting assistant that automatically records, transcribes, and analyzes conversations',
-	logoUrl: 'https://cdn.activepieces.com/pieces/fireflies-ai.png',
-	authors: ['AnkitSharmaOnGithub'],
-	auth: firefliesAiAuth,
-	minimumSupportedRelease: '0.88.2',
-	actions: [
-		findMeetingByIdAction,
-		findRecentMeetingAction,
-		findMeetingByQueryAction,
-		uploadAudioAction,
-		getUserDetailsAction
-	],
-	triggers: [newTranscriptionCompletedTrigger],
-	categories: [PieceCategory.PRODUCTIVITY],
-=======
   displayName: 'Fireflies.ai',
   description: 'Meeting assistant that automatically records, transcribes, and analyzes conversations',
   logoUrl: 'https://cdn.activepieces.com/pieces/fireflies-ai.png',
@@ -83,5 +60,4 @@ export const firefliesAi = createPiece({
   ],
   triggers: [newTranscriptionCompletedTrigger, meetingSummarizedTrigger],
   categories: [PieceCategory.PRODUCTIVITY],
->>>>>>> origin/main
 });
