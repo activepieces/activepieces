@@ -1,4 +1,4 @@
-import { Permission } from '@activepieces/core-utils';
+import { isNil, Permission, tryCatch } from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   UpdateProjectPlatformRequest,
@@ -6,6 +6,7 @@ import {
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -28,10 +29,23 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { internalErrorToast } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { globalConnectionsQueries } from '@/features/connections/hooks/global-connections-hooks';
+import {
+  pieceSetKeys,
+  pieceSetQueries,
+  pieceSetsApi,
+} from '@/features/piece-sets';
+import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -110,6 +124,8 @@ const EditProjectForm = ({
   const platformRole = userHooks.getCurrentUserPlatformRole();
   const queryClient = useQueryClient();
 
+  const pieceSetChoice = useProjectPieceSetChoice(projectId);
+
   const currentConnectionExternalIds = globalConnections
     .filter((connection) => connection.projectIds.includes(projectId))
     .map((connection) => connection.externalId);
@@ -144,7 +160,12 @@ const EditProjectForm = ({
     <Form {...form}>
       <form
         className="space-y-4"
-        onSubmit={form.handleSubmit((values) => {
+        onSubmit={form.handleSubmit(async (values) => {
+          const { error } = await tryCatch(() => pieceSetChoice.save());
+          if (error) {
+            internalErrorToast();
+            return;
+          }
           mutate({
             projectId,
             request: {
@@ -171,6 +192,38 @@ const EditProjectForm = ({
             </FormItem>
           )}
         />
+
+        {pieceSetChoice.visible && (
+          <div className="grid space-y-2">
+            <Label htmlFor="pieceSetId">{t('Piece set')}</Label>
+            <Select
+              value={pieceSetChoice.selectedId}
+              onValueChange={pieceSetChoice.select}
+            >
+              <SelectTrigger
+                id="pieceSetId"
+                data-testid="edit-project-piece-set"
+              >
+                <SelectValue placeholder={t('Select a piece set')} />
+              </SelectTrigger>
+              <SelectContent>
+                {pieceSetChoice.pieceSets.map((pieceSet) => (
+                  <SelectItem key={pieceSet.id} value={pieceSet.id}>
+                    {pieceSet.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {pieceSetChoice.changedToName && (
+              <p className="text-sm text-gray-11">
+                {t(
+                  'Saving moves this project to {name}. Builders get its pieces and rules.',
+                  { name: pieceSetChoice.changedToName },
+                )}
+              </p>
+            )}
+          </div>
+        )}
 
         {platform.plan.embeddingEnabled &&
           platformRole === PlatformRole.ADMIN && (
@@ -261,3 +314,42 @@ const EditProjectForm = ({
     </Form>
   );
 };
+
+function useProjectPieceSetChoice(projectId: string) {
+  const queryClient = useQueryClient();
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({ limit: 100 });
+  const { projects } = pieceSetQueries.usePlatformProjects();
+  const pieceSets = (pieceSetsPage?.data ?? []).filter(
+    (pieceSet) => pieceSet.generatedForProjectId === null,
+  );
+  const project = projects.find((candidate) => candidate.id === projectId);
+  const currentId = isNil(project?.pieceSetId)
+    ? pieceSets.find((pieceSet) => pieceSet.isDefault)?.id
+    : project.pieceSetId;
+  const [pickedId, setPickedId] = useState<string | undefined>(undefined);
+  const selectedId = pickedId ?? currentId;
+  const changed = !isNil(pickedId) && pickedId !== currentId;
+
+  return {
+    visible:
+      platform.plan.managePiecesEnabled &&
+      pieceSets.length >= 2 &&
+      !isNil(currentId),
+    pieceSets,
+    selectedId,
+    select: setPickedId,
+    changedToName: changed
+      ? pieceSets.find((pieceSet) => pieceSet.id === pickedId)?.name
+      : undefined,
+    save: async () => {
+      if (!changed || isNil(pickedId)) {
+        return;
+      }
+      await pieceSetsApi.assignProjects(pickedId, { projectIds: [projectId] });
+      queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
+      pieceCacheUtils.invalidatePieceCaches(queryClient);
+    },
+  };
+}
