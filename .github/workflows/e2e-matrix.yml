@@ -252,13 +252,21 @@ jobs:
           docker compose ps -a
           docker compose logs --tail=2000 app worker
 
-      # The stack lives only for this job, so traces hold no real credentials.
-      - name: Upload test results
+      - name: Check the results hold no license key
+        id: license-key-check
         if: always()
+        run: |
+          if [ -n "$E2E_LICENSE_KEY" ] && grep -rqsF -- "$E2E_LICENSE_KEY" packages/tests-e2e/test-results/; then
+            echo "::error::The test results hold E2E_LICENSE_KEY, so they are not uploaded"
+            exit 1
+          fi
+
+      - name: Upload test results
+        if: always() && steps.license-key-check.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: e2e-matrix-${{ strategy.job-index }}
-          path: packages/tests-e2e/test-results/
+          path: ${{ matrix.edition == 'ee' && 'packages/tests-e2e/test-results/results.json' || 'packages/tests-e2e/test-results/' }}
           retention-days: 14
 
       - name: Teardown
