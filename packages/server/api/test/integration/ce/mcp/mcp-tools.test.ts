@@ -1174,6 +1174,13 @@ describe('MCP Tools integration', () => {
             displayName: 'Priority Router',
         })
 
+        await apUpdateBranchTool({ mcp }, mockLog).execute({
+            flowId,
+            routerStepName: 'step_2',
+            branchIndex: 0,
+            conditions: [[{ firstValue: '{{step_1.item.priority}}', operator: 'TEXT_EXACTLY_MATCHES', secondValue: 'high' }]],
+        })
+
         await apAddStepTool({ mcp }, mockLog).execute({
             flowId,
             parentStepName: 'step_2',

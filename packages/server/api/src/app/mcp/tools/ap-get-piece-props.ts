@@ -1,5 +1,5 @@
 import { isNil, isObject, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
-import { PiecePropertyMap } from '@activepieces/pieces-framework'
+import { PieceMetadataModel, PiecePropertyMap } from '@activepieces/pieces-framework'
 import { toolResultView } from '@activepieces/server-utils'
 import { EngineResponse, EngineResponseStatus, FlowVersion, McpToolDefinition, ProjectScopedMcpServer, SampleDataFileType, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
@@ -7,23 +7,24 @@ import { z } from 'zod'
 import { appConnectionService } from '../../app-connection/app-connection-service/app-connection-service'
 import { flowService } from '../../flows/flow/flow.service'
 import { sampleDataService } from '../../flows/step-run/sample-data.service'
-import { getPiecePackageWithoutArchive } from '../../pieces/metadata/piece-metadata-service'
+import { getPiecePackageWithoutArchive, pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
 import { userInteractionWatcher } from '../../workers/user-interaction-watcher'
 import { mcpUtils, PropertyResolutionResult, PropSummary } from './mcp-utils'
 import { pieceExpertise } from './piece-expertise'
 
-async function describeComponent({ mcp, request, platformId, connectionPieces, log }: {
+async function describeComponent({ mcp, request, platformId, connectionPieces, pieces, log }: {
     mcp: ProjectScopedMcpServer
     request: ComponentRequest
     platformId: string
     connectionPieces: ConnectionPieces | null
+    pieces: LoadedPieces
     log: FastifyBaseLogger
 }): Promise<ComponentDescription> {
     const { pieceName, actionOrTriggerName, type, auth, flowId, input: providedInput } = request
-    const projectId = mcpUtils.isProjectScoped(mcp) ? mcp.projectId : undefined
-    const lookupByName = (componentName: string) => mcpUtils.lookupPieceComponent({ pieceName, componentName, componentType: type, projectId, platformId, log })
-    const firstLookup = await lookupByName(actionOrTriggerName)
-    const lookup = isNil(firstLookup.closestName) ? firstLookup : await lookupByName(firstLookup.closestName)
+    const requestedPiece = mcpUtils.normalizePieceName(pieceName) ?? pieceName
+    const lookupByName = (componentName: string) => mcpUtils.pickPieceComponent({ piece: pieces.get(requestedPiece), pieceName: requestedPiece, componentName, componentType: type })
+    const firstLookup = lookupByName(actionOrTriggerName)
+    const lookup = isNil(firstLookup.closestName) ? firstLookup : lookupByName(firstLookup.closestName)
     if (lookup.error) {
         return lookup.error
     }
@@ -82,7 +83,7 @@ async function describeComponent({ mcp, request, platformId, connectionPieces, l
         displayName: component.displayName,
         description: component.description,
         requiresAuth,
-        props: props.map(propForText),
+        props,
     }
     const structured = {
         piece: normalized,
@@ -139,17 +140,6 @@ function compactSample(sampleData: unknown): string | undefined {
     return isNil(json) || json.length <= 2 ? undefined : mcpUtils.truncate(json, MAX_SAMPLE_CHARS)
 }
 
-function propForText(prop: PropSummary): PropSummary & { optionsTotal?: number } {
-    const capped = !isNil(prop.options) && prop.options.length > MAX_TEXT_OPTIONS
-    return {
-        ...prop,
-        ...spreadIfDefined('options', capped ? prop.options?.slice(0, MAX_TEXT_OPTIONS) : prop.options),
-        ...(capped ? { optionsTotal: prop.options?.length, note: `First ${MAX_TEXT_OPTIONS} of ${prop.options?.length} options. Pass the label the user said to ap_build_flow, or find one with ap_resolve_property_chain and match.` } : {}),
-        ...spreadIfDefined('dynamicFields', prop.dynamicFields?.map(propForText)),
-        ...spreadIfDefined('items', prop.items?.map(propForText)),
-    }
-}
-
 function resultText(result: ComponentDescription): string {
     return toolResultView.textOf(result) ?? ''
 }
@@ -166,8 +156,9 @@ export const apGetPiecePropsTool = (mcp: ProjectScopedMcpServer, log: FastifyBas
                 const platformId = await mcpUtils.resolvePlatformId({ mcp, log })
                 const requests = !isNil(parsed.items) && parsed.items.length > 0 ? parsed.items : [parsed]
                 const connectionPieces = await loadConnectionPieces({ mcp, auths: requests.map((request) => request.auth), platformId, log })
+                const pieces = await loadPieces({ mcp, pieceNames: requests.map((request) => request.pieceName), platformId, log })
                 if (!isNil(parsed.items) && parsed.items.length > 0) {
-                    const results = await Promise.all(parsed.items.map((item) => describeComponent({ mcp, request: item, platformId, connectionPieces, log })))
+                    const results = await Promise.all(parsed.items.map((item) => describeComponent({ mcp, request: item, platformId, connectionPieces, pieces, log })))
                     return {
                         content: [{ type: 'text', text: results.map(resultText).join('\n\n---\n\n') }],
                         structuredContent: { results: results.map((result) => result.structuredContent ?? { error: resultText(result) }) },
@@ -177,7 +168,7 @@ export const apGetPiecePropsTool = (mcp: ProjectScopedMcpServer, log: FastifyBas
                 if (!single.success) {
                     return { content: [{ type: 'text', text: '❌ Pass pieceName, actionOrTriggerName and type for one action, or a list of them as items.' }] }
                 }
-                return await describeComponent({ mcp, request: single.data, platformId, connectionPieces, log })
+                return await describeComponent({ mcp, request: single.data, platformId, connectionPieces, pieces, log })
             }
             catch (err) {
                 return mcpUtils.mcpToolError('Failed to get piece props', err)
@@ -241,6 +232,18 @@ async function resolvePropertyOptions({ props, componentProps, pieceName, pieceV
     }
 
     await mcpUtils.resolveTransitively({ props, componentProps, auth, providedInput, resolveOne })
+}
+
+async function loadPieces({ mcp, pieceNames, platformId, log }: {
+    mcp: ProjectScopedMcpServer
+    pieceNames: Array<string | undefined>
+    platformId: string
+    log: FastifyBaseLogger
+}): Promise<LoadedPieces> {
+    const names = unique(pieceNames.map(mcpUtils.normalizePieceName).filter((name): name is string => !isNil(name)))
+    const service = pieceMetadataService(log)
+    const visibility = await service.getVisibility({ platformId, projectId: mcpUtils.isProjectScoped(mcp) ? mcp.projectId : undefined })
+    return new Map(await Promise.all(names.map(async (name): Promise<[string, PieceMetadataModel | undefined]> => [name, await service.get({ name, platformId, visibility })])))
 }
 
 async function loadConnectionPieces({ mcp, auths, platformId, log }: {
@@ -311,8 +314,6 @@ const PROPERTY_TIMEOUT_MS = 30_000
 
 const MAX_SAMPLE_CHARS = 1500
 
-const MAX_TEXT_OPTIONS = 25
-
 const CONNECTION_LOOKUP_LIMIT = 100
 
 type ResolvePropertyOptionsParams = {
@@ -332,6 +333,8 @@ type ResolvePropertyOptionsParams = {
 type ComponentRequest = z.infer<typeof componentRequest>
 
 type ConnectionPieces = Map<string, string[]>
+
+type LoadedPieces = Map<string, PieceMetadataModel | undefined>
 
 type ComponentDescription = {
     content: Array<{ type: 'text', text: string }>

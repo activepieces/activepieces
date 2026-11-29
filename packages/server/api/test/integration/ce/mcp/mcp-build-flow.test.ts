@@ -1,5 +1,6 @@
 import { apId } from '@activepieces/core-utils'
-import { EngineResponseStatus, FlowActionType, flowStructureUtil, FlowTrigger, McpServerType, Note, NoteColorVariant, PackageType, PieceType, ProjectScopedMcpServer, StepLocationRelativeToParent } from '@activepieces/shared'
+import { EngineResponseStatus, FlowActionType, FlowOperationType, flowStructureUtil, FlowTrigger, FlowTriggerType, McpServerType, Note, NoteColorVariant, PackageType, PieceType, ProjectScopedMcpServer, SampleDataFileType, StepLocationRelativeToParent } from '@activepieces/shared'
+import { toolResultView } from '@activepieces/server-utils'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -8,6 +9,8 @@ import { apAddStepTool } from '../../../../src/app/mcp/tools/ap-add-step'
 import { apApplyFlowOperationsTool } from '../../../../src/app/mcp/tools/ap-apply-flow-operations'
 import { apBuildFlowTool } from '../../../../src/app/mcp/tools/ap-build-flow'
 import { apCreateFlowTool } from '../../../../src/app/mcp/tools/ap-create-flow'
+import { apUpdateTriggerTool } from '../../../../src/app/mcp/tools/ap-update-trigger'
+import { projectService } from '../../../../src/app/project/project-service'
 import { userInteractionWatcher } from '../../../../src/app/workers/user-interaction-watcher'
 import { db } from '../../../helpers/db'
 import { createMockPieceMetadata } from '../../../helpers/mocks'
@@ -340,6 +343,62 @@ describe('ap_apply_flow_operations', () => {
         expect(failureSchema.parse(result.structuredContent)).toMatchObject({ rolledBack: true })
         const after = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId })
         expect(after.version.notes).toEqual([teammateNote])
+    })
+
+    it('stops and skips rollback when a teammate saves between operations', async () => {
+        const { mcp, projectId, flowId } = await setupFlowWithCodeStep()
+        const draft = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId })
+        const textOf = toolResultView.textOf
+        const teammateSaves: Promise<unknown>[] = []
+        vi.spyOn(toolResultView, 'textOf').mockImplementation((result) => {
+            if (teammateSaves.length === 0) {
+                teammateSaves.push(db.update('flow_version', draft.version.id, { displayName: 'Teammate title', updated: new Date(Date.now() + 1000).toISOString() }))
+            }
+            return textOf(result)
+        })
+
+        const batch = apApplyFlowOperationsTool({ mcp }, mockLog).execute({
+            flowId,
+            operations: [
+                { type: 'update_step', stepName: 'step_1', displayName: 'Ours' },
+                { type: 'update_step', stepName: 'step_1', displayName: 'Never Applied' },
+                { type: 'delete_step', stepName: 'step_does_not_exist' },
+            ],
+        })
+        const result = await batch
+        await Promise.all(teammateSaves)
+        vi.restoreAllMocks()
+
+        expect(result.isError).toBe(true)
+        expect(text(result)).toContain('Stopped before operation 2')
+        expect(text(result)).toContain('Rollback was skipped')
+        expect(result.structuredContent).toMatchObject({ stoppedAt: 1, rolledBack: false, rollbackSkipped: true })
+        const after = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId })
+        expect(after.version.displayName).toBe('Teammate title')
+        expect(flowStructureUtil.getStep('step_1', after.version.trigger)?.displayName).toBe('Ours')
+    })
+
+    it('does not restore trigger sample data files that a changed trigger deleted', async () => {
+        const { mcp, projectId, flowId } = await setupFlowWithCodeStep()
+        const { platformId } = await projectService(mockLog).getOneOrThrow(projectId)
+        await apUpdateTriggerTool({ mcp }, mockLog).execute({ flowId, pieceName: MAIL, triggerName: 'new_email' })
+        await flowService(mockLog).update({ id: flowId, projectId, platformId, userId: null, operation: { type: FlowOperationType.SAVE_SAMPLE_DATA, request: { stepName: 'trigger', payload: { subject: 'Hi' }, type: SampleDataFileType.OUTPUT } } })
+        const before = await draftTrigger({ flowId, projectId })
+        expect(before.type === FlowTriggerType.PIECE ? before.settings.sampleData?.sampleDataFileId : undefined).toBeDefined()
+
+        const result = await apApplyFlowOperationsTool({ mcp }, mockLog).execute({
+            flowId,
+            operations: [
+                { type: 'update_trigger', pieceName: '@activepieces/piece-test-labels', triggerName: 'on_event' },
+                { type: 'delete_step', stepName: 'step_does_not_exist' },
+            ],
+        })
+
+        expect(failureSchema.parse(result.structuredContent)).toMatchObject({ rolledBack: true })
+        expect(text(result)).toContain('test the trigger again')
+        const after = await draftTrigger({ flowId, projectId })
+        expect(after.type === FlowTriggerType.PIECE ? after.settings.pieceName : undefined).toBe(MAIL)
+        expect(after.type === FlowTriggerType.PIECE ? after.settings.sampleData?.sampleDataFileId : 'not a piece trigger').toBeUndefined()
     })
 })
 

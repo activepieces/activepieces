@@ -242,7 +242,14 @@ function resultText(output: unknown): string {
     if (isObject(output) && output['isError'] !== true && !isNil(output['structuredContent'])) {
         return JSON.stringify(output['structuredContent'])
     }
-    return contentText(isObject(output) ? output['content'] : output) ?? JSON.stringify(output ?? null)
+    const text = contentText(isObject(output) ? output['content'] : output) ?? JSON.stringify(output ?? null)
+    return [text, ...batchItemLines(output)].join('\n')
+}
+
+function batchItemLines(output: unknown): string[] {
+    const progress = isObject(output) ? output['batchProgress'] : null
+    const results = isObject(progress) && Array.isArray(progress['results']) ? progress['results'] : []
+    return results.flatMap((result) => isObject(result) && result['success'] === true && typeof result['index'] === 'number' ? [`#${result['index'] + 1}: ${resultText(result['output'])}`] : [])
 }
 
 function contentText(content: unknown): string | null {
@@ -294,10 +301,13 @@ function changedFlowIds(toolCalls: TurnToolCall[]): string[] {
 
 function changedFlowIdsOf(call: TurnToolCall): string[] {
     const { toolName, input } = agentToolSkills.effectiveToolCall({ toolName: call.toolName, input: call.input })
+    const structured = isObject(call.output) && isObject(call.output['structuredContent']) ? call.output['structuredContent'] : {}
+    if (EDIT_FLOW_TOOLS.has(toolName) && structured['rolledBack'] === false) {
+        return isObject(input) && typeof input['flowId'] === 'string' ? [input['flowId']] : []
+    }
     if (call.errored || replay.isStopOutput(call.output)) {
         return []
     }
-    const structured = isObject(call.output) && isObject(call.output['structuredContent']) ? call.output['structuredContent'] : {}
     const fromOutput = typeof structured['flowId'] === 'string' ? [structured['flowId']] : []
     if (CREATE_FLOW_TOOLS.has(toolName)) {
         return fromOutput

@@ -1,4 +1,4 @@
-import { isNil, Permission } from '@activepieces/core-utils'
+import { Permission } from '@activepieces/core-utils'
 import { McpToolDefinition, ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -7,24 +7,22 @@ import { tableService } from '../../tables/table/table.service'
 import { mcpUtils } from './mcp-utils'
 import { formatFieldInfo } from './table-utils'
 
-const DISPLAY_CAP = 25
-const FETCH_LIMIT = 200
+const FETCH_LIMIT = 100
 
 const listTablesInput = z.object({
     name: z.string().optional().describe('Only tables whose name contains this text (case-insensitive)'),
-    detailed: z.boolean().optional().describe('Include field ids, externalIds and dropdown options'),
 })
 
 export const apListTablesTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseLogger): McpToolDefinition => {
     return {
         title: 'ap_list_tables',
         permission: Permission.READ_TABLE,
-        description: `List tables in the project: name, id, externalId, row count and field names with types. Filter with name (case-insensitive contains). Shows up to ${DISPLAY_CAP}. Pass detailed: true for field ids/externalIds and dropdown options. Use "id" with the record/field MCP tools; use "externalId" as table_id in a Tables piece step.`,
+        description: 'List all tables in the current project with their fields (name, type, id, externalId) and row counts. Use this to discover available tables before querying or modifying data. Filter with name (case-insensitive contains). Each table has two ids: use "id" with the record/field MCP tools (ap_insert_records, ap_find_records, ap_manage_fields, etc.), and use "externalId" as the table_id value when configuring a Tables piece step inside a flow.',
         inputSchema: listTablesInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
             try {
-                const { name, detailed } = listTablesInput.parse(args)
+                const { name } = listTablesInput.parse(args)
                 const trimmedName = name?.trim()
                 const result = await tableService.list({
                     projectId: mcp.projectId,
@@ -44,37 +42,32 @@ export const apListTablesTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseLo
                     }
                 }
 
-                const shown = result.data.slice(0, DISPLAY_CAP)
                 const fieldsByTable = await fieldService.getAllByTableIds({
                     projectId: mcp.projectId,
-                    tableIds: shown.map(t => t.id),
+                    tableIds: result.data.map(t => t.id),
                 })
 
-                const tables = shown.map((table) => ({ table, fields: fieldsByTable.get(table.id) ?? [], rowCount: table.rowCount ?? 0 }))
-                const lines = tables.map(({ table, fields, rowCount }) => detailed
-                    ? `- ${table.name} (id: ${table.id}, externalId: ${table.externalId}) — ${rowCount} records\n  Fields:\n${fields.map(f => `    - ${formatFieldInfo(f)} externalId: ${f.externalId}`).join('\n')}`
-                    : `- ${table.name} (id: ${table.id}, externalId: ${table.externalId}, ${rowCount} rows): ${fields.map(f => `${f.name}:${f.type}`).join(', ')}`)
+                const tables = result.data.map((table) => ({ table, fields: fieldsByTable.get(table.id) ?? [], rowCount: table.rowCount ?? 0 }))
+                const tableDetails = tables.map(({ table, fields, rowCount }) => {
+                    const fieldLines = fields.map(f => `    - ${formatFieldInfo(f)}`).join('\n')
+                    return `- ${table.name} (id: ${table.id}, externalId: ${table.externalId}) — ${rowCount} records\n  Fields:\n${fieldLines}`
+                })
 
-                const hidden = result.data.length - shown.length
-                const moreLabel = isNil(result.next) ? `${hidden}` : `${hidden}+`
-                const truncationNote = hidden > 0
-                    ? `\n\n⚠️ ${moreLabel} more table(s) not shown. Narrow with name.`
-                    : ''
                 const idHint = '\n\nℹ️ Use "id" with the record/field tools; use "externalId" as table_id when configuring a Tables piece step in a flow.'
+                const truncationNote = result.data.length >= FETCH_LIMIT
+                    ? `\n\n⚠️ Showing first ${FETCH_LIMIT} tables. There may be more in this project.`
+                    : ''
                 return {
-                    content: [{ type: 'text', text: lines.join(detailed ? '\n\n' : '\n') + truncationNote + idHint }],
+                    content: [{ type: 'text', text: tableDetails.join('\n\n') + idHint + truncationNote }],
                     structuredContent: {
                         tables: tables.map(({ table, fields, rowCount }) => ({
                             id: table.id,
                             externalId: table.externalId,
                             name: table.name,
                             rowCount,
-                            fields: fields.map(f => detailed
-                                ? { id: f.id, externalId: f.externalId, name: f.name, type: f.type }
-                                : { name: f.name, type: f.type }),
+                            fields: fields.map(f => ({ id: f.id, externalId: f.externalId, name: f.name, type: f.type })),
                         })),
                         count: tables.length,
-                        hidden,
                     },
                 }
             }
