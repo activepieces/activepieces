@@ -80,10 +80,7 @@ function AddDefaultProjectsContent({
   const showServerError = (error: unknown) => {
     form.setError('root.serverError', {
       type: 'manual',
-      message: apiErrors.userFacingMessage(
-        error,
-        t("Couldn't save changes"),
-      ),
+      message: apiErrors.userFacingMessage(error, t("Couldn't save changes")),
     });
   };
 

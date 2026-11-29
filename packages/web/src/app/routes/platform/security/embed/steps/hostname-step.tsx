@@ -57,10 +57,7 @@ const EmbedHostnameForm = () => {
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(
-          error,
-          t("Couldn't save domain"),
-        ),
+        message: apiErrors.userFacingMessage(error, t("Couldn't save domain")),
       });
     },
   });

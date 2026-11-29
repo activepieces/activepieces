@@ -458,11 +458,7 @@ describe('AppearanceSection', () => {
     await type({ selector: '#name', value: 'Contoso' });
     await save();
     expect(state.toastSuccess).not.toHaveBeenCalled();
-    expect(
-      container.textContent?.includes(
-        "Couldn't save changes",
-      ),
-    ).toBe(true);
+    expect(container.textContent?.includes("Couldn't save changes")).toBe(true);
   });
 });
 

@@ -192,10 +192,7 @@ export const AppearanceSection = ({
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(
-          error,
-          t("Couldn't save changes"),
-        ),
+        message: apiErrors.userFacingMessage(error, t("Couldn't save changes")),
       });
     },
   });
