@@ -1,5 +1,5 @@
 name: Publish release feed
-description: Merges releases.json with the published copy on Cloudflare R2 by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (put-object --if-match the ETag it read, or --if-none-match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Then fetches https://cdn.activepieces.com/releases/releases.json once to check it is served. Needs bun and the repo dependencies installed, AWS CLI 2.22.5 or newer, and a checkout that can fetch origin.
+description: Merges releases.json with the published copy in the CDN bucket (DigitalOcean Spaces behind Cloudflare) by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Requests go through curl --aws-sigv4 (s3-request.sh), because the AWS CLI crashes on Spaces error responses. Then fetches https://cdn.activepieces.com/releases/releases.json once to check it is served. Needs bun and the repo dependencies installed, curl 8.5 or newer (as on ubuntu-24.04), and a checkout that can fetch origin.
 
 inputs:
   access-key-id:
@@ -27,9 +27,6 @@ runs:
       env:
         AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
-        AWS_DEFAULT_REGION: us-east-1
-        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         BUCKET: ${{ inputs.bucket }}
         ENDPOINT: ${{ inputs.endpoint }}
       run: bash "$GITHUB_ACTION_PATH/publish.sh"
