@@ -421,3 +421,11 @@ export const channelTriggerOutputSchema: OutputSchema = {
 export const postTriggerOutputSchema: OutputSchema = {
   fields: triggerPostFields,
 };
+
+export const customApiCallOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+  ],
+};

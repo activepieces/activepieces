@@ -116,9 +116,7 @@ describe('piece metadata', () => {
       'list_idea_groups', 'list_ideas', 'list_organizations', 'list_posts', 'list_tags',
     ]);
     for (const action of Object.values(actions)) {
-      if (action.name !== 'custom_api_call') {
-        expect(action.outputSchema, action.name).toBeDefined();
-      }
+      expect(action.outputSchema, action.name).toBeDefined();
     }
     for (const trigger of Object.values(buffer.triggers())) {
       expect(trigger.outputSchema, trigger.name).toBeDefined();

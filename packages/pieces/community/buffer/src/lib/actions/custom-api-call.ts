@@ -8,6 +8,7 @@ import {
 import { createAction } from '@activepieces/pieces-framework';
 import { bufferAuth } from '../common/auth';
 import { bufferClient } from '../common/client';
+import { customApiCallOutputSchema } from '../common/output-schemas';
 
 const base = createCustomApiCallAction({
   baseUrl: () => bufferClient.apiUrl,
@@ -33,6 +34,7 @@ export const bufferCustomApiCall = createAction({
   description: base.description,
   audience: 'human',
   classification: 'WRITE',
+  outputSchema: customApiCallOutputSchema,
   props: base.props,
   propertyGroups: base.propertyGroups,
   async run({ auth, propsValue, files }) {
