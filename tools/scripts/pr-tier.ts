@@ -1,37 +1,63 @@
 import { appendFileSync } from 'fs'
 
-// Sorts every PR into one review tier and labels it:
-//   tier-high:   touches the database (migrations, entities) or changes existing behaviour in
-//                core code (server, engine, worker, shared, web, ee) or CI config. Never auto-approved.
-//   tier-medium: new code that leaves old paths alone (new files, plus tiny additive edits such as
-//                registering a route or exporting a module). Never auto-approved.
-//   tier-low:    docs, tests, translations, and small fixes inside a single community piece.
-//                Can be auto-approved by pr-tier-auto-approve.ts once checks and Greptile are green.
-// The tier is computed from the GitHub file list, so this never runs code from the PR head.
-
 const TIER_LABELS = ['tier-low', 'tier-medium', 'tier-high'] as const
 
-const DATABASE_PATTERNS: RegExp[] = [
-    /\/database\/migrations?\//,
-    /\/flows\/flow-version\/migrations\//,
-    /\/workers\/migrations\//,
-    /\.entity\.ts$/,
-    /\/database\/[^/]+\.ts$/,
+const RISK_ZONES: { zone: string, prefixes: string[], patterns?: RegExp[] }[] = [
+    {
+        zone: 'database',
+        prefixes: ['packages/server/api/src/app/database/', 'packages/server/api/src/app/ee/database/'],
+        patterns: [/\/migrations?\//, /\.entity\.ts$/],
+    },
+    {
+        zone: 'run path',
+        prefixes: [
+            'packages/server/engine/',
+            'packages/server/worker/',
+            'packages/server/sandbox/',
+            'packages/core/execution/',
+            'packages/server/api/src/app/workers/',
+            'packages/server/api/src/app/helper/system-jobs/',
+            'packages/server/api/src/app/flows/flow-run/',
+        ],
+    },
+    {
+        zone: 'money and access',
+        prefixes: [
+            'packages/server/api/src/app/authentication/',
+            'packages/server/api/src/app/app-connection/',
+            'packages/server/api/src/app/ee/authentication/',
+            'packages/server/api/src/app/ee/managed-authn/',
+            'packages/server/api/src/app/ee/api-keys/',
+            'packages/server/api/src/app/ee/signing-key/',
+            'packages/server/api/src/app/ee/secret-managers/',
+            'packages/server/api/src/app/ee/appsumo/',
+            'packages/server/api/src/app/ee/oauth-apps/',
+            'packages/server/api/src/app/ee/projects/project-role/',
+            'packages/server/api/src/app/ee/platform/platform-plan/',
+            'packages/server/api/src/app/mcp/oauth/',
+            'packages/web/src/features/billing/',
+            'packages/web/src/features/authentication/',
+            'packages/web/src/features/connections/',
+            'packages/web/src/app/routes/platform/billing/',
+        ],
+    },
+    {
+        zone: 'code pieces share',
+        prefixes: [
+            'packages/pieces/framework/',
+            'packages/pieces/common/',
+            'packages/core/utils/',
+            'packages/core/piece-types/',
+            'packages/core/formula/',
+        ],
+    },
+    {
+        zone: 'CI and deploy',
+        prefixes: ['.github/', 'tools/scripts/', 'deploy/', 'Dockerfile', 'docker-compose'],
+    },
 ]
 
-// Areas where editing an existing file means an old path changes behaviour.
-const CORE_PATTERNS: RegExp[] = [
-    /^packages\/server\//,
-    /^packages\/core\//,
-    /^packages\/web\//,
-    /^packages\/ee\//,
-    /^packages\/pieces\/framework\//,
-    /^packages\/pieces\/common\//,
-    /^\.github\//,
-    /^Dockerfile/,
-    /^docker-compose/,
-    /^deploy\//,
-]
+const APP_CODE_PREFIXES = ['packages/server/', 'packages/core/', 'packages/web/', 'packages/ee/', 'packages/cli/']
 
 const TEST_PATTERNS: RegExp[] = [
     /\.(test|spec)\.[cm]?[jt]sx?$/,
@@ -47,107 +73,138 @@ const DOC_PATTERNS: RegExp[] = [
     /^packages\/web\/public\/locales\//,
 ]
 
-const PIECE_PATTERN = /^packages\/pieces\/(community|custom)\/([^/]+)\//
+const AGENT_INSTRUCTION_PATTERNS: RegExp[] = [
+    /^\.claude\//,
+    /^\.agents\//,
+    /(^|\/)(CLAUDE|AGENTS)\.md$/,
+]
 
-// A modified core file counts as "additive only" (medium, not high) when it only adds a few lines.
-const ADDITIVE_EDIT_MAX_LINES = 5
-// A single-piece fix stays low up to this many changed lines.
-const LOW_PIECE_MAX_LINES = 200
+const PIECE_PATTERN = /^packages\/pieces\/(community|core|custom)\/([^/]+)\//
+
+const UNDO_HEADING = '### If this goes wrong'
+
+const APPROVAL_MARKER = '<!-- pr-tier-auto-approve -->'
+
+const VERSION_LINE = /^[+-]\s*"version":\s*"[^"]*",?\s*$/
 
 function matchesAny({ path, patterns }: { path: string, patterns: RegExp[] }): boolean {
     return patterns.some((pattern) => pattern.test(path))
 }
 
-// Only the `"version": ...` line changes, which is the normal piece version bump.
-function isVersionOnlyPatch({ patch }: { patch: string | undefined }): boolean {
+function riskZoneOf({ path }: { path: string }): string | undefined {
+    return RISK_ZONES.find(({ prefixes, patterns = [] }) => prefixes.some((prefix) => path.startsWith(prefix)) || matchesAny({ path, patterns }))?.zone
+}
+
+function changedLines({ patch }: { patch: string | undefined }): string[] {
     if (patch === undefined) {
-        return false
+        return []
     }
-    const changed = patch.split('\n').filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line))
-    return changed.length > 0 && changed.every((line) => /^[+-]\s*"version":\s*"[^"]*",?\s*$/.test(line))
+    return patch.split('\n').filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line))
+}
+
+function isVersionOnlyPatch({ patch }: { patch: string | undefined }): boolean {
+    const changed = changedLines({ patch })
+    return changed.length > 0 && changed.every((line) => VERSION_LINE.test(line))
+}
+
+function testFileReason({ file }: { file: PrFile }): string | undefined {
+    if (file.status === 'removed') {
+        return `${file.filename}: deletes a test file`
+    }
+    if (changedLines({ patch: file.patch }).some((line) => line.startsWith('+') && /\.(skip|only)\(/.test(line))) {
+        return `${file.filename}: skips or narrows tests`
+    }
+    return undefined
+}
+
+function pieceFileReason({ file }: { file: PrFile }): string | undefined {
+    const path = file.filename
+    const isPackageJson = /\/package\.json$/.test(path)
+    const touchesAuthInIndex = /\/src\/index\.ts$/.test(path) && (file.patch === undefined || changedLines({ patch: file.patch }).some((line) => /auth/i.test(line)))
+    if (file.status === 'removed') {
+        return `${path}: removes existing piece code`
+    }
+    if (/\/triggers?\//.test(path)) {
+        return `${path}: changes a trigger (check for lost, duplicate or silently stopped events)`
+    }
+    if (/\/auth\/|(^|\/)auth[^/]*\.ts$/.test(path) || touchesAuthInIndex) {
+        return `${path}: changes piece auth`
+    }
+    if (isPackageJson && file.status === 'added') {
+        return `${path}: adds a new piece`
+    }
+    if (isPackageJson && !isVersionOnlyPatch({ patch: file.patch })) {
+        return `${path}: piece dependencies changed`
+    }
+    return undefined
+}
+
+function fileReason({ file }: { file: PrFile }): Reason | undefined {
+    const path = file.filename
+    if (matchesAny({ path, patterns: TEST_PATTERNS })) {
+        const text = testFileReason({ file })
+        return text === undefined ? undefined : { tier: 'tier-medium', text }
+    }
+    if (matchesAny({ path, patterns: AGENT_INSTRUCTION_PATTERNS })) {
+        return { tier: 'tier-medium', text: `${path}: instructions AI agents follow` }
+    }
+    if (matchesAny({ path, patterns: DOC_PATTERNS })) {
+        return undefined
+    }
+    const zone = riskZoneOf({ path }) ?? (file.previous_filename === undefined ? undefined : riskZoneOf({ path: file.previous_filename }))
+    if (zone !== undefined) {
+        return { tier: 'tier-high', text: `${path}: ${zone}` }
+    }
+    if (/(^|\/)bun\.lock$/.test(path) || /(^|\/)package-lock\.json$/.test(path)) {
+        return isVersionOnlyPatch({ patch: file.patch }) ? undefined : { tier: 'tier-medium', text: `${path}: dependency lockfile changed` }
+    }
+    if (PIECE_PATTERN.test(path)) {
+        const text = pieceFileReason({ file })
+        return text === undefined ? undefined : { tier: 'tier-medium', text }
+    }
+    if (APP_CODE_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+        return { tier: 'tier-medium', text: `${path}: app code outside the risk zones` }
+    }
+    return { tier: 'tier-medium', text: `${path}: outside the known areas` }
 }
 
 function classify({ files }: { files: PrFile[] }): TierResult {
-    const high: string[] = []
-    const medium: string[] = []
-    const pieces = new Set<string>()
-    let pieceLines = 0
-
-    for (const file of files) {
-        const path = file.filename
-        const previous = file.previous_filename
-        const lines = file.additions + file.deletions
-
-        if (matchesAny({ path, patterns: DATABASE_PATTERNS }) || (previous !== undefined && matchesAny({ path: previous, patterns: DATABASE_PATTERNS }))) {
-            high.push(`${path}: touches the database`)
-            continue
-        }
-        if (matchesAny({ path, patterns: TEST_PATTERNS }) || matchesAny({ path, patterns: DOC_PATTERNS })) {
-            continue
-        }
-        if (/(^|\/)bun\.lock$/.test(path) || /(^|\/)package-lock\.json$/.test(path)) {
-            if (isVersionOnlyPatch({ patch: file.patch })) {
-                continue // a piece version bump mirrored into the lockfile
-            }
-            medium.push(`${path}: dependency lockfile changed`)
-            continue
-        }
-
-        const piece = PIECE_PATTERN.exec(path)
-        if (piece) {
-            pieces.add(piece[2])
-            pieceLines += lines
-            if (file.status === 'removed') {
-                medium.push(`${path}: removes existing piece code`)
-            }
-            if (/\/package\.json$/.test(path) && !isVersionOnlyPatch({ patch: file.patch })) {
-                medium.push(`${path}: piece dependencies changed`)
-            }
-            continue
-        }
-
-        if (matchesAny({ path, patterns: CORE_PATTERNS })) {
-            if (file.status === 'added') {
-                medium.push(`${path}: new file in core code`)
-            }
-            else if (file.status === 'modified' && file.deletions === 0 && file.additions <= ADDITIVE_EDIT_MAX_LINES) {
-                medium.push(`${path}: small additive edit to existing core code`)
-            }
-            else {
-                high.push(`${path}: ${file.status} existing core code`)
-            }
-            continue
-        }
-
-        medium.push(`${path}: outside the low-risk areas`)
-    }
-
-    if (pieces.size > 1) {
-        medium.push(`changes ${pieces.size} pieces (${[...pieces].sort().join(', ')})`)
-    }
-    if (pieceLines > LOW_PIECE_MAX_LINES) {
-        medium.push(`${pieceLines} changed lines in pieces (low allows ${LOW_PIECE_MAX_LINES})`)
-    }
-
+    const reasons = files.map((file) => fileReason({ file })).filter((reason) => reason !== undefined)
+    const textsFor = (tier: Tier): string[] => reasons.filter((reason) => reason.tier === tier).map((reason) => reason.text)
+    const codeFiles = files.filter((file) => !matchesAny({ path: file.filename, patterns: [...TEST_PATTERNS, ...DOC_PATTERNS] }))
+    const pieces = [...new Set(codeFiles.map((file) => PIECE_PATTERN.exec(file.filename)?.[2]).filter((piece) => piece !== undefined))].sort()
+    const high = textsFor('tier-high')
+    const medium = [...textsFor('tier-medium'), ...(pieces.length > 1 ? [`changes ${pieces.length} pieces (${pieces.join(', ')})`] : [])]
     if (high.length > 0) {
         return { tier: 'tier-high', reasons: high }
     }
     if (medium.length > 0) {
         return { tier: 'tier-medium', reasons: medium }
     }
-    return { tier: 'tier-low', reasons: ['only docs, tests, translations or a small single-piece change'] }
+    return { tier: 'tier-low', reasons: ['only docs, tests, translations or an action fix in one piece'] }
 }
 
-function renderSummary({ result }: { result: TierResult }): string {
-    const lines = ['## PR tier', '', `**${result.tier}**`, '']
-    const shown = result.reasons.slice(0, 20)
-    for (const reason of shown) {
-        lines.push(`- ${reason}`)
+function finalTier({ computed, labels }: { computed: Tier, labels: string[] }): Tier {
+    return TIER_LABELS.filter((tier) => tier === computed || labels.includes(tier)).at(-1) ?? computed
+}
+
+function hasUndoPlan({ body }: { body: string }): boolean {
+    const start = body.indexOf(UNDO_HEADING)
+    if (start === -1) {
+        return false
     }
-    if (result.reasons.length > shown.length) {
-        lines.push(`- …and ${result.reasons.length - shown.length} more`)
-    }
-    return lines.join('\n')
+    const rest = body.slice(start + UNDO_HEADING.length)
+    const nextHeading = rest.search(/^#{1,6}\s/m)
+    const section = (nextHeading === -1 ? rest : rest.slice(0, nextHeading)).replace(/<!--[\s\S]*?-->/g, '')
+    return section.trim().length > 0
+}
+
+function renderSummary({ result, tier, undoMissing }: { result: TierResult, tier: Tier, undoMissing: boolean }): string {
+    const raised = tier === result.tier ? [] : [`Raised by hand from ${result.tier}.`, '']
+    const shown = result.reasons.slice(0, 20).map((reason) => `- ${reason}`)
+    const more = result.reasons.length > shown.length ? [`- …and ${result.reasons.length - shown.length} more`] : []
+    const undo = undoMissing ? ['', `❌ tier-high PRs must fill the \`${UNDO_HEADING}\` section: how to undo it, or "irreversible:" and why it is safe.`] : []
+    return ['## PR tier', '', `**${tier}**`, '', ...raised, ...shown, ...more, ...undo].join('\n')
 }
 
 async function github<T>({ token, path, method = 'GET', body }: { token: string, path: string, method?: string, body?: unknown }): Promise<T> {
@@ -182,8 +239,6 @@ async function listFiles({ token, repo, prNumber }: { token: string, repo: strin
     return files
 }
 
-const LABEL_COLORS: Record<Tier, string> = { 'tier-low': '0e8a16', 'tier-medium': 'fbca04', 'tier-high': 'b60205' }
-
 async function applyLabel({ token, repo, prNumber, tier, current }: { token: string, repo: string, prNumber: number, tier: Tier, current: string[] }): Promise<void> {
     for (const label of TIER_LABELS) {
         if (label !== tier && current.includes(label)) {
@@ -200,20 +255,42 @@ async function applyLabel({ token, repo, prNumber, tier, current }: { token: str
     await github({ token, path: `/repos/${repo}/issues/${prNumber}/labels`, method: 'POST', body: { labels: [tier] } })
 }
 
+async function dismissStaleAutoApprovals({ token, repo, prNumber, headSha }: { token: string, repo: string, prNumber: number, headSha: string }): Promise<void> {
+    const reviews = await github<{ id: number, state: string, body: string | null, commit_id: string }[]>({ token, path: `/repos/${repo}/pulls/${prNumber}/reviews?per_page=100` })
+    const stale = reviews.filter((review) => review.state === 'APPROVED' && review.body?.includes(APPROVAL_MARKER) && review.commit_id !== headSha)
+    for (const review of stale) {
+        await github({
+            token,
+            path: `/repos/${repo}/pulls/${prNumber}/reviews/${review.id}/dismissals`,
+            method: 'PUT',
+            body: { message: 'New commits since the tier-low auto-approval, so it needs a fresh review.', event: 'DISMISS' },
+        })
+    }
+}
+
 async function main(): Promise<void> {
     const token = process.env.GITHUB_TOKEN ?? ''
     const repo = process.env.GITHUB_REPOSITORY ?? 'activepieces/activepieces'
     const prNumber = Number(process.env.PR_NUMBER)
     const current: string[] = JSON.parse(process.env.PR_LABELS ?? '[]')
+    const headSha = process.env.PR_HEAD_SHA ?? ''
 
     const files = await listFiles({ token, repo, prNumber })
     const result = classify({ files })
-    const summary = renderSummary({ result })
+    const tier = finalTier({ computed: result.tier, labels: current })
+    const undoMissing = tier === 'tier-high' && !hasUndoPlan({ body: process.env.PR_BODY ?? '' })
+    const summary = renderSummary({ result, tier, undoMissing })
     console.log(summary)
     if (process.env.GITHUB_STEP_SUMMARY) {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
     }
-    await applyLabel({ token, repo, prNumber, tier: result.tier, current })
+    await applyLabel({ token, repo, prNumber, tier, current })
+    if (headSha !== '') {
+        await dismissStaleAutoApprovals({ token, repo, prNumber, headSha })
+    }
+    if (undoMissing) {
+        process.exitCode = 1
+    }
 }
 
 if (import.meta.main) {
@@ -223,7 +300,11 @@ if (import.meta.main) {
     })
 }
 
+const LABEL_COLORS: Record<Tier, string> = { 'tier-low': '0e8a16', 'tier-medium': 'fbca04', 'tier-high': 'b60205' }
+
 type Tier = typeof TIER_LABELS[number]
+
+type Reason = { tier: Tier, text: string }
 
 type PrFile = {
     filename: string
@@ -240,4 +321,4 @@ type TierResult = {
 }
 
 export type { PrFile, Tier, TierResult }
-export const prTier = { classify, renderSummary, isVersionOnlyPatch, listFiles, github, TIER_LABELS }
+export const prTier = { classify, finalTier, hasUndoPlan, renderSummary, isVersionOnlyPatch, listFiles, github, TIER_LABELS, PIECE_PATTERN, APPROVAL_MARKER, UNDO_HEADING }

@@ -1,18 +1,11 @@
 import { appendFileSync } from 'fs'
 import { PrFile, prTier } from './pr-tier'
 
-// Auto-approves tier-low PRs that nobody picked up. A PR is approved only when all of these hold:
-//   - it is open, not a draft, from a branch in this repo, and labelled tier-low
-//   - the tier, recomputed now from the file list, is still tier-low (a hand-added label isn't trusted)
-//   - no human has reviewed it yet, and its head commit has waited at least HOLD_MINUTES
-//   - every check run and commit status on the head commit passed
-//   - Greptile reviewed the head commit and gave it 5/5
-// tier-medium and tier-high are never auto-approved.
 
 const HOLD_MINUTES = 15
 const GREPTILE_LOGIN = 'greptile-apps[bot]'
 const PASSING = new Set(['success', 'skipped', 'neutral'])
-const APPROVAL_MARKER = '<!-- pr-tier-auto-approve -->'
+const APPROVAL_MARKER = prTier.APPROVAL_MARKER
 
 function isBot({ login }: { login: string }): boolean {
     return login.endsWith('[bot]')
@@ -30,7 +23,6 @@ function checksVerdict({ checkRuns, statuses }: { checkRuns: CheckRun[], statuse
     if (failed.length > 0) {
         return { ok: false, reason: `checks not green: ${failed.map((run) => run.name).join(', ')}` }
     }
-    // The statuses API lists newest first; only the latest status per context counts.
     const latest = new Map<string, CommitStatus>()
     for (const status of statuses) {
         if (!latest.has(status.context)) {
@@ -61,7 +53,6 @@ function greptileVerdict({ comments, headSha }: { comments: IssueComment[], head
 }
 
 function holdVerdict({ checkRuns, now, holdMinutes = HOLD_MINUTES }: { checkRuns: CheckRun[], now: Date, holdMinutes?: number }): Verdict {
-    // The earliest check on the head commit starts right after the push, so it stands in for push time.
     const started = checkRuns.map((run) => Date.parse(run.started_at ?? '')).filter((time) => Number.isFinite(time))
     if (started.length === 0) {
         return { ok: false, reason: 'cannot tell when the head commit was pushed' }
@@ -79,6 +70,9 @@ function evaluate({ pr, files, reviews, checkRuns, statuses, comments, now, repo
     }
     if (pr.head.repo?.full_name !== repo) {
         return { ok: false, reason: 'PR comes from a fork' }
+    }
+    if (files.some((file) => prTier.PIECE_PATTERN.test(file.filename))) {
+        return { ok: false, reason: 'touches piece code, which always gets a human review' }
     }
     const tier = prTier.classify({ files }).tier
     if (tier !== 'tier-low') {

@@ -30,7 +30,6 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # Approvals come from the GitHub App so they count as a real review under branch protection.
       - name: Create GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v2
@@ -46,5 +45,5 @@ jobs:
       - name: Approve tier-low PRs that are ready
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
         run: bun tools/scripts/pr-tier-auto-approve.ts

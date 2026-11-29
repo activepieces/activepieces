@@ -2,7 +2,7 @@ name: PR tier
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, edited, labeled]
 
 permissions:
   contents: read
@@ -19,8 +19,6 @@ jobs:
       group: pr-tier-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      # pull_request_target exposes secrets to fork PRs: check out the base branch only, never the PR head.
-      # The tier comes from the GitHub file list API, so no PR code runs here.
       - uses: actions/checkout@v5
 
       - uses: oven-sh/setup-bun@v2
@@ -32,4 +30,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: bun tools/scripts/pr-tier.ts

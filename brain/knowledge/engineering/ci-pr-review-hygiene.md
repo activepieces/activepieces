@@ -21,7 +21,19 @@ Which team gets asked to review comes entirely from `.github/CODEOWNERS` — the
 
 Enforcement is the **`Codeowners review` repository ruleset** (active on the default branch), not classic branch protection: `require_code_owner_review: true` plus `required_approving_review_count: 1` and `required_review_thread_resolution: true`. Eight bypass actors are configured, which is why an owner-team request can look non-blocking on some PRs.
 
+## Review tiers
+`pr-tier.yml` + `tools/scripts/pr-tier.ts` label every PR `tier-low`, `tier-medium` or `tier-high` from the GitHub file list. **Tier = cost if the PR is wrong: blast radius × how hard it is to undo × how late we'd notice.**
+- **high**: any non-test file in a risk zone: database and migrations, the run path (engine, worker, sandbox, execution, job queue), money and access (auth, billing, AppSumo, roles, secrets, OAuth connections), code pieces share (framework, common, core-utils), CI and deploy. The PR must fill `### If this goes wrong`, and release notes list it under "Changes to Watch When Upgrading".
+- **medium**: other app code, piece triggers, auth, deps, new pieces, more than one piece, deleted or skipped tests, files AI agents follow (`.claude/`, `.agents/`, `CLAUDE.md`).
+- **low**: docs, brain, translations, added or changed tests, an action fix in one piece.
+
+The zones are an explicit directory list in `RISK_ZONES`, never keywords. A wrong tier is fixed by editing that list. People can raise a tier by adding the label, and the bot never lowers one. `pr-tier-auto-approve.ts` can approve tier-low PRs with no piece code (green checks, Greptile 5/5, 15 min hold). It runs as a dry run until the shadow period ends. The labeler dismisses its approval on any later push.
+
+Calibration (2026-11, 1,024 main commits): high 30%, medium 54%, low 16%. 10 of the 15 reverts since June were high. Low PRs already got human approval in a median of 25 min, while high PRs waited 31 h. The tier exists to shrink that high queue, not to speed up low PRs.
+
 ## Gotchas
+- **A bot approval can't satisfy code-owner review.** A GitHub App can't be a code owner, so auto-approve only unblocks paths with an empty owner in CODEOWNERS (docs, brain, tests, translations). That's why those are released there and pieces aren't.
+- **Piece triggers are tier-medium on purpose.** The worst piece bugs (RabbitMQ deleting messages PIE-892, Salesforce double runs PIE-1139, Notion trigger on but never running PIE-1005) were small trigger fixes, so a reviewer has to ask "does this lose, duplicate or silently stop events?"
 - **A local `packages/web` typecheck outlasts an agent's shell.** `npx turbo run build --filter=web^...` plus the web tsc takes over 10 minutes on a laptop, and Claude Code kills a foreground Bash call at 10, so an agent that runs it burns the full 10 minutes and gets nothing. Typecheck the other packages you touched locally (`npx tsc --noEmit -p tsconfig.app.json`) and leave web types to CI.
 - **Running Greptile locally (`greptile review`, CLI v3) with `-b main` diffs against your *local* `main`, which is usually stale, so it reviews other people's merged work too.** Run `git fetch origin` and pass the commit instead: `greptile review -b $(git rev-parse origin/main) --agent`. It reviews committed changes only and takes about 8 minutes (seen 2026-11-16).
 - **`engine/test/handler/flow-codes.test.ts` ("should mark step as FAILED on unhandled promise rejection") fails as RUNNING when the engine test run hits a heap OOM.** The same log shows `FATAL ERROR: Reached heap limit`. It fails on PRs that never touch the engine, so check for the OOM line and rerun the failed job (`gh run rerun <id> --failed`) before debugging (seen on #17037, 2026-10-30).

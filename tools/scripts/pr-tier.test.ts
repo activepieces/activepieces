@@ -12,77 +12,106 @@ const file = (filename: string, overrides: Partial<PrFile> = {}): PrFile => ({
 
 const tierOf = (files: PrFile[]): string => prTier.classify({ files }).tier
 
+const versionBump = (piece: string) => file(`packages/pieces/community/${piece}/package.json`, {
+    additions: 1,
+    deletions: 1,
+    patch: `@@ -1,4 +1,4 @@\n {\n   "name": "@activepieces/piece-${piece}",\n-  "version": "0.9.1",\n+  "version": "0.9.2",`,
+})
+
 describe('classify', () => {
-    it('puts migrations in tier-high', () => {
+    it('puts every risk zone in tier-high, new files included', () => {
         expect(tierOf([file('packages/server/api/src/app/database/migration/postgres/1764000000000-AddThing.ts', { status: 'added' })])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/ee/database/migrations/postgres/1764-x.ts', { status: 'added' })])).toBe('tier-high')
         expect(tierOf([file('packages/server/api/src/app/flows/flow-version/migrations/migrate-v20.ts', { status: 'added' })])).toBe('tier-high')
-    })
-
-    it('puts entity changes in tier-high', () => {
         expect(tierOf([file('packages/server/api/src/app/flows/flow/flow.entity.ts')])).toBe('tier-high')
-    })
-
-    it('puts edits to existing core code in tier-high', () => {
         expect(tierOf([file('packages/server/engine/src/lib/handler/flow-executor.ts')])).toBe('tier-high')
-        expect(tierOf([file('packages/web/src/app/builder/index.tsx', { status: 'removed', additions: 0, deletions: 40 })])).toBe('tier-high')
+        expect(tierOf([file('packages/server/api/src/app/workers/job-queue/new-broker.ts', { status: 'added', additions: 2, deletions: 0 })])).toBe('tier-high')
+        expect(tierOf([file('packages/server/api/src/app/ee/appsumo/appsumo.service.ts')])).toBe('tier-high')
+        expect(tierOf([file('packages/web/src/features/billing/components/self-serve-trial-sidebar.tsx')])).toBe('tier-high')
+        expect(tierOf([file('packages/web/src/features/connections/utils/oauth2-utils.ts')])).toBe('tier-high')
+        expect(tierOf([file('packages/pieces/common/src/lib/http/axios-client.ts')])).toBe('tier-high')
         expect(tierOf([file('.github/workflows/ci.yml')])).toBe('tier-high')
+        expect(tierOf([file('tools/scripts/pr-tier.ts')])).toBe('tier-high')
     })
 
-    it('puts new core files and tiny additive edits in tier-medium', () => {
-        expect(tierOf([
-            file('packages/server/api/src/app/new-thing/new-thing.module.ts', { status: 'added', additions: 120, deletions: 0 }),
-            file('packages/server/api/src/app/app.ts', { additions: 2, deletions: 0 }),
-        ])).toBe('tier-medium')
+    it('uses the old path of a file moved out of a risk zone', () => {
+        expect(tierOf([file('packages/server/api/src/app/flows/x.ts', { status: 'renamed', previous_filename: 'packages/server/engine/src/x.ts' })])).toBe('tier-high')
     })
 
-    it('does not treat a larger edit as additive', () => {
-        expect(tierOf([file('packages/server/api/src/app/app.ts', { additions: 6, deletions: 0 })])).toBe('tier-high')
-        expect(tierOf([file('packages/server/api/src/app/app.ts', { additions: 1, deletions: 1 })])).toBe('tier-high')
+    it('puts other app code in tier-medium', () => {
+        expect(tierOf([file('packages/web/src/app/builder/index.tsx', { status: 'removed', additions: 0, deletions: 40 })])).toBe('tier-medium')
+        expect(tierOf([file('packages/server/api/src/app/tables/table.service.ts', { additions: 80 })])).toBe('tier-medium')
     })
 
-    it('puts docs, tests and translations in tier-low', () => {
+    it('puts docs, brain, translations and added or changed tests in tier-low', () => {
         expect(tierOf([
             file('docs/install/overview.mdx'),
-            file('README.md'),
+            file('brain/knowledge/engineering/pr-tiers.md'),
             file('packages/server/api/test/integration/flows.test.ts', { additions: 300 }),
             file('packages/web/public/locales/fr/translation.json', { additions: 900 }),
+            file('packages/pieces/core/schedule/src/i18n/fr.json'),
+            file('packages/pieces/community/slack/src/i18n/fr.json'),
         ])).toBe('tier-low')
     })
 
-    it('puts a small single-piece fix with a version bump in tier-low', () => {
-        expect(tierOf([
-            file('packages/pieces/community/slack/src/lib/actions/send-message.ts', { additions: 12, deletions: 4 }),
-            file('packages/pieces/community/slack/package.json', {
-                additions: 1,
-                deletions: 1,
-                patch: '@@ -1,4 +1,4 @@\n {\n   "name": "@activepieces/piece-slack",\n-  "version": "0.9.1",\n+  "version": "0.9.2",',
-            }),
-        ])).toBe('tier-low')
+    it('puts deleted, skipped or narrowed tests in tier-medium', () => {
+        expect(tierOf([file('packages/server/worker/test/lib/agent-eval/eval-gate-triggers.test.ts', { status: 'removed' })])).toBe('tier-medium')
+        expect(tierOf([file('packages/server/api/test/a.test.ts', { patch: "+    it.skip('works', () => {" })])).toBe('tier-medium')
+        expect(tierOf([file('packages/server/api/test/a.test.ts', { patch: "+    describe.only('x', () => {" })])).toBe('tier-medium')
     })
 
-    it('moves piece dependency changes, several pieces, removals or big piece diffs to tier-medium', () => {
+    it('puts instructions AI agents follow in tier-medium', () => {
+        expect(tierOf([file('.claude/rules/safe-http.md')])).toBe('tier-medium')
+        expect(tierOf([file('.agents/skills/piece-builder/SKILL.md')])).toBe('tier-medium')
+        expect(tierOf([file('CLAUDE.md')])).toBe('tier-medium')
+    })
+
+    it('puts an action fix in one piece with a version bump in tier-low, core pieces too', () => {
+        expect(tierOf([file('packages/pieces/community/slack/src/lib/actions/send-message.ts', { additions: 400 }), versionBump('slack')])).toBe('tier-low')
+        expect(tierOf([file('packages/pieces/core/schedule/src/lib/actions/delay.ts')])).toBe('tier-low')
+    })
+
+    it('puts piece triggers, auth, dependencies, new pieces, removals and several pieces in tier-medium', () => {
+        expect(tierOf([file('packages/pieces/community/rabbitmq/src/lib/triggers/message-received.ts', { additions: 3, deletions: 1 })])).toBe('tier-medium')
+        expect(tierOf([file('packages/pieces/community/slack/src/lib/auth.ts')])).toBe('tier-medium')
+        expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: '+  auth: PieceAuth.OAuth2({' })])).toBe('tier-medium')
+        expect(tierOf([file('packages/pieces/community/slack/src/index.ts', { patch: '+    sendMessage,' })])).toBe('tier-low')
         expect(tierOf([file('packages/pieces/community/slack/package.json', { patch: '-    "axios": "1.6.0"\n+    "axios": "1.7.0"' })])).toBe('tier-medium')
-        expect(tierOf([file('packages/pieces/community/slack/src/a.ts'), file('packages/pieces/community/gmail/src/a.ts')])).toBe('tier-medium')
+        expect(tierOf([file('packages/pieces/community/salla/package.json', { status: 'added' })])).toBe('tier-medium')
         expect(tierOf([file('packages/pieces/community/slack/src/a.ts', { status: 'removed' })])).toBe('tier-medium')
-        expect(tierOf([file('packages/pieces/community/slack/src/a.ts', { additions: 250 })])).toBe('tier-medium')
-    })
-
-    it('keeps the pieces framework out of the low bucket', () => {
-        expect(tierOf([file('packages/pieces/framework/src/lib/property/index.ts')])).toBe('tier-high')
+        expect(tierOf([file('packages/pieces/community/slack/src/a.ts'), file('packages/pieces/community/gmail/src/a.ts')])).toBe('tier-medium')
     })
 
     it('ignores a lockfile change that only mirrors a piece version bump', () => {
         expect(tierOf([file('bun.lock', { patch: '@@ -1,3 +1,3 @@\n     "packages/pieces/community/slack": {\n-      "version": "0.9.0",\n+      "version": "0.10.0",' })])).toBe('tier-low')
     })
 
-    it('treats lockfile changes and unknown areas as tier-medium', () => {
+    it('treats other lockfile changes and unknown areas as tier-medium', () => {
         expect(tierOf([file('bun.lock')])).toBe('tier-medium')
-        expect(tierOf([file('tools/scripts/something.ts')])).toBe('tier-medium')
+        expect(tierOf([file('scripts/something.ts')])).toBe('tier-medium')
     })
 
     it('lets the highest tier win', () => {
         expect(tierOf([file('docs/a.md'), file('packages/server/api/src/app/database/migration/x.ts', { status: 'added' })])).toBe('tier-high')
+    })
+})
+
+describe('finalTier', () => {
+    it('lets a person raise the tier but never lower it', () => {
+        expect(prTier.finalTier({ computed: 'tier-low', labels: ['tier-high'] })).toBe('tier-high')
+        expect(prTier.finalTier({ computed: 'tier-high', labels: ['tier-low'] })).toBe('tier-high')
+        expect(prTier.finalTier({ computed: 'tier-medium', labels: ['bug'] })).toBe('tier-medium')
+    })
+})
+
+describe('hasUndoPlan', () => {
+    const template = '### If this goes wrong\n\n<!-- How do we undo it -->\n\n### Linear ticket\n\nFixes ENG-1'
+    it('rejects a missing or untouched section', () => {
+        expect(prTier.hasUndoPlan({ body: '## Description\nstuff' })).toBe(false)
+        expect(prTier.hasUndoPlan({ body: template })).toBe(false)
+    })
+    it('accepts a filled section', () => {
+        expect(prTier.hasUndoPlan({ body: template.replace('<!-- How do we undo it -->', 'Revert the PR; the migration is additive.') })).toBe(true)
+        expect(prTier.hasUndoPlan({ body: '### If this goes wrong\nirreversible: only adds a nullable column' })).toBe(true)
     })
 })
 
@@ -140,7 +169,13 @@ describe('auto-approve evaluate', () => {
     it('does not trust a hand-added tier-low label', () => {
         const verdict = prTierAutoApprove.evaluate({ ...base, files: [file('packages/server/api/src/app/app.ts')] })
         expect(verdict.ok).toBe(false)
-        expect(verdict.reason).toContain('tier-high')
+        expect(verdict.reason).toContain('recomputed tier')
+    })
+
+    it('never approves piece code, even a tier-low action fix', () => {
+        const verdict = prTierAutoApprove.evaluate({ ...base, files: [file('packages/pieces/community/slack/src/lib/actions/send-message.ts')] })
+        expect(verdict.ok).toBe(false)
+        expect(verdict.reason).toContain('piece code')
     })
 
     it('skips drafts, forks and PRs it already approved', () => {
