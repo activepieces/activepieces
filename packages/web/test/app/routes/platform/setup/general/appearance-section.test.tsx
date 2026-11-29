@@ -460,7 +460,7 @@ describe('AppearanceSection', () => {
     expect(state.toastSuccess).not.toHaveBeenCalled();
     expect(
       container.textContent?.includes(
-        'Failed to save changes. Please try again.',
+        "Couldn't save changes",
       ),
     ).toBe(true);
   });

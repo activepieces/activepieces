@@ -118,7 +118,7 @@ export function ConfigDetail({
         toast.success(t('Models refreshed'));
       },
       onError: (error) => {
-        internalErrorToast({ error, title: t('Could not refresh the models') });
+        internalErrorToast({ error, title: t("Couldn't refresh models") });
       },
     });
   const { data: models = [], isLoading: isLoadingModels } = useQuery({

@@ -63,7 +63,7 @@ import {
 import { AiProviderInfo, SUPPORTED_AI_PROVIDERS } from '@/features/agents';
 import { aiProviderMutations } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 
 import { CredentialField, providerCredentials } from './provider-credentials';
@@ -132,7 +132,7 @@ function ConnectProviderForm({
       providerId: editing?.id,
       onSuccess: (created) => onConnected(created?.id),
       onError: (error) => {
-        const message = api.extractServerErrorMessage(
+        const message = apiErrors.userFacingMessage(
           error,
           t('The provider rejected these credentials.'),
         );

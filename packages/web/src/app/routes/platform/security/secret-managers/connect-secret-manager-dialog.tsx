@@ -44,6 +44,7 @@ import { ProjectSelector } from '@/features/connections';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { secretManagersUtils } from './util';
 
@@ -302,7 +303,7 @@ function handleMutationError(
     ErrorCode.SECRET_MANAGER_CONNECTION_FAILED,
   )
     ? asSentence(api.serverErrorMessage(error))
-    : api.extractServerErrorMessage(error, '');
+    : apiErrors.userFacingMessage(error, '');
   form.setError('root.serverError', {
     type: 'manual',
     message: reason || internalErrorMessage(),

@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/sonner';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { workerGroupsApi } from './api';
 
@@ -126,7 +126,7 @@ export function useMover() {
       if (onError) {
         onError({
           title,
-          description: api.extractServerErrorMessage(
+          description: apiErrors.userFacingMessage(
             error,
             t('Nothing was changed.'),
           ),
@@ -159,7 +159,7 @@ export function useMover() {
         id: MOVE_TOAST_ID,
         style: TOAST_STYLE,
         description: failed
-          ? api.extractServerErrorMessage(error, internalErrorMessage())
+          ? apiErrors.userFacingMessage(error, internalErrorMessage())
           : undefined,
         action: {
           label: t('Undo'),
