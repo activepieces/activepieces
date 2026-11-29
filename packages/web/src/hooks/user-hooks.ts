@@ -1,5 +1,8 @@
 import { isNil } from '@activepieces/core-utils';
-import { UserWithMetaInformation } from '@activepieces/shared';
+import {
+  UpdateMyNameRequestBody,
+  UserWithMetaInformation,
+} from '@activepieces/shared';
 import {
   QueryClient,
   useMutation,
@@ -73,6 +76,14 @@ export const userMutations = {
       mutationFn: (file: File) => userApi.updateMe(file),
       onSuccess,
       onError,
+    });
+  },
+  useUpdateMyName: ({ onSuccess }: { onSuccess: () => void }) => {
+    return useMutation({
+      mutationFn: (request: UpdateMyNameRequestBody) =>
+        userApi.updateMyName(request),
+      onSuccess,
+      onError: () => undefined,
     });
   },
 };

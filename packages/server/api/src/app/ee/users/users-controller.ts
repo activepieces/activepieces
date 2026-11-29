@@ -1,5 +1,5 @@
-import { ApId, ApMultipartFile, isNil } from '@activepieces/core-utils'
-import { AP_MAXIMUM_PROFILE_PICTURE_SIZE, FileType, PrincipalType, PROFILE_PICTURE_ALLOWED_TYPES, SERVICE_KEY_SECURITY_OPENAPI, UpdateMeResponse, UserWithMetaInformation } from '@activepieces/shared'
+import { ActivepiecesError, ApId, ApMultipartFile, ErrorCode, isNil } from '@activepieces/core-utils'
+import { AP_MAXIMUM_PROFILE_PICTURE_SIZE, FileType, PrincipalType, PROFILE_PICTURE_ALLOWED_TYPES, SERVICE_KEY_SECURITY_OPENAPI, UpdateMeResponse, UpdateMyNameRequestBody, UserWithMetaInformation } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -42,6 +42,23 @@ export const usersController: FastifyPluginAsyncZod = async (app) => {
         return userIdentityService(app.log).getBasicInformation(identityId)
     })
 
+    app.post('/me/name', UpdateMyNameRequest, async (req) => {
+        const user = await userService(req.log).getOrThrow({ id: req.principal.id })
+        const identityUsers = await userService(req.log).getByIdentityId({ identityId: user.identityId })
+        if (identityUsers.some((identityUser) => !isNil(identityUser.externalId))) {
+            throw new ActivepiecesError({
+                code: ErrorCode.AUTHORIZATION,
+                params: { message: 'Name is managed by an external identity provider' },
+            })
+        }
+        await userIdentityService(req.log).updateNames({
+            id: user.identityId,
+            firstName: req.body.firstName,
+            lastName: req.body.lastName,
+        })
+        return userIdentityService(req.log).getBasicInformation(user.identityId)
+    })
+
     app.delete('/me/profile-picture', DeleteProfilePictureRequest, async (req) => {
         const userId = req.principal.id
         const user = await userService(req.log).getOrThrow({ id: userId })
@@ -77,6 +94,18 @@ const UpdateMeRequest = {
     },
     schema: {
         consumes: ['multipart/form-data'],
+        response: {
+            [StatusCodes.OK]: UpdateMeResponse,
+        },
+    },
+}
+
+const UpdateMyNameRequest = {
+    config: {
+        security: securityAccess.publicPlatform([PrincipalType.USER]),
+    },
+    schema: {
+        body: UpdateMyNameRequestBody,
         response: {
             [StatusCodes.OK]: UpdateMeResponse,
         },
