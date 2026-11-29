@@ -14,7 +14,10 @@ jobs:
     name: PR tier
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.repository == 'activepieces/activepieces'
+    if: >-
+      github.repository == 'activepieces/activepieces' &&
+      (github.event.action != 'labeled' || startsWith(github.event.label.name, 'tier-')) &&
+      (github.event.action != 'edited' || github.event.changes.body != null)
     concurrency:
       group: pr-tier-${{ github.event.pull_request.number }}
       cancel-in-progress: true

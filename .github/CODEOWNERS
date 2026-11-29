@@ -24,18 +24,4 @@
 /brain/
 /.all-contributorsrc
 /README.md
-**/test/
-**/tests/
-**/__tests__/
-*.test.ts
-*.spec.ts
-/packages/tests-e2e/
-**/i18n/
 /packages/web/public/locales/
-*.md
-*.mdx
-
-/.claude/                    @activepieces/core
-/.agents/                    @activepieces/core
-/CLAUDE.md                   @activepieces/core
-/.github/                    @activepieces/core

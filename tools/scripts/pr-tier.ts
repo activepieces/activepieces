@@ -1,15 +1,17 @@
 import { appendFileSync } from 'fs'
+import { prSizeCheck } from './pr-size-check'
 
 const TIER_LABELS = ['tier-low', 'tier-medium', 'tier-high'] as const
 
-const RISK_ZONES: { zone: string, prefixes: string[], patterns?: RegExp[] }[] = [
+const DATABASE_PATTERNS: RegExp[] = [/\/migrations?\//, /\.entity\.ts$/]
+
+const RISK_ZONES: { zone: string, prefixes: string[] }[] = [
     {
         zone: 'database',
         prefixes: ['packages/server/api/src/app/database/', 'packages/server/api/src/app/ee/database/'],
-        patterns: [/\/migrations?\//, /\.entity\.ts$/],
     },
     {
-        zone: 'run path',
+        zone: 'run path and shared runtime',
         prefixes: [
             'packages/server/engine/',
             'packages/server/worker/',
@@ -17,7 +19,10 @@ const RISK_ZONES: { zone: string, prefixes: string[], patterns?: RegExp[] }[] = 
             'packages/core/execution/',
             'packages/server/api/src/app/workers/',
             'packages/server/api/src/app/helper/system-jobs/',
-            'packages/server/api/src/app/flows/flow-run/',
+            'packages/server/api/src/app/flows/',
+            'packages/server/api/src/app/pieces/',
+            'packages/server/api/src/app/ai/',
+            'packages/pieces/core/',
         ],
     },
     {
@@ -53,46 +58,64 @@ const RISK_ZONES: { zone: string, prefixes: string[], patterns?: RegExp[] }[] = 
     },
     {
         zone: 'CI and deploy',
-        prefixes: ['.github/', 'tools/scripts/', 'deploy/', 'Dockerfile', 'docker-compose'],
+        prefixes: ['.github/', 'tools/', 'deploy/', 'Dockerfile', 'docker-compose'],
     },
 ]
 
+const ZONE_EXCEPTIONS: RegExp[] = [/^\.github\/workflows\/e2e/]
+
 const APP_CODE_PREFIXES = ['packages/server/', 'packages/core/', 'packages/web/', 'packages/ee/', 'packages/cli/']
 
-const TEST_PATTERNS: RegExp[] = [
-    /\.(test|spec)\.[cm]?[jt]sx?$/,
-    /(^|\/)(test|tests|__tests__|__mocks__|__snapshots__)\//,
-    /^packages\/tests-e2e\//,
-    /\.snap$/,
-]
+const TEST_PATTERNS: RegExp[] = [...prSizeCheck.TEST_PATTERNS, /\.snap$/]
 
-const DOC_PATTERNS: RegExp[] = [
-    /\.mdx?$/,
-    /^docs\//,
-    /\/i18n\/[^/]+\.json$/,
-    /^packages\/web\/public\/locales\//,
-]
+const TEST_SUFFIX = /\.(test|spec)\.[cm]?[jt]sx?$/
 
-const AGENT_INSTRUCTION_PATTERNS: RegExp[] = [
-    /^\.claude\//,
-    /^\.agents\//,
-    /(^|\/)(CLAUDE|AGENTS)\.md$/,
-]
+const DOC_PATTERNS: RegExp[] = [/\.mdx?$/, /^docs\//, /\/i18n\/[^/]+\.json$/, /^packages\/web\/public\/locales\//]
+
+const TRANSLATION_FILE = /\/i18n\/[^/]+\.json$/
+
+const AGENT_INSTRUCTION_PATTERNS: RegExp[] = [/^\.claude\//, /^\.agents\//, /(^|\/)(CLAUDE|AGENTS)\.md$/]
 
 const PIECE_PATTERN = /^packages\/pieces\/(community|core|custom)\/([^/]+)\//
+
+const LOCKFILE_PATTERN = /(^|\/)(bun\.lock|package-lock\.json)$/
+
+const SKIPPED_TEST = /\bx(it|describe|test)\(|\.(skip|only|todo|skipIf|runIf)\b/
+
+const PIECE_AUTH = /\bauth\b|PieceAuth/i
+
+const VERSION_LINE = /^[+-]\s*"version":\s*"[^"]*",?\s*$/
+
+const FILE_LIST_CAP = 3000
 
 const UNDO_HEADING = '### If this goes wrong'
 
 const APPROVAL_MARKER = '<!-- pr-tier-auto-approve -->'
-
-const VERSION_LINE = /^[+-]\s*"version":\s*"[^"]*",?\s*$/
 
 function matchesAny({ path, patterns }: { path: string, patterns: RegExp[] }): boolean {
     return patterns.some((pattern) => pattern.test(path))
 }
 
 function riskZoneOf({ path }: { path: string }): string | undefined {
-    return RISK_ZONES.find(({ prefixes, patterns = [] }) => prefixes.some((prefix) => path.startsWith(prefix)) || matchesAny({ path, patterns }))?.zone
+    if (matchesAny({ path, patterns: ZONE_EXCEPTIONS })) {
+        return undefined
+    }
+    if (matchesAny({ path, patterns: DATABASE_PATTERNS })) {
+        return 'database'
+    }
+    return RISK_ZONES.find(({ prefixes }) => prefixes.some((prefix) => path.startsWith(prefix)))?.zone
+}
+
+function isShippedSource({ path }: { path: string }): boolean {
+    return path.includes('/src/')
+}
+
+function isTest({ path }: { path: string }): boolean {
+    return matchesAny({ path, patterns: TEST_PATTERNS }) && (!isShippedSource({ path }) || TEST_SUFFIX.test(path))
+}
+
+function isDoc({ path }: { path: string }): boolean {
+    return matchesAny({ path, patterns: DOC_PATTERNS }) && (!isShippedSource({ path }) || TRANSLATION_FILE.test(path))
 }
 
 function changedLines({ patch }: { patch: string | undefined }): string[] {
@@ -107,79 +130,91 @@ function isVersionOnlyPatch({ patch }: { patch: string | undefined }): boolean {
     return changed.length > 0 && changed.every((line) => VERSION_LINE.test(line))
 }
 
-function testFileReason({ file }: { file: PrFile }): string | undefined {
+function medium({ text }: { text: string }): Reason {
+    return { tier: 'tier-medium', text }
+}
+
+function testFileReason({ file }: { file: PrFile }): Reason | undefined {
     if (file.status === 'removed') {
-        return `${file.filename}: deletes a test file`
+        return medium({ text: `${file.filename}: deletes a test file` })
     }
-    if (changedLines({ patch: file.patch }).some((line) => line.startsWith('+') && /\.(skip|only)\(/.test(line))) {
-        return `${file.filename}: skips or narrows tests`
+    if (file.patch === undefined) {
+        return medium({ text: `${file.filename}: test diff too large to check for skipped tests` })
+    }
+    if (changedLines({ patch: file.patch }).some((line) => line.startsWith('+') && SKIPPED_TEST.test(line))) {
+        return medium({ text: `${file.filename}: skips or narrows tests` })
     }
     return undefined
 }
 
-function pieceFileReason({ file }: { file: PrFile }): string | undefined {
+function pieceFileReason({ file }: { file: PrFile }): Reason | undefined {
     const path = file.filename
-    const isPackageJson = /\/package\.json$/.test(path)
-    const touchesAuthInIndex = /\/src\/index\.ts$/.test(path) && (file.patch === undefined || changedLines({ patch: file.patch }).some((line) => /auth/i.test(line)))
+    const isPackageJson = path.endsWith('/package.json')
+    const touchesAuthInIndex = path.endsWith('/src/index.ts') && (file.patch === undefined || changedLines({ patch: file.patch }).some((line) => PIECE_AUTH.test(line)))
     if (file.status === 'removed') {
-        return `${path}: removes existing piece code`
+        return medium({ text: `${path}: removes existing piece code` })
     }
     if (/\/triggers?\//.test(path)) {
-        return `${path}: changes a trigger (check for lost, duplicate or silently stopped events)`
+        return medium({ text: `${path}: changes a trigger (check for lost, duplicate or silently stopped events)` })
     }
     if (/\/auth\/|(^|\/)auth[^/]*\.ts$/.test(path) || touchesAuthInIndex) {
-        return `${path}: changes piece auth`
+        return medium({ text: `${path}: changes piece auth` })
     }
     if (isPackageJson && file.status === 'added') {
-        return `${path}: adds a new piece`
+        return medium({ text: `${path}: adds a new piece` })
     }
     if (isPackageJson && !isVersionOnlyPatch({ patch: file.patch })) {
-        return `${path}: piece dependencies changed`
+        return medium({ text: `${path}: piece dependencies changed` })
     }
     return undefined
 }
 
 function fileReason({ file }: { file: PrFile }): Reason | undefined {
     const path = file.filename
-    if (matchesAny({ path, patterns: TEST_PATTERNS })) {
-        const text = testFileReason({ file })
-        return text === undefined ? undefined : { tier: 'tier-medium', text }
+    const zone = riskZoneOf({ path })
+    const previousZone = file.previous_filename === undefined ? undefined : riskZoneOf({ path: file.previous_filename })
+    if (previousZone !== undefined && previousZone !== zone) {
+        return { tier: 'tier-high', text: `${path}: moved out of ${previousZone}` }
+    }
+    if (isTest({ path })) {
+        return testFileReason({ file })
     }
     if (matchesAny({ path, patterns: AGENT_INSTRUCTION_PATTERNS })) {
-        return { tier: 'tier-medium', text: `${path}: instructions AI agents follow` }
+        return medium({ text: `${path}: instructions AI agents follow` })
     }
-    if (matchesAny({ path, patterns: DOC_PATTERNS })) {
+    if (isDoc({ path })) {
         return undefined
     }
-    const zone = riskZoneOf({ path }) ?? (file.previous_filename === undefined ? undefined : riskZoneOf({ path: file.previous_filename }))
     if (zone !== undefined) {
         return { tier: 'tier-high', text: `${path}: ${zone}` }
     }
-    if (/(^|\/)bun\.lock$/.test(path) || /(^|\/)package-lock\.json$/.test(path)) {
-        return isVersionOnlyPatch({ patch: file.patch }) ? undefined : { tier: 'tier-medium', text: `${path}: dependency lockfile changed` }
+    if (LOCKFILE_PATTERN.test(path)) {
+        return isVersionOnlyPatch({ patch: file.patch }) ? undefined : medium({ text: `${path}: dependency lockfile changed` })
     }
     if (PIECE_PATTERN.test(path)) {
-        const text = pieceFileReason({ file })
-        return text === undefined ? undefined : { tier: 'tier-medium', text }
+        return pieceFileReason({ file })
     }
     if (APP_CODE_PREFIXES.some((prefix) => path.startsWith(prefix))) {
-        return { tier: 'tier-medium', text: `${path}: app code outside the risk zones` }
+        return medium({ text: `${path}: app code outside the risk zones` })
     }
-    return { tier: 'tier-medium', text: `${path}: outside the known areas` }
+    return medium({ text: `${path}: outside the known areas` })
 }
 
 function classify({ files }: { files: PrFile[] }): TierResult {
+    if (files.length >= FILE_LIST_CAP) {
+        return { tier: 'tier-high', reasons: [`${files.length} files, more than the file list can show`] }
+    }
     const reasons = files.map((file) => fileReason({ file })).filter((reason) => reason !== undefined)
-    const textsFor = (tier: Tier): string[] => reasons.filter((reason) => reason.tier === tier).map((reason) => reason.text)
-    const codeFiles = files.filter((file) => !matchesAny({ path: file.filename, patterns: [...TEST_PATTERNS, ...DOC_PATTERNS] }))
+    const textsFor = ({ tier }: { tier: Tier }): string[] => reasons.filter((reason) => reason.tier === tier).map((reason) => reason.text)
+    const codeFiles = files.filter((file) => !isTest({ path: file.filename }) && !isDoc({ path: file.filename }))
     const pieces = [...new Set(codeFiles.map((file) => PIECE_PATTERN.exec(file.filename)?.[2]).filter((piece) => piece !== undefined))].sort()
-    const high = textsFor('tier-high')
-    const medium = [...textsFor('tier-medium'), ...(pieces.length > 1 ? [`changes ${pieces.length} pieces (${pieces.join(', ')})`] : [])]
+    const high = textsFor({ tier: 'tier-high' })
+    const mediums = [...textsFor({ tier: 'tier-medium' }), ...(pieces.length > 1 ? [`changes ${pieces.length} pieces (${pieces.join(', ')})`] : [])]
     if (high.length > 0) {
         return { tier: 'tier-high', reasons: high }
     }
-    if (medium.length > 0) {
-        return { tier: 'tier-medium', reasons: medium }
+    if (mediums.length > 0) {
+        return { tier: 'tier-medium', reasons: mediums }
     }
     return { tier: 'tier-low', reasons: ['only docs, tests, translations or an action fix in one piece'] }
 }
@@ -207,8 +242,15 @@ function renderSummary({ result, tier, undoMissing }: { result: TierResult, tier
     return ['## PR tier', '', `**${tier}**`, '', ...raised, ...shown, ...more, ...undo].join('\n')
 }
 
-async function github<T>({ token, path, method = 'GET', body }: { token: string, path: string, method?: string, body?: unknown }): Promise<T> {
-    const response = await fetch(`https://api.github.com${path}`, {
+function writeSummary({ summary }: { summary: string }): void {
+    console.log(summary)
+    if (process.env.GITHUB_STEP_SUMMARY) {
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+    }
+}
+
+async function request({ token, path, method = 'GET', body }: RequestInput): Promise<Response> {
+    return fetch(`https://api.github.com${path}`, {
         method,
         headers: {
             ...(token === '' ? {} : { 'Authorization': `Bearer ${token}` }),
@@ -218,52 +260,58 @@ async function github<T>({ token, path, method = 'GET', body }: { token: string,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
     })
-    if (!response.ok && response.status !== 404) {
-        throw new Error(`${method} ${path} failed: ${response.status} ${await response.text()}`)
-    }
-    if (response.status === 204 || response.status === 404) {
-        return undefined as T
-    }
-    return await response.json() as T
 }
 
-async function listFiles({ token, repo, prNumber }: { token: string, repo: string, prNumber: number }): Promise<PrFile[]> {
-    const files: PrFile[] = []
+async function github<T>(input: RequestInput): Promise<T> {
+    const response = await request(input)
+    if (!response.ok) {
+        throw new Error(`${input.method ?? 'GET'} ${input.path} failed: ${response.status} ${await response.text()}`)
+    }
+    const data: T = await response.json()
+    return data
+}
+
+async function send(input: RequestInput): Promise<void> {
+    const response = await request(input)
+    if (!response.ok && response.status !== 404) {
+        throw new Error(`${input.method ?? 'GET'} ${input.path} failed: ${response.status} ${await response.text()}`)
+    }
+}
+
+async function paginate<Page, Item>({ token, path, items }: { token: string, path: string, items: (page: Page) => Item[] }): Promise<Item[]> {
+    const all: Item[] = []
     for (let page = 1; page <= 30; page++) {
-        const batch = await github<PrFile[]>({ token, path: `/repos/${repo}/pulls/${prNumber}/files?per_page=100&page=${page}` })
-        files.push(...batch)
+        const batch = items(await github<Page>({ token, path: `${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}` }))
+        all.push(...batch)
         if (batch.length < 100) {
             break
         }
     }
-    return files
+    return all
+}
+
+async function listFiles({ token, repo, prNumber }: { token: string, repo: string, prNumber: number }): Promise<PrFile[]> {
+    return paginate<PrFile[], PrFile>({ token, path: `/repos/${repo}/pulls/${prNumber}/files`, items: (page) => page })
 }
 
 async function applyLabel({ token, repo, prNumber, tier, current }: { token: string, repo: string, prNumber: number, tier: Tier, current: string[] }): Promise<void> {
-    for (const label of TIER_LABELS) {
-        if (label !== tier && current.includes(label)) {
-            await github({ token, path: `/repos/${repo}/issues/${prNumber}/labels/${label}`, method: 'DELETE' })
-        }
+    for (const label of TIER_LABELS.filter((label) => label !== tier && current.includes(label))) {
+        await send({ token, path: `/repos/${repo}/issues/${prNumber}/labels/${label}`, method: 'DELETE' })
     }
-    if (current.includes(tier)) {
-        return
+    if (!current.includes(tier)) {
+        await send({ token, path: `/repos/${repo}/issues/${prNumber}/labels`, method: 'POST', body: { labels: [tier] } })
     }
-    const existing = await github<unknown>({ token, path: `/repos/${repo}/labels/${tier}` })
-    if (existing === undefined) {
-        await github({ token, path: `/repos/${repo}/labels`, method: 'POST', body: { name: tier, color: LABEL_COLORS[tier], description: 'Review tier set by the PR tier check' } })
-    }
-    await github({ token, path: `/repos/${repo}/issues/${prNumber}/labels`, method: 'POST', body: { labels: [tier] } })
 }
 
 async function dismissStaleAutoApprovals({ token, repo, prNumber, headSha }: { token: string, repo: string, prNumber: number, headSha: string }): Promise<void> {
     const reviews = await github<{ id: number, state: string, body: string | null, commit_id: string }[]>({ token, path: `/repos/${repo}/pulls/${prNumber}/reviews?per_page=100` })
     const stale = reviews.filter((review) => review.state === 'APPROVED' && review.body?.includes(APPROVAL_MARKER) && review.commit_id !== headSha)
     for (const review of stale) {
-        await github({
+        await send({
             token,
             path: `/repos/${repo}/pulls/${prNumber}/reviews/${review.id}/dismissals`,
             method: 'PUT',
-            body: { message: 'New commits since the tier-low auto-approval, so it needs a fresh review.', event: 'DISMISS' },
+            body: { message: 'New commits since the auto-approval, so it needs a fresh review.', event: 'DISMISS' },
         })
     }
 }
@@ -273,21 +321,14 @@ async function main(): Promise<void> {
     const repo = process.env.GITHUB_REPOSITORY ?? 'activepieces/activepieces'
     const prNumber = Number(process.env.PR_NUMBER)
     const current: string[] = JSON.parse(process.env.PR_LABELS ?? '[]')
-    const headSha = process.env.PR_HEAD_SHA ?? ''
 
     const files = await listFiles({ token, repo, prNumber })
     const result = classify({ files })
     const tier = finalTier({ computed: result.tier, labels: current })
     const undoMissing = tier === 'tier-high' && !hasUndoPlan({ body: process.env.PR_BODY ?? '' })
-    const summary = renderSummary({ result, tier, undoMissing })
-    console.log(summary)
-    if (process.env.GITHUB_STEP_SUMMARY) {
-        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
-    }
+    writeSummary({ summary: renderSummary({ result, tier, undoMissing }) })
+    await dismissStaleAutoApprovals({ token, repo, prNumber, headSha: process.env.PR_HEAD_SHA ?? '' })
     await applyLabel({ token, repo, prNumber, tier, current })
-    if (headSha !== '') {
-        await dismissStaleAutoApprovals({ token, repo, prNumber, headSha })
-    }
     if (undoMissing) {
         process.exitCode = 1
     }
@@ -300,18 +341,16 @@ if (import.meta.main) {
     })
 }
 
-const LABEL_COLORS: Record<Tier, string> = { 'tier-low': '0e8a16', 'tier-medium': 'fbca04', 'tier-high': 'b60205' }
-
 type Tier = typeof TIER_LABELS[number]
 
 type Reason = { tier: Tier, text: string }
+
+type RequestInput = { token: string, path: string, method?: string, body?: unknown }
 
 type PrFile = {
     filename: string
     previous_filename?: string
     status: 'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged'
-    additions: number
-    deletions: number
     patch?: string
 }
 
@@ -321,4 +360,4 @@ type TierResult = {
 }
 
 export type { PrFile, Tier, TierResult }
-export const prTier = { classify, finalTier, hasUndoPlan, renderSummary, isVersionOnlyPatch, listFiles, github, TIER_LABELS, PIECE_PATTERN, APPROVAL_MARKER, UNDO_HEADING }
+export const prTier = { classify, finalTier, hasUndoPlan, isVersionOnlyPatch, listFiles, paginate, github, send, writeSummary, RISK_ZONES, APPROVAL_MARKER }

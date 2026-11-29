@@ -1,8 +1,8 @@
-name: Tier-low auto-approve
+name: Docs auto-approve
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
