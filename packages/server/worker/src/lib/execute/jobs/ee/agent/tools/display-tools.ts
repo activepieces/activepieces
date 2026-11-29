@@ -190,9 +190,12 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
         ap_show_questions: tool({
             description: 'Display a rich card to settle genuine make-or-break choices you cannot infer from context. Use RARELY (at most a couple of questions) — assume sensible defaults instead of interrogating. This card is the ONLY way to ask the user anything — never ask a question in prose. If a need feels open-ended, reframe it into the closest structured type here (a choice/multi_choice of the realistic options, a date/time, a slider) rather than asking free text. Pick the input "type" that makes answering effortless: choice (one of a few — add an icon per option only for 1-2 word labels), multi_choice (several of a few), date (a calendar day), date_range (a span), time (a clock time, e.g. for schedules), slider (a number in a bounded range like thresholds/counts — set min/max), color (a brand/label color). After the user answers, briefly acknowledge before proceeding.',
             inputSchema: z.object({
-                questions: z.array(z.discriminatedUnion('type', [
+                // A plain union, not a discriminated one, so a question that leaves out "type" but has options
+                // still parses as a single choice. Models often skip "type" for the common case, and the strict
+                // discriminator rejected the whole card.
+                questions: z.array(z.union([
                     z.object({
-                        type: z.literal('choice'),
+                        type: z.literal('choice').default('choice'),
                         title: questionTitleSchema,
                         question: questionTextSchema,
                         options: z.array(richOptionSchema).min(2).describe('The choices to pick from (at least two)'),

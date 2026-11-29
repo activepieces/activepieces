@@ -928,6 +928,43 @@ describe('an agent does not offer to connect an account its author already chose
         expect(waitForApproval).toHaveBeenCalledTimes(2)
     })
 
+    describe('ap_show_questions input', () => {
+        const validate = (input: unknown) => {
+            const tools = agentWorkerTools.createDisplayTools({ waitForApproval: vi.fn(), displayToolTimeoutMs: 1000 })
+            return asSchema(tools['ap_show_questions'].inputSchema).validate?.(input)
+        }
+        const options = [{ label: 'Daily' }, { label: 'Weekly' }]
+
+        it('treats a question with options but no type as a single choice', async () => {
+            const result = await validate({ questions: [{ question: 'How often?', options, allowCustom: true }] })
+
+            expect(result?.success).toBe(true)
+            expect(result?.success && result.value).toMatchObject({ questions: [{ type: 'choice', question: 'How often?' }] })
+        })
+
+        it('keeps the other question types as they are', async () => {
+            const result = await validate({ questions: [
+                { type: 'multi_choice', question: 'Which days?', options },
+                { type: 'date', question: 'Start on?' },
+                { type: 'slider', question: 'How many?', min: 1, max: 10 },
+            ] })
+
+            expect(result?.success && result.value).toMatchObject({ questions: [{ type: 'multi_choice' }, { type: 'date' }, { type: 'slider' }] })
+        })
+
+        it('still rejects a question with no type and no options', async () => {
+            const result = await validate({ questions: [{ question: 'Anything?' }] })
+
+            expect(result?.success).toBe(false)
+        })
+
+        it('still rejects a choice with only one option', async () => {
+            const result = await validate({ questions: [{ type: 'choice', question: 'Pick', options: [{ label: 'Only' }] }] })
+
+            expect(result?.success).toBe(false)
+        })
+    })
+
     it.each(['ap_show_connection_picker', 'ap_show_connection_required'])('%s rejects an empty piece, so no gate opens for a card that cannot render', async (toolName) => {
         const { tools } = pickerTools({})
         const result = await asSchema(tools[toolName].inputSchema).validate?.({ piece: '', displayName: 'Gmail' })
