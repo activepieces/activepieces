@@ -39,6 +39,12 @@ function groups(): PermissionGroup[] {
           edit: Permission.WRITE_AGENT,
         },
         {
+          key: 'evals',
+          label: t('Evals'),
+          view: Permission.READ_EVAL,
+          edit: Permission.WRITE_EVAL,
+        },
+        {
           key: 'knowledge-base',
           label: t('Knowledge base'),
           view: Permission.READ_KNOWLEDGE_BASE,

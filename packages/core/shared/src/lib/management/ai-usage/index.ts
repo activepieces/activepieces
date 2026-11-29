@@ -2,7 +2,7 @@ import { AIProviderName } from '@activepieces/core-utils'
 import { z } from 'zod'
 
 export const AI_USAGE_PERIODS = ['1h', '6h', '12h', '24h', '7d', '30d', '90d', 'this-month', 'last-month'] as const
-export const AI_USAGE_SCOPES = ['all', 'production', 'testing'] as const
+export const AI_USAGE_SCOPES = ['all', 'production', 'testing', 'eval'] as const
 export const AI_USAGE_DIMENSIONS = ['project', 'flow', 'agent', 'user', 'key', 'model'] as const
 export const AI_USAGE_SOURCES = ['flow-steps', 'agent-steps', 'agents', 'chat', 'knowledge-base'] as const
 

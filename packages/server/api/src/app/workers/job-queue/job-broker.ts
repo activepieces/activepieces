@@ -112,7 +112,8 @@ async function tryDequeue(worker: BullMQWorker, queueName: string, log: FastifyB
         return tryDequeue(worker, queueName, log)
     }
 
-    log.info({ queueName, job: { id: job.id, pickupWaitMs: (job.processedOn ?? Date.now()) - job.timestamp - (job.opts.delay ?? 0) }, jobName: job.name }, '[jobBroker#tryDequeue] Dequeued job')
+    const queueWaitMs = firstPickupWaitMs({ job })
+    log.info({ queueName, job: { id: job.id, pickupWaitMs: queueWaitMs }, jobName: job.name }, '[jobBroker#tryDequeue] Dequeued job')
 
     const originalSchemaVersion = (job.data as Record<string, unknown>).schemaVersion
     const migratedData = await jobMigrations(log).apply(job.data)
@@ -167,6 +168,7 @@ async function tryDequeue(worker: BullMQWorker, queueName: string, log: FastifyB
         jobData: migratedData,
         attempsStarted: job.attemptsMade,
         lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+        queueWaitMs,
         engineToken,
         token,
         queueName,
@@ -258,6 +260,13 @@ async function runInterceptors({ jobId, jobData, job, log }: { jobId: string, jo
         passed.push(interceptor)
     }
     return null
+}
+
+function firstPickupWaitMs({ job }: { job: Job }): number | undefined {
+    if (job.attemptsStarted !== 1) {
+        return undefined
+    }
+    return Math.max(0, (job.processedOn ?? Date.now()) - job.timestamp - (job.opts.delay ?? 0))
 }
 
 function buildFailedReason(errorMessage: string, logs?: string): string {

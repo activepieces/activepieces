@@ -83,6 +83,10 @@ export const PlatformPlanEntity = new EntitySchema<PlatformPlanSchema>({
             type: Boolean,
             default: false,
         },
+        evalsEnabled: {
+            type: Boolean,
+            default: false,
+        },
         manageTemplatesEnabled: {
             type: Boolean,
         },

@@ -33,6 +33,8 @@ export const rolePermissions: Record<DefaultProjectRole, Permission[]> = {
         Permission.WRITE_VARIABLE,
         Permission.READ_AGENT,
         Permission.WRITE_AGENT,
+        Permission.READ_EVAL,
+        Permission.WRITE_EVAL,
         Permission.PUBLISH_SENSITIVE_FLOW_ACCESS,
     ],
     [DefaultProjectRole.EDITOR]: [
@@ -61,6 +63,8 @@ export const rolePermissions: Record<DefaultProjectRole, Permission[]> = {
         Permission.WRITE_VARIABLE,
         Permission.READ_AGENT,
         Permission.WRITE_AGENT,
+        Permission.READ_EVAL,
+        Permission.WRITE_EVAL,
     ],
     [DefaultProjectRole.VIEWER]: [
         Permission.READ_APP_CONNECTION,
@@ -75,5 +79,6 @@ export const rolePermissions: Record<DefaultProjectRole, Permission[]> = {
         Permission.READ_KNOWLEDGE_BASE,
         Permission.READ_VARIABLE,
         Permission.READ_AGENT,
+        Permission.READ_EVAL,
     ],
 }

@@ -203,6 +203,7 @@ describe('mapAutumnFeaturesToPlatformPlan', () => {
             workerGroupsEnabled: false,
             managePiecesEnabled: false,
             customPiecesEnabled: false,
+            evalsEnabled: false,
             manageTemplatesEnabled: false,
             customAppearanceEnabled: false,
             projectRolesEnabled: false,
@@ -214,7 +215,7 @@ describe('mapAutumnFeaturesToPlatformPlan', () => {
         })
     })
 
-    it('projects customPiecesEnabled only when an attached plan grants it', () => {
+    it('projects customPiecesEnabled and evalsEnabled only when an attached plan grants them', () => {
         const project = (featureIds: string[]) => autumnUtils.mapAutumnFeaturesToPlatformPlan({
             planId: 'plus',
             grantedFeatureIds: autumnUtils.toGrantedFeatureIds({
@@ -227,6 +228,8 @@ describe('mapAutumnFeaturesToPlatformPlan', () => {
         })
         expect(project([...PLUS_FLAGS, 'customPiecesEnabled']).customPiecesEnabled).toBe(true)
         expect(project(PLUS_FLAGS).customPiecesEnabled).toBe(false)
+        expect(project([...PLUS_FLAGS, 'evalsEnabled']).evalsEnabled).toBe(true)
+        expect(project(PLUS_FLAGS).evalsEnabled).toBe(false)
     })
 
     it('never projects billingEnforced, which has no platform plan column', () => {
