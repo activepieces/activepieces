@@ -13,10 +13,11 @@ import {
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
-import { useChatWidth } from './chat-window';
+import { NOTCH, NOTCH_BOX, NOTCH_FILLET } from './chat-notch-geometry';
+import { useNotchShown } from './use-notch-shown';
 
 export function ChatNotch({ className }: { className?: string }) {
-  const hidden = useChatWidth() !== 'closed';
+  const hidden = !useNotchShown();
   const needsYou = useChatPanel((s) => s.gateOpen);
   return (
     <div
@@ -87,7 +88,7 @@ function notchOutline(): { edge: string; fill: string } {
   const b = NOTCH_BOX;
   const w = NOTCH;
   const h = NOTCH;
-  const fillet = Math.min(MAX_FILLET, Math.min(w, h) * FILLET_SHARE);
+  const fillet = NOTCH_FILLET;
   const corner = fillet;
   const kF = 0.78;
   const kR = 0.62;
@@ -112,9 +113,5 @@ function notchOutline(): { edge: string; fill: string } {
   return { edge, fill };
 }
 
-const NOTCH = 48;
-const NOTCH_BOX = 100;
-const MAX_FILLET = 22;
-const FILLET_SHARE = 0.37;
 const SHADOW_COVER = 4;
 const OUTLINE = notchOutline();

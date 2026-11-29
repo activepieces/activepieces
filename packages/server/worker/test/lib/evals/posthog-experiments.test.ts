@@ -13,14 +13,18 @@ describe('posthogExperiments.baseline', () => {
         request.mockReset()
     })
 
-    function mockBaseline({ items, cells, payload }: { items: unknown[], cells: unknown[], payload: unknown }): void {
+    function mockBaseline({ items, cells, payload, codeCheckCells }: { items: unknown[], cells: unknown[], payload: unknown, codeCheckCells?: unknown[] }): void {
+        const names = codeCheckCells === undefined ? scorerNames : [...scorerNames, 'Code checks']
         request.mockImplementation(async ({ path, query }) => {
             if (path === '/ai_observability/offline_experiments/') {
                 return { results: [{ id: 'exp-1', application_version: 'abc' }] }
             }
             if (path === '/llm_analytics/score_definitions/') {
-                const name = scorerNames.find((candidate) => candidate === query?.['search'])
-                return { results: [{ id: `def-${name}`, name, archived: false, current_version_id: `ver-${name}` }] }
+                const name = names.find((candidate) => candidate === query?.['search'])
+                return { results: name === undefined ? [] : [{ id: `def-${name}`, name, archived: false, current_version_id: `ver-${name}` }] }
+            }
+            if (query?.['scorer_version_ids'] === 'ver-Code checks') {
+                return { results: codeCheckCells ?? [] }
             }
             if (path.endsWith('/items/')) {
                 return { next_cursor: null, results: items }
@@ -76,6 +80,22 @@ describe('posthogExperiments.baseline', () => {
         const found = await posthogExperiments.baseline({ suiteKey: 'chat-core', modelVersion: 'm' })
 
         expect(found?.counts.get('case-1')).toEqual({ pass: 1, fail: 0 })
+    })
+
+    it('fails a run whose code checks failed, and still reads baselines saved before that gate existed', async () => {
+        const items = [{ id: 'i1', case_key: 'case-1' }, { id: 'i2', case_key: 'case-1' }]
+        const cells = ['i1', 'i2'].flatMap((itemId) => [1, 2, 3].map(() => ({ item_id: itemId, status: 'ok', value: true })))
+        mockBaseline({ items, cells, payload: null, codeCheckCells: [{ item_id: 'i1', status: 'ok', value: true }, { item_id: 'i2', status: 'ok', value: false }] })
+
+        const withGate = await posthogExperiments.baseline({ suiteKey: 'chat-core', modelVersion: 'm' })
+
+        expect(withGate?.counts.get('case-1')).toEqual({ pass: 1, fail: 1 })
+
+        mockBaseline({ items, cells, payload: null })
+
+        const before = await posthogExperiments.baseline({ suiteKey: 'chat-core', modelVersion: 'm' })
+
+        expect(before?.counts.get('case-1')).toEqual({ pass: 2, fail: 0 })
     })
 
     it('reads which dataset item version each case ran on', async () => {
@@ -135,14 +155,40 @@ describe('posthogExperiments.upload', () => {
         request.mockImplementation(async ({ path, query }) => path === '/llm_analytics/score_definitions/'
             ? { results: [{ id: 'def', name: query?.['search'], archived: false, current_version_id: `ver-${query?.['search']}` }] }
             : {})
-        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [] }
-        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '' } }
+        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [], live: null }
+        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, codeChecks: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, speed: null, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '', codeChecks: '' }, judge: null }
 
         await posthogExperiments.upload({ runs: [{ candidate, trial: 0, verdict: 'pass', scores, stops: [], transcript: '' }], suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: {} })
 
         const items = request.mock.calls.flatMap(([params]) => UploadBody.safeParse(params.body).data?.items ?? [])
         expect(items.find((item) => item.case_key === 'case-1')).toEqual(expect.objectContaining({ dataset_item_identifier: 'item-1', dataset_item_version_identifier: 'v3' }))
     })
+
+    it('follows the PostHog upload contract: every upload has results, every item is scored in its own upload, and the counts add up', async () => {
+        request.mockReset()
+        request.mockImplementation(async ({ path, query }) => path === '/llm_analytics/score_definitions/'
+            ? { results: [{ id: 'def', name: query?.['search'], archived: false, current_version_id: `ver-${query?.['search']}` }] }
+            : {})
+        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [], live: null }
+        const speed = { totalMs: 1200, modelCalls: 1, modelMs: 800, modelMsPerCall: [800], toolMs: 300, toolCalls: 2, toolCallsByName: { ap_list_flows: 2 }, wasted: { rejectedInputs: 0, repeatedPieceProps: 0, fixRoundsAfterBuild: 0 }, inputTokens: 10, outputTokens: 5, cachedInputTokens: null, reasoningTokens: null, firstBuildMs: null }
+        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, codeChecks: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '', codeChecks: '' }, judge: null }
+        const runs = [0, 1].map((trial) => ({ candidate, trial, verdict: 'pass' as const, scores: { ...scores, speed: trial === 0 ? null : speed }, stops: [], transcript: '' }))
+
+        await posthogExperiments.upload({ runs, suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: { ap_list_flows: 'abc123' } })
+
+        const uploads = request.mock.calls.flatMap(([params]) => params.path.endsWith('/upload/') ? [ContractBody.parse(params.body)] : [])
+        expect(uploads.length).toBeGreaterThan(0)
+        for (const upload of uploads) {
+            expect(upload.results.length).toBeGreaterThan(0)
+            const scored = new Set(upload.results.map((result) => result.item_id))
+            upload.items.forEach((item) => expect(scored, `item ${item.id} has no result in its upload`).toContain(item.id))
+        }
+        const created = ContractCreate.parse(request.mock.calls.find(([params]) => params.path === '/ai_observability/offline_experiments/' && params.method === 'POST')?.[0].body)
+        expect(created.expected_item_count).toBe(uploads.flatMap((upload) => upload.items).length)
+        expect(created.expected_result_count).toBe(uploads.flatMap((upload) => upload.results).length)
+    })
 })
 
 const UploadBody = z.object({ items: z.array(z.looseObject({ case_key: z.string(), payload: z.unknown() })) })
+const ContractBody = z.object({ items: z.array(z.looseObject({ id: z.string() })), results: z.array(z.looseObject({ item_id: z.string() })) })
+const ContractCreate = z.object({ expected_item_count: z.number(), expected_result_count: z.number() })
