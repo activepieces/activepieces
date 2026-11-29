@@ -1,6 +1,6 @@
 import { AP_FUNCTIONS } from '@activepieces/core-formula'
 import { isNil } from '@activepieces/core-utils'
-import { BranchExecutionType, flowStructureUtil, FlowTrigger, FlowTriggerType, Step } from '@activepieces/shared'
+import { BranchExecutionType, FlowActionType, flowStructureUtil, FlowTrigger, FlowTriggerType, Step } from '@activepieces/shared'
 
 function validateFlow({ trigger }: { trigger: FlowTrigger }): ValidationResult {
     const allSteps = flowStructureUtil.getAllSteps(trigger)
@@ -69,6 +69,13 @@ function validateFlow({ trigger }: { trigger: FlowTrigger }): ValidationResult {
                             : `"${step.displayName}" has empty branch: "${branchName}".`,
                     })
                 }
+            }
+        }
+
+        if (step.type === FlowActionType.ROUTER) {
+            const unconditional = step.settings.branches.filter((branch) => branch.branchType === BranchExecutionType.CONDITION && branch.conditions.every((group) => group.length === 0))
+            for (const branch of unconditional) {
+                issues.push({ category: 'empty_branch', severity: 'error', stepName: step.name, message: `"${step.displayName}" branch "${branch.branchName}" has no condition, so it would match every run. Set its conditions with ap_update_branch.` })
             }
         }
 

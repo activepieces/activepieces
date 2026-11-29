@@ -1,3 +1,4 @@
+import { PropertyType } from '@activepieces/pieces-framework'
 import { FlowActionType, FlowTrigger, FlowTriggerType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
@@ -9,7 +10,7 @@ vi.mock('../../../../src/app/pieces/metadata/piece-metadata-service', () => ({
             if (name === MISSING_PIECE) {
                 throw new Error('piece not found')
             }
-            return { actions: { send_email: { props: {} } }, triggers: { catch_webhook: { props: {} } } }
+            return { actions: { send_email: { props: {} }, every_day: { props: { hour_of_the_day: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Hour', required: true, options: { options: [{ label: '1 pm', value: 13 }, { label: '2 pm', value: 14 }] } } } } }, triggers: { catch_webhook: { props: {} } } }
         },
     }),
 }))
@@ -34,6 +35,15 @@ describe('buildFlowReview.findProblems', () => {
         const problems = await buildFlowReview.findProblems({ trigger: flowWithAction({ actionName: 'send_email', valid: true }), invalidReasons: new Map(), labelProblems: [], platformId: 'platform', log: LOG })
 
         expect(problems).toEqual([])
+    })
+})
+
+describe('buildFlowReview.resolveDropdownLabels', () => {
+    it('takes a numeric option value given as a string', async () => {
+        const resolution = await buildFlowReview.resolveDropdownLabels({ pieceName: '@activepieces/piece-schedule', pieceVersion: '~0.1.0', componentName: 'every_day', componentType: 'action', stepName: 'step_1', input: { hour_of_the_day: '13' }, projectId: 'project', platformId: 'platform', log: LOG })
+
+        expect(resolution.problems).toEqual([])
+        expect(resolution.input).toEqual({ hour_of_the_day: 13 })
     })
 })
 
