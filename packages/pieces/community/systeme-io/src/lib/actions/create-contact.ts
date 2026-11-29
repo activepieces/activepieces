@@ -1,9 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { systemeIoAuth } from '../common/auth';
-import { systemeIoCommon } from '../common/client';
+import { systemeIoCommon, systemeIoInput } from '../common/client';
 import { systemeIoProps } from '../common/props';
 import { systemeIoAuthTagOptions } from '../common/dropdowns';
+import { systemeOps } from '../common/operations';
 import { createContactActionOutputSchema } from '../output-schemas';
 
 interface ContactField {
@@ -20,18 +21,24 @@ export const createContact = createAction({
   name: 'createContact',
   classification: 'WRITE',
   displayName: 'Create Contact',
-  description: 'Create a new contact with email and contact fields from your Systeme.io account, with optional tags',
+  description: 'Create a contact with fields, language and tags',
   audience: 'human',
   aiMetadata: { description: 'Creates a new contact in Systeme.io from an email plus optional locale and contact/custom fields, and can optionally tag it. Tags are controlled by a tag-source mode: none, assign existing tags by id, or create-and-assign new tags by name. Use to add someone to the CRM; each call creates a new contact and is not idempotent (repeating may produce duplicates or re-create tags). Requires an email.', idempotent: false },
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['email', 'locale'] },
+    { key: 'fields', display: 'section', label: 'Contact Fields', icon: 'sliders', props: ['dynamicContactFields', 'customFields'] },
+    { key: 'tags', display: 'section', label: 'Tags', icon: 'tag', props: ['tagSource', 'existingTags', 'newTagNames'] },
+  ],
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Contact email address',
+      description: 'The new contact\'s email address.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
     locale: Property.StaticDropdown({
       displayName: 'Language',
-      description: 'Contact preferred language',
+      description: 'The contact\'s preferred language.',
       required: false,
       defaultValue: 'en',
       options: {
@@ -71,7 +78,7 @@ export const createContact = createAction({
     dynamicContactFields: Property.DynamicProperties({
       auth: systemeIoAuth,
       displayName: 'Contact Fields',
-      description: 'Set contact fields from your Systeme.io account',
+      description: 'Fields from your Systeme.io account.',
       required: false,
       refreshers: [],
       props: async ({ auth }) => {
@@ -99,7 +106,6 @@ export const createContact = createAction({
           for (const field of fields) {
             dynamicProps[field.slug] = Property.ShortText({
               displayName: field.fieldName || field.slug,
-              description: `Set ${field.fieldName || field.slug} for the new contact`,
               required: false,
             });
           }
@@ -114,7 +120,7 @@ export const createContact = createAction({
     customFields: systemeIoProps.contactFields,
     tagSource: Property.StaticDropdown({
       displayName: 'Tag Source',
-      description: 'Choose how to handle tags for this contact',
+      description: 'How to tag the new contact.',
       required: false,
       defaultValue: 'none',
       options: {
@@ -129,7 +135,7 @@ export const createContact = createAction({
     existingTags: Property.MultiSelectDropdown({
       auth: systemeIoAuth,
       displayName: 'Existing Tags',
-      description: 'Select existing tags to assign',
+      description: 'Tags to add to the contact.',
       required: false,
       refreshers: ['tagSource'],
       refreshOnSearch: true,
@@ -149,12 +155,12 @@ export const createContact = createAction({
     }),
     newTagNames: Property.Array({
       displayName: 'New Tag Names',
-      description: 'Enter names for new tags to create and assign (only used when "Create New Tags" is selected)',
+      description: 'Tags to create, or reuse when the name exists, then add.',
       required: false,
       properties: {
         name: Property.ShortText({
           displayName: 'Tag Name',
-          description: 'Enter the tag name',
+          placeholder: 'VIP customer',
           required: true,
         }),
       },
@@ -215,6 +221,7 @@ export const createContact = createAction({
     });
 
     const tagResults = [];
+    let newTagsCreated = 0;
     
     if (tagSource === 'existing' && existingTags && existingTags.length > 0 && contact.id) {
       for (const tagId of existingTags) {
@@ -247,32 +254,26 @@ export const createContact = createAction({
         if (!tagName || tagName.trim() === '') continue;
         
         try {
-          const tagResponse = await systemeIoCommon.apiCall<{ id: number }>({
+          const tag = await systemeOps.getOrCreateTag({ apiKey: context.auth.secret_text, name: tagName });
+          const tagId = systemeIoInput.requireId({ value: tag.id, name: 'Tag ID' });
+          const tagAssignResponse = await systemeIoCommon.apiCall({
             method: HttpMethod.POST,
-            url: '/tags',
+            url: `/contacts/${contact.id}/tags`,
             body: {
-              name: tagName.trim(),
+              tagId,
             },
             auth: context.auth.secret_text,
           });
 
-          if (tagResponse.id) {
-            const tagAssignResponse = await systemeIoCommon.apiCall({
-              method: HttpMethod.POST,
-              url: `/contacts/${contact.id}/tags`,
-              body: {
-                tagId: tagResponse.id,
-              },
-              auth: context.auth.secret_text,
-            });
-
-            tagResults.push({
-              tagId: tagResponse.id,
-              tagName: tagName,
-              success: true,
-              response: tagAssignResponse,
-            });
+          if (tag.created) {
+            newTagsCreated += 1;
           }
+          tagResults.push({
+            tagId,
+            tagName: tagName,
+            success: true,
+            response: tagAssignResponse,
+          });
         } catch (error) {
           tagResults.push({
             tagId: tagName,
@@ -295,7 +296,7 @@ export const createContact = createAction({
         dynamicContactFields[key] !== ''
       ).length : 0,
       customFieldsProcessed: customFields ? customFields.length : 0,
-      newTagsCreated: tagSource === 'new' ? tagResults.filter(t => t.success).length : 0,
+      newTagsCreated,
     };
   },
 });
