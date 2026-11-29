@@ -66,7 +66,8 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
                 const needsRollback = applied.length > 0 || failure.ran
                 const current = needsRollback ? await readMarker() : marker
                 if (isNil(current) || isNil(marker)) {
-                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ The flow could not be read back to check for someone else's edit.`, applied, draftUnreadable: true, structured: { failedOperation: failure } })
+                    const mayHaveSaved = failure.ran ? ` Operation ${failure.index + 1} may have saved part of its edit.` : ''
+                    return foreignWriteResult({ headline: `${failedLine}\n⚠️ The flow could not be read back to check for someone else's edit.${mayHaveSaved}`, applied, draftUnreadable: true, structured: { failedOperation: failure } })
                 }
                 if (current !== marker) {
                     return foreignWriteResult({ headline: `${failedLine}\n⚠️ Someone else saved this flow while the operations ran.`, applied, draftUnreadable: false, structured: { failedOperation: failure } })
@@ -89,19 +90,12 @@ export const apApplyFlowOperationsTool = ({ mcp, userId }: McpToolContext, log: 
                 }
             }
 
-            const updatedFlow = await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })
-            const problems = await remainingProblems({ trigger: updatedFlow.version.trigger, platformId: project.platformId, log })
-            const problemLines = Object.entries(problems).map(([stepName, reasons]) => `- ${stepName}: ${reasons.join('; ')}`)
-            const lines = [
-                `✅ Applied ${applied.length} operation(s):`,
-                ...applied.map(a => `${a.index + 1}. ${a.type}: ${a.result}`),
-                problemLines.length === 0 ? 'No remaining problems; no need to call ap_validate_flow.' : 'Remaining problems (fix them all in one more ap_apply_flow_operations call):',
-                ...problemLines,
-            ]
-            return {
-                content: [{ type: 'text', text: `${lines.join('\n')}${publishedWarning}` }],
-                structuredContent: { applied, problems, flowId, displayName: updatedFlow.version.displayName, flowSteps: buildFlowReview.flowStepStates({ trigger: updatedFlow.version.trigger, problemStepNames: new Set(Object.keys(problems)) }) },
-            }
+            const { data: review } = await tryCatch(async () => {
+                const { version } = await flowService(log).getOnePopulatedOrThrow({ id: flowId, projectId: mcp.projectId })
+                const problems = await remainingProblems({ trigger: version.trigger, platformId: project.platformId, log })
+                return { problems, displayName: version.displayName, flowSteps: buildFlowReview.flowStepStates({ trigger: version.trigger, problemStepNames: new Set(Object.keys(problems)) }) }
+            })
+            return appliedResult({ applied, flowId, publishedWarning, review })
         },
     }
 }
@@ -140,6 +134,31 @@ async function applyInOrder({ flowId, operations, toolsByType, disabledTools, lo
         applied.push({ index, type, result: text.replace(publishedWarning, '').trim() })
     }
     return { applied, failure: null, stoppedAt: null, marker, draftUnreadable: false }
+}
+
+function appliedResult({ applied, flowId, publishedWarning, review }: {
+    applied: AppliedOperation[]
+    flowId: string
+    publishedWarning: string
+    review: { problems: Record<string, string[]>, displayName: string, flowSteps: unknown } | null
+}): { content: Array<{ type: 'text', text: string }>, structuredContent: Record<string, unknown> } {
+    const appliedLines = [`✅ Applied ${applied.length} operation(s):`, ...applied.map(a => `${a.index + 1}. ${a.type}: ${a.result}`)]
+    if (isNil(review)) {
+        return {
+            content: [{ type: 'text', text: `${appliedLines.join('\n')}\n⚠️ All operations are saved, but the flow could not be read back to list remaining problems. Do not resend them; call ap_validate_flow.${publishedWarning}` }],
+            structuredContent: { applied, flowId },
+        }
+    }
+    const problemLines = Object.entries(review.problems).map(([stepName, reasons]) => `- ${stepName}: ${reasons.join('; ')}`)
+    const lines = [
+        ...appliedLines,
+        problemLines.length === 0 ? 'No remaining problems; no need to call ap_validate_flow.' : 'Remaining problems (fix them all in one more ap_apply_flow_operations call):',
+        ...problemLines,
+    ]
+    return {
+        content: [{ type: 'text', text: `${lines.join('\n')}${publishedWarning}` }],
+        structuredContent: { applied, ...review, flowId },
+    }
 }
 
 function draftMarker(version: FlowVersion): string {
@@ -294,6 +313,7 @@ const applyFlowOperationsInput = z.object({
 
 export const applyFlowOperations = {
     applyInOrder,
+    appliedResult,
 }
 
 type OperationType = typeof OPERATION_TYPES[number]
