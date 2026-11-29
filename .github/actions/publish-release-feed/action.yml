@@ -1,5 +1,5 @@
 name: Publish release feed
-description: Merges releases.json with the published copy by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, uploads it to https://cdn.activepieces.com/releases/releases.json, reads it back and retries when another publish overwrote it, then verifies it is served. Needs bun and the repo dependencies installed, and a checkout that can fetch origin.
+description: Merges releases.json with the published copy by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, uploads it to https://cdn.activepieces.com/releases/releases.json unless the object changed since it was read, reads it back and retries when another publish overwrote it, then verifies it is served. Needs bun and the repo dependencies installed, and a checkout that can fetch origin.
 
 inputs:
   access-key-id:
@@ -45,13 +45,21 @@ runs:
             fi
           fi
         }
+        etag() {
+          aws s3api head-object --bucket "$BUCKET" --key releases/releases.json --endpoint-url "$ENDPOINT" --query ETag --output text 2>/dev/null || echo none
+        }
         for ATTEMPT in 1 2 3 4 5; do
           NOTES_ROOT="$RUNNER_TEMP/release-notes-$ATTEMPT"
           mkdir -p "$NOTES_ROOT/$NOTES_PATH"
           git fetch --no-tags --depth=1 origin main
           git archive FETCH_HEAD "$NOTES_PATH" | tar -x -C "$NOTES_ROOT"
+          BASE_ETAG="$(etag)"
           download "$RUNNER_TEMP/releases.published.json"
           bun tools/scripts/release-feed.ts merge --cdn "$RUNNER_TEMP/releases.published.json" --notes-dir "$NOTES_ROOT/$NOTES_PATH" --out "$RUNNER_TEMP/releases.merged.json"
+          if [ "$(etag)" != "$BASE_ETAG" ]; then
+            echo "Another publish changed the feed while attempt $ATTEMPT merged, merging again."
+            continue
+          fi
           aws s3 cp "$RUNNER_TEMP/releases.merged.json" \
             "s3://$BUCKET/releases/releases.json" \
             --endpoint-url "$ENDPOINT" \
