@@ -1,0 +1,46 @@
+import { ActivepiecesError, ErrorCode } from '@activepieces/shared'
+import { QueryFailedError } from 'typeorm'
+
+function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unknown {
+    switch (postgresCodeOf(error)) {
+        case LOCK_NOT_AVAILABLE:
+            return conflict('This Table is busy with another change. Try again in a few seconds.')
+        case TOO_MANY_COLUMNS:
+            return conflict('This Table has used all of its column places. Copy it into a new Table to add more Fields.')
+        case UNIQUE_VIOLATION:
+            return conflict(duplicateMessage)
+        default:
+            return error
+    }
+}
+
+function postgresCodeOf(error: unknown): string | undefined {
+    if (!(error instanceof QueryFailedError)) {
+        return undefined
+    }
+    const driverError: unknown = error.driverError
+    if (typeof driverError === 'object' && driverError !== null && 'code' in driverError && typeof driverError.code === 'string') {
+        return driverError.code
+    }
+    return undefined
+}
+
+function conflict(message: string): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.VALIDATION,
+        params: { message },
+    })
+}
+
+const LOCK_NOT_AVAILABLE = '55P03'
+const TOO_MANY_COLUMNS = '54011'
+const UNIQUE_VIOLATION = '23505'
+
+export const tableV2Errors = {
+    toTableV2Error,
+}
+
+type ToTableV2ErrorParams = {
+    error: unknown
+    duplicateMessage: string
+}
