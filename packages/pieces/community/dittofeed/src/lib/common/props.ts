@@ -78,9 +78,9 @@ function anonymousIdProp() {
 }
 
 function timestampProp() {
-  return Property.DateTime({
+  return Property.ShortText({
     displayName: 'Timestamp',
-    description: 'When the event happened (ISO 8601). Leave empty to use the time Dittofeed receives it.',
+    description: 'When the event happened, as an ISO 8601 date or date-time (e.g. 2026-01-31T12:00:00Z). Leave empty to use the time Dittofeed receives it.',
     required: false,
   });
 }

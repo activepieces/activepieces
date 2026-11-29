@@ -129,10 +129,16 @@ function resolveTimestamp({ timestamp }: { timestamp?: string | null }): string 
     return undefined;
   }
   const parsed = ISO_8601.test(value) ? Date.parse(value) : Number.NaN;
-  if (Number.isNaN(parsed)) {
+  if (Number.isNaN(parsed) || !isRealCalendarDate({ value })) {
     throw new Error('Timestamp must be an ISO 8601 date, for example 2026-01-31T12:00:00Z.');
   }
   return new Date(parsed).toISOString();
+}
+
+function isRealCalendarDate({ value }: { value: string }): boolean {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function resolveLimit({ limit }: { limit?: number | null }): number {

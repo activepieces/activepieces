@@ -155,6 +155,13 @@ describe('public event actions: request shape', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it('track rejects a date that does not exist on the calendar before calling', async () => {
+    const spy = mockSend({ body: '' });
+    const context = withAuth({ context: createMockActionContext<typeof trackAction.props>({ propsValue: { userId: 'u1', anonymousId: undefined, event: 'E', properties: undefined, timestamp: '2026-02-30' } }), props: baseAuth });
+    await expect(trackAction.run(context)).rejects.toThrow('ISO 8601');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('screen, page and group hit their own paths with their own type', async () => {
     const auth = { apiKey: 'BASIC wk', baseUrl: 'http://df.local:3000' };
     const cases = [
