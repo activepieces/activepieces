@@ -403,6 +403,12 @@ describe('preflight fixes', () => {
     expect(dittofeedClient.parseUserIds({ value: ['a', null, undefined, '', '  ', 'b'] })).toEqual(['a', 'b']);
   });
 
+  it('resolveTimestamp accepts common mapped formats with a 4-digit year and epoch values', () => {
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '1769860800000' })).toBe('2026-01-31T12:00:00.000Z');
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '1769860800' })).toBe('2026-01-31T12:00:00.000Z');
+    expect(dittofeedClient.resolveTimestamp({ timestamp: 'Sat, 31 Jan 2026 12:00:00 GMT' })).toBe('2026-01-31T12:00:00.000Z');
+  });
+
   it('resolveTimestamp reads a date-time without a zone as UTC', () => {
     expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31T12:00' })).toBe('2026-01-31T12:00:00.000Z');
     expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31 12:00:00' })).toBe('2026-01-31T12:00:00.000Z');

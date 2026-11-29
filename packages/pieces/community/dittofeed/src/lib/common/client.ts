@@ -128,11 +128,24 @@ function resolveTimestamp({ timestamp }: { timestamp?: string | null }): string 
   if (!value) {
     return undefined;
   }
-  const parsed = ISO_8601.test(value) ? Date.parse(withUtcDefault({ value })) : Number.NaN;
-  if (Number.isNaN(parsed) || !isRealCalendarDate({ value })) {
-    throw new Error('Timestamp must be an ISO 8601 date, for example 2026-01-31T12:00:00Z.');
+  const parsed = parseTimestamp({ value });
+  if (Number.isNaN(parsed)) {
+    throw new Error('Timestamp must be a date, for example 2026-01-31T12:00:00Z (ISO 8601), 01/31/2026 or epoch milliseconds.');
   }
   return new Date(parsed).toISOString();
+}
+
+function parseTimestamp({ value }: { value: string }): number {
+  if (ISO_8601.test(value)) {
+    return isRealCalendarDate({ value }) ? Date.parse(withUtcDefault({ value })) : Number.NaN;
+  }
+  if (/^\d{13}$/.test(value)) {
+    return Number(value);
+  }
+  if (/^\d{10}$/.test(value)) {
+    return Number(value) * 1000;
+  }
+  return /\d{4}/.test(value) ? Date.parse(value) : Number.NaN;
 }
 
 function withUtcDefault({ value }: { value: string }): string {
