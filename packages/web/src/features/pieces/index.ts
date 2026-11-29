@@ -7,6 +7,7 @@ export { PieceIconList } from './components/piece-icon-list';
 export { PieceSelect } from './components/piece-select';
 export { PiecesSearchInput } from './components/piece-selector-search';
 export { PieceSelectorTabs } from './components/piece-selector-tabs';
+export { PieceSelectorPreview } from './components/piece-selector-preview';
 export {
   piecesHooks,
   piecesMutations,
