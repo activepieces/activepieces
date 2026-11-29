@@ -19,7 +19,7 @@ function notchClearanceStyle({
 }): (CSSProperties & Record<`--${string}`, string>) | undefined {
   const notchShown = chatOn && !phone && chatWidth === 'closed';
   return notchShown
-    ? { [CLEARANCE_VAR]: `${Math.round(NOTCH + NOTCH_FILLET + NOTCH_GAP)}px` }
+    ? { [CLEARANCE_VAR]: `${NOTCH + NOTCH_GAP}px` }
     : undefined;
 }
 
@@ -29,8 +29,9 @@ const NOTCH_BOX = 100;
 const MAX_FILLET = 22;
 const FILLET_SHARE = 0.37;
 const NOTCH_FILLET = Math.min(MAX_FILLET, NOTCH * FILLET_SHARE);
-// Gap between the notch and content placed to its right. The notch is drawn
-// flush with the left edge of the page, so there is no extra inset to add.
-const NOTCH_GAP = 12;
+// Gap between the notch's vertical edge and content placed to its right: the
+// same 8px that content keeps from the bottom edge (bottom-2). The notch is
+// drawn flush with the left edge of the page, so there is no extra inset.
+const NOTCH_GAP = 8;
 
 export { notchClearanceStyle, NOTCH, NOTCH_BOX, NOTCH_FILLET };

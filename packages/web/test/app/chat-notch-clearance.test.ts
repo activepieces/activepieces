@@ -6,7 +6,7 @@ describe('notchClearance', () => {
   it('clears the notch when chat is on and closed', () => {
     expect(
       notchClearanceStyle({ chatOn: true, chatWidth: 'closed', phone: false }),
-    ).toEqual({ '--notch-clearance': '78px' });
+    ).toEqual({ '--notch-clearance': '56px' });
   });
   it('keeps the default inset when chat is off or embedded without full chat', () => {
     expect(
