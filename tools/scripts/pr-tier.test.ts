@@ -11,6 +11,13 @@ const file = (filename: string, overrides: Partial<PrFile> = {}): PrFile => ({
 
 const tierOf = (files: PrFile[]): string => prTier.classify({ files }).tier
 
+const codeownersMatcher = ({ pattern }: { pattern: string }): ((path: string) => boolean) => {
+    const body = pattern.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')
+    const anchored = pattern.startsWith('/') || pattern.slice(0, -1).includes('/')
+    const regex = new RegExp(`${anchored ? '^' : '(^|/)'}${body}${pattern.endsWith('/') ? '' : '($|/)'}`)
+    return (path) => regex.test(path)
+}
+
 const versionBump = (piece: string) => file(`packages/pieces/community/${piece}/package.json`, {
     patch: `@@ -1,4 +1,4 @@\n {\n   "name": "@activepieces/piece-${piece}",\n-  "version": "0.9.1",\n+  "version": "0.9.2",`,
 })
@@ -117,16 +124,22 @@ describe('classify', () => {
         expect(tierOf([file('bun.lock')])).toBe('tier-medium')
     })
 
-    it('covers every path CODEOWNERS gives to the platform team', () => {
-        const platformPaths = readFileSync(`${import.meta.dir}/../../.github/CODEOWNERS`, 'utf8')
+    it('gives every risk zone an explicit owner in CODEOWNERS, never just the catch-all', () => {
+        const rules = readFileSync(`${import.meta.dir}/../../.github/CODEOWNERS`, 'utf8')
             .split('\n')
-            .filter((line) => line.includes('@activepieces/platform'))
-            .map((line) => line.split(/\s+/)[0].replace(/^\//, ''))
-        const zonePrefixes = prTier.RISK_ZONES.flatMap((zone) => zone.prefixes)
-        expect(platformPaths.length).toBeGreaterThan(0)
-        for (const path of platformPaths) {
-            expect(zonePrefixes.some((prefix) => prefix.startsWith(path) || path.startsWith(prefix))).toBe(true)
-        }
+            .map((line) => line.trim())
+            .filter((line) => line !== '' && !line.startsWith('#'))
+            .map((line) => {
+                const [pattern, ...owners] = line.split(/\s+/)
+                return { pattern, owners, matches: codeownersMatcher({ pattern }) }
+            })
+        const unowned = prTier.RISK_ZONES.flatMap((zone) => zone.prefixes)
+            .map((prefix) => (prefix.endsWith('/') ? `${prefix}some-file.ts` : prefix))
+            .filter((path) => {
+                const rule = rules.findLast((candidate) => candidate.matches(path))
+                return rule === undefined || rule.pattern === '*' || rule.owners.length === 0
+            })
+        expect(unowned).toEqual([])
     })
 })
 
