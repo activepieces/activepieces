@@ -53,6 +53,7 @@ export type ApErrorParams =
     | TriggerUpdateStatusErrorParams
     | TriggerFailedErrorParams
     | ValidationErrorParams
+    | TablesValidationErrorParams
     | AgentRunSupersededErrorParams
     | AgentRunBusyErrorParams
     | RequiredActionsMissingErrorParams
@@ -346,6 +347,16 @@ export type ValidationErrorParams = BaseErrorParams<
 ErrorCode.VALIDATION,
 {
     message: string
+}
+>
+
+export type TablesValidationErrorParams = BaseErrorParams<
+ErrorCode.TABLES_VALIDATION,
+ValidationErrorParams['params'] & {
+    fieldExternalId: string
+    value: unknown
+    reason: string
+    recordIndex: number
 }
 >
 
@@ -663,6 +674,7 @@ export enum ErrorCode {
     USER_IS_INACTIVE = 'USER_IS_INACTIVE',
     USER_NOT_FOUND_ON_PLATFORM = 'USER_NOT_FOUND_ON_PLATFORM',
     VALIDATION = 'VALIDATION',
+    TABLES_VALIDATION = 'TABLES_VALIDATION',
     AGENT_RUN_SUPERSEDED = 'AGENT_RUN_SUPERSEDED',
     AGENT_RUN_BUSY = 'AGENT_RUN_BUSY',
     REQUIRED_ACTIONS_MISSING = 'REQUIRED_ACTIONS_MISSING',

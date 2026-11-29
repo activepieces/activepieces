@@ -41,6 +41,10 @@ export const TableV2FieldOption = z.object({
 
 export type TableV2FieldOption = z.infer<typeof TableV2FieldOption>
 
+export const TableV2OptionRef = z.object({
+    id: z.string(),
+})
+
 export const TableV2Webhook = z.object({
     ...BaseModelSchema,
     tableId: z.string(),
@@ -49,3 +53,8 @@ export const TableV2Webhook = z.object({
 })
 
 export type TableV2Webhook = z.infer<typeof TableV2Webhook>
+
+export const TABLE_V2_OPTION_LIMITS = {
+    maxLength: 255,
+    maxPerField: 1000,
+} as const

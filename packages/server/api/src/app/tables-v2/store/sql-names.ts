@@ -28,6 +28,10 @@ function isDataTableName(name: string): boolean {
     return DATA_TABLE_NAME_PATTERN.test(name)
 }
 
+function tableIdOfDataTableName(name: string): string | null {
+    return isDataTableName(name) ? name.slice(DATA_TABLE_PREFIX.length) : null
+}
+
 function dataTableName(tableId: string): string {
     return `${DATA_TABLE_PREFIX}${assertServerId(tableId)}`
 }
@@ -40,6 +44,7 @@ function assertServerId(id: string): string {
 }
 
 const DATA_TABLE_SCHEMA = 'public' as const
+const DATA_ROW_ALIAS = 'r' as const
 const DATA_TABLE_PREFIX = 'ut_' as const
 const FIELD_NAME_PREFIX = 'c_' as const
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
@@ -51,4 +56,8 @@ export const sqlNames = {
     dataTableCreatedSeqIndex,
     field,
     isDataTableName,
+    tableIdOfDataTableName,
+    DATA_TABLE_SCHEMA,
+    DATA_TABLE_PREFIX,
+    DATA_ROW_ALIAS,
 }
