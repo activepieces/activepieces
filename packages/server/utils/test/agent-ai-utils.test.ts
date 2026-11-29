@@ -223,6 +223,15 @@ describe('buildStepParts — ap_set_build_plan', () => {
         })
     })
 
+    it('saves the plan the tool computed from the built flow over the model input', () => {
+        const content = [
+            { type: 'tool-call', toolCallId: 'call_plan', toolName: 'ap_set_build_plan', input: { phase: 'done', flowName: 'Lead triage', steps: [{ id: 'trigger', label: 'Planned', status: 'pending' }] } },
+            { type: 'tool-result', toolCallId: 'call_plan', toolName: 'ap_set_build_plan', output: { type: 'json', value: { ok: true, buildId: 'build_1', plan: { phase: 'done', flowName: 'Lead triage', flowId: 'flow_1', steps: [{ id: 'flow_1:0', label: 'New email', status: 'done' }] } } } },
+        ]
+        const buildPlanPart = agentAiUtils.buildStepParts({ content }).find((p) => p.type === 'build-plan')
+        expect(buildPlanPart).toMatchObject({ data: { flowId: 'flow_1', steps: [{ id: 'flow_1:0', label: 'New email', status: 'done' }] } })
+    })
+
     it('does not emit a build-plan part when the output has no buildId', () => {
         const content = [
             {
@@ -509,6 +518,21 @@ describe('buildProviderOptions', () => {
         const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ACTIVEPIECES, thinkingBudget: THINKING_BUDGET, modelId: REASONING_OPTIONAL, disableThinking: true })
         expect(options.openrouter?.cache_control).toEqual({ type: 'ephemeral' })
     })
+
+    for (const provider of [AIProviderName.ACTIVEPIECES, AIProviderName.OPENROUTER]) {
+        it(`maps the tier's thinking budget to an effort level GLM accepts on ${provider}, since it ignores a token budget`, () => {
+            const effortAt = (thinkingBudget: number, disableThinking = false) => agentAiUtils.buildProviderOptions({ provider, thinkingBudget, modelId: 'z-ai/glm-5.3', disableThinking }).openrouter?.reasoning
+            expect(effortAt(5_000)).toEqual({ effort: 'low' })
+            expect(effortAt(10_000)).toEqual({ effort: 'high' })
+            expect(effortAt(20_000)).toEqual({ effort: 'high' })
+            expect(effortAt(20_000, true)).toEqual({ effort: 'low' })
+        })
+
+        it(`switches DeepSeek reasoning off with effort none on ${provider}`, () => {
+            const reasoning = agentAiUtils.buildProviderOptions({ provider, thinkingBudget: THINKING_BUDGET, modelId: 'deepseek/deepseek-v4.1-flash', disableThinking: true }).openrouter?.reasoning
+            expect(reasoning).toEqual({ effort: 'none' })
+        })
+    }
 
     it('sends nothing for a provider that does not take a reasoning directive', () => {
         expect(agentAiUtils.buildProviderOptions({ provider: AIProviderName.GOOGLE, thinkingBudget: THINKING_BUDGET, modelId: 'gemini-2.5-flash', disableThinking: true })).toEqual({})
