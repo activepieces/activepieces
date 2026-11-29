@@ -1,0 +1,7 @@
+const NOTCH = 48;
+const NOTCH_BOX = 100;
+const MAX_FILLET = 22;
+const FILLET_SHARE = 0.37;
+const NOTCH_FILLET = Math.min(MAX_FILLET, NOTCH * FILLET_SHARE);
+
+export { NOTCH, NOTCH_BOX, NOTCH_FILLET };
