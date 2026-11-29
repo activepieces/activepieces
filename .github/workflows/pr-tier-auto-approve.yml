@@ -1,0 +1,50 @@
+name: Tier-low auto-approve
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report what would be approved'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-tier-auto-approve
+  cancel-in-progress: false
+
+jobs:
+  auto-approve:
+    name: Tier-low auto-approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'activepieces/activepieces'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # Approvals come from the GitHub App so they count as a real review under branch protection.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+          permission-contents: read
+          permission-issues: read
+
+      - name: Approve tier-low PRs that are ready
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: bun tools/scripts/pr-tier-auto-approve.ts
