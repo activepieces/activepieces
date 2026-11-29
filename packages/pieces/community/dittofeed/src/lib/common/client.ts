@@ -128,7 +128,7 @@ function resolveTimestamp({ timestamp }: { timestamp?: string | null }): string 
   if (!value) {
     return undefined;
   }
-  const parsed = Date.parse(value);
+  const parsed = ISO_8601.test(value) ? Date.parse(value) : Number.NaN;
   if (Number.isNaN(parsed)) {
     throw new Error('Timestamp must be an ISO 8601 date, for example 2026-01-31T12:00:00Z.');
   }
@@ -160,6 +160,28 @@ function pickArray({ body, keys }: { body: unknown; keys: string[] }): unknown[]
   return [];
 }
 
+function parseUserIds({ value }: { value: unknown }): string[] {
+  let list: unknown = value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text.length === 0) {
+      return [];
+    }
+    try {
+      list = JSON.parse(text);
+    } catch {
+      throw new Error('User IDs must be a list or a JSON array of strings, for example ["user-1","user-2"].');
+    }
+  }
+  if (list === undefined || list === null) {
+    return [];
+  }
+  if (!Array.isArray(list) || list.some((id) => typeof id !== 'string' && typeof id !== 'number')) {
+    throw new Error('User IDs must be a list or a JSON array of strings, for example ["user-1","user-2"].');
+  }
+  return [...new Set(list.map((id) => String(id).trim()).filter((id) => id.length > 0))];
+}
+
 function messageId(): string {
   return randomUUID();
 }
@@ -176,6 +198,7 @@ class DittofeedError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 30000;
+const ISO_8601 = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
 
 export const WORKSPACE_ID_REQUIRED = 'Workspace ID is required when an Admin API Key is set. Copy it from Dittofeed → Settings.';
 
@@ -199,6 +222,7 @@ export const dittofeedClient = {
   resolveTimestamp,
   resolveLimit,
   pickArray,
+  parseUserIds,
   messageId,
 };
 

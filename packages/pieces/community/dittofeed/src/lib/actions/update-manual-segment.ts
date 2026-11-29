@@ -13,10 +13,10 @@ export const updateManualSegmentAction = createAction({
   classification: 'WRITE',
   aiMetadata: { description: 'Adds one or more user ids to a Dittofeed manual segment, keeping the users already in it. Only works on segments created as Manual; use list_segments to find one. Adding users can start journeys that use the segment as an entry. Adding the same users again leaves the same membership, so it is idempotent. Up to 1000 user ids per call. Requires the Admin API Key on the connection.', idempotent: true },
   props: {
-    segmentId: dittofeedProps.segmentId({ description: 'The manual segment to add users to.' }),
+    segmentId: dittofeedProps.manualSegmentId({ description: 'The manual segment to add users to. Only Manual segments are listed.' }),
     userIds: Property.Array({
       displayName: 'User IDs',
-      description: 'The user IDs to add (up to 1000).',
+      description: 'The user IDs to add (up to 1000). A JSON array of strings is also accepted.',
       required: true,
     }),
   },
@@ -30,11 +30,7 @@ export const updateManualSegmentAction = createAction({
   },
   async run(context) {
     const { segmentId } = context.propsValue;
-    const userIds = [...new Set(
-      (context.propsValue.userIds ?? [])
-        .map((id) => (typeof id === 'string' || typeof id === 'number' ? String(id).trim() : ''))
-        .filter((id) => id.length > 0),
-    )];
+    const userIds = dittofeedClient.parseUserIds({ value: context.propsValue.userIds });
     if (userIds.length === 0) {
       throw new Error('Provide at least one User ID.');
     }

@@ -19,7 +19,7 @@ function readOption({ item }: { item: unknown }): { label: string; value: string
   return { label: typeof name === 'string' && name.length > 0 ? name : id, value: id };
 }
 
-function adminDropdown({ displayName, description, path, keys }: { displayName: string; description: string; path: string; keys: string[] }) {
+function adminDropdown({ displayName, description, path, keys, include }: { displayName: string; description: string; path: string; keys: string[]; include?: (item: unknown) => boolean }) {
   return Property.Dropdown({
     displayName,
     description,
@@ -37,6 +37,7 @@ function adminDropdown({ displayName, description, path, keys }: { displayName: 
         const body = await dittofeedClient.adminRequest<unknown>({ auth: auth.props, method: HttpMethod.GET, path, operation: `list ${displayName.toLowerCase()}` });
         const options = dittofeedClient
           .pickArray({ body, keys })
+          .filter((item) => (include ? include(item) : true))
           .map((item) => readOption({ item }))
           .filter((option): option is { label: string; value: string } => option !== null);
         return { disabled: false, options };
@@ -45,6 +46,19 @@ function adminDropdown({ displayName, description, path, keys }: { displayName: 
       }
     },
   });
+}
+
+function isManualSegment(item: unknown): boolean {
+  if (!item || typeof item !== 'object') {
+    return false;
+  }
+  const type: unknown = Reflect.get(item, 'type');
+  if (type === 'Manual') {
+    return true;
+  }
+  const definition: unknown = Reflect.get(item, 'definition');
+  const node: unknown = definition && typeof definition === 'object' ? Reflect.get(definition, 'entryNode') : undefined;
+  return !!node && typeof node === 'object' && Reflect.get(node, 'type') === 'Manual';
 }
 
 function userIdProp() {
@@ -74,6 +88,8 @@ function timestampProp() {
 export const dittofeedProps = {
   segmentId: ({ description }: { description: string }) =>
     adminDropdown({ displayName: 'Segment', description, path: 'segments', keys: ['segments', 'items'] }),
+  manualSegmentId: ({ description }: { description: string }) =>
+    adminDropdown({ displayName: 'Segment', description, path: 'segments', keys: ['segments', 'items'], include: isManualSegment }),
   subscriptionGroupId: ({ description }: { description: string }) =>
     adminDropdown({ displayName: 'Subscription Group', description, path: 'subscription-groups', keys: ['subscriptionGroups', 'items'] }),
   userIdProp,

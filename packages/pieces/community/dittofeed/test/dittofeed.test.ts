@@ -336,10 +336,28 @@ describe('auth validate', () => {
     expect(result).toMatchObject({ valid: false });
   });
 
-  it('accepts a body-validation 400 on the empty batch', async () => {
+  it('rejects a body-validation 400 on the empty batch', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 400, responseBody: { statusCode: 400, message: 'body/batch must NOT have fewer than 1 items' } }));
     const result = await dittofeedAuth.validate?.({ auth: { apiKey: 'k', baseUrl: 'http://df.local:3000', adminApiKey: undefined, workspaceId: undefined }, server });
+    expect(result).toMatchObject({ valid: false });
+  });
+
+  it('rejects an HTML 400 page', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 400, responseBody: '<html><body>Bad Request</body></html>' }));
+    const result = await dittofeedAuth.validate?.({ auth: { apiKey: 'k', baseUrl: 'http://df.local:3000', adminApiKey: undefined, workspaceId: undefined }, server });
+    expect(result).toMatchObject({ valid: false });
+  });
+
+  it('accepts a 2xx on the empty batch', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 204, headers: {}, body: '' });
+    const result = await dittofeedAuth.validate?.({ auth: { apiKey: 'k', baseUrl: 'http://df.local:3000', adminApiKey: undefined, workspaceId: undefined }, server });
     expect(result).toEqual({ valid: true });
+  });
+
+  it('says to check the write key on 401', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 401, responseBody: { message: 'InvalidWriteKey' } }));
+    const result = await dittofeedAuth.validate?.({ auth: { apiKey: 'bad', baseUrl: 'http://df.local:3000', adminApiKey: undefined, workspaceId: undefined }, server });
+    expect(result).toEqual({ valid: false, error: 'Dittofeed rejected the Public Write Key: check the write key in the connection.' });
   });
 
   it('rejects a 401 on the empty batch', async () => {
@@ -356,5 +374,63 @@ describe('auth validate', () => {
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy.mock.calls[0][0].body).toEqual({ batch: [] });
     expect(result).toMatchObject({ valid: false });
+  });
+});
+
+describe('preflight fixes', () => {
+  const props = { apiKey: 'wk', baseUrl: 'http://df.local:3000', adminApiKey: 'admin-key', workspaceId: 'ws-1' };
+
+  function dropdownOptions({ prop, auth }: { prop: { options: unknown }; auth: unknown }) {
+    if (typeof prop.options !== 'function') {
+      throw new Error('no options');
+    }
+    return Reflect.apply(prop.options, prop, [{ auth }, {}]);
+  }
+
+  it('parseUserIds accepts an array and a JSON-string array', () => {
+    expect(dittofeedClient.parseUserIds({ value: ['a', ' b ', 'a'] })).toEqual(['a', 'b']);
+    expect(dittofeedClient.parseUserIds({ value: '["x","y"]' })).toEqual(['x', 'y']);
+  });
+
+  it('parseUserIds rejects a non-array string and objects', () => {
+    expect(() => dittofeedClient.parseUserIds({ value: 'x,y' })).toThrow('JSON array of strings');
+    expect(() => dittofeedClient.parseUserIds({ value: '{"a":1}' })).toThrow('JSON array of strings');
+    expect(() => dittofeedClient.parseUserIds({ value: [{ a: 1 }] })).toThrow('JSON array of strings');
+  });
+
+  it('update_manual_segment sends userIds given as a JSON string', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
+    await Reflect.apply(updateManualSegmentAction.run, updateManualSegmentAction, [{ auth: { props }, propsValue: { segmentId: 's1', userIds: '["u1","u2"]' } }]);
+    expect(spy.mock.calls[0][0].body).toEqual({ workspaceId: 'ws-1', segmentId: 's1', userIds: ['u1', 'u2'], append: true });
+  });
+
+  it('resolveTimestamp rejects non-ISO values', () => {
+    expect(() => dittofeedClient.resolveTimestamp({ timestamp: '12' })).toThrow('ISO 8601');
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31' })).toBe('2026-01-31T00:00:00.000Z');
+    expect(dittofeedClient.resolveTimestamp({ timestamp: '2026-01-31T12:00:00Z' })).toBe('2026-01-31T12:00:00.000Z');
+  });
+
+  it('dropdown shows a placeholder without an admin key and sends nothing', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const result = await dropdownOptions({ prop: updateUserSubscriptionAction.props.subscriptionGroupId, auth: { props: { ...props, adminApiKey: undefined } } });
+    expect(result).toMatchObject({ disabled: true, options: [] });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('dropdown maps items and the manual segment dropdown lists Manual only', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { segments: [
+      { id: 's1', name: 'Manual one', definition: { entryNode: { type: 'Manual' } } },
+      { id: 's2', name: 'Other', definition: { entryNode: { type: 'Trait' } } },
+      { id: 's3', name: 'Flat', type: 'Manual' },
+    ] } });
+    const result = await dropdownOptions({ prop: updateManualSegmentAction.props.segmentId, auth: { props } });
+    expect(result).toEqual({ disabled: false, options: [{ label: 'Manual one', value: 's1' }, { label: 'Flat', value: 's3' }] });
+  });
+
+  it('dropdown shows the error as a placeholder', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 500, responseBody: { message: 'boom' } }));
+    const result = await dropdownOptions({ prop: updateUserSubscriptionAction.props.subscriptionGroupId, auth: { props } });
+    expect(result).toMatchObject({ disabled: true, options: [] });
+    expect(String(Reflect.get(Object(result), 'placeholder'))).toContain('boom');
   });
 });

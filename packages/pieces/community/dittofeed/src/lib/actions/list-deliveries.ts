@@ -59,6 +59,7 @@ export const listDeliveriesAction = createAction({
           { key: 'broadcastId', label: 'Broadcast ID' },
           { key: 'sentAt', label: 'Sent At' },
           { key: 'updatedAt', label: 'Updated At' },
+          { key: 'variant', label: 'Variant' },
         ],
       },
       { key: 'count', label: 'Count', format: 'number' },

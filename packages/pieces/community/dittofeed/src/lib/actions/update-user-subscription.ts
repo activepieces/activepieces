@@ -11,7 +11,7 @@ export const updateUserSubscriptionAction = createAction({
   description: 'Subscribe or unsubscribe a user from a subscription group. Pick the group from the dropdown: Dittofeed reports success even for an unknown group ID. Needs an Admin API Key.',
   audience: 'both',
   classification: 'WRITE',
-  aiMetadata: { description: 'Sets whether a Dittofeed user is subscribed to a subscription group (opt in) or unsubscribed (opt out). This changes the user\'s messaging consent: unsubscribed users stop receiving messages sent through that group. Use only when the user asked to change their preferences. Set subscribed to "yes" or "no". Repeating the same call leaves the same state, so it is idempotent. Requires the Admin API Key on the connection.', idempotent: true },
+  aiMetadata: { description: 'Sets whether a Dittofeed user is subscribed to a subscription group (opt in) or unsubscribed (opt out). This changes the user\'s messaging consent: unsubscribed users stop receiving messages sent through that group. Use only when the user asked to change their preferences. Set subscribed to "yes" or "no". Repeating the same call leaves the same state, so it is idempotent. Dittofeed reports success even for an unknown subscription group id, so take the id from List Subscription Groups. Requires the Admin API Key on the connection.', idempotent: true },
   props: {
     userId: Property.ShortText({
       displayName: 'User ID',

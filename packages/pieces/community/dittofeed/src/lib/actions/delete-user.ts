@@ -10,7 +10,7 @@ export const deleteUserAction = createAction({
   description: "Permanently delete a user and their data from Dittofeed. Removes the user's events; the user may still appear in Dittofeed's user list until properties are recomputed. Needs an Admin API Key.",
   audience: 'both',
   classification: 'DESTRUCTIVE',
-  aiMetadata: { description: 'Permanently deletes a Dittofeed user with their properties, events, segment memberships and subscription state. This cannot be undone. Use only when the user explicitly asks to delete a profile, for example a GDPR erasure request. Deleting an already deleted user succeeds again, so it is idempotent. Requires the Admin API Key on the connection.', idempotent: true },
+  aiMetadata: { description: "Permanently deletes a Dittofeed user's events. This cannot be undone. The user may still appear in Dittofeed's user list until properties are recomputed. Use only when the user explicitly asks to delete a profile, for example a GDPR erasure request. Deleting an already deleted user succeeds again, so it is idempotent. Requires the Admin API Key on the connection.", idempotent: true },
   props: {
     userId: Property.ShortText({
       displayName: 'User ID',

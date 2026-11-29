@@ -2,23 +2,15 @@ import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { dittofeedClient, WORKSPACE_ID_REQUIRED } from './common/client';
 
-function isBodyValidationError({ responseBody }: { responseBody: unknown }): boolean {
-  const text = (typeof responseBody === 'string' ? responseBody : JSON.stringify(responseBody ?? '')).toLowerCase();
-  if (/auth|key|unauthori[sz]ed|forbidden|token|credential|permission/.test(text)) {
-    return false;
-  }
-  return /batch|body|required|must have|must not|minitems|validation|schema/.test(text);
-}
-
 async function validateConnection({ auth }: { auth: { apiKey: string; baseUrl: string; adminApiKey?: string; workspaceId?: string } }): Promise<{ valid: true } | { valid: false; error: string }> {
   try {
     await dittofeedClient.publicRequest({ auth, path: 'batch', body: { batch: [] }, operation: 'connection check' });
   } catch (error) {
     const status = error instanceof Error ? Reflect.get(error, 'status') : undefined;
-    const responseBody: unknown = error instanceof Error ? Reflect.get(error, 'responseBody') : undefined;
-    if (status !== 400 || !isBodyValidationError({ responseBody })) {
-      return { valid: false, error: error instanceof Error ? error.message : 'Could not reach Dittofeed.' };
+    if (status === 401 || status === 403) {
+      return { valid: false, error: 'Dittofeed rejected the Public Write Key: check the write key in the connection.' };
     }
+    return { valid: false, error: error instanceof Error ? error.message : 'Could not reach Dittofeed.' };
   }
   if (auth.adminApiKey?.trim() && !auth.workspaceId?.trim()) {
     return { valid: false, error: WORKSPACE_ID_REQUIRED };
