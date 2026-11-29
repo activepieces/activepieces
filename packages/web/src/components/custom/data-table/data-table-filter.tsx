@@ -21,6 +21,7 @@ type DropdownFilterProps = {
     value: string;
     icon?: React.ComponentType<{ className?: string }> | string;
   }[];
+  iconInBadge?: boolean;
 };
 
 type InputFilterProps = {
@@ -132,6 +133,7 @@ export function DataTableFilter<TData, TValue>({
           options={props.options}
           handleFilterChange={handleFilterChange}
           facets={facets}
+          iconInBadge={props.iconInBadge}
         />
       );
     }

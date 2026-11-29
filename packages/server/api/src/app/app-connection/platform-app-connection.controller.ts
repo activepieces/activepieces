@@ -1,5 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils'
-import { ListPlatformAppConnectionsRequestQuery, PlatformAppConnectionOwnersResponse, PlatformAppConnectionsListItem, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI } from '@activepieces/shared'
+import { ListPieceConnectionCountsResponse, ListPlatformAppConnectionsRequestQuery, PlatformAppConnectionOwnersResponse, PlatformAppConnectionsListItem, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../core/security/authorization/fastify-security'
@@ -23,6 +23,12 @@ export const platformAppConnectionController: FastifyPluginAsyncZod = async (app
 
     app.get('/owners', ListPlatformAppConnectionOwnersRequest, async (request): Promise<PlatformAppConnectionOwnersResponse> => {
         return appConnectionService(request.log).listOwnersForPlatform({
+            platformId: request.principal.platform.id,
+        })
+    })
+
+    app.get('/piece-counts', ListPieceConnectionCountsRequest, async (request): Promise<ListPieceConnectionCountsResponse> => {
+        return appConnectionService(request.log).countByPieceForPlatform({
             platformId: request.principal.platform.id,
         })
     })
@@ -51,6 +57,18 @@ const ListPlatformAppConnectionOwnersRequest = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         response: {
             [StatusCodes.OK]: PlatformAppConnectionOwnersResponse,
+        },
+    },
+}
+
+const ListPieceConnectionCountsRequest = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+    },
+    schema: {
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        response: {
+            [StatusCodes.OK]: ListPieceConnectionCountsResponse,
         },
     },
 }

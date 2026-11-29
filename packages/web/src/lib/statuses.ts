@@ -1,3 +1,5 @@
+import { AppConnectionStatus } from '@activepieces/shared';
+
 function ofGroup({
   online,
   inUse,
@@ -11,7 +13,26 @@ function ofGroup({
   return inUse ? WorkerHealth.OFFLINE : WorkerHealth.EMPTY;
 }
 
+function ofConnection(status: AppConnectionStatus): ConnectionHealth {
+  switch (status) {
+    case AppConnectionStatus.ACTIVE:
+      return ConnectionHealth.HEALTHY;
+    case AppConnectionStatus.ERROR:
+      return ConnectionHealth.NEEDS_RECONNECTING;
+    case AppConnectionStatus.MISSING:
+      return ConnectionHealth.MISSING;
+  }
+}
+
 export const workerHealthUtils = { ofGroup };
+
+export const connectionHealthUtils = { ofConnection };
+
+export enum ConnectionHealth {
+  HEALTHY = 'CONNECTION_HEALTHY',
+  NEEDS_RECONNECTING = 'CONNECTION_NEEDS_RECONNECTING',
+  MISSING = 'CONNECTION_MISSING',
+}
 
 export enum CreditsSeverity {
   DEFAULT = 'DEFAULT',

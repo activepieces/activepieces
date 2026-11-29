@@ -1,6 +1,6 @@
 import { ActivepiecesError, apId, Cursor, ErrorCode, isNil, Metadata, PlatformId, ProjectId, SeekPage, spreadIfDefined, UserId } from '@activepieces/core-utils'
 import { apDayjs } from '@activepieces/server-utils'
-import { AppConnectionScope, PiecesFilterType, PrincipalType, Project, ProjectType, ProjectWithLimits, UpdateProjectPlatformRequest } from '@activepieces/shared'
+import { AppConnectionScope, PieceSet, PiecesFilterType, PrincipalType, Project, ProjectType, ProjectWithLimits, UpdateProjectPlatformRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { ArrayContains, Equal, ILike, In, IsNull } from 'typeorm'
 import { appConnectionsRepo } from '../../app-connection/app-connection-service/app-connection-service'
@@ -17,6 +17,7 @@ import { platformService } from '../../platform/platform.service'
 import { ProjectEntity } from '../../project/project-entity'
 import { applyProjectsAccessFilters, projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
+import { pieceSetRepo, pieceSetService } from '../pieces/piece-set/piece-set.service'
 import { concurrencyPoolService } from '../platform/concurrency-pool/concurrency-pool.service'
 import { platformPlanService } from '../platform/platform-plan/platform-plan.service'
 import { projectMemberService } from './project-members/project-member.service'
@@ -72,6 +73,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
     async create(params: CreateProjectParams): Promise<ProjectWithLimits> {
         const platformPlan = await platformPlanService(log).getOrCreateForPlatform(params.platformId)
         const platform = await platformService(log).getOneOrThrow(params.platformId)
+        const pieceSet = isNil(params.pieceSetId) ? null : await getPieceSetForPlatformOrThrow({ pieceSetId: params.pieceSetId, platformId: params.platformId })
         const project = await transaction(async (entityManager) => {
             const savedProject = await projectService(log).create({
                 ownerId: platform.ownerId,
@@ -120,6 +122,10 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
         await projectService(log).callProjectPostCreateHooks(project, {
             alertReceiverEmail: params.alertReceiverEmail,
         })
+
+        if (!isNil(pieceSet)) {
+            await pieceSetService(log).assignProject({ pieceSet, projectId: project.id })
+        }
 
         return this.getWithPlanAndUsageOrThrow(project.id)
     },
@@ -398,6 +404,18 @@ type CreateProjectParams = {
     globalConnectionExternalIds?: string[]
     alertReceiverEmail?: string | null
     sensitive?: boolean
+    pieceSetId?: string
+}
+
+async function getPieceSetForPlatformOrThrow({ pieceSetId, platformId }: { pieceSetId: string, platformId: string }): Promise<PieceSet> {
+    const pieceSet = await pieceSetRepo().findOneBy({ id: pieceSetId, platformId })
+    if (isNil(pieceSet)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.GENERIC_ERROR,
+            params: { message: `Piece set ${pieceSetId} does not belong to this platform` },
+        })
+    }
+    return pieceSet
 }
 
 type DeleteProjectParams = {

@@ -81,7 +81,9 @@ export const piecesApi = {
     const formData = new FormData();
     formData.set('packageType', params.packageType);
     formData.set('pieceName', params.pieceName);
-    formData.set('pieceVersion', params.pieceVersion);
+    if (params.pieceVersion) {
+      formData.set('pieceVersion', params.pieceVersion);
+    }
     formData.set('scope', params.scope);
     if (params.packageType === PackageType.ARCHIVE) {
       const buffer = await (

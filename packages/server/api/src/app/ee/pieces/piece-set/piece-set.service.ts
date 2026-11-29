@@ -1,5 +1,5 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, kebabCase, SeekPage, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { CreatePieceSetRequestBody, PieceSet, PieceSetConfig, pieceSetConfigUtil, requiredActionsUtil, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { CreatePieceSetRequestBody, PieceSelection, PieceSet, PieceSetConfig, pieceSetConfigUtil, requiredActionsUtil, UpdatePieceSetRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../../core/db/repo-factory'
@@ -120,7 +120,7 @@ export const pieceSetService = (log: FastifyBaseLogger) => ({
         return set
     },
 
-    async create({ platformId, name, key, isDefault = false, generatedForProjectId = null, config }: CreateParams): Promise<PieceSet> {
+    async create({ platformId, name, key, isDefault = false, generatedForProjectId = null, config, pieces }: CreateParams): Promise<PieceSet> {
         const id = apId()
         const { error } = await tryCatch(() => pieceSetRepo().save({
             id,
@@ -129,7 +129,7 @@ export const pieceSetService = (log: FastifyBaseLogger) => ({
             key: resolveKey({ key, name }),
             isDefault,
             generatedForProjectId,
-            config: config ?? pieceSetConfigUtil.emptyConfig(),
+            config: config ?? buildInitialConfig({ pieces }),
         }))
         if (error) {
             rethrowKeyConflict(error)
@@ -234,6 +234,11 @@ export const pieceSetService = (log: FastifyBaseLogger) => ({
         )
     },
 })
+
+function buildInitialConfig({ pieces }: { pieces?: PieceSelection }): PieceSetConfig {
+    const config = pieceSetConfigUtil.emptyConfig()
+    return isNil(pieces) ? config : { ...config, pieces }
+}
 
 function resolveKey({ key, name }: { key?: string | null, name: string }): string {
     if (!isNil(key) && key.trim().length > 0) {
