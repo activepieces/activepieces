@@ -1,373 +1,485 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
-import { isPieceVisible, PieceSet } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
+import {
+  isPieceVisible,
+  PieceSelectionMode,
+  PieceSet,
+  UpdatePieceSetRequestBody,
+} from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  CheckIcon,
-  GitBranch,
-  Hash,
-  Package,
-  Puzzle,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { Ban, Package, Plus, SearchX } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
-import { AdminDataTable } from '@/app/components/admin';
-import { RowDataWithActions } from '@/components/custom/data-table';
-import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
-import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { AdminEmpty, SettingsPanel } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { DataTableBulkActions } from '@/components/custom/data-table/data-table-bulk-actions';
+import { SearchInput } from '@/components/custom/search-input';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Skeleton } from '@/components/ui/skeleton';
 import { pieceSetMutations } from '@/features/piece-sets';
-import { PieceIcon, piecesHooks } from '@/features/pieces';
+import { piecesHooks } from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { cn } from '@/lib/utils';
 
+import { AddPiecesDialog } from './add-pieces-dialog';
 import { ConfirmExcludingRequiredActionsDialog } from './confirm-excluding-required-actions';
 import { PieceActionsAndTriggersSheet } from './piece-actions-and-triggers-sheet';
 import { BulkPieceSetActions } from './piece-set-bulk-actions';
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
+import { PieceSetPieceRow } from './piece-set-piece-row';
 
-export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
+export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
   const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
     includeHidden: true,
     isTableQuery: true,
     skipProjectFilter: true,
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
-  const [selectedStatuses, setSelectedStatuses] = useState(new Set<string>());
-  const [managingComponentsPiece, setManagingComponentsPiece] = useState<
-    string | null
-  >(null);
-
-  const [pieceToConfirmExcluding, setPieceToConfirmExcluding] = useState<
-    string | null
-  >(null);
-
-  const togglePiece = useCallback(
-    (pieceName: string) => {
-      const included = isPieceVisible({
-        pieces: pieceSet.config.pieces,
-        name: pieceName,
-      });
-      const request = {
-        pieces: pieceSetInclusionUtils.setPiecesIncluded({
-          pieces: pieceSet.config.pieces,
-          pieceNames: [pieceName],
-          included: !included,
-        }),
-      };
-      if (
-        included &&
-        pieceSetInclusionUtils.hasExcludedRequiredActions({ pieceSet, request })
-      ) {
-        setPieceToConfirmExcluding(pieceName);
-        return;
-      }
-      updateSet({ id: pieceSet.id, request });
-    },
-    [updateSet, pieceSet],
+  const [search, setSearch] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
+  const [managingPieceName, setManagingPieceName] = useState<string | null>(
+    null,
   );
-  const excludePieceRequestToConfirm = pieceToConfirmExcluding
-    ? {
-        pieces: pieceSetInclusionUtils.setPiecesIncluded({
-          pieces: pieceSet.config.pieces,
-          pieceNames: [pieceToConfirmExcluding],
-          included: false,
-        }),
-      }
-    : null;
+  const [requestToConfirm, setRequestToConfirm] =
+    useState<UpdatePieceSetRequestBody | null>(null);
 
-  const filteredPieces = useMemo(() => {
-    const allPieces = pieces ?? [];
-    if (selectedStatuses.size === 0) return allPieces;
-    return allPieces.filter((piece) => {
-      const included = isPieceVisible({
-        pieces: pieceSet.config.pieces,
-        name: piece.name,
-      });
-      return selectedStatuses.has(included ? 'enabled' : 'disabled');
-    });
-  }, [pieces, pieceSet, selectedStatuses]);
+  const allowOnlyListed =
+    pieceSet.config.pieces.mode === PieceSelectionMode.EXCLUDE_ALL;
 
-  const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] =
-    useMemo(
-      () => [
-        {
-          accessorKey: 'displayName',
-          size: 300,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Name')}
-              icon={Puzzle}
-            />
-          ),
-          cell: ({ row }) => {
-            return (
-              <div className="flex items-center gap-2">
-                <PieceIcon
-                  size={'sm'}
-                  border={true}
-                  displayName={row.original.displayName}
-                  logoUrl={row.original.logoUrl}
-                  showTooltip={false}
-                />
-                <span>{row.original.displayName}</span>
-              </div>
-            );
-          },
-        },
-        {
-          accessorKey: 'packageName',
-          size: 250,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Package Name')}
-              icon={Hash}
-            />
-          ),
-          cell: ({ row }) => (
-            <div className="text-left">{row.original.name}</div>
-          ),
-        },
-        {
-          accessorKey: 'version',
-          size: 80,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Version')}
-              icon={GitBranch}
-            />
-          ),
-          cell: ({ row }) => (
-            <div className="text-left">{row.original.version}</div>
-          ),
-        },
-        {
-          id: 'actionsAndTriggers',
-          size: 240,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Actions & triggers')}
-              icon={SlidersHorizontal}
-            />
-          ),
-          cell: ({ row }) => {
-            const included = isPieceVisible({
-              pieces: pieceSet.config.pieces,
-              name: row.original.name,
-            });
-            const selectedActions =
-              pieceSet.config.selectedActions[row.original.name];
-            const selectedTriggers =
-              pieceSet.config.selectedTriggers[row.original.name];
-            const curated =
-              row.original.name in pieceSet.config.selectedActions ||
-              row.original.name in pieceSet.config.selectedTriggers;
-            const total = row.original.actions + row.original.triggers;
-            const selectedCount =
-              (selectedActions?.length ?? row.original.actions) +
-              (selectedTriggers?.length ?? row.original.triggers);
-            const requiredCount =
-              pieceSet.config.requiredActions.actions[row.original.name]
-                ?.length ?? 0;
-            return (
-              <div className="flex items-center gap-1.5">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      {...adminControl(
-                        included
-                          ? AdminControl.PIECE_SETS_COMPONENTS_OPEN
-                          : undefined,
-                      )}
-                      type="button"
-                      className={cn(
-                        'cursor-pointer',
-                        !included && 'opacity-50',
-                      )}
-                    >
-                      <Badge variant="secondary">
-                        {curated
-                          ? t('{count} of {total} included', {
-                              count: selectedCount,
-                              total,
-                            })
-                          : t('All actions')}
-                      </Badge>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('Manage actions & triggers')}
-                  </TooltipContent>
-                </Tooltip>
-                {requiredCount > 0 && (
-                  <Badge variant="outline">
-                    {t('requiredCount', { count: requiredCount })}
-                  </Badge>
-                )}
-              </div>
-            );
-          },
-        },
-        {
-          id: 'actions',
-          size: 80,
-          notClickable: true,
-          cell: ({ row }) => {
-            const included = isPieceVisible({
-              pieces: pieceSet.config.pieces,
-              name: row.original.name,
-            });
-            return (
-              <div className="flex items-center justify-end">
-                <Switch
-                  {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                  data-testid="piece-set-piece-toggle"
-                  aria-label={row.original.displayName}
-                  checked={included}
-                  onCheckedChange={() => togglePiece(row.original.name)}
-                />
-              </div>
-            );
-          },
-        },
-      ],
-      [pieceSet, togglePiece],
-    );
-
-  const openPieceOrPromptInclude = (piece: PieceMetadataModelSummary) => {
-    const isIncluded = isPieceVisible({
-      pieces: pieceSet.config.pieces,
-      name: piece.name,
-    });
-    if (isIncluded) {
-      setManagingComponentsPiece(piece.name);
+  const saveOrConfirm = (request: UpdatePieceSetRequestBody) => {
+    if (
+      pieceSetInclusionUtils.hasExcludedRequiredActions({ pieceSet, request })
+    ) {
+      setRequestToConfirm(request);
       return;
     }
-    const message = t('To edit {name}, include it in the set first.', {
-      name: piece.displayName,
-    });
-    toast(message, {
-      action: {
-        label: t('Include'),
-        onClick: () => togglePiece(piece.name),
-      },
-    });
+    updateSet({ id: pieceSet.id, request });
   };
 
-  const managingPieceDisplayName = useMemo(
+  const setIncluded = ({
+    pieceName,
+    included,
+  }: {
+    pieceName: string;
+    included: boolean;
+  }) =>
+    saveOrConfirm({
+      pieces: pieceSetInclusionUtils.setPiecesIncluded({
+        pieces: pieceSet.config.pieces,
+        pieceNames: [pieceName],
+        included,
+      }),
+    });
+
+  const allowedCount = useMemo(
     () =>
-      pieces?.find((p) => p.name === managingComponentsPiece)?.displayName ??
-      managingComponentsPiece ??
-      '',
-    [pieces, managingComponentsPiece],
+      (pieces ?? []).filter((piece) =>
+        isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+      ).length,
+    [pieces, pieceSet.config.pieces],
   );
 
+  const managingPieceDisplayName =
+    pieces?.find((piece) => piece.name === managingPieceName)?.displayName ??
+    managingPieceName ??
+    '';
+
   return (
-    <>
-      <AdminDataTable
-        emptyStateTextTitle={t('No pieces found')}
-        emptyStateTextDescription={t(
-          'Start by installing pieces that you want to use in your automations',
-        )}
-        emptyStateIcon={<Package />}
-        columns={columns}
-        filters={[
-          {
-            type: 'input',
-            title: t('Piece Name'),
-            accessorKey: 'displayName',
-            icon: CheckIcon,
-          },
-        ]}
-        customFilters={[
-          <DataTableSelectPopover
-            key="status-filter"
-            title={t('Status')}
-            selectedValues={new Set(selectedStatuses)}
-            options={[
-              { label: t('Enabled'), value: 'enabled' },
-              { label: t('Disabled'), value: 'disabled' },
-            ]}
-            handleFilterChange={(values) =>
-              setSelectedStatuses(new Set(values))
-            }
-          />,
-        ]}
-        page={{
-          data: filteredPieces,
-          next: null,
-          previous: null,
-        }}
-        isLoading={isLoading}
-        isError={isError}
-        errorStateEntity={t('pieces')}
-        onRetry={refetch}
-        clientFiltering={true}
-        bulkActions={[
-          {
-            render: (selectedRows, resetSelection) => (
-              <BulkPieceSetActions
-                pieceSet={pieceSet}
-                selectedPieces={selectedRows}
-                resetSelection={resetSelection}
-              />
-            ),
-          },
-        ]}
-        selectColumn={true}
-        getRowId={(piece) => piece.name}
-        onRowClick={openPieceOrPromptInclude}
-        virtualizeRows={true}
-        hidePagination={true}
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder={
+            allowOnlyListed
+              ? t('Search {count} pieces', { count: allowedCount })
+              : t('Search all pieces')
+          }
+          data-testid="piece-set-pieces-search"
+        />
+        <Button
+          {...adminControl(
+            allowOnlyListed
+              ? AdminControl.PIECE_SETS_INCLUDE_RUN
+              : AdminControl.PIECE_SETS_EXCLUDE_RUN,
+          )}
+          data-testid="piece-set-add-pieces"
+          className="shrink-0"
+          onClick={() => setAddOpen(true)}
+        >
+          <Plus className="size-4" />
+          {allowOnlyListed ? t('Add pieces') : t('Block a piece')}
+        </Button>
+      </div>
+
+      {isError ? (
+        <SettingsPanel>
+          <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />
+        </SettingsPanel>
+      ) : isLoading || !pieces ? (
+        <PiecesSkeleton />
+      ) : allowOnlyListed ? (
+        <AllowedPiecesList
+          pieceSet={pieceSet}
+          pieces={pieces}
+          search={search}
+          onOpen={setManagingPieceName}
+          onAdd={() => setAddOpen(true)}
+        />
+      ) : (
+        <BlockedAndLimitedPieces
+          pieceSet={pieceSet}
+          pieces={pieces}
+          search={search}
+          onOpen={setManagingPieceName}
+          onBlock={(pieceName) => setIncluded({ pieceName, included: false })}
+          onUnblock={(pieceName) => setIncluded({ pieceName, included: true })}
+          onBlockClick={() => setAddOpen(true)}
+        />
+      )}
+
+      <AddPiecesDialog
+        pieceSet={pieceSet}
+        open={addOpen}
+        onOpenChange={setAddOpen}
       />
-      {managingComponentsPiece && (
+      {managingPieceName && (
         <PieceActionsAndTriggersSheet
-          pieceName={managingComponentsPiece}
+          pieceName={managingPieceName}
           pieceDisplayName={managingPieceDisplayName}
           open={true}
           onOpenChange={(open) => {
-            if (!open) setManagingComponentsPiece(null);
+            if (!open) setManagingPieceName(null);
           }}
           pieceSet={pieceSet}
         />
       )}
       <ConfirmExcludingRequiredActionsDialog
         excludedRequiredActions={
-          excludePieceRequestToConfirm
+          requestToConfirm
             ? pieceSetInclusionUtils.findExcludedRequiredActions({
                 pieceSet,
-                request: excludePieceRequestToConfirm,
+                request: requestToConfirm,
               })
             : null
         }
         reason="removePieces"
         onConfirm={() => {
-          setPieceToConfirmExcluding(null);
-          if (excludePieceRequestToConfirm) {
-            updateSet({
-              id: pieceSet.id,
-              request: excludePieceRequestToConfirm,
-            });
+          if (requestToConfirm) {
+            updateSet({ id: pieceSet.id, request: requestToConfirm });
           }
+          setRequestToConfirm(null);
         }}
-        onCancel={() => setPieceToConfirmExcluding(null)}
+        onCancel={() => setRequestToConfirm(null)}
       />
-    </>
+    </div>
   );
 };
 
-type PieceSetPiecesTableProps = {
+function AllowedPiecesList({
+  pieceSet,
+  pieces,
+  search,
+  onOpen,
+  onAdd,
+}: {
   pieceSet: PieceSet;
-};
+  pieces: PieceMetadataModelSummary[];
+  search: string;
+  onOpen: (pieceName: string) => void;
+  onAdd: () => void;
+}) {
+  const [selectedNames, setSelectedNames] = useState<Set<string>>(new Set());
+  const allowed = useMemo(
+    () =>
+      pieces.filter((piece) =>
+        isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+      ),
+    [pieces, pieceSet.config.pieces],
+  );
+  const visible = useMemo(
+    () => allowed.filter((piece) => matchesSearch({ piece, search })),
+    [allowed, search],
+  );
+  const selectedPieces = allowed.filter((piece) =>
+    selectedNames.has(piece.name),
+  );
+  const toggle = (pieceName: string) =>
+    setSelectedNames((prev) => {
+      const next = new Set(prev);
+      if (next.has(pieceName)) {
+        next.delete(pieceName);
+      } else {
+        next.add(pieceName);
+      }
+      return next;
+    });
+
+  const resetSelection = () => setSelectedNames(new Set());
+
+  if (allowed.length === 0) {
+    return (
+      <AdminEmpty
+        icon={<Package />}
+        title={t('No pieces in this set yet')}
+        description={t('Add the pieces projects in this set can use.')}
+        action={
+          <Button variant="outline" onClick={onAdd}>
+            <Plus className="size-4" />
+            {t('Add pieces')}
+          </Button>
+        }
+      />
+    );
+  }
+  if (visible.length === 0) {
+    return <NoSearchResults />;
+  }
+
+  return (
+    <>
+      <SettingsPanel flush>
+        {visible.map((piece) => (
+          <PieceSetPieceRow
+            key={piece.name}
+            piece={piece}
+            pieceSet={pieceSet}
+            selected={selectedNames.has(piece.name)}
+            onOpen={() => onOpen(piece.name)}
+            leading={
+              <Checkbox
+                {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                data-testid="piece-set-piece-toggle"
+                aria-label={piece.displayName}
+                checked={selectedNames.has(piece.name)}
+                onCheckedChange={() => toggle(piece.name)}
+              />
+            }
+          />
+        ))}
+      </SettingsPanel>
+      <DataTableBulkActions
+        selectedRows={selectedPieces}
+        resetSelection={resetSelection}
+        actions={[
+          {
+            render: (rows, reset) => (
+              <BulkPieceSetActions
+                pieceSet={pieceSet}
+                selectedPieces={rows}
+                resetSelection={reset}
+              />
+            ),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function BlockedAndLimitedPieces({
+  pieceSet,
+  pieces,
+  search,
+  onOpen,
+  onBlock,
+  onUnblock,
+  onBlockClick,
+}: {
+  pieceSet: PieceSet;
+  pieces: PieceMetadataModelSummary[];
+  search: string;
+  onOpen: (pieceName: string) => void;
+  onBlock: (pieceName: string) => void;
+  onUnblock: (pieceName: string) => void;
+  onBlockClick: () => void;
+}) {
+  const { blocked, limited, otherAllowed } = useMemo(
+    () => groupForAllExceptMode({ pieceSet, pieces }),
+    [pieceSet, pieces],
+  );
+  const searching = search.trim() !== '';
+  const visibleBlocked = blocked.filter((piece) =>
+    matchesSearch({ piece, search }),
+  );
+  const visibleLimited = limited.filter((piece) =>
+    matchesSearch({ piece, search }),
+  );
+  const visibleOtherAllowed = searching
+    ? otherAllowed.filter((piece) => matchesSearch({ piece, search }))
+    : [];
+
+  if (
+    searching &&
+    visibleBlocked.length === 0 &&
+    visibleLimited.length === 0 &&
+    visibleOtherAllowed.length === 0
+  ) {
+    return <NoSearchResults />;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {blocked.length === 0 && !searching ? (
+        <AdminEmpty
+          icon={<Ban />}
+          title={t('No blocked pieces')}
+          description={t('Projects in this set can use every piece.')}
+          action={
+            <Button variant="outline" onClick={onBlockClick}>
+              <Plus className="size-4" />
+              {t('Block a piece')}
+            </Button>
+          }
+        />
+      ) : (
+        visibleBlocked.length > 0 && (
+          <SettingsPanel
+            flush
+            title={t('Blocked pieces ({count})', {
+              count: visibleBlocked.length,
+            })}
+          >
+            {visibleBlocked.map((piece) => (
+              <PieceSetPieceRow
+                key={piece.name}
+                piece={piece}
+                pieceSet={pieceSet}
+                trailing={
+                  <Button
+                    {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                    data-testid="piece-set-piece-toggle"
+                    variant="link"
+                    aria-label={t('Unblock {name}', {
+                      name: piece.displayName,
+                    })}
+                    onClick={() => onUnblock(piece.name)}
+                  >
+                    {t('Unblock')}
+                  </Button>
+                }
+              />
+            ))}
+          </SettingsPanel>
+        )
+      )}
+      {visibleLimited.length > 0 && (
+        <SettingsPanel
+          flush
+          title={t('Limited pieces ({count})', {
+            count: visibleLimited.length,
+          })}
+          description={t(
+            'Allowed pieces with limited actions or a required action.',
+          )}
+        >
+          {visibleLimited.map((piece) => (
+            <PieceSetPieceRow
+              key={piece.name}
+              piece={piece}
+              pieceSet={pieceSet}
+              onOpen={() => onOpen(piece.name)}
+            />
+          ))}
+        </SettingsPanel>
+      )}
+      {visibleOtherAllowed.length > 0 && (
+        <SettingsPanel
+          flush
+          title={t('Allowed pieces ({count})', {
+            count: visibleOtherAllowed.length,
+          })}
+        >
+          {visibleOtherAllowed.map((piece) => (
+            <PieceSetPieceRow
+              key={piece.name}
+              piece={piece}
+              pieceSet={pieceSet}
+              onOpen={() => onOpen(piece.name)}
+              trailing={
+                <Button
+                  {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                  variant="link"
+                  aria-label={t('Block {name}', { name: piece.displayName })}
+                  onClick={() => onBlock(piece.name)}
+                >
+                  {t('Block')}
+                </Button>
+              }
+            />
+          ))}
+        </SettingsPanel>
+      )}
+    </div>
+  );
+}
+
+function NoSearchResults() {
+  return (
+    <AdminEmpty
+      icon={<SearchX />}
+      title={t('No pieces found')}
+      description={t('Check the spelling.')}
+    />
+  );
+}
+
+function PiecesSkeleton() {
+  return (
+    <SettingsPanel flush>
+      {[0, 1, 2, 3].map((index) => (
+        <div key={index} className="flex h-15 items-center gap-3 px-4">
+          <Skeleton className="size-4" />
+          <Skeleton className="size-7.5" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="ml-auto h-4 w-20" />
+        </div>
+      ))}
+    </SettingsPanel>
+  );
+}
+
+function matchesSearch({
+  piece,
+  search,
+}: {
+  piece: PieceMetadataModelSummary;
+  search: string;
+}): boolean {
+  const query = search.trim().toLowerCase();
+  if (query === '') return true;
+  return (
+    piece.displayName.toLowerCase().includes(query) ||
+    piece.name.toLowerCase().includes(query)
+  );
+}
+
+function groupForAllExceptMode({
+  pieceSet,
+  pieces,
+}: {
+  pieceSet: PieceSet;
+  pieces: PieceMetadataModelSummary[];
+}): {
+  blocked: PieceMetadataModelSummary[];
+  limited: PieceMetadataModelSummary[];
+  otherAllowed: PieceMetadataModelSummary[];
+} {
+  const blocked = pieces.filter(
+    (piece) =>
+      !isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+  );
+  const allowed = pieces.filter((piece) =>
+    isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+  );
+  const isLimited = (piece: PieceMetadataModelSummary) =>
+    pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece }).limited ||
+    pieceSetInclusionUtils.hasRequiredActions({
+      pieceSet,
+      pieceName: piece.name,
+    });
+  return {
+    blocked,
+    limited: allowed.filter(isLimited),
+    otherAllowed: allowed.filter((piece) => !isLimited(piece)),
+  };
+}
