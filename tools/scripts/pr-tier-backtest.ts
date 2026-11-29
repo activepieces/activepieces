@@ -1,5 +1,5 @@
 import { execSync } from 'child_process'
-import { PrFile, prTier } from './pr-tier'
+import { PrFile, prTier, Tier } from './pr-tier'
 
 const PATCHED_FILES = /(package\.json|bun\.lock|index\.ts|\.(test|spec)\.[cm]?[jt]sx?)$|^\.github\/workflows\//
 
@@ -21,8 +21,8 @@ function main(): void {
     const shas = git({ args: `log origin/main --first-parent --no-merges --since='${since}' --format=%h` }).trim().split('\n').filter(Boolean)
     const results = shas.map((sha) => ({ sha, subject: git({ args: `log -1 --format=%s ${sha}` }).trim(), result: prTier.classify({ files: filesOf({ sha }) }) }))
     const counts = Object.groupBy(results, ({ result }) => result.tier)
-    const share = (tier: string): string => `${tier} ${counts[tier]?.length ?? 0} (${Math.round(100 * (counts[tier]?.length ?? 0) / results.length)}%)`
-    console.log(`${results.length} PRs since ${since}: ${['tier-high', 'tier-medium', 'tier-low'].map(share).join(', ')}`)
+    const share = (tier: Tier): string => `${tier} ${counts[tier]?.length ?? 0} (${Math.round(100 * (counts[tier]?.length ?? 0) / results.length)}%)`
+    console.log(`${results.length} PRs since ${since}: ${TIERS.map(share).join(', ')}`)
     const highReasons = Object.groupBy((counts['tier-high'] ?? []).map(({ result }) => result.reasons[0].split(': ').at(-1) ?? ''), (reason) => reason)
     for (const [reason, items] of Object.entries(highReasons).sort((a, b) => (b[1]?.length ?? 0) - (a[1]?.length ?? 0))) {
         console.log(`  ${String(items?.length).padStart(4)}  ${reason}`)
@@ -35,3 +35,5 @@ function main(): void {
 }
 
 main()
+
+const TIERS: Tier[] = ['tier-high', 'tier-medium', 'tier-low']
