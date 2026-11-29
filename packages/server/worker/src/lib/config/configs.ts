@@ -63,9 +63,7 @@ const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
     [WorkerSystemProp.LOG_PRETTY]: 'false',
     [WorkerSystemProp.LOG_FILE]: 'false',
     [WorkerSystemProp.OTEL_ENABLED]: 'false',
-    // Transitional default (ADR 0004): N boxes per worker preserves main's historical behavior.
-    // The destination is concurrency 1 + horizontal replicas (ADR 0003).
-    [WorkerSystemProp.WORKER_CONCURRENCY]: '5',
+    [WorkerSystemProp.WORKER_CONCURRENCY]: '1',
     [WorkerSystemProp.CACHE_BASE_PATH]: 'cache',
     // Off by default: prewarm resolves and compiles every enabled flow on the platform, so its
     // startup memory/CPU cost grows with flow count and can OOM small workers on large instances.
