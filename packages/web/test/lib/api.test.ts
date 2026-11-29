@@ -105,6 +105,11 @@ describe('apiErrors.userFacingMessage', () => {
       'It may have been deleted. Refresh the page.',
     ],
     [
+      '404 with a server reason',
+      apError(404, 'ENTITY_NOT_FOUND', 'Chat session not found'),
+      'Chat session not found',
+    ],
+    [
       '402 generic feature disabled',
       apError(402, 'FEATURE_DISABLED', 'Feature is disabled'),
       "Your plan doesn't include this feature.",
@@ -131,6 +136,21 @@ describe('apiErrors.userFacingMessage', () => {
     ['cancelled request', new CanceledError(), fallback],
     ['plain Error', new Error('Chat session expired'), 'Chat session expired'],
     ['plain Error without a message', new Error(''), fallback],
+    [
+      'TypeError',
+      new TypeError("Cannot read properties of undefined (reading 'id')"),
+      fallback,
+    ],
+    ['SyntaxError', new SyntaxError('Unexpected token < in JSON'), fallback],
+    ['RangeError', new RangeError('Invalid array length'), fallback],
+    ['ReferenceError', new ReferenceError('foo is not defined'), fallback],
+    [
+      'ZodError',
+      Object.assign(new Error('[{"code":"invalid_type"}]'), {
+        name: 'ZodError',
+      }),
+      fallback,
+    ],
   ])('%s', (_, error, expected) => {
     expect(apiErrors.userFacingMessage(error, fallback)).toBe(expected);
   });

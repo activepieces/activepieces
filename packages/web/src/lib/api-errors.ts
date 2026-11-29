@@ -39,7 +39,11 @@ function userFacingMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
     return httpErrorMessage(error) ?? fallback;
   }
-  if (error instanceof Error && error.message.length > 0) {
+  if (
+    error instanceof Error &&
+    error.name === 'Error' &&
+    error.message.length > 0
+  ) {
     return error.message;
   }
   return fallback;
@@ -56,7 +60,7 @@ function httpErrorMessage(error: AxiosError): string | undefined {
     code === ErrorCode.ENTITY_NOT_FOUND ||
     response.status === HttpStatusCode.NotFound
   ) {
-    return t('It may have been deleted. Refresh the page.');
+    return message ?? t('It may have been deleted. Refresh the page.');
   }
   switch (code) {
     case ErrorCode.AUTHORIZATION:
