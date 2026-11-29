@@ -36,6 +36,21 @@ describe('propertyChainResolver.walkChain', () => {
         expect(resolved).toEqual([{ propertyName: 'spreadsheet', options: SPREADSHEETS, resolved: false }])
     })
 
+    it('wraps a multi-select pick in an array for the result and the next field, and keeps a given value as sent', async () => {
+        const inputs: Record<string, unknown>[] = []
+        const resolved = await propertyChainResolver.walkChain({
+            propertyChain: [{ propertyName: 'tags', match: 'budget' }, { propertyName: 'categories', selectedValue: '{{step_1.categories}}' }, { propertyName: 'sheet' }],
+            initialInput: {},
+            multiSelectProperties: new Set(['tags', 'categories']),
+            resolveOne: async ({ item, input }) => {
+                inputs.push(input)
+                return item.propertyName === 'tags' ? options(SPREADSHEETS) : options(SHEETS)
+            },
+        })
+        expect(resolved.map((rp) => rp.selectedValue)).toEqual([['ss-budget'], '{{step_1.categories}}', 0])
+        expect(inputs[1]).toEqual({ tags: ['ss-budget'], categories: '{{step_1.categories}}' })
+    })
+
     it('stops at a failed field', async () => {
         const resolved = await propertyChainResolver.walkChain({
             propertyChain: [{ propertyName: 'a', selectedValue: '1' }, { propertyName: 'b' }, { propertyName: 'c' }],
