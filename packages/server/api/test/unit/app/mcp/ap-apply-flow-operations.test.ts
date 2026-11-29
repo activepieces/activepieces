@@ -45,3 +45,21 @@ describe('applyFlowOperations.applyInOrder', () => {
         expect(outcome.applied).toHaveLength(2)
     })
 })
+
+describe('applyFlowOperations.appliedResult', () => {
+    const applied = [{ index: 0, type: 'add_step' as const, result: '✅ Done' }]
+
+    it('still reports the applied operations when the flow cannot be read back afterwards', () => {
+        const result = applyFlowOperations.appliedResult({ applied, flowId: 'flow', publishedWarning: '', review: null })
+        expect(result).not.toHaveProperty('isError')
+        expect(result.content[0].text).toContain('1. add_step: ✅ Done')
+        expect(result.content[0].text).toContain('Do not resend them')
+        expect(result.structuredContent).toEqual({ applied, flowId: 'flow' })
+    })
+
+    it('lists the remaining problems by step when the flow is read back', () => {
+        const result = applyFlowOperations.appliedResult({ applied, flowId: 'flow', publishedWarning: '', review: { problems: { step_1: ['subject is required'] }, displayName: 'Flow', flowSteps: [] } })
+        expect(result.content[0].text).toContain('- step_1: subject is required')
+        expect(result.structuredContent).toMatchObject({ applied, flowId: 'flow', displayName: 'Flow', problems: { step_1: ['subject is required'] } })
+    })
+})
