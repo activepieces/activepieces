@@ -239,6 +239,7 @@ const InviteUserDialogInternal = ({
         return;
       }
 
+      setFailedInvitations([]);
       if (invitedCount > 0 || hasLinks) {
         setInvitationResults((previous) => withRetried({ previous, results }));
       } else {
@@ -393,7 +394,6 @@ const InviteUserDialogInternal = ({
       return;
     }
 
-    setFailedInvitations([]);
     mutate({ ...data, emails: emailsToInvite });
   };
 
