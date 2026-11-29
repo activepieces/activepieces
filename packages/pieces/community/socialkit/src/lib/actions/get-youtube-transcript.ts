@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { socialkitAuth } from '../auth';
-const socialkitApiUrl = 'https://api.socialkit.dev';
+import { socialkitCommon } from '../common';
 
 export const getYoutubeTranscript = createAction({
   name: 'get_youtube_transcript',
@@ -15,7 +15,7 @@ export const getYoutubeTranscript = createAction({
   props: {
     url: Property.ShortText({
       displayName: 'YouTube Video URL',
-      description: "Copy it from the video's page in your browser.",
+      description: "The video's watch URL; copy it from your browser's address bar.",
       placeholder: 'https://www.youtube.com/watch?v=VIDEO_ID',
       required: true,
     }),
@@ -29,9 +29,11 @@ export const getYoutubeTranscript = createAction({
       data: unknown;
     }>({
       method: HttpMethod.GET,
-      url: `${socialkitApiUrl}/youtube/transcript`,
+      url: `${socialkitCommon.baseUrl}/youtube/transcript`,
+      headers: {
+        'x-access-key': accessKey.secret_text,
+      },
       queryParams: {
-        access_key: accessKey.secret_text,
         url: url,
       },
     });
