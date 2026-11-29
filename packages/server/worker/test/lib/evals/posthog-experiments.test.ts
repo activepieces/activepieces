@@ -141,7 +141,7 @@ describe('posthogExperiments.upload', () => {
         await posthogExperiments.upload({ runs: [{ candidate, trial: 0, verdict: 'pass', scores, stops: [], transcript: '' }], suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: {} })
 
         const items = request.mock.calls.flatMap(([params]) => UploadBody.safeParse(params.body).data?.items ?? [])
-        expect(items.find((item) => item.case_key === 'case-1')).toEqual(expect.objectContaining({ dataset_item_identifier: 'item-1', dataset_item_version_id: 'v3' }))
+        expect(items.find((item) => item.case_key === 'case-1')).toEqual(expect.objectContaining({ dataset_item_identifier: 'item-1', dataset_item_version_identifier: 'v3' }))
     })
 })
 
