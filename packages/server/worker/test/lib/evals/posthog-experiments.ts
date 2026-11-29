@@ -27,18 +27,24 @@ async function upload({ runs, suiteKey, runSource, applicationVersion, modelVers
             expected_result_count: results.length,
         },
     })
-    for (const batch of chunk(uploaded, UPLOAD_BATCH_RUNS)) {
+    // PostHog rejects an upload whose `results` list is empty, and the tool-definitions item has no
+    // scores. Send it with the last batch of scored runs instead of in a request of its own.
+    const toolItem = { id: randomUUID(), case_key: TOOL_DEFINITIONS_KEY, trial: '0', payload: { input: { tools: toolFingerprints }, output: '', expected_output: {}, metadata: {} } }
+    const batches = chunk(uploaded, UPLOAD_BATCH_RUNS)
+    if (batches.length === 0) {
+        batches.push([])
+    }
+    for (const [index, batch] of batches.entries()) {
+        const isLast = index === batches.length - 1
         await posthogDataset.request({
             path: `${EXPERIMENTS_PATH}${id}/upload/`,
             method: 'POST',
-            body: { items: batch.map(itemFor), results: batch.flatMap(({ run, itemId }) => resultsFor({ scores: run.scores, itemId, scorers })) },
+            body: {
+                items: [...batch.map(itemFor), ...(isLast ? [toolItem] : [])],
+                results: batch.flatMap(({ run, itemId }) => resultsFor({ scores: run.scores, itemId, scorers })),
+            },
         })
     }
-    await posthogDataset.request({
-        path: `${EXPERIMENTS_PATH}${id}/upload/`,
-        method: 'POST',
-        body: { items: [{ id: randomUUID(), case_key: TOOL_DEFINITIONS_KEY, trial: '0', payload: { input: { tools: toolFingerprints }, output: '', expected_output: {}, metadata: {} } }], results: [] },
-    })
     await posthogDataset.request({ path: `${EXPERIMENTS_PATH}${id}/complete/`, method: 'POST', body: {} })
     return id
 }

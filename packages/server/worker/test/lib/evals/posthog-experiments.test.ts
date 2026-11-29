@@ -143,6 +143,23 @@ describe('posthogExperiments.upload', () => {
         const items = request.mock.calls.flatMap(([params]) => UploadBody.safeParse(params.body).data?.items ?? [])
         expect(items.find((item) => item.case_key === 'case-1')).toEqual(expect.objectContaining({ dataset_item_identifier: 'item-1', dataset_item_version_identifier: 'v3' }))
     })
+
+    it('never sends an upload with an empty results list when there are scored runs', async () => {
+        request.mockReset()
+        request.mockImplementation(async ({ path, query }) => path === '/llm_analytics/score_definitions/'
+            ? { results: [{ id: 'def', name: query?.['search'], archived: false, current_version_id: `ver-${query?.['search']}` }] }
+            : {})
+        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [] }
+        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '' } }
+
+        await posthogExperiments.upload({ runs: [{ candidate, trial: 0, verdict: 'pass', scores, stops: [], transcript: '' }], suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: { ap_list_flows: 'abc123' } })
+
+        const uploads = request.mock.calls.map(([params]) => params).filter((params) => params.path.endsWith('/upload/'))
+        expect(uploads.length).toBeGreaterThan(0)
+        uploads.forEach((params) => expect((params.body as { results: unknown[] }).results.length).toBeGreaterThan(0))
+        const items = uploads.flatMap((params) => UploadBody.safeParse(params.body).data?.items ?? [])
+        expect(items.map((item) => item.case_key)).toContain('tool-definitions')
+    })
 })
 
 const UploadBody = z.object({ items: z.array(z.looseObject({ case_key: z.string(), payload: z.unknown() })) })
