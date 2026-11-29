@@ -453,6 +453,72 @@ describe('review round 2', () => {
   });
 });
 
+describe('new tag names', () => {
+  it('addTagToContact reuses an existing tag on a case-insensitive exact match and does not create one', async () => {
+    ok({ body: { items: [{ id: 7, name: 'VIP Customer' }, { id: 8, name: 'vip customer extra' }], hasMore: false } });
+    ok({ body: undefined, status: 204 });
+    const result = await runAction({ action: addTagToContact, props: { contactId: 5, tagSource: 'new', newTagName: 'vip customer' } });
+    expect(sendRequest).toHaveBeenCalledTimes(2);
+    expect(request(0).method).toBe('GET');
+    expect(request(0).url).toBe(`${BASE}/tags`);
+    expect(request(0).queryParams).toMatchObject({ query: 'vip customer' });
+    expect(sendRequest.mock.calls.some((call) => call[0].method === 'POST' && call[0].url === `${BASE}/tags`)).toBe(false);
+    expect(request(1).method).toBe('POST');
+    expect(request(1).url).toBe(`${BASE}/contacts/5/tags`);
+    expect(request(1).body).toEqual({ tagId: 7 });
+    expect(result).toMatchObject({ success: true, tagId: 7, tagCreated: false });
+  });
+
+  it('addTagToContact creates a missing tag, then assigns it', async () => {
+    ok({ body: { items: [], hasMore: false } });
+    ok({ body: { id: 9, name: 'fresh' }, status: 201 });
+    ok({ body: undefined, status: 204 });
+    const result = await runAction({ action: addTagToContact, props: { contactId: 5, tagSource: 'new', newTagName: 'fresh' } });
+    expect(sendRequest).toHaveBeenCalledTimes(3);
+    expect(request(1).method).toBe('POST');
+    expect(request(1).url).toBe(`${BASE}/tags`);
+    expect(request(1).body).toEqual({ name: 'fresh' });
+    expect(request(2).url).toBe(`${BASE}/contacts/5/tags`);
+    expect(request(2).body).toEqual({ tagId: 9 });
+    expect(result).toMatchObject({ success: true, tagId: 9, tagCreated: true });
+  });
+
+  it('createContact with two new tag names creates only the missing one and counts it', async () => {
+    ok({ body: { id: 42, email: 'new@b.co' }, status: 201 });
+    ok({ body: { items: [{ id: 7, name: 'VIP' }], hasMore: false } });
+    ok({ body: undefined, status: 204 });
+    ok({ body: { items: [], hasMore: false } });
+    ok({ body: { id: 9, name: 'fresh' }, status: 201 });
+    ok({ body: undefined, status: 204 });
+    const result = await runAction({
+      action: createContact,
+      props: { email: 'new@b.co', tagSource: 'new', newTagNames: [{ name: 'vip' }, { name: 'fresh' }] },
+    });
+    const tagCreations = sendRequest.mock.calls.filter((call) => call[0].method === 'POST' && call[0].url === `${BASE}/tags`);
+    expect(tagCreations).toHaveLength(1);
+    expect(tagCreations[0][0].body).toEqual({ name: 'fresh' });
+    expect(request(2).body).toEqual({ tagId: 7 });
+    expect(request(5).body).toEqual({ tagId: 9 });
+    expect(result).toMatchObject({ newTagsCreated: 1, totalTagsAssigned: 2 });
+  });
+
+  it('createContact still counts a tag it created when assigning it fails', async () => {
+    ok({ body: { id: 42, email: 'new@b.co' }, status: 201 });
+    ok({ body: { items: [], hasMore: false } });
+    ok({ body: { id: 9, name: 'fresh' }, status: 201 });
+    fail({ status: 500, body: { detail: 'boom' } });
+    const result = await runAction({
+      action: createContact,
+      props: { email: 'new@b.co', tagSource: 'new', newTagNames: [{ name: 'fresh' }] },
+    });
+    expect(result).toMatchObject({
+      newTagsCreated: 1,
+      totalTagsAssigned: 0,
+      tagResults: [{ tagName: 'fresh', success: false }],
+    });
+  });
+});
+
 describe('greptile round 1', () => {
   it('both tag triggers keep every top-level field of the delivery', async () => {
     const body = { contact: CONTACT, tag: { id: 7, name: 'vip' }, addedAt: '2026-09-30T10:00:00+00:00', source: 'api' };
