@@ -119,6 +119,10 @@ function stringMap(value: unknown): Record<string, string> {
     if (typeof item === 'string') {
       return [[key, item]];
     }
+    if (Array.isArray(item)) {
+      const parts = item.filter((part): part is string => typeof part === 'string');
+      return parts.length > 0 ? [[key, parts.join(', ')]] : [];
+    }
     return typeof item === 'number' || typeof item === 'boolean' ? [[key, String(item)]] : [];
   });
   return Object.fromEntries(entries);

@@ -669,6 +669,12 @@ describe('custom api call', () => {
     expect(request.headers).toEqual({ 'X-Id': 'a', Authorization: 'Bearer key' });
   });
 
+  it('joins array-valued headers instead of dropping them', async () => {
+    sendRequest.mockResolvedValueOnce({ status: 200, headers: {}, body: {} });
+    await run({ ...props('/graphql'), headers: { Accept: ['application/json', 'text/plain'], Empty: [] } });
+    expect(sendRequest.mock.calls[0][0].headers).toEqual({ Accept: 'application/json, text/plain', Authorization: 'Bearer key' });
+  });
+
   it('accepts a full URL on api.buffer.com and refuses any other host', async () => {
     sendRequest.mockResolvedValue({ status: 200, headers: {}, body: {} });
     await run(props('https://api.buffer.com/'));
