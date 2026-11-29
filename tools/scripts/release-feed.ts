@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { parseArgs } from 'util'
-import { ReleaseFeed, ReleaseFeedEntry, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag } from '../../packages/core/shared/src/lib/core/release-feed'
+import { ReleaseFeed, ReleaseFeedEntry, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 
 function kindOf({ tag }: { tag: string }): ReleaseKind {
@@ -97,18 +97,7 @@ function readReleaseNoteFiles({ dir }: { dir: string }): WrittenReleaseNote[] {
 }
 
 function sortFeed({ feed }: { feed: ReleaseFeed }): ReleaseFeed {
-    return [...feed].sort((a, b) => breakingChangesRender.compareVersions({ a: b.tag, b: a.tag }))
-}
-
-function verifyPublished({ expected, published, releaseNotes }: { expected: ReleaseFeed, published: ReleaseFeed, releaseNotes: WrittenReleaseNote[] }): string[] {
-    const publishedTags = new Set(published.map((entry) => entry.tag))
-    const missing = expected.filter((entry) => !publishedTags.has(entry.tag)).map((entry) => `${entry.tag} is missing from the published feed`)
-    const current = new Map(rebuild({ feed: published, releaseNotes }).map((entry) => [entry.tag, entry]))
-    const stale = published.filter((entry) => {
-        const rebuilt = current.get(entry.tag)
-        return rebuilt?.releaseNotes !== entry.releaseNotes || rebuilt?.avoid?.reason !== entry.avoid?.reason
-    }).map((entry) => `${entry.tag} has releaseNotes or avoid that differ from its release note file`)
-    return [...missing, ...stale]
+    return [...feed].sort((a, b) => releaseVersion.compare({ a: b.tag, b: a.tag }))
 }
 
 function parseFeed({ text, source }: { text: string, source: string }): ReleaseFeed {
@@ -143,7 +132,6 @@ function main(): void {
             'migrations': { type: 'string' },
             'cdn': { type: 'string' },
             'out': { type: 'string' },
-            'expect': { type: 'string' },
             'notes-dir': { type: 'string', default: RELEASE_NOTES_DIR },
         },
     })
@@ -180,18 +168,6 @@ function main(): void {
         console.log(`${out}: ${merged.length} release(s) from ${file} merged with ${cdn}, releaseNotes and avoid rebuilt from ${releaseNotes.length} file(s) in ${notesDir}.`)
         return
     }
-    if (command === 'verify') {
-        const { cdn, expect } = values
-        if (cdn === undefined || expect === undefined) {
-            fail({ message: USAGE })
-        }
-        const problems = verifyPublished({ expected: readFeed({ file: expect }), published: readFeed({ file: cdn }), releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
-        if (problems.length > 0) {
-            fail({ message: problems.join('\n') })
-        }
-        console.log(`${cdn} holds every release in ${expect} with current releaseNotes and avoid.`)
-        return
-    }
     if (command === 'check-notes') {
         const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
         console.log(`${notesDir}: ${releaseNotes.length} release note file(s) match the schema.`)
@@ -220,13 +196,12 @@ const USAGE = [
     '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
-    '  bun tools/scripts/release-feed.ts verify --cdn <published copy> --expect <uploaded file> [--notes-dir <dir>]',
 ].join('\n')
 
 export const RELEASES_FILE = 'releases.json'
 export const RELEASE_NOTES_DIR = 'docs/install/reference/releases'
 
-export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, verifyPublished, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize }
+export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize }
 
 export type WrittenReleaseNote = {
     version: string
