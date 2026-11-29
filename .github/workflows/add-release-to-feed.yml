@@ -1,0 +1,204 @@
+name: Add Release To Feed
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to add or update in releases.json (e.g., 0.94.0, 0.93.2-hotfix.1, 0.95.0-rc.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: add-release-to-feed-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  add-release:
+    if: github.repository == 'activepieces/activepieces'
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag
+        id: tag
+        run: |
+          if [[ "$TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(rc|hotfix)\.(0|[1-9][0-9]*))?$ ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            echo "::notice::$TAG is not a self-hosted release tag (X.Y.Z, X.Y.Z-rc.N or X.Y.Z-hotfix.N), so it is not added to releases.json."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$TAG is not a release tag (X.Y.Z, X.Y.Z-rc.N or X.Y.Z-hotfix.N)."
+            exit 1
+          fi
+
+      - name: Checkout main
+        if: steps.tag.outputs.release == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          token: ${{ secrets.CROWDIN_PRS }}
+
+      - name: Check out the tag next to main
+        if: steps.tag.outputs.release == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          git worktree add --detach "$RUNNER_TEMP/release-tag" "refs/tags/$TAG"
+          cp tools/scripts/check-release-migrations.ts "$RUNNER_TEMP/release-tag/tools/scripts/check-release-migrations.ts"
+
+      - name: Setup nodejs
+        if: steps.tag.outputs.release == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Setup Bun
+        if: steps.tag.outputs.release == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Count the migrations in the tag
+        if: steps.tag.outputs.release == 'true'
+        working-directory: ${{ runner.temp }}/release-tag
+        run: |
+          bun install --frozen-lockfile
+          bunx turbo run build --filter=@activepieces/shared --filter=@activepieces/server-utils
+          bun tools/scripts/check-release-migrations.ts "$TAG" --json > "$RUNNER_TEMP/migrations.json"
+          cat "$RUNNER_TEMP/migrations.json"
+
+      - name: Read the image digest and release time
+        if: steps.tag.outputs.release == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for ATTEMPT in $(seq 1 30); do
+            DIGEST="$(docker buildx imagetools inspect "activepieces/activepieces:$TAG" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)"
+            if [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              break
+            fi
+            echo "activepieces/activepieces:$TAG is not in the registry yet (attempt $ATTEMPT of 30), waiting 30 seconds."
+            sleep 30
+          done
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Could not read the digest of activepieces/activepieces:$TAG (got '$DIGEST')."; exit 1; }
+          RELEASED_AT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "released_at=$RELEASED_AT" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.tag.outputs.release == 'true'
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Add the release to releases.json
+        if: steps.tag.outputs.release == 'true'
+        env:
+          DIGEST: ${{ steps.release.outputs.digest }}
+          RELEASED_AT: ${{ steps.release.outputs.released_at }}
+        run: |
+          bun tools/scripts/breaking-changes-rollover.ts "$TAG"
+          bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")"
+
+      - name: Publish release feed
+        if: steps.tag.outputs.release == 'true'
+        uses: ./.github/actions/publish-release-feed
+        with:
+          access-key-id: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          bucket: ${{ secrets.CDN_S3_BUCKET }}
+          endpoint: ${{ secrets.CDN_S3_ENDPOINT }}
+          expect-tag: ${{ env.TAG }}
+
+      - name: Push the releases.json branch
+        if: steps.tag.outputs.release == 'true'
+        id: push
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          BUCKET: ${{ secrets.CDN_S3_BUCKET }}
+          ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          DIGEST: ${{ steps.release.outputs.digest }}
+          RELEASED_AT: ${{ steps.release.outputs.released_at }}
+          BRANCH: automated/release-feed
+        run: |
+          git config --local user.email "abdulyki+automatedcommits@activepieces.com"
+          git config --local user.name "automated-commits-ap"
+          for ATTEMPT in 1 2 3 4 5; do
+            git fetch --no-tags --depth=1 origin main
+            LEASE="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+            git reset -q --hard
+            git checkout -q -B "$BRANCH" FETCH_HEAD
+            bun tools/scripts/breaking-changes-rollover.ts "$TAG" > /dev/null
+            bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")"
+            aws s3api get-object --bucket "$BUCKET" --key releases/releases.json --endpoint-url "$ENDPOINT" "$RUNNER_TEMP/releases.current.json" > /dev/null
+            bun tools/scripts/release-feed.ts merge --cdn "$RUNNER_TEMP/releases.current.json" --out releases.json
+            if git diff --quiet -- releases.json; then
+              echo "releases.json on main already holds $TAG and every other published release."
+              exit 0
+            fi
+            TAGS="$(git diff -U0 -- releases.json | sed -n 's/^+    "tag": "\(.*\)",$/\1/p' | paste -sd, - | sed 's/,/, /g')"
+            git add releases.json
+            git commit -q -m "chore(release): add ${TAGS:-$TAG} to releases.json"
+            if git push --force-with-lease="refs/heads/$BRANCH:$LEASE" origin "HEAD:refs/heads/$BRANCH"; then
+              echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+              echo "tags=${TAGS:-$TAG}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Another run pushed $BRANCH first (attempt $ATTEMPT), rebuilding it."
+            sleep 3
+          done
+          echo "::error::Could not push $BRANCH after 5 attempts."
+          exit 1
+
+      - name: Open the releases.json PR
+        if: steps.push.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.CROWDIN_PRS }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          TAGS: ${{ steps.push.outputs.tags }}
+        run: |
+          TITLE="chore(release): add $TAGS to releases.json"
+          BODY="$(printf '%s\n' \
+            "\`$TAGS\` was published and is already in the release feed on the CDN (see SRE-350). This PR adds it to \`releases.json\` on \`main\`, so the next publish keeps it from the repo. The branch is rebuilt from \`main\` and the published feed on every release, so one PR carries every release not yet on \`main\`." \
+            "" \
+            "### Breaking change?" \
+            "" \
+            "- [x] no, reviewed, not breaking (release feed data only)" \
+            "- [ ] yes, technical" \
+            "- [ ] yes, functional" \
+            "" \
+            "### Security impact?" \
+            "" \
+            "- [x] no, reviewed, no security impact" \
+            "- [ ] yes, security-sensitive")"
+          PR_NUMBER="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$PR_NUMBER" ]; then
+            echo "An open PR from $BRANCH already exists, updating its title and body."
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" -X PATCH -f title="$TITLE" -f body="$BODY"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$TITLE" \
+              --body "$BODY" \
+              --label skip-changelog \
+              --label automated
+          fi
+
+      - name: Notify Discord on failure
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
+            '{content: "🚨 **Add Release To Feed Workflow Failed** 🚨\n\n**Tag:** \($tag)\n**Action URL:** \($url)\n\nThe release was not added to the release feed. Rerun it with workflow_dispatch and the tag after fixing the cause."}' \
+            | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"
