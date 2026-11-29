@@ -91,10 +91,7 @@ export const UpdateUserDialog = ({
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(
-          error,
-          t("Couldn't change role"),
-        ),
+        message: apiErrors.userFacingMessage(error, t("Couldn't change role")),
       });
     },
   });

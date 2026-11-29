@@ -120,10 +120,7 @@ function RoleDialogBody({
         setSaveError(
           isDuplicateNameError(error)
             ? t('nameAlreadyTaken', { name: name.trim() })
-            : apiErrors.userFacingMessage(
-                error,
-                t("Couldn't save role"),
-              ),
+            : apiErrors.userFacingMessage(error, t("Couldn't save role")),
         ),
     });
   const { mutateAsync: deleteRole } = projectRoleMutations.useDeleteProjectRole(
