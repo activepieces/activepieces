@@ -333,17 +333,22 @@ function returnedPage(output: unknown): boolean {
 }
 
 function searchResults(output: unknown): SubagentLink[] {
-    const parsed = largeResultUtils.cutBodyOf(parseToJsonIfPossible(output))
-    if (!isObject(parsed) || !Array.isArray(parsed['results'])) {
+    const parsed = parseToJsonIfPossible(output)
+    const results = resultsOf(parsed) ?? resultsOf(largeResultUtils.cutBodyOf(parsed))
+    if (isNil(results)) {
         return []
     }
-    return parsed['results'].flatMap((result): SubagentLink[] => {
+    return results.flatMap((result): SubagentLink[] => {
         if (!isObject(result) || typeof result['url'] !== 'string' || result['url'].length === 0) {
             return []
         }
         const title = typeof result['title'] === 'string' && result['title'].length > 0 ? result['title'] : undefined
         return [{ url: result['url'], ...(isNil(title) ? {} : { title }) }]
     })
+}
+
+function resultsOf(value: unknown): unknown[] | null {
+    return isObject(value) && Array.isArray(value['results']) ? value['results'] : null
 }
 
 function sumTokens(tokens: TaskTokens[]): TaskTokens {

@@ -1,5 +1,5 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, SaveFullOutput } from '@activepieces/server-utils'
+import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, MAX_TOOL_RESULT_CHARS, MAX_UNSAVED_TOOL_RESULT_CHARS, RUN_CODE_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
@@ -102,7 +102,12 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         tokenBudgetSpent,
     ]
     const reroutedCallIds = new Set<string>()
-    const boundedTools = boundToolOutputs({ tools, saveFullOutput })
+    const rawToolOutputs = new Map<string, unknown>()
+    const boundedTools = boundToolOutputs({
+        tools,
+        saveFullOutput,
+        onCut: ({ toolCallId, rawOutput }) => rawToolOutputs.set(toolCallId, rawOutput),
+    })
     const skillSurface = isNil(skills) ? null : buildSkillSurface({
         tools: boundedTools,
         surface: skills.surface,
@@ -264,7 +269,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             totalOutputTokens += stepUsage.outputTokens ?? 0
             toolDurationMs += stepToolMs
             stepToolMs = 0
-            uiParts.push(...agentAiUtils.buildStepParts({ content: content as ContentPartLike[] }))
+            uiParts.push(...agentAiUtils.buildStepParts({ content: content as ContentPartLike[], rawOutputs: rawToolOutputs }))
+            rawToolOutputs.clear()
             currentAttemptMessages = [...currentAttemptMessages, ...agentAiUtils.collectStepMessages([{ response }])]
             const responseMessages = [...accumulatedResponseMessages, ...currentAttemptMessages]
             onProgress({ uiParts: [...uiParts], responseMessages })
@@ -467,7 +473,7 @@ export function wrapToolsWithFailureGuard({ tools, log }: { tools: ToolSet, log:
         }
         guarded[name] = {
             ...toolDef,
-            execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => {
+            execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
                 const key = `${name}::${fingerprintInput({ toolName: name, input })}`
                 if ((failureCounts.get(key) ?? 0) >= MAX_IDENTICAL_TOOL_FAILURES) {
                     log.warn({ tool: { name } }, 'Short-circuited repeated unproductive tool call')
@@ -632,13 +638,31 @@ function boundContextForStep({ baseMessages, steps, systemPrompt, provider, clea
     return { messages: agentAiUtils.stripThinkingBlocks(cleared.messages, provider), clearBefore: cleared.clearBefore }
 }
 
-function boundToolOutputs({ tools, saveFullOutput }: { tools: ToolSet, saveFullOutput: RunAgentTurnParams['saveFullOutput'] }): ToolSet {
+export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
+    tools: ToolSet
+    saveFullOutput: RunAgentTurnParams['saveFullOutput']
+    onCut: (cut: { toolCallId: string, rawOutput: unknown }) => void
+}): ToolSet {
+    const canReadSavedOutput = Object.hasOwn(tools, RUN_CODE_TOOL_NAME)
+    const limits = canReadSavedOutput
+        ? { maxChars: MAX_TOOL_RESULT_CHARS, ...spreadIfDefined('saveFullOutput', saveFullOutput) }
+        : { maxChars: MAX_UNSAVED_TOOL_RESULT_CHARS }
     return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
         const execute = toolDef.execute
         if (isNil(execute) || SHAPED_OUTPUT_TOOL_NAMES.includes(name)) {
             return [name, toolDef]
         }
-        return [name, { ...toolDef, execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => largeResultUtils.boundToolResult({ result: await execute(input, options), toolName: name, ...spreadIfDefined('saveFullOutput', saveFullOutput) }) }]
+        return [name, {
+            ...toolDef,
+            execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
+                const rawOutput = await execute(input, options)
+                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...limits })
+                if (bounded !== rawOutput) {
+                    onCut({ toolCallId: options.toolCallId, rawOutput })
+                }
+                return bounded
+            },
+        }]
     }))
 }
 

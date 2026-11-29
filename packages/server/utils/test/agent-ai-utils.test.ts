@@ -309,6 +309,19 @@ describe('buildStepParts — ap_run_code', () => {
         const parts = agentAiUtils.buildStepParts({ content })
         expect(parts.find((p) => p.type === 'file')).toBeUndefined()
     })
+
+    it('keeps the file cards of a cut result by reading the files from the uncut output', () => {
+        const producedFiles = [{ fileId: 'file_1', url: `https://api.example.com/v1/files/file_1?token=${'t'.repeat(300)}`, mediaType: 'text/csv', fileName: 'rows.csv', byteSize: 99 }]
+        const cutOutput = { content: [{ type: 'text', text: '✅ Code ran.' }, { type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }] }
+        const content = [
+            { type: 'tool-call', toolCallId: 'call_code', toolName: 'ap_run_code', input: { code: 'export const code = async () => ({})' } },
+            { type: 'tool-result', toolCallId: 'call_code', toolName: 'ap_run_code', output: { type: 'json', value: cutOutput } },
+        ]
+        const parts = agentAiUtils.buildStepParts({ content, rawOutputs: new Map([['call_code', { text: '✅ Code ran.', producedFiles }]]) })
+
+        expect(parts.find((p) => p.type === 'file')).toMatchObject({ type: 'file', fileId: 'file_1', fileName: 'rows.csv' })
+        expect(parts.find((p) => p.type === PersistedAgentPartType.TOOL_CALL)).toMatchObject({ output: cutOutput })
+    })
 })
 
 function toolResults({ count, chars, toolName = 'ap_explore_data' }: { count: number, chars: number, toolName?: string }): ModelMessage[] {

@@ -1,8 +1,8 @@
 import { isObject, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 
-async function boundToolResult({ result, toolName, saveFullOutput }: { result: unknown, toolName: string, saveFullOutput?: SaveFullOutput }): Promise<unknown> {
+async function boundToolResult({ result, toolName, saveFullOutput, maxChars = MAX_TOOL_RESULT_CHARS }: { result: unknown, toolName: string, saveFullOutput?: SaveFullOutput, maxChars?: number }): Promise<unknown> {
     const total = visibleSize(result)
-    if (total <= MAX_TOOL_RESULT_CHARS) {
+    if (total <= maxChars) {
         return result
     }
     const { parts, kept } = splitResult(result)
@@ -12,6 +12,7 @@ async function boundToolResult({ result, toolName, saveFullOutput }: { result: u
     return fitOutput({
         parts: mapData({ parts, map: (value) => expandJson({ value }) }),
         kept,
+        maxChars,
         notice: (shown) => cutNotice({ shown, total, saved }),
     })
 }
@@ -51,15 +52,15 @@ function savedFileNoteOf(output: unknown): string {
     return fileId === undefined ? '' : ` Full output: file ${fileId} via ${RUN_CODE_TOOL_NAME}.`
 }
 
-function fitOutput({ parts, kept, notice }: { parts: Part[], kept: Record<string, unknown>, notice: (shown: number) => string }): Record<string, unknown> {
-    const emptyOutput = { content: [{ type: 'text', text: notice(MAX_TOOL_RESULT_CHARS) }], ...kept }
-    const fitted = fitParts({ parts, budget: MAX_TOOL_RESULT_CHARS - visibleSize(emptyOutput) })
-    const escapeTrimmed = trimOvershoot({ shown: fitted, kept, notice, ratio: escapeRatio(fitted) })
-    return toOutput({ shown: trimOvershoot({ shown: escapeTrimmed, kept, notice, ratio: 1 }), kept, notice })
+function fitOutput({ parts, kept, maxChars, notice }: { parts: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string }): Record<string, unknown> {
+    const emptyOutput = { content: [{ type: 'text', text: notice(maxChars) }], ...kept }
+    const fitted = fitParts({ parts, budget: maxChars - visibleSize(emptyOutput) })
+    const escapeTrimmed = trimOvershoot({ shown: fitted, kept, maxChars, notice, ratio: escapeRatio(fitted) })
+    return toOutput({ shown: trimOvershoot({ shown: escapeTrimmed, kept, maxChars, notice, ratio: 1 }), kept, notice })
 }
 
-function trimOvershoot({ shown, kept, notice, ratio }: { shown: Part[], kept: Record<string, unknown>, notice: (shown: number) => string, ratio: number }): Part[] {
-    const overshoot = visibleSize(toOutput({ shown, kept, notice })) - MAX_TOOL_RESULT_CHARS
+function trimOvershoot({ shown, kept, maxChars, notice, ratio }: { shown: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string, ratio: number }): Part[] {
+    const overshoot = visibleSize(toOutput({ shown, kept, notice })) - maxChars
     if (overshoot <= 0) {
         return shown
     }
@@ -290,7 +291,6 @@ const KEPT_FIELDS_CHARS = 1_000
 const SHAPE_FIELD_LIMIT = 8
 const SHAPE_KEY_CHARS = 40
 const SAVED_FILE_PREFIX = 'Full output is saved as file'
-const RUN_CODE_TOOL_NAME = 'ap_run_code'
 const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`)
 const ENVELOPE_KEYS = ['content', 'structuredContent']
 const SMALLEST_LIMITS: ShrinkLimits = { maxStringLength: 40, maxArrayItems: 10 }
@@ -312,6 +312,10 @@ type ShrinkLimits = { maxStringLength: number, maxArrayItems: number }
 export const MAX_TOOL_RESULT_CHARS = 40_000
 
 export const MAX_TOOL_RESULT_BYTES = 128 * 1024
+
+export const MAX_UNSAVED_TOOL_RESULT_CHARS = 128 * 1024
+
+export const RUN_CODE_TOOL_NAME = 'ap_run_code'
 
 export const CUT_NOTICE_PREFIX = '[Output cut:'
 

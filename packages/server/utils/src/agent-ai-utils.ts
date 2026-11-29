@@ -213,8 +213,9 @@ type ContentPartLike = {
     filename?: string
 }
 
-function buildStepParts({ content }: {
+function buildStepParts({ content, rawOutputs }: {
     content: ContentPartLike[]
+    rawOutputs?: ReadonlyMap<string, unknown>
 }): PersistedAgentPart[] {
     const resultMap = new Map<string, ContentPartLike>()
     for (const part of content) {
@@ -265,6 +266,7 @@ function buildStepParts({ content }: {
                 const result = part.toolCallId ? resultMap.get(part.toolCallId) : undefined
                 const threw = result?.type === 'tool-error'
                 const rawOutput = result?.output ? agentPersistenceUtils.unwrapToolOutput(result.output) : undefined
+                const cardOutput = (part.toolCallId ? rawOutputs?.get(part.toolCallId) : undefined) ?? rawOutput
                 const title = typeof input['title'] === 'string' ? input['title'] : undefined
                 const description = typeof input['description'] === 'string' ? input['description'] : undefined
                 parts.push({
@@ -278,15 +280,15 @@ function buildStepParts({ content }: {
                     status: result && !threw && part.invalid !== true ? PersistedToolCallStatus.COMPLETED : PersistedToolCallStatus.ERROR,
                     ...spreadIfDefined('errorText', threw && !isNil(result.error) ? toError(result.error).message : undefined),
                 })
-                if (toolName === 'ap_execute_action' && typeof rawOutput === 'object' && rawOutput !== null && 'batchProgress' in rawOutput) {
+                if (toolName === 'ap_execute_action' && typeof cardOutput === 'object' && cardOutput !== null && 'batchProgress' in cardOutput) {
                     parts.push({
                         type: PersistedAgentPartType.BATCH_PROGRESS,
-                        data: (rawOutput as Record<string, unknown>)['batchProgress'] as Record<string, unknown>,
+                        data: (cardOutput as Record<string, unknown>)['batchProgress'] as Record<string, unknown>,
                     })
                 }
                 if (toolName === 'ap_set_build_plan') {
-                    const buildId = typeof toRecord(rawOutput)['buildId'] === 'string' ? toRecord(rawOutput)['buildId'] : undefined
-                    const plan = toRecord(rawOutput)['plan']
+                    const buildId = typeof toRecord(cardOutput)['buildId'] === 'string' ? toRecord(cardOutput)['buildId'] : undefined
+                    const plan = toRecord(cardOutput)['plan']
                     if (typeof buildId === 'string') {
                         parts.push({
                             type: PersistedAgentPartType.BUILD_PLAN,
@@ -296,7 +298,7 @@ function buildStepParts({ content }: {
                     }
                 }
                 if (toolName === 'ap_generate_image' && result) {
-                    const out = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
+                    const out = typeof cardOutput === 'object' && cardOutput !== null ? cardOutput as Record<string, unknown> : {}
                     const imageUrl = typeof out['url'] === 'string' ? out['url'] : undefined
                     const imageFileId = typeof out['fileId'] === 'string' ? out['fileId'] : undefined
                     if (imageUrl && imageFileId) {
@@ -314,7 +316,7 @@ function buildStepParts({ content }: {
                     }
                 }
                 if (toolName === 'ap_run_code' && result) {
-                    const out = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
+                    const out = typeof cardOutput === 'object' && cardOutput !== null ? cardOutput as Record<string, unknown> : {}
                     const producedFiles = Array.isArray(out['producedFiles']) ? out['producedFiles'] : []
                     for (const file of producedFiles) {
                         if (typeof file !== 'object' || file === null) continue
@@ -337,7 +339,8 @@ function buildStepParts({ content }: {
                 }
                 if (toolName === 'ap_execute_action' && result) {
                     const outputRecord = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
-                    const meta = typeof outputRecord['_meta'] === 'object' && outputRecord['_meta'] !== null ? outputRecord['_meta'] as Record<string, unknown> : undefined
+                    const cardMeta = toRecord(cardOutput)['_meta']
+                    const meta = isObject(cardMeta) ? cardMeta : undefined
                     const connectionLabel = typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined
                     const firstContentText = Array.isArray(outputRecord['content']) && typeof outputRecord['content'][0]?.['text'] === 'string' ? outputRecord['content'][0]['text'] as string : ''
                     const isAppSuccess = result.type === 'tool-result'

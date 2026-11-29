@@ -1,4 +1,5 @@
 import { AIProviderName } from '@activepieces/core-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { PersistedAgentPartType, PersistedToolCallStatus, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -157,6 +158,25 @@ describe('createTaskSubagentTools', () => {
 
         const result = await tasks['ap_run_task'].execute?.({ title: 'Research', brief: 'Find out' }, EXECUTION_OPTIONS)
 
+        expect(result).toMatchObject({ activity: { timeline: [{ kind: 'search', query: 'pricing', results: [{ url: 'https://ok.com/plans', title: 'Plans' }] }] } })
+    })
+
+    it('keeps the links a cut search left at the top level', async () => {
+        const cut = await largeResultUtils.boundToolResult({ result: { query: 'pricing', answer: 'a'.repeat(50_000), results: [{ title: 'Plans', url: 'https://ok.com/plans' }] }, toolName: 'ap_web_search' })
+        runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
+            await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'Found it.', artifacts: [] }, EXECUTION_OPTIONS)
+            return {
+                ...turnResult(),
+                uiParts: [
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: cut },
+                ],
+            }
+        })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search']) })
+
+        const result = await tasks['ap_run_task'].execute?.({ title: 'Research', brief: 'Find out' }, EXECUTION_OPTIONS)
+
+        expect(largeResultUtils.wasCut(cut)).toBe(true)
         expect(result).toMatchObject({ activity: { timeline: [{ kind: 'search', query: 'pricing', results: [{ url: 'https://ok.com/plans', title: 'Plans' }] }] } })
     })
 
