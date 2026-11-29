@@ -1,8 +1,7 @@
 import { createPiece } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { bufferAuth } from './lib/common/auth';
-import { bufferClient } from './lib/common/client';
+import { bufferCustomApiCall } from './lib/actions/custom-api-call';
 import { createPost } from './lib/actions/create-post';
 import { createIdea } from './lib/actions/create-idea';
 import { listOrganizations } from './lib/actions/ai/list-organizations';
@@ -45,22 +44,7 @@ export const buffer = createPiece({
     listIdeaGroups,
     getPostMetrics,
     listTags,
-    createCustomApiCallAction({
-      baseUrl: () => bufferClient.apiUrl,
-      auth: bufferAuth,
-      props: {
-        url: {
-          description: `Full URL, or a path relative to ${bufferClient.apiUrl}. Buffer's API is GraphQL and takes POST requests.`,
-          placeholder: bufferClient.apiUrl,
-        },
-        body: {
-          description: 'A GraphQL request: {"query": "...", "variables": {}}',
-        },
-      },
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text}`,
-      }),
-    }),
+    bufferCustomApiCall,
   ],
   triggers: [newChannel, newQueueItem, newSentItem],
 });
