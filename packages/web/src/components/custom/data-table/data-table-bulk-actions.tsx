@@ -10,10 +10,10 @@ interface DataTableBulkActionsProps<TData> {
   actions: Array<{
     render: (
       selectedRows: TData[],
-      resetSelection: () => void,
+      resetSelection: (keepIds?: string[]) => void,
     ) => React.ReactNode;
   }>;
-  resetSelection: () => void;
+  resetSelection: (keepIds?: string[]) => void;
 }
 
 export function DataTableBulkActions<TData>({
@@ -43,7 +43,11 @@ export function DataTableBulkActions<TData>({
               <span className="text-sm text-gray-11">
                 {t('{count} selected', { count: selectedRows.length })}
               </span>
-              <Button variant="ghost" size="icon-sm" onClick={resetSelection}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => resetSelection()}
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>

@@ -8,8 +8,10 @@ import {
 import { t } from 'i18next';
 import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -32,6 +34,7 @@ import {
 import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
 import { projectHooks } from '@/features/projects';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { sharedFailureReason } from '@/lib/bulk-delete-failure-toast';
 
 type PieceSetProjectsDialogProps = {
   pieceSet: PieceSet;
@@ -80,10 +83,8 @@ const AssignProjectsForm = ({
   const movingCount = selected.filter(
     (id) => !serverAssignedIds.includes(id),
   ).length;
-  const assignMutation = pieceSetMutations.useAssignProjects();
-  const removeMutation = pieceSetMutations.useBulkRemoveProjects();
-
-  const isSaving = assignMutation.isPending || removeMutation.isPending;
+  const saveMutation = pieceSetMutations.useSaveProjects();
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
 
   const toggleProject = (projectId: string) => {
     setSelected((prev) =>
@@ -106,23 +107,25 @@ const AssignProjectsForm = ({
       return;
     }
 
-    const { error } = await tryCatch(async () => {
-      if (added.length > 0) {
-        await assignMutation.mutateAsync({
-          id: pieceSet.id,
-          projectIds: added,
-        });
-      }
-      if (removed.length > 0) {
-        await removeMutation.mutateAsync({
-          id: pieceSet.id,
-          projectIds: removed,
-        });
-      }
-    });
-    if (error) {
+    setFailure(null);
+    const { data: result } = await tryCatch(() =>
+      saveMutation.mutateAsync({ id: pieceSet.id, added, removed }),
+    );
+    if (isNil(result)) {
       return;
     }
+    if (result.failed.length > 0) {
+      setFailure(
+        saveFailure({
+          failedIds: result.failed.flatMap(({ item }) => item.projectIds),
+          total: added.length + removed.length,
+          reason: sharedFailureReason(result.failed),
+          allProjects,
+        }),
+      );
+      return;
+    }
+    toast.success(t('Your changes have been saved.'), { duration: 3000 });
     onOpenChange(false);
   };
 
@@ -171,6 +174,12 @@ const AssignProjectsForm = ({
           {t('projectsMovingFromOtherSets', { count: movingCount })}
         </p>
       )}
+      {failure && (
+        <FailureAlert
+          title={failure.reason ? failure.title : undefined}
+          reason={failure.reason ?? failure.title}
+        />
+      )}
       <DialogFooter>
         <Button
           type="button"
@@ -182,7 +191,7 @@ const AssignProjectsForm = ({
         <Button
           {...adminControl(AdminControl.PIECE_SETS_PROJECTS_SUBMIT)}
           type="button"
-          loading={isSaving}
+          loading={saveMutation.isPending}
           onClick={handleSave}
         >
           {t('Save')}
@@ -190,6 +199,46 @@ const AssignProjectsForm = ({
       </DialogFooter>
     </>
   );
+};
+
+function saveFailure({
+  failedIds,
+  total,
+  reason,
+  allProjects,
+}: {
+  failedIds: string[];
+  total: number;
+  reason: string | undefined;
+  allProjects: ProjectWithLimits[];
+}): SaveFailure {
+  const onlyFailed =
+    failedIds.length === 1
+      ? allProjects.find((project) => project.id === failedIds[0])
+      : undefined;
+  if (onlyFailed) {
+    return {
+      title: t("Couldn't update {project}", {
+        project: onlyFailed.displayName,
+      }),
+      reason,
+    };
+  }
+  if (failedIds.length === total) {
+    return { title: t("Couldn't update projects"), reason };
+  }
+  return {
+    title: t("Couldn't update {failed} of {total} projects", {
+      failed: failedIds.length,
+      total,
+    }),
+    reason,
+  };
+}
+
+type SaveFailure = {
+  title: string;
+  reason: string | undefined;
 };
 
 export const PieceSetProjectsDialog = ({
