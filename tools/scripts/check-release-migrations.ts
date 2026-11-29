@@ -1,15 +1,19 @@
 import * as fs from 'fs'
-import { getBackgroundMigrations, getMigrations } from '../../packages/server/api/src/app/database/postgres-connection'
-import { Migration } from '../../packages/server/api/src/app/database/migration'
-import { BackgroundMigration } from '../../packages/server/api/src/app/database/background-migration'
+import * as postgresConnection from '../../packages/server/api/src/app/database/postgres-connection'
+import type { Migration } from '../../packages/server/api/src/app/database/migration'
+import type { BackgroundMigration } from '../../packages/server/api/src/app/database/background-migration'
 
 function findMigrationsForRelease(releaseVersion: string): Migration[] {
-    const migrationClasses = getMigrations()
+    const migrationClasses = postgresConnection.getMigrations()
     const instances = migrationClasses.map((M) => new M())
     return instances.filter((m) => m.release === releaseVersion)
 }
 
 function findBackgroundMigrationsForRelease(releaseVersion: string): BackgroundMigration[] {
+    const { getBackgroundMigrations } = postgresConnection
+    if (typeof getBackgroundMigrations !== 'function') {
+        return []
+    }
     return getBackgroundMigrations().map((M) => new M()).filter((m) => m.release === releaseVersion)
 }
 
