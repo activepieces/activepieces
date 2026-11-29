@@ -20,7 +20,6 @@ export async function buildListDropdown(auth: SendyAuthType | undefined) {
   if (options.length === 0 && !response.success) {
     return {
       options: [],
-      disabled: true,
       placeholder: toPlaceholder(String(response.text)),
     };
   }

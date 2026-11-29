@@ -432,7 +432,6 @@ describe('requests', () => {
 
         await expect(buildListDropdown(TEST_AUTH)).resolves.toEqual({
             options: [],
-            disabled: true,
             placeholder: 'No lists found',
         });
     });
@@ -458,7 +457,6 @@ describe('requests', () => {
 
         await expect(buildListDropdown(TEST_AUTH)).resolves.toEqual({
             options: [],
-            disabled: true,
             placeholder: 'Invalid API key',
         });
     });
