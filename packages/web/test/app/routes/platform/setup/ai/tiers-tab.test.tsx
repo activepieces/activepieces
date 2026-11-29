@@ -174,8 +174,14 @@ describe('TiersTab states', () => {
         }),
       ])
       .mockRejectedValueOnce(new Error('network down'));
-    state.useRealTiersQuery = () =>
-      useQuery({ queryKey: tiersQueryKey, queryFn: fetchTiers, retry: false });
+    function useTiersQuery() {
+      return useQuery({
+        queryKey: tiersQueryKey,
+        queryFn: fetchTiers,
+        retry: false,
+      });
+    }
+    state.useRealTiersQuery = useTiersQuery;
     const queryClient = new QueryClient();
     render(
       <QueryClientProvider client={queryClient}>
