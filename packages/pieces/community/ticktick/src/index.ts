@@ -1,5 +1,5 @@
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { createPiece, OAuth2PropertyValue, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { completeTaskAction } from './lib/actions/complete-task';
 import { createTaskAction } from './lib/actions/create-task';
 import { deleteTaskAction } from './lib/actions/delete-task';
@@ -55,6 +55,7 @@ import { checkinHabitAction } from './lib/actions/ai/checkin-habit';
 import { listHabitCheckinsAction } from './lib/actions/ai/list-habit-checkins';
 import { newTaskCreatedTrigger } from './lib/triggers/new-task-created';
 import { ticktickAuth } from './lib/auth';
+import { TICKTICK_API_BASE_URL } from './lib/common/constants';
 
 export const ticktick = createPiece({
 	displayName: 'TickTick',
@@ -118,7 +119,13 @@ export const ticktick = createPiece({
     listHabitCheckinsAction,
     createCustomApiCallAction({
       auth:ticktickAuth,
-      baseUrl:()=>'https://api.ticktick.com/open/v1',
+      baseUrl:()=>TICKTICK_API_BASE_URL,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${TICKTICK_API_BASE_URL}`,
+          placeholder: '/project',
+        },
+      },
       authMapping:async (auth)=>{
         return {
           Authorization:`Bearer ${(auth).access_token}`

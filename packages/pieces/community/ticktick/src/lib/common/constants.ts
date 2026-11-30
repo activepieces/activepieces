@@ -27,3 +27,5 @@ export const TICKTICK_PROJECT_KIND_OPTIONS = {
 		{ label: 'Note', value: 'NOTE' },
 	],
 };
+
+export const TICKTICK_API_BASE_URL = 'https://api.ticktick.com/open/v1';
