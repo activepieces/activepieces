@@ -1,11 +1,13 @@
 import { apId } from '@activepieces/core-utils'
-import { FieldType, FilterOperator, TableWebhookEventType } from '@activepieces/shared'
+import { EDITOR_SESSION_ID_HEADER, FieldType, FilterOperator, ResourceChangeOp, TableWebhookEventType, WebsocketClientEvent } from '@activepieces/shared'
+import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import qs from 'qs'
 import { webhookService } from '../../../../src/app/webhooks/webhook.service'
 import { db } from '../../../helpers/db'
 import { describeWithAuth } from '../../../helpers/describe-with-auth'
+import { draftPushes } from '../../../helpers/draft-push'
 import {
     createMockCell,
     createMockField,
@@ -239,6 +241,49 @@ describe('Record API', () => {
             expect(response?.statusCode).toBe(StatusCodes.OK)
             const body = response?.json()
             expect(body.cells[field2.id].value).toBe('new-cell-value')
+        })
+
+        it('should move the record updated time when a cell is edited', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const lastWeek = dayjs().subtract(7, 'day').toISOString()
+            const [record] = await saveRecordsWithValues({ ctx, table, field, values: ['draft'] })
+            await db.update('record', record.id, { created: lastWeek, updated: lastWeek })
+
+            const response = await ctx.post(`/v1/records/${record.id}`, {
+                tableId: table.id,
+                cells: [{ fieldId: field.id, value: 'final' }],
+            })
+            const readBack = await ctx.get(`/v1/records/${record.id}`)
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            const body = readBack?.json()
+            expect(response?.json().updated).toBe(body.updated)
+            expect(dayjs(body.updated).isAfter(lastWeek)).toBe(true)
+            expect(body.updated).toBe(body.cells[field.id].updated)
+            expect(dayjs(body.created).toISOString()).toBe(lastWeek)
+        })
+
+        it('should keep the record updated time when no cell is written', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const lastWeek = dayjs().subtract(7, 'day').toISOString()
+            const [record] = await saveRecordsWithValues({ ctx, table, field, values: ['draft'] })
+            await db.update('record', record.id, { created: lastWeek, updated: lastWeek })
+
+            const unknownField = await ctx.post(`/v1/records/${record.id}`, {
+                tableId: table.id,
+                cells: [{ fieldId: apId(), value: 'ignored' }],
+            })
+            const noCells = await ctx.post(`/v1/records/${record.id}`, {
+                tableId: table.id,
+                cells: [],
+            })
+
+            expect(unknownField?.statusCode).toBe(StatusCodes.OK)
+            expect(dayjs(unknownField?.json().updated).toISOString()).toBe(lastWeek)
+            expect(noCells?.statusCode).toBe(StatusCodes.OK)
+            expect(dayjs(noCells?.json().updated).toISOString()).toBe(lastWeek)
         })
 
         it('should keep the last value when a field appears twice in one update', async () => {
@@ -510,6 +555,55 @@ describe('Record API', () => {
                 url: `/api/v1/records?${qs.stringify({ tableId: table.id, filters: [{ fieldId: field.id, operator: FilterOperator.EQ, value: '2026-08-12T14:30:00Z' }] })}`,
             })
             expect(sameInstantDifferentText?.json().data.length).toBe(0)
+        })
+    })
+
+    describeWithAuth('Live table updates', () => app!, (setup) => {
+        afterEach(() => {
+            vi.restoreAllMocks()
+        })
+
+        it('tells the project the table changed, with the editor that changed it', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const editorSessionId = apId()
+            const pushes = draftPushes.capture({ event: WebsocketClientEvent.TABLE_UPDATED })
+
+            const response = await ctx.inject({
+                method: 'POST',
+                url: '/api/v1/records',
+                headers: { [EDITOR_SESSION_ID_HEADER]: editorSessionId },
+                body: { tableId: table.id, records: [[{ fieldId: field.id, value: 'hello' }]] },
+            })
+
+            expect(response.statusCode).toBe(StatusCodes.CREATED)
+            expect(pushes).toEqual([{ room: ctx.project.id, payload: { tableId: table.id, editorSessionId, op: ResourceChangeOp.UPDATE } }])
+        })
+
+        it('tells the project when columns are reordered', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const pushes = draftPushes.capture({ event: WebsocketClientEvent.TABLE_UPDATED })
+
+            const response = await ctx.post('/v1/fields/reorder', { tableId: table.id, fieldIds: [field.id] })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(pushes).toEqual([{ room: ctx.project.id, payload: { tableId: table.id, editorSessionId: null, op: ResourceChangeOp.UPDATE } }])
+        })
+
+        it('stays quiet when an update changes nothing', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const [record] = await saveRecordsWithValues({ ctx, table, field, values: ['same'] })
+            const pushes = draftPushes.capture({ event: WebsocketClientEvent.TABLE_UPDATED })
+
+            const response = await ctx.post(`/v1/records/${record.id}`, {
+                tableId: table.id,
+                cells: [{ fieldId: field.id, value: 'same' }],
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(pushes).toEqual([])
         })
     })
 

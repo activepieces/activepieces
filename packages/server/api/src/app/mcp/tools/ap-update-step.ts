@@ -1,10 +1,11 @@
 import { isNil, Permission } from '@activepieces/core-utils'
-import { ExactVersionType, FlowActionType, FlowOperationRequest, FlowOperationType, flowPieceUtil, flowStructureUtil, McpToolContext, McpToolDefinition, PieceActionSettings, UpdateActionRequest } from '@activepieces/shared'
+import { ExactVersionType, FlowActionType, flowCanvasUtils, FlowOperationRequest, FlowOperationType, flowPieceUtil, flowStructureUtil, McpToolContext, McpToolDefinition, PieceActionSettings, UpdateActionRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { flowService } from '../../flows/flow/flow.service'
 import { pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
 import { projectService } from '../../project/project-service'
+import { buildFlowReview } from './build-flow-review'
 import { mcpUtils } from './mcp-utils'
 
 const updateStepInput = z.object({
@@ -16,6 +17,7 @@ const updateStepInput = z.object({
     actionName: z.string().optional(),
     pieceVersion: z.union([z.literal('latest'), ExactVersionType]).optional(),
     loopItems: z.string().optional(),
+    batchSize: z.number().int().min(1).optional(),
     skip: z.boolean().optional(),
     sourceCode: z.string().optional(),
     packageJson: z.string().optional(),
@@ -36,16 +38,17 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
             auth: z.string().optional().describe('Connection `externalId` from `ap_list_connections`. Pass the plain id, not a template.'),
             actionName: z.string().optional().describe('For PIECE steps: the action to perform. Use ap_research_pieces to get valid values.'),
             pieceVersion: z.union([z.literal('latest'), ExactVersionType]).optional().describe('For PIECE steps: move the step to another version of its piece. Pass "latest" or an exact version like "1.2.3". Inputs the new version no longer has are dropped, so pass the adjusted input in the same call.'),
-            loopItems: z.string().optional().describe('For LOOP steps: expression for the items to iterate over'),
+            loopItems: z.string().optional().describe('For LOOP_ON_ITEMS and PROCESS_IN_BATCHES steps: expression for the list'),
+            batchSize: z.number().int().min(1).optional().describe('For PROCESS_IN_BATCHES steps: how many items each batch carries'),
             skip: z.boolean().optional().describe('Whether to skip this step during execution'),
             sourceCode: z.string().optional().describe('For CODE steps only: the JavaScript/TypeScript source code. Must export a `code` function: `export const code = async (inputs) => { ... }`.'),
             packageJson: z.string().optional().describe('For CODE steps only: package.json content as a JSON string for npm dependencies. Defaults to "{}".'),
-            continueOnFailure: z.boolean().optional().describe('For CODE/PIECE steps: set true on the step that can fail (the one whose failure you want to react to), NOT on the recovery step. The flow keeps running on failure and the step gains On success / On failure branches — add handler steps into them with ap_add_step using stepLocationRelativeToParent INSIDE_ON_SUCCESS_BRANCH / INSIDE_ON_FAILURE_BRANCH and parentStepName = this step.'),
-            retryOnFailure: z.boolean().optional().describe('For CODE/PIECE steps: whether to retry this step on failure.'),
+            continueOnFailure: z.boolean().optional().describe('For CODE/PIECE/PROCESS_IN_BATCHES steps: set true on the step that can fail (the one whose failure you want to react to), NOT on the recovery step. On CODE/PIECE steps the flow keeps running on failure and the step gains On success / On failure branches — add handler steps into them with ap_add_step using stepLocationRelativeToParent INSIDE_ON_SUCCESS_BRANCH / INSIDE_ON_FAILURE_BRANCH and parentStepName = this step. A PROCESS_IN_BATCHES step grows no branches: the flow simply carries on with the batch summary.'),
+            retryOnFailure: z.boolean().optional().describe('For CODE/PIECE steps: whether to retry this step on failure. Not supported on PROCESS_IN_BATCHES — a retry re-dispatches every batch.'),
         },
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
-            const { flowId, stepName, displayName, input, auth: rawAuth, actionName, pieceVersion: requestedPieceVersion, loopItems, skip, sourceCode, packageJson, continueOnFailure, retryOnFailure } = updateStepInput.parse(args)
+            const { flowId, stepName, displayName, input, auth: rawAuth, actionName, pieceVersion: requestedPieceVersion, loopItems, batchSize, skip, sourceCode, packageJson, continueOnFailure, retryOnFailure } = updateStepInput.parse(args)
             const auth = mcpUtils.normalizeAuth(rawAuth)
 
             const [flow, project] = await Promise.all([
@@ -116,12 +119,18 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
             }
             const pieceVersionChanged = updatedSettings.pieceVersion !== currentSettings.pieceVersion
             if (rewritten.loopItems !== undefined) {
-                if (step.type === FlowActionType.LOOP_ON_ITEMS) {
+                if (flowCanvasUtils.isLoopOrBatchStep(step)) {
                     updatedSettings.items = rewritten.loopItems
                 }
                 else {
-                    return { content: [{ type: 'text', text: `❌ loopItems can only be set on LOOP_ON_ITEMS steps, but "${stepName}" is type ${step.type}.` }] }
+                    return { content: [{ type: 'text', text: `❌ loopItems can only be set on LOOP_ON_ITEMS or PROCESS_IN_BATCHES steps, but "${stepName}" is type ${step.type}.` }], isError: true }
                 }
+            }
+            if (batchSize !== undefined) {
+                if (step.type !== FlowActionType.PROCESS_IN_BATCHES) {
+                    return { content: [{ type: 'text', text: `❌ batchSize can only be set on PROCESS_IN_BATCHES steps, but "${stepName}" is type ${step.type}.` }], isError: true }
+                }
+                updatedSettings.batchSize = batchSize
             }
             if (sourceCode !== undefined || packageJson !== undefined) {
                 if (step.type !== FlowActionType.CODE) {
@@ -139,8 +148,9 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
             }
 
             if (continueOnFailure !== undefined || retryOnFailure !== undefined) {
-                if (step.type !== FlowActionType.CODE && step.type !== FlowActionType.PIECE) {
-                    return { content: [{ type: 'text', text: `❌ continueOnFailure/retryOnFailure can only be set on CODE or PIECE steps, but "${stepName}" is type ${step.type}.` }] }
+                const errorHandlingError = mcpUtils.validateErrorHandlingSupport({ stepType: step.type, stepLabel: `"${stepName}"`, continueOnFailure, retryOnFailure, rejectFalseOnUnsupported: true })
+                if (errorHandlingError) {
+                    return errorHandlingError
                 }
                 const currentErrorHandling = (currentSettings.errorHandlingOptions as { continueOnFailure?: { value?: boolean }, retryOnFailure?: { value?: boolean } }) ?? {}
                 updatedSettings.errorHandlingOptions = mcpUtils.buildErrorHandlingOptions({
@@ -149,6 +159,7 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
                 })
             }
 
+            let labelNote = ''
             if (step.type === FlowActionType.PIECE && (input !== undefined || pieceVersionChanged)) {
                 await mcpUtils.fillDefaultsForMissingOptionalProps({
                     settings: updatedSettings,
@@ -166,9 +177,11 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
                     if (unknownPropsError) {
                         return unknownPropsError
                     }
-                    updatedSettings.input = knownInput
+                    const labels = await buildFlowReview.resolveDropdownLabels({ pieceName, pieceVersion, componentName: resolvedActionName, componentType: 'action', stepName, input: knownInput, fields: Object.keys(callerInput), projectId: mcp.projectId, platformId: project.platformId, log })
+                    labelNote = buildFlowReview.labelNote(labels)
+                    updatedSettings.input = labels.input
                     const changedKeys = Object.keys(pieceVersionChanged ? knownInput : callerInput)
-                    updatedSettings.propertySettings = await mcpUtils.resolveDynamicPropertySettings({ pieceName, pieceVersion, componentName: resolvedActionName, componentType: 'action', input: knownInput, propertySettings: currentSettings.propertySettings, changedKeys, projectId: mcp.projectId, platformId: project.platformId, log })
+                    updatedSettings.propertySettings = await mcpUtils.resolveDynamicPropertySettings({ pieceName, pieceVersion, componentName: resolvedActionName, componentType: 'action', input: labels.input, propertySettings: currentSettings.propertySettings, changedKeys, projectId: mcp.projectId, platformId: project.platformId, log })
                 }
             }
 
@@ -204,7 +217,7 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
                     operation,
                 })
                 const updatedStep = flowStructureUtil.getStep(stepName, updatedFlow.version.trigger)
-                const draftWarning = mcpUtils.publishedFlowWarning(flow.publishedVersionId)
+                const draftWarning = `${mcpUtils.publishedFlowWarning(flow.publishedVersionId)}${labelNote}`
                 if (updatedStep && !updatedStep.valid) {
                     const diagnosis = updatedStep.type === FlowActionType.PIECE
                         ? await diagnoseMissingInputs({ settings: updatedStep.settings, platformId: project.platformId, log })
@@ -218,10 +231,12 @@ export const apUpdateStepTool = ({ mcp, userId }: McpToolContext, log: FastifyBa
                             type: 'text',
                             text: `⚠️ Step "${stepName}" updated but still invalid. ${hint}${draftWarning}`,
                         }],
+                        structuredContent: buildFlowReview.flowState(updatedFlow),
                     }
                 }
                 return {
                     content: [{ type: 'text', text: `✅ Successfully updated step "${stepName}".${draftWarning}` }],
+                    structuredContent: buildFlowReview.flowState(updatedFlow),
                 }
             }
             catch (err) {
