@@ -18,6 +18,14 @@ If a flow calls a full URL on another host through Spotify's Custom API Call, sw
 
 Steps keep running on the version they were built with until you upgrade them.
 
+#### OpenPhone 0.2.0: Update Contact keeps fields whose value is empty
+
+Before OpenPhone 0.2.0, an **Update Contact** field (first name, last name, company, role, source, source URL, external ID) whose value was empty, either typed and cleared or mapped from a step that returned nothing, was sent as empty and cleared that value on the contact. From 0.2.0, an empty field leaves the current value unchanged, and a step where every field is empty fails with "At least one field must be provided to update".
+
+#### What you need to do
+
+If a flow relies on Update Contact to clear one of these fields, clear it in OpenPhone instead, or keep the step on 0.1.7.
+
 #### `AP_CACHE_BASE_PATH` is removed
 
 Workers no longer read `AP_CACHE_BASE_PATH`. The piece and code cache is always the `cache` folder under the worker's working directory: `/usr/src/app/cache` in the main image, and `/app/cache` in the worker-only image built with `Dockerfile.worker`. The main image already used that path by default. The worker-only image used `/tmp/cache`.
