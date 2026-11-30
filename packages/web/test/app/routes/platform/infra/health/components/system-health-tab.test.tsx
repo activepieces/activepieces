@@ -98,6 +98,16 @@ describe('SystemHealthTab version row', () => {
     expect(text).not.toContain(`Current ${versions.staleFlag}`);
   });
 
+  it('shows the full running tag on a hotfix build and still compares the base release', () => {
+    const text = readTabText(versions.running, {
+      latestVersion: versions.running,
+      runningTag: `${versions.running}-hotfix.1`,
+    });
+
+    expect(text).toContain(`Current ${versions.running}-hotfix.1`);
+    expect(text).not.toContain('Needs attention');
+  });
+
   it('passes when the payload release matches the latest release', () => {
     const text = readTabText(versions.running);
 
@@ -160,10 +170,12 @@ function buildHealth({
   current,
   latestVersion = null,
   hotfixOnYourLine = null,
+  runningTag = current,
 }: { current: string } & Partial<FeedFields>): GetSystemHealthChecksResponse {
   return {
     latestVersion,
     hotfixOnYourLine,
+    runningTag,
     appCpu: true,
     appRam: true,
     disk: true,
@@ -185,5 +197,5 @@ function buildHealth({
 
 type FeedFields = Pick<
   GetSystemHealthChecksResponse,
-  'latestVersion' | 'hotfixOnYourLine'
+  'latestVersion' | 'hotfixOnYourLine' | 'runningTag'
 >;
