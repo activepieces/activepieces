@@ -41,7 +41,7 @@ export const getExtraction = createAction({
           { key: 'batchId', label: 'Batch ID' },
           { key: 'filesNo', label: 'Number of Files', format: 'number' },
           { key: 'status', label: 'Status' },
-          { key: 'startTime', label: 'Start Time', format: 'datetime' },
+          { key: 'startTime', label: 'Start Time (epoch ms)', format: 'number' },
           { key: 'origin', label: 'Origin' },
         ],
       },

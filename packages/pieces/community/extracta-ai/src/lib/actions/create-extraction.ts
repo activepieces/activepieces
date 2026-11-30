@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { extractaAiAuth } from '../common/auth';
-import { extractaApi, extractaHelpers, LANGUAGES, OPTION_FLAGS, OptionFlag } from '../common/client';
+import { extractaApi, extractaHelpers, LANGUAGES } from '../common/client';
 
 export const createExtraction = createAction({
   auth: extractaAiAuth,
@@ -11,7 +11,7 @@ export const createExtraction = createAction({
   audience: 'ai',
   classification: 'WRITE',
   aiMetadata: {
-    description: 'Creates an Extracta.ai extraction: a reusable template that says which fields to pull out of documents. Returns extractionId; then call Upload File with it to process documents and Get Extraction Results to read the data. fields is a JSON array; each item is {"key","description","type","example"?} with type "string" (default), "object" (needs "properties": [fields]) or "array" (needs "items": {"type":"string","example"?} or {"type":"object","properties":[fields]}). Keys must be unique at each level. Option flags are "yes"/"no" and default to the vendor default (off). Not idempotent: every call creates a new extraction; there is no list endpoint, so keep the returned ID.',
+    description: 'Creates an Extracta.ai extraction: a reusable template that says which fields to pull out of documents. Returns extractionId; then call Upload File with it to process documents and Get Extraction Results to read the data. fields is a JSON array; each item is {"key","description","type","example"} with type "string" (default; "example" is required for string fields), "object" (needs "properties": [fields]) or "array" (needs "items": {"type":"string","example"?} or {"type":"object","properties":[fields]}). Keys must be unique at each level. Option flags are "yes"/"no" and default to the vendor default (off). Not idempotent: every call creates a new extraction; there is no list endpoint, so keep the returned ID.',
     idempotent: false,
   },
   outputSchema: {
@@ -32,7 +32,7 @@ export const createExtraction = createAction({
     }),
     fields: Property.Json({
       displayName: 'Fields',
-      description: 'JSON array of fields, e.g. [{"key":"invoice_number","description":"Invoice number","type":"string","example":"INV-001"},{"key":"items","description":"Line items","type":"array","items":{"type":"object","properties":[{"key":"name","description":"Item name","type":"string"}]}}]',
+      description: 'JSON array of fields, e.g. [{"key":"invoice_number","description":"Invoice number","type":"string","example":"INV-001"},{"key":"items","description":"Line items","type":"array","items":{"type":"object","properties":[{"key":"name","description":"Item name","type":"string","example":"Widget"}]}}]',
       required: true,
     }),
     description: Property.LongText({
@@ -54,12 +54,14 @@ export const createExtraction = createAction({
   },
   async run(context) {
     const { name, language, fields, description, pageFrom, pageTo } = context.propsValue;
+    const validatedFields = extractaHelpers.validateFieldList({ value: fields, path: 'fields', depth: 1 });
+    extractaHelpers.assertStringExamples({ fields: validatedFields, path: 'fields' });
     const extractionDetails = {
       name,
       language,
-      fields: extractaHelpers.validateFieldList({ value: fields, path: 'fields', depth: 1 }),
+      fields: validatedFields,
       options: extractaHelpers.buildOptions({
-        flags: readOptionFlags(context.propsValue),
+        flags: extractaHelpers.readYesNoFlags(context.propsValue),
         pageFrom: pageFrom ?? undefined,
         pageTo: pageTo ?? undefined,
       }),
@@ -106,11 +108,4 @@ function yesNoDropdown({ displayName, description }: { displayName: string; desc
   });
 }
 
-function readOptionFlags(values: Partial<Record<OptionFlag, unknown>>): Partial<Record<OptionFlag, boolean>> {
-  return OPTION_FLAGS.reduce<Partial<Record<OptionFlag, boolean>>>((flags, flag) => {
-    const value = extractaHelpers.yesNo(values[flag]);
-    return value === undefined ? flags : { ...flags, [flag]: value };
-  }, {});
-}
-
-export const extractionOptionProps = { buildOptionFlagProps, readOptionFlags };
+export const extractionOptionProps = { buildOptionFlagProps };

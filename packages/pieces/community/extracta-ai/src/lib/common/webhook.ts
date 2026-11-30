@@ -22,6 +22,7 @@ function handleEvent({ webhookSecret, headers, body, event }: HandleEventParams)
     return [];
   }
   if (!verifySignature({ webhookSecret, signature: readSignature(headers), result: body['result'] })) {
+    console.warn('Extracta.ai delivery ignored: the signature does not match the Webhook Secret Key.');
     return [];
   }
   return [body['result']];

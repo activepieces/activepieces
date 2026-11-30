@@ -37,9 +37,9 @@ export const updateExtraction = createAction({
       required: false,
       options: { options: LANGUAGES.map((language) => ({ label: language, value: language })) },
     }),
-    fields: Property.Json({
+    fields: Property.LongText({
       displayName: 'Fields',
-      description: 'Full replacement JSON array of fields, same format as Create Extraction.',
+      description: 'Full replacement JSON array of fields, same format as Create Extraction. Leave empty to keep the current fields.',
       required: false,
     }),
     description: Property.LongText({
@@ -61,18 +61,12 @@ export const updateExtraction = createAction({
   async run(context) {
     const { extractionId, name, language, fields, description, pageFrom, pageTo } = context.propsValue;
     const options = extractaHelpers.buildOptions({
-      flags: extractionOptionProps.readOptionFlags(context.propsValue),
+      flags: extractaHelpers.readYesNoFlags(context.propsValue),
       pageFrom: pageFrom ?? undefined,
       pageTo: pageTo ?? undefined,
+      allowRangeOnly: true,
     });
-    const hasFields = fields !== undefined && fields !== null;
-    const extractionDetails = {
-      ...(extractaHelpers.readText(name) ? { name } : {}),
-      ...(extractaHelpers.readText(description) ? { description } : {}),
-      ...(extractaHelpers.readText(language) ? { language } : {}),
-      ...(Object.keys(options).length > 0 ? { options } : {}),
-      ...(hasFields ? { fields: extractaHelpers.validateFieldList({ value: fields, path: 'fields', depth: 1 }) } : {}),
-    };
+    const extractionDetails = extractaHelpers.buildUpdateDetails({ name, description, language, fields, options });
     if (Object.keys(extractionDetails).length === 0) {
       throw new Error('Set at least one value to update.');
     }

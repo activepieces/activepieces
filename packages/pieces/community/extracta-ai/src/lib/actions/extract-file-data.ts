@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { extractaAiAuth } from '../common/auth';
-import { extractaApi, extractaHelpers, LANGUAGES, OPTION_FLAGS, OptionFlag } from '../common/client';
+import { extractaApi, extractaHelpers, LANGUAGES } from '../common/client';
 
 export const extractFileData = createAction({
   auth: extractaAiAuth,
@@ -160,9 +160,9 @@ export const extractFileData = createAction({
   async run(context) {
     const apiKey = context.auth.secret_text;
     const { file, name, language, description, pageFrom, pageTo } = context.propsValue;
-    const fields = extractaHelpers.validateFieldList({ value: (context.propsValue.fields ?? []).map(toFieldDefinition), path: 'Fields to Extract', depth: 1 });
+    const fields = extractaHelpers.validateFieldList({ value: (context.propsValue.fields ?? []).map(extractaHelpers.toFieldDefinition), path: 'Fields to Extract', depth: 1 });
     const options = extractaHelpers.buildOptions({
-      flags: readCheckboxFlags(context.propsValue),
+      flags: extractaHelpers.readCheckboxFlags(context.propsValue),
       pageFrom: pageFrom ?? undefined,
       pageTo: pageTo ?? undefined,
     });
@@ -201,28 +201,3 @@ export const extractFileData = createAction({
     };
   },
 });
-
-function toFieldDefinition(row: unknown): unknown {
-  if (!extractaHelpers.isRecord(row)) {
-    return row;
-  }
-  const rawType = extractaHelpers.readText(row['type']) ?? 'string';
-  const base = { key: row['key'], description: row['description'], example: row['example'] };
-  if (rawType === 'array_string') {
-    return { ...base, type: 'array', items: { type: 'string', example: extractaHelpers.readText(row['example']) ?? 'example' } };
-  }
-  if (rawType === 'array_object') {
-    return { ...base, type: 'array', items: { type: 'object', properties: row['arrayItemProperties'] } };
-  }
-  if (rawType === 'object') {
-    return { ...base, type: 'object', properties: row['objectProperties'] };
-  }
-  return { ...base, type: rawType };
-}
-
-function readCheckboxFlags(values: Partial<Record<OptionFlag, unknown>>): Partial<Record<OptionFlag, boolean>> {
-  return OPTION_FLAGS.reduce<Partial<Record<OptionFlag, boolean>>>(
-    (flags, flag) => ({ ...flags, [flag]: values[flag] === true }),
-    {}
-  );
-}

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HttpError } from '@activepieces/pieces-common';
 import { extractaHelpers } from '../src/lib/common/client';
 import { extractaWebhook } from '../src/lib/common/webhook';
@@ -136,13 +136,17 @@ describe('webhook signature', () => {
     expect(extractaWebhook.handleEvent({ webhookSecret, headers, body, event })).toEqual([result]);
   });
 
-  it('rejects missing, forged and wrong-secret signatures', () => {
+  it('rejects missing, forged and wrong-secret signatures and logs once without secrets', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(extractaWebhook.handleEvent({ webhookSecret, headers: {}, body, event })).toEqual([]);
     const forged = { 'x-webhook-signature': 'HQZZqMSbQAlbaYmRmgRuSgQz5NU8vhbKvvE0DUR8Mbc=' };
     expect(extractaWebhook.handleEvent({ webhookSecret, headers: forged, body, event })).toEqual([]);
     const wrongSecret = { 'x-webhook-signature': sign({ secret: 'other-secret', result }) };
     expect(extractaWebhook.handleEvent({ webhookSecret, headers: wrongSecret, body, event })).toEqual([]);
     expect(extractaWebhook.handleEvent({ webhookSecret, headers: { 'x-webhook-signature': 'short' }, body, event })).toEqual([]);
+    expect(warn).toHaveBeenCalledWith('Extracta.ai delivery ignored: the signature does not match the Webhook Secret Key.');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(webhookSecret);
+    warn.mockRestore();
   });
 
   it('rejects other signing variants', () => {
@@ -161,5 +165,104 @@ describe('webhook signature', () => {
   it('ignores other events', () => {
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
     expect(extractaWebhook.handleEvent({ webhookSecret, headers, body, event: 'extraction.failed' })).toEqual([]);
+  });
+});
+
+describe('toFieldDefinition', () => {
+  it('maps array_string, array_object and object rows to vendor field shapes', () => {
+    expect(extractaHelpers.toFieldDefinition({ key: 'tags', description: 'Tags', type: 'array_string', example: 'red' })).toEqual({
+      key: 'tags', description: 'Tags', example: 'red', type: 'array', items: { type: 'string', example: 'red' },
+    });
+    const props = [{ key: 'sku', description: 'SKU', type: 'string' }];
+    expect(extractaHelpers.toFieldDefinition({ key: 'items', description: 'Items', type: 'array_object', arrayItemProperties: props })).toEqual({
+      key: 'items', description: 'Items', example: undefined, type: 'array', items: { type: 'object', properties: props },
+    });
+    expect(extractaHelpers.toFieldDefinition({ key: 'who', description: 'Person', type: 'object', objectProperties: props })).toEqual({
+      key: 'who', description: 'Person', example: undefined, type: 'object', properties: props,
+    });
+    expect(extractaHelpers.toFieldDefinition({ key: 'n', description: 'Name' })).toEqual({ key: 'n', description: 'Name', example: undefined, type: 'string' });
+  });
+});
+
+describe('flag readers', () => {
+  it('reads yes/no case-insensitively and skips unset flags', () => {
+    expect(extractaHelpers.yesNo('Yes')).toBe(true);
+    expect(extractaHelpers.yesNo('TRUE')).toBe(true);
+    expect(extractaHelpers.yesNo('false')).toBe(false);
+    expect(extractaHelpers.yesNo('maybe')).toBeUndefined();
+    expect(extractaHelpers.readYesNoFlags({ hasTable: 'yes', longDocument: 'NO', hasVisuals: undefined })).toEqual({ hasTable: true, longDocument: false });
+  });
+
+  it('reads checkboxes as explicit booleans', () => {
+    const flags = extractaHelpers.readCheckboxFlags({ hasTable: true });
+    expect(flags.hasTable).toBe(true);
+    expect(flags.longDocument).toBe(false);
+  });
+});
+
+describe('page range', () => {
+  it('rejects page 0, non-integers and reversed ranges', () => {
+    expect(() => extractaHelpers.buildOptions({ flags: { specificPageProcessing: true }, pageFrom: 0, pageTo: 2 })).toThrow('at least 1');
+    expect(() => extractaHelpers.buildOptions({ flags: { specificPageProcessing: true }, pageFrom: 1.5, pageTo: 2 })).toThrow('whole numbers');
+    expect(() => extractaHelpers.buildOptions({ flags: { specificPageProcessing: true }, pageFrom: 3, pageTo: 2 })).toThrow('greater than');
+  });
+
+  it('sends a range alone on update when the flag is not set', () => {
+    expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, pageTo: 4, allowRangeOnly: true })).toEqual({ specificPageProcessingOptions: { from: 2, to: 4 } });
+    expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, pageTo: 4 })).toEqual({});
+  });
+});
+
+describe('buildUpdateDetails', () => {
+  it('sends only the values that are set', () => {
+    expect(extractaHelpers.buildUpdateDetails({ name: 'New', description: ' ', language: undefined, fields: undefined, options: {} })).toEqual({ name: 'New' });
+    expect(extractaHelpers.buildUpdateDetails({ fields: '', options: { hasTable: true } })).toEqual({ options: { hasTable: true } });
+    expect(extractaHelpers.buildUpdateDetails({ fields: '[]', options: {} })).toEqual({});
+    expect(extractaHelpers.buildUpdateDetails({ fields: [], options: {} })).toEqual({});
+    expect(extractaHelpers.buildUpdateDetails({ fields: '[{"key":"a","description":"b"}]', options: {} })).toEqual({ fields: [{ key: 'a', description: 'b', type: 'string' }] });
+  });
+
+  it('fails on invalid JSON fields instead of skipping them', () => {
+    expect(() => extractaHelpers.buildUpdateDetails({ name: 'New', fields: '[{oops', options: {} })).toThrow('not valid JSON; nothing was updated');
+  });
+});
+
+describe('buildDeleteBody', () => {
+  it('never widens scope from an empty field', () => {
+    expect(extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1' });
+    expect(extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1' });
+    expect(extractaHelpers.buildDeleteBody({ scope: 'file', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1', fileId: 'f1' });
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: ' ' })).toThrow('Batch ID is required');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'file', extractionId: 'e1', batchId: 'b1', fileId: '' })).toThrow('File ID are required');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: '', extractionId: 'e1' })).toThrow('What to Delete');
+  });
+});
+
+describe('assertStringExamples', () => {
+  it('requires examples on string fields, including nested ones', () => {
+    const ok = extractaHelpers.validateFieldList({ value: [{ key: 'a', description: 'b', example: 'c' }], path: 'fields', depth: 1 });
+    expect(() => extractaHelpers.assertStringExamples({ fields: ok, path: 'fields' })).not.toThrow();
+    const nested = extractaHelpers.validateFieldList({
+      value: [{ key: 'o', description: 'd', type: 'object', properties: [{ key: 'x', description: 'y' }] }],
+      path: 'fields',
+      depth: 1,
+    });
+    expect(() => extractaHelpers.assertStringExamples({ fields: nested, path: 'fields' })).toThrow('fields[0].properties[0] ("x") needs an "example"');
+  });
+});
+
+describe('misc hardening', () => {
+  it('does not treat prototype keys as supported extensions', () => {
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'a.constructor', base64: '' })).toThrow('does not support');
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'a.toString', base64: '' })).toThrow('does not support');
+  });
+
+  it('adds the retry note to 5xx on writes and caps vendor text', () => {
+    const html = new HttpError({}, { status: 502, responseBody: `<html>${'x'.repeat(1000)}</html>` });
+    const message = extractaHelpers.mapError({ error: html, operation: 'upload file', mayHaveApplied: true }).message;
+    expect(message).toContain('may still have been applied');
+    expect(message.length).toBeLessThan(450);
+    const read = new HttpError({}, { status: 500, responseBody: 'boom' });
+    expect(extractaHelpers.mapError({ error: read, operation: 'get credits', mayHaveApplied: false }).message).not.toContain('may still');
   });
 });

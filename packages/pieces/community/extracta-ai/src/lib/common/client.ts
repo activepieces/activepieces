@@ -17,6 +17,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 const MAX_FIELD_DEPTH = 5;
+const MAX_VENDOR_TEXT = 300;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -43,7 +44,8 @@ function vendorMessage(body: unknown): string | undefined {
 function mapError({ error, operation, mayHaveApplied }: { error: unknown; operation: string; mayHaveApplied: boolean }): Error {
   if (error instanceof HttpError) {
     const status = error.response.status;
-    const detail = vendorMessage(error.response.body);
+    const rawDetail = vendorMessage(error.response.body);
+    const detail = rawDetail && rawDetail.length > MAX_VENDOR_TEXT ? `${rawDetail.slice(0, MAX_VENDOR_TEXT)}…` : rawDetail;
     const suffix = detail ? `: ${detail}` : '';
     if (status === 401) {
       return new Error(`Extracta.ai ${operation} failed with status 401: authentication failed, check your API key${suffix}`);
@@ -54,7 +56,8 @@ function mapError({ error, operation, mayHaveApplied }: { error: unknown; operat
     if (status === 429) {
       return new Error(`Extracta.ai ${operation} failed with status 429: rate limit exceeded, wait a few seconds and retry${suffix}`);
     }
-    return new Error(`Extracta.ai ${operation} failed with status ${status}${suffix}`);
+    const retryNote = status >= 500 && mayHaveApplied ? ' The request may still have been applied; check before retrying.' : '';
+    return new Error(`Extracta.ai ${operation} failed with status ${status}${suffix}${retryNote}`);
   }
   const reason = error instanceof Error ? error.message : String(error);
   const note = mayHaveApplied ? ' The request may still have been applied; check before retrying.' : '';
@@ -85,7 +88,7 @@ async function request({ apiKey, method, path, body, multipart, operation }: Req
 
 function fileExtension({ filename, extension }: { filename: string; extension?: string }): string | undefined {
   const fromExtension = readText(extension)?.replace(/^\./, '').toLowerCase();
-  if (fromExtension && MIME_TYPES[fromExtension]) {
+  if (fromExtension && Object.hasOwn(MIME_TYPES, fromExtension)) {
     return fromExtension;
   }
   const dot = filename.lastIndexOf('.');
@@ -97,7 +100,7 @@ function fileExtension({ filename, extension }: { filename: string; extension?: 
 
 function mimeTypeFor(file: UploadFileInput): string {
   const extension = fileExtension({ filename: file.filename, extension: file.extension });
-  const mimeType = extension ? MIME_TYPES[extension] : undefined;
+  const mimeType = extension && Object.hasOwn(MIME_TYPES, extension) ? MIME_TYPES[extension] : undefined;
   if (!mimeType) {
     throw new Error(
       `Extracta.ai does not support the file "${file.filename}". Supported types: ${SUPPORTED_FILE_TYPES.join(', ')}.`
@@ -188,7 +191,7 @@ function parseJsonValue(value: unknown): unknown {
   }
 }
 
-function buildOptions({ flags, pageFrom, pageTo }: { flags: Partial<Record<OptionFlag, boolean>>; pageFrom?: number; pageTo?: number }): ExtractionOptions {
+function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly }: BuildOptionsParams): ExtractionOptions {
   const options: ExtractionOptions = {};
   for (const flag of OPTION_FLAGS) {
     const value = flags[flag];
@@ -196,26 +199,151 @@ function buildOptions({ flags, pageFrom, pageTo }: { flags: Partial<Record<Optio
       options[flag] = value;
     }
   }
-  if (options.specificPageProcessing) {
-    if (!pageFrom || !pageTo) {
-      throw new Error('Page From and Page To are required when Specific Page Processing is enabled.');
-    }
-    if (pageFrom < 1 || pageFrom > pageTo) {
-      throw new Error('Page From must be at least 1 and not greater than Page To.');
-    }
-    options.specificPageProcessingOptions = { from: pageFrom, to: pageTo };
+  const hasRange = pageFrom !== undefined || pageTo !== undefined;
+  const wantsRange = options.specificPageProcessing === true || (allowRangeOnly === true && hasRange && options.specificPageProcessing !== false);
+  if (wantsRange) {
+    options.specificPageProcessingOptions = validatePageRange({ pageFrom, pageTo });
   }
   return options;
 }
 
+function validatePageRange({ pageFrom, pageTo }: { pageFrom?: number; pageTo?: number }): { from: number; to: number } {
+  if (pageFrom === undefined || pageTo === undefined) {
+    throw new Error('Page From and Page To are required when Specific Page Processing is enabled.');
+  }
+  if (!Number.isInteger(pageFrom) || !Number.isInteger(pageTo)) {
+    throw new Error('Page From and Page To must be whole numbers.');
+  }
+  if (pageFrom < 1) {
+    throw new Error('Page From must be at least 1.');
+  }
+  if (pageFrom > pageTo) {
+    throw new Error('Page From must not be greater than Page To.');
+  }
+  return { from: pageFrom, to: pageTo };
+}
+
 function yesNo(value: unknown): boolean | undefined {
-  if (value === 'yes' || value === true) {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  const text = readText(value)?.toLowerCase();
+  if (text === 'yes' || text === 'true') {
     return true;
   }
-  if (value === 'no' || value === false) {
+  if (text === 'no' || text === 'false') {
     return false;
   }
   return undefined;
+}
+
+function readYesNoFlags(values: Partial<Record<OptionFlag, unknown>>): Partial<Record<OptionFlag, boolean>> {
+  return OPTION_FLAGS.reduce<Partial<Record<OptionFlag, boolean>>>((flags, flag) => {
+    const value = yesNo(values[flag]);
+    return value === undefined ? flags : { ...flags, [flag]: value };
+  }, {});
+}
+
+function readCheckboxFlags(values: Partial<Record<OptionFlag, unknown>>): Partial<Record<OptionFlag, boolean>> {
+  return OPTION_FLAGS.reduce<Partial<Record<OptionFlag, boolean>>>(
+    (flags, flag) => ({ ...flags, [flag]: values[flag] === true }),
+    {}
+  );
+}
+
+function toFieldDefinition(row: unknown): unknown {
+  if (!isRecord(row)) {
+    return row;
+  }
+  const rawType = readText(row['type']) ?? 'string';
+  const base = { key: row['key'], description: row['description'], example: row['example'] };
+  if (rawType === 'array_string') {
+    return { ...base, type: 'array', items: { type: 'string', example: readText(row['example']) ?? 'example' } };
+  }
+  if (rawType === 'array_object') {
+    return { ...base, type: 'array', items: { type: 'object', properties: row['arrayItemProperties'] } };
+  }
+  if (rawType === 'object') {
+    return { ...base, type: 'object', properties: row['objectProperties'] };
+  }
+  return { ...base, type: rawType };
+}
+
+function assertStringExamples({ fields, path }: { fields: ExtractaField[]; path: string }): void {
+  fields.forEach((field, index) => {
+    const fieldPath = `${path}[${index}]`;
+    if (field.type === 'string' && !field.example) {
+      throw new Error(`${fieldPath} ("${field.key}") needs an "example": Extracta.ai requires key, description, example and type for string fields.`);
+    }
+    if (field.properties) {
+      assertStringExamples({ fields: field.properties, path: `${fieldPath}.properties` });
+    }
+    if (field.items?.properties) {
+      assertStringExamples({ fields: field.items.properties, path: `${fieldPath}.items.properties` });
+    }
+  });
+}
+
+function parseOptionalFields(value: unknown): ExtractaField[] | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text.length === 0) {
+      return undefined;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error('Fields is not valid JSON; nothing was updated. Pass a JSON array of field definitions or leave it empty.');
+    }
+    return parseOptionalFields(parsed);
+  }
+  if (Array.isArray(value) && value.length === 0) {
+    return undefined;
+  }
+  return validateFieldList({ value, path: 'fields', depth: 1 });
+}
+
+function buildUpdateDetails({ name, description, language, fields, options }: UpdateDetailsInput): Record<string, unknown> {
+  const parsedFields = parseOptionalFields(fields);
+  const trimmedName = readText(name);
+  const trimmedDescription = readText(description);
+  const trimmedLanguage = readText(language);
+  return {
+    ...(trimmedName ? { name: trimmedName } : {}),
+    ...(trimmedDescription ? { description: trimmedDescription } : {}),
+    ...(trimmedLanguage ? { language: trimmedLanguage } : {}),
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+    ...(parsedFields ? { fields: parsedFields } : {}),
+  };
+}
+
+function buildDeleteBody({ scope, extractionId, batchId, fileId }: DeleteBodyInput): Record<string, string> {
+  const id = readText(extractionId);
+  if (!id) {
+    throw new Error('Extraction ID is required.');
+  }
+  const batch = readText(batchId);
+  const file = readText(fileId);
+  if (scope === 'extraction') {
+    return { extractionId: id };
+  }
+  if (scope === 'batch') {
+    if (!batch) {
+      throw new Error('Batch ID is required to delete a batch; nothing was deleted.');
+    }
+    return { extractionId: id, batchId: batch };
+  }
+  if (scope === 'file') {
+    if (!batch || !file) {
+      throw new Error('Batch ID and File ID are required to delete a file; nothing was deleted.');
+    }
+    return { extractionId: id, batchId: batch, fileId: file };
+  }
+  throw new Error('What to Delete must be "extraction", "batch" or "file"; nothing was deleted.');
 }
 
 function readUploadFiles(value: unknown): UploadedFile[] {
@@ -298,6 +426,14 @@ export const extractaHelpers = {
   validateFieldList,
   buildOptions,
   yesNo,
+  readYesNoFlags,
+  readCheckboxFlags,
+  toFieldDefinition,
+  assertStringExamples,
+  parseOptionalFields,
+  buildUpdateDetails,
+  buildDeleteBody,
+  validatePageRange,
   readUploadFiles,
   flattenBatches,
 };
@@ -353,4 +489,26 @@ type RequestParams = {
   body?: unknown;
   multipart?: FormData;
   operation: string;
+};
+
+type BuildOptionsParams = {
+  flags: Partial<Record<OptionFlag, boolean>>;
+  pageFrom?: number;
+  pageTo?: number;
+  allowRangeOnly?: boolean;
+};
+
+type UpdateDetailsInput = {
+  name?: string;
+  description?: string;
+  language?: string;
+  fields?: unknown;
+  options: ExtractionOptions;
+};
+
+type DeleteBodyInput = {
+  scope: string;
+  extractionId: string;
+  batchId?: string;
+  fileId?: string;
 };

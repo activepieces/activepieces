@@ -7,11 +7,11 @@ export const deleteExtraction = createAction({
   auth: extractaAiAuth,
   name: 'delete_extraction',
   displayName: 'Delete Extraction',
-  description: 'Permanently deletes an extraction, one of its batches, or one file. Only Extraction ID deletes everything; add Batch ID to delete one batch; add File ID too to delete one file.',
+  description: 'Permanently deletes an extraction, one of its batches, or one file. Choose in What to Delete whether to remove the whole extraction, one batch, or one file.',
   audience: 'both',
   classification: 'DESTRUCTIVE',
   aiMetadata: {
-    description: 'Permanently deletes Extracta.ai data; cannot be undone. Scope depends on the IDs given: extractionId only deletes the whole extraction with all its batches, files and results; extractionId + batchId deletes that batch and its files; extractionId + batchId + fileId deletes one file. fileId requires batchId. Confirm scope with the user before calling. Idempotent: repeating a delete returns status "deleted" again without an error.',
+    description: 'Permanently deletes Extracta.ai data; cannot be undone. Set scope explicitly: "extraction" deletes the whole extraction with all its batches, files and results (only extractionId is sent); "batch" deletes one batch and its files (needs batchId); "file" deletes one file (needs batchId and fileId). A missing ID for the chosen scope fails before anything is deleted. Confirm scope with the user before calling. Idempotent: repeating a delete returns status "deleted" again without an error.',
     idempotent: true,
   },
   outputSchema: {
@@ -21,6 +21,18 @@ export const deleteExtraction = createAction({
     ],
   },
   props: {
+    scope: Property.StaticDropdown({
+      displayName: 'What to Delete',
+      description: 'Whole extraction (all batches, files and results), one batch, or one file.',
+      required: true,
+      options: {
+        options: [
+          { label: 'Whole extraction', value: 'extraction' },
+          { label: 'One batch', value: 'batch' },
+          { label: 'One file', value: 'file' },
+        ],
+      },
+    }),
     extractionId: Property.ShortText({
       displayName: 'Extraction ID',
       description: 'The ID of the extraction, returned by Create Extraction or Extract File Data, or found in the Extracta.ai dashboard.',
@@ -28,27 +40,22 @@ export const deleteExtraction = createAction({
     }),
     batchId: Property.ShortText({
       displayName: 'Batch ID',
-      description: 'Set to delete only this batch (and its files).',
+      description: 'Required when What to Delete is "One batch" or "One file".',
       required: false,
     }),
     fileId: Property.ShortText({
       displayName: 'File ID',
-      description: 'Set together with Batch ID to delete only this file.',
+      description: 'Required when What to Delete is "One file".',
       required: false,
     }),
   },
   async run(context) {
-    const { extractionId } = context.propsValue;
-    const batchId = extractaHelpers.readText(context.propsValue.batchId);
-    const fileId = extractaHelpers.readText(context.propsValue.fileId);
-    if (fileId && !batchId) {
-      throw new Error('Batch ID is required when File ID is set.');
-    }
+    const { scope, extractionId, batchId, fileId } = context.propsValue;
     return extractaApi.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.DELETE,
       path: '/deleteExtraction',
-      body: { extractionId, ...(batchId ? { batchId } : {}), ...(fileId ? { fileId } : {}) },
+      body: extractaHelpers.buildDeleteBody({ scope, extractionId, batchId: batchId ?? undefined, fileId: fileId ?? undefined }),
       operation: 'delete extraction',
     });
   },
