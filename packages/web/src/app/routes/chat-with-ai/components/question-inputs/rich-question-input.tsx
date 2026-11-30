@@ -35,6 +35,148 @@ import { ChoiceRow } from '../chat-ui/choice-row';
 
 import { ChoiceLead } from './question-icon';
 
+export function RichQuestionInput({
+  question,
+  fieldId,
+  labelId,
+  describedBy,
+  displayValue,
+  value,
+  draft,
+  slot,
+  onDraftChange,
+  onChange,
+  onSubmit,
+}: {
+  question: MultiQuestion;
+  fieldId: string;
+  labelId: string;
+  describedBy?: string;
+  displayValue: string;
+  value: unknown;
+  draft: string | undefined;
+  slot: HTMLElement | null;
+  onDraftChange: (next: string | undefined) => void;
+  onChange: (next: { display: string; value: unknown }) => void;
+  onSubmit: () => void;
+}) {
+  useEffect(() => {
+    if (value !== undefined) return;
+    if (question.type === 'slider') {
+      const initial =
+        question.defaultValue ?? Math.round((question.min + question.max) / 2);
+      onChange({
+        display: formatSliderDisplay(initial, question.unit),
+        value: initial,
+      });
+    }
+    if (question.type === 'color') {
+      const initial = question.presets?.length
+        ? resolveSwatches(question.presets)[0]
+        : DEFAULT_COLOR;
+      onChange({ display: initial, value: initial });
+    }
+  }, [question, value, onChange]);
+
+  switch (question.type) {
+    case 'multi_choice': {
+      const selected = Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string')
+        : [];
+      return (
+        <MultiChoiceInput
+          options={question.options}
+          value={selected}
+          labelId={labelId}
+          describedBy={describedBy}
+          onSubmit={onSubmit}
+          onChange={(next) =>
+            onChange({ display: next.join(', '), value: next })
+          }
+        />
+      );
+    }
+    case 'date':
+      return (
+        <DateInput
+          mode="single"
+          value={value}
+          labelId={labelId}
+          describedBy={describedBy}
+          onChange={onChange}
+        />
+      );
+    case 'date_range':
+      return (
+        <DateInput
+          mode="range"
+          value={value}
+          labelId={labelId}
+          describedBy={describedBy}
+          onChange={onChange}
+        />
+      );
+    case 'time':
+      return (
+        <TimeInput
+          value={typeof value === 'string' ? value : ''}
+          fieldId={fieldId}
+          labelId={labelId}
+          describedBy={describedBy}
+          draft={draft}
+          slot={slot}
+          onDraftChange={onDraftChange}
+          onChange={onChange}
+          onSubmit={onSubmit}
+        />
+      );
+    case 'slider': {
+      const current =
+        typeof value === 'number'
+          ? value
+          : question.defaultValue ??
+            Math.round((question.min + question.max) / 2);
+      return (
+        <SliderInput
+          min={question.min}
+          max={question.max}
+          step={question.step}
+          unit={question.unit}
+          value={current}
+          labelId={labelId}
+          describedBy={describedBy}
+          slot={slot}
+          onChange={(next) =>
+            onChange({
+              display: formatSliderDisplay(next, question.unit),
+              value: next,
+            })
+          }
+        />
+      );
+    }
+    case 'color': {
+      const current =
+        typeof value === 'string' ? value : displayValue || DEFAULT_COLOR;
+      return (
+        <ColorInput
+          value={current}
+          swatches={resolveSwatches(question.presets)}
+          labelId={labelId}
+          describedBy={describedBy}
+          draft={draft}
+          slot={slot}
+          onDraftChange={onDraftChange}
+          onChange={onChange}
+          onSubmit={onSubmit}
+        />
+      );
+    }
+    default:
+      return null;
+  }
+}
+
 type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 const DEFAULT_COLOR = '#6E41E2';
@@ -800,148 +942,6 @@ function swatchName(hex: string): string {
     '#2563EB': t('Blue'),
   };
   return names[hex.toUpperCase()] ?? hex;
-}
-
-export function RichQuestionInput({
-  question,
-  fieldId,
-  labelId,
-  describedBy,
-  displayValue,
-  value,
-  draft,
-  slot,
-  onDraftChange,
-  onChange,
-  onSubmit,
-}: {
-  question: MultiQuestion;
-  fieldId: string;
-  labelId: string;
-  describedBy?: string;
-  displayValue: string;
-  value: unknown;
-  draft: string | undefined;
-  slot: HTMLElement | null;
-  onDraftChange: (next: string | undefined) => void;
-  onChange: (next: { display: string; value: unknown }) => void;
-  onSubmit: () => void;
-}) {
-  useEffect(() => {
-    if (value !== undefined) return;
-    if (question.type === 'slider') {
-      const initial =
-        question.defaultValue ?? Math.round((question.min + question.max) / 2);
-      onChange({
-        display: formatSliderDisplay(initial, question.unit),
-        value: initial,
-      });
-    }
-    if (question.type === 'color') {
-      const initial = question.presets?.length
-        ? resolveSwatches(question.presets)[0]
-        : DEFAULT_COLOR;
-      onChange({ display: initial, value: initial });
-    }
-  }, [question, value, onChange]);
-
-  switch (question.type) {
-    case 'multi_choice': {
-      const selected = Array.isArray(value)
-        ? value.filter((v): v is string => typeof v === 'string')
-        : [];
-      return (
-        <MultiChoiceInput
-          options={question.options}
-          value={selected}
-          labelId={labelId}
-          describedBy={describedBy}
-          onSubmit={onSubmit}
-          onChange={(next) =>
-            onChange({ display: next.join(', '), value: next })
-          }
-        />
-      );
-    }
-    case 'date':
-      return (
-        <DateInput
-          mode="single"
-          value={value}
-          labelId={labelId}
-          describedBy={describedBy}
-          onChange={onChange}
-        />
-      );
-    case 'date_range':
-      return (
-        <DateInput
-          mode="range"
-          value={value}
-          labelId={labelId}
-          describedBy={describedBy}
-          onChange={onChange}
-        />
-      );
-    case 'time':
-      return (
-        <TimeInput
-          value={typeof value === 'string' ? value : ''}
-          fieldId={fieldId}
-          labelId={labelId}
-          describedBy={describedBy}
-          draft={draft}
-          slot={slot}
-          onDraftChange={onDraftChange}
-          onChange={onChange}
-          onSubmit={onSubmit}
-        />
-      );
-    case 'slider': {
-      const current =
-        typeof value === 'number'
-          ? value
-          : question.defaultValue ??
-            Math.round((question.min + question.max) / 2);
-      return (
-        <SliderInput
-          min={question.min}
-          max={question.max}
-          step={question.step}
-          unit={question.unit}
-          value={current}
-          labelId={labelId}
-          describedBy={describedBy}
-          slot={slot}
-          onChange={(next) =>
-            onChange({
-              display: formatSliderDisplay(next, question.unit),
-              value: next,
-            })
-          }
-        />
-      );
-    }
-    case 'color': {
-      const current =
-        typeof value === 'string' ? value : displayValue || DEFAULT_COLOR;
-      return (
-        <ColorInput
-          value={current}
-          swatches={resolveSwatches(question.presets)}
-          labelId={labelId}
-          describedBy={describedBy}
-          draft={draft}
-          slot={slot}
-          onDraftChange={onDraftChange}
-          onChange={onChange}
-          onSubmit={onSubmit}
-        />
-      );
-    }
-    default:
-      return null;
-  }
 }
 
 function formatSliderDisplay(value: number, unit?: string): string {
