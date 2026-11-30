@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### The queue UI turns on when its credentials are set
+
+`AP_QUEUE_UI_ENABLED` is no longer read. The queue UI at `/api/ui` is served whenever both `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` are set, and is off otherwise.
+
+#### What you need to do
+
+Remove `AP_QUEUE_UI_ENABLED`. If you set a username and password but kept the UI off, remove `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` to keep it off.
+
 #### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
 
 The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
