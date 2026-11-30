@@ -1,7 +1,46 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, requireAtLeastOne } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "url",
+      "label": "Profile URL",
+      "format": "url"
+    },
+    {
+      "key": "name_similarity_score",
+      "label": "Name Similarity Score",
+      "format": "number"
+    },
+    {
+      "key": "company_similarity_score",
+      "label": "Company Similarity Score",
+      "format": "number"
+    },
+    {
+      "key": "title_similarity_score",
+      "label": "Title Similarity Score",
+      "format": "number"
+    },
+    {
+      "key": "location_similarity_score",
+      "label": "Location Similarity Score",
+      "format": "number"
+    },
+    {
+      "key": "last_updated",
+      "label": "Last Updated",
+      "format": "datetime"
+    },
+    {
+      "key": "profile",
+      "label": "Profile"
+    }
+  ]
+};
 
 export const getPersonLookup = createAction({
   name: 'get_person_lookup',
@@ -10,6 +49,7 @@ export const getPersonLookup = createAction({
   description:
     'Look up a person by name and company information (2 credits)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       "Resolve a single person's professional-network profile from their first name plus a company name or domain (both required), optionally refined by last name, title, or location. Read-only and safe to retry. Use this as the entry point when you have a name and employer but no profile URL; once you have the URL use Get Person Profile to enrich. Similarity checks consume credits even when no match is found.",
@@ -69,10 +109,18 @@ export const getPersonLookup = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.PERSON_LOOKUP,
-      {
+    requireAtLeastOne({
+      values: [context.propsValue.first_name],
+      message: 'First Name is required.',
+    });
+    requireAtLeastOne({
+      values: [context.propsValue.company_domain],
+      message: 'Company Name or Domain is required.',
+    });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.PERSON_LOOKUP,
+      queryParams: {
         first_name: context.propsValue.first_name,
         company_domain: context.propsValue.company_domain,
         last_name: context.propsValue.last_name,
@@ -81,6 +129,6 @@ export const getPersonLookup = createAction({
         enrich_profile: context.propsValue.enrich_profile,
         similarity_checks: context.propsValue.similarity_checks,
       },
-    );
+    });
   },
 });

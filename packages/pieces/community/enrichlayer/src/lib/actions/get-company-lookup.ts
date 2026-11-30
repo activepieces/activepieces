@@ -1,7 +1,26 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, requireAtLeastOne } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "url",
+      "label": "Company Profile URL",
+      "format": "url"
+    },
+    {
+      "key": "last_updated",
+      "label": "Last Updated",
+      "format": "datetime"
+    },
+    {
+      "key": "profile",
+      "label": "Profile"
+    }
+  ]
+};
 
 export const getCompanyLookup = createAction({
   name: 'get_company_lookup',
@@ -10,6 +29,7 @@ export const getCompanyLookup = createAction({
   description:
     'Resolve a Company Profile from company name, domain, or location (2 credits)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       "Resolve a single company's professional-network URL/profile from its name or domain (one of the two is required), optionally narrowed by country. Read-only and safe to retry. Use this as the entry point when you only know a company name or domain; to find many companies by attributes use Search Companies, and to enrich an already-known URL use Get Company Profile.",
@@ -47,15 +67,19 @@ export const getCompanyLookup = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.COMPANY_LOOKUP,
-      {
+    requireAtLeastOne({
+      values: [context.propsValue.company_name, context.propsValue.company_domain],
+      message: 'Provide a Company Name or a Company Domain.',
+    });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.COMPANY_LOOKUP,
+      queryParams: {
         company_name: context.propsValue.company_name,
         company_domain: context.propsValue.company_domain,
         company_location: context.propsValue.company_location,
         enrich_profile: context.propsValue.enrich_profile,
       },
-    );
+    });
   },
 });

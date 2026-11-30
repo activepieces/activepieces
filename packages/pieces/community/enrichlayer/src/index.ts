@@ -69,7 +69,7 @@ export const enrichlayer = createPiece({
       auth: enrichlayerAuth,
       baseUrl: () => 'https://enrichlayer.com',
       authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text as string}`,
+        Authorization: `Bearer ${auth.secret_text}`,
       }),
     }),
   ],

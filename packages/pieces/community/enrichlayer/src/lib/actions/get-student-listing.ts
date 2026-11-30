@@ -1,7 +1,38 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { ENDPOINTS } from '../common/constants';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "students",
+      "label": "Students",
+      "labelKey": "profile_url",
+      "listItems": [
+        {
+          "key": "profile_url",
+          "label": "Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    }
+  ]
+};
 
 export const getStudentListing = createAction({
   name: 'get_student_listing',
@@ -10,6 +41,7 @@ export const getStudentListing = createAction({
   description:
     'Get a list of students at a school (3 credits per student returned)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       "List students/alumni of a school from its professional-network school URL, filterable by status (current/past/all), major (boolean keyword), and country, and sortable by matriculation or graduation. Read-only and safe to retry. Use for school rosters; the company equivalent is List Company Employees. Boolean major search, sorting, and profile enrichment add credits.",
@@ -89,12 +121,13 @@ export const getStudentListing = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.STUDENT_LISTING,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.STUDENT_LISTING,
+      queryParams: {
         school_url: context.propsValue.school_url,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         student_status: context.propsValue.student_status,
         enrich_profiles: context.propsValue.enrich_profiles,
         boolean_search_keyword: context.propsValue.boolean_search_keyword,
@@ -102,6 +135,6 @@ export const getStudentListing = createAction({
         sort_by: context.propsValue.sort_by,
         resolve_numeric_id: context.propsValue.resolve_numeric_id,
       },
-    );
+    });
   },
 });

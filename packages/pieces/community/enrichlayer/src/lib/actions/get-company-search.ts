@@ -1,7 +1,43 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "results",
+      "label": "Results",
+      "labelKey": "linkedin_profile_url",
+      "listItems": [
+        {
+          "key": "linkedin_profile_url",
+          "label": "Company Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    },
+    {
+      "key": "total_result_count",
+      "label": "Total Result Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getCompanySearch = createAction({
   name: 'get_company_search',
@@ -10,6 +46,7 @@ export const getCompanySearch = createAction({
   description:
     'Search for companies matching a set of criteria across an exhaustive dataset (3 credits per company URL returned)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       'Discover companies matching filters such as industry, location, size, founding year, or funding across the full dataset, returning matching company URLs. Read-only and safe to retry. Use when you do not know a specific company and need to find candidates by attributes; to resolve one known company use Look Up Company instead. Enriching profiles inline costs extra credits per result.',
@@ -191,10 +228,11 @@ export const getCompanySearch = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.COMPANY_SEARCH,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.COMPANY_SEARCH,
+      queryParams: {
         name: context.propsValue.name,
         country: context.propsValue.country,
         region: context.propsValue.region,
@@ -220,10 +258,10 @@ export const getCompanySearch = createAction({
           context.propsValue.public_identifier_in_list,
         public_identifier_not_in_list:
           context.propsValue.public_identifier_not_in_list,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         enrich_profiles: context.propsValue.enrich_profiles,
         use_cache: context.propsValue.use_cache,
       },
-    );
+    });
   },
 });

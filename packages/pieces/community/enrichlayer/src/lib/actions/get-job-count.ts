@@ -1,7 +1,17 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "count",
+      "label": "Job Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getJobCount = createAction({
   name: 'get_job_count',
@@ -10,6 +20,7 @@ export const getJobCount = createAction({
   description:
     'Count the number of jobs posted by a company (2 credits)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       'Return only the number of job postings from a company matching optional filters (keyword, job type, experience level, recency, flexibility), not the listings themselves. Read-only and safe to retry. Use when you need a hiring-volume metric; to retrieve the actual postings use Search Company Jobs. Requires the company search_id from a company profile lookup.',
@@ -92,10 +103,10 @@ export const getJobCount = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.JOB_COUNT,
-      {
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.JOB_COUNT,
+      queryParams: {
         search_id: context.propsValue.search_id,
         keyword: context.propsValue.keyword,
         job_type: context.propsValue.job_type,
@@ -104,6 +115,6 @@ export const getJobCount = createAction({
         flexibility: context.propsValue.flexibility,
         geo_id: context.propsValue.geo_id,
       },
-    );
+    });
   },
 });

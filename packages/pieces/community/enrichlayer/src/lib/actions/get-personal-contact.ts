@@ -1,7 +1,16 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "numbers",
+      "label": "Phone Numbers"
+    }
+  ]
+};
 
 export const getPersonalContact = createAction({
   name: 'get_personal_contact',
@@ -10,6 +19,7 @@ export const getPersonalContact = createAction({
   description:
     'Find personal phone numbers from a social media profile (1 credit per number returned)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       "Find a person's personal phone numbers from one social profile URL (professional-network, Twitter/X, or Facebook — supply exactly one). Read-only and safe to retry. Use when you have a profile link and need phone contact details; the email counterpart is Look Up Personal Email.",
@@ -42,15 +52,16 @@ export const getPersonalContact = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.PERSONAL_CONTACT,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.PERSONAL_CONTACT,
+      queryParams: {
         profile_url: context.propsValue.profile_url,
         twitter_profile_url: context.propsValue.twitter_profile_url,
         facebook_profile_url: context.propsValue.facebook_profile_url,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
       },
-    );
+    });
   },
 });

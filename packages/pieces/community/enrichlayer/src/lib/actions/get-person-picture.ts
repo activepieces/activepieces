@@ -1,7 +1,17 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "tmp_profile_pic_url",
+      "label": "Picture URL (temporary)",
+      "format": "image"
+    }
+  ]
+};
 
 export const getPersonPicture = createAction({
   name: 'get_person_picture',
@@ -10,6 +20,7 @@ export const getPersonPicture = createAction({
   description:
     'Get the profile picture URL of a person from cached profiles (0 credits)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       "Return the profile picture URL for a person from a known professional-network profile URL, served from cached profiles. Read-only, free, and safe to retry. Use only when you need the avatar image link; for full profile data use Get Person Profile.",
@@ -24,12 +35,12 @@ export const getPersonPicture = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.PERSON_PICTURE,
-      {
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.PERSON_PICTURE,
+      queryParams: {
         person_profile_url: context.propsValue.person_profile_url,
       },
-    );
+    });
   },
 });

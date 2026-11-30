@@ -1,7 +1,66 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "job",
+      "label": "Jobs",
+      "labelKey": "job_title",
+      "listItems": [
+        {
+          "key": "company",
+          "label": "Company"
+        },
+        {
+          "key": "company_url",
+          "label": "Company Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "job_title",
+          "label": "Job Title"
+        },
+        {
+          "key": "job_url",
+          "label": "Job URL",
+          "format": "url"
+        },
+        {
+          "key": "list_date",
+          "label": "Listed On",
+          "format": "date"
+        },
+        {
+          "key": "location",
+          "label": "Location"
+        }
+      ]
+    },
+    {
+      "key": "next_page_no",
+      "label": "Next Page Number",
+      "format": "number"
+    },
+    {
+      "key": "next_page_api_url",
+      "label": "Next Page API URL",
+      "format": "url"
+    },
+    {
+      "key": "previous_page_no",
+      "label": "Previous Page Number",
+      "format": "number"
+    },
+    {
+      "key": "previous_page_api_url",
+      "label": "Previous Page API URL",
+      "format": "url"
+    }
+  ]
+};
 
 export const getJobSearch = createAction({
   name: 'get_job_search',
@@ -10,6 +69,7 @@ export const getJobSearch = createAction({
   description:
     'List jobs posted by a company with optional filters (2 credits)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       'List job postings from a company, filterable by keyword, job type, experience level, recency, and work flexibility. Read-only and safe to retry. Use when you need the actual job listings; to get only the matching count without the listings use Get Job Count. Requires the company search_id obtained from a company profile lookup.',
@@ -92,10 +152,10 @@ export const getJobSearch = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.JOB_SEARCH,
-      {
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.JOB_SEARCH,
+      queryParams: {
         search_id: context.propsValue.search_id,
         keyword: context.propsValue.keyword,
         job_type: context.propsValue.job_type,
@@ -104,6 +164,6 @@ export const getJobSearch = createAction({
         flexibility: context.propsValue.flexibility,
         geo_id: context.propsValue.geo_id,
       },
-    );
+    });
   },
 });

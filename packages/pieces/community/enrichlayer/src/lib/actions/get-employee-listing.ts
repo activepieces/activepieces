@@ -1,7 +1,43 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "employees",
+      "label": "Employees",
+      "labelKey": "profile_url",
+      "listItems": [
+        {
+          "key": "profile_url",
+          "label": "Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    },
+    {
+      "key": "enriched_employee_count",
+      "label": "Enriched Employee Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getEmployeeListing = createAction({
   name: 'get_employee_listing',
@@ -10,6 +46,7 @@ export const getEmployeeListing = createAction({
   description:
     'Get a list of employees of a company (3 credits per employee returned)',
   audience: 'both',
+  outputSchema,
   aiMetadata: {
     description:
       'List a company\'s employees from its professional-network URL, filterable by employment status (current/past/all), country, and sortable by tenure. Read-only and safe to retry. Use this for a broad roster; to target a specific job title use Search Company Employees, and for just a head count use Get Employee Count. Boolean role filtering, sorting, and profile enrichment add credits.',
@@ -119,12 +156,13 @@ export const getEmployeeListing = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.EMPLOYEE_LISTING,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.EMPLOYEE_LISTING,
+      queryParams: {
         url: context.propsValue.url,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         employment_status: context.propsValue.employment_status,
         enrich_profiles: context.propsValue.enrich_profiles,
         boolean_role_search: context.propsValue.boolean_role_search,
@@ -135,6 +173,6 @@ export const getEmployeeListing = createAction({
         resolve_numeric_id: context.propsValue.resolve_numeric_id,
         use_cache: context.propsValue.use_cache,
       },
-    );
+    });
   },
 });
