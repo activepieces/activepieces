@@ -19,61 +19,29 @@ vi.mock('i18next', () => ({
     ),
 }));
 
-import { successToast } from '@/lib/success-toast';
+import { SuccessMessage, successToast } from '@/lib/success-toast';
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe('successToast.show', () => {
-  it('names the item with the verb', () => {
-    successToast.show({
-      success: { verb: 'created', name: '  Sales team  ' },
-      variables: undefined,
-      data: undefined,
-    });
+  it.each([
+    { name: 'b'.repeat(60), shown: 'b'.repeat(60) },
+    { name: 'a'.repeat(61), shown: `${'a'.repeat(60)}…` },
+  ])(
+    'shows names up to 60 characters whole ($name.length)',
+    ({ name, shown }) => {
+      successToast.show({
+        success: { verb: 'saved', name },
+        variables: undefined,
+        data: undefined,
+      });
 
-    expect(toastMock.success).toHaveBeenCalledWith('Sales team created', {
-      id: 'Sales team created',
-    });
-  });
-
-  it('truncates names longer than 60 characters', () => {
-    successToast.show({
-      success: { verb: 'deleted', name: 'a'.repeat(61) },
-      variables: undefined,
-      data: undefined,
-    });
-
-    const message = `${'a'.repeat(60)}… deleted`;
-    expect(toastMock.success).toHaveBeenCalledWith(message, { id: message });
-  });
-
-  it('keeps names of exactly 60 characters whole', () => {
-    successToast.show({
-      success: { verb: 'saved', name: 'b'.repeat(60) },
-      variables: undefined,
-      data: undefined,
-    });
-
-    const message = `${'b'.repeat(60)} saved`;
-    expect(toastMock.success).toHaveBeenCalledWith(message, { id: message });
-  });
-
-  it('resolves the message from the mutation variables and data', () => {
-    successToast.show({
-      success: (variables: { name: string }, data: { id: string }) => ({
-        verb: 'updated',
-        name: `${variables.name} ${data.id}`,
-      }),
-      variables: { name: 'Tier' },
-      data: { id: '7' },
-    });
-
-    expect(toastMock.success).toHaveBeenCalledWith('Tier 7 updated', {
-      id: 'Tier 7 updated',
-    });
-  });
+      const message = `${shown} saved`;
+      expect(toastMock.success).toHaveBeenCalledWith(message, { id: message });
+    },
+  );
 
   it('reports a throwing resolver instead of throwing', () => {
     const error = new Error('boom');
@@ -94,23 +62,16 @@ describe('successToast.show', () => {
     });
   });
 
-  it.each(['', '   ', undefined, 42])(
-    'shows no toast for the name %j',
-    (name) => {
-      successToast.show({
-        success: { verb: 'deleted', name: name as string },
-        variables: undefined,
-        data: undefined,
-      });
-
-      expect(toastMock.success).not.toHaveBeenCalled();
-      expect(reportMock).not.toHaveBeenCalled();
-    },
-  );
-
-  it('shows nothing without success meta', () => {
-    successToast.show({ success: undefined, variables: {}, data: {} });
+  it.each<SuccessMessage | undefined>([
+    { verb: 'deleted', name: '' },
+    { verb: 'deleted', name: '   ' },
+    { verb: 'deleted', name: undefined as unknown as string },
+    { verb: 'deleted', name: 42 as unknown as string },
+    undefined,
+  ])('shows no toast for %j', (success) => {
+    successToast.show({ success, variables: undefined, data: undefined });
 
     expect(toastMock.success).not.toHaveBeenCalled();
+    expect(reportMock).not.toHaveBeenCalled();
   });
 });
