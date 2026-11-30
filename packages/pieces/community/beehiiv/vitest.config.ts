@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    unstubGlobals: true,
   },
   resolve: {
     alias: {
