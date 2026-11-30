@@ -211,7 +211,6 @@ activepiecesEnvVariables:
     - AP_GOOGLE_CLIENT_SECRET
     - AP_FIREBASE_HASH_PARAMETERS
   activepieces-queue-secrets:
-    - AP_QUEUE_UI_ENABLED
     - AP_QUEUE_UI_USERNAME
     - AP_QUEUE_UI_PASSWORD
   activepieces-log-secrets:
