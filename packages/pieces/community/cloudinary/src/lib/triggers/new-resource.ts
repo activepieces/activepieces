@@ -35,6 +35,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
       path: assetFolder ? '/resources/by_asset_folder' : '/resources/image',
       queryParams: assetFolder ? { asset_folder: assetFolder } : {},
       stopAtOrBefore: lastFetchEpochMS,
+      maxPages: (lastFetchEpochMS ?? 0) > 0 ? undefined : 1,
     });
 
     return resources.map((item: any) => ({

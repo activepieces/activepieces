@@ -87,12 +87,12 @@ export function buildSignedUrl({ auth, path, params }: SignedUrlParams): string 
     return `${BASE_URL}/${cloud_name}${path}?${search.toString()}`;
 }
 
-const MAX_RESOURCE_PAGES = 10;
-
-export async function listResourcePages({ auth, path, queryParams, stopAtOrBefore }: ListResourcePagesParams): Promise<Record<string, unknown>[]> {
+export async function listResourcePages({ auth, path, queryParams, stopAtOrBefore, maxPages }: ListResourcePagesParams): Promise<Record<string, unknown>[]> {
     const collected: Record<string, unknown>[] = [];
     let cursor: string | undefined = undefined;
-    for (let page = 0; page < MAX_RESOURCE_PAGES; page++) {
+    let pagesRead = 0;
+    while (typeof maxPages !== 'number' || pagesRead < maxPages) {
+        pagesRead++;
         const response: ResourceList = await makeRequest(auth, HttpMethod.GET, path, undefined, {
             ...queryParams,
             max_results: 500,
@@ -143,7 +143,8 @@ type ListResourcePagesParams = {
     auth: AppConnectionValueForAuthProperty<typeof cloudinaryAuth>;
     path: string;
     queryParams?: Record<string, string | number>;
-    stopAtOrBefore: number | undefined;
+    stopAtOrBefore?: number;
+    maxPages?: number | undefined;
 };
 
 type SignedUrlParams = {

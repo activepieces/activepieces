@@ -50,7 +50,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
             queryParams['prefix'] = propsValue.asset_folder.trim();
         }
 
-        const items = await listResourcePages({ auth, path: endpoint, queryParams, stopAtOrBefore: undefined });
+        const items = await listResourcePages({ auth, path: endpoint, queryParams, maxPages: (lastFetchEpochMS ?? 0) > 0 ? undefined : 1 });
         
         return items
             .filter((item: any) => {
