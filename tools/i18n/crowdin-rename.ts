@@ -1,6 +1,7 @@
 import { appendFileSync } from 'fs'
 import { crowdinProjectApi } from './crowdin-project-api'
 import { jobSummary } from './job-summary'
+import { renameAfterSync } from './rename-after-sync'
 import { JournalEntry, renameJournal } from './rename-journal'
 import { renamePlan } from './rename-plan'
 import { renameRun, RenameTotals } from './rename-run'
@@ -17,10 +18,14 @@ function commandOf({ commandLineArguments }: { commandLineArguments: string[] })
     if (undoJournalFile !== undefined) {
         return { kind: 'undo', undoJournalFile, journalFile }
     }
+    const renameJournalFile = flagValue('--after-sync')
+    if (renameJournalFile !== undefined) {
+        return { kind: 'after-sync', renameJournalFile, journalFile }
+    }
     const previousDirectory = flagValue('--previous')
     const currentDirectory = flagValue('--current')
     if (previousDirectory === undefined || currentDirectory === undefined) {
-        throw new Error('pass --previous <dir> and --current <dir>, or --undo <journal>')
+        throw new Error('pass --previous <dir> and --current <dir>, --undo <journal>, or --after-sync <journal>')
     }
     return { kind: 'rename', previousDirectory, currentDirectory, journalFile }
 }
@@ -51,6 +56,9 @@ async function main(): Promise<void> {
         if (command.kind === 'undo') {
             await undoFromJournal({ token, projectId: Number(projectId), command })
         }
+        else if (command.kind === 'after-sync') {
+            await finishAfterSync({ token, projectId: Number(projectId), command })
+        }
         else {
             await renameFromDirectories({ token, projectId: Number(projectId), command })
         }
@@ -71,6 +79,21 @@ async function undoFromJournal({ token, projectId, command }: { token: string, p
         appendJournalEntry: renameJournal.appenderTo({ journalFile: command.journalFile }),
     })
     publishToGithubJob({ summary: jobSummary.undoSummary({ totals }), outputs: { undone: totals.undone, failed: totals.failed } })
+    process.exitCode = totals.failed > 0 ? 1 : 0
+}
+
+async function finishAfterSync({ token, projectId, command }: { token: string, projectId: number, command: AfterSyncCommand }): Promise<void> {
+    const appendToJournalFile = renameJournal.appenderTo({ journalFile: command.journalFile })
+    const journalEntries: JournalEntry[] = []
+    const totals = await renameAfterSync.finishRenames({
+        crowdin: crowdinProjectApi.create({ token, projectId }),
+        renameJournalEntries: renameJournal.readEntries({ journalFile: command.renameJournalFile }),
+        appendJournalEntry: (entry) => {
+            journalEntries.push(entry)
+            appendToJournalFile(entry)
+        },
+    })
+    publishToGithubJob({ summary: jobSummary.afterSyncSummary({ journalEntries, totals }), outputs: { restored: totals.restored, failed: totals.failed } })
     process.exitCode = totals.failed > 0 ? 1 : 0
 }
 
@@ -112,7 +135,13 @@ type UndoCommand = {
     journalFile: string
 }
 
-type CrowdinRenameCommand = RenameCommand | UndoCommand
+type AfterSyncCommand = {
+    kind: 'after-sync'
+    renameJournalFile: string
+    journalFile: string
+}
+
+type CrowdinRenameCommand = RenameCommand | UndoCommand | AfterSyncCommand
 
 if (import.meta.main) {
     main().catch((error: unknown) => {

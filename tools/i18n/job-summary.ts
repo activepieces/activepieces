@@ -1,3 +1,4 @@
+import { AfterSyncTotals } from './rename-after-sync'
 import { JournalEntry } from './rename-journal'
 import { RenameTotals } from './rename-run'
 import { UndoTotals } from './rename-undo'
@@ -37,6 +38,29 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
     return [RENAME_HEADING, '', totalsSentence, ...keptForReviewTable, ...notRenamedTable, ...onlyNewInCrowdinTable, ''].join('\n')
 }
 
+function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalEntry[], totals: AfterSyncTotals }): string {
+    const restoreEntries = journalEntries.filter((entry) => entry.kind === 'restore' && entry.status !== 'kept-by-sync')
+    const preTranslationEntries = journalEntries.filter((entry) => entry.kind === 'pre-translation')
+    const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Failed: ${totals.failed}.`
+    const restoreTable = restoreEntries.length === 0 ? [] : [
+        '',
+        '### Strings the Crowdin sync re-created',
+        '',
+        '| Piece | New English | Result |',
+        '|---|---|---|',
+        ...restoreEntries.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textAfter?.text)} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
+    ]
+    const preTranslationTable = preTranslationEntries.length === 0 ? [] : [
+        '',
+        '### Pre-translation of the languages the renames left untranslated',
+        '',
+        '| Method | Languages | Files | Result |',
+        '|---|---|---|---|',
+        ...preTranslationEntries.map((entry) => `| ${entry.preTranslationMethod} | ${(entry.languages ?? []).join(', ')} | ${(entry.fileIds ?? []).length} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
+    ]
+    return [`${RENAME_HEADING} after the sync`, '', totalsSentence, ...restoreTable, ...preTranslationTable, ''].join('\n')
+}
+
 function undoSummary({ totals }: { totals: UndoTotals }): string {
     return `${RENAME_HEADING} undo\n\n${totals.undone} renamed back, ${totals.failed} failed.\n`
 }
@@ -53,7 +77,7 @@ function tableCell(text: string | undefined): string {
 const RENAME_HEADING = '## Crowdin rename'
 const MAX_TABLE_CELL_LENGTH = 120
 
-export const jobSummary = { renameSummary, undoSummary, noticeSummary }
+export const jobSummary = { renameSummary, afterSyncSummary, undoSummary, noticeSummary }
 
 type RenameSummaryParams = {
     journalEntries: JournalEntry[]

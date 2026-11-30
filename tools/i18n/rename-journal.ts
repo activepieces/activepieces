@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from 'fs'
 import { SourceStringsModel } from '@crowdin/crowdin-api-client'
-import { EditKind } from './rename-plan'
+import { EditKind, TranslationToRestore } from './rename-plan'
 
 function appenderTo({ journalFile }: { journalFile: string }): AppendJournalEntry {
     return (entry) => appendFileSync(journalFile, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`)
@@ -23,17 +23,25 @@ function renameIdentityOf({ entry }: { entry: JournalEntry }): string {
 export const renameJournal = { appenderTo, readEntries, renameIdentityOf }
 
 export type JournalEntry = {
-    kind: 'rename' | 'pending' | 'skip' | 'cleanup' | 'review-issue' | 'undo' | 'piece-error'
+    kind: 'rename' | 'pending' | 'skip' | 'cleanup' | 'review-issue' | 'undo' | 'piece-error' | 'restore' | 'pre-translation'
     pieceName: string
     status: string
+    at?: string
     fileId?: number
+    fileIds?: number[]
     stringId?: number
+    recreatedStringId?: number
     textBefore?: IdentifierAndText
     textAfter?: IdentifierAndText
     updateOption?: SourceStringsModel.UpdateOption
     editKind?: EditKind
     keptLanguages?: string[]
+    languagesLeftUntranslated?: string[]
+    translationsToRestore?: TranslationToRestore[]
     language?: string
+    languages?: string[]
+    preTranslationMethod?: string
+    preTranslationId?: string
     reviewIssueId?: number
     reviewIssueReference?: string
     translationIdsToReapproveOnUndo?: number[]

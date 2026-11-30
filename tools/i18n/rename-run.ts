@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import { SourceFilesModel } from '@crowdin/crowdin-api-client'
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
 import { AppendJournalEntry, IdentifierAndText, JournalEntry } from './rename-journal'
-import { EnglishEdit, PlannedRename, renamePlan } from './rename-plan'
+import { EnglishEdit, PlannedRename, renamePlan, TranslationToRestore } from './rename-plan'
 import { ReviewIssueReason, reviewIssues } from './review-issues'
 import { PieceTranslatableText } from './translatable-text-by-json-path'
 
@@ -57,7 +57,8 @@ async function renamePiece({ crowdin, piece, crowdinFiles, targetLanguages, appe
                 approvalsByLanguage,
                 languagesWaitingForReview: languagesWaitingForReview.get(stringId) ?? [],
             })
-            const stringTotals = await renameString({ crowdin, pieceName, fileId, plannedRename, appendJournalEntry })
+            const translationsToRestore = renamePlan.translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage })
+            const stringTotals = await renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, appendJournalEntry })
             totals = sumOfTotals({ total: totals, added: stringTotals })
         }
         return totals
@@ -68,7 +69,7 @@ async function renamePiece({ crowdin, piece, crowdinFiles, targetLanguages, appe
     }
 }
 
-async function renameString({ crowdin, pieceName, fileId, plannedRename, appendJournalEntry }: RenameStringParams): Promise<RenameTotals> {
+async function renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, appendJournalEntry }: RenameStringParams): Promise<RenameTotals> {
     const { stringId } = plannedRename
     const textAfter = { identifier: plannedRename.newIdentifier, text: plannedRename.newEnglish }
     const renameEntry: Omit<JournalEntry, 'status'> = {
@@ -80,6 +81,8 @@ async function renameString({ crowdin, pieceName, fileId, plannedRename, appendJ
         updateOption: plannedRename.updateOption,
         editKind: plannedRename.editKind,
         keptLanguages: plannedRename.keptLanguages,
+        languagesLeftUntranslated: plannedRename.languagesLeftUntranslated,
+        translationsToRestore: translationsToRestore.length > 0 ? translationsToRestore : undefined,
         translationIdsToReapproveOnUndo: plannedRename.translationIdsToReapproveOnUndo,
         needsReview: plannedRename.needsReview,
     }
@@ -258,6 +261,7 @@ type RenameStringParams = {
     pieceName: string
     fileId: number
     plannedRename: PlannedRename
+    translationsToRestore: TranslationToRestore[]
     appendJournalEntry: AppendJournalEntry
 }
 

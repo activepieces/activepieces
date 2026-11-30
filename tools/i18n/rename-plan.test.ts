@@ -220,6 +220,7 @@ describe('renamePlan.planRename', () => {
             updateOption: 'keep_translations_and_approvals',
             keptLanguages: ['ja', 'de'],
             clearedLanguages: [],
+            languagesLeftUntranslated: [],
             translationIdsToReapproveOnUndo: [],
             needsReview: false,
         })
@@ -230,6 +231,7 @@ describe('renamePlan.planRename', () => {
             updateOption: 'keep_translations',
             keptLanguages: ['ja'],
             clearedLanguages: ['de'],
+            languagesLeftUntranslated: ['de'],
             translationIdsToReapproveOnUndo: [10],
             needsReview: true,
         })
@@ -242,6 +244,7 @@ describe('renamePlan.planRename', () => {
             updateOption: 'clear_translations_and_approvals',
             keptLanguages: [],
             clearedLanguages: [],
+            languagesLeftUntranslated: ['ja', 'de'],
             needsReview: false,
         })
     })
@@ -285,6 +288,52 @@ describe('renamePlan.planRename', () => {
     })
 })
 
+describe('renamePlan.translationsToRestoreIfRecreated', () => {
+    const translationsByLanguage = {
+        ja: [
+            { stringId: 1, translationId: 10, text: '人の訳', user: crowdinUser('human') },
+            { stringId: 1, translationId: 11, text: '機械の訳', user: crowdinUser('abuaboud') },
+            { stringId: 2, translationId: 12, text: '別の文字列', user: crowdinUser('human') },
+            { stringId: 1, translationId: 13, text: 'AIの訳', user: crowdinUser('crowdin-manager'), isPreTranslated: true },
+        ],
+        de: [
+            { stringId: 1, translationId: 20, text: 'Maschine, von Hand freigegeben', user: crowdinUser('abuaboud') },
+            { stringId: 1 },
+        ],
+    }
+    const approvalsByLanguage: Record<string, TranslationApproval[]> = {
+        ja: [],
+        de: [{ translationId: 20, stringId: 1, user: crowdinUser('human') }],
+    }
+    const plannedRename = ({ newEnglish, keptLanguages = ['ja', 'de'] }: { newEnglish: string, keptLanguages?: string[] }) => ({
+        ...renamePlan.planRename({
+            edit: englishEdit({ oldEnglish: 'Company name', newEnglish }),
+            stringId: 1,
+            translationsByLanguage: { ja: [], de: [] },
+            approvalsByLanguage: { ja: [], de: [] },
+            languagesWaitingForReview: [],
+        }),
+        keptLanguages,
+    })
+
+    it('keeps a copy of human and approved translations when the new English has a quote before a dot', () => {
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe". Used when no domain is given.' }), translationsByLanguage, approvalsByLanguage })).toEqual([
+            { language: 'ja', text: '人の訳', approved: false },
+            { language: 'de', text: 'Maschine, von Hand freigegeben', approved: true },
+        ])
+    })
+
+    it('keeps no copy when the new English has no quote before a dot', () => {
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe" or "Acme"' }), translationsByLanguage, approvalsByLanguage })).toEqual([])
+    })
+
+    it('keeps no copy of a language the rename does not keep', () => {
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Starts with "perm:".', keptLanguages: ['de'] }), translationsByLanguage, approvalsByLanguage })).toEqual([
+            { language: 'de', text: 'Maschine, von Hand freigegeben', approved: true },
+        ])
+    })
+})
+
 describe('renamePlan.automaticTranslationIdsWithoutHumanApproval', () => {
     it('picks machine translations that no human approved', () => {
         const translations = [
@@ -295,5 +344,14 @@ describe('renamePlan.automaticTranslationIdsWithoutHumanApproval', () => {
         ]
 
         expect(renamePlan.automaticTranslationIdsWithoutHumanApproval({ translations, humanApprovedTranslationIds: [10, 12] })).toEqual([11])
+    })
+
+    it('picks a pre-translation that a person started, which Crowdin credits to that person', () => {
+        const translations = [
+            { id: 10, user: crowdinUser('crowdin-manager'), isPreTranslated: false },
+            { id: 11, user: crowdinUser('crowdin-manager'), isPreTranslated: true },
+        ]
+
+        expect(renamePlan.automaticTranslationIdsWithoutHumanApproval({ translations, humanApprovedTranslationIds: [] })).toEqual([11])
     })
 })
