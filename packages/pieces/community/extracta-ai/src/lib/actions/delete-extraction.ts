@@ -17,7 +17,7 @@ export const deleteExtraction = createAction({
   outputSchema: {
     fields: [
       { key: 'status', label: 'Status' },
-      { key: 'deletedAt', label: 'Deleted At', format: 'datetime' },
+      { key: 'deletedAt', label: 'Deleted At (epoch ms)', format: 'number' },
     ],
   },
   props: {

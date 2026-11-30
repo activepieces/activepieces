@@ -18,7 +18,7 @@ export const updateExtraction = createAction({
   outputSchema: {
     fields: [
       { key: 'status', label: 'Status' },
-      { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+      { key: 'updatedAt', label: 'Updated At (epoch ms)', format: 'number' },
       { key: 'extractionId', label: 'Extraction ID' },
     ],
   },
