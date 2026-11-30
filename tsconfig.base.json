@@ -1588,6 +1588,9 @@
       "@activepieces/piece-xero": [
         "packages/pieces/community/xero/src/index.ts"
       ],
+      "@activepieces/piece-xpost": [
+        "packages/pieces/community/xpost/src/index.ts"
+      ],
       "@activepieces/piece-xquik": [
         "packages/pieces/community/xquik/src/index.ts"
       ],
