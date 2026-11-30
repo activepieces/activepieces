@@ -46,6 +46,20 @@ export const updateSite = createAction({
   async run({ auth, propsValue }) {
     const siteId = fathomInput.requireText({ value: propsValue.site_id, label: 'Site ID' });
     fathomInput.validateSharing({ sharing: propsValue.sharing, sharePassword: propsValue.share_password });
+    if (propsValue.share_password && propsValue.share_password.trim() === '') {
+      throw new Error('Share Password cannot be only spaces.');
+    }
+    if (propsValue.share_password && !propsValue.sharing) {
+      const current = await fathomClient.request<FathomSite>({
+        token: auth.secret_text,
+        method: HttpMethod.GET,
+        path: ['sites', siteId],
+        operation: 'read the site sharing',
+      });
+      if (current.sharing !== 'private') {
+        throw new Error('Share Password only applies to a private site. Set Sharing to "Private" in the same step.');
+      }
+    }
     const body: Record<string, unknown> = {};
     const name = propsValue.name?.trim();
     if (name) {

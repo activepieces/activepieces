@@ -96,14 +96,20 @@ describe('actions', () => {
     expect(sent().init.headers.Authorization).toBe('Bearer tok');
   });
 
-  it('update_site changes only the password of a private site', async () => {
+  it('update_site changes only the password of a private site, and refuses it otherwise', async () => {
+    reply({ body: { id: 'S', sharing: 'private' } });
     reply({ body: { id: 'S', sharing: 'private' } });
     await run({ action: updateSite, propsValue: { site_id: 'S', share_password: 'new' } });
-    const { url, init } = sent();
+    expect(sent({ index: 0 }).init.method).toBe('GET');
+    const { url, init } = sent({ index: 1 });
     expect(url.pathname).toBe('/v1/sites/S');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ share_password: 'new' });
+    reply({ body: { id: 'S', sharing: 'public' } });
+    await expect(run({ action: updateSite, propsValue: { site_id: 'S', share_password: 'new' } })).rejects.toThrow(/private site/);
+    await expect(run({ action: updateSite, propsValue: { site_id: 'S', share_password: '   ' } })).rejects.toThrow(/only spaces/);
     await expect(run({ action: updateSite, propsValue: { site_id: 'S', sharing: 'public', share_password: 'x' } })).rejects.toThrow(/only applies/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('create_site refuses a password without private sharing', async () => {
@@ -145,6 +151,15 @@ describe('actions', () => {
     expect(query.get('date_from')).toBe('2024-01-01 05:30:00');
     expect(query.get('date_to')).toBe('2024-01-02 23:59:59');
     expect(query.get('field_grouping')).toBe('browser');
+  });
+
+  it('converts offsets in the site timezone even when the Timezone prop is set', async () => {
+    reply({ body: { id: 'S', timezone: 'America/New_York' } });
+    reply({ body: [] });
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: 'Asia/Tokyo', date_from: '2024-01-01T10:00:00+05:30', date_to: '2024-01-01 10:00:00+0530' } });
+    const query = sent({ index: 1 }).url.searchParams;
+    expect(query.get('date_from')).toBe('2023-12-31 23:30:00');
+    expect(query.get('date_to')).toBe('2023-12-31 23:30:00');
   });
 
   it('rejects impossible dates and times before any request', async () => {

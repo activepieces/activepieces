@@ -4,6 +4,7 @@ import { fathomClient, FathomSite } from '../common/client';
 import { fathomSchemas } from '../common/schemas';
 
 const SEEN_KEY = 'fathom_new_site_seen_ids';
+const DISABLED_KEY = 'fathom_new_site_disabled';
 
 async function fetchSites(token: string): Promise<FathomSite[]> {
   return fathomClient.listAll<FathomSite>({
@@ -37,14 +38,18 @@ export const newSite = createTrigger({
   },
   async onEnable({ auth, store, isRepublish }) {
     const seen = await store.get<string[]>(SEEN_KEY);
-    if (isRepublish && Array.isArray(seen)) {
+    const wasDisabled = (await store.get<boolean>(DISABLED_KEY)) === true;
+    await store.delete(DISABLED_KEY);
+    if (isRepublish && !wasDisabled && Array.isArray(seen)) {
       return;
     }
     const sites = await fetchSites(auth.secret_text);
     await store.put(SEEN_KEY, sites.map((site) => site.id));
   },
-  async onDisable() {
-    return;
+  async onDisable({ store, isRepublish }) {
+    if (!isRepublish) {
+      await store.put(DISABLED_KEY, true);
+    }
   },
   async test({ auth }) {
     const sites = await fetchSites(auth.secret_text);

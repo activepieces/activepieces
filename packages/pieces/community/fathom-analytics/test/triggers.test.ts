@@ -74,11 +74,24 @@ describe('new_site trigger', () => {
     const context = makeContext({ propsValue: {}, data });
     reply({ body: { has_more: false, data: [{ id: 'A' }] } });
     await newSite.onEnable(context);
-    await newSite.onDisable(context);
-    await newSite.onEnable(makeContext({ propsValue: {}, data, isRepublish: true }));
+    const republish = makeContext({ propsValue: {}, data, isRepublish: true });
+    await newSite.onDisable(republish);
+    await newSite.onEnable(republish);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await expect(newSite.run(context)).resolves.toEqual([{ id: 'B' }]);
+  });
+
+  it('starts a fresh baseline when a turned-off flow is published again with the same input', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A' }] } });
+    await newSite.onEnable(context);
+    await newSite.onDisable(context);
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await newSite.onEnable(makeContext({ propsValue: {}, data, isRepublish: true }));
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([]);
   });
 
   it('starts a fresh baseline when the flow is turned off and on again', async () => {
@@ -147,6 +160,14 @@ describe('new_event_name trigger', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
     await expect(newEventName.run(context)).resolves.toEqual([{ name: 'B' }]);
+  });
+
+  it('fails clearly above 20,000 event names', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    const names = Array.from({ length: 20001 }, (_, index) => ({ name: `e${index}` }));
+    reply({ body: { has_more: false, data: names } });
+    await expect(newEventName.onEnable(context)).rejects.toThrow(/more than 20,000 event names/);
   });
 
   it('keeps a separate checkpoint per site', async () => {

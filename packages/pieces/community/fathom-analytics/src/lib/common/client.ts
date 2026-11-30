@@ -246,13 +246,22 @@ function hasZone(value: unknown): boolean {
 }
 
 async function siteTimezone({ token, siteId }: { token: string; siteId: string }): Promise<string> {
-  const site = await request<FathomSite>({ token, method: HttpMethod.GET, path: ['sites', siteId], operation: 'read the site timezone' });
+  const site = await request<FathomSite>({ token, method: HttpMethod.GET, path: ['sites', siteId], operation: 'read the site timezone (needed because a date has a time zone)' });
   return site.timezone || 'UTC';
 }
 
 function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {
-  const instant = new Date(value);
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(instant);
+  const instant = new Date(value.replace(' ', 'T'));
+  if (Number.isNaN(instant.getTime())) {
+    throw new Error(`Could not read the date "${value}".`);
+  }
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  } catch {
+    throw new Error(`Fathom returned the site timezone "${zone}", which could not be used to convert the date.`);
+  }
+  const parts = format.formatToParts(instant);
   const part = (type: string): string => parts.find((item) => item.type === type)?.value ?? '00';
   return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}:${part('second')}`;
 }
@@ -397,7 +406,7 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
     query['entity_id'] = requireText({ value: siteId, label: 'Site ID (for Pageviews)' });
   }
   if (hasZone(dateFrom) || hasZone(dateTo)) {
-    const zone = timezone || (await siteTimezone({ token, siteId: String(siteId).trim() }));
+    const zone = await siteTimezone({ token, siteId: String(siteId).trim() });
     if (hasZone(dateFrom)) query['date_from'] = toZoneWallClock({ value: String(dateFrom).trim(), zone });
     if (hasZone(dateTo)) query['date_to'] = toZoneWallClock({ value: String(dateTo).trim(), zone });
   }
