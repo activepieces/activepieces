@@ -294,7 +294,7 @@ function HistoryRow({
         <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums transition-opacity duration-(--dur-micro) ease-[ease] group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[data-state=open]]:opacity-0 [@media(hover:none)]:opacity-100">
           {waiting && (
             <Dot variant="primary" className="size-1.5">
-              <span className="sr-only">{t('Waiting for your input')}</span>
+              <span className="sr-only">{t('Needs you')}</span>
             </Dot>
           )}
           <time dateTime={conversation.updated}>
