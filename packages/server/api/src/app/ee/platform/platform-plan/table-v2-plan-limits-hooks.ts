@@ -17,6 +17,10 @@ export const tableV2PlanLimitsHooks = (log: FastifyBaseLogger): TableV2LimitsHoo
             })
         }
     },
+    async getRecordsPerTableLimit({ platformId, manager }: TableV2LimitParams): Promise<number> {
+        const plan = await planWhenBillingEnforced({ platformId, manager, log })
+        return atMostCeiling({ limit: plan?.recordsPerTableLimit, ceiling: RECORDS_PER_TABLE_CEILING })
+    },
 })
 
 async function planWhenBillingEnforced({ platformId, manager, log }: TableV2LimitParams & { log: FastifyBaseLogger }): Promise<PlatformPlan | null> {
@@ -32,3 +36,4 @@ function atMostCeiling({ limit, ceiling }: { limit: number | null | undefined, c
 }
 
 const TABLES_PER_PLATFORM_CEILING = 50
+const RECORDS_PER_TABLE_CEILING = 50_000

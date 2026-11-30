@@ -120,6 +120,8 @@ const statusCodeMap: Partial<Record<ErrorCode, StatusCodes>> = {
     [ErrorCode.INVALID_OTP]: StatusCodes.GONE,
     [ErrorCode.VALIDATION]: StatusCodes.CONFLICT,
     [ErrorCode.TABLES_VALIDATION]: StatusCodes.CONFLICT,
+    [ErrorCode.TABLES_BUSY]: StatusCodes.TOO_MANY_REQUESTS,
+    [ErrorCode.TABLES_LIMIT_EXCEEDED]: StatusCodes.BAD_REQUEST,
     [ErrorCode.REQUIRED_ACTIONS_MISSING]: StatusCodes.BAD_REQUEST,
     [ErrorCode.FILE_TOO_LARGE]: StatusCodes.REQUEST_TOO_LONG,
     [ErrorCode.INVITATION_ONLY_SIGN_UP]: StatusCodes.FORBIDDEN,

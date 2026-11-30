@@ -169,6 +169,8 @@ embedded PGLite database. Set the connection with discrete fields or a single
 | `AP_POSTGRES_SSL_CA` | SSL certificate (CA) used to connect to PostgreSQL. | `None` |
 | `AP_POSTGRES_POOL_SIZE` | Maximum number of clients in the connection pool. | `None` |
 | `AP_POSTGRES_IDLE_TIMEOUT_MS` | Idle timeout (ms) for pooled PostgreSQL connections. | `300000` |
+| `AP_TABLES_POSTGRES_POOL_SIZE` | Maximum number of clients in the separate connection pool for Tables v2 queries. These connections come on top of `AP_POSTGRES_POOL_SIZE`. Not used with PGlite. | Half of `AP_POSTGRES_POOL_SIZE`, or `5` |
+| `AP_TABLES_QUERY_TIMEOUT_MS` | Time limit (ms) for one Tables v2 read. Writes have a fixed limit of 30 seconds. | `5000` |
 | `AP_POSTGRES_MIGRATION_URL` | Separate connection string for background migrations only (slow backfills, `CREATE INDEX CONCURRENTLY`). Set this when the app role has `statement_timeout` configured — the migration role on the other end should have `statement_timeout = 0`. If unset, background migrations use the main connection. | `None` |
 
 ---

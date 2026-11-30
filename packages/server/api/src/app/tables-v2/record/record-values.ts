@@ -1,6 +1,7 @@
-import { ActivepiecesError, ErrorCode, FieldType, isLengthWithinLimit, isNil, TABLE_V2_OPTION_LIMITS, TABLE_V2_VALUE_LIMITS, TableV2Field, TableV2FieldOption, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode, FieldType, isLengthWithinLimit, isNil, TABLE_V2_OPTION_LIMITS, TABLE_V2_VALUE_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
+import { DataRow } from '../store/data-table-dml'
 
 async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<FieldValues[]> {
     if (manager.queryRunner?.isTransactionActive !== true) {
@@ -83,6 +84,15 @@ function assertOptionsFit({ field, existingCount, values }: MissingOptions): voi
     }
 }
 
+function keyByExternalId({ rows, fields }: KeyByExternalIdParams): TableV2Record[] {
+    return rows.map((row) => ({
+        id: row.id,
+        created: row.created,
+        updated: row.updated,
+        fields: Object.fromEntries(fields.map((field) => [field.externalId, row[field.id] ?? null])),
+    }))
+}
+
 function valueErrorMessage(reason: TableV2ValueErrorReason): string {
     switch (reason) {
         case TableV2ValueErrorReason.NOT_TEXT:
@@ -107,6 +117,7 @@ function valueErrorMessage(reason: TableV2ValueErrorReason): string {
 export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
+    keyByExternalId,
 }
 
 type FieldValues = Record<string, string | null>
@@ -138,4 +149,9 @@ type ValueErrorParams = {
     value: unknown
     reason: TableV2ValueErrorReason
     recordIndex: number
+}
+
+type KeyByExternalIdParams = {
+    rows: DataRow[]
+    fields: TableV2Field[]
 }
