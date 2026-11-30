@@ -1,15 +1,8 @@
-import { SsoDomainVerification } from '@activepieces/shared';
-
 import { api } from '@/lib/api';
 
 type DiscoverSamlRequest = {
   domain: string;
   captchaToken?: string;
-};
-
-type SsoDomainState = {
-  ssoDomain: string | null;
-  ssoDomainVerification: SsoDomainVerification | null;
 };
 
 export const samlSsoApi = {
@@ -18,13 +11,5 @@ export const samlSsoApi = {
       domain,
       captchaToken,
     });
-  },
-  updateSsoDomain(ssoDomain: string | null) {
-    return api.post<SsoDomainState>('/v1/authn/saml/sso-domain', {
-      ssoDomain,
-    });
-  },
-  verifySsoDomain() {
-    return api.post<SsoDomainState>('/v1/authn/saml/sso-domain/verify', {});
   },
 };
