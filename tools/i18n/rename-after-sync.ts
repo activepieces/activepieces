@@ -111,25 +111,33 @@ async function restoreRecreatedString({ crowdin, entry, renameJournalEntries, ap
         if (clock.now() < crowdinPreTranslationDoneAt) {
             await clock.sleep(crowdinPreTranslationDoneAt - clock.now())
         }
-        const languages = [...new Set(translationsToRestore.map(({ language }) => language))]
-        for (const language of languages) {
-            await restoreLanguage({
+        const languages: string[] = []
+        const languagesAlreadyReviewed: string[] = []
+        for (const language of [...new Set(translationsToRestore.map((translation) => translation.language))]) {
+            const outcome = await restoreLanguage({
                 crowdin,
                 stringId: recreatedStringId,
                 language,
                 translationsToRestore: translationsToRestore.filter((translation) => translation.language === language),
                 restoresApprovals: entry.updateOption === 'keep_translations_and_approvals',
             })
+            const languagesOfOutcome = outcome === 'restored' ? languages : languagesAlreadyReviewed
+            languagesOfOutcome.push(language)
         }
-        await reopenReviewIssues({ crowdin, entry, recreatedStringId, renameJournalEntries, appendJournalEntry })
-        return { status: 'restored', recreatedStringId, languages }
+        await reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredLanguages: languages, renameJournalEntries, appendJournalEntry })
+        const message = languagesAlreadyReviewed.length > 0 ? `left ${languagesAlreadyReviewed.join(', ')} as it is: a person already approved a translation on the new string` : undefined
+        return { status: 'restored', recreatedStringId, languages, message }
     }
     catch (error) {
         return { status: 'error', message: crowdinProjectApi.shortErrorMessageOf({ error }) }
     }
 }
 
-async function restoreLanguage({ crowdin, stringId, language, translationsToRestore, restoresApprovals }: RestoreLanguageParams): Promise<void> {
+async function restoreLanguage({ crowdin, stringId, language, translationsToRestore, restoresApprovals }: RestoreLanguageParams): Promise<RestoreLanguageOutcome> {
+    const approvalsOfString = crowdinProjectApi.resourcesOf({ responseList: await crowdin.stringTranslationsApi.withFetchAll().listTranslationApprovals(crowdin.projectId, { stringId, languageId: language }) })
+    if (approvalsOfString.some((approval) => !renamePlan.isPreTranslationAccount({ userName: approval.user?.username }))) {
+        return 'already-reviewed'
+    }
     const currentTranslations = crowdinProjectApi.resourcesOf({ responseList: await crowdin.stringTranslationsApi.withFetchAll().listStringTranslations(crowdin.projectId, stringId, language) })
     const automaticTranslationIds = renamePlan.automaticTranslationIdsWithoutHumanApproval({ translations: currentTranslations, humanApprovedTranslationIds: [] })
     for (const translationId of automaticTranslationIds) {
@@ -149,13 +157,16 @@ async function restoreLanguage({ crowdin, stringId, language, translationsToRest
             }
         }
     }
+    return 'restored'
 }
 
-async function reopenReviewIssues({ crowdin, entry, recreatedStringId, renameJournalEntries, appendJournalEntry }: ReopenReviewIssuesParams): Promise<void> {
+async function reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredLanguages, renameJournalEntries, appendJournalEntry }: ReopenReviewIssuesParams): Promise<void> {
     const renameIdentity = renameJournal.renameIdentityOf({ entry })
-    const languages = [...new Set(renameJournalEntries
+    const languagesOpenedByRename = renameJournalEntries
         .filter((journalEntry) => journalEntry.kind === 'review-issue' && journalEntry.status === 'opened' && renameJournal.renameIdentityOf({ entry: journalEntry }) === renameIdentity)
-        .flatMap(({ language }) => language === undefined ? [] : [language]))]
+        .flatMap(({ language }) => language === undefined ? [] : [language])
+    const languages = [...new Set([...languagesOpenedByRename, ...(entry.languagesWaitingForReview ?? [])])]
+        .filter((language) => restoredLanguages.includes(language))
     for (const language of languages) {
         const reference = randomUUID()
         const reviewIssueEntry: JournalEntry = { kind: 'review-issue', pieceName: entry.pieceName, fileId: entry.fileId, stringId: recreatedStringId, language, textBefore: entry.textBefore, textAfter: entry.textAfter, reviewIssueReference: reference, status: 'opening' }
@@ -257,6 +268,8 @@ export type Clock = {
 
 type SyncOutcome = 'recreated' | 'kept-by-sync' | 'not-synced'
 
+type RestoreLanguageOutcome = 'restored' | 'already-reviewed'
+
 type SourceStringWithTime = Pick<SourceStringsModel.String, 'id' | 'text' | 'createdAt'>
 
 type RestoreTotals = {
@@ -321,6 +334,7 @@ type ReopenReviewIssuesParams = {
     crowdin: CrowdinProjectApi
     entry: JournalEntry
     recreatedStringId: number
+    restoredLanguages: string[]
     renameJournalEntries: JournalEntry[]
     appendJournalEntry: AppendJournalEntry
 }

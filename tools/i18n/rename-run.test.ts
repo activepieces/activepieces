@@ -48,6 +48,19 @@ describe('renameRun.renamePieces', () => {
         })
     })
 
+    it('journals the languages already waiting for review when the sync may re-create the renamed string', async () => {
+        const { crowdin } = fakeCrowdin.create({ approvals: { ja: [], de: fakeCrowdin.DEFAULT_APPROVALS.de }, issues: [rewordingReviewIssue({ id: 50, language: 'ja' })] })
+        const { journalEntries, appendJournalEntry } = collectJournalEntries()
+
+        await renameRun.renamePieces({ crowdin, pieces: [dropboxPiece({ newEnglish: 'Send a file, e.g. "report.pdf".' })], appendJournalEntry })
+
+        expect(journalEntries.find(({ kind }) => kind === 'rename')).toMatchObject({
+            keptLanguages: ['ja'],
+            languagesWaitingForReview: ['ja'],
+            translationsToRestore: [{ language: 'ja', text: 'ファイルをアップロード', approved: false }],
+        })
+    })
+
     it('journals no copy when the sync keeps the renamed string', async () => {
         const { crowdin } = fakeCrowdin.create()
         const { journalEntries, appendJournalEntry } = collectJournalEntries()

@@ -38,6 +38,7 @@ export type JournalEntry = {
     keptLanguages?: string[]
     languagesLeftUntranslated?: string[]
     translationsToRestore?: TranslationToRestore[]
+    languagesWaitingForReview?: string[]
     language?: string
     languages?: string[]
     preTranslationMethod?: string

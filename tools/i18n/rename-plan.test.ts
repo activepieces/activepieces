@@ -317,18 +317,26 @@ describe('renamePlan.translationsToRestoreIfRecreated', () => {
     })
 
     it('keeps a copy of human and approved translations when the new English has a quote before a dot', () => {
-        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe". Used when no domain is given.' }), translationsByLanguage, approvalsByLanguage })).toEqual([
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe". Used when no domain is given.' }), translationsByLanguage, approvalsByLanguage, languagesWaitingForReview: [] })).toEqual([
             { language: 'ja', text: '人の訳', approved: false },
             { language: 'de', text: 'Maschine, von Hand freigegeben', approved: true },
         ])
     })
 
     it('keeps no copy when the new English has no quote before a dot', () => {
-        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe" or "Acme"' }), translationsByLanguage, approvalsByLanguage })).toEqual([])
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Company name, e.g. "Stripe" or "Acme"' }), translationsByLanguage, approvalsByLanguage, languagesWaitingForReview: [] })).toEqual([])
+    })
+
+    it('keeps a copy of every kept translation in a language waiting for review, which lost its approval at an earlier rewording', () => {
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Starts with "perm:".', keptLanguages: ['ja'] }), translationsByLanguage, approvalsByLanguage, languagesWaitingForReview: ['ja'] })).toEqual([
+            { language: 'ja', text: '人の訳', approved: false },
+            { language: 'ja', text: '機械の訳', approved: false },
+            { language: 'ja', text: 'AIの訳', approved: false },
+        ])
     })
 
     it('keeps no copy of a language the rename does not keep', () => {
-        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Starts with "perm:".', keptLanguages: ['de'] }), translationsByLanguage, approvalsByLanguage })).toEqual([
+        expect(renamePlan.translationsToRestoreIfRecreated({ plannedRename: plannedRename({ newEnglish: 'Starts with "perm:".', keptLanguages: ['de'] }), translationsByLanguage, approvalsByLanguage, languagesWaitingForReview: [] })).toEqual([
             { language: 'de', text: 'Maschine, von Hand freigegeben', approved: true },
         ])
     })

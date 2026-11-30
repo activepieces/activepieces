@@ -46,19 +46,21 @@ async function renamePiece({ crowdin, piece, crowdinFiles, targetLanguages, appe
         })
         const languagesWaitingForReview = await reviewIssues.languagesWaitingForReviewByString({
             crowdin,
-            rewordedStringIds: matched.filter(({ edit }) => edit.editKind === 'reworded').map(({ stringId }) => stringId),
+            stringIds: matched.filter(({ edit }) => edit.editKind === 'reworded' || renamePlan.mayBeRecreatedBySync({ newEnglish: edit.newEnglish })).map(({ stringId }) => stringId),
         })
         let totals: RenameTotals = { ...NO_RENAMES, skipped: skipped.length }
         for (const { edit, stringId } of matched) {
+            const languagesWaitingForReviewOfString = languagesWaitingForReview.get(stringId) ?? []
             const plannedRename = renamePlan.planRename({
                 edit,
                 stringId,
                 translationsByLanguage,
                 approvalsByLanguage,
-                languagesWaitingForReview: languagesWaitingForReview.get(stringId) ?? [],
+                languagesWaitingForReview: languagesWaitingForReviewOfString,
             })
-            const translationsToRestore = renamePlan.translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage })
-            const stringTotals = await renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, appendJournalEntry })
+            const translationsToRestore = renamePlan.translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage, languagesWaitingForReview: languagesWaitingForReviewOfString })
+            const languagesToReviewIfRecreated = translationsToRestore.length > 0 ? plannedRename.keptLanguages.filter((language) => languagesWaitingForReviewOfString.includes(language)) : []
+            const stringTotals = await renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, languagesToReviewIfRecreated, appendJournalEntry })
             totals = sumOfTotals({ total: totals, added: stringTotals })
         }
         return totals
@@ -69,7 +71,7 @@ async function renamePiece({ crowdin, piece, crowdinFiles, targetLanguages, appe
     }
 }
 
-async function renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, appendJournalEntry }: RenameStringParams): Promise<RenameTotals> {
+async function renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, languagesToReviewIfRecreated, appendJournalEntry }: RenameStringParams): Promise<RenameTotals> {
     const { stringId } = plannedRename
     const textAfter = { identifier: plannedRename.newIdentifier, text: plannedRename.newEnglish }
     const renameEntry: Omit<JournalEntry, 'status'> = {
@@ -83,6 +85,7 @@ async function renameString({ crowdin, pieceName, fileId, plannedRename, transla
         keptLanguages: plannedRename.keptLanguages,
         languagesLeftUntranslated: plannedRename.languagesLeftUntranslated,
         translationsToRestore: translationsToRestore.length > 0 ? translationsToRestore : undefined,
+        languagesWaitingForReview: languagesToReviewIfRecreated.length > 0 ? languagesToReviewIfRecreated : undefined,
         translationIdsToReapproveOnUndo: plannedRename.translationIdsToReapproveOnUndo,
         needsReview: plannedRename.needsReview,
     }
@@ -262,6 +265,7 @@ type RenameStringParams = {
     fileId: number
     plannedRename: PlannedRename
     translationsToRestore: TranslationToRestore[]
+    languagesToReviewIfRecreated: string[]
     appendJournalEntry: AppendJournalEntry
 }
 

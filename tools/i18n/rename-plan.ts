@@ -83,18 +83,23 @@ function planRename({ edit, stringId, translationsByLanguage, approvalsByLanguag
     }
 }
 
-function translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage }: TranslationsToRestoreParams): TranslationToRestore[] {
-    if (!plannedRename.newEnglish.includes(QUOTE_BEFORE_DOT)) {
+function mayBeRecreatedBySync({ newEnglish }: { newEnglish: string }): boolean {
+    return newEnglish.includes(QUOTE_BEFORE_DOT)
+}
+
+function translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage, languagesWaitingForReview }: TranslationsToRestoreParams): TranslationToRestore[] {
+    if (!mayBeRecreatedBySync({ newEnglish: plannedRename.newEnglish })) {
         return []
     }
     return plannedRename.keptLanguages.flatMap((language) => {
         const approvedTranslationIds = new Set((approvalsByLanguage[language] ?? [])
             .filter((approval) => approval.stringId === plannedRename.stringId)
             .map(({ translationId }) => translationId))
+        const waitingForReview = languagesWaitingForReview.includes(language)
         return (translationsByLanguage[language] ?? [])
             .flatMap(({ stringId, translationId, text, user, isPreTranslated }) => {
                 const approved = translationId !== undefined && approvedTranslationIds.has(translationId)
-                const restorable = stringId === plannedRename.stringId && text !== undefined && (approved || !isAutomaticTranslation({ user, isPreTranslated }))
+                const restorable = stringId === plannedRename.stringId && text !== undefined && (approved || waitingForReview || !isAutomaticTranslation({ user, isPreTranslated }))
                 return restorable ? [{ language, text, approved }] : []
             })
     })
@@ -201,7 +206,7 @@ const FIRST_LETTER = /(?<=^|['-])\p{L}/gu
 
 export const PRE_TRANSLATION_ACCOUNTS = ['abuaboud']
 
-export const renamePlan = { classifyEdit, englishEditsOf, matchCrowdinStrings, planRename, translationsToRestoreIfRecreated, automaticTranslationIdsWithoutHumanApproval, isPreTranslationAccount }
+export const renamePlan = { classifyEdit, englishEditsOf, matchCrowdinStrings, planRename, mayBeRecreatedBySync, translationsToRestoreIfRecreated, automaticTranslationIdsWithoutHumanApproval, isPreTranslationAccount }
 
 export type EditKind = 'case-only' | 'punct-whitespace-only' | 'reworded'
 
@@ -297,6 +302,7 @@ type TranslationsToRestoreParams = {
     plannedRename: PlannedRename
     translationsByLanguage: Record<string, RestorableLanguageTranslation[]>
     approvalsByLanguage: Record<string, TranslationApproval[]>
+    languagesWaitingForReview: string[]
 }
 
 type AutomaticTranslationIdsParams = {

@@ -51,6 +51,34 @@ describe('renameAfterSync.finishRenames for a string the Crowdin sync re-created
     })
 })
 
+describe('renameAfterSync.finishRenames when the re-created string changed during the wait', () => {
+    it('leaves a language alone when a person already approved a translation on the re-created string', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: false, approvalsOfRecreatedString: [{ id: 950, translationId: 71, user: { username: 'translator' } }] })
+
+        const { totals, journalEntries } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'keep_translations' }), openedReviewIssueEntry()] })
+
+        expect(fake.writes).toEqual([])
+        expect(totals).toMatchObject({ restored: 1, failed: 0 })
+        expect(journalEntries.find(({ kind }) => kind === 'restore')).toMatchObject({ languages: [], message: 'left ja as it is: a person already approved a translation on the new string' })
+    })
+
+    it('still puts the translation back when only Crowdin approved its own translation', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: false, approvalsOfRecreatedString: [{ id: 950, translationId: 71, user: { username: 'abuaboud' } }] })
+
+        await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'keep_translations' })] })
+
+        expect(fake.writes).toEqual(['DELETE /translations/71', 'POST /translations 7 ja 会社名'])
+    })
+
+    it('opens the review issue again for a language that was already waiting for review before this rename', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: false })
+
+        await finishRenames({ fake, renameJournalEntries: [{ ...renamedEntry({ updateOption: 'keep_translations' }), languagesWaitingForReview: ['ja'] }] })
+
+        expect(fake.writes).toEqual(['DELETE /translations/71', 'POST /translations 7 ja 会社名', 'POST /comments 7 ja'])
+    })
+})
+
 describe('renameAfterSync.finishRenames while waiting for the sync', () => {
     it('waits for Crowdin to finish its own pre-translation of the re-created string before putting the translation back', async () => {
         const fake = createFakeCrowdin({ oldStringExists: false, recreatedAt: '2026-11-29T20:12:50Z' })
@@ -234,6 +262,7 @@ function createFakeCrowdin({
     preTranslationStatus = 'finished',
     recreatedAt = '2026-11-29T20:00:00Z',
     listingsBeforeNewStringAppears = 0,
+    approvalsOfRecreatedString = [],
 }: FakeCrowdinOptions): FakeCrowdin {
     const writes: string[] = []
     const reads: string[] = []
@@ -268,6 +297,9 @@ function createFakeCrowdin({
             const { stringId, languageId, text } = requestBody as { stringId: number, languageId: string, text: string }
             writes.push(`POST /translations ${stringId} ${languageId} ${text}`)
             return found({ id: 500, stringId, text })
+        }
+        if (method === 'GET' && resource === '/approvals' && query.get('stringId') === '7' && query.get('languageId') === 'ja') {
+            return listed(approvalsOfRecreatedString)
         }
         if (method === 'GET' && resource === '/approvals' && query.has('translationId')) {
             return listed([])
@@ -341,6 +373,7 @@ type FakeCrowdinOptions = {
     preTranslationStatus?: string
     recreatedAt?: string
     listingsBeforeNewStringAppears?: number
+    approvalsOfRecreatedString?: { id: number, translationId: number, user: { username: string } }[]
 }
 
 type FakeCrowdin = {
