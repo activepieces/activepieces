@@ -18,50 +18,6 @@ const base = createCustomApiCallAction({
   }),
 });
 
-export const spotifyCustomApiCall = createAction({
-  auth: spotifyCommon.authentication,
-  name: base.name,
-  displayName: base.displayName,
-  description: base.description,
-  audience: 'human',
-  classification: 'WRITE',
-  outputSchema: spotifyOutputSchemas['customApiCall'],
-  props: base.props,
-  propertyGroups: base.propertyGroups,
-  async run({ auth, propsValue, files }) {
-    const timeout = propsValue['timeout'];
-    const binary = propsValue['response_is_binary'] === true;
-    const request: HttpRequest = {
-      method: methodOf(propsValue['method']),
-      url: fullUrlOf(propsValue['url']),
-      headers: { ...stringMap(propsValue['headers']), Authorization: `Bearer ${auth.access_token}` },
-      queryParams: stringMap(propsValue['queryParams']),
-      timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
-      followRedirects: propsValue['followRedirects'] === true,
-      body: bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] }),
-      redactBodyInErrors: true,
-    };
-    if (binary) {
-      request.responseType = 'arraybuffer';
-    }
-    try {
-      const response = await httpClient.sendRequest(request, { dispatcher: await spotifyTransport.getDispatcher() });
-      const data: unknown = response.body;
-      if (binary && (data instanceof ArrayBuffer || Buffer.isBuffer(data))) {
-        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        const body = await files.write({ fileName: `output.${extensionOf(response.headers)}`, data: buffer });
-        return { status: response.status, headers: response.headers, body };
-      }
-      return { status: response.status, headers: response.headers, body: data };
-    } catch (error) {
-      if (propsValue['failsafe'] === true) {
-        return toFailsafeOutput({ error, requestBody: request.body });
-      }
-      throw error;
-    }
-  },
-});
-
 function fullUrlOf(value: unknown): string {
   const raw = isRecord(value) && typeof value['url'] === 'string' ? value['url'].trim() : '';
   if (raw === '') {
@@ -171,3 +127,47 @@ const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'image/svg+xml': 'svg',
   'video/mp4': 'mp4',
 };
+
+export const spotifyCustomApiCall = createAction({
+  auth: spotifyCommon.authentication,
+  name: base.name,
+  displayName: base.displayName,
+  description: base.description,
+  audience: 'human',
+  classification: 'WRITE',
+  outputSchema: spotifyOutputSchemas['customApiCall'],
+  props: base.props,
+  propertyGroups: base.propertyGroups,
+  async run({ auth, propsValue, files }) {
+    const timeout = propsValue['timeout'];
+    const binary = propsValue['response_is_binary'] === true;
+    const request: HttpRequest = {
+      method: methodOf(propsValue['method']),
+      url: fullUrlOf(propsValue['url']),
+      headers: { ...stringMap(propsValue['headers']), Authorization: `Bearer ${auth.access_token}` },
+      queryParams: stringMap(propsValue['queryParams']),
+      timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
+      followRedirects: propsValue['followRedirects'] === true,
+      body: bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] }),
+      redactBodyInErrors: true,
+    };
+    if (binary) {
+      request.responseType = 'arraybuffer';
+    }
+    try {
+      const response = await httpClient.sendRequest(request, { dispatcher: await spotifyTransport.getDispatcher() });
+      const data: unknown = response.body;
+      if (binary && (data instanceof ArrayBuffer || Buffer.isBuffer(data))) {
+        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
+        const body = await files.write({ fileName: `output.${extensionOf(response.headers)}`, data: buffer });
+        return { status: response.status, headers: response.headers, body };
+      }
+      return { status: response.status, headers: response.headers, body: data };
+    } catch (error) {
+      if (propsValue['failsafe'] === true) {
+        return toFailsafeOutput({ error, requestBody: request.body });
+      }
+      throw error;
+    }
+  },
+});
