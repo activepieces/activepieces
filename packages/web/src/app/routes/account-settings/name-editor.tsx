@@ -1,6 +1,5 @@
 import {
   ErrorCode,
-  formErrors,
   isNil,
   SAFE_STRING_PATTERN,
 } from '@activepieces/core-utils';
@@ -142,15 +141,21 @@ const NameFormSchema = z.object({
   firstName: z
     .string()
     .trim()
-    .min(1, formErrors.firstNameRequired)
-    .max(100, formErrors.nameTooLong)
-    .regex(new RegExp(SAFE_STRING_PATTERN), formErrors.nameHasUnsafeCharacters),
+    .min(1, t('Enter your first name'))
+    .max(100, t('Names can be at most 100 characters'))
+    .regex(
+      new RegExp(SAFE_STRING_PATTERN),
+      t('Names can\'t include "." or "/"'),
+    ),
   lastName: z
     .string()
     .trim()
-    .min(1, formErrors.lastNameRequired)
-    .max(100, formErrors.nameTooLong)
-    .regex(new RegExp(SAFE_STRING_PATTERN), formErrors.nameHasUnsafeCharacters),
+    .min(1, t('Enter your last name'))
+    .max(100, t('Names can be at most 100 characters'))
+    .regex(
+      new RegExp(SAFE_STRING_PATTERN),
+      t('Names can\'t include "." or "/"'),
+    ),
 });
 
 type NameFormValues = z.infer<typeof NameFormSchema>;
