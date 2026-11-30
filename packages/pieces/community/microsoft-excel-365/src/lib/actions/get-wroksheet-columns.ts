@@ -7,10 +7,19 @@ export const getWorksheetColumnsAction = createAction({
     displayName: 'Get Worksheet Columns',
     name: 'get-worksheet-columns',
     classification: 'READ',
-    description: 'List columns of a worksheet.',
+    description: 'Returns the header names in row 1.',
     audience: 'both',
     aiMetadata: { description: 'List the header/column values from the first row of a worksheet (read from the used range across A1:ZZ1). Pick this to inspect loose-cell sheet headers before appending or mapping rows. Use Get Table Columns instead when the data is a formal Excel table. Read-only and idempotent.', idempotent: true },
     auth: excelAuth,
+    propertyGroups: [
+        {
+            key: 'workbook',
+            display: 'section',
+            label: 'Workbook',
+            icon: 'file',
+            props: ['storageSource', 'siteId', 'documentId', 'workbookId', 'worksheetId'],
+        },
+    ],
     props: {
         storageSource: commonProps.storageSource,
         siteId: commonProps.siteId,
@@ -29,7 +38,7 @@ export const getWorksheetColumnsAction = createAction({
 
         const client = createMSGraphClient(context.auth.access_token, cloud);
         const response = await client
-            .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/range(address='A1:ZZ1')/usedRange`)
+            .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='A1:ZZ1')/usedRange`)
             .get();
 
         const columns = response.values?.[0] ?? [];

@@ -37,9 +37,11 @@ interface ConfirmationDeleteDialogProps {
   confirmDisabled?: boolean;
   confirmText?: string;
   controlId?: AdminControl;
+  confirmTestId?: string;
   contentClassName?: string;
   keepOpenOnOutsideClick?: boolean;
   confirmVariant?: 'destructive' | 'default';
+  cancelButtonText?: string;
 }
 
 export const ConfirmationDeleteDialog = ({
@@ -58,9 +60,11 @@ export const ConfirmationDeleteDialog = ({
   confirmDisabled,
   confirmText,
   controlId,
+  confirmTestId,
   contentClassName,
   keepOpenOnOutsideClick = false,
   confirmVariant = 'destructive',
+  cancelButtonText,
 }: ConfirmationDeleteDialogProps) => {
   const [isControlled] = useState(
     open !== undefined && onOpenChange !== undefined,
@@ -130,13 +134,14 @@ export const ConfirmationDeleteDialog = ({
             disabled={isPending}
             onClick={() => handleClose()}
           >
-            {t('Cancel')}
+            {cancelButtonText || t('Cancel')}
           </Button>
           <Button
             variant={confirmVariant}
             loading={isPending}
             disabled={confirmDisabled || !typed.confirmed}
             onClick={() => mutate()}
+            data-testid={confirmTestId}
             {...adminControl(controlId)}
           >
             {isDanger && <TriangleAlert className="size-4" />}
