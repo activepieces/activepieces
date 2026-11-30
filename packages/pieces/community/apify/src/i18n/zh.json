@@ -1,8 +1,7 @@
 {
   "Access Apify tools for web scraping, data extraction, and automation.": "访问 Appify 工具，用于网络废料、数据提取和自动化。",
-  "API Key": "API 密钥",
-  "Find your API key on Apify in the settings, API & Integrations section.": "在设置、API和集成部分中在 Apify 上找到您的 API 密钥。",
-  "Enter API key authentication details": "输入 API 密钥验证详情",
+  "API token": "API 令牌",
+  "Create an API token for Activepieces in [Apify Console](https://console.apify.com/settings/integrations?createApiToken=true&for=Activepieces&utm_source=activepieces&utm_medium=integrations) and copy it right after creating it — it is shown only once.": "在 [Apify Console](https://console.apify.com/settings/integrations?createApiToken=true&for=Activepieces&utm_source=activepieces&utm_medium=integrations) 中为 Activepieces 创建 API 令牌，并在创建后立即复制——令牌仅显示一次。",
   "Get Dataset Items": "获取数据集项目",
   "Run Actor": "运行执行者",
   "Run Task": "运行任务",
