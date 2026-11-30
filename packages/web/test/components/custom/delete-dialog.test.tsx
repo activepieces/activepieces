@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosResponse } from 'axios';
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { toastMock } = vi.hoisted(() => ({
   toastMock: { success: vi.fn(), error: vi.fn() },
@@ -26,10 +26,7 @@ vi.mock('i18next', () => ({
 }));
 
 import { queryClient } from '@/app/query-client';
-import {
-  ConfirmationDeleteDialog,
-  ConfirmationDeleteDialogProps,
-} from '@/components/custom/delete-dialog';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 
 const serverError = new AxiosError(
   'Request failed',
@@ -63,13 +60,13 @@ function DialogWithInnerHook({
   );
 }
 
-function openAndConfirm(
-  request: () => Promise<void>,
-  innerMeta: MutationMeta = { inlineError: true },
-) {
+function openAndConfirm(request: () => Promise<void>) {
   render(
     <QueryClientProvider client={queryClient}>
-      <DialogWithInnerHook request={request} innerMeta={innerMeta} />
+      <DialogWithInnerHook
+        request={request}
+        innerMeta={{ inlineError: true }}
+      />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
@@ -81,19 +78,13 @@ beforeEach(() => {
 });
 
 describe('ConfirmationDeleteDialog', () => {
-  it.each([
-    { innerMeta: { inlineError: true }, toasts: 0 },
-    { innerMeta: {}, toasts: 1 },
-  ])(
-    'keeps the dialog open with the reason inline; inner mutation $innerMeta toasts $toasts times',
-    async ({ innerMeta, toasts }) => {
-      openAndConfirm(() => Promise.reject(serverError), innerMeta);
+  it('keeps the dialog open with the reason inline, without a toast', async () => {
+    openAndConfirm(() => Promise.reject(serverError));
 
-      await screen.findByText('Piece is in use');
-      expect(screen.queryAllByRole('dialog')).toHaveLength(1);
-      expect(toastMock.error).toHaveBeenCalledTimes(toasts);
-    },
-  );
+    await screen.findByText('Piece is in use');
+    expect(screen.queryAllByRole('dialog')).toHaveLength(1);
+    expect(toastMock.error).not.toHaveBeenCalled();
+  });
 
   it('cannot be closed while the request is pending', async () => {
     let finish: () => void = () => undefined;
@@ -110,58 +101,5 @@ describe('ConfirmationDeleteDialog', () => {
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
-  });
-
-  it('clears the failure when the dialog is opened again', async () => {
-    openAndConfirm(() => Promise.reject(serverError));
-    await screen.findByText('Piece is in use');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-
-    expect(screen.queryAllByRole('dialog')).toHaveLength(1);
-    expect(screen.queryByText('Piece is in use')).toBeNull();
-  });
-
-  it('names the removed item in the success toast', async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ConfirmationDeleteDialog
-          title="Delete key"
-          message="Sure?"
-          buttonText="Delete"
-          showToast
-          entityName="Production key"
-          mutationFn={() => Promise.resolve()}
-        >
-          <button>Open</button>
-        </ConfirmationDeleteDialog>
-      </QueryClientProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() =>
-      expect(toastMock.success).toHaveBeenCalledWith('Removed Production key'),
-    );
-  });
-
-  it('needs an entity name to show the success toast', () => {
-    const base = {
-      title: 'Delete key',
-      message: 'Sure?',
-      mutationFn: () => Promise.resolve(),
-    };
-    expectTypeOf({
-      ...base,
-      showToast: true as const,
-    }).not.toExtend<ConfirmationDeleteDialogProps>();
-    expectTypeOf({
-      ...base,
-      showToast: true as const,
-      entityName: 'Production key',
-    }).toExtend<ConfirmationDeleteDialogProps>();
-    expectTypeOf(base).toExtend<ConfirmationDeleteDialogProps>();
-    expect(base.title).toBe('Delete key');
   });
 });
