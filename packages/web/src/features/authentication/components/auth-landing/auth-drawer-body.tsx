@@ -44,6 +44,7 @@ import {
   InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { HorizontalSeparatorWithText } from '@/components/ui/separator';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { authMutations } from '@/features/authentication/hooks/auth-hooks';
 import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -634,7 +635,9 @@ function ResetStep() {
         form.setError('root.serverError', {
           message: captchaUtils.rejectionMessage(),
         });
+        return;
       }
+      internalErrorToast();
     },
   });
 

@@ -19,6 +19,7 @@ import {
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { CheckEmailNote } from '@/features/authentication/components/check-email-note';
 import { HttpError } from '@/lib/api';
 
@@ -57,7 +58,9 @@ const ResetPasswordForm = () => {
           type: 'manual',
           message: captchaUtils.rejectionMessage(),
         });
+        return;
       }
+      internalErrorToast();
     },
   });
 
