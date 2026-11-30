@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
@@ -30,15 +31,19 @@ export const newActionOnTicket = createTrigger({
   name: 'new_action_on_ticket',
   classification: 'READ',
   displayName: 'New Action on Ticket',
-  description: 'Fires when the specified ticket updates. Requires a Zendesk Trigger with Notify active webhook.',
+  description: 'Fires when one specific ticket is updated.',
   aiMetadata: {
     description: 'Fires when any update or activity (comment, field change, etc.) occurs on one specific ticket, delivered via a registered webhook. The target ticket ID to monitor is required; updates to all other tickets are ignored. Requires a Zendesk Trigger configured to notify the active webhook.',
   },
   auth: zendeskAuth,
   props: {
+    setup: Property.MarkDown({
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket is updated. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces Ticket Action Webhook**, and send a JSON body with a `ticket` object.",
+      variant: MarkdownVariant.INFO,
+    }),
     ticket_id: Property.Number({
       displayName: 'Ticket ID',
-      description: 'The specific ticket ID to monitor for actions/events.',
+      description: "Find it in the ticket's URL in Zendesk.",
       required: true,
     }),
   },

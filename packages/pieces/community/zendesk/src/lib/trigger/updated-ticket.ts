@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
@@ -34,16 +35,20 @@ export const updatedTicket = createTrigger({
   name: 'updated_ticket',
   classification: 'READ',
   displayName: 'Updated Ticket',
-  description: 'Fires when an existing ticket is updated. Requires a Zendesk Trigger with Notify active webhook.',
+  description: 'Fires when a ticket is updated.',
   aiMetadata: {
     description: 'Fires when an existing ticket is updated in Zendesk (any change such as status, priority, assignee, or comment), delivered via a registered webhook. Can optionally be scoped to a single organization, otherwise fires for all. Requires a Zendesk Trigger configured to notify the active webhook.',
   },
   auth: zendeskAuth,
   props: {
+    setup: Property.MarkDown({
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket is updated. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces Updated Ticket Webhook**, and send a JSON body with a `ticket` object.",
+      variant: MarkdownVariant.INFO,
+    }),
     organization_id: Property.Dropdown({
       auth: zendeskAuth,
-      displayName: 'Organization (Optional)',
-      description: 'Filter tickets by organization. Leave empty to trigger for all organizations.',
+      displayName: 'Organization',
+      description: 'Only tickets from this organization. Empty: all.',
       refreshers: [],
       required: false,
       options: async ({ auth }) => {
@@ -51,7 +56,7 @@ export const updatedTicket = createTrigger({
         if (!authentication
         ) {
           return {
-            placeholder: 'Fill your authentication first',
+            placeholder: 'Connect your Zendesk account first',
             disabled: true,
             options: [],
           };
@@ -63,7 +68,7 @@ export const updatedTicket = createTrigger({
             authentication: getZendeskAuthentication(auth),
           });
           return {
-            placeholder: 'Select an organization (optional)',
+            placeholder: 'Select an organization',
             options: [
               { label: 'All Organizations', value: 'all' },
               ...response.body.organizations.map((org: ZendeskOrganization) => ({
