@@ -19,6 +19,10 @@ import { getPageviewStats } from '../src/lib/actions/get-pageview-stats';
 import { getSite } from '../src/lib/actions/get-site';
 import { listEvents } from '../src/lib/actions/list-events';
 import { deleteEvent } from '../src/lib/actions/delete-event';
+import { deleteMilestone } from '../src/lib/actions/delete-milestone';
+import { getMilestone } from '../src/lib/actions/get-milestone';
+import { listMilestones } from '../src/lib/actions/list-milestones';
+import { listSites } from '../src/lib/actions/list-sites';
 import { updateMilestone } from '../src/lib/actions/update-milestone';
 import { updateSite } from '../src/lib/actions/update-site';
 import { fathomAuth } from '../src/lib/auth';
@@ -73,13 +77,63 @@ describe('actions', () => {
     expect(sent().url.pathname).toBe('/v1/sites/A%20B%2F..');
   });
 
-  it('create_event posts to the currency endpoint with currency none by default', async () => {
+  it('create_event posts the chosen currency to the currency endpoint and refuses a missing one', async () => {
     reply({ body: { object: 'event', name: 'Signup', currency: 'none' } });
-    await run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup' } });
+    await run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup', currency: 'none' } });
     const { url, init } = sent();
     expect(url.pathname).toBe('/v1/sites/SITE/events/currency');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ name: 'Signup', currency: 'none' });
+    await expect(run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup' } })).rejects.toThrow('Currency is required.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('trims the API token before sending it', async () => {
+    reply({ body: { id: 'S' } });
+    const base = createMockActionContext<InputPropertyMap>({ propsValue: { site_id: 'S' } });
+    const context: FathomActionContext = { ...base, auth: { type: AppConnectionType.SECRET_TEXT, secret_text: ' tok\n' } };
+    await getSite.run(context);
+    expect(sent().init.headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('update_site changes only the password of a private site', async () => {
+    reply({ body: { id: 'S', sharing: 'private' } });
+    await run({ action: updateSite, propsValue: { site_id: 'S', share_password: 'new' } });
+    const { url, init } = sent();
+    expect(url.pathname).toBe('/v1/sites/S');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ share_password: 'new' });
+    await expect(run({ action: updateSite, propsValue: { site_id: 'S', sharing: 'public', share_password: 'x' } })).rejects.toThrow(/only applies/);
+  });
+
+  it('create_site refuses a password without private sharing', async () => {
+    await expect(run({ action: createSite, propsValue: { name: 'n', share_password: 'x' } })).rejects.toThrow(/only applies/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('milestone actions send the documented method and path', async () => {
+    reply({ body: { has_more: false, data: [] } });
+    await run({ action: listMilestones, propsValue: { site_id: 'S', limit: 5 } });
+    expect(sent({ index: 0 }).init.method).toBe('GET');
+    expect(sent({ index: 0 }).url.pathname + sent({ index: 0 }).url.search).toBe('/v1/sites/S/milestones?limit=5');
+    reply({ body: { id: 'M' } });
+    await run({ action: getMilestone, propsValue: { site_id: 'S', milestone_id: 'M' } });
+    expect(sent({ index: 1 }).init.method).toBe('GET');
+    expect(sent({ index: 1 }).url.pathname).toBe('/v1/sites/S/milestones/M');
+    reply({ body: { id: 'M', deleted: true } });
+    await run({ action: deleteMilestone, propsValue: { site_id: 'S', milestone_id: 'M' } });
+    expect(sent({ index: 2 }).init.method).toBe('DELETE');
+    expect(sent({ index: 2 }).url.pathname).toBe('/v1/sites/S/milestones/M');
+    reply({ body: { has_more: false, data: [] } });
+    await run({ action: listSites, propsValue: { limit: 3 } });
+    expect(sent({ index: 3 }).init.method).toBe('GET');
+    expect(sent({ index: 3 }).url.pathname + sent({ index: 3 }).url.search).toBe('/v1/sites?limit=3');
+  });
+
+  it('rejects impossible dates and times before any request', async () => {
+    await expect(run({ action: createMilestone, propsValue: { site_id: 'S', name: 'n', milestone_date: '2024-02-30' } })).rejects.toThrow(/Milestone Date/);
+    await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2024-01-01 25:99', date_to: '2024-01-02', metrics: ['visits'] } })).rejects.toThrow(/does not exist/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('list_events refuses ending_before and does not send limit', async () => {

@@ -37,7 +37,7 @@ export const createSite = createAction({
     }),
     timezone: Property.ShortText({
       displayName: 'Timezone',
-      description: 'Site timezone, e.g. "Europe/London". Default: Etc/UTC.',
+      description: 'Site timezone, e.g. "Europe/London". Empty: your account\'s default timezone.',
       required: false,
     }),
     multi_domain: Property.Checkbox({
@@ -58,6 +58,9 @@ export const createSite = createAction({
       throw new Error('Name must be 255 characters or fewer.');
     }
     fathomInput.validateSharing({ sharing: propsValue.sharing, sharePassword: propsValue.share_password });
+    if (propsValue.share_password && propsValue.sharing !== 'private') {
+      throw new Error('Share Password only applies when Sharing is "Private".');
+    }
     if (propsValue.multi_domain_option && !propsValue.multi_domain) {
       throw new Error('Multi-Domain Mode needs Multi-Domain to be turned on.');
     }

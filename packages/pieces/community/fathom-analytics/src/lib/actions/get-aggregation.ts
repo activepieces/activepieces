@@ -81,7 +81,7 @@ export const getAggregation = createAction({
     date_to: Property.ShortText({
       displayName: 'Date To',
       description:
-        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A date without a time means the end of that day.',
+        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A date alone means the end of that day; a time zone part is ignored.',
       required: false,
     }),
     timezone: Property.ShortText({

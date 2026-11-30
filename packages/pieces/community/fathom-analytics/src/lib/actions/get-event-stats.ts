@@ -12,7 +12,7 @@ export const getEventStats = createAction({
   classification: 'READ',
   aiMetadata: {
     description:
-      'Get conversion numbers for one custom event on a Fathom Analytics site between two dates (YYYY-MM-DD, in the site\'s timezone, both inclusive). Metrics: conversions, unique_conversions and value (total in cents). Optionally one row per hour/day/month/year. The event is identified by its exact name; get names from List Events and the site ID from List Sites. Returns an array of rows; numbers are strings. Read-only and safe to repeat.',
+      'Get conversion numbers for one custom event on a Fathom Analytics site between two dates (YYYY-MM-DD, in the site\'s timezone, both inclusive; a time zone suffix on a date is ignored, so convert to the site\'s local date first). Metrics: conversions, unique_conversions and value (total in cents). Optionally one row per hour/day/month/year. The event is identified by its exact name; get names from List Events and the site ID from List Sites. Returns an array of rows; numbers are strings. Read-only and safe to repeat.',
     idempotent: true,
   },
   auth: fathomAuth,

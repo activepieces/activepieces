@@ -1,4 +1,5 @@
 import { OutputSchema, OutputSchemaField } from '@activepieces/pieces-framework';
+import { FIELD_GROUPING_OPTIONS } from './constants';
 
 const siteFields: OutputSchemaField[] = [
   { key: 'id', label: 'Site ID' },
@@ -57,15 +58,7 @@ const aggregationRowFields: OutputSchemaField[] = [
   { key: 'conversions', label: 'Conversions', format: 'number' },
   { key: 'unique_conversions', label: 'Unique Conversions', format: 'number' },
   { key: 'value', label: 'Value (cents)', format: 'number' },
-  { key: 'pathname', label: 'Pathname' },
-  { key: 'hostname', label: 'Hostname' },
-  { key: 'referrer_hostname', label: 'Referrer Hostname' },
-  { key: 'referrer_source', label: 'Referrer Source' },
-  { key: 'browser', label: 'Browser' },
-  { key: 'device_type', label: 'Device Type' },
-  { key: 'country_code', label: 'Country Code' },
-  { key: 'utm_source', label: 'UTM Source' },
-  { key: 'utm_campaign', label: 'UTM Campaign' },
+  ...FIELD_GROUPING_OPTIONS.map((option) => ({ key: option.value, label: option.label })),
 ];
 
 const aggregationSchema: OutputSchema = {

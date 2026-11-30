@@ -19,7 +19,7 @@ export const newSite = createTrigger({
   name: 'new_site',
   displayName: 'New Site',
   description:
-    'Triggers when a new site is added to the Fathom account. Each check lists all sites, and every API request counts toward your Fathom usage.',
+    'Triggers when a new site is added to the Fathom account. Each check lists all sites (up to 10,000; above that the check fails), and every API request counts toward your Fathom usage.',
   classification: 'READ',
   aiMetadata: {
     description: 'Fires once for each Fathom Analytics site that appears in the account after the trigger is turned on. The payload is the site object.',
@@ -35,9 +35,9 @@ export const newSite = createTrigger({
     timezone: 'Etc/UTC',
     created_at: '2026-11-30 10:00:00',
   },
-  async onEnable({ auth, store }) {
+  async onEnable({ auth, store, isRepublish }) {
     const seen = await store.get<string[]>(SEEN_KEY);
-    if (Array.isArray(seen)) {
+    if (isRepublish && Array.isArray(seen)) {
       return;
     }
     const sites = await fetchSites(auth.secret_text);

@@ -8,7 +8,7 @@ import { fathomSchemas } from '../common/schemas';
 export const deleteMilestone = createAction({
   name: 'delete_milestone',
   displayName: 'Delete Milestone',
-  description: 'Delete a milestone from a site. The analytics data is not affected.',
+  description: 'Delete a milestone from a site. This cannot be undone; analytics data is not affected.',
   audience: 'both',
   classification: 'DESTRUCTIVE',
   aiMetadata: {

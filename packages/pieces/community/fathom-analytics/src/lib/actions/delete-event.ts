@@ -8,12 +8,12 @@ import { fathomSchemas } from '../common/schemas';
 export const deleteEvent = createAction({
   name: 'delete_event',
   displayName: 'Delete Event',
-  description: 'Delete a custom event from a site, by its exact name. What happens to its tracked data is up to Fathom.',
+  description: 'Remove an event\'s custom currency (Fathom\'s delete call). An event only registered here leaves List Events; a tracked event stays.',
   audience: 'both',
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Delete a custom event from a Fathom Analytics site by site ID and exact event name; it disappears from List Events. What happens to the conversions already tracked for it is decided by Fathom. Fathom reports deleted: true even when the name does not exist or was already deleted, so the output only echoes what Fathom said. Repeating the call changes nothing further.',
+      'Call Fathom\'s delete-event endpoint for a site ID and exact event name. Fathom documents it as removing the custom currency set for the event, so the event goes back to the site\'s default currency. An event that exists only because Create Event registered it disappears from List Events; an event your site tracks keeps its name and its conversions. Fathom reports deleted: true even when the name does not exist or was already deleted, so the output only echoes what Fathom said. Repeating the call changes nothing further.',
     idempotent: true,
   },
   auth: fathomAuth,

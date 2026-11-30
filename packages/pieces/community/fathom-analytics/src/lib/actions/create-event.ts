@@ -15,7 +15,7 @@ export const createEvent = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Register a custom event on a Fathom Analytics site by name and set the currency of its value (dollar, euro, …, integer or none). Fathom creates events automatically when they are first tracked; this call can run before that and works as an upsert keyed on the event name, so repeating it with the same inputs leaves the event unchanged. Running it again with another currency changes the currency.',
+      'Register a custom event on a Fathom Analytics site by name and set the currency of its value (dollar, euro, …, integer or none). Fathom creates events automatically when they are first tracked; this call can run before that and works as an upsert keyed on the event name, so repeating it with the same inputs leaves the event unchanged. Currency is required: running it again with another currency, "none" included, replaces the event\'s currency.',
     idempotent: true,
   },
   auth: fathomAuth,
@@ -29,14 +29,14 @@ export const createEvent = createAction({
     }),
     currency: Property.StaticDropdown({
       displayName: 'Currency',
-      description: 'The currency of the value tracked with this event. Leave it as "None" when the event carries no value.',
-      required: false,
+      description: 'The currency of the event\'s value. Pick "None" when it carries no value.',
+      required: true,
       defaultValue: 'none',
       options: { options: CURRENCY_OPTIONS },
     }),
   },
   async run({ auth, propsValue }) {
-    const currency = propsValue.currency || 'none';
+    const currency = fathomInput.requireText({ value: propsValue.currency, label: 'Currency' });
     if (!CURRENCY_OPTIONS.some((option) => option.value === currency)) {
       throw new Error(`Currency "${currency}" is not valid. Use one of: ${CURRENCY_OPTIONS.map((option) => option.value).join(', ')}.`);
     }

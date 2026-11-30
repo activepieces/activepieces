@@ -17,10 +17,11 @@ function reply({ body }: { body: unknown }) {
   fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }));
 }
 
-function makeContext<Props extends InputPropertyMap>({ propsValue, data }: MakeContextParams<Props>): TriggerHookContext<typeof fathomAuth, Props, TriggerStrategy.POLLING> {
+function makeContext<Props extends InputPropertyMap>({ propsValue, data, isRepublish }: MakeContextParams<Props>): TriggerHookContext<typeof fathomAuth, Props, TriggerStrategy.POLLING> {
   return {
     ...createMockPollingTriggerContext<Props>({ propsValue }),
     auth: { type: AppConnectionType.SECRET_TEXT, secret_text: 'tok' },
+    isRepublish,
     store: {
       put: async <T>(key: string, value: T) => {
         data.set(key, value);
@@ -74,10 +75,22 @@ describe('new_site trigger', () => {
     reply({ body: { has_more: false, data: [{ id: 'A' }] } });
     await newSite.onEnable(context);
     await newSite.onDisable(context);
-    await newSite.onEnable(context);
+    await newSite.onEnable(makeContext({ propsValue: {}, data, isRepublish: true }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await expect(newSite.run(context)).resolves.toEqual([{ id: 'B' }]);
+  });
+
+  it('starts a fresh baseline when the flow is turned off and on again', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A' }] } });
+    await newSite.onEnable(context);
+    await newSite.onDisable(context);
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await newSite.onEnable(context);
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([]);
   });
 });
 
@@ -102,8 +115,29 @@ describe('new_event_name trigger', () => {
     reply({ body: { has_more: true, data: [{ name: 'A' }, { name: 'B' }] } });
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'busy' }), { status: 503 }));
     await expect(newEventName.run(context)).rejects.toThrow(/503/);
-    expect(data.get('fathom_new_event_name_seen_S')).toEqual(['A']);
+    expect(data.get('fathom_new_event_name_seen_S')).toHaveLength(1);
   });
+  it('stores short fingerprints, not the names, so long names fit the store', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'x'.repeat(255) }] } });
+    await newEventName.onEnable(context);
+    expect(data.get('fathom_new_event_name_seen_S')).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
+    reply({ body: { has_more: false, data: [{ name: 'x'.repeat(255) }, { name: 'y' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([{ name: 'y' }]);
+  });
+
+  it('starts a fresh baseline when the flow is turned off and on again', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'A' }] } });
+    await newEventName.onEnable(context);
+    reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
+    await newEventName.onEnable(context);
+    reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([]);
+  });
+
   it('keeps a separate checkpoint per site', async () => {
     const data = new Map();
     reply({ body: { has_more: false, data: [{ name: 'A' }] } });
@@ -113,11 +147,12 @@ describe('new_event_name trigger', () => {
     await newEventName.onEnable(other);
     reply({ body: { has_more: false, data: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }] } });
     await expect(newEventName.run(other)).resolves.toEqual([{ name: 'Z' }]);
-    expect(data.get('fathom_new_event_name_seen_S')).toEqual(['A']);
+    expect(data.get('fathom_new_event_name_seen_S')).toHaveLength(1);
   });
 });
 
 type MakeContextParams<Props extends InputPropertyMap> = {
   propsValue: StaticPropsValue<Props>;
   data: Map<string, unknown>;
+  isRepublish?: boolean;
 };

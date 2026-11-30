@@ -34,7 +34,7 @@ export const updateSite = createAction({
     }),
     share_password: Property.ShortText({
       displayName: 'Share Password',
-      description: 'Required when Sharing is "Private". Note: step inputs are stored in the run log.',
+      description: 'New password for a private site. Note: step inputs are stored in the run log.',
       required: false,
     }),
     timezone: Property.ShortText({

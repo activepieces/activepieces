@@ -142,7 +142,7 @@ function parseBody(text: string): unknown {
 
 async function request<T>({ token, method, path, query, body, operation }: FathomRequestParams): Promise<T> {
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${token.trim()}`,
     Accept: 'application/json',
   };
   if (body !== undefined) {
@@ -224,13 +224,21 @@ function normaliseDateTime({ value, label, endOfDay }: { value: string | undefin
     throw new Error(`${label} must look like YYYY-MM-DD or YYYY-MM-DD HH:MM:SS (an ISO date such as 2024-01-01T00:00:00Z is also accepted). Got "${trimmed}".`);
   }
   const [, day, hours, minutes, seconds] = match;
-  if (Number.isNaN(Date.parse(`${day}T00:00:00Z`))) {
+  if (!isRealDay(day)) {
     throw new Error(`${label} is not a real date: "${trimmed}".`);
   }
   if (hours === undefined) {
     return `${day} ${endOfDay ? '23:59:59' : '00:00:00'}`;
   }
+  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds ?? '0') > 59) {
+    throw new Error(`${label} has a time that does not exist: "${trimmed}".`);
+  }
   return `${day} ${hours}:${minutes}:${seconds ?? '00'}`;
+}
+
+function isRealDay(day: string): boolean {
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
 function toStringList(value: unknown): string[] {
@@ -254,7 +262,7 @@ function parseFieldGrouping(value: unknown): string | undefined {
       throw new Error(`Field grouping "${field}" is not valid. Use one of: ${FIELD_GROUPING_VALUES.join(', ')}.`);
     }
   }
-  return fields.join(',');
+  return [...new Set(fields)].join(',');
 }
 
 function parseFilters(value: unknown): string | undefined {
@@ -317,7 +325,7 @@ function validateSharing({ sharing, sharePassword }: { sharing: string | undefin
   if (sharing === 'private' && !sharePassword) {
     throw new Error('Share Password is required when Sharing is "Private".');
   }
-  if (sharePassword && sharing !== 'private') {
+  if (sharePassword && sharing && sharing !== 'private') {
     throw new Error('Share Password only applies when Sharing is "Private".');
   }
 }
@@ -333,7 +341,7 @@ function milestoneBody({ name, milestoneDate }: { name: unknown; milestoneDate: 
     throw new Error('Milestone name must be 30 characters or fewer.');
   }
   const date = requireText({ value: milestoneDate, label: 'Milestone Date' });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRealDay(date)) {
     throw new Error(`Milestone Date must be a date like 2024-05-31. Got "${date}".`);
   }
   return { name: cleanName, milestone_date: date };
