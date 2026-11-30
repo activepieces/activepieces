@@ -275,4 +275,20 @@ function isVisible({
   );
 }
 
-export const staticPageUtils = { isVisible };
+function isVisibleInHistory({
+  entry,
+  isPlatformAdmin,
+  edition,
+}: {
+  entry: { id: string; type: string };
+  isPlatformAdmin: boolean;
+  edition: ApEdition | null;
+}): boolean {
+  if (entry.type !== 'page') {
+    return true;
+  }
+  const page = STATIC_PAGES.find((candidate) => candidate.id === entry.id);
+  return page !== undefined && isVisible({ page, isPlatformAdmin, edition });
+}
+
+export const staticPageUtils = { isVisible, isVisibleInHistory };
