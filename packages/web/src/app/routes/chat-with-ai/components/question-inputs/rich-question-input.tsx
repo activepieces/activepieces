@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 
 import { ChoiceRow } from '../chat-ui/choice-row';
 
+import { ChoiceLead } from './question-icon';
+
 function MultiChoiceInput({
   options,
   value,
@@ -50,6 +52,11 @@ function MultiChoiceInput({
           selected={value.includes(option.label)}
           label={option.label}
           description={option.description}
+          leading={
+            option.piece || option.icon ? (
+              <ChoiceLead piece={option.piece} icon={option.icon} />
+            ) : undefined
+          }
           tabIndex={0}
           onSelect={() => toggle(option.label)}
           onKeyDown={(e) => {

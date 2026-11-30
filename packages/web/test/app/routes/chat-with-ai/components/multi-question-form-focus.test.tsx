@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-focus, testing-library/no-node-access -- @testing-library/jest-dom is not a dependency of packages/web */
 import {
   cleanup,
   fireEvent,
@@ -23,9 +24,8 @@ afterEach(() => {
 describe('MultiQuestionForm focus', () => {
   it('focuses the first option when nothing else holds focus', () => {
     renderForm();
-    const first = screen.getByRole('radio', { name: 'Gmail' });
+    const first = screen.getByRole('radio', { name: 'Gmail', checked: false });
     expect(document.activeElement).toBe(first);
-    expect(first.getAttribute('aria-checked')).toBe('false');
   });
 
   it('leaves focus in the composer when the card opens', () => {
@@ -49,7 +49,7 @@ describe('MultiQuestionForm focus', () => {
           { ...CHOICE_QUESTION, question: 'Which folder?' },
         ]}
         onSubmit={vi.fn()}
-      />
+      />,
     );
     fireEvent.click(screen.getByText('Something else…'));
     fireEvent.change(screen.getByPlaceholderText('Something else…'), {
@@ -75,7 +75,7 @@ describe('MultiQuestionForm focus', () => {
 
 function renderForm() {
   render(
-    <MultiQuestionForm questions={[CHOICE_QUESTION]} onSubmit={vi.fn()} />
+    <MultiQuestionForm questions={[CHOICE_QUESTION]} onSubmit={vi.fn()} />,
   );
 }
 

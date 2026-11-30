@@ -81,14 +81,16 @@ export function MultiQuestionForm({
     setAnswer(value);
   }
 
-  function goNext() {
+  function goNext(from: number) {
     setDirection(1);
-    setCurrentStep((s) => Math.min(s + 1, questions.length - 1));
+    setCurrentStep((s) =>
+      s === from ? Math.min(s + 1, questions.length - 1) : s,
+    );
   }
 
-  function goBack() {
+  function goBack(from: number) {
     setDirection(-1);
-    setCurrentStep((s) => Math.max(s - 1, 0));
+    setCurrentStep((s) => (s === from ? Math.max(s - 1, 0) : s));
   }
 
   const setRichAnswer = useCallback(
@@ -111,7 +113,7 @@ export function MultiQuestionForm({
   function handleNext() {
     if (!currentAnswer) return;
     if (!isLastStep) {
-      goNext();
+      goNext(currentStep);
       return;
     }
     if (submitted) return;
@@ -220,7 +222,7 @@ export function MultiQuestionForm({
               variant="ghost"
               size="sm"
               className="me-auto gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5"
-              onClick={goBack}
+              onClick={() => goBack(currentStep)}
             >
               <ChevronLeft />
               {t('Back')}

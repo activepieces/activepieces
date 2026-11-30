@@ -1,8 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+/* eslint-disable jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MultiQuestionForm } from '@/app/routes/chat-with-ai/components/multi-question-form';
 import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
@@ -11,10 +12,6 @@ vi.mock('i18next', () => ({
   t: (key: string, params?: Record<string, unknown>) =>
     key.replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name])),
 }));
-
-afterEach(() => {
-  cleanup();
-});
 
 describe('MultiQuestionForm answers', () => {
   it('sends one recap line per answered question', async () => {
@@ -53,6 +50,33 @@ describe('MultiQuestionForm answers', () => {
     expect(await screen.findByText('Which numbers?')).toBeTruthy();
   });
 
+  it('does not skip a middle question when Enter is pressed twice', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION, FOLDER_QUESTION, MULTI_QUESTION]}
+        onSubmit={onSubmit}
+      />,
+    );
+    const gmail = screen.getByRole('radio', { name: 'Gmail' });
+
+    fireEvent.click(gmail);
+    fireEvent.keyDown(gmail, { key: 'Enter' });
+    fireEvent.keyDown(gmail, { key: 'Enter' });
+
+    expect(await screen.findByText('Which folder?')).toBeTruthy();
+    expect(screen.queryByText('Which numbers?')).toBeNull();
+    fireEvent.click(screen.getByText('Archive'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByText('Leads'));
+    fireEvent.click(screen.getByText('Wins'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      '- **Which inbox?** Gmail\n- **Which folder?** Archive\n- **Which numbers?** Leads, Wins',
+    );
+  });
+
   it('keeps the earlier answer when going back', async () => {
     render(
       <MultiQuestionForm
@@ -65,8 +89,9 @@ describe('MultiQuestionForm answers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
 
-    const outlook = await screen.findByRole('radio', { name: 'Outlook' });
-    expect(outlook.getAttribute('aria-checked')).toBe('true');
+    expect(
+      await screen.findByRole('radio', { name: 'Outlook', checked: true }),
+    ).toBeTruthy();
   });
 });
 
@@ -74,6 +99,12 @@ const CHOICE_QUESTION: MultiQuestion = {
   type: 'choice',
   question: 'Which inbox?',
   options: [{ label: 'Gmail' }, { label: 'Outlook' }],
+};
+
+const FOLDER_QUESTION: MultiQuestion = {
+  type: 'choice',
+  question: 'Which folder?',
+  options: [{ label: 'Inbox' }, { label: 'Archive' }],
 };
 
 const MULTI_QUESTION: MultiQuestion = {

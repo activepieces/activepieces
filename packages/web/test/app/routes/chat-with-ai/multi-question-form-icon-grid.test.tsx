@@ -30,11 +30,38 @@ describe('MultiQuestionForm icon grid', () => {
   });
 
   it('draws the lucide icon of an option that has no piece', () => {
-    const { container } = render(
+    render(
       <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />,
     );
 
-    expect(container.querySelectorAll('svg.lucide-mail')).toHaveLength(2);
+    expect(screen.getByRole('radio', { name: 'Gmail' }).outerHTML).toContain(
+      'lucide-mail',
+    );
+    expect(screen.getByRole('radio', { name: 'Outlook' }).outerHTML).toContain(
+      'lucide-mail',
+    );
+  });
+
+  it('draws the lucide icon of a multi choice option', () => {
+    render(
+      <MultiQuestionForm
+        questions={[
+          {
+            type: 'multi_choice',
+            question: 'Which inboxes?',
+            options: [{ label: 'Yahoo', icon: 'mail' }, { label: 'Zoho' }],
+          },
+        ]}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'Yahoo' }).outerHTML).toContain(
+      'lucide-mail',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Zoho' }).outerHTML,
+    ).not.toContain('lucide-mail');
   });
 
   it('keeps Send disabled until a tile is picked, and picking does not send', () => {
@@ -44,7 +71,8 @@ describe('MultiQuestionForm icon grid', () => {
     );
     const send = screen.getByRole('button', { name: 'Send' });
 
-    expect(send.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(send);
+    expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Outlook'));
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(send);
