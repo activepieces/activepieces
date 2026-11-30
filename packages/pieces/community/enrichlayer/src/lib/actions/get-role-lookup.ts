@@ -54,7 +54,7 @@ export const getRoleLookup = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit)', value: 'enrich' },
         ],
       },

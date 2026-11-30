@@ -259,19 +259,21 @@ const outputSchema: OutputSchema = {
     },
     {
       "key": "extra",
-      "label": "Extra Data"
-    },
-    {
-      "key": "github_profile_id",
-      "label": "GitHub Profile ID"
-    },
-    {
-      "key": "facebook_profile_id",
-      "label": "Facebook Profile ID"
-    },
-    {
-      "key": "twitter_profile_id",
-      "label": "Twitter Profile ID"
+      "label": "Extra Data",
+      "children": [
+        {
+          "key": "github_profile_id",
+          "label": "GitHub Profile ID"
+        },
+        {
+          "key": "facebook_profile_id",
+          "label": "Facebook Profile ID"
+        },
+        {
+          "key": "twitter_profile_id",
+          "label": "Twitter Profile ID"
+        }
+      ]
     },
     {
       "key": "location_str",
@@ -523,7 +525,7 @@ export const getPersonProfile = createAction({
       options: {
         options: [
           { label: 'If Present', value: 'if-present' },
-          { label: 'If Recent', value: 'if-recent' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),

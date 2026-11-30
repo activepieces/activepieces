@@ -278,7 +278,7 @@ export const getCompanyProfile = createAction({
       options: {
         options: [
           { label: 'If Present', value: 'if-present' },
-          { label: 'If Recent', value: 'if-recent' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),

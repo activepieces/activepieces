@@ -48,7 +48,7 @@ export const getPersonalContact = createAction({
     page_size: Property.ShortText({
       displayName: 'Page Size',
       description:
-        'Maximum numbers returned (0 = no limit, default: 0)',
+        'Maximum numbers returned. Enrich Layer treats 0 as no limit.',
       required: false,
     }),
   },

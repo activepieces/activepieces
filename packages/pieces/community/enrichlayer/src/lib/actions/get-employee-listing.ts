@@ -63,7 +63,7 @@ export const getEmployeeListing = createAction({
     page_size: Property.ShortText({
       displayName: 'Page Size',
       description:
-        'Maximum results per call (1-9999, default: 10; at most 10 when Enrich Profiles is Enrich)',
+        'Maximum results per call. Enrich Layer accepts 1-9999 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     employment_status: Property.StaticDropdown({
@@ -72,7 +72,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Current (default)', value: 'current' },
+          { label: 'Current', value: 'current' },
           { label: 'Past', value: 'past' },
           { label: 'All', value: 'all' },
         ],
@@ -84,7 +84,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
@@ -114,7 +114,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'None (default)', value: 'none' },
+          { label: 'None', value: 'none' },
           { label: 'Recently Joined', value: 'recently-joined' },
           { label: 'Recently Left', value: 'recently-left' },
           { label: 'Oldest', value: 'oldest' },
@@ -128,7 +128,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Include (default)', value: 'include' },
+          { label: 'Include', value: 'include' },
           { label: 'Exclude', value: 'exclude' },
         ],
       },
@@ -140,19 +140,19 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'False (default)', value: 'false' },
+          { label: 'False', value: 'false' },
           { label: 'True (+2 credits)', value: 'true' },
         ],
       },
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description: "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
-          { label: 'If Recent (+1-2 credits per result)', value: 'if-recent' },
+          { label: 'If Present', value: 'if-present' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),

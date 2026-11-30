@@ -197,7 +197,7 @@ export const getPersonSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Custom (default)', value: 'custom' },
+          { label: 'Custom', value: 'custom' },
           { label: 'Startup (1-10)', value: 'startup' },
           { label: 'Small (11-50)', value: 'small' },
           { label: 'Medium (51-250)', value: 'medium' },
@@ -342,7 +342,7 @@ export const getPersonSearch = createAction({
     page_size: Property.ShortText({
       displayName: 'Page Size',
       description:
-        'Maximum results per call (1-100, default: 100; at most 10 when Enrich Profiles is Enrich)',
+        'Maximum results per call; Enrich Layer charges 3 credits per profile URL returned. Enrich Layer accepts 1-100 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     enrich_profiles: Property.StaticDropdown({
@@ -351,19 +351,19 @@ export const getPersonSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description: "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
-          { label: 'If Recent (+1-2 credits per result)', value: 'if-recent' },
+          { label: 'If Present', value: 'if-present' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),

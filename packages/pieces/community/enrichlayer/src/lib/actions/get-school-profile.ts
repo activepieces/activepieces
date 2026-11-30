@@ -192,11 +192,11 @@ export const getSchoolProfile = createAction({
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description: "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },

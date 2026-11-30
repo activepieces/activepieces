@@ -55,7 +55,7 @@ export const getPersonalEmail = createAction({
       required: false,
       options: {
         options: [
-          { label: 'None (default)', value: 'none' },
+          { label: 'None', value: 'none' },
           { label: 'Fast (no extra credit)', value: 'fast' },
           {
             label: 'Precise (+1 credit per email)',
@@ -67,7 +67,7 @@ export const getPersonalEmail = createAction({
     page_size: Property.ShortText({
       displayName: 'Page Size',
       description:
-        'Maximum emails returned (0 = no limit, default: 0)',
+        'Maximum emails returned. Enrich Layer treats 0 as no limit.',
       required: false,
     }),
   },

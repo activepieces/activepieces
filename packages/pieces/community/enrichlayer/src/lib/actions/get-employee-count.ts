@@ -14,25 +14,6 @@ const outputSchema: OutputSchema = {
       "key": "estimated_employee_count",
       "label": "Estimated Employee Count",
       "format": "number"
-    },
-    {
-      "key": "total_employee",
-      "label": "Total Employees",
-      "format": "number"
-    },
-    {
-      "key": "linkedin_employee_count",
-      "label": "Employees on Network",
-      "format": "number"
-    },
-    {
-      "key": "linkdb_employee_count",
-      "label": "Employees in Dataset",
-      "format": "number"
-    },
-    {
-      "key": "regression_notice",
-      "label": "Regression Notice"
     }
   ]
 };
@@ -64,7 +45,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Current (default)', value: 'current' },
+          { label: 'Current', value: 'current' },
           { label: 'Past', value: 'past' },
           { label: 'All', value: 'all' },
         ],
@@ -77,7 +58,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Include (default)', value: 'include' },
+          { label: 'Include', value: 'include' },
           { label: 'Exclude', value: 'exclude' },
         ],
       },
@@ -89,7 +70,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -103,11 +84,11 @@ export const getEmployeeCount = createAction({
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
       description:
-        'Control how cached data is used. If Recent requires Include Estimated Count.',
+        'Leave empty to use If Present. If Recent requires Include Estimated Count.',
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },

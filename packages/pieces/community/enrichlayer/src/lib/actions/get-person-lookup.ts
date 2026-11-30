@@ -91,7 +91,7 @@ export const getPersonLookup = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit)', value: 'enrich' },
         ],
       },
@@ -103,7 +103,7 @@ export const getPersonLookup = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Include (default)', value: 'include' },
+          { label: 'Include', value: 'include' },
           { label: 'Skip (no credits if no result)', value: 'skip' },
         ],
       },

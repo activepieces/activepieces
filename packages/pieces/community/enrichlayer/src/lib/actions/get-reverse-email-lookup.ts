@@ -74,7 +74,7 @@ export const getReverseEmailLookup = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Deep (default)', value: 'deep' },
+          { label: 'Deep', value: 'deep' },
           {
             label: 'Superficial (no credits if no results)',
             value: 'superficial',
@@ -89,7 +89,7 @@ export const getReverseEmailLookup = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit)', value: 'enrich' },
         ],
       },

@@ -58,7 +58,7 @@ export const getStudentListing = createAction({
     page_size: Property.ShortText({
       displayName: 'Page Size',
       description:
-        'Maximum results per call (1-200000, default: 10; at most 10 when Enrich Profiles is Enrich)',
+        'Maximum results per call. Enrich Layer accepts 1-200000 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     student_status: Property.StaticDropdown({
@@ -67,7 +67,7 @@ export const getStudentListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Current (default)', value: 'current' },
+          { label: 'Current', value: 'current' },
           { label: 'Past', value: 'past' },
           { label: 'All', value: 'all' },
         ],
@@ -79,7 +79,7 @@ export const getStudentListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
@@ -103,7 +103,7 @@ export const getStudentListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'None (default)', value: 'none' },
+          { label: 'None', value: 'none' },
           { label: 'Recently Matriculated', value: 'recently-matriculated' },
           { label: 'Recently Graduated', value: 'recently-graduated' },
         ],
@@ -116,7 +116,7 @@ export const getStudentListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'False (default)', value: 'false' },
+          { label: 'False', value: 'false' },
           { label: 'True (+2 credits)', value: 'true' },
         ],
       },

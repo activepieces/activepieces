@@ -94,7 +94,7 @@ export const getJobSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Full-time', value: 'full-time' },
           { label: 'Part-time', value: 'part-time' },
           { label: 'Contract', value: 'contract' },
@@ -110,7 +110,7 @@ export const getJobSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Internship', value: 'internship' },
           { label: 'Entry Level', value: 'entry_level' },
           { label: 'Associate', value: 'associate' },
@@ -125,7 +125,7 @@ export const getJobSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anytime (default)', value: 'anytime' },
+          { label: 'Anytime', value: 'anytime' },
           { label: 'Yesterday', value: 'yesterday' },
           { label: 'Past Week', value: 'past-week' },
           { label: 'Past Month', value: 'past-month' },
@@ -138,7 +138,7 @@ export const getJobSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Remote', value: 'remote' },
           { label: 'On-site', value: 'on-site' },
           { label: 'Hybrid', value: 'hybrid' },
