@@ -45,8 +45,8 @@ describe('Tables v2 schema', () => {
 
         expect(await dataTableColumnTypes(table.id)).toMatchObject({
             [`c_${name.id}`]: 'text',
-            [`c_${amount.id}`]: 'numeric',
-            [`c_${due.id}`]: 'timestamp with time zone',
+            [`c_${amount.id}`]: 'double precision',
+            [`c_${due.id}`]: 'date',
         })
         expect([name.position, amount.position, due.position]).toEqual([0, 1, 2])
 

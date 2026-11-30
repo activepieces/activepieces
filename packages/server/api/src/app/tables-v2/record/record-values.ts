@@ -1,17 +1,19 @@
-import { ActivepiecesError, apId, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption } from '@activepieces/shared'
-import { EntityManager, In } from 'typeorm'
+import { ActivepiecesError, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import { EntityManager } from 'typeorm'
 import { z } from 'zod'
-import { repoFactory } from '../../core/db/repo-factory'
-import { TableV2FieldOptionEntity } from '../field/table-v2-field-option.entity'
+import { tableV2FieldService } from '../field/table-v2-field.service'
+import { DataRow } from '../store/data-table-dml'
 
-const optionRepo = repoFactory(TableV2FieldOptionEntity)
+dayjs.extend(utc)
 
 async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<ColumnValues[]> {
     if (manager.queryRunner?.isTransactionActive !== true) {
         throw new Error('recordValues.validateAndCast must run inside the write transaction, so added options roll back with a failed write')
     }
     const dropdownFieldIds = fields.filter((field) => field.type === FieldType.STATIC_DROPDOWN).map((field) => field.id)
-    const options = await listOptions({ manager, fieldIds: dropdownFieldIds })
+    const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds })
     if (!typecast) {
         return validateAndCastWithOptions({ fields, options, records, typecast })
     }
@@ -20,9 +22,9 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
         return validateAndCastWithOptions({ fields, options, records, typecast })
     }
     for (const { fieldId, values } of missing) {
-        await addOptions({ manager, fieldId, values })
+        await tableV2FieldService.addOptions({ manager, fieldId, values })
     }
-    const allOptions = await listOptions({ manager, fieldIds: dropdownFieldIds })
+    const allOptions = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds })
     return validateAndCastWithOptions({ fields, options: allOptions, records, typecast })
 }
 
@@ -71,15 +73,26 @@ function toColumnValue({ field, options, value, typecast }: ToColumnValueParams)
     }
     switch (field.type) {
         case FieldType.TEXT:
-            return typeof value === 'string' ? { ok: true, value } : { ok: false, reason: TableV2ValueErrorReason.NOT_TEXT }
+            return toText({ value, typecast })
         case FieldType.NUMBER:
             return toNumber(value)
         case FieldType.DATE:
+            return toDate({ value, typecast, dateOnly: true })
         case FieldType.DATETIME:
-            return toDate({ value, typecast })
+            return toDate({ value, typecast, dateOnly: false })
         case FieldType.STATIC_DROPDOWN:
             return toOptionId({ value, options: options.filter((option) => option.fieldId === field.id) })
     }
+}
+
+function toText({ value, typecast }: { value: unknown, typecast: boolean }): ColumnValueResult {
+    if (typeof value === 'string') {
+        return { ok: true, value }
+    }
+    if (typecast && (typeof value === 'number' || typeof value === 'boolean')) {
+        return { ok: true, value: String(value) }
+    }
+    return { ok: false, reason: TableV2ValueErrorReason.NOT_TEXT }
 }
 
 function toNumber(value: unknown): ColumnValueResult {
@@ -87,7 +100,7 @@ function toNumber(value: unknown): ColumnValueResult {
         return { ok: true, value: null }
     }
     if (typeof value === 'number') {
-        return Number.isFinite(value) ? { ok: true, value: String(value) } : { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LONG }
+        return Number.isFinite(value) ? { ok: true, value: String(value) } : { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
     }
     if (typeof value !== 'string') {
         return { ok: false, reason: TableV2ValueErrorReason.NOT_A_NUMBER }
@@ -96,32 +109,34 @@ function toNumber(value: unknown): ColumnValueResult {
     if (!NUMBER_PATTERN.test(text)) {
         return { ok: false, reason: TableV2ValueErrorReason.NOT_A_NUMBER }
     }
-    if (!Number.isFinite(Number(text)) || (text.length > MAX_SIGNIFICANT_DIGITS && significantDigits(text) > MAX_SIGNIFICANT_DIGITS)) {
-        return { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LONG }
+    const number = Number(text)
+    if (!Number.isFinite(number)) {
+        return { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
     }
-    return { ok: true, value: text }
+    return { ok: true, value: String(number) }
 }
 
-function significantDigits(text: string): number {
-    const mantissa = text.replace(/^[+-]/, '').split(/[eE]/)[0].replace('.', '')
-    return mantissa.replace(/^0+/, '').replace(/0+$/, '').length
-}
-
-function toDate({ value, typecast }: { value: unknown, typecast: boolean }): ColumnValueResult {
+function toDate({ value, typecast, dateOnly }: ToDateParams): ColumnValueResult {
     if (value === '') {
         return { ok: true, value: null }
     }
-    if (typeof value !== 'string') {
+    if (typeof value !== 'string' || YEAR_ZERO.test(value.trim())) {
         return { ok: false, reason: TableV2ValueErrorReason.NOT_A_DATE }
     }
     const text = value.trim()
-    if (SPECIAL_DATE_WORD.test(text) || YEAR_ZERO.test(text)) {
+    if (ISO_DATE.safeParse(text).success) {
+        return { ok: true, value: dateOnly ? text.slice(0, ISO_DAY_LENGTH) : new Date(ISO_LOCAL_TIME.test(text) ? `${text}Z` : text).toISOString() }
+    }
+    const parsed = typecast ? parseTypecastDate(text) : null
+    if (isNil(parsed)) {
         return { ok: false, reason: TableV2ValueErrorReason.NOT_A_DATE }
     }
-    if (typecast || ISO_DATE.safeParse(text).success) {
-        return { ok: true, value: text }
-    }
-    return { ok: false, reason: TableV2ValueErrorReason.NOT_A_DATE }
+    return { ok: true, value: dateOnly ? parsed.slice(0, ISO_DAY_LENGTH) : parsed }
+}
+
+function parseTypecastDate(text: string): string | null {
+    const date = dayjs.utc(text)
+    return date.isValid() ? date.toISOString() : null
 }
 
 function toOptionId({ value, options }: { value: unknown, options: TableV2FieldOption[] }): ColumnValueResult {
@@ -138,24 +153,40 @@ function isOptionIdRef(value: unknown): value is { id: string } {
     return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
 }
 
-async function listOptions({ manager, fieldIds }: { manager: EntityManager, fieldIds: string[] }): Promise<TableV2FieldOption[]> {
-    if (fieldIds.length === 0) {
-        return []
-    }
-    return optionRepo(manager).find({ where: { fieldId: In(fieldIds) } })
+function toRecords({ rows, fields, options }: ToRecordsParams): TableV2Record[] {
+    const optionValues = new Map(options.map((option) => [option.id, option.value]))
+    return rows.map((row) => ({
+        id: row.id,
+        created: toIsoDate(row.created),
+        updated: toIsoDate(row.updated),
+        fields: Object.fromEntries(fields.map((field) => [field.externalId, toReadValue({ field, value: row[field.id], optionValues })])),
+    }))
 }
 
-async function addOptions({ manager, fieldId, values }: { manager: EntityManager, fieldId: string, values: string[] }): Promise<void> {
-    const row = await optionRepo(manager).createQueryBuilder('option')
-        .select('COALESCE(MAX(option.position), -1)', 'maxPosition')
-        .where('option.fieldId = :fieldId', { fieldId })
-        .getRawOne<{ maxPosition: string }>()
-    const maxPosition = Number(row?.maxPosition ?? -1)
-    await optionRepo(manager).createQueryBuilder()
-        .insert()
-        .values(values.map((value, index) => ({ id: apId(), fieldId, value, color: null, position: maxPosition + 1 + index })))
-        .orIgnore()
-        .execute()
+function toReadValue({ field, value, optionValues }: ToReadValueParams): unknown {
+    if (isNil(value)) {
+        return null
+    }
+    switch (field.type) {
+        case FieldType.TEXT:
+            return value
+        case FieldType.NUMBER:
+            return Number(value)
+        case FieldType.DATE:
+            return toIsoDay(value)
+        case FieldType.DATETIME:
+            return toIsoDate(value)
+        case FieldType.STATIC_DROPDOWN:
+            return optionValues.get(String(value)) ?? null
+    }
+}
+
+function toIsoDate(value: unknown): string {
+    return (value instanceof Date ? value : new Date(String(value))).toISOString()
+}
+
+function toIsoDay(value: unknown): string {
+    return value instanceof Date ? value.toISOString().slice(0, ISO_DAY_LENGTH) : String(value).slice(0, ISO_DAY_LENGTH)
 }
 
 function reasonMessage(reason: TableV2ValueErrorReason): string {
@@ -164,10 +195,10 @@ function reasonMessage(reason: TableV2ValueErrorReason): string {
             return 'the value must be text.'
         case TableV2ValueErrorReason.NOT_A_NUMBER:
             return 'the value must be a number.'
-        case TableV2ValueErrorReason.NUMBER_TOO_LONG:
-            return `the number is too large or has more than ${MAX_SIGNIFICANT_DIGITS} significant digits. Send it as a JSON number, or round it.`
+        case TableV2ValueErrorReason.NUMBER_TOO_LARGE:
+            return 'the number is too large. A Number holds values up to about 1.8e308.'
         case TableV2ValueErrorReason.NOT_A_DATE:
-            return 'the date must be ISO 8601 text, such as 2026-03-04 or 2026-03-04T10:00:00Z. Send typecast: true for other formats.'
+            return 'the date must be ISO 8601 text, such as 2026-03-04 or 2026-03-04T10:00:00Z. With typecast: true, other date text such as 03/04/2026 or Mar 4 2026 also works, read as UTC.'
         case TableV2ValueErrorReason.NOT_AN_OPTION:
             return 'the value is not one of the Field\'s options. Send typecast: true to add it as a new option.'
     }
@@ -179,19 +210,20 @@ const ISO_DATE = z.union([
     z.iso.datetime({ offset: true, local: true }),
     z.iso.datetime({ offset: true, local: true, precision: -1 }),
 ])
-const SPECIAL_DATE_WORD = /\b(epoch|infinity|now|today|tomorrow|yesterday|allballs)\b/i
+const ISO_LOCAL_TIME = /T[\d:.]+$/
 const YEAR_ZERO = /^0000-/
-const MAX_SIGNIFICANT_DIGITS = 15
+const ISO_DAY_LENGTH = 'YYYY-MM-DD'.length
 
 export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
+    toRecords,
 }
 
 export enum TableV2ValueErrorReason {
     NOT_TEXT = 'NOT_TEXT',
     NOT_A_NUMBER = 'NOT_A_NUMBER',
-    NUMBER_TOO_LONG = 'NUMBER_TOO_LONG',
+    NUMBER_TOO_LARGE = 'NUMBER_TOO_LARGE',
     NOT_A_DATE = 'NOT_A_DATE',
     NOT_AN_OPTION = 'NOT_AN_OPTION',
 }
@@ -223,7 +255,25 @@ type ToColumnValueParams = {
     typecast: boolean
 }
 
+type ToDateParams = {
+    value: unknown
+    typecast: boolean
+    dateOnly: boolean
+}
+
 type MissingOptions = {
     fieldId: string
     values: string[]
+}
+
+type ToRecordsParams = {
+    rows: DataRow[]
+    fields: TableV2Field[]
+    options: TableV2FieldOption[]
+}
+
+type ToReadValueParams = {
+    field: TableV2Field
+    value: unknown
+    optionValues: Map<string, string>
 }

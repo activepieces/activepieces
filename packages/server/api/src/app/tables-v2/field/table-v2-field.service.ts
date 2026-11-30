@@ -1,5 +1,5 @@
-import { ActivepiecesError, apId, ErrorCode, FieldType, isNil, TableV2Field, tryCatch } from '@activepieces/shared'
-import { EntityManager } from 'typeorm'
+import { ActivepiecesError, apId, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, tryCatch } from '@activepieces/shared'
+import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { system } from '../../helper/system/system'
@@ -52,6 +52,26 @@ export const tableV2FieldService = {
         return data
     },
 
+    async listOptions({ manager, fieldIds }: ListOptionsParams): Promise<TableV2FieldOption[]> {
+        if (fieldIds.length === 0) {
+            return []
+        }
+        return optionRepo(manager).find({ where: { fieldId: In(fieldIds) } })
+    },
+
+    async addOptions({ manager, fieldId, values }: AddOptionsParams): Promise<void> {
+        const row = await optionRepo(manager).createQueryBuilder('option')
+            .select('COALESCE(MAX(option.position), -1)', 'maxPosition')
+            .where('option.fieldId = :fieldId', { fieldId })
+            .getRawOne<{ maxPosition: string }>()
+        const maxPosition = Number(row?.maxPosition ?? -1)
+        await optionRepo(manager).createQueryBuilder()
+            .insert()
+            .values(values.map((value, index) => ({ id: apId(), fieldId, value, color: null, position: maxPosition + 1 + index })))
+            .orIgnore()
+            .execute()
+    },
+
     async getAll({ tableId, manager }: GetAllParams): Promise<TableV2Field[]> {
         if (isNil(tableId) || tableId.length === 0) {
             throw new Error('Tables v2 tenant check refused empty values: tableId')
@@ -98,6 +118,17 @@ type CreateParams = {
     description?: string | null
     externalId?: string
     options?: string[]
+}
+
+type ListOptionsParams = {
+    manager: EntityManager
+    fieldIds: string[]
+}
+
+type AddOptionsParams = {
+    manager: EntityManager
+    fieldId: string
+    values: string[]
 }
 
 type GetAllParams = {

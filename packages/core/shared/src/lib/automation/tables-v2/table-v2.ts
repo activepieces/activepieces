@@ -40,6 +40,15 @@ export const TableV2FieldOption = z.object({
 
 export type TableV2FieldOption = z.infer<typeof TableV2FieldOption>
 
+export const TableV2Record = z.object({
+    id: z.string(),
+    created: z.string(),
+    updated: z.string(),
+    fields: z.record(z.string(), z.unknown()),
+})
+
+export type TableV2Record = z.infer<typeof TableV2Record>
+
 export const TableV2Webhook = z.object({
     ...BaseModelSchema,
     tableId: z.string(),

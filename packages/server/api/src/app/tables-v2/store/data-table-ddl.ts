@@ -69,8 +69,9 @@ function columnTypeOf(type: FieldType): string {
         case FieldType.STATIC_DROPDOWN:
             return 'text'
         case FieldType.NUMBER:
-            return 'numeric'
+            return 'double precision'
         case FieldType.DATE:
+            return 'date'
         case FieldType.DATETIME:
             return 'timestamptz'
     }

@@ -4,6 +4,7 @@ import { In } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { distributedStore } from '../../../../src/app/database/redis-connections'
 import { getBillingEnforcedKey } from '../../../../src/app/database/redis/keys'
+import { tableV2RecordService } from '../../../../src/app/tables-v2/record/table-v2-record.service'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
 import { db } from '../../../helpers/db'
 import { createMockProject } from '../../../helpers/mocks'
@@ -51,5 +52,27 @@ describe('Tables v2 plan limits (Cloud)', () => {
         await expect(create('One too many')).rejects.toMatchObject({
             error: { code: ErrorCode.QUOTA_EXCEEDED, params: { metric: PlatformUsageMetric.TABLES, usage: 50, limit: 50 } },
         })
+    })
+
+    it('refuses records past the plan\'s records per Table and keeps the counter at the limit', async () => {
+        const { platform, project } = await createTestContext(app!, { plan: { recordsPerTableLimit: 30 } })
+        await distributedStore.put(getBillingEnforcedKey(platform.id), true, 300)
+        const table = await tableV2Service.create({ projectId: project.id, platformId: platform.id, name: 'Leads', log: app!.log })
+        const insert = (count: number) => tableV2RecordService.insert({
+            projectId: project.id,
+            platformId: platform.id,
+            tableExternalId: table.externalId,
+            records: Array.from({ length: count }, () => ({ fields: {} })),
+            typecast: false,
+            log: app!.log,
+        })
+        await insert(29)
+        await insert(1)
+
+        await expect(insert(1)).rejects.toMatchObject({
+            error: { code: ErrorCode.QUOTA_EXCEEDED, params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: 30 } },
+        })
+        const rows: { recordCount: number }[] = await databaseConnection().query('SELECT "recordCount" FROM "table_v2" WHERE "id" = $1', [table.id])
+        expect(rows[0].recordCount).toBe(30)
     })
 })
