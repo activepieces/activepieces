@@ -1,7 +1,7 @@
 import { SsoProvider, SsoProviderProtocol, SsoProviderStatus } from '@activepieces/shared'
 import { In } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
-import { BackfillSsoProviderFromPlatform1886000000000 } from '../../../../src/app/database/migration/postgres/1886000000000-BackfillSsoProviderFromPlatform'
+import { BackfillSsoProviderFromPlatform1887000000000 } from '../../../../src/app/database/migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
 import { mockAndSaveBasicSetup } from '../../../helpers/mocks'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -71,7 +71,7 @@ describe('BackfillSsoProviderFromPlatform migration', () => {
     it('keeps every provider when rolled back', async () => {
         const { mockPlatform } = await mockAndSaveBasicSetup({ platform: { federatedAuthProviders: { saml: SAML } } })
 
-        await new BackfillSsoProviderFromPlatform1886000000000().down()
+        await new BackfillSsoProviderFromPlatform1887000000000().down()
 
         expect(await findProviders(mockPlatform.id)).toHaveLength(1)
     })
@@ -80,7 +80,7 @@ describe('BackfillSsoProviderFromPlatform migration', () => {
 async function runMigration(): Promise<void> {
     const queryRunner = databaseConnection().createQueryRunner()
     await queryRunner.connect()
-    await new BackfillSsoProviderFromPlatform1886000000000().up(queryRunner)
+    await new BackfillSsoProviderFromPlatform1887000000000().up(queryRunner)
     await queryRunner.release()
 }
 

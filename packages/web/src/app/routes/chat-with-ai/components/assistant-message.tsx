@@ -4,14 +4,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { memo, useMemo, useState } from 'react';
 
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Markdown } from '@/components/prompt-kit/markdown';
 import {
   Message,
   MessageAction,
   MessageActions,
 } from '@/components/prompt-kit/message';
-import { Source } from '@/components/prompt-kit/source';
 import { StreamingText } from '@/components/prompt-kit/streaming-text';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
@@ -42,6 +40,7 @@ import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
 import { CardSkeleton } from './card-skeletons';
+import { ChatLine } from './chat-ui/chat-line';
 import { ConnectionPickerCard } from './connection-picker-card';
 import { ExpiredGateCard, hasExpiredGate } from './expired-gate-card';
 import { FeedbackButtons } from './feedback-buttons';
@@ -49,6 +48,7 @@ import { FlowBuildCard } from './flow-build-card';
 import { GeneratedImageCard } from './generated-image-card';
 import { LiveReasoning } from './live-reasoning';
 import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
+import { MessageSources } from './message-sources';
 import { DocumentPreview } from './previews/document-preview';
 import { markdownPreviewComponents } from './previews/markdown-preview-components';
 import { previewUtils } from './previews/preview-utils';
@@ -67,7 +67,6 @@ const ACTION_BUTTON_CLASS =
 const EMPTY_BUILD_IDS: ReadonlySet<string> = new Set();
 const RISE_PX = 4;
 const SLIDE_PX = 8;
-const STAGGER_S = 0.03;
 const MIN_SHOWN_TOOL_MS = 1000;
 
 export const AssistantMessage = memo(function AssistantMessage({
@@ -164,45 +163,12 @@ export const AssistantMessage = memo(function AssistantMessage({
           )}
 
           {!isStreaming && sources.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2">
-              <motion.span
-                className="text-xs text-gray-11"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-              >
-                {t('Sources')}
-              </motion.span>
-              {sources.map((source, i) => {
-                if (!source.href && !source.title) return null;
-                return (
-                  <motion.span
-                    key={source.key}
-                    className="inline-flex"
-                    initial={{ opacity: 0, y: reduced ? 0 : RISE_PX }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: MOTION.base,
-                      ease: MOTION.easeOut,
-                      delay: i * STAGGER_S,
-                    }}
-                  >
-                    {source.href ? (
-                      <Source href={source.href} title={source.title} />
-                    ) : (
-                      <span className="inline-flex items-center rounded-full border bg-gray-3/50 px-2.5 py-1 text-xs text-gray-12/80">
-                        {source.title}
-                      </span>
-                    )}
-                  </motion.span>
-                );
-              })}
-            </div>
+            <MessageSources sources={sources} />
           )}
 
           <MessageActions
             className={cn(
-              'gap-1 transition-opacity duration-(--dur-micro) ease-[ease]',
+              'gap-1 pt-2 transition-opacity duration-(--dur-micro) ease-[ease]',
               isLastMessage
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100',
@@ -493,17 +459,13 @@ function MessageBlocks({
             );
           case 'memory-saved':
             return (
-              <div
+              <ChatLine
                 key={`memory-${i}`}
-                className="flex items-center gap-1.5 py-1 text-xs text-gray-11"
+                tone="muted"
+                icon={<Brain className="size-4 text-gray-9" />}
               >
-                <Brain className="h-3.5 w-3.5 shrink-0" />
-                <span className="shrink-0">{t('Memory updated')}</span>
-                <span className="shrink-0 opacity-50">·</span>
-                <TextWithTooltip tooltipMessage={block.memory}>
-                  <span className="min-w-0 flex-1">{block.memory}</span>
-                </TextWithTooltip>
-              </div>
+                {t('Memory updated · {memory}', { memory: block.memory })}
+              </ChatLine>
             );
           case 'action-receipt':
           case 'image':

@@ -2,8 +2,8 @@ import { apId } from '@activepieces/core-utils'
 import { QueryRunner } from 'typeorm'
 import { Migration } from '../../migration'
 
-export class BackfillSsoProviderFromPlatform1886000000000 implements Migration {
-    name = 'BackfillSsoProviderFromPlatform1886000000000'
+export class BackfillSsoProviderFromPlatform1887000000000 implements Migration {
+    name = 'BackfillSsoProviderFromPlatform1887000000000'
     breaking = false
     release = '0.95.0'
     transaction = true
