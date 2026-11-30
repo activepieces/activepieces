@@ -116,6 +116,10 @@ function optionNameKey(name: string): string {
     return name.trim().toLowerCase()
 }
 
+function hasUniqueOptionNames(names: string[]): boolean {
+    return new Set(names.map(optionNameKey)).size === names.length
+}
+
 function findOptionById({ options, value }: { options: FieldOptionRef[], value: unknown }): FieldOptionRef | undefined {
     const optionRef = TableV2OptionRef.safeParse(value)
     return optionRef.success ? options.find((candidate) => candidate.id === optionRef.data.id) : undefined
@@ -153,6 +157,7 @@ const REFERENCE_DATE = new Date(0)
 export const tableV2Values = {
     toFieldValue,
     optionNameKey,
+    hasUniqueOptionNames,
 }
 
 export const TABLE_V2_VALUE_LIMITS = {

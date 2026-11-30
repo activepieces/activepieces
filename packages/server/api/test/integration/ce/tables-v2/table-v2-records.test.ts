@@ -1,4 +1,4 @@
-import { ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -103,7 +103,7 @@ describe('Tables v2 records', () => {
     it('updates only what changed and says when nothing changed', async () => {
         const { project, tableExternalId, fields } = await setupTable()
         const [added] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann', [fields.amount]: 1 }] })
-        const update = (values: Record<string, unknown>) => tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: added.id, fields: values, typecast: false })
+        const update = (values: Record<string, unknown>) => tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: added.id, fields: values, typecast: false, log: app!.log })
 
         const changed = await update({ [fields.amount]: 2 })
         const same = await update({ [fields.amount]: 2.0, [fields.name]: 'Ann' })
@@ -112,7 +112,7 @@ describe('Tables v2 records', () => {
         expect(changed.record.fields).toMatchObject({ [fields.name]: 'Ann', [fields.amount]: 2 })
         expect(same.changed).toBe(false)
         expect(same.record.updated).toEqual(changed.record.updated)
-        await expect(tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: 'missing', fields: { [fields.name]: 'x' }, typecast: false }))
+        await expect(tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: 'missing', fields: { [fields.name]: 'x' }, typecast: false, log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
 
@@ -120,13 +120,13 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const added = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
 
-        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'] })
-        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id] })
+        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'], log: app!.log })
+        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id], log: app!.log })
 
         expect(deleted).toEqual([added[0].id])
         expect(deletedAgain).toEqual([])
         expect(await recordCount(tableExternalId)).toBe(1)
-        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id] }))
+        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id], log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
 
@@ -143,7 +143,7 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
 
-        await tableV2RecordService.clear({ projectId: project.id, tableExternalId })
+        expect(await tableV2RecordService.clear({ projectId: project.id, tableExternalId })).toBe(2)
 
         expect((await tableV2RecordService.list({ projectId: project.id, tableExternalId })).data).toEqual([])
         expect(await recordCount(tableExternalId)).toBe(0)
@@ -153,11 +153,11 @@ describe('Tables v2 records', () => {
 async function setupTable(): Promise<TableSetup> {
     const { project } = await createTestContext(app!)
     const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, name: 'Orders', log: app!.log })
-    const create = (name: string, type: FieldType, options?: string[]) => tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name, type, options })
-    const name = await create('Name', FieldType.TEXT)
-    const amount = await create('Amount', FieldType.NUMBER)
-    const due = await create('Due', FieldType.DATE)
-    const status = await create('Status', FieldType.STATIC_DROPDOWN, ['Open', 'Done'])
+    const create = (field: CreateTableV2FieldRequest) => tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field })
+    const name = await create({ name: 'Name', type: FieldType.TEXT })
+    const amount = await create({ name: 'Amount', type: FieldType.NUMBER })
+    const due = await create({ name: 'Due', type: FieldType.DATE })
+    const status = await create({ name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Done'] } })
     return {
         project: { id: project.id, platformId: project.platformId },
         tableExternalId: table.externalId,

@@ -76,22 +76,23 @@ async function updateRow({ manager, tableId, fields, recordId, values }: UpdateR
     return rows[0] ?? null
 }
 
-async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
+async function deleteRows({ manager, tableId, fields, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
     const deleted = manager.createQueryBuilder()
         .delete()
         .from(sqlNames.dataTablePath(tableId))
         .where('"id" = ANY(CAST(:recordIds AS varchar[]))', { recordIds })
         .returning('*')
-    const rows = await selectRows({ manager, source: DELETED_ROWS, fields: [] })
+    return selectRows({ manager, source: DELETED_ROWS, fields })
         .addCommonTableExpression(deleted, DELETED_ROWS)
         .getRawMany<DataRow>()
-    return rows.map((row) => row.id)
 }
 
-async function clearRows({ manager, tableId }: DataTableParams): Promise<void> {
+async function clearRows({ manager, tableId }: DataTableParams): Promise<number> {
     await setLockTimeout({ manager, timeout: TRUNCATE_LOCK_TIMEOUT })
+    const recordCount = await lockRecordCount({ manager, tableId })
     await manager.query(`TRUNCATE ${sqlNames.dataTable(tableId)}`)
     await manager.query('UPDATE "table_v2" SET "recordCount" = 0 WHERE "id" = $1', [tableId])
+    return recordCount ?? 0
 }
 
 async function recountRecords({ manager, tableId }: DataTableParams): Promise<RecountResult | null> {
@@ -227,6 +228,7 @@ type UpdateRowParams = DataTableParams & {
 }
 
 type DeleteRowsParams = DataTableParams & {
+    fields: DataField[]
     recordIds: string[]
 }
 

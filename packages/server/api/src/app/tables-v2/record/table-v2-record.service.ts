@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -7,11 +7,12 @@ import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
 import { recordValues } from './record-values'
+import { tableV2RecordEvents } from './table-v2-record-events'
 
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records, typecast, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
-        return tablesDatabase.transaction({
+        const { tableId, added } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -32,12 +33,15 @@ export const tableV2RecordService = {
                     rows: fieldValues.map((values, index) => ({ id: ids[index], values })),
                 })
                 const rowsById = new Map(rows.map((row) => [row.id, row]))
-                return ids.flatMap((id) => {
+                const ordered = ids.flatMap((id) => {
                     const row = rowsById.get(id)
                     return isNil(row) ? [] : recordValues.keyByExternalId({ rows: [row], fields })
                 })
+                return { tableId: table.id, added: ordered }
             },
         })
+        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_CREATED, records: added, log })
+        return added
     },
 
     async getOne({ projectId, tableExternalId, recordId }: GetOneParams): Promise<TableV2Record> {
@@ -67,8 +71,8 @@ export const tableV2RecordService = {
         })
     },
 
-    async update({ projectId, tableExternalId, recordId, fields: values, typecast }: UpdateParams): Promise<UpdateResult> {
-        return tablesDatabase.transaction({
+    async update({ projectId, tableExternalId, recordId, fields: values, typecast, log }: UpdateParams): Promise<UpdateResult> {
+        const { tableId, result } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -81,32 +85,38 @@ export const tableV2RecordService = {
                     throw recordNotFound(recordId)
                 }
                 const [record] = recordValues.keyByExternalId({ rows: [row], fields })
-                return { record, changed: !isNil(changedRow) }
+                return { tableId: table.id, result: { record, changed: !isNil(changedRow) } }
             },
         })
+        if (result.changed) {
+            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: [result.record], log })
+        }
+        return result
     },
 
-    async delete({ projectId, tableExternalId, recordIds }: DeleteParams): Promise<string[]> {
+    async delete({ projectId, tableExternalId, recordIds, log }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
+        const { tableId, deleted } = await tablesDatabase.transaction({
+            access: TablesAccess.WRITE,
+            operation: async (manager) => {
+                const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
+                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields, recordIds })
+                if (rows.length > 0) {
+                    await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
+                }
+                return { tableId: table.id, deleted: recordValues.keyByExternalId({ rows, fields }) }
+            },
+        })
+        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, log })
+        return deleted.map((record) => record.id)
+    },
+
+    async clear({ projectId, tableExternalId }: ClearParams): Promise<number> {
         return tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
-                const deletedIds = await dataTableDml.deleteRows({ manager, tableId: table.id, recordIds })
-                if (deletedIds.length > 0) {
-                    await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: deletedIds.length })
-                }
-                return deletedIds
-            },
-        })
-    },
-
-    async clear({ projectId, tableExternalId }: ClearParams): Promise<void> {
-        await tablesDatabase.transaction({
-            access: TablesAccess.WRITE,
-            operation: async (manager) => {
-                const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
-                await dataTableDml.clearRows({ manager, tableId: table.id })
+                return dataTableDml.clearRows({ manager, tableId: table.id })
             },
         })
     },
@@ -167,6 +177,7 @@ type UpdateParams = {
     recordId: string
     fields: RecordFields
     typecast: boolean
+    log: FastifyBaseLogger
 }
 
 type UpdateResult = {
@@ -178,6 +189,7 @@ type DeleteParams = {
     projectId: string
     tableExternalId: string
     recordIds: string[]
+    log: FastifyBaseLogger
 }
 
 type ClearParams = {
