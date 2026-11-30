@@ -112,7 +112,7 @@ export const updateTaskAction = createAction({
 		if (startDate)
 			updateTaskParams['startDate'] = dayjs(startDate).format('YYYY-MM-DDTHH:mm:ssZZ');
 		if (dueDate) updateTaskParams['dueDate'] = dayjs(dueDate).format('YYYY-MM-DDTHH:mm:ssZZ');
-		if (priority) updateTaskParams['priority'] = priority;
+		if (priority !== undefined && priority !== null) updateTaskParams['priority'] = priority;
 
 		const response = await tickTickApiCall({
 			accessToken: context.auth.access_token,
