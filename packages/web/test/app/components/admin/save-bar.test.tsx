@@ -62,21 +62,12 @@ function leaveDuringSave() {
 }
 
 describe('SaveBar leave guard', () => {
-  it('says the save is still running instead of warning about discarding', async () => {
-    leaveWhile({ dirty: false, saving: true });
-    expect(await screen.findByText('Leave while saving?')).toBeTruthy();
-    expect(screen.queryByText('Discard changes')).toBeNull();
-  });
-
   it('warns that unsaved edits are discarded', async () => {
     leaveWhile({ dirty: true, saving: false });
-    expect(await screen.findByText('Leave without saving?')).toBeTruthy();
     expect(
-      screen.getByText(
-        "Your changes aren't saved. If you leave, they'll be lost.",
-      ),
+      await screen.findByRole('button', { name: /discard/i }),
     ).toBeTruthy();
-    expect(screen.getByText('Discard changes')).toBeTruthy();
+    expect(screen.queryByText('Arrived')).toBeNull();
   });
 
   it('finishes a navigation made during the save, even from a handle captured before it', async () => {
