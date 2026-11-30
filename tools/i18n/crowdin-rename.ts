@@ -53,14 +53,20 @@ async function main(): Promise<void> {
     }
     try {
         const command = commandOf({ commandLineArguments: process.argv.slice(2) })
-        if (command.kind === 'undo') {
-            await undoFromJournal({ token, projectId: Number(projectId), command })
-        }
-        else if (command.kind === 'after-sync') {
-            await finishAfterSync({ token, projectId: Number(projectId), command })
-        }
-        else {
-            await renameFromDirectories({ token, projectId: Number(projectId), command })
+        switch (command.kind) {
+            case 'undo':
+                await undoFromJournal({ token, projectId: Number(projectId), command })
+                break
+            case 'after-sync':
+                await finishAfterSync({ token, projectId: Number(projectId), command })
+                break
+            case 'rename':
+                await renameFromDirectories({ token, projectId: Number(projectId), command })
+                break
+            default: {
+                const exhaustiveCheck: never = command
+                throw new Error(`Unknown command: ${JSON.stringify(exhaustiveCheck)}`)
+            }
         }
     }
     catch (error) {

@@ -27,26 +27,43 @@ async function restoreRecreatedStrings({ crowdin, renamedEntries, renameJournalE
     for (const entry of entriesToWatch) {
         const syncOutcome = syncOutcomes.get(entry) ?? 'not-synced'
         const restoreEntry: JournalEntry = { kind: 'restore', pieceName: entry.pieceName, fileId: entry.fileId, stringId: entry.stringId, textBefore: entry.textBefore, textAfter: entry.textAfter, status: syncOutcome }
-        if (syncOutcome === 'kept-by-sync') {
-            appendJournalEntry(restoreEntry)
-            totals.keptBySync++
-            continue
-        }
-        if (syncOutcome === 'not-synced') {
-            appendJournalEntry({ ...restoreEntry, message: `Crowdin did not sync this file within ${SYNC_WAIT_MINUTES} minutes. Run --after-sync again with this rename journal once it has.` })
-            totals.notSynced++
-            continue
-        }
-        const restored = await restoreRecreatedString({ crowdin, entry, renameJournalEntries, appendJournalEntry, clock })
-        appendJournalEntry({ ...restoreEntry, ...restored })
-        if (restored.status === 'restored') {
-            totals.restored++
-        }
-        else {
-            totals.failed++
+        switch (syncOutcome) {
+            case 'kept-by-sync':
+                appendJournalEntry(restoreEntry)
+                totals.keptBySync++
+                break
+            case 'not-synced':
+                appendJournalEntry({ ...restoreEntry, message: `Crowdin did not sync this file within ${SYNC_WAIT_MINUTES} minutes. Run --after-sync again with this rename journal once it has.` })
+                totals.notSynced++
+                break
+            case 'recreated': {
+                const restored = await restoreRecreatedString({ crowdin, entry, renameJournalEntries, appendJournalEntry, clock })
+                appendJournalEntry({ ...restoreEntry, ...restored })
+                countRestoredString({ totals, restored })
+                break
+            }
+            default: {
+                const exhaustiveCheck: never = syncOutcome
+                throw new Error(`Unknown sync outcome: ${exhaustiveCheck}`)
+            }
         }
     }
     return totals
+}
+
+function countRestoredString({ totals, restored }: { totals: RestoreTotals, restored: RestoredString }): void {
+    switch (restored.status) {
+        case 'restored':
+            totals.restored++
+            break
+        case 'error':
+            totals.failed++
+            break
+        default: {
+            const exhaustiveCheck: never = restored
+            throw new Error(`Unknown restore status: ${JSON.stringify(exhaustiveCheck)}`)
+        }
+    }
 }
 
 async function waitForSync({ crowdin, entriesToWatch, renameStepEndedAt, clock }: WaitForSyncParams): Promise<Map<JournalEntry, SyncOutcome>> {
@@ -99,7 +116,7 @@ async function stringsWithNewEnglish({ crowdin, entry }: { crowdin: CrowdinProje
     return stringsInFile.filter(({ text }) => text === entry.textAfter?.text)
 }
 
-async function restoreRecreatedString({ crowdin, entry, renameJournalEntries, appendJournalEntry, clock }: RestoreRecreatedStringParams): Promise<Pick<JournalEntry, 'status' | 'recreatedStringId' | 'languages' | 'message'>> {
+async function restoreRecreatedString({ crowdin, entry, renameJournalEntries, appendJournalEntry, clock }: RestoreRecreatedStringParams): Promise<RestoredString> {
     const translationsToRestore = entry.translationsToRestore ?? []
     try {
         const recreatedStrings = await stringsWithNewEnglish({ crowdin, entry })
@@ -121,8 +138,18 @@ async function restoreRecreatedString({ crowdin, entry, renameJournalEntries, ap
                 translationsToRestore: translationsToRestore.filter((translation) => translation.language === language),
                 restoresApprovals: entry.updateOption === 'keep_translations_and_approvals',
             })
-            const languagesOfOutcome = outcome === 'restored' ? languages : languagesAlreadyReviewed
-            languagesOfOutcome.push(language)
+            switch (outcome) {
+                case 'restored':
+                    languages.push(language)
+                    break
+                case 'already-reviewed':
+                    languagesAlreadyReviewed.push(language)
+                    break
+                default: {
+                    const exhaustiveCheck: never = outcome
+                    throw new Error(`Unknown restore outcome: ${exhaustiveCheck}`)
+                }
+            }
         }
         await reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredLanguages: languages, renameJournalEntries, appendJournalEntry })
         const message = languagesAlreadyReviewed.length > 0 ? `left ${languagesAlreadyReviewed.join(', ')} as it is: a person already approved a translation on the new string` : undefined
@@ -193,11 +220,17 @@ async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, 
         const journalEntry: JournalEntry = { kind: 'pre-translation', pieceName: '', fileIds: request.fileIds, languages: request.languageIds, preTranslationMethod: request.method, status: 'starting' }
         const outcome = await runPreTranslation({ crowdin, request, clock })
         appendJournalEntry({ ...journalEntry, ...outcome })
-        if (outcome.status === 'finished') {
-            totals.preTranslated++
-        }
-        else {
-            totals.failed++
+        switch (outcome.status) {
+            case 'finished':
+                totals.preTranslated++
+                break
+            case 'error':
+                totals.failed++
+                break
+            default: {
+                const exhaustiveCheck: never = outcome
+                throw new Error(`Unknown pre-translation status: ${JSON.stringify(exhaustiveCheck)}`)
+            }
         }
     }
     return totals
@@ -224,7 +257,7 @@ function preTranslationRequestsOf({ projectSettings, fileIds, languages }: PreTr
     return [...tmRequests, ...mtRequests, ...aiRequests].filter(({ languageIds }) => languageIds.length > 0)
 }
 
-async function runPreTranslation({ crowdin, request, clock }: { crowdin: CrowdinProjectApi, request: PreTranslationRequest, clock: Clock }): Promise<Pick<JournalEntry, 'status' | 'preTranslationId' | 'message'>> {
+async function runPreTranslation({ crowdin, request, clock }: { crowdin: CrowdinProjectApi, request: PreTranslationRequest, clock: Clock }): Promise<PreTranslationOutcome> {
     try {
         const started = await crowdin.translationsApi.applyPreTranslation(crowdin.projectId, request)
         const preTranslationId = started.data.identifier
@@ -235,7 +268,7 @@ async function runPreTranslation({ crowdin, request, clock }: { crowdin: Crowdin
             status = (await crowdin.translationsApi.preTranslationStatus(crowdin.projectId, preTranslationId)).data.status
         }
         if (status === 'finished') {
-            return { status, preTranslationId }
+            return { status: 'finished', preTranslationId }
         }
         return { status: 'error', preTranslationId, message: FINAL_PRE_TRANSLATION_STATUSES.includes(status) ? `pre-translation ${status}` : `pre-translation still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes` }
     }
@@ -269,6 +302,14 @@ export type Clock = {
 type SyncOutcome = 'recreated' | 'kept-by-sync' | 'not-synced'
 
 type RestoreLanguageOutcome = 'restored' | 'already-reviewed'
+
+type RestoredString =
+    | { status: 'restored', recreatedStringId: number, languages: string[], message?: string }
+    | { status: 'error', message: string }
+
+type PreTranslationOutcome =
+    | { status: 'finished', preTranslationId: string }
+    | { status: 'error', preTranslationId?: string, message: string }
 
 type SourceStringWithTime = Pick<SourceStringsModel.String, 'id' | 'text' | 'createdAt'>
 
