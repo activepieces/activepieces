@@ -1,4 +1,4 @@
-import { LocalesEnum } from '@activepieces/core-utils';
+import { LocalesEnum, tryCatch } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -74,8 +74,12 @@ type UsePieceProps = {
   name: string;
   version?: string;
   enabled?: boolean;
-  projectId?: string;
   audience?: PieceAudienceFilter;
+};
+
+type UseAvailablePieceProps = {
+  name: string;
+  projectId?: string;
 };
 
 type UsePieceNamesProps = {
@@ -104,37 +108,29 @@ type UsePiecesSearchProps = {
   enabled?: boolean;
   type: 'action' | 'trigger';
   shouldCaptureEvent: boolean;
+  hiddenStepTypes?: FlowActionType[];
 };
 
 export const pieceQueryKey = ({
   name,
   version,
   locale,
-  projectId,
   audience,
 }: {
   name: string;
   version: string | undefined;
   locale: string;
-  projectId?: string;
   audience?: PieceAudienceFilter;
-}): QueryKey => ['piece', name, version, locale, projectId, audience];
+}): QueryKey => ['piece', name, version, locale, audience];
 
 export const piecesHooks = {
-  usePiece: ({
-    name,
-    version,
-    enabled = true,
-    projectId,
-    audience,
-  }: UsePieceProps) => {
+  usePiece: ({ name, version, enabled = true, audience }: UsePieceProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModel, Error>({
       queryKey: pieceQueryKey({
         name,
         version,
         locale: i18n.language,
-        projectId,
         audience,
       }),
       queryFn: () =>
@@ -142,7 +138,6 @@ export const piecesHooks = {
           name,
           version,
           locale: i18n.language as LocalesEnum,
-          projectId,
           audience,
         }),
       staleTime: Infinity,
@@ -161,6 +156,33 @@ export const piecesHooks = {
       isError: query.isError,
       isNotFound: query.isError && isPieceNotFoundError(query.error),
       refetch: query.refetch,
+    };
+  },
+  useAvailablePiece: ({ name, projectId }: UseAvailablePieceProps) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<PieceMetadataModel | null, Error>({
+      queryKey: ['piece-availability', name, i18n.language, projectId],
+      queryFn: async () => {
+        const { data, error } = await tryCatch(() =>
+          piecesApi.get({
+            name,
+            locale: i18n.language as LocalesEnum,
+            projectId,
+          }),
+        );
+        if (!error) {
+          return data;
+        }
+        if (isPieceNotFoundError(error)) {
+          return null;
+        }
+        throw error;
+      },
+      staleTime: Infinity,
+    });
+    return {
+      pieceModel: query.data,
+      isLoading: query.isLoading,
     };
   },
   usePieceModelForStepSettings: ({
@@ -287,7 +309,12 @@ export const piecesHooks = {
       };
     }
     const piecesMetadataWithoutEmptySuggestions =
-      filterOutPiecesWithNoSuggestions(metadata);
+      filterOutPiecesWithNoSuggestions(metadata).filter(
+        (stepMetadata) =>
+          !(props.hiddenStepTypes ?? []).some(
+            (hiddenType) => hiddenType === stepMetadata.type,
+          ),
+      );
 
     const pinnedPieces = getPinnedPieces(
       piecesMetadataWithoutEmptySuggestions,
@@ -491,7 +518,7 @@ export const piecesHooks = {
       queryFn: async () => {
         const appConnection = (
           await appConnectionsApi.list({
-            pieceName,
+            pieceName: [pieceName],
             limit: 1,
             projectId: authenticationSession.getProjectId()!,
           })
@@ -596,6 +623,9 @@ const getExploreTabContent = (
   const aiRouterPiece = queryResult.find(
     (piece) => piece.type === FlowActionType.AI_ROUTER,
   );
+  const processInBatchesPiece = queryResult.find(
+    (piece) => piece.type === FlowActionType.PROCESS_IN_BATCHES,
+  );
 
   if (highlightedPieces.length > 0) {
     hightlightedPiecesCategory.metadata.push(...highlightedPieces);
@@ -613,6 +643,13 @@ const getExploreTabContent = (
   }
   if (loopPiece) {
     hightlightedPiecesCategory.metadata.splice(5, 0, loopPiece);
+  }
+  if (processInBatchesPiece) {
+    hightlightedPiecesCategory.metadata.splice(
+      loopPiece ? 6 : 5,
+      0,
+      processInBatchesPiece,
+    );
   }
   if (pinnedPieces.length > 0) {
     hightlightedPiecesCategory.metadata = [
@@ -670,6 +707,7 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
     ['pieces-table'],
     ['pieces-metadata'],
     ['piece'],
+    ['piece-availability'],
   ];
   return Promise.all(
     pieceDerivedQueryKeys.map((queryKey) =>
