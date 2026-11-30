@@ -78,7 +78,7 @@ export function CardSkeleton({
 
   if (isImage) {
     return (
-      <div role="status">
+      <div role="status" aria-live="off">
         <StatusCard
           className={cn(IMAGE_MAX_WIDTH, 'gap-0 overflow-hidden p-0')}
         >
@@ -96,7 +96,7 @@ export function CardSkeleton({
   }
 
   return (
-    <div role="status">
+    <div role="status" aria-live="off">
       <StatusCard>
         <StatusCardHeader
           tile={tile}

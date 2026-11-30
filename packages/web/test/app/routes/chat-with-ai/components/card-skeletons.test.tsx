@@ -44,3 +44,24 @@ it('keeps the card revealed when the app name arrives later', () => {
   rerender(skeleton({ pieceName: '@activepieces/piece-slack' }));
   expect(screen.getByRole('status')).toBeTruthy();
 });
+
+it('does not announce pending cards', () => {
+  vi.useFakeTimers();
+  render(skeleton({}));
+  act(() => {
+    vi.advanceTimersByTime(250);
+  });
+  expect(screen.getByRole('status').getAttribute('aria-live')).toBe('off');
+});
+
+it('announces failed cards', () => {
+  render(
+    <CardSkeleton
+      cardKind="action-receipt"
+      phase="failed"
+      part={part({})}
+      description={null}
+    />,
+  );
+  expect(screen.getByRole('status').getAttribute('aria-live')).toBeNull();
+});
