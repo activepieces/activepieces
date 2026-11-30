@@ -59,10 +59,12 @@ function Toaster({ ...props }: ToasterProps) {
       toastOptions={{
         classNames: {
           toast: `
+            items-start!
             data-[type=error]:text-danger-11!
             data-[type=warning]:text-warning-11!
             data-[type=success]:text-success-11!
           `,
+          icon: 'h-[1.5em]!',
         },
         descriptionClassName: 'text-gray-11!',
       }}
