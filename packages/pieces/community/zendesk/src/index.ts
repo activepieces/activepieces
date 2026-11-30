@@ -259,6 +259,12 @@ export const zendesk = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => (auth ? getZendeskBaseUrl(auth) : ''),
       auth: zendeskAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Zendesk API address.',
+          placeholder: '/tickets.json',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: getZendeskAuthorizationHeader(auth),
       }),
