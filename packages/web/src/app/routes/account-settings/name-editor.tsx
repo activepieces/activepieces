@@ -25,14 +25,14 @@ import { api } from '@/lib/api';
 export function NameEditor({ firstName, lastName, onDone }: NameEditorProps) {
   const queryClient = useQueryClient();
   const form = useForm<NameFormValues>({
-    resolver: zodResolver(NameFormSchema),
+    resolver: zodResolver(nameFormSchema()),
     defaultValues: { firstName, lastName },
     mode: 'onChange',
   });
 
   const updateMutation = userMutations.useUpdateMyName({
-    onSuccess: () => {
-      userHooks.invalidateCurrentUser(queryClient);
+    onSuccess: async () => {
+      await userHooks.invalidateCurrentUser(queryClient);
       onDone();
     },
   });
@@ -137,28 +137,30 @@ function saveErrorMessage(error: Error | null): string | null {
     : t("Couldn't save your name. Try again.");
 }
 
-const NameFormSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(1, t('Enter your first name'))
-    .max(100, t('Names can be at most 100 characters'))
-    .regex(
-      new RegExp(SAFE_STRING_PATTERN),
-      t('Names can\'t include "." or "/"'),
-    ),
-  lastName: z
-    .string()
-    .trim()
-    .min(1, t('Enter your last name'))
-    .max(100, t('Names can be at most 100 characters'))
-    .regex(
-      new RegExp(SAFE_STRING_PATTERN),
-      t('Names can\'t include "." or "/"'),
-    ),
-});
+function nameFormSchema() {
+  return z.object({
+    firstName: z
+      .string()
+      .trim()
+      .min(1, t('Enter your first name'))
+      .max(100, t('Names can be at most 100 characters'))
+      .regex(
+        new RegExp(SAFE_STRING_PATTERN),
+        t('Names can\'t include "." or "/"'),
+      ),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, t('Enter your last name'))
+      .max(100, t('Names can be at most 100 characters'))
+      .regex(
+        new RegExp(SAFE_STRING_PATTERN),
+        t('Names can\'t include "." or "/"'),
+      ),
+  });
+}
 
-type NameFormValues = z.infer<typeof NameFormSchema>;
+type NameFormValues = z.infer<ReturnType<typeof nameFormSchema>>;
 
 type NameEditorProps = {
   firstName: string;

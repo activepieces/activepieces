@@ -2,6 +2,7 @@ import { apId } from '@activepieces/core-utils'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { createMockUser, mockAndSaveBasicSetup } from '../../../helpers/mocks'
 import { createServiceContext, createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -116,6 +117,22 @@ describe('User Profile API', () => {
         it('refuses users managed by SCIM or JWT', async () => {
             const ctx = await createTestContext(app!)
             await databaseConnection().getRepository('user').update({ id: ctx.user.id }, { externalId: apId() })
+
+            const response = await ctx.post('/v1/users/me/name', { firstName: 'Maya', lastName: 'Rahman' })
+            const fetched = await ctx.get(`/v1/users/${ctx.user.id}`)
+
+            expect(response?.statusCode).toBe(StatusCodes.FORBIDDEN)
+            expect(fetched?.json().firstName).toBe(ctx.userIdentity.firstName)
+        })
+
+        it('refuses a user provisioned on another platform', async () => {
+            const ctx = await createTestContext(app!)
+            const { mockPlatform: otherPlatform } = await mockAndSaveBasicSetup()
+            await databaseConnection().getRepository('user').save(createMockUser({
+                identityId: ctx.user.identityId,
+                platformId: otherPlatform.id,
+                externalId: apId(),
+            }))
 
             const response = await ctx.post('/v1/users/me/name', { firstName: 'Maya', lastName: 'Rahman' })
             const fetched = await ctx.get(`/v1/users/${ctx.user.id}`)

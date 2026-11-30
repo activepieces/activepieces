@@ -44,8 +44,7 @@ export const usersController: FastifyPluginAsyncZod = async (app) => {
 
     app.post('/me/name', UpdateMyNameRequest, async (req) => {
         const user = await userService(req.log).getOrThrow({ id: req.principal.id })
-        const identityUsers = await userService(req.log).getByIdentityId({ identityId: user.identityId })
-        if (identityUsers.some((identityUser) => !isNil(identityUser.externalId))) {
+        if (await userService(req.log).hasProvisionedMembership({ identityId: user.identityId })) {
             throw new ActivepiecesError({
                 code: ErrorCode.AUTHORIZATION,
                 params: { message: 'Name is managed by an external identity provider' },

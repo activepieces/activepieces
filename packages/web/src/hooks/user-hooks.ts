@@ -56,7 +56,10 @@ export const userHooks = {
   },
   invalidateCurrentUser: (queryClient: QueryClient) => {
     const userId = authenticationSession.getCurrentUserId();
-    queryClient.invalidateQueries({ queryKey: ['currentUser', userId] });
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['currentUser', userId] }),
+      queryClient.invalidateQueries({ queryKey: ['user', userId] }),
+    ]);
   },
   getCurrentUserPlatformRole: () => {
     const { data: user } = userHooks.useCurrentUser();
