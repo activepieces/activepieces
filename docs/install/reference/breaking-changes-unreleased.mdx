@@ -8,6 +8,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+<<<<<<< HEAD
 #### Zendesk 0.6.0: Update actions keep tags and lists you leave empty
 
 **Update Ticket**, **Update User** and **Update Organization** no longer send an empty list (Tags, Domain Names, or a multi-select custom field). Before, an empty list was sent and cleared the existing values on every update. Update Ticket also no longer clears collaborators or followers when none of the given emails belong to a Zendesk user.
@@ -15,6 +16,31 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 #### What you need to do
 
 If a flow relied on an empty list to clear tags or other list values, remove them with **Remove Tag from Ticket** or a **Custom API Call** instead.
+=======
+#### `AP_CACHE_BASE_PATH` is removed
+
+Workers no longer read `AP_CACHE_BASE_PATH`. The piece and code cache is always the `cache` folder under the worker's working directory: `/usr/src/app/cache` in the main image, and `/app/cache` in the worker-only image built with `Dockerfile.worker`. The main image already used that path by default. The worker-only image used `/tmp/cache`.
+
+#### What you need to do
+
+If you set `AP_CACHE_BASE_PATH`, remove it. If you mount a volume for the cache, mount it at `/usr/src/app/cache` for the main image, or at `/app/cache` for the worker-only image.
+
+#### The queue UI turns on when its credentials are set
+
+`AP_QUEUE_UI_ENABLED` is no longer read. The queue UI at `/api/ui` is served whenever both `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` are set, and is off otherwise.
+
+#### What you need to do
+
+Remove `AP_QUEUE_UI_ENABLED`. If you set a username and password but kept the UI off, remove `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` to keep it off.
+
+#### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
+
+The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
+
+#### What you need to do
+
+If a flow calls a full URL on another host through Beehiiv's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
+>>>>>>> origin/main
 
 Steps keep running on the version they were built with until you upgrade them.
 
