@@ -1,0 +1,14 @@
+{
+  "name": "@activepieces/piece-verdo",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Verdo — structured team decisions in Slack and beyond",
+  "main": "src/index.ts",
+  "keywords": ["activepieces", "verdo", "decisions", "approval", "team"],
+  "license": "MIT",
+  "dependencies": {
+    "@activepieces/pieces-common": "workspace:*",
+    "@activepieces/pieces-framework": "workspace:*",
+    "@activepieces/shared": "workspace:*"
+  }
+}

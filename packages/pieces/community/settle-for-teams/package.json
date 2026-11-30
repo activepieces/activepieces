@@ -1,0 +1,14 @@
+{
+  "name": "@activepieces/piece-settle-for-teams",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Settle for Teams — external sign-off and client approvals",
+  "main": "src/index.ts",
+  "keywords": ["activepieces", "settle", "approval", "sign-off", "client"],
+  "license": "MIT",
+  "dependencies": {
+    "@activepieces/pieces-common": "workspace:*",
+    "@activepieces/pieces-framework": "workspace:*",
+    "@activepieces/shared": "workspace:*"
+  }
+}
