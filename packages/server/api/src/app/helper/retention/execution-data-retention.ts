@@ -5,21 +5,20 @@ import { FastifyBaseLogger } from 'fastify'
 import { LessThan, ObjectLiteral, Repository } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { getEffectiveExecutionDataRetentionDays } from '../../file/file.service'
+import { platformSettings } from '../../platform/platform-settings'
 import { ProjectEntity } from '../../project/project-entity'
-import { system } from '../system/system'
-import { AppSystemProp } from '../system/system-props'
 
 const projectRepo = repoFactory(ProjectEntity)
 
 async function sweep({ repo, alias, scopeCondition, logLabel, log }: SweepParams): Promise<void> {
     const projectsWithShorterRetention = await projectRepo().find({
         select: ['id', 'executionDataRetentionDays'],
-        where: { executionDataRetentionDays: LessThan(EXECUTION_DATA_RETENTION_DAYS) },
+        where: { executionDataRetentionDays: LessThan(platformSettings.getNumberOrThrow('executionDataRetentionDays')) },
     })
 
     const deletionPasses: [number, string[] | undefined][] = [
         ...groupProjectIdsByRetentionDays(projectsWithShorterRetention).entries(),
-        [EXECUTION_DATA_RETENTION_DAYS, undefined],
+        [platformSettings.getNumberOrThrow('executionDataRetentionDays'), undefined],
     ]
     const deletedCounts = await Promise.all(deletionPasses.map(([retentionDays, projectIds]) =>
         deleteOlderThan({ repo, alias, scopeCondition, retentionDays, projectIds }),
@@ -34,7 +33,7 @@ async function sweep({ repo, alias, scopeCondition, logLabel, log }: SweepParams
 function groupProjectIdsByRetentionDays(projects: Pick<Project, 'id' | 'executionDataRetentionDays'>[]): Map<number, string[]> {
     return projects.reduce((byRetentionDays, project) => {
         const days = getEffectiveExecutionDataRetentionDays(project.executionDataRetentionDays)
-        return days >= EXECUTION_DATA_RETENTION_DAYS
+        return days >= platformSettings.getNumberOrThrow('executionDataRetentionDays')
             ? byRetentionDays
             : byRetentionDays.set(days, [...(byRetentionDays.get(days) ?? []), project.id])
     }, new Map<number, string[]>())
@@ -65,7 +64,6 @@ async function deleteOlderThan<T extends ObjectLiteral>({ repo, alias, scopeCond
 
 export const executionDataRetention = { sweep }
 
-const EXECUTION_DATA_RETENTION_DAYS = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
 const MAX_DELETED_PER_PASS = 10_000
 
 type ScopeCondition = {

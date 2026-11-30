@@ -8,8 +8,7 @@ import { ActionRunResult, actionRunService } from '../../action-run/action-run.s
 import { flowService } from '../../flows/flow/flow.service'
 import { flowRunService, isOutsideRetentionWindow } from '../../flows/flow-run/flow-run-service'
 import { sampleDataService } from '../../flows/step-run/sample-data.service'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { projectService } from '../../project/project-service'
 import { mcpUtils } from './mcp-utils'
 
@@ -582,7 +581,7 @@ function stepDataUnavailableReason(run: FlowRun): string {
     if (!isFlowRunStateTerminal({ status: run.status, ignoreInternalError: false })) {
         return 'not yet available — run is still in progress.'
     }
-    const retentionDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
+    const retentionDays = platformSettings.getNumberOrThrow('executionDataRetentionDays')
     if (isOutsideRetentionWindow(run.created, retentionDays)) {
         return `not available — execution data is purged after ${retentionDays} days. Re-run the flow with ap_test_flow or ap_retry_run to capture fresh step data.`
     }
@@ -593,7 +592,7 @@ function isStepDataExpired(run: FlowRun): boolean {
     if (!isFlowRunStateTerminal({ status: run.status, ignoreInternalError: false })) {
         return false
     }
-    const retentionDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
+    const retentionDays = platformSettings.getNumberOrThrow('executionDataRetentionDays')
     return isOutsideRetentionWindow(run.created, retentionDays)
 }
 

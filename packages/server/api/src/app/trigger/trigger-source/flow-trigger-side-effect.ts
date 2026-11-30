@@ -8,6 +8,7 @@ import { ApEnvironment, EngineResponse, EngineResponseStatus, ExecuteTriggerResp
 import { FastifyBaseLogger } from 'fastify'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { projectService } from '../../project/project-service'
 import { jobQueue, JobType } from '../../workers/job-queue/job-queue'
 import { userInteractionWatcher } from '../../workers/user-interaction-watcher'
@@ -190,7 +191,7 @@ async function handleWebhookTrigger({ flowId, flowVersionId, projectId, pieceTri
 }
 
 async function handlePollingTrigger({ flowId, flowVersionId, projectId, scheduleOptions: requestedSchedule, log }: HandlePollingTriggerParams): Promise<ActiveTriggerReturn> {
-    const pollIntervalMinutes = system.getNumberOrThrow(AppSystemProp.TRIGGER_DEFAULT_POLL_INTERVAL)
+    const pollIntervalMinutes = platformSettings.getNumberOrThrow('triggerDefaultPollInterval')
     const defaultScheduleOptions: ScheduleOptions = {
         type: TriggerSourceScheduleType.INTERVAL,
         intervalMs: pollIntervalMinutes * 60_000,

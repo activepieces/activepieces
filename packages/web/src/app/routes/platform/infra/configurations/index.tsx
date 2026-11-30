@@ -4,6 +4,9 @@ import {
   ApFlagId,
   PlatformConfiguration,
   PlatformConfigurationSettings,
+  PlatformSettingKey,
+  PlatformSettingsUpdate,
+  PlatformSettingView,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,7 +29,10 @@ import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
+import { api } from '@/lib/api';
 
+import { settingsFormUtils, SettingsFormValues } from './settings-form';
+import { SettingsSections } from './settings-sections';
 import { TelemetrySection } from './telemetry-section';
 
 export const ConfigurationsPage = () => {
@@ -41,6 +47,9 @@ export const ConfigurationsPage = () => {
     meta: { loadSubsetOptions: {} },
   });
 
+  const { data: settingsResponse, isLoading: isSettingsLoading } =
+    platformConfigurationHooks.useSettings();
+
   if (edition === ApEdition.CLOUD) {
     return <Navigate to="/platform/workers" replace />;
   }
@@ -54,15 +63,21 @@ export const ConfigurationsPage = () => {
     );
   }
 
-  if (isLoading || isNil(configuration)) {
+  if (isLoading || isSettingsLoading || isNil(configuration)) {
     return <ConfigurationsSkeleton />;
   }
 
-  return <ConfigurationsContent configuration={configuration} />;
+  return (
+    <ConfigurationsContent
+      configuration={configuration}
+      settings={settingsResponse?.settings ?? []}
+    />
+  );
 };
 
 const ConfigurationsContent = ({
   configuration,
+  settings,
 }: ConfigurationsContentProps) => {
   const queryClient = useQueryClient();
 
@@ -72,47 +87,105 @@ const ConfigurationsContent = ({
     mode: 'onChange',
   });
 
+  const settingsForm = useForm<SettingsFormValues>({
+    defaultValues: settingsFormUtils.toFormValues(settings),
+    mode: 'onChange',
+  });
+  const { dirtyFields: settingsDirtyFields } = settingsForm.formState;
+  const settingsDirtyKeys = PlatformSettingKey.options.filter(
+    (key) => settingsDirtyFields[key] === true,
+  );
+
   const { mutate: saveConfiguration, isPending } = useMutation({
-    mutationFn: (values: PlatformConfigurationSettings) =>
-      platformConfigurationApi.update(values),
+    mutationFn: ({ values, settingsUpdate }: SaveParams) =>
+      platformConfigurationApi.update({
+        ...values,
+        ...(Object.keys(settingsUpdate).length > 0
+          ? { settings: settingsUpdate }
+          : {}),
+      }),
     onSuccess: async (saved) => {
       const productAnalyticsChanged =
         form.formState.defaultValues?.isProductTelemetryEnabled !==
         saved.isProductTelemetryEnabled;
       form.reset(toFormValues(saved));
-      await queryClient.invalidateQueries({
-        queryKey: platformConfigurationHooks.queryKey,
+      const freshSettings = await queryClient.fetchQuery({
+        queryKey: platformConfigurationHooks.settingsQueryKey,
+        queryFn: platformConfigurationApi.listSettings,
+        staleTime: 0,
       });
+      settingsForm.reset(
+        settingsFormUtils.toFormValues(freshSettings.settings),
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: platformConfigurationHooks.queryKey,
+        }),
+        queryClient.invalidateQueries({ queryKey: flagsHooks.queryKey }),
+      ]);
       if (productAnalyticsChanged) {
         window.location.reload();
         return;
       }
       toast.success(t('Your changes have been saved.'), { duration: 3000 });
     },
-    onError: () => {
-      toast.error(t('Failed to save changes. Please try again.'));
+    onError: (error) => {
+      toast.error(
+        api.serverErrorMessage(error) ??
+          t('Failed to save changes. Please try again.'),
+      );
     },
   });
+
+  const handleSubmit = (values: PlatformConfigurationSettings) => {
+    const result = settingsFormUtils.buildUpdate({
+      views: settings,
+      values: settingsForm.getValues(),
+      dirtyKeys: settingsDirtyKeys,
+    });
+    if (!result.success) {
+      result.errors.forEach(({ key, message }) =>
+        settingsForm.setError(key, { type: 'manual', message }),
+      );
+      return;
+    }
+    saveConfiguration({ values, settingsUpdate: result.update });
+  };
+
+  const handleReset = (view: PlatformSettingView) => {
+    settingsForm.setValue(view.key, null, { shouldDirty: true });
+  };
 
   return (
     <Form {...form}>
       <form
         className="flex flex-1 flex-col"
-        onSubmit={form.handleSubmit((values) => saveConfiguration(values))}
+        onSubmit={form.handleSubmit(handleSubmit)}
       >
         <AdminPage
           width="content"
           footer={
             <SaveBar
               width="content"
-              dirty={form.formState.isDirty}
+              dirty={form.formState.isDirty || settingsForm.formState.isDirty}
               saving={isPending}
-              onDiscard={() => form.reset()}
+              onDiscard={() => {
+                form.reset();
+                settingsForm.reset();
+              }}
             />
           }
         >
           <ConfigurationsHeader />
           <TelemetrySection control={form.control} disabled={isPending} />
+          <Form {...settingsForm}>
+            <SettingsSections
+              views={settings}
+              control={settingsForm.control}
+              onReset={handleReset}
+              disabled={isPending}
+            />
+          </Form>
         </AdminPage>
       </form>
     </Form>
@@ -164,4 +237,10 @@ const toFormValues = (
 
 type ConfigurationsContentProps = {
   configuration: PlatformConfiguration;
+  settings: PlatformSettingView[];
+};
+
+type SaveParams = {
+  values: PlatformConfigurationSettings;
+  settingsUpdate: Partial<PlatformSettingsUpdate>;
 };

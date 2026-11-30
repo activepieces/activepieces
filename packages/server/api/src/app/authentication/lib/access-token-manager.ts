@@ -3,8 +3,7 @@ import { ALL_PRINCIPAL_TYPES, EnginePrincipal, Principal, PrincipalType, WorkerP
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { jwtUtils } from '../../helper/jwt-utils'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { userService } from '../../user/user-service'
 import { userIdentityService } from '../user-identity/user-identity-service'
 
@@ -30,7 +29,7 @@ export const accessTokenManager = (log: FastifyBaseLogger) => ({
 
         const secret = await jwtUtils.getJwtSecret()
 
-        const retentionDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
+        const retentionDays = platformSettings.getNumberOrThrow('executionDataRetentionDays')
         return jwtUtils.sign({
             payload: enginePrincipal,
             key: secret,

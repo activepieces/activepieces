@@ -2,8 +2,7 @@ import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil } f
 import { CreateFieldRequest, Field, FieldState, FieldType, UpdateFieldRequest } from '@activepieces/shared'
 import { In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { tableSideEffects } from '../table/table-side-effects'
 import { FieldEntity } from './field.entity'
 
@@ -161,10 +160,10 @@ export const fieldService = {
     },
     async validateCount({ projectId, tableId, insertCount = 1 }: ValidateCountParams): Promise<void> {
         const countRes = await this.count({ projectId, tableId })
-        if (countRes + insertCount > system.getNumberOrThrow(AppSystemProp.MAX_FIELDS_PER_TABLE)) {
+        if (countRes + insertCount > platformSettings.getNumberOrThrow('maxFieldsPerTable')) {
             throw new ActivepiecesError({
                 code: ErrorCode.VALIDATION,
-                params: { message: `Max fields per table reached: ${system.getNumberOrThrow(AppSystemProp.MAX_FIELDS_PER_TABLE)}`,
+                params: { message: `Max fields per table reached: ${platformSettings.getNumberOrThrow('maxFieldsPerTable')}`,
                 },
             })
         }

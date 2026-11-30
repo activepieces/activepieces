@@ -1,9 +1,10 @@
-import { PlatformConfiguration, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
+import { ListPlatformSettingsResponse, PlatformConfiguration, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { platformConfigurationService } from './platform-configuration.service'
+import { platformSettings } from './platform-settings'
 
 export const platformConfigurationController: FastifyPluginAsyncZod = async (app) => {
     app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/configurations'))
@@ -11,6 +12,11 @@ export const platformConfigurationController: FastifyPluginAsyncZod = async (app
         return platformConfigurationService(request.log).getOrCreateForPlatform({
             platformId: request.principal.platform.id,
         })
+    })
+
+    app.get('/settings', ListPlatformSettingsEndpoint, async (request) => {
+        await platformSettings.refresh({ log: request.log })
+        return { settings: platformSettings.list() }
     })
 
     app.post('/', UpdatePlatformConfigurationEndpoint, async (request) => {
@@ -21,6 +27,7 @@ export const platformConfigurationController: FastifyPluginAsyncZod = async (app
             maxBarrierSignals: request.body.maxBarrierSignals,
             aiSpecificModelsVisible: request.body.aiSpecificModelsVisible,
             defaultChatModel: request.body.defaultChatModel,
+            settings: request.body.settings,
         })
     })
 }
@@ -32,6 +39,20 @@ const GetPlatformConfigurationEndpoint = {
     schema: {
         response: {
             [StatusCodes.OK]: PlatformConfiguration,
+        },
+    },
+}
+
+const ListPlatformSettingsEndpoint = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+    },
+    schema: {
+        tags: ['platform-configuration'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'List the platform settings that can be saved in Platform Admin, with the value in effect and whether it comes from a saved value, an environment variable or the default.',
+        response: {
+            [StatusCodes.OK]: ListPlatformSettingsResponse,
         },
     },
 }

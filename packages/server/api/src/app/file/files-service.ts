@@ -4,10 +4,8 @@ import { FileReadToken, FileType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { domainHelper } from '../helper/domain-helper'
 import { JwtAudience, JwtSignAlgorithm, jwtUtils } from '../helper/jwt-utils'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 
-const executionRetentionInDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
 
 export const filesService = {
     async verifyReadToken(token: string): Promise<FileReadToken> {
@@ -26,7 +24,7 @@ export const filesService = {
             },
             key: await jwtUtils.getJwtSecret(),
             algorithm: JwtSignAlgorithm.HS256,
-            expiresInSeconds: dayjs.duration(executionRetentionInDays, 'days').asSeconds(),
+            expiresInSeconds: dayjs.duration(platformSettings.getNumberOrThrow('executionDataRetentionDays'), 'days').asSeconds(),
             audience: JwtAudience.FILE_READ,
         })
         return domainHelper.getPublicApiUrl({

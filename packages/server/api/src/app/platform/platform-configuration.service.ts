@@ -1,5 +1,5 @@
 import { ActivepiecesError, AIProviderName, apId, chunk, ErrorCode, isEmpty, isNil, spreadIfNotUndefined, tryCatch } from '@activepieces/core-utils'
-import { ApEdition, maxBarrierSignalsBounds, ModelChoice, PlatformConfiguration, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
+import { ApEdition, maxBarrierSignalsBounds, ModelChoice, PlatformConfiguration, PlatformSettingsUpdate, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
 import { aiModelOptionsService, aiModelOptionsUtils } from '../ai/ai-model-options-service'
@@ -9,15 +9,18 @@ import { platformModelTierService } from '../ai/platform-model-tier-service'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { distributedLock } from '../database/redis-connections'
+import { encryptUtils } from '../helper/encryption'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
-import { PlatformConfigurationEntity } from './platform-configuration.entity'
+import { PlatformConfigurationEntity, PlatformSettingsColumns } from './platform-configuration.entity'
+import { platformSettings } from './platform-settings'
 
 const platformConfigurationRepo = repoFactory(PlatformConfigurationEntity)
 
 const CREATE_LOCK_TIMEOUT_SECONDS = 60
 const CONFIGURATION_FILTER_BATCH_SIZE = 1_000
 const DEFAULT_CHAT_MODEL_UNAVAILABLE = 'This model is not available for chat on this platform'
+const SETTINGS_NOT_EDITABLE_ON_CLOUD = 'These settings can not be changed on Activepieces Cloud'
 
 export const platformConfigurationService = (log: FastifyBaseLogger) => ({
     async getOrCreateForPlatform({ platformId }: GetOrCreateParams): Promise<PlatformConfiguration> {
@@ -97,8 +100,9 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
         return platformIds.filter((platformId) => !optedOutIds.has(platformId))
     },
 
-    async update({ platformId, isProductTelemetryEnabled, isInfraSetupTelemetryEnabled, maxBarrierSignals, aiSpecificModelsVisible, defaultChatModel }: UpdateParams): Promise<PlatformConfiguration> {
+    async update({ platformId, isProductTelemetryEnabled, isInfraSetupTelemetryEnabled, maxBarrierSignals, aiSpecificModelsVisible, defaultChatModel, settings }: UpdateParams): Promise<PlatformConfiguration> {
         await this.getOrCreateForPlatform({ platformId })
+        const settingsPatch = isNil(settings) ? {} : await buildSettingsPatch({ settings })
         const chatModel = isNil(defaultChatModel) ? defaultChatModel : await offeredChatModelOrThrow({ platformId, choice: defaultChatModel, log })
         const patch = {
             ...spreadIfNotUndefined('isProductTelemetryEnabled', isProductTelemetryEnabled),
@@ -106,6 +110,7 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
             ...spreadIfNotUndefined('maxBarrierSignals', maxBarrierSignals),
             ...spreadIfNotUndefined('aiSpecificModelsVisible', aiSpecificModelsVisible),
             ...spreadIfNotUndefined('defaultChatModel', chatModel),
+            ...settingsPatch,
         }
         if (!isEmpty(patch)) {
             await transaction(async (manager) => {
@@ -122,6 +127,9 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
                 }
                 await platformConfigurationRepo(manager).update({ platformId }, patch)
             })
+        }
+        if (!isEmpty(settingsPatch)) {
+            await platformSettings.refresh({ log })
         }
         return platformConfigurationRepo().findOneByOrFail({ platformId })
     },
@@ -145,6 +153,29 @@ async function defaultKeyIdOf({ manager, platformId, choice }: { manager: Entity
         : { platformId, id: choice.providerConfigId }
     const key = await manager.getRepository(AIProviderEntity).findOneBy(where)
     return key?.id ?? null
+}
+
+async function buildSettingsPatch({ settings }: { settings: Partial<PlatformSettingsUpdate> }): Promise<Partial<PlatformSettingsColumns>> {
+    if (!platformSettings.isEditable()) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: SETTINGS_NOT_EDITABLE_ON_CLOUD } })
+    }
+    assertRetentionCoversPausedFlows({ executionDataRetentionDays: settings.executionDataRetentionDays })
+    const { smtpPassword, ...plainSettings } = settings
+    const encryptedPassword = isNil(smtpPassword) ? smtpPassword : await encryptUtils.encryptString(smtpPassword)
+    return {
+        ...plainSettings,
+        ...spreadIfNotUndefined('smtpPassword', encryptedPassword),
+    }
+}
+
+function assertRetentionCoversPausedFlows({ executionDataRetentionDays }: { executionDataRetentionDays: number | null | undefined }): void {
+    if (isNil(executionDataRetentionDays)) {
+        return
+    }
+    const pausedFlowTimeoutDays = system.getNumberOrThrow(AppSystemProp.PAUSED_FLOW_TIMEOUT_DAYS)
+    if (executionDataRetentionDays < pausedFlowTimeoutDays) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `Execution data retention can not be lower than AP_PAUSED_FLOW_TIMEOUT_DAYS (${pausedFlowTimeoutDays})` } })
+    }
 }
 
 function chatModelUnavailableError(): ActivepiecesError {

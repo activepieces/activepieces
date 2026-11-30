@@ -6,6 +6,7 @@ import { flagService } from '../flags/flag.service'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 import { platformService } from '../platform/platform.service'
 import { userService } from '../user/user-service'
 import { userInvitationsService } from '../user-invitations/user-invitation.service'
@@ -43,7 +44,7 @@ export const authenticationService = (log: FastifyBaseLogger) => ({
                 email: params.email,
                 platformId,
             })
-            if (system.get(AppSystemProp.ALLOW_OPEN_SIGN_UP) !== 'true') {
+            if (platformSettings.getBoolean('allowOpenSignUp') !== true) {
                 await authenticationUtils(log).assertUserIsInvitedToPlatformOrProject({
                     email: params.email,
                     platformId,

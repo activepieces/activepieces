@@ -8,6 +8,7 @@ import { s3Helper } from '../file/s3-helper'
 import { appMachineCache } from '../helper/app-machine-cache'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 import { machineService } from '../workers/machine/machine-service'
 
 let workerHealthStatus = false
@@ -123,8 +124,8 @@ function readDeploymentConfig(): DeploymentConfig {
         s3SignedUrls: system.getBoolean(AppSystemProp.S3_USE_SIGNED_URLS) ?? null,
         s3Endpoint: system.get(AppSystemProp.S3_ENDPOINT) ?? null,
         s3Region: system.get(AppSystemProp.S3_REGION) ?? null,
-        projectRateLimiterEnabled: system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED) ?? null,
-        defaultConcurrentJobsLimit: system.getNumber(AppSystemProp.DEFAULT_CONCURRENT_JOBS_LIMIT) ?? null,
+        projectRateLimiterEnabled: platformSettings.getBoolean('projectRateLimiterEnabled') ?? null,
+        defaultConcurrentJobsLimit: platformSettings.getNumber('defaultConcurrentJobsLimit') ?? null,
     }
 }
 

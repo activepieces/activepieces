@@ -8,17 +8,14 @@ import { flowRunService } from '../flows/flow-run/flow-run-service'
 import { flowVersionRepo } from '../flows/flow-version/flow-version.service'
 import { pinoLogging } from '../helper/logger'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
 import { CreditCheckSpeed, shouldBlockRunOnCredits } from '../platform/billing-provider'
+import { platformSettings } from '../platform/platform-settings'
 import { triggerSourceService } from '../trigger/trigger-source/trigger-source-service'
 import { engineResponseWatcher } from '../workers/engine-response-watcher'
 import { jobQueue, JobType } from '../workers/job-queue/job-queue'
 import { payloadOffloader } from '../workers/payload-offloader'
 import { webhookHandshake } from './webhook-handshake'
 
-const WEBHOOK_TIMEOUT_MS = system.getNumberOrThrow(AppSystemProp.WEBHOOK_TIMEOUT_SECONDS) * 1000
-const MAX_PAYLOAD_SIZE_BYTES = system.getNumberOrThrow(AppSystemProp.MAX_WEBHOOK_PAYLOAD_SIZE_MB) * 1024 * 1024
 
 export enum WebhookFlowVersionToRun {
     LOCKED_FALL_BACK_TO_LATEST = 'locked_fall_back_to_latest',
@@ -146,8 +143,9 @@ export const webhookService = {
         const resolvedPayload = payload ?? await resolveData()
 
         const payloadSize = payloadOffloader.getPayloadSizeInBytes(resolvedPayload)
-        if (payloadSize > MAX_PAYLOAD_SIZE_BYTES) {
-            pinoLogger.warn({ payloadSize, maxPayloadSizeBytes: MAX_PAYLOAD_SIZE_BYTES }, 'Webhook payload too large')
+        const maxPayloadSizeBytes = platformSettings.getNumberOrThrow('maxWebhookPayloadSizeMb') * 1024 * 1024
+        if (payloadSize > maxPayloadSizeBytes) {
+            pinoLogger.warn({ payloadSize, maxPayloadSizeBytes }, 'Webhook payload too large')
             wideEvent.set({ webhook: { payloadTooLarge: true } })
             return {
                 status: StatusCodes.REQUEST_TOO_LONG,
@@ -317,7 +315,7 @@ async function handleSync(params: SyncWebhookParams): Promise<EngineHttpResponse
     wideEvent.set({ flowRun: { id: createdRun.id } })
     params.onRunCreated?.(createdRun)
 
-    const listenerResult = await engineResponseWatcher(logger).oneTimeListener<EngineHttpResponse>(webhookRequestId, true, timeoutMs ?? WEBHOOK_TIMEOUT_MS, {
+    const listenerResult = await engineResponseWatcher(logger).oneTimeListener<EngineHttpResponse>(webhookRequestId, true, timeoutMs ?? platformSettings.getNumberOrThrow('webhookTimeoutSeconds') * 1000, {
         status: StatusCodes.REQUEST_TIMEOUT,
         body: {},
         headers: {},

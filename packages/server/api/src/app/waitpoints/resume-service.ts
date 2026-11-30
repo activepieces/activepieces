@@ -3,9 +3,10 @@ import { EngineHttpResponse, ExecutionType, FlowRun, FlowRunStatus, isFlowRunSta
 import { FastifyBaseLogger } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { distributedLock, distributedStore } from '../database/redis-connections'
-import { addToQueue, findFlowRunOrThrow, flowRunService, WEBHOOK_TIMEOUT_MS } from '../flows/flow-run/flow-run-service'
+import { addToQueue, findFlowRunOrThrow, flowRunService } from '../flows/flow-run/flow-run-service'
 import { flowRunSideEffects } from '../flows/flow-run/flow-run-side-effects'
 import { streamStepProgressUtils } from '../flows/flow-run/stream-step-progress'
+import { platformSettings } from '../platform/platform-settings'
 import { projectService } from '../project/project-service'
 import { engineResponseWatcher } from '../workers/engine-response-watcher'
 import { redisMetadataKey, RunsMetadataUpsertData } from '../workers/job'
@@ -151,7 +152,7 @@ export const resumeService = (log: FastifyBaseLogger) => ({
             }
         }
 
-        return engineResponseWatcher(log).oneTimeListener<EngineHttpResponse>(correlationId, true, WEBHOOK_TIMEOUT_MS, {
+        return engineResponseWatcher(log).oneTimeListener<EngineHttpResponse>(correlationId, true, platformSettings.getNumberOrThrow('webhookTimeoutSeconds') * 1000, {
             status: StatusCodes.NO_CONTENT,
             body: {},
             headers: {},
@@ -195,7 +196,7 @@ export const resumeService = (log: FastifyBaseLogger) => ({
         if (!isNil(refusal)) {
             return refusal
         }
-        return engineResponseWatcher(log).oneTimeListener<EngineHttpResponse>(correlationId, true, WEBHOOK_TIMEOUT_MS, {
+        return engineResponseWatcher(log).oneTimeListener<EngineHttpResponse>(correlationId, true, platformSettings.getNumberOrThrow('webhookTimeoutSeconds') * 1000, {
             status: StatusCodes.NO_CONTENT,
             body: {},
             headers: {},

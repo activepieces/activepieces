@@ -5,9 +5,8 @@ import { FastifyBaseLogger } from 'fastify'
 import { distributedLock } from '../database/redis-connections'
 import { flagService } from '../flags/flag.service'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
 import { telemetry } from '../helper/telemetry.utils'
+import { platformSettings } from '../platform/platform-settings'
 import { platformService } from '../platform/platform.service'
 import { userService } from '../user/user-service'
 import { userInvitationsService } from '../user-invitations/user-invitation.service'
@@ -204,7 +203,7 @@ async function assertPlatformAuthIsOpenTo({ email, platformId, log }: PlatformGa
 }
 
 async function mayJoinPlatform({ email, platformId, identity, log }: MayJoinPlatformParams): Promise<boolean> {
-    if (system.get(AppSystemProp.ALLOW_OPEN_SIGN_UP) === 'true') {
+    if (platformSettings.getBoolean('allowOpenSignUp') === true) {
         return true
     }
     const isExistingMember = !isNil(identity)

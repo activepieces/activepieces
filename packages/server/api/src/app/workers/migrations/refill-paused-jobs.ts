@@ -6,15 +6,13 @@ import { In, IsNull, MoreThan, Not } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { redisConnections } from '../../database/redis-connections'
 import { flowRunRepo } from '../../flows/flow-run/flow-run-service'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { WaitpointEntity } from '../../waitpoints/waitpoint-entity'
 import { waitpointTimeoutJob } from '../../waitpoints/waitpoint-timeout-job'
 import { WaitpointStatus } from '../../waitpoints/waitpoint-types'
 import { jobQueue } from '../job-queue/job-queue'
 
 const REFILL_PAUSED_RUNS_KEY = 'refill_paused_runs_v7'
-const executionRetentionDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
 const waitpointRepo = repoFactory(WaitpointEntity)
 
 export const refillPausedRuns = (log: FastifyBaseLogger) => ({
@@ -30,7 +28,7 @@ export const refillPausedRuns = (log: FastifyBaseLogger) => ({
         const pausedRuns = await flowRunRepo().find({
             where: {
                 status: FlowRunStatus.PAUSED,
-                created: MoreThan(dayjs().subtract(executionRetentionDays, 'day').toISOString()),
+                created: MoreThan(dayjs().subtract(platformSettings.getNumberOrThrow('executionDataRetentionDays'), 'day').toISOString()),
             },
         })
 
@@ -56,7 +54,7 @@ export const refillPausedRuns = (log: FastifyBaseLogger) => ({
             if (isNil(pausedRun) || isNil(waitpoint.resumeDateTime)) {
                 continue
             }
-            if (dayjs(pausedRun.created).isBefore(dayjs().subtract(executionRetentionDays, 'day'))) {
+            if (dayjs(pausedRun.created).isBefore(dayjs().subtract(platformSettings.getNumberOrThrow('executionDataRetentionDays'), 'day'))) {
                 continue
             }
 

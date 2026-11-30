@@ -9,6 +9,7 @@ import { distributedStore, redisConnections } from '../../../database/redis-conn
 import { concurrencyPoolService } from '../../../ee/platform/concurrency-pool/concurrency-pool.service'
 import { system } from '../../../helper/system/system'
 import { AppSystemProp } from '../../../helper/system/system-props'
+import { platformSettings } from '../../../platform/platform-settings'
 import { platformService } from '../../../platform/platform.service'
 import { workerCapacity } from '../../machine/worker-capacity'
 import { flowWorkerGroupService } from '../../worker-groups/flow-worker-group.service'
@@ -30,7 +31,7 @@ async function resolveFlowGroupId(jobData: ExecuteFlowJobData, log: FastifyBaseL
 }
 
 function shouldContinue(jobData: JobData): jobData is ExecuteFlowJobData {
-    if (!system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED)) {
+    if (!platformSettings.getBoolean('projectRateLimiterEnabled')) {
         return false
     }
     if (!RATE_LIMIT_WORKER_JOB_TYPES.includes(jobData.jobType)) {
@@ -46,7 +47,7 @@ function shouldContinue(jobData: JobData): jobData is ExecuteFlowJobData {
 
 async function getMaxConcurrentJobsForPlatformPlan({ platformId, log }: { platformId: PlatformId, log: FastifyBaseLogger }): Promise<number> {
     if (system.getEdition() !== ApEdition.CLOUD) {
-        return system.getNumberOrThrow(AppSystemProp.DEFAULT_CONCURRENT_JOBS_LIMIT)
+        return platformSettings.getNumberOrThrow('defaultConcurrentJobsLimit')
     }
     const cachedPlanName = await distributedStore.get<string>(getPlatformPlanNameKey(platformId))
     if (!isNil(cachedPlanName)) {

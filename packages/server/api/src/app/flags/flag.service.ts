@@ -13,6 +13,7 @@ import { auditLogRetentionCeiling } from '../helper/retention/audit-log-retentio
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { knowledgeBaseSchema } from '../knowledge-base/knowledge-base-schema'
+import { platformSettings } from '../platform/platform-settings'
 import { isToolSearchEnabled } from '../tool-search/tool-search-flag'
 import { FlagEntity } from './flag.entity'
 import { defaultTheme } from './theme'
@@ -119,13 +120,13 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.ENABLE_FLOW_ON_PUBLISH,
-                value: system.getBoolean(AppSystemProp.ENABLE_FLOW_ON_PUBLISH) ?? true,
+                value: platformSettings.getBoolean('enableFlowOnPublish') ?? true,
                 created,
                 updated,
             },
             {
                 id: ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
-                value: system.getNumber(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS),
+                value: (platformSettings.getNumber('executionDataRetentionDays') ?? null),
                 created,
                 updated,
             },
@@ -259,7 +260,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.WEBHOOK_TIMEOUT_SECONDS,
-                value: system.getNumber(AppSystemProp.WEBHOOK_TIMEOUT_SECONDS),
+                value: (platformSettings.getNumber('webhookTimeoutSeconds') ?? null),
                 created,
                 updated,
             },
@@ -277,13 +278,13 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.MAX_RECORDS_PER_TABLE,
-                value: system.getNumber(AppSystemProp.MAX_RECORDS_PER_TABLE),
+                value: (platformSettings.getNumber('maxRecordsPerTable') ?? null),
                 created,
                 updated,
             },
             {
                 id: ApFlagId.MAX_FIELDS_PER_TABLE,
-                value: system.getNumber(AppSystemProp.MAX_FIELDS_PER_TABLE),
+                value: (platformSettings.getNumber('maxFieldsPerTable') ?? null),
                 created,
                 updated,
             },
@@ -295,13 +296,13 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
-                value: system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED) ?? false,
+                value: platformSettings.getBoolean('projectRateLimiterEnabled') ?? false,
                 created,
                 updated,
             },
             {
                 id: ApFlagId.DEFAULT_CONCURRENT_JOBS_LIMIT,
-                value: system.getNumber(AppSystemProp.DEFAULT_CONCURRENT_JOBS_LIMIT),
+                value: (platformSettings.getNumber('defaultConcurrentJobsLimit') ?? null),
                 created,
                 updated,
             },

@@ -18,6 +18,20 @@ pre-filled with these values.
 Variables marked ❗ are required for a self-hosted production deployment.
 </Info>
 
+<Note>
+These settings can also be saved in **Platform Admin → Configurations** on
+self-hosted editions, where a change applies within seconds and needs no
+restart: `AP_SMTP_*`, `AP_ALLOW_OPEN_SIGN_UP`, `AP_SCIM_DEFAULT_PROJECT_ROLE`,
+`AP_MAX_RECORDS_PER_TABLE`, `AP_MAX_FIELDS_PER_TABLE`,
+`AP_TRIGGER_DEFAULT_POLL_INTERVAL`, `AP_ENABLE_FLOW_ON_PUBLISH`,
+`AP_DEFAULT_CONCURRENT_JOBS_LIMIT`, `AP_PROJECT_RATE_LIMITER_ENABLED`,
+`AP_WEBHOOK_TIMEOUT_SECONDS`, `AP_MAX_WEBHOOK_PAYLOAD_SIZE_MB` and
+`AP_EXECUTION_DATA_RETENTION_DAYS`. A value saved there replaces the
+environment variable. The environment variable is used only while nothing is
+saved, and it will stop being read in a later release, so save your values in
+Platform Admin.
+</Note>
+
 <CardGroup cols={2}>
   <Card title="Core" icon="gear" href="#core">
     URLs, encryption keys, telemetry.
@@ -337,9 +351,10 @@ Outbound mail for invitations, notifications, and password resets.
 | `AP_SMTP_SENDER_EMAIL` | Email address that mail is sent from. | `None` |
 | `AP_SMTP_SENDER_NAME` | Sender name shown on outgoing mail. | `None` |
 
-SMTP is configured through these variables only. Mail is sent only when
-`AP_SMTP_HOST`, `AP_SMTP_PORT`, `AP_SMTP_USERNAME`, and `AP_SMTP_PASSWORD` are
-all set. TLS is supported.
+SMTP can be configured in **Platform Admin → Configurations** or through these
+variables. A value saved in Platform Admin replaces the matching variable. Mail
+is sent only when the host, port, username and password are all set. TLS is
+supported.
 
 ---
 

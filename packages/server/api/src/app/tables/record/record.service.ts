@@ -4,8 +4,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { FieldEntity } from '../field/field.entity'
 import { fieldService } from '../field/field.service'
 import { tableSideEffects } from '../table/table-side-effects'
@@ -231,7 +230,7 @@ export const recordService = {
         if (uniqueIds.length === 0) {
             return { deletedCount: 0, records: [] }
         }
-        const maxRecordsPerTable = system.getNumberOrThrow(AppSystemProp.MAX_RECORDS_PER_TABLE)
+        const maxRecordsPerTable = platformSettings.getNumberOrThrow('maxRecordsPerTable')
         if (uniqueIds.length > maxRecordsPerTable) {
             throw new ActivepiecesError({
                 code: ErrorCode.VALIDATION,
@@ -274,11 +273,11 @@ export const recordService = {
     },
     async validateCount(params: CountParams, insertCount: number): Promise<void> {
         const countRes = await this.count(params)
-        if (countRes + insertCount > system.getNumberOrThrow(AppSystemProp.MAX_RECORDS_PER_TABLE)) {
+        if (countRes + insertCount > platformSettings.getNumberOrThrow('maxRecordsPerTable')) {
             throw new ActivepiecesError({
                 code: ErrorCode.VALIDATION,
                 params: {
-                    message: `Max records per table reached: ${system.getNumberOrThrow(AppSystemProp.MAX_RECORDS_PER_TABLE)}`,
+                    message: `Max records per table reached: ${platformSettings.getNumberOrThrow('maxRecordsPerTable')}`,
                 },
             })
         }

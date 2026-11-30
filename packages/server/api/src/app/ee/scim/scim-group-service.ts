@@ -4,8 +4,7 @@ import { CreateScimGroupRequest, DefaultProjectRole, parseScimFilter, ProjectTyp
 import { FastifyBaseLogger } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { repoFactory } from '../../core/db/repo-factory'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { platformService } from '../../platform/platform.service'
 import { projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
@@ -292,7 +291,8 @@ async function addMemberToProject(params: {
         return
     }
 
-    const role = system.get<DefaultProjectRole>(AppSystemProp.SCIM_DEFAULT_PROJECT_ROLE) ?? DefaultProjectRole.EDITOR
+    const configuredRole = platformSettings.getString('scimDefaultProjectRole')
+    const role = Object.values(DefaultProjectRole).find((candidate) => candidate === configuredRole) ?? DefaultProjectRole.EDITOR
 
     await projectMemberService(log).upsert({
         userId,
