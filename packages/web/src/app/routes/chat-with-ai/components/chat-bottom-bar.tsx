@@ -104,7 +104,6 @@ export function ChatBottomBar({
         toolCallId={toolCallId}
         activeQuestions={activeQuestions}
         approveGate={approveGate}
-        rejectGate={rejectGate}
       />
     );
   } else if (hasActiveForm && !isStreaming) {
@@ -221,13 +220,11 @@ function BlockingDisplayCard({
   toolCallId,
   activeQuestions,
   approveGate,
-  rejectGate,
 }: {
   toolPart: AnyToolPart;
   toolCallId: string;
   activeQuestions: MultiQuestion[];
   approveGate: (gateId: string, payload?: Record<string, unknown>) => void;
-  rejectGate: (gateId: string) => void;
 }) {
   const toolName = chatPartUtils.getToolPartName(toolPart);
   const data = toolPart.input as Record<string, unknown>;
@@ -252,7 +249,6 @@ function BlockingDisplayCard({
         <ConnectionPickerCard
           picker={data}
           onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
         />
       );
     case 'ap_show_mcp_reconnect':
@@ -260,7 +256,6 @@ function BlockingDisplayCard({
         <McpReconnectCard
           reconnect={data as unknown as McpReconnectData}
           onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
         />
       );
     case 'ap_show_project_picker':
@@ -268,7 +263,6 @@ function BlockingDisplayCard({
         <ProjectPickerCard
           picker={data as unknown as ProjectPickerData}
           onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
         />
       );
     default:

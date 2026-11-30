@@ -6,13 +6,13 @@ import {
 } from '@activepieces/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Check, Plus, RefreshCw } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
 import { Button } from '@/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { appConnectionsApi } from '@/features/connections/api/app-connections';
 import { piecesHooks } from '@/features/pieces';
@@ -29,16 +29,40 @@ import {
 } from '../lib/message-parsers';
 import { useConversationId } from '../lib/use-conversation-id';
 
-import { InteractiveCardShell } from './interactive-card-shell';
+import { AskCard } from './chat-ui/ask-card';
+import {
+  ChoiceActionRow,
+  PickerLink,
+  PickerSearch,
+} from './chat-ui/picker-parts';
+import { StatusCardHeader, StatusCardTile } from './chat-ui/status-card';
+import { useChoiceNavigation } from './chat-ui/use-choice-navigation';
+
+const SEARCH_THRESHOLD = 5;
+const COLLAPSED_COUNT = 4;
 
 type PickerConnection = NonNullable<
   ConnectionPickerData['connections']
 >[number];
 
-function connectionStatusLabel(status: AppConnectionStatus): string | null {
-  if (status === AppConnectionStatus.ERROR) return t('Expired');
-  if (status === AppConnectionStatus.MISSING) return t('Missing');
-  return null;
+const NO_CONNECTIONS: PickerConnection[] = [];
+const NO_BREAK_SPACE = String.fromCharCode(160);
+
+function connectionDetail({
+  connection,
+  status,
+}: {
+  connection: PickerConnection;
+  status: AppConnectionStatus;
+}): string | undefined {
+  const detail = connection.project || undefined;
+  if (isConnectionHealthy(status)) return detail;
+  const state = statusWord(status);
+  return detail ? [detail, '·', state].join(NO_BREAK_SPACE) : state;
+}
+
+function statusWord(status: AppConnectionStatus): string {
+  return status === AppConnectionStatus.MISSING ? t('missing') : t('expired');
 }
 
 function SelectedState({
@@ -158,7 +182,6 @@ function useLiveConnections({
 export function ConnectionPickerCard({
   picker,
   onResolve,
-  onDismiss,
   isInteractive = true,
   selectedProjectId,
   selectedConnectionLabel,
@@ -171,7 +194,10 @@ export function ConnectionPickerCard({
   const {
     data: fetchedConnections,
     isLoading: isFetchingConnections,
-    isError: connectionsFailed,
+    isError,
+    errorUpdateCount,
+    isFetching: isRefetchingConnections,
+    refetch: refetchConnections,
   } = useQuery({
     queryKey: ['chat-picker-connections', conversationId, pieceName],
     queryFn: async () => {
@@ -190,10 +216,13 @@ export function ConnectionPickerCard({
       };
     },
     enabled: shouldFetch,
+    retry: 1,
   });
+  const connectionsFailed =
+    isError || (errorUpdateCount > 0 && !fetchedConnections);
 
   const resolvedConnections =
-    picker.connections ?? fetchedConnections?.connections ?? [];
+    picker.connections ?? fetchedConnections?.connections ?? NO_CONNECTIONS;
   const reconnectOnly = fetchedConnections?.reconnectOnly ?? false;
   const filteredPicker = useMemo(() => {
     if (!selectedProjectId)
@@ -217,6 +246,8 @@ export function ConnectionPickerCard({
   const [userSelectedExternalId, setUserSelectedExternalId] = useState<
     string | null
   >(null);
+  const [search, setSearch] = useState('');
+  const [expanded, setExpanded] = useState(false);
 
   const {
     statuses: liveStatuses,
@@ -249,11 +280,29 @@ export function ConnectionPickerCard({
     [healthyConnections, fullConnections],
   );
 
-  const selectedExternalId =
-    userSelectedExternalId &&
-    healthyConnections.some((c) => c.externalId === userSelectedExternalId)
+  const pickedStillHealthy = healthyConnections.some(
+    (c) => c.externalId === userSelectedExternalId,
+  );
+  const chosenExternalId = userSelectedExternalId
+    ? pickedStillHealthy
       ? userSelectedExternalId
-      : defaultExternalId;
+      : null
+    : defaultExternalId;
+
+  const allConnections = filteredPicker.connections;
+  const query = search.trim().toLowerCase();
+  const searchable = allConnections.length > SEARCH_THRESHOLD;
+  const collapsible = searchable && query === '';
+  const matches = query
+    ? allConnections.filter((c) =>
+        `${c.label} ${c.project}`.toLowerCase().includes(query),
+      )
+    : allConnections;
+  const selectedExternalId = matches.some(
+    (c) => c.externalId === chosenExternalId,
+  )
+    ? chosenExternalId
+    : null;
 
   const resolveWith = (conn: PickerConnection) => {
     setSelectedConnection(conn);
@@ -265,6 +314,7 @@ export function ConnectionPickerCard({
   };
 
   const handleContinue = () => {
+    if (isLoadingStatuses) return;
     const conn = filteredPicker.connections.find(
       (c) => c.externalId === selectedExternalId,
     );
@@ -288,6 +338,39 @@ export function ConnectionPickerCard({
     setConnectDialogOpen(true);
   };
 
+  const isRowDisabled = (conn: PickerConnection) =>
+    reconnectOnly || !isConnectionHealthy(statusOf(conn));
+
+  const selectedBeyondHead =
+    collapsible && !expanded && selectedExternalId !== null
+      ? matches.findIndex((c) => c.externalId === selectedExternalId) >=
+        COLLAPSED_COUNT
+      : false;
+  const headRows = collapsible ? matches.slice(0, COLLAPSED_COUNT) : matches;
+  const pinnedRow = selectedBeyondHead
+    ? matches.find((c) => c.externalId === selectedExternalId)
+    : undefined;
+  const headWithPinned = pinnedRow ? [...headRows, pinnedRow] : headRows;
+  const tailRows = collapsible
+    ? matches
+        .slice(COLLAPSED_COUNT)
+        .filter((c) => c.externalId !== pinnedRow?.externalId)
+    : [];
+  const shownRows = expanded
+    ? [...headWithPinned, ...tailRows]
+    : headWithPinned;
+
+  const navigation = useChoiceNavigation({
+    ids: shownRows.map((c) => c.externalId),
+    selectedIndex: shownRows.findIndex(
+      (c) => c.externalId === selectedExternalId,
+    ),
+    isDisabled: (index) => isRowDisabled(shownRows[index]),
+    onActivate: (index) =>
+      setUserSelectedExternalId(shownRows[index].externalId),
+    onSubmit: () => handleContinue(),
+  });
+
   if (selectedConnection) {
     return (
       <SelectedState
@@ -298,7 +381,7 @@ export function ConnectionPickerCard({
     );
   }
 
-  if (shouldFetch && isFetchingConnections) {
+  if (shouldFetch && isFetchingConnections && errorUpdateCount === 0) {
     return null;
   }
 
@@ -319,179 +402,244 @@ export function ConnectionPickerCard({
     );
   }
 
-  const hasConnections = filteredPicker.connections.length > 0;
-  const { offersOtherAccounts, canContinue, emptyMessage } =
-    resolveConnectionCardState({
-      reconnectOnly,
-      connectionsFailed,
-      healthyCount: healthyConnections.length,
-    });
+  const hasConnections = allConnections.length > 0;
+  const { offersOtherAccounts, canContinue } = resolveConnectionCardState({
+    reconnectOnly,
+    connectionsFailed,
+    healthyCount: healthyConnections.length,
+  });
+  const showsList =
+    hasConnections && !(reconnectOnly && allConnections.length === 1);
+  const singleReconnect =
+    reconnectOnly && allConnections.length === 1 ? allConnections[0] : null;
 
-  return (
-    <>
-      <InteractiveCardShell
-        onDismiss={() => onDismiss?.()}
-        title={
-          <span className="flex min-w-0 items-center gap-2">
-            <PieceIconWithPieceName
-              pieceName={pieceName}
-              size="sm"
-              border={false}
-              showTooltip={false}
-            />
-            <span className="truncate">
-              {reconnectOnly
-                ? t('Reconnect {name}', { name: filteredPicker.displayName })
-                : hasConnections
-                ? t('Which {name} account should I use?', {
-                    name: filteredPicker.displayName,
-                  })
-                : t('Connect {name}', { name: filteredPicker.displayName })}
-            </span>
-          </span>
-        }
-      >
-        {!hasConnections && (
-          <div className="pb-2 text-sm text-gray-11">
-            {emptyMessage === 'loadFailed'
-              ? t('Could not load your accounts. Try again in a moment.')
-              : emptyMessage === 'pinnedAccountGone'
-              ? t(
+  const header = resolveHeader();
+
+  function resolveHeader(): HeaderContent {
+    const name = filteredPicker.displayName;
+    if (reconnectOnly) {
+      return {
+        title: t('Reconnect {name}', { name }),
+        meta: (
+          <span className="whitespace-normal">
+            {hasConnections
+              ? t('The connection needs a new sign-in')
+              : t(
                   'The {name} account this agent uses is gone. Update the agent tools with a working account.',
-                  {
-                    name: filteredPicker.displayName,
-                  },
-                )
-              : t('No {name} account connected yet', {
-                  name: filteredPicker.displayName,
-                })}
-          </div>
-        )}
-
-        <RadioGroup
-          value={selectedExternalId ?? ''}
-          onValueChange={setUserSelectedExternalId}
-          className="max-h-64 grid-cols-1 gap-0 overflow-auto"
-        >
-          {filteredPicker.connections.map((conn) => {
-            const status = statusOf(conn);
-            const healthy = isConnectionHealthy(status);
-            const isSelected =
-              healthy && conn.externalId === selectedExternalId;
-
-            const row = (
-              <>
-                {healthy && !reconnectOnly ? (
-                  <RadioGroupItem
-                    value={conn.externalId}
-                    id={`conn-${conn.externalId}`}
-                  />
-                ) : (
-                  <PieceIconWithPieceName
-                    pieceName={pieceName}
-                    size="sm"
-                    border={false}
-                    showTooltip={false}
-                  />
+                  { name },
                 )}
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">
-                    {conn.label}
-                  </div>
-                  <div className="text-xs text-gray-11">
-                    {healthy
-                      ? conn.project
-                      : `${conn.project} · ${connectionStatusLabel(status)}`}
-                  </div>
-                </div>
-                {(!healthy || reconnectOnly) &&
-                  (status === AppConnectionStatus.MISSING && !reconnectOnly ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 gap-1.5"
-                      disabled={isPieceLoading}
-                      onClick={handleNewConnection}
-                    >
-                      <Plus className="h-3 w-3" />
-                      {t('Connect')}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 gap-1.5"
-                      disabled={isPieceLoading || isLoadingStatuses}
-                      onClick={() => handleReconnect(conn.externalId)}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      {t('Reconnect')}
-                    </Button>
-                  ))}
-              </>
-            );
+          </span>
+        ),
+        trailing: singleReconnect && (
+          <Button
+            size="sm"
+            className="px-3.5 font-medium"
+            disabled={isPieceLoading || isLoadingStatuses}
+            onClick={() => handleReconnect(singleReconnect.externalId)}
+          >
+            {t('Reconnect')}
+          </Button>
+        ),
+      };
+    }
+    if (connectionsFailed) {
+      return {
+        title: t('Which {name} account?', { name }),
+        meta: (
+          <span className="whitespace-normal">
+            {t('Could not load your accounts. Try again in a moment.')}
+          </span>
+        ),
+        trailing: (
+          <Button
+            size="sm"
+            variant="outline"
+            className="px-3.5"
+            disabled={isRefetchingConnections}
+            onClick={() => void refetchConnections()}
+          >
+            {t('Try again')}
+          </Button>
+        ),
+      };
+    }
+    if (!hasConnections) {
+      return {
+        title: t('Connect {name}', { name }),
+        meta: (
+          <span className="whitespace-normal">
+            {t('No account connected yet')}
+          </span>
+        ),
+        trailing: (
+          <Button
+            size="sm"
+            className="px-3.5 font-medium"
+            disabled={isPieceLoading}
+            onClick={handleNewConnection}
+          >
+            {t('Connect')}
+          </Button>
+        ),
+      };
+    }
+    return {
+      title: t('Which {name} account?', { name }),
+      meta: t('{count} connected', { count: allConnections.length }),
+    };
+  }
 
-            return healthy && !reconnectOnly ? (
-              <label
-                key={conn.externalId}
-                htmlFor={`conn-${conn.externalId}`}
-                className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3/40',
-                  isSelected && 'border-accent-7 bg-accent-3',
-                )}
-              >
-                {row}
-              </label>
-            ) : (
-              <div
-                key={conn.externalId}
-                className="flex items-center gap-3 px-2 py-3 border-t first:border-t-0"
-              >
-                {row}
-              </div>
-            );
-          })}
-        </RadioGroup>
-
-        {offersOtherAccounts && (
-          <div className="flex items-center gap-3 border-t py-3">
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium">
-                {t('Use a different account')}
-              </div>
-              <div className="text-xs text-gray-11">
-                {t('Connect a new {name} account', {
-                  name: filteredPicker.displayName,
-                })}
-              </div>
-            </div>
+  const renderRow = (conn: PickerConnection, index: number) => {
+    const status = statusOf(conn);
+    const healthy = isConnectionHealthy(status);
+    const disabled = isRowDisabled(conn);
+    const detail = connectionDetail({ connection: conn, status });
+    return (
+      <ChoiceActionRow
+        key={conn.externalId}
+        ref={navigation.register(conn.externalId)}
+        kind="radio"
+        selected={!disabled && conn.externalId === selectedExternalId}
+        disabled={disabled}
+        label={conn.label}
+        description={detail}
+        ariaLabel={healthy ? undefined : `${conn.label}, ${statusWord(status)}`}
+        tabIndex={navigation.tabIndexFor(index)}
+        onSelect={() => setUserSelectedExternalId(conn.externalId)}
+        onKeyDown={(e) => navigation.onKeyDown(index, e)}
+        action={
+          healthy && !reconnectOnly ? undefined : status ===
+              AppConnectionStatus.MISSING && !reconnectOnly ? (
             <Button
               size="sm"
               variant="outline"
-              className="shrink-0 gap-1.5"
+              className="px-3"
+              aria-label={t('Connect {name}', { name: conn.label })}
               disabled={isPieceLoading}
               onClick={handleNewConnection}
             >
-              <Plus className="h-3.5 w-3.5" />
               {t('Connect')}
             </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="px-3"
+              aria-label={t('Reconnect {name}', { name: conn.label })}
+              disabled={isPieceLoading || isLoadingStatuses}
+              onClick={() => handleReconnect(conn.externalId)}
+            >
+              {t('Reconnect')}
+            </Button>
+          )
+        }
+      />
+    );
+  };
+
+  return (
+    <>
+      <AskCard>
+        <StatusCardHeader
+          tile={
+            <StatusCardTile
+              kind="app"
+              summary={{
+                logoUrl: pieceModel?.logoUrl,
+                displayName: filteredPicker.displayName,
+              }}
+            />
+          }
+          title={header.title}
+          meta={header.meta}
+          trailing={header.trailing}
+        />
+
+        {showsList && searchable && (
+          <PickerSearch
+            value={search}
+            placeholder={t('Search accounts')}
+            onChange={setSearch}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                navigation.focusCurrent();
+              } else if (e.key === 'Enter' && selectedExternalId) {
+                e.preventDefault();
+                handleContinue();
+              }
+            }}
+          />
+        )}
+
+        {showsList && (
+          <div className={cn('flex flex-col gap-1', searchable && 'min-h-75')}>
+            <div
+              role="radiogroup"
+              aria-label={header.title}
+              className={cn(
+                'flex flex-col gap-1',
+                searchable && 'max-h-80 flex-1 overflow-y-auto [&>*]:shrink-0',
+              )}
+            >
+              {matches.length === 0 ? (
+                <div className="flex min-h-24 flex-1 items-center justify-center text-sm text-gray-11">
+                  {t('No accounts match "{query}"', { query: search.trim() })}
+                </div>
+              ) : (
+                <>
+                  {headWithPinned.map((conn, index) => renderRow(conn, index))}
+                  <Collapsible open={expanded} className="contents">
+                    <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
+                      <div className="flex flex-col gap-1">
+                        {tailRows.map((conn, index) =>
+                          renderRow(conn, headWithPinned.length + index),
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </>
+              )}
+            </div>
+            {collapsible && tailRows.length > 0 && (
+              <PickerLink
+                className="self-start"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+              >
+                {expanded
+                  ? t('Show less')
+                  : t('Show all {count}', { count: matches.length })}
+              </PickerLink>
+            )}
           </div>
         )}
 
-        {canContinue && (
-          <div className="flex justify-end pt-1">
+        {hasConnections && !reconnectOnly && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {offersOtherAccounts && (
+              <PickerLink
+                className="h-11"
+                icon={<Plus aria-hidden className="size-4" />}
+                disabled={isPieceLoading}
+                onClick={handleNewConnection}
+              >
+                {t('Connect another account')}
+              </PickerLink>
+            )}
             <Button
               size="sm"
-              className="gap-1.5"
-              disabled={!selectedExternalId}
+              className="ms-auto px-3.5 font-medium"
+              disabled={
+                !canContinue || !selectedExternalId || isLoadingStatuses
+              }
               onClick={handleContinue}
             >
-              <Check className="h-3.5 w-3.5" />
-              {t('Continue')}
+              {t('Use this account')}
             </Button>
           </div>
         )}
-      </InteractiveCardShell>
+      </AskCard>
 
       {pieceModel && (
         <CreateOrEditConnectionDialog
@@ -528,8 +676,13 @@ export function ConnectionPickerCard({
 type ConnectionPickerCardProps = {
   picker: ConnectionPickerData;
   onResolve: (payload: Record<string, unknown>) => void;
-  onDismiss?: () => void;
   isInteractive?: boolean;
   selectedProjectId?: string | null;
   selectedConnectionLabel?: string;
+};
+
+type HeaderContent = {
+  title: string;
+  meta: ReactNode;
+  trailing?: ReactNode;
 };

@@ -107,6 +107,8 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
     tabIndex,
     onSelect,
     onKeyDown,
+    disabled,
+    ariaLabel,
   },
   ref,
 ) {
@@ -115,6 +117,8 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
       ref={ref}
       role={kind === 'check' ? 'checkbox' : 'radio'}
       aria-checked={selected}
+      aria-disabled={disabled || undefined}
+      aria-label={ariaLabel}
       tabIndex={tabIndex}
       onClick={onSelect}
       onKeyDown={onKeyDown}
@@ -216,4 +220,6 @@ export type ChoiceRowProps = {
   tabIndex?: number;
   onSelect: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
 };
