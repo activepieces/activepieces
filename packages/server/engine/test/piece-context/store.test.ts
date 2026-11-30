@@ -204,5 +204,13 @@ describe('store service', () => {
             await expect(store.get('')).rejects.toThrow(StorageInvalidKeyError)
             await expect(store.put('a'.repeat(STORE_KEY_MAX_LENGTH + 1), 'v')).rejects.toThrow(StorageInvalidKeyError)
         })
+
+        it('throws StorageInvalidKeyError when the scoped key is longer than the API allows', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            const longestAllowedKey = 'a'.repeat(STORE_KEY_MAX_LENGTH - 'flow_flow-123/'.length)
+
+            await expect(store.put(longestAllowedKey, 'v')).resolves.toBe('v')
+            await expect(store.put(`${longestAllowedKey}a`, 'v')).rejects.toThrow(StorageInvalidKeyError)
+        })
     })
 })

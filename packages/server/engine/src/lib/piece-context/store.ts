@@ -37,6 +37,9 @@ export function createInMemoryStore({ flowId }: { flowId: FlowId }): Store {
     return {
         async put<T>(key: string, value: T, scope = StoreScope.FLOW): Promise<T> {
             const modifiedKey = createKey('', scope, flowId, key)
+            if (modifiedKey.length > STORE_KEY_MAX_LENGTH) {
+                throw new StorageInvalidKeyError(modifiedKey)
+            }
             if (utils.sizeof(value) > STORE_VALUE_MAX_SIZE) {
                 throw new StorageLimitError(modifiedKey, STORE_VALUE_MAX_SIZE)
             }
