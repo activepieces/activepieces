@@ -51,6 +51,10 @@ const EMPTY_PLAYLIST_ITEM: PlaylistItem = {
   track: null,
 };
 
+export const spotifyTransport = {
+  apiUrl: BASE_URL,
+  getDispatcher: verifiedTls,
+};
 export const SPOTIFY_PAGE_SIZE = PAGE_SIZE;
 export const SPOTIFY_PLAYLIST_MAX_ITEMS = PLAYLIST_MAX_ITEMS;
 export const SPOTIFY_LIBRARY_CHUNK = LIBRARY_CHUNK;

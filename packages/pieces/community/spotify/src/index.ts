@@ -1,6 +1,6 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import actions from './lib/actions';
+import { spotifyCustomApiCall } from './lib/actions/custom-api-call';
 import { spotifyCommon } from './lib/common';
 import triggers from './lib/triggers';
 
@@ -22,19 +22,7 @@ export const spotify = createPiece({
   ],
   actions: [
     ...actions,
-    createCustomApiCallAction({
-      baseUrl: () => 'https://api.spotify.com/v1',
-      props: {
-        url: {
-          description: 'Full URL, or a path relative to https://api.spotify.com/v1',
-          placeholder: '/me/playlists',
-        },
-      },
-      auth: spotifyCommon.authentication,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    spotifyCustomApiCall,
   ],
   triggers,
 });
