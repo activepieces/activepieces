@@ -27,6 +27,7 @@ export const BackgroundMigrationsHealth = z.object({
 export const GetSystemHealthChecksResponse = z.object({
     latestVersion: z.string().nullable(),
     hotfixOnYourLine: z.string().nullable(),
+    runningTag: z.string(),
     appCpu: z.boolean(),
     appRam: z.boolean(),
     disk: z.boolean(),
