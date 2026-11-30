@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Zendesk 0.6.0: Update actions keep tags and lists you leave empty
+
+**Update Ticket**, **Update User** and **Update Organization** no longer send an empty list (Tags, Domain Names, or a multi-select custom field). Before, an empty list was sent and cleared the existing values on every update. Update Ticket also no longer clears collaborators or followers when none of the given emails belong to a Zendesk user.
+
+#### What you need to do
+
+If a flow relied on an empty list to clear tags or other list values, remove them with **Remove Tag from Ticket** or a **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### OpenPhone 0.2.0: Update Contact keeps fields whose value is empty
 
 Before OpenPhone 0.2.0, an **Update Contact** field (first name, last name, company, role, source, source URL, external ID) whose value was empty, either typed and cleared or mapped from a step that returned nothing, was sent as empty and cleared that value on the contact. From 0.2.0, an empty field leaves the current value unchanged, and a step where every field is empty fails with "At least one field must be provided to update".
