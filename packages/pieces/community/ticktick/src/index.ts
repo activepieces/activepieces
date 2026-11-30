@@ -62,7 +62,7 @@ export const ticktick = createPiece({
 	logoUrl: 'https://cdn.activepieces.com/pieces/ticktick.png',
 	minimumSupportedRelease: '0.88.2',
 	auth: ticktickAuth,
-	authors: ['onyedikachi-david', 'kishanprmr'],
+	authors: ['onyedikachi-david', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		createTaskAction,
     updateTaskAction,
