@@ -198,13 +198,17 @@ describe('input validation', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('Personal Email and Personal Contact require exactly one URL', async () => {
+  it('Personal Email and Personal Contact require at least one URL and send every filled URL', async () => {
     const spy = mockSuccess({ body: {} });
-    await expect(runAction({ action: getPersonalEmail, propsValue: {} })).rejects.toThrow('exactly one');
-    await expect(
-      runAction({ action: getPersonalContact, propsValue: { profile_url: 'a', facebook_profile_url: 'b' } }),
-    ).rejects.toThrow('exactly one');
+    await expect(runAction({ action: getPersonalEmail, propsValue: {} })).rejects.toThrow(
+      'Provide a Profile URL, Twitter/X Profile URL or Facebook Profile URL.',
+    );
+    await expect(runAction({ action: getPersonalContact, propsValue: { profile_url: ' ' } })).rejects.toThrow(
+      'Provide a Profile URL',
+    );
     expect(spy).not.toHaveBeenCalled();
+    await runAction({ action: getPersonalContact, propsValue: { profile_url: 'a', facebook_profile_url: 'b' } });
+    expect(spy.mock.calls[0][0].queryParams).toEqual({ profile_url: 'a', facebook_profile_url: 'b' });
   });
 
   it('includes the network error cause', async () => {

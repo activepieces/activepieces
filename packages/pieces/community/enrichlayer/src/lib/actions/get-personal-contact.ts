@@ -1,6 +1,6 @@
 import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall, parsePageSize, requireExactlyOne } from '../common/client';
+import { enrichlayerApiCall, parsePageSize, requireAtLeastOne } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
 
 const outputSchema: OutputSchema = {
@@ -53,14 +53,14 @@ export const getPersonalContact = createAction({
     }),
   },
   async run(context) {
-    requireExactlyOne({
+    requireAtLeastOne({
       values: [
         context.propsValue.profile_url,
         context.propsValue.twitter_profile_url,
         context.propsValue.facebook_profile_url,
       ],
       message:
-        'Provide exactly one of Profile URL, Twitter/X Profile URL, or Facebook Profile URL.',
+        'Provide a Profile URL, Twitter/X Profile URL or Facebook Profile URL.',
     });
     const pageSize = parsePageSize({ value: context.propsValue.page_size });
     return await enrichlayerApiCall({
