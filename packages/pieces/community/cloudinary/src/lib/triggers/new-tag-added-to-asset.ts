@@ -21,20 +21,21 @@ import { newTagAddedToAssetOutputSchema } from '../output-schemas';
 const props = {
     resource_type: Property.StaticDropdown({
         displayName: 'Resource Type',
-        description: 'The type of resources to monitor for tag changes',
+        description: 'Which kind of asset to watch.',
         required: false,
         options: {
             options: [
                 { label: 'Image', value: 'image' },
                 { label: 'Video', value: 'video' },
-                { label: 'Raw', value: 'raw' },
+                { label: 'Raw File', value: 'raw' },
             ],
         },
         defaultValue: 'image',
     }),
     asset_folder: Property.ShortText({
-        displayName: 'Asset Folder',
-        description: 'Optional: Watch only assets in this specific folder. Leave empty to watch all assets.',
+        displayName: 'Folder Path',
+        description: 'Only watch assets whose public ID starts with this path.',
+        placeholder: 'samples/',
         required: false,
     }),
 };
@@ -45,7 +46,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
         const resourceType = propsValue.resource_type || 'image';
         const endpoint = `/resources/${resourceType}`;
         
-        const queryParams: Record<string, string> = {};
+        const queryParams: Record<string, string | number> = { max_results: 500 };
         if (propsValue.asset_folder && propsValue.asset_folder.trim()) {
             queryParams['prefix'] = propsValue.asset_folder.trim();
         }

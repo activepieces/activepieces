@@ -21,7 +21,8 @@ import { newResourceOutputSchema } from '../output-schemas';
 const props = {
   asset_folder: Property.ShortText({
     displayName: 'Asset Folder',
-    description: 'The Cloudinary folder to watch for new resources. Leave empty to watch the entire account.',
+    description: 'Leave empty to watch every image in the account.',
+    placeholder: 'samples/animals',
     required: false,
   }),
 };
@@ -29,13 +30,10 @@ const props = {
 const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>, StaticPropsValue<typeof props>> = {
   strategy: DedupeStrategy.TIMEBASED,
   items: async ({ auth, propsValue }) => {
-    let endpoint = '/resources/image'; // Default to all resources
-    
-    if (propsValue.asset_folder && propsValue.asset_folder.trim()) {
-      endpoint = `/resources/by_asset_folder?asset_folder=${encodeURIComponent(propsValue.asset_folder.trim())}`;
-    }
-    
-    const resources = await makeRequest(auth, HttpMethod.GET, endpoint);
+    const assetFolder = propsValue.asset_folder?.trim();
+    const resources = assetFolder
+      ? await makeRequest(auth, HttpMethod.GET, '/resources/by_asset_folder', undefined, { asset_folder: assetFolder, max_results: 500 })
+      : await makeRequest(auth, HttpMethod.GET, '/resources/image', undefined, { max_results: 500 });
     
     return (resources.resources || []).map((item: any) => ({
       epochMilliSeconds: dayjs(item.created_at).valueOf(),
