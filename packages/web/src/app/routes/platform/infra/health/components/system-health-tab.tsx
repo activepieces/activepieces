@@ -45,6 +45,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
   const { data: systemHealth, isPending } = healthQueries.useSystemHealth();
   const latestVersion = systemHealth?.latestVersion;
   const hotfixOnYourLine = systemHealth?.hotfixOnYourLine;
+  const runningTag = systemHealth?.runningTag;
   const release = systemHealth?.release;
   const currentVersion = release?.current;
 
@@ -101,7 +102,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       message: (
         <span className="flex flex-wrap items-center gap-x-2">
           <span>
-            {t('Current')} {currentVersion || t('Unknown')}
+            {t('Current')} {runningTag || currentVersion || t('Unknown')}
           </span>
           <span className="size-1 rounded-full bg-gray-6" />
           <span>
