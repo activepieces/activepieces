@@ -62,7 +62,7 @@ export const getPersonalContact = createAction({
       message:
         'Provide exactly one of Profile URL, Twitter/X Profile URL, or Facebook Profile URL.',
     });
-    const pageSize = parsePageSize({ value: context.propsValue.page_size, min: 0, max: Number.MAX_SAFE_INTEGER });
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
     return await enrichlayerApiCall({
       apiKey: context.auth.secret_text,
       path: ENDPOINTS.PERSONAL_CONTACT,

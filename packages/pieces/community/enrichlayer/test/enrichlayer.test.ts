@@ -168,12 +168,22 @@ describe('input validation', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['abc', '0', '101', '1.5', '-3'])('Company Search rejects page size %s before any request', async (pageSize) => {
+  it.each(['abc', '1.5', '-3', '1e3'])('Company Search rejects page size %s before any request', async (pageSize) => {
     const spy = mockSuccess({ body: {} });
     await expect(runAction({ action: getCompanySearch, propsValue: { page_size: pageSize } })).rejects.toThrow(
-      'Page Size must be a whole number from 1 to 100',
+      'Page Size must be a whole number of 0 or more',
     );
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('sends large page sizes and enrich combinations unchanged for the vendor to handle', async () => {
+    const spy = mockSuccess({ body: {} });
+    await runAction({ action: getCompanySearch, propsValue: { page_size: '500' } });
+    await runAction({ action: getCompanySearch, propsValue: { page_size: '0' } });
+    await runAction({ action: getCompanySearch, propsValue: { page_size: '100', enrich_profiles: 'enrich' } });
+    await runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '9999', enrich_profiles: 'enrich' } });
+    await runAction({ action: getStudentListing, propsValue: { page_size: '200001' } });
+    expect(spy.mock.calls.map((call) => call[0].queryParams?.['page_size'])).toEqual(['500', '0', '100', '9999', '200001']);
   });
 
   it('Personal Email and Personal Contact accept 0 (no limit) and reject non-numbers', async () => {
@@ -183,8 +193,8 @@ describe('input validation', () => {
     expect(spy.mock.calls[0][0].queryParams).toEqual({ profile_url: 'https://x', page_size: '0' });
     expect(spy.mock.calls[1][0].queryParams).toEqual({ profile_url: 'https://x', page_size: '0' });
     await expect(
-      runAction({ action: getPersonalEmail, propsValue: { profile_url: 'https://x', page_size: 'abc' } }),
-    ).rejects.toThrow('Page Size');
+      runAction({ action: getPersonalEmail, propsValue: { profile_url: 'https://x', page_size: '-1' } }),
+    ).rejects.toThrow('Page Size must be a whole number of 0 or more');
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
@@ -195,28 +205,6 @@ describe('input validation', () => {
       runAction({ action: getPersonalContact, propsValue: { profile_url: 'a', facebook_profile_url: 'b' } }),
     ).rejects.toThrow('exactly one');
     expect(spy).not.toHaveBeenCalled();
-  });
-
-  it('Employee Listing allows 9999 but caps enriched pages at 10', async () => {
-    const spy = mockSuccess({ body: {} });
-    await runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '9999' } });
-    expect(spy).toHaveBeenCalledTimes(1);
-    await expect(
-      runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '10000' } }),
-    ).rejects.toThrow('from 1 to 9999');
-    await expect(
-      runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '11', enrich_profiles: 'enrich' } }),
-    ).rejects.toThrow('10 or less when Enrich Profiles');
-    expect(spy).toHaveBeenCalledTimes(1);
-  });
-
-  it('Student Listing accepts up to 200000', async () => {
-    const spy = mockSuccess({ body: {} });
-    await runAction({ action: getStudentListing, propsValue: { page_size: '200000' } });
-    expect(spy).toHaveBeenCalledTimes(1);
-    await expect(runAction({ action: getStudentListing, propsValue: { page_size: '200001' } })).rejects.toThrow(
-      'from 1 to 200000',
-    );
   });
 
   it('includes the network error cause', async () => {

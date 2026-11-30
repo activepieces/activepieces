@@ -158,7 +158,7 @@ export const getEmployeeListing = createAction({
     }),
   },
   async run(context) {
-    const pageSize = parsePageSize({ value: context.propsValue.page_size, min: 1, max: 9999, enrichProfiles: context.propsValue.enrich_profiles });
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
     return await enrichlayerApiCall({
       apiKey: context.auth.secret_text,
       path: ENDPOINTS.EMPLOYEE_LISTING,

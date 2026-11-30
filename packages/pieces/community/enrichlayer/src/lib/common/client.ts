@@ -8,7 +8,6 @@ import { isNil } from '@activepieces/pieces-framework';
 
 const MAX_VENDOR_TEXT = 500;
 const REQUEST_TIMEOUT_MS = 120_000;
-const ENRICHED_PAGE_SIZE_MAX = 10;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -177,28 +176,17 @@ export function requireAtLeastOne({
 
 export function parsePageSize({
   value,
-  min,
-  max,
-  enrichProfiles,
 }: {
   value: string | undefined;
-  min: number;
-  max: number;
-  enrichProfiles?: string;
 }): string | undefined {
   if (isNil(value) || value.trim() === '') {
     return undefined;
   }
   const text = value.trim();
   const size = Number(text);
-  if (!/^\d+$/.test(text) || !Number.isSafeInteger(size) || size < min || size > max) {
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(size)) {
     throw new Error(
-      `Page Size must be a whole number from ${min} to ${max} (got "${text.slice(0, 50)}").`,
-    );
-  }
-  if (enrichProfiles === 'enrich' && size > ENRICHED_PAGE_SIZE_MAX) {
-    throw new Error(
-      `Page Size must be ${ENRICHED_PAGE_SIZE_MAX} or less when Enrich Profiles is set to Enrich (got ${size}).`,
+      `Page Size must be a whole number of 0 or more (got "${text.slice(0, 50)}").`,
     );
   }
   return String(size);

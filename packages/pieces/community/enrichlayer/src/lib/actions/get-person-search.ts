@@ -369,7 +369,7 @@ export const getPersonSearch = createAction({
     }),
   },
   async run(context) {
-    const pageSize = parsePageSize({ value: context.propsValue.page_size, min: 1, max: 100, enrichProfiles: context.propsValue.enrich_profiles });
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
     return await enrichlayerApiCall({
       apiKey: context.auth.secret_text,
       path: ENDPOINTS.PERSON_SEARCH,

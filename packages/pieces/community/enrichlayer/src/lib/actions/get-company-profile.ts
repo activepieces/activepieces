@@ -220,7 +220,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -231,7 +231,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -242,7 +242,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -253,7 +253,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -265,7 +265,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -273,12 +273,12 @@ export const getCompanyProfile = createAction({
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
       description:
-        'Control how cached data is used. When left empty, Enrich Layer uses its default (If Recent).',
+        "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
           { label: 'If Present', value: 'if-present' },
-          { label: 'If Recent (+1 credit)', value: 'if-recent' },
+          { label: 'If Recent', value: 'if-recent' },
         ],
       },
     }),
@@ -288,7 +288,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'On Error (default)', value: 'on-error' },
+          { label: 'On Error', value: 'on-error' },
           { label: 'Never', value: 'never' },
         ],
       },
