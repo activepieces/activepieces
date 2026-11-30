@@ -15,6 +15,10 @@ async function fetchEvents({ token, siteId }: { token: string; siteId: unknown }
   });
 }
 
+function seenKeyFor(siteId: unknown): string {
+  return `${SEEN_KEY}_${String(siteId)}`;
+}
+
 export const newEventName = createTrigger({
   auth: fathomAuth,
   name: 'new_event_name',
@@ -37,26 +41,32 @@ export const newEventName = createTrigger({
     created_at: '2026-11-30 10:00:00',
   },
   async onEnable({ auth, store, propsValue }) {
+    const key = seenKeyFor(propsValue.site_id);
+    const seen = await store.get<string[]>(key);
+    if (Array.isArray(seen)) {
+      return;
+    }
     const events = await fetchEvents({ token: auth.secret_text, siteId: propsValue.site_id });
-    await store.put(SEEN_KEY, events.map((event) => event.name));
+    await store.put(key, events.map((event) => event.name));
   },
-  async onDisable({ store }) {
-    await store.delete(SEEN_KEY);
+  async onDisable() {
+    return;
   },
   async test({ auth, propsValue }) {
     const events = await fetchEvents({ token: auth.secret_text, siteId: propsValue.site_id });
     return events.slice(0, 5);
   },
   async run({ auth, store, propsValue }) {
+    const key = seenKeyFor(propsValue.site_id);
     const events = await fetchEvents({ token: auth.secret_text, siteId: propsValue.site_id });
-    const seen = await store.get<string[]>(SEEN_KEY);
+    const seen = await store.get<string[]>(key);
     if (!Array.isArray(seen)) {
-      await store.put(SEEN_KEY, events.map((event) => event.name));
+      await store.put(key, events.map((event) => event.name));
       return [];
     }
     const seenNames = new Set(seen);
     const fresh = events.filter((event) => !seenNames.has(event.name));
-    await store.put(SEEN_KEY, events.map((event) => event.name));
+    await store.put(key, events.map((event) => event.name));
     return fresh;
   },
 });

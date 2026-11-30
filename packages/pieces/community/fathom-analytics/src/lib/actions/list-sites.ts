@@ -9,7 +9,7 @@ export const listSites = createAction({
   displayName: 'List Sites',
   description: 'Return a list of all sites this API key has access to.',
   audience: 'both',
-  classification: 'READ',
+  classification: 'SEARCH',
   aiMetadata: {
     description:
       'List the Fathom Analytics sites the API token can access, oldest first, with each site\'s ID, name, sharing setting and timezone. Use it to find a site ID before calling site-, event-, milestone- or stats actions. Returns one page; when has_more is true, call again with starting_after set to the last site ID. Read-only and safe to repeat.',

@@ -10,7 +10,7 @@ export const listEvents = createAction({
   displayName: 'List Events',
   description: 'List the custom events tracked on a site, sorted by name. Fathom returns up to 1000 events per page.',
   audience: 'both',
-  classification: 'READ',
+  classification: 'SEARCH',
   aiMetadata: {
     description:
       'List the custom events tracked on a Fathom Analytics site, sorted by name, up to 1000 per page. Events have no ID: the event name is the identifier used by Get Event Stats and Create Event. When has_more is true, call again with starting_after set to the last event name. Read-only and safe to repeat.',

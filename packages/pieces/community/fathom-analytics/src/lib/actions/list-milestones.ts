@@ -10,7 +10,7 @@ export const listMilestones = createAction({
   displayName: 'List Milestones',
   description: 'List the milestones (dated annotations) on a site.',
   audience: 'both',
-  classification: 'READ',
+  classification: 'SEARCH',
   aiMetadata: {
     description:
       'List the milestones on a Fathom Analytics site, by site ID. A milestone is a named date marker on the dashboard (e.g. "Launch"). Returns milestone IDs, names and dates. When has_more is true, call again with starting_after set to the last milestone ID. Read-only and safe to repeat.',

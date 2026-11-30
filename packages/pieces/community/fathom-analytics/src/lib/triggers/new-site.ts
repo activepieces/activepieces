@@ -36,11 +36,15 @@ export const newSite = createTrigger({
     created_at: '2026-11-30 10:00:00',
   },
   async onEnable({ auth, store }) {
+    const seen = await store.get<string[]>(SEEN_KEY);
+    if (Array.isArray(seen)) {
+      return;
+    }
     const sites = await fetchSites(auth.secret_text);
     await store.put(SEEN_KEY, sites.map((site) => site.id));
   },
-  async onDisable({ store }) {
-    await store.delete(SEEN_KEY);
+  async onDisable() {
+    return;
   },
   async test({ auth }) {
     const sites = await fetchSites(auth.secret_text);

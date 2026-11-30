@@ -68,6 +68,17 @@ describe('new_site trigger', () => {
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'D' }] } });
     await expect(newSite.run(context)).resolves.toEqual([{ id: 'D' }]);
   });
+  it('keeps its checkpoint across a republish (onDisable then onEnable)', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A' }] } });
+    await newSite.onEnable(context);
+    await newSite.onDisable(context);
+    await newSite.onEnable(context);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'B' }]);
+  });
 });
 
 describe('new_event_name trigger', () => {
@@ -91,7 +102,18 @@ describe('new_event_name trigger', () => {
     reply({ body: { has_more: true, data: [{ name: 'A' }, { name: 'B' }] } });
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'busy' }), { status: 503 }));
     await expect(newEventName.run(context)).rejects.toThrow(/503/);
-    expect(data.get('fathom_new_event_name_seen')).toEqual(['A']);
+    expect(data.get('fathom_new_event_name_seen_S')).toEqual(['A']);
+  });
+  it('keeps a separate checkpoint per site', async () => {
+    const data = new Map();
+    reply({ body: { has_more: false, data: [{ name: 'A' }] } });
+    await newEventName.onEnable(makeContext({ propsValue: { site_id: 'S' }, data }));
+    const other = makeContext({ propsValue: { site_id: 'T' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'X' }, { name: 'Y' }] } });
+    await newEventName.onEnable(other);
+    reply({ body: { has_more: false, data: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }] } });
+    await expect(newEventName.run(other)).resolves.toEqual([{ name: 'Z' }]);
+    expect(data.get('fathom_new_event_name_seen_S')).toEqual(['A']);
   });
 });
 
