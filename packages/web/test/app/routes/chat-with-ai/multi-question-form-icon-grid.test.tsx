@@ -20,7 +20,8 @@ describe('MultiQuestionForm icon grid', () => {
       <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={onSubmit} />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Type your answer...'), {
+    fireEvent.click(screen.getByText('Something else…'));
+    fireEvent.change(screen.getByPlaceholderText('Something else…'), {
       target: { value: 'Fastmail' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -28,20 +29,19 @@ describe('MultiQuestionForm icon grid', () => {
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Fastmail');
   });
 
-  it('keeps arrow keys working in the answer field under the icon grid', () => {
-    render(<MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />);
-    const input = screen.getByPlaceholderText('Type your answer...');
-
-    expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(true);
-    expect(fireEvent.keyDown(input, { key: 'ArrowDown' })).toBe(true);
-  });
-
-  it('shows Skip under the icon grid', () => {
+  it('keeps Send disabled until a tile is picked, and picking does not send', () => {
+    const onSubmit = vi.fn();
     render(
-      <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />,
+      <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={onSubmit} />,
     );
+    const send = screen.getByRole('button', { name: 'Send' });
 
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+    expect(send.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByText('Outlook'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(send);
+
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Outlook');
   });
 });
 
