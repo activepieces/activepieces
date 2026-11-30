@@ -1,11 +1,14 @@
 import { isNil } from '@activepieces/core-utils'
-import { type ApLogger } from '@activepieces/server-utils'
-import { ApEnvironment, ExecutionMode } from '@activepieces/shared'
+import { type ApLogger, systemUsage } from '@activepieces/server-utils'
+import { ApEnvironment, ExecutionMode, SandboxMemoryUsage } from '@activepieces/shared'
 import { createSandboxForJob } from './create-sandbox-for-job'
 import { Sandbox } from './sandbox/types'
 import { SandboxSettings } from './types'
 
+const BYTES_PER_KB = 1024
+
 let devPiecesGeneration = 0
+let warnedMemoryUnreadable = false
 
 export function markDevPiecesRebuilt(): void {
     devPiecesGeneration++
@@ -16,16 +19,21 @@ export function createSandboxManager({ boxId, basePath, getSettings }: { boxId: 
     let currentSandboxDevPiecesGeneration = devPiecesGeneration
 
     return {
-        acquire(params: { log: ApLogger }): Sandbox {
+        async acquire(params: { log: ApLogger }): Promise<Sandbox> {
             const builtBeforeDevPiecesRebuild = currentSandboxDevPiecesGeneration < devPiecesGeneration
-            if (canReuseSandbox(getSettings) && currentSandbox && currentSandbox.isReady() && !builtBeforeDevPiecesRebuild) {
-                return currentSandbox
+            const reusableSandbox = canReuseSandbox(getSettings) && currentSandbox && currentSandbox.isReady() && !builtBeforeDevPiecesRebuild ? currentSandbox : null
+            const reachedRecycleThreshold = !isNil(reusableSandbox) && await hasReachedRecycleThreshold({ sandbox: reusableSandbox, settings: getSettings(), log: params.log })
+            if (!isNil(reusableSandbox) && !reachedRecycleThreshold) {
+                return reusableSandbox
             }
             if (currentSandbox) {
-                params.log.info(builtBeforeDevPiecesRebuild ? 'Dev pieces were rebuilt, replacing stale sandbox' : 'Sandbox not ready or not reusable, creating fresh one')
-                currentSandbox.shutdown().catch((err) =>
+                params.log.info({ sandbox: { id: currentSandbox.id } }, replaceReason({ reachedRecycleThreshold, builtBeforeDevPiecesRebuild }))
+                const shutdown = currentSandbox.shutdown().catch((err) =>
                     params.log.error({ error: err }, 'Error shutting down previous sandbox'),
                 )
+                if (reachedRecycleThreshold) {
+                    await shutdown
+                }
             }
             currentSandbox = createSandboxForJob({ ...params, boxId, reusable: canReuseSandbox(getSettings), basePath, getSettings })
             currentSandboxDevPiecesGeneration = devPiecesGeneration
@@ -55,14 +63,39 @@ export function createSandboxManager({ boxId, basePath, getSettings }: { boxId: 
             if (isNil(pid)) {
                 return null
             }
+            const sandbox = currentSandbox
             return {
-                sandboxId: currentSandbox.id,
+                sandboxId: sandbox.id,
                 boxId,
                 pid,
-                busy: currentSandbox.isBusy(),
+                busy: sandbox.isBusy(),
+                getMemoryUsage: () => sandbox.getMemoryUsage(),
             }
         },
     }
+}
+
+async function hasReachedRecycleThreshold({ sandbox, settings, log }: { sandbox: Sandbox, settings: SandboxSettings, log: ApLogger }): Promise<boolean> {
+    const thresholdPercent = Number(settings.RECYCLE_SANDBOX_AT)
+    const memoryLimitKb = Number(settings.SANDBOX_MEMORY_LIMIT)
+    const pid = sandbox.getPid()
+    if (isNil(settings.RECYCLE_SANDBOX_AT) || isNil(pid) || !(thresholdPercent > 0) || !(memoryLimitKb > 0)) {
+        return false
+    }
+    const memoryByPid = await systemUsage.getProcessTreeMemoryBytesByPids([pid])
+    const memoryBytes = memoryByPid.get(pid) ?? 0
+    if (memoryBytes === 0 && !warnedMemoryUnreadable) {
+        warnedMemoryUnreadable = true
+        log.warn({ sandbox: { id: sandbox.id } }, 'Could not read sandbox memory, AP_RECYCLE_SANDBOX_AT has no effect until it can be read')
+    }
+    return memoryBytes >= memoryLimitKb * BYTES_PER_KB * thresholdPercent / 100
+}
+
+function replaceReason({ reachedRecycleThreshold, builtBeforeDevPiecesRebuild }: { reachedRecycleThreshold: boolean, builtBeforeDevPiecesRebuild: boolean }): string {
+    if (reachedRecycleThreshold) {
+        return 'Sandbox memory reached AP_RECYCLE_SANDBOX_AT, replacing it with a fresh one'
+    }
+    return builtBeforeDevPiecesRebuild ? 'Dev pieces were rebuilt, replacing stale sandbox' : 'Sandbox not ready or not reusable, creating fresh one'
 }
 
 function canReuseSandbox(getSettings: () => SandboxSettings): boolean {
@@ -85,10 +118,11 @@ export type ActiveSandboxInfo = {
     boxId: number
     pid: number
     busy: boolean
+    getMemoryUsage: () => Promise<SandboxMemoryUsage | null>
 }
 
 export type SandboxManager = {
-    acquire(params: { log: ApLogger }): Sandbox
+    acquire(params: { log: ApLogger }): Promise<Sandbox>
     invalidate(log: ApLogger): Promise<void>
     release(log: ApLogger): Promise<void>
     shutdown(log: ApLogger): Promise<void>
