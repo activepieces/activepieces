@@ -220,19 +220,18 @@ export function ProjectPickerCard({
       <div role="radiogroup" aria-label={title} className="flex flex-col gap-1">
         <div
           className={cn(
-            'flex flex-col gap-1',
-            (expanded || !collapsible) &&
-              'max-h-80 overflow-y-auto [&>*]:shrink-0',
+            'flex max-h-80 flex-col gap-1 overflow-y-auto [&>*]:shrink-0',
+            searchable && 'min-h-35',
           )}
         >
           {matches.length === 0 ? (
-            <div className="flex min-h-24 items-center justify-center text-sm text-gray-11">
+            <div className="flex min-h-24 flex-1 items-center justify-center text-sm text-gray-11">
               {t('No projects match "{query}"', { query: search.trim() })}
             </div>
           ) : (
             <>
               {headWithPinned.map((row, index) => renderRow(row, index))}
-              <Collapsible open={expanded}>
+              <Collapsible open={expanded} className="contents">
                 <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
                   <div className="flex flex-col gap-1">
                     {tailRows.map((row, index) =>

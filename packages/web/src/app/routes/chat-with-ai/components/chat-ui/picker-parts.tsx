@@ -78,7 +78,7 @@ export const ChoiceActionRow = forwardRef<HTMLDivElement, ChoiceActionRowProps>(
       <div
         className={cn(
           'flex min-h-11 items-center gap-3 rounded-lg border border-transparent transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
-          '[&>[role]]:min-w-0 [&>[role]]:flex-1 [&>[role]]:self-stretch [&>[role]]:border-transparent [&>[role]]:bg-transparent [&>[role]]:hover:bg-transparent',
+          '[&>[role]]:min-w-0 [&>[role]]:flex-1 [&>[role]]:self-stretch [&>[role]]:min-h-10.5 [&>[role]]:border-0 [&>[role]]:bg-transparent [&>[role]]:hover:bg-transparent',
           action && 'pe-3',
           selected && 'border-accent-5 bg-accent-2 hover:bg-accent-2',
           disabled &&

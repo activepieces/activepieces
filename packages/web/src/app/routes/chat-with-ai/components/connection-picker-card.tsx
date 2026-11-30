@@ -573,46 +573,46 @@ export function ConnectionPickerCard({
         )}
 
         {showsList && (
-          <div
-            role="radiogroup"
-            aria-label={header.title}
-            className={cn(
-              'flex flex-col gap-1',
-              (expanded || query !== '') &&
-                'max-h-80 overflow-y-auto [&>*]:shrink-0',
-            )}
-          >
-            {matches.length === 0 ? (
-              <div className="flex min-h-24 items-center justify-center text-sm text-gray-11">
-                {t('No accounts match "{query}"', { query: search.trim() })}
-              </div>
-            ) : (
-              <>
-                {headWithPinned.map((conn, index) => renderRow(conn, index))}
-                <Collapsible open={expanded}>
-                  <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
-                    <div className="flex flex-col gap-1">
-                      {tailRows.map((conn, index) =>
-                        renderRow(conn, headWithPinned.length + index),
-                      )}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              </>
+          <div className={cn('flex flex-col gap-1', searchable && 'min-h-75')}>
+            <div
+              role="radiogroup"
+              aria-label={header.title}
+              className={cn(
+                'flex flex-col gap-1',
+                searchable && 'max-h-80 flex-1 overflow-y-auto [&>*]:shrink-0',
+              )}
+            >
+              {matches.length === 0 ? (
+                <div className="flex min-h-24 flex-1 items-center justify-center text-sm text-gray-11">
+                  {t('No accounts match "{query}"', { query: search.trim() })}
+                </div>
+              ) : (
+                <>
+                  {headWithPinned.map((conn, index) => renderRow(conn, index))}
+                  <Collapsible open={expanded} className="contents">
+                    <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
+                      <div className="flex flex-col gap-1">
+                        {tailRows.map((conn, index) =>
+                          renderRow(conn, headWithPinned.length + index),
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </>
+              )}
+            </div>
+            {collapsible && tailRows.length > 0 && (
+              <PickerLink
+                className="self-start"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+              >
+                {expanded
+                  ? t('Show less')
+                  : t('Show all {count}', { count: matches.length })}
+              </PickerLink>
             )}
           </div>
-        )}
-
-        {showsList && collapsible && tailRows.length > 0 && (
-          <PickerLink
-            className="self-start"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded
-              ? t('Show less')
-              : t('Show all {count}', { count: matches.length })}
-          </PickerLink>
         )}
 
         {hasConnections && !reconnectOnly && (
