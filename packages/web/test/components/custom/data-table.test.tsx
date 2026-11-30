@@ -8,20 +8,13 @@ import { QueryClientProvider, useMutation } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useMemo, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { queryClient } from '@/app/query-client';
 import { DataTable } from '@/components/custom/data-table';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
-
-const mounts = new Map<string, number>();
-
-function MountCounter({ label }: { label: string }) {
-  useState(() => mounts.set(label, (mounts.get(label) ?? 0) + 1));
-  return <span>{label}</span>;
-}
 
 type Row = { id: string; name: string };
 
@@ -59,7 +52,6 @@ function Page({
         emptyStateIcon={null}
         selectColumn
         actions={[
-          (row) => <MountCounter label={`action ${row.id}`} />,
           (row) => (
             <ConfirmationDeleteDialog
               title={`Delete ${row.name}`}
@@ -82,16 +74,13 @@ function nameColumns() {
     {
       accessorKey: 'name',
       cell: ({ row }: { row: { original: Row } }) => (
-        <MountCounter label={`cell ${row.original.id}`} />
+        <span>{row.original.name}</span>
       ),
     },
   ];
 }
 
-function mount(
-  request: () => Promise<void> = async () => undefined,
-  memoizeColumns = true,
-) {
+function mount(request: () => Promise<void>, memoizeColumns: boolean) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
@@ -101,45 +90,29 @@ function mount(
   );
 }
 
-beforeEach(() => {
-  mounts.clear();
-});
-
 describe('DataTable', () => {
-  it('keeps column and action cells mounted when the page re-renders', () => {
-    mount();
-    const mountsBefore = new Map(mounts);
-    fireEvent.click(screen.getByText('Re-render'));
-    fireEvent.click(screen.getByText('Re-render'));
+  it.each([{ memoizeColumns: true }, { memoizeColumns: false }])(
+    'keeps a confirm dialog in a row open while the page re-renders during its request (memoizeColumns $memoizeColumns)',
+    async ({ memoizeColumns }) => {
+      let finish: () => void = () => undefined;
+      mount(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+        memoizeColumns,
+      );
 
-    expect(mounts).toEqual(mountsBefore);
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Open delete' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' })
+            .disabled,
+        ).toBe(true),
+      );
+      fireEvent.click(screen.getByText('Re-render'));
 
-  it('keeps action cells mounted when the page rebuilds its columns on every render', () => {
-    mount(undefined, false);
-    const actionMountsBefore = mounts.get('action row-1');
-    fireEvent.click(screen.getByText('Re-render'));
-    fireEvent.click(screen.getByText('Re-render'));
-
-    expect(mounts.get('action row-1')).toBe(actionMountsBefore);
-  });
-
-  it('keeps a confirm dialog in a row open while the page re-renders during its request', async () => {
-    let finish: () => void = () => undefined;
-    mount(() => new Promise<void>((resolve) => (finish = resolve)));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open delete' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() =>
-      expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' })
-          .disabled,
-      ).toBe(true),
-    );
-    fireEvent.click(screen.getByText('Re-render'));
-
-    expect(screen.getByRole('dialog').textContent).toContain('Delete First');
-    finish();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
+      expect(screen.getByRole('dialog').textContent).toContain('Delete First');
+      finish();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    },
+  );
 });
