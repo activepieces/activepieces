@@ -1,4 +1,6 @@
-import { assertNotNullOrUndefined } from '@activepieces/core-utils'
+import { assertNotNullOrUndefined, isNil } from '@activepieces/core-utils'
+import { DatabaseType, RedisType } from '@activepieces/server-utils'
+import { ExecutionMode } from '@activepieces/shared'
 
 export type SystemProp = AppSystemProp
 
@@ -39,16 +41,13 @@ export enum AppSystemProp {
     ENVIRONMENT = 'ENVIRONMENT',
     EXECUTION_DATA_RETENTION_DAYS = 'EXECUTION_DATA_RETENTION_DAYS',
     EXECUTION_MODE = 'EXECUTION_MODE',
-    FEATUREBASE_API_KEY = 'FEATUREBASE_API_KEY',
     FILE_STORAGE_LOCATION = 'FILE_STORAGE_LOCATION',
-    FIREBASE_ADMIN_CREDENTIALS = 'FIREBASE_ADMIN_CREDENTIALS',
     FIREBASE_HASH_PARAMETERS = 'FIREBASE_HASH_PARAMETERS',
     FLOW_TIMEOUT_SECONDS = 'FLOW_TIMEOUT_SECONDS',
     GOOGLE_CLIENT_ID = 'GOOGLE_CLIENT_ID',
     GOOGLE_CLIENT_SECRET = 'GOOGLE_CLIENT_SECRET',
     HYPERDX_TOKEN = 'HYPERDX_TOKEN',
     INTERNAL_URL = 'INTERNAL_URL',
-    ISSUE_ARCHIVE_DAYS = 'ISSUE_ARCHIVE_DAYS',
     JWT_SECRET = 'JWT_SECRET',
     LOAD_TRANSLATIONS_FOR_DEV_PIECES = 'LOAD_TRANSLATIONS_FOR_DEV_PIECES',
     LOG_FILE = 'LOG_FILE',
@@ -72,7 +71,6 @@ export enum AppSystemProp {
     PAGE_ONCALL_WEBHOOK = 'PAGE_ONCALL_WEBHOOK',
     PAUSED_FLOW_TIMEOUT_DAYS = 'PAUSED_FLOW_TIMEOUT_DAYS',
     PIECES_SYNC_MODE = 'PIECES_SYNC_MODE',
-    WORKERS = 'WORKERS',
     POSTGRES_DATABASE = 'POSTGRES_DATABASE',
     POSTGRES_HOST = 'POSTGRES_HOST',
     POSTGRES_IDLE_TIMEOUT_MS = 'POSTGRES_IDLE_TIMEOUT_MS',
@@ -85,7 +83,6 @@ export enum AppSystemProp {
     POSTGRES_USERNAME = 'POSTGRES_USERNAME',
     POSTGRES_USE_SSL = 'POSTGRES_USE_SSL',
     PROJECT_RATE_LIMITER_ENABLED = 'PROJECT_RATE_LIMITER_ENABLED',
-    QUEUE_UI_ENABLED = 'QUEUE_UI_ENABLED',
     QUEUE_UI_PASSWORD = 'QUEUE_UI_PASSWORD',
     QUEUE_UI_USERNAME = 'QUEUE_UI_USERNAME',
     REDIS_DB = 'REDIS_DB',
@@ -116,7 +113,6 @@ export enum AppSystemProp {
     SENTRY_DSN = 'SENTRY_DSN',
     FRONTEND_SENTRY_DSN = 'FRONTEND_SENTRY_DSN',
     SKIP_PREWARM_CODES = 'SKIP_PREWARM_CODES',
-    SKIP_PROJECT_LIMITS_CHECK = 'SKIP_PROJECT_LIMITS_CHECK',
     SMTP_HOST = 'SMTP_HOST',
     SMTP_PASSWORD = 'SMTP_PASSWORD',
     SMTP_PORT = 'SMTP_PORT',
@@ -170,7 +166,12 @@ export const environmentVariables = {
         return value ? value === 'true' : undefined
     },
     getEnvironment: (prop: AppSystemProp): string | undefined => {
-        return process.env['AP_' + prop]
+        const value = process.env['AP_' + prop]
+        const allowedValues = ENUM_PROP_VALUES[prop]
+        if (!isNil(value) && !isNil(allowedValues) && !allowedValues.includes(value)) {
+            return undefined
+        }
+        return value
     },
     getEnvironmentOrThrow: (prop: AppSystemProp): string => {
         const value = environmentVariables.getEnvironment(prop)
@@ -179,3 +180,8 @@ export const environmentVariables = {
     },
 }
 
+const ENUM_PROP_VALUES: Partial<Record<AppSystemProp, string[]>> = {
+    [AppSystemProp.EXECUTION_MODE]: Object.values(ExecutionMode),
+    [AppSystemProp.DB_TYPE]: Object.values(DatabaseType),
+    [AppSystemProp.REDIS_TYPE]: Object.values(RedisType),
+}

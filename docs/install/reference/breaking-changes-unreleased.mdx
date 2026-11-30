@@ -10,11 +10,11 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Three retired environment values are no longer accepted
 
-Activepieces used to rewrite three old values at startup. It now refuses to start when it finds one, and the error names the replacement:
+Activepieces used to rewrite three old values at startup. It no longer does. A value it does not recognise is ignored and the default is used instead:
 
-- `AP_QUEUE_MODE=MEMORY` used to select the in-memory Redis. It is refused unless `AP_REDIS_TYPE=MEMORY` is also set.
-- `AP_EXECUTION_MODE=SANDBOXED` is refused. It used to mean `SANDBOX_PROCESS`.
-- `AP_DB_TYPE=SQLITE3` is refused. It used to mean `PGLITE`.
+- `AP_QUEUE_MODE` is no longer read. `AP_QUEUE_MODE=MEMORY` used to select the in-memory Redis.
+- `AP_EXECUTION_MODE=SANDBOXED` is ignored, so the default `UNSANDBOXED` applies. It used to mean `SANDBOX_PROCESS`.
+- `AP_DB_TYPE=SQLITE3` is ignored, so the default `POSTGRES` applies. It used to mean `PGLITE`.
 
 #### What you need to do
 
@@ -23,3 +23,54 @@ Before you upgrade, check your environment for these values and replace them:
 - `AP_QUEUE_MODE=MEMORY` → `AP_REDIS_TYPE=MEMORY`. Remove `AP_QUEUE_MODE` in every case; `AP_QUEUE_MODE=REDIS` never had an effect.
 - `AP_EXECUTION_MODE=SANDBOXED` → `AP_EXECUTION_MODE=SANDBOX_PROCESS`.
 - `AP_DB_TYPE=SQLITE3` → `AP_DB_TYPE=PGLITE`. Your data is still moved from SQLite to PGLite on first start.
+
+#### The queue UI turns on when its credentials are set
+
+`AP_QUEUE_UI_ENABLED` is no longer read. The queue UI at `/api/ui` is served whenever both `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` are set, and is off otherwise.
+
+#### What you need to do
+
+Remove `AP_QUEUE_UI_ENABLED`. If you set a username and password but kept the UI off, remove `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` to keep it off.
+
+#### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
+
+The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
+
+#### What you need to do
+
+If a flow calls a full URL on another host through Beehiiv's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Buffer 0.2.3: Custom API Call only sends to Buffer
+
+The **Custom API Call** action now accepts only `https://api.buffer.com` URLs, or a path relative to it. Before, any full URL was accepted and the Buffer API key was sent to it.
+
+#### What you need to do
+
+If a flow calls a full URL on another host through Buffer's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### `ap_get_piece_props` no longer returns the project's connections
+
+External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).
+
+#### What you need to do
+
+If an MCP client or prompt reads connections from `ap_get_piece_props`, call `ap_list_connections` instead, or let the user pick one in the connection picker.
+
+#### Microsoft Excel 365 0.10.0: trigger outputs and Get Worksheets change
+
+- **New Row in Table** now keys `values` by the table's header names when Use Header Names is on. Before, the header lookup failed silently and the keys were column letters. The trigger also stops re-sending rows it has already sent.
+- **Updated Row** no longer sends every existing row as `added` on its first check after you turn the flow on.
+- **New Row** names columns past Z as `AA`, `AB` and so on, instead of `[`, `\` and other characters.
+- **Get Worksheets** with an empty Limit now returns every worksheet, instead of none.
+
+#### What you need to do
+
+- If a later step reads New Row in Table values by column letter, map the header names instead.
+- If a later step reads New Row columns past Z, remap them to the new keys.
+- If you relied on an empty Limit in Get Worksheets returning nothing, set the Limit you want.
+
+Steps keep running on the version they were built with until you upgrade them.

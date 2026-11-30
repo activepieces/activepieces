@@ -1,5 +1,12 @@
+import { isNil } from '@activepieces/core-utils'
+import { ExecutionMode } from '@activepieces/shared'
+
 function env(prop: string) {
-    return process.env[prop]
+    const value = process.env[prop]
+    if (prop === WorkerSystemProp.EXECUTION_MODE && !isNil(value) && !EXECUTION_MODES.includes(value)) {
+        return undefined
+    }
+    return value
 }
 
 function getApiUrl(): string {
@@ -42,7 +49,6 @@ export enum WorkerSystemProp {
     LOKI_PASSWORD = 'AP_LOKI_PASSWORD',
     BETTERSTACK_TOKEN = 'AP_BETTERSTACK_TOKEN',
     BETTERSTACK_HOST = 'AP_BETTERSTACK_HOST',
-    LOAD_TRANSLATIONS_FOR_DEV_PIECES = 'AP_LOAD_TRANSLATIONS_FOR_DEV_PIECES',
     WORKER_GROUP_ID = 'AP_WORKER_GROUP_ID',
     WORKER_GROUP_SCOPE = 'AP_WORKER_GROUP_SCOPE',
     IS_CANARY_WORKER = 'AP_IS_CANARY_WORKER',
@@ -51,6 +57,7 @@ export enum WorkerSystemProp {
     EXECUTION_MODE = 'AP_EXECUTION_MODE',
     SANDBOX_MEMORY_LIMIT = 'AP_SANDBOX_MEMORY_LIMIT',
     REUSE_SANDBOX = 'AP_REUSE_SANDBOX',
+    RECYCLE_SANDBOX_AT = 'AP_RECYCLE_SANDBOX_AT',
     CACHE_BASE_PATH = 'AP_CACHE_BASE_PATH',
     PREWARM_CACHE_ON_STARTUP = 'AP_PREWARM_CACHE_ON_STARTUP',
 }
@@ -92,3 +99,5 @@ export const system = {
 }
 
 export { getApiUrl, getSocketUrl }
+
+const EXECUTION_MODES: string[] = Object.values(ExecutionMode)

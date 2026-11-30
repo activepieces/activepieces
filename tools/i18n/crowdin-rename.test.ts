@@ -72,6 +72,12 @@ describe('crowdinRename.commandOf', () => {
         expect(command).toEqual({ kind: 'undo', undoJournalFile: 'run.jsonl', journalFile: 'undo.jsonl' })
     })
 
+    it('finishes the renames after the sync from the rename journal and writes its own journal', () => {
+        const command = crowdinRename.commandOf({ commandLineArguments: ['--after-sync', 'run.jsonl', '--journal', 'after-sync.jsonl'] })
+
+        expect(command).toEqual({ kind: 'after-sync', renameJournalFile: 'run.jsonl', journalFile: 'after-sync.jsonl' })
+    })
+
     it('writes the journal to a default file when none is given', () => {
         const command = crowdinRename.commandOf({ commandLineArguments: ['--previous', 'old-dir', '--current', 'new-dir'] })
 

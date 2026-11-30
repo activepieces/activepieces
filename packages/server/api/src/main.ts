@@ -1,4 +1,4 @@
-import { aiDevtools, aiObservability, evlogSetup, retiredEnvValues } from '@activepieces/server-utils'
+import { aiDevtools, aiObservability, evlogSetup } from '@activepieces/server-utils'
 import { ApEnvironment } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
@@ -55,7 +55,6 @@ function setupTimeZone(): void {
 
 
 const main = async (): Promise<void> => {
-    retiredEnvValues.assertNoneSet({ env: process.env })
     setupTimeZone()
     await aiDevtools.register({ enabled: system.get(AppSystemProp.ENVIRONMENT) === ApEnvironment.DEVELOPMENT })
     if (system.isApp()) {

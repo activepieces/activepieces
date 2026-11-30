@@ -1,4 +1,4 @@
-import { aiDevtools, aiObservability, evlogSetup, retiredEnvValues } from '@activepieces/server-utils'
+import { aiDevtools, aiObservability, evlogSetup } from '@activepieces/server-utils'
 import { ApEnvironment } from '@activepieces/shared'
 import { getApiUrl, getSocketUrl, system, WorkerSystemProp } from './config/configs'
 import { logger } from './config/logger'
@@ -24,7 +24,6 @@ function flushLogsThenExit(): void {
 }
 
 async function main(): Promise<void> {
-    retiredEnvValues.assertNoneSet({ env: process.env })
     await aiDevtools.register({ enabled: system.get(WorkerSystemProp.ENVIRONMENT) === ApEnvironment.DEVELOPMENT })
     workerSystemSnapshot.start()
     const containerType = system.get(WorkerSystemProp.CONTAINER_TYPE) ?? 'WORKER_AND_APP'
