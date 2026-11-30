@@ -191,7 +191,7 @@ function parseJsonValue(value: unknown): unknown {
   }
 }
 
-function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly }: BuildOptionsParams): ExtractionOptions {
+function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly, rejectUnusedRange }: BuildOptionsParams): ExtractionOptions {
   const options: ExtractionOptions = {};
   for (const flag of OPTION_FLAGS) {
     const value = flags[flag];
@@ -200,6 +200,9 @@ function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly }: BuildOptionsP
     }
   }
   const hasRange = pageFrom !== undefined || pageTo !== undefined;
+  if (rejectUnusedRange === true && hasRange && options.specificPageProcessing !== true) {
+    throw new Error('Page From/To are set but Specific Page Processing is not Yes — set it to Yes, or clear Page From and Page To.');
+  }
   if (allowRangeOnly === true && hasRange && options.specificPageProcessing === false) {
     throw new Error('Page From/To are set but Specific Page Processing is No — set it to Yes, or clear Page From and Page To.');
   }
@@ -332,6 +335,32 @@ function buildUpdateDetails({ name, description, language, fields, options }: Up
   };
 }
 
+function mergeOptions({ current, update }: { current: unknown; update: ExtractionOptions }): Record<string, unknown> {
+  const base = isRecord(current) ? current : {};
+  const merged: Record<string, unknown> = { ...base, ...update };
+  if (update.specificPageProcessing === false) {
+    delete merged['specificPageProcessingOptions'];
+  }
+  if (update.specificPageProcessingOptions && update.specificPageProcessing === undefined) {
+    merged['specificPageProcessing'] = true;
+  }
+  return merged;
+}
+
+async function updateExtraction({ apiKey, extractionId, extractionDetails }: { apiKey: string; extractionId: string; extractionDetails: Record<string, unknown> }): Promise<unknown> {
+  if (Object.keys(extractionDetails).length === 0) {
+    throw new Error('Set at least one value to update.');
+  }
+  const update = extractionDetails['options'];
+  const details = { ...extractionDetails };
+  if (isRecord(update)) {
+    const view = await request({ apiKey, method: HttpMethod.POST, path: '/viewExtraction', body: { extractionId }, operation: 'view extraction' });
+    const current = isRecord(view) && isRecord(view['extractionDetails']) ? view['extractionDetails']['options'] : undefined;
+    details['options'] = mergeOptions({ current, update });
+  }
+  return request({ apiKey, method: HttpMethod.PATCH, path: '/updateExtraction', body: { extractionId, extractionDetails: details }, operation: 'update extraction' });
+}
+
 function buildDeleteBody({ scope, extractionId, batchId, fileId }: DeleteBodyInput): Record<string, string> {
   const id = readText(extractionId);
   if (!id) {
@@ -430,7 +459,7 @@ const LANGUAGES = [
   'Vietnamese',
 ];
 
-export const extractaApi = { request };
+export const extractaApi = { request, updateExtraction };
 
 export const extractaHelpers = {
   isRecord,
@@ -450,6 +479,7 @@ export const extractaHelpers = {
   parseOptionalFields,
   buildUpdateDetails,
   buildDeleteBody,
+  mergeOptions,
   validatePageRange,
   readUploadFiles,
   flattenBatches,
@@ -513,6 +543,7 @@ type BuildOptionsParams = {
   pageFrom?: number;
   pageTo?: number;
   allowRangeOnly?: boolean;
+  rejectUnusedRange?: boolean;
 };
 
 type UpdateDetailsInput = {

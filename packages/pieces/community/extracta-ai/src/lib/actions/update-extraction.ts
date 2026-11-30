@@ -1,5 +1,4 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
 import { extractaAiAuth } from '../common/auth';
 import { extractaApi, extractaHelpers, LANGUAGES } from '../common/client';
 import { extractionOptionProps } from './create-extraction';
@@ -12,7 +11,7 @@ export const updateExtraction = createAction({
   audience: 'ai',
   classification: 'WRITE',
   aiMetadata: {
-    description: 'Updates an existing Extracta.ai extraction (extractionId from Create Extraction or the user). Only the parameters you pass are sent; omitted ones stay unchanged. fields, when given, uses the same JSON format as Create Extraction (string fields need "example") and replaces the whole field list, so read the current fields with Get Extraction first and send the full list. Option flags are "yes"/"no". Affects only files uploaded afterwards. Idempotent: repeating the same update leaves the same configuration.',
+    description: 'Updates an existing Extracta.ai extraction (extractionId from Create Extraction or the user). Only the parameters you pass are changed; omitted ones stay unchanged (option flags you do not set keep their current values: the action reads the extraction first and sends the merged options, because Extracta replaces the whole options object). fields, when given, uses the same JSON format as Create Extraction ("example" is required on every string field and on array-of-strings items) and replaces the whole field list, so read the current fields with Get Extraction first and send the full list. Option flags are "yes"/"no". Affects only files uploaded afterwards. Idempotent: repeating the same update leaves the same configuration.',
     idempotent: true,
   },
   outputSchema: {
@@ -39,7 +38,7 @@ export const updateExtraction = createAction({
     }),
     fields: Property.LongText({
       displayName: 'Fields',
-      description: 'Full replacement JSON array of fields, same format as Create Extraction. Leave empty to keep the current fields.',
+      description: 'Full replacement JSON array of fields, same format as Create Extraction ("example" is required on every string field and on arrays of strings). Leave empty to keep the current fields.',
       required: false,
     }),
     description: Property.LongText({
@@ -67,15 +66,6 @@ export const updateExtraction = createAction({
       allowRangeOnly: true,
     });
     const extractionDetails = extractaHelpers.buildUpdateDetails({ name, description, language, fields, options });
-    if (Object.keys(extractionDetails).length === 0) {
-      throw new Error('Set at least one value to update.');
-    }
-    return extractaApi.request({
-      apiKey: context.auth.secret_text,
-      method: HttpMethod.PATCH,
-      path: '/updateExtraction',
-      body: { extractionId, extractionDetails },
-      operation: 'update extraction',
-    });
+    return extractaApi.updateExtraction({ apiKey: context.auth.secret_text, extractionId, extractionDetails });
   },
 });

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { HttpError } from '@activepieces/pieces-common';
-import { extractaHelpers } from '../src/lib/common/client';
+import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { extractaApi, extractaHelpers } from '../src/lib/common/client';
 import { extractaWebhook } from '../src/lib/common/webhook';
 
 function sign({ secret, result }: { secret: string; result: unknown }): string {
@@ -285,5 +285,66 @@ describe('misc hardening', () => {
     expect(message.length).toBeLessThan(450);
     const read = new HttpError({}, { status: 500, responseBody: 'boom' });
     expect(extractaHelpers.mapError({ error: read, operation: 'get credits', mayHaveApplied: false }).message).not.toContain('may still');
+  });
+});
+
+describe('updateExtraction options merge', () => {
+  function mockApi({ currentOptions }: { currentOptions: Record<string, unknown> }) {
+    return vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (req) => ({
+      status: 200,
+      headers: {},
+      body: req.url.endsWith('/viewExtraction')
+        ? { extractionId: 'e1', extractionDetails: { options: currentOptions } }
+        : { status: 'updated', updatedAt: 1, extractionId: 'e1' },
+    }));
+  }
+
+  it('reads current options and preserves untouched flags', async () => {
+    const spy = mockApi({ currentOptions: { hasTable: true, longDocument: true } });
+    await extractaApi.updateExtraction({ apiKey: 'k', extractionId: 'e1', extractionDetails: { options: { hasTable: false } } });
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[0][0].url).toContain('/viewExtraction');
+    const patch = spy.mock.calls[1][0];
+    expect(patch.method).toBe(HttpMethod.PATCH);
+    expect(patch.body).toEqual({ extractionId: 'e1', extractionDetails: { options: { hasTable: false, longDocument: true } } });
+    spy.mockRestore();
+  });
+
+  it('sends no options and skips the read when no option is set', async () => {
+    const spy = mockApi({ currentOptions: { hasTable: true } });
+    await extractaApi.updateExtraction({ apiKey: 'k', extractionId: 'e1', extractionDetails: { name: 'New' } });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0].body).toEqual({ extractionId: 'e1', extractionDetails: { name: 'New' } });
+    spy.mockRestore();
+  });
+
+  it('turns page processing on for a range-only update and drops the range when turned off', () => {
+    expect(extractaHelpers.mergeOptions({ current: { hasTable: true }, update: { specificPageProcessingOptions: { from: 1, to: 2 } } })).toEqual({
+      hasTable: true,
+      specificPageProcessing: true,
+      specificPageProcessingOptions: { from: 1, to: 2 },
+    });
+    expect(extractaHelpers.mergeOptions({ current: { specificPageProcessing: true, specificPageProcessingOptions: { from: 1, to: 2 } }, update: { specificPageProcessing: false } })).toEqual({
+      specificPageProcessing: false,
+    });
+  });
+
+  it('fails without sending anything when nothing is set', async () => {
+    const spy = mockApi({ currentOptions: {} });
+    await expect(extractaApi.updateExtraction({ apiKey: 'k', extractionId: 'e1', extractionDetails: {} })).rejects.toThrow('at least one value');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});
+
+describe('create extraction page range', () => {
+  it('rejects a range when Specific Page Processing is not yes', () => {
+    expect(() => extractaHelpers.buildOptions({ flags: {}, pageFrom: 1, pageTo: 2, rejectUnusedRange: true })).toThrow('Specific Page Processing is not Yes');
+    expect(() => extractaHelpers.buildOptions({ flags: { specificPageProcessing: false }, pageFrom: 1, rejectUnusedRange: true })).toThrow('Specific Page Processing is not Yes');
+    expect(extractaHelpers.buildOptions({ flags: { specificPageProcessing: true }, pageFrom: 1, pageTo: 2, rejectUnusedRange: true })).toEqual({
+      specificPageProcessing: true,
+      specificPageProcessingOptions: { from: 1, to: 2 },
+    });
+    expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 1, pageTo: 2 })).toEqual({});
   });
 });

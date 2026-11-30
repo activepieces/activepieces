@@ -11,7 +11,7 @@ export const createExtraction = createAction({
   audience: 'ai',
   classification: 'WRITE',
   aiMetadata: {
-    description: 'Creates an Extracta.ai extraction: a reusable template that says which fields to pull out of documents. Returns extractionId; then call Upload File with it to process documents and Get Extraction Results to read the data. fields is a JSON array; each item is {"key","description","type","example"} with type "string" (default; "example" is required for string fields), "object" (needs "properties": [fields]) or "array" (needs "items": {"type":"string","example"?} or {"type":"object","properties":[fields]}). Keys must be unique at each level. Option flags are "yes"/"no" and default to the vendor default (off). Not idempotent: every call creates a new extraction; there is no list endpoint, so keep the returned ID.',
+    description: 'Creates an Extracta.ai extraction: a reusable template that says which fields to pull out of documents. Returns extractionId; then call Upload File with it to process documents and Get Extraction Results to read the data. fields is a JSON array; each item is {"key","description","type","example"} with type "string" (default; "example" is required for string fields), "object" (needs "properties": [fields]) or "array" (needs "items": {"type":"string","example"} (example required) or {"type":"object","properties":[fields]}). Keys must be unique at each level. Option flags are "yes"/"no" and default to the vendor default (off). Not idempotent: every call creates a new extraction; there is no list endpoint, so keep the returned ID.',
     idempotent: false,
   },
   outputSchema: {
@@ -32,7 +32,7 @@ export const createExtraction = createAction({
     }),
     fields: Property.Json({
       displayName: 'Fields',
-      description: 'JSON array of fields, e.g. [{"key":"invoice_number","description":"Invoice number","type":"string","example":"INV-001"},{"key":"items","description":"Line items","type":"array","items":{"type":"object","properties":[{"key":"name","description":"Item name","type":"string","example":"Widget"}]}}]',
+      description: 'JSON array of fields, e.g. [{"key":"invoice_number","description":"Invoice number","type":"string","example":"INV-001"},{"key":"items","description":"Line items","type":"array","items":{"type":"object","properties":[{"key":"name","description":"Item name","type":"string","example":"Widget"}]}},{"key":"tags","description":"Tags","type":"array","items":{"type":"string","example":"urgent"}}]. "example" is required on every string field and on arrays of strings.',
       required: true,
     }),
     description: Property.LongText({
@@ -64,6 +64,7 @@ export const createExtraction = createAction({
         flags: extractaHelpers.readYesNoFlags(context.propsValue),
         pageFrom: pageFrom ?? undefined,
         pageTo: pageTo ?? undefined,
+        rejectUnusedRange: true,
       }),
       ...(extractaHelpers.readText(description) ? { description } : {}),
     };
