@@ -21,7 +21,29 @@ Which team gets asked to review comes entirely from `.github/CODEOWNERS` — the
 
 Enforcement is the **`Codeowners review` repository ruleset** (active on the default branch), not classic branch protection: `require_code_owner_review: true` plus `required_approving_review_count: 1` and `required_review_thread_resolution: true`. Eight bypass actors are configured, which is why an owner-team request can look non-blocking on some PRs.
 
+## Review tiers
+`pr-tier.yml` + `tools/scripts/pr-tier.ts` label every PR `tier-low`, `tier-medium` or `tier-high` from the GitHub file list. **Tier = cost if the PR is wrong: blast radius × how hard it is to undo × how late we'd notice.** High means "needs a close second look", so it is kept to about a quarter of PRs.
+- **high**: a non-test file in a risk zone:
+  - database, migrations and the piece upgrade register (stored flows)
+  - the flow run path (engine, worker minus chat agents, sandbox, job queue, the API's `flows/`, `pieces/` and `ai/` modules, and the engine and flow-schema parts of `core/execution`)
+  - money and access (server auth, roles, AppSumo, plans, secrets, signing keys, connections, web OAuth and feature-gating utils)
+  - code pieces share (framework, common, core-utils)
+  - release and deploy (cloud deploy, rollback, the self-hosted release, Docker, Helm, CODEOWNERS)
+  - core piece triggers
+  - any workflow line that adds `pull_request_target`, `workflow_run` or a `write` permission
+
+  The PR must fill `### If this goes wrong`.
+- **medium**: other app code (chat, web UI, prompts), CI and e2e workflows, core piece actions, community piece triggers, auth, deps, new pieces, more than one piece, deleted, skipped or unreadable test diffs, files AI agents follow.
+- **low**: docs, brain, translations, added or changed tests, an action fix in one community piece.
+
+Every zone has a named owner in CODEOWNERS: `platform` for the run path, stored data and the libraries pieces share, `ship-guardians` for release and deploy, and `core` (named on purpose) for auth, billing, AI and review rules. A test fails if a zone falls through to the `*` catch-all. Proposed team agreement: a tier-high PR gets its first owner review within one working day. The zones are an explicit list in `RISK_ZONES`, never keywords. A wrong tier is fixed by editing that list and re-running `bun tools/scripts/pr-tier-backtest.ts <since> [--list]` to see the effect. People can raise a tier by adding the label, and the bot never lowers one. Release notes don't use the tier.
+
+Calibration (2026-11, 1,021 main PRs since October): high 23%, medium 63%, low 13%. About 76% of a hand-checked sample of 50 high PRs deserved a close look. Of 44 PRs since June that a later fix or revert traced back, 34 were high, 10 medium and 0 low. The 10 medium misses are web UI and community pieces, which path rules can't tell apart. Low PRs already got human approval in a median of 25 min, while high PRs waited 31 h.
+
 ## Gotchas
+- **No auto-approve, on purpose.** A GitHub App can't be a code owner, so a bot approval only counts on unowned paths (docs, translations), and those already get human approval in about 25 min. A bot approver was built and cut (SRE-385). Never release `*.md`, `**/test/` or `**/i18n/` in CODEOWNERS: runtime chat prompts are `.md` under `src/assets/prompts`, `src/**/test/` can hold shipped code, and `tools/i18n/` runs with Crowdin secrets.
+- **Paths under `src/` are shipped code.** The classifier only treats `.test.`/`.spec.` files and `i18n/*.json` there as tests or translations. Everything else under `src/` is code, even a `.md` file or a `test/` folder.
+- **Piece triggers are tier-medium on purpose.** The worst piece bugs (RabbitMQ deleting messages PIE-892, Salesforce double runs PIE-1139, Notion trigger on but never running PIE-1005) were small trigger fixes, so a reviewer has to ask "does this lose, duplicate or silently stop events?"
 - **A local `packages/web` typecheck outlasts an agent's shell.** `npx turbo run build --filter=web^...` plus the web tsc takes over 10 minutes on a laptop, and Claude Code kills a foreground Bash call at 10, so an agent that runs it burns the full 10 minutes and gets nothing. Typecheck the other packages you touched locally (`npx tsc --noEmit -p tsconfig.app.json`) and leave web types to CI.
 - **Running Greptile locally (`greptile review`, CLI v3) with `-b main` diffs against your *local* `main`, which is usually stale, so it reviews other people's merged work too.** Run `git fetch origin` and pass the commit instead: `greptile review -b $(git rev-parse origin/main) --agent`. It reviews committed changes only and takes about 8 minutes (seen 2026-11-16).
 - **`engine/test/handler/flow-codes.test.ts` ("should mark step as FAILED on unhandled promise rejection") fails as RUNNING when the engine test run hits a heap OOM.** The same log shows `FATAL ERROR: Reached heap limit`. It fails on PRs that never touch the engine, so check for the OOM line and rerun the failed job (`gh run rerun <id> --failed`) before debugging (seen on #17037, 2026-10-30).
