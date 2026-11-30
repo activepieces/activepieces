@@ -13,7 +13,6 @@ describe('what the connection card offers', () => {
     ).toEqual({
       offersOtherAccounts: true,
       canContinue: true,
-      emptyMessage: 'noAccountYet',
     });
   });
 
@@ -50,28 +49,7 @@ describe('what the connection card offers', () => {
     ).toEqual({
       offersOtherAccounts: false,
       canContinue: false,
-      emptyMessage: 'loadFailed',
     });
-  });
-
-  it('says the load failed rather than claiming the agent account is gone', () => {
-    expect(
-      resolveConnectionCardState({
-        reconnectOnly: true,
-        connectionsFailed: true,
-        healthyCount: 0,
-      }).emptyMessage,
-    ).toBe('loadFailed');
-  });
-
-  it('says the pinned account is gone only when the server actually narrowed', () => {
-    expect(
-      resolveConnectionCardState({
-        reconnectOnly: true,
-        connectionsFailed: false,
-        healthyCount: 0,
-      }).emptyMessage,
-    ).toBe('pinnedAccountGone');
   });
 
   it('keeps a plain chat able to connect one when it has none', () => {
@@ -83,6 +61,5 @@ describe('what the connection card offers', () => {
 
     expect(state.offersOtherAccounts).toBe(true);
     expect(state.canContinue).toBe(false);
-    expect(state.emptyMessage).toBe('noAccountYet');
   });
 });

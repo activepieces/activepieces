@@ -32,6 +32,7 @@ export function useChoiceNavigation({
     tabIndexFor: (index) => (index === tabStop ? 0 : -1),
     focusCurrent: () => itemRefs.current[tabStop]?.focus(),
     onKeyDown: (index, e) => {
+      if (e.target !== e.currentTarget) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
         move({ index, delta: 1 });

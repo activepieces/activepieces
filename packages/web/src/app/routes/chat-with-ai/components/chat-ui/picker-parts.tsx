@@ -2,10 +2,13 @@ import { Search } from 'lucide-react';
 import { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react';
 
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { isEditableTarget } from '@/lib/dom-utils';
 import { cn } from '@/lib/utils';
 
 function focusOnMount(el: HTMLInputElement | null) {
-  if (el && !chatDom.composerFocused()) el.focus({ preventScroll: true });
+  if (el && !isEditableTarget(document.activeElement)) {
+    el.focus({ preventScroll: true });
+  }
 }
 
 export function PickerSearch({
@@ -23,7 +26,15 @@ export function PickerSearch({
         placeholder={placeholder}
         aria-label={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            chatDom.claimEscape(e.nativeEvent);
+            if (value) onChange('');
+            else e.currentTarget.blur();
+            return;
+          }
+          onKeyDown?.(e);
+        }}
         className="min-w-0 flex-1 bg-transparent text-sm leading-5 text-gray-12 outline-none placeholder:text-gray-9"
       />
     </label>

@@ -35,11 +35,6 @@ export function resolveConnectionCardState({
   return {
     offersOtherAccounts: !reconnectOnly && !connectionsFailed,
     canContinue: !reconnectOnly && healthyCount > 0,
-    emptyMessage: connectionsFailed
-      ? 'loadFailed'
-      : reconnectOnly
-      ? 'pinnedAccountGone'
-      : 'noAccountYet',
   };
 }
 
@@ -91,5 +86,4 @@ export type ProjectPickerData = {
 export type ConnectionCardState = {
   offersOtherAccounts: boolean;
   canContinue: boolean;
-  emptyMessage: 'loadFailed' | 'pinnedAccountGone' | 'noAccountYet';
 };

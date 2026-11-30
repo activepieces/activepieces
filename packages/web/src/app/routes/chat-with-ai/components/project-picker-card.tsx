@@ -71,16 +71,33 @@ export function ProjectPickerCard({
   const matches = collapsible
     ? named
     : named.filter(({ name }) => name.toLowerCase().includes(query));
-  const headRows = collapsible ? matches.slice(0, COLLAPSED_COUNT) : matches;
-  const tailRows = collapsible ? matches.slice(COLLAPSED_COUNT) : [];
-  const shownRows = expanded ? [...headRows, ...tailRows] : headRows;
-  const customIndex = shownRows.length;
-
-  const effectiveId = customOpen
+  const chosenId = customOpen
     ? null
     : pickedId && named.some(({ project }) => project.id === pickedId)
     ? pickedId
-    : headRows[0]?.project.id ?? null;
+    : named[0]?.project.id ?? null;
+  const effectiveId = matches.some(({ project }) => project.id === chosenId)
+    ? chosenId
+    : null;
+
+  const selectedBeyondHead =
+    collapsible &&
+    !expanded &&
+    effectiveId !== null &&
+    matches.findIndex(({ project }) => project.id === effectiveId) >=
+      COLLAPSED_COUNT;
+  const pinnedRow = selectedBeyondHead
+    ? matches.find(({ project }) => project.id === effectiveId)
+    : undefined;
+  const headRows = collapsible ? matches.slice(0, COLLAPSED_COUNT) : matches;
+  const headWithPinned = pinnedRow ? [...headRows, pinnedRow] : headRows;
+  const tailRows = collapsible
+    ? matches
+        .slice(COLLAPSED_COUNT)
+        .filter(({ project }) => project.id !== pinnedRow?.project.id)
+    : [];
+  const shownRows = expanded ? [...headRows, ...tailRows] : headWithPinned;
+  const customIndex = shownRows.length;
 
   function handleSubmit() {
     if (customOpen) {
@@ -162,8 +179,9 @@ export function ProjectPickerCard({
     <AskCard>
       <StatusCardHeader
         title={title}
-        meta={t('{count} projects', { count: projects.length })}
-        metaClassName="text-[13px]"
+        meta={t('{count, plural, =1 {1 project} other {# projects}}', {
+          count: projects.length,
+        })}
       />
 
       {searchable && (
@@ -187,7 +205,8 @@ export function ProjectPickerCard({
         <div
           className={cn(
             'flex flex-col gap-1',
-            expanded && 'max-h-80 overflow-y-auto [&>*]:shrink-0',
+            (expanded || !collapsible) &&
+              'max-h-80 overflow-y-auto [&>*]:shrink-0',
           )}
         >
           {matches.length === 0 ? (
@@ -196,12 +215,12 @@ export function ProjectPickerCard({
             </div>
           ) : (
             <>
-              {headRows.map((row, index) => renderRow(row, index))}
+              {headWithPinned.map((row, index) => renderRow(row, index))}
               <Collapsible open={expanded}>
                 <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:animate-none">
                   <div className="flex flex-col gap-1">
                     {tailRows.map((row, index) =>
-                      renderRow(row, headRows.length + index),
+                      renderRow(row, headWithPinned.length + index),
                     )}
                   </div>
                 </CollapsibleContent>

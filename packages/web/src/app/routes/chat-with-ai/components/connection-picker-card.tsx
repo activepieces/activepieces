@@ -51,9 +51,12 @@ function connectionDetail({
 }): string | undefined {
   const detail = connection.project || undefined;
   if (isConnectionHealthy(status)) return detail;
-  const state =
-    status === AppConnectionStatus.MISSING ? t('missing') : t('expired');
+  const state = statusWord(status);
   return detail ? `${detail} · ${state}` : state;
+}
+
+function statusWord(status: AppConnectionStatus): string {
+  return status === AppConnectionStatus.MISSING ? t('missing') : t('expired');
 }
 
 function SelectedState({
@@ -185,7 +188,8 @@ export function ConnectionPickerCard({
   const {
     data: fetchedConnections,
     isLoading: isFetchingConnections,
-    isError: connectionsFailed,
+    isError,
+    errorUpdateCount,
     isFetching: isRefetchingConnections,
     refetch: refetchConnections,
   } = useQuery({
@@ -206,7 +210,10 @@ export function ConnectionPickerCard({
       };
     },
     enabled: shouldFetch,
+    retry: 1,
   });
+  const connectionsFailed =
+    isError || (errorUpdateCount > 0 && !fetchedConnections);
 
   const resolvedConnections =
     picker.connections ?? fetchedConnections?.connections ?? [];
@@ -267,11 +274,29 @@ export function ConnectionPickerCard({
     [healthyConnections, fullConnections],
   );
 
-  const selectedExternalId =
-    userSelectedExternalId &&
-    healthyConnections.some((c) => c.externalId === userSelectedExternalId)
+  const pickedStillHealthy = healthyConnections.some(
+    (c) => c.externalId === userSelectedExternalId,
+  );
+  const chosenExternalId = userSelectedExternalId
+    ? pickedStillHealthy
       ? userSelectedExternalId
-      : defaultExternalId;
+      : null
+    : defaultExternalId;
+
+  const allConnections = filteredPicker.connections;
+  const query = search.trim().toLowerCase();
+  const searchable = allConnections.length > SEARCH_THRESHOLD;
+  const collapsible = searchable && query === '';
+  const matches = query
+    ? allConnections.filter((c) =>
+        `${c.label} ${c.project}`.toLowerCase().includes(query),
+      )
+    : allConnections;
+  const selectedExternalId = matches.some(
+    (c) => c.externalId === chosenExternalId,
+  )
+    ? chosenExternalId
+    : null;
 
   const resolveWith = (conn: PickerConnection) => {
     setSelectedConnection(conn);
@@ -309,19 +334,11 @@ export function ConnectionPickerCard({
   const isRowDisabled = (conn: PickerConnection) =>
     reconnectOnly || !isConnectionHealthy(statusOf(conn));
 
-  const allConnections = filteredPicker.connections;
-  const query = search.trim().toLowerCase();
-  const searchable = allConnections.length > SEARCH_THRESHOLD;
-  const collapsible = searchable && query === '';
-  const matches = query
-    ? allConnections.filter((c) =>
-        `${c.label} ${c.project}`.toLowerCase().includes(query),
-      )
-    : allConnections;
-  const selectedBeyondHead = collapsible
-    ? matches.findIndex((c) => c.externalId === selectedExternalId) >=
-      COLLAPSED_COUNT
-    : false;
+  const selectedBeyondHead =
+    collapsible && !expanded && selectedExternalId !== null
+      ? matches.findIndex((c) => c.externalId === selectedExternalId) >=
+        COLLAPSED_COUNT
+      : false;
   const headRows = collapsible ? matches.slice(0, COLLAPSED_COUNT) : matches;
   const pinnedRow = selectedBeyondHead
     ? matches.find((c) => c.externalId === selectedExternalId)
@@ -357,7 +374,7 @@ export function ConnectionPickerCard({
     );
   }
 
-  if (shouldFetch && isFetchingConnections) {
+  if (shouldFetch && isFetchingConnections && errorUpdateCount === 0) {
     return null;
   }
 
@@ -379,12 +396,11 @@ export function ConnectionPickerCard({
   }
 
   const hasConnections = allConnections.length > 0;
-  const { offersOtherAccounts, canContinue, emptyMessage } =
-    resolveConnectionCardState({
-      reconnectOnly,
-      connectionsFailed,
-      healthyCount: healthyConnections.length,
-    });
+  const { offersOtherAccounts, canContinue } = resolveConnectionCardState({
+    reconnectOnly,
+    connectionsFailed,
+    healthyCount: healthyConnections.length,
+  });
   const showsList =
     hasConnections && !(reconnectOnly && allConnections.length === 1);
   const singleReconnect =
@@ -415,10 +431,14 @@ export function ConnectionPickerCard({
         ),
       };
     }
-    if (emptyMessage === 'loadFailed') {
+    if (connectionsFailed) {
       return {
         title: t('Which {name} account?', { name }),
-        meta: t('Could not load your accounts. Try again in a moment.'),
+        meta: (
+          <span className="whitespace-normal">
+            {t('Could not load your accounts. Try again in a moment.')}
+          </span>
+        ),
         trailing: (
           <Button
             size="sm"
@@ -468,15 +488,7 @@ export function ConnectionPickerCard({
         disabled={disabled}
         label={conn.label}
         description={detail}
-        ariaLabel={
-          disabled && detail
-            ? `${conn.label}, ${
-                status === AppConnectionStatus.MISSING
-                  ? t('missing')
-                  : t('expired')
-              }`
-            : undefined
-        }
+        ariaLabel={healthy ? undefined : `${conn.label}, ${statusWord(status)}`}
         tabIndex={navigation.tabIndexFor(index)}
         onSelect={() => setUserSelectedExternalId(conn.externalId)}
         onKeyDown={(e) => navigation.onKeyDown(index, e)}
@@ -487,6 +499,7 @@ export function ConnectionPickerCard({
               size="sm"
               variant="outline"
               className="px-3"
+              aria-label={t('Connect {name}', { name: conn.label })}
               disabled={isPieceLoading}
               onClick={handleNewConnection}
             >
@@ -524,7 +537,6 @@ export function ConnectionPickerCard({
           }
           title={header.title}
           meta={header.meta}
-          metaClassName="text-[13px]"
           trailing={header.trailing}
         />
 
@@ -551,7 +563,8 @@ export function ConnectionPickerCard({
             aria-label={header.title}
             className={cn(
               'flex flex-col gap-1',
-              expanded && 'max-h-80 overflow-y-auto [&>*]:shrink-0',
+              (expanded || query !== '') &&
+                'max-h-80 overflow-y-auto [&>*]:shrink-0',
             )}
           >
             {matches.length === 0 ? (
@@ -653,6 +666,6 @@ type ConnectionPickerCardProps = {
 
 type HeaderContent = {
   title: string;
-  meta: string;
+  meta: ReactNode;
   trailing?: ReactNode;
 };

@@ -50,7 +50,6 @@ export function McpReconnectCard({
         }
         title={t('Reconnect {name}', { name: reconnect.displayName })}
         meta={t('The connection needs a new sign-in')}
-        metaClassName="text-[13px]"
         trailing={
           continued ? (
             <motion.span

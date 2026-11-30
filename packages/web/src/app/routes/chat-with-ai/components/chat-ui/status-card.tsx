@@ -23,7 +23,6 @@ export function StatusCardHeader({
   title,
   titleText,
   meta,
-  metaClassName,
   trailing,
 }: StatusCardHeaderProps) {
   const titleTooltip = titleText ?? (typeof title === 'string' ? title : null);
@@ -41,10 +40,10 @@ export function StatusCardHeader({
         )}
         {meta &&
           (metaTooltip === null ? (
-            <div className={cn(META_CLASS, metaClassName)}>{meta}</div>
+            <div className={META_CLASS}>{meta}</div>
           ) : (
             <TextWithTooltip tooltipMessage={metaTooltip}>
-              <div className={cn(META_CLASS, metaClassName)}>{meta}</div>
+              <div className={META_CLASS}>{meta}</div>
             </TextWithTooltip>
           ))}
       </div>
@@ -97,7 +96,6 @@ type StatusCardHeaderProps = {
   title: ReactNode;
   titleText?: string;
   meta?: ReactNode;
-  metaClassName?: string;
   trailing?: ReactNode;
 };
 
