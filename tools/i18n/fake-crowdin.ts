@@ -18,8 +18,8 @@ function create({
     const state: FakeCrowdinState = {
         strings: copyOf(strings),
         translationsByLanguage: {
-            ja: [{ translationId: 10, stringId: 1, user: { username: 'human' } }],
-            de: [{ translationId: 20, stringId: 1, user: { username: 'abuaboud' } }],
+            ja: [{ translationId: 10, stringId: 1, text: 'ファイルをアップロード', user: { username: 'human' } }],
+            de: [{ translationId: 20, stringId: 1, text: 'Datei hochladen', user: { username: 'abuaboud' } }],
         },
         jaTranslationsOfStringOne: [{ id: 10, user: { username: 'human' } }, { id: 11, user: { username: 'abuaboud' } }],
         approvals: copyOf(approvals),
@@ -222,9 +222,13 @@ type FakeApproval = {
     user: { username: string }
 }
 
+type FakeTranslation = FakeApproval & {
+    text: string
+}
+
 type FakeCrowdinState = {
     strings: FakeString[]
-    translationsByLanguage: { ja: FakeApproval[], de: FakeApproval[] }
+    translationsByLanguage: { ja: FakeTranslation[], de: FakeTranslation[] }
     jaTranslationsOfStringOne: { id: number, user: { username: string } }[]
     approvals: FakeApprovals
     issues: FakeIssue[]

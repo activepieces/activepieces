@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
 import { networkUtils } from '../../../helper/network-utils'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
+import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { platformMustHaveFeatureEnabled } from '../ee-authorization'
 import { emailDomainService } from './email-domain.service'
 
@@ -19,6 +20,8 @@ export const emailDomainModule: FastifyPluginAsyncZod = async (app) => {
 }
 
 const emailDomainController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/sso'))
+
     app.get('/', ListRequest, async (req) => {
         return emailDomainService(req.log).list({ platformId: req.principal.platform.id })
     })
@@ -67,6 +70,7 @@ const ListRequest = {
 const AddRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         body: AddEmailDomainRequest,
@@ -79,6 +83,7 @@ const AddRequest = {
 const VerifyRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         params: z.object({
@@ -93,6 +98,7 @@ const VerifyRequest = {
 const RemoveRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         params: z.object({
