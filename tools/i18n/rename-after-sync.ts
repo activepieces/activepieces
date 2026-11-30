@@ -1,12 +1,12 @@
 import { randomUUID } from 'crypto'
 import { ProjectsGroupsModel, SourceStringsModel, TranslationsModel } from '@crowdin/crowdin-api-client'
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
-import { AppendJournalEntry, JournalEntry, renameJournal } from './rename-journal'
+import { AppendJournalEntry, JournalEntry, PreTranslationEntry, RenameEntry, renameJournal, RestoreEntry, ReviewIssueEntry } from './rename-journal'
 import { renamePlan, TranslationToRestore } from './rename-plan'
 import { reviewIssues } from './review-issues'
 
 async function finishRenames({ crowdin, renameJournalEntries, appendJournalEntry, clock = REAL_CLOCK }: FinishRenamesParams): Promise<AfterSyncTotals> {
-    const renamedEntries = renameJournalEntries.filter((entry) => entry.kind === 'rename' && entry.status === 'renamed' && entry.stringId !== undefined && entry.fileId !== undefined)
+    const renamedEntries = renameJournalEntries.filter((entry): entry is RenameEntry => entry.kind === 'rename' && entry.status === 'renamed' && entry.stringId !== undefined && entry.fileId !== undefined)
     const restoreTotals = await restoreRecreatedStrings({ crowdin, renamedEntries, renameJournalEntries, appendJournalEntry, clock })
     const preTranslationTotals = await preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, appendJournalEntry, clock })
     return {
@@ -26,14 +26,14 @@ async function restoreRecreatedStrings({ crowdin, renamedEntries, renameJournalE
     const syncOutcomes = await waitForSync({ crowdin, entriesToWatch, renameStepEndedAt, clock })
     for (const entry of entriesToWatch) {
         const syncOutcome = syncOutcomes.get(entry) ?? 'not-synced'
-        const restoreEntry: JournalEntry = { kind: 'restore', pieceName: entry.pieceName, fileId: entry.fileId, stringId: entry.stringId, textBefore: entry.textBefore, textAfter: entry.textAfter, status: syncOutcome }
+        const restoreEntry: Omit<RestoreEntry, 'status'> = { kind: 'restore', pieceName: entry.pieceName, fileId: entry.fileId, stringId: entry.stringId, textBefore: entry.textBefore, textAfter: entry.textAfter }
         switch (syncOutcome) {
             case 'kept-by-sync':
-                appendJournalEntry(restoreEntry)
+                appendJournalEntry({ ...restoreEntry, status: syncOutcome })
                 totals.keptBySync++
                 break
             case 'not-synced':
-                appendJournalEntry({ ...restoreEntry, message: `Crowdin did not sync this file within ${SYNC_WAIT_MINUTES} minutes. Run --after-sync again with this rename journal once it has.` })
+                appendJournalEntry({ ...restoreEntry, status: syncOutcome, message: `Crowdin did not sync this file within ${SYNC_WAIT_MINUTES} minutes. Run --after-sync again with this rename journal once it has.` })
                 totals.notSynced++
                 break
             case 'recreated': {
@@ -66,12 +66,12 @@ function countRestoredString({ totals, restored }: { totals: RestoreTotals, rest
     }
 }
 
-async function waitForSync({ crowdin, entriesToWatch, renameStepEndedAt, clock }: WaitForSyncParams): Promise<Map<JournalEntry, SyncOutcome>> {
-    const syncOutcomes = new Map<JournalEntry, SyncOutcome>()
+async function waitForSync({ crowdin, entriesToWatch, renameStepEndedAt, clock }: WaitForSyncParams): Promise<Map<RenameEntry, SyncOutcome>> {
+    const syncOutcomes = new Map<RenameEntry, SyncOutcome>()
     const deadline = clock.now() + SYNC_WAIT_MINUTES * MILLISECONDS_PER_MINUTE
     let waitingEntries = entriesToWatch
     while (waitingEntries.length > 0) {
-        const stillWaiting: JournalEntry[] = []
+        const stillWaiting: RenameEntry[] = []
         for (const entry of waitingEntries) {
             const syncOutcome = await syncOutcomeOf({ crowdin, entry, renameStepEndedAt })
             if (syncOutcome === null) {
@@ -91,7 +91,7 @@ async function waitForSync({ crowdin, entriesToWatch, renameStepEndedAt, clock }
     return syncOutcomes
 }
 
-async function syncOutcomeOf({ crowdin, entry, renameStepEndedAt }: { crowdin: CrowdinProjectApi, entry: JournalEntry, renameStepEndedAt: number }): Promise<SyncOutcome | null> {
+async function syncOutcomeOf({ crowdin, entry, renameStepEndedAt }: { crowdin: CrowdinProjectApi, entry: RenameEntry, renameStepEndedAt: number }): Promise<SyncOutcome | null> {
     try {
         await crowdin.sourceStringsApi.getString(crowdin.projectId, Number(entry.stringId))
     }
@@ -111,9 +111,9 @@ async function syncOutcomeOf({ crowdin, entry, renameStepEndedAt }: { crowdin: C
     }
 }
 
-async function stringsWithNewEnglish({ crowdin, entry }: { crowdin: CrowdinProjectApi, entry: JournalEntry }): Promise<SourceStringWithTime[]> {
+async function stringsWithNewEnglish({ crowdin, entry }: { crowdin: CrowdinProjectApi, entry: RenameEntry }): Promise<SourceStringWithTime[]> {
     const stringsInFile = crowdinProjectApi.resourcesOf({ responseList: await crowdin.sourceStringsApi.withFetchAll().listProjectStrings(crowdin.projectId, { fileId: entry.fileId }) })
-    return stringsInFile.filter(({ text }) => text === entry.textAfter?.text)
+    return stringsInFile.filter(({ text }) => text === entry.textAfter.text)
 }
 
 async function restoreRecreatedString({ crowdin, entry, renameJournalEntries, appendJournalEntry, clock }: RestoreRecreatedStringParams): Promise<RestoredString> {
@@ -190,7 +190,7 @@ async function restoreLanguage({ crowdin, stringId, language, translationsToRest
 async function reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredLanguages, renameJournalEntries, appendJournalEntry }: ReopenReviewIssuesParams): Promise<void> {
     const renameIdentity = renameJournal.renameIdentityOf({ entry })
     const languagesOpenedByRename = renameJournalEntries
-        .filter((journalEntry) => journalEntry.kind === 'review-issue' && journalEntry.status === 'opened' && renameJournal.renameIdentityOf({ entry: journalEntry }) === renameIdentity)
+        .filter((journalEntry): journalEntry is ReviewIssueEntry => journalEntry.kind === 'review-issue' && journalEntry.status === 'opened' && renameJournal.renameIdentityOf({ entry: journalEntry }) === renameIdentity)
         .flatMap(({ language }) => language === undefined ? [] : [language])
     const languages = [...new Set([...languagesOpenedByRename, ...(entry.languagesWaitingForReview ?? [])])]
         .filter((language) => restoredLanguages.includes(language))
@@ -198,7 +198,7 @@ async function reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredL
         const reference = randomUUID()
         const reviewIssueEntry: JournalEntry = { kind: 'review-issue', pieceName: entry.pieceName, fileId: entry.fileId, stringId: recreatedStringId, language, textBefore: entry.textBefore, textAfter: entry.textAfter, reviewIssueReference: reference, status: 'opening' }
         appendJournalEntry(reviewIssueEntry)
-        const opened = await reviewIssues.open({ crowdin, stringId: recreatedStringId, language, reason: 'rewording', oldEnglish: entry.textBefore?.text ?? '', newEnglish: entry.textAfter?.text ?? '', reference })
+        const opened = await reviewIssues.open({ crowdin, stringId: recreatedStringId, language, reason: 'rewording', oldEnglish: entry.textBefore.text, newEnglish: entry.textAfter.text, reference })
         if (!opened.ok) {
             throw new Error(`could not open the ${language} review issue again: ${opened.message}`)
         }
@@ -217,7 +217,7 @@ async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, 
     const project = await crowdin.projectsGroupsApi.getProject(crowdin.projectId)
     const preTranslationRequests = preTranslationRequestsOf({ projectSettings: project.data as ProjectPreTranslateSettings, fileIds, languages })
     for (const request of preTranslationRequests) {
-        const journalEntry: JournalEntry = { kind: 'pre-translation', pieceName: '', fileIds: request.fileIds, languages: request.languageIds, preTranslationMethod: request.method, status: 'starting' }
+        const journalEntry: Omit<PreTranslationEntry, 'status'> = { kind: 'pre-translation', pieceName: '', fileIds: request.fileIds, languages: request.languageIds, preTranslationMethod: request.method }
         const outcome = await runPreTranslation({ crowdin, request, clock })
         appendJournalEntry({ ...journalEntry, ...outcome })
         switch (outcome.status) {
@@ -342,7 +342,7 @@ type FinishRenamesParams = {
 
 type RestoreRecreatedStringsParams = {
     crowdin: CrowdinProjectApi
-    renamedEntries: JournalEntry[]
+    renamedEntries: RenameEntry[]
     renameJournalEntries: JournalEntry[]
     appendJournalEntry: AppendJournalEntry
     clock: Clock
@@ -350,14 +350,14 @@ type RestoreRecreatedStringsParams = {
 
 type WaitForSyncParams = {
     crowdin: CrowdinProjectApi
-    entriesToWatch: JournalEntry[]
+    entriesToWatch: RenameEntry[]
     renameStepEndedAt: number
     clock: Clock
 }
 
 type RestoreRecreatedStringParams = {
     crowdin: CrowdinProjectApi
-    entry: JournalEntry
+    entry: RenameEntry
     renameJournalEntries: JournalEntry[]
     appendJournalEntry: AppendJournalEntry
     clock: Clock
@@ -373,7 +373,7 @@ type RestoreLanguageParams = {
 
 type ReopenReviewIssuesParams = {
     crowdin: CrowdinProjectApi
-    entry: JournalEntry
+    entry: RenameEntry
     recreatedStringId: number
     restoredLanguages: string[]
     renameJournalEntries: JournalEntry[]
@@ -382,7 +382,7 @@ type ReopenReviewIssuesParams = {
 
 type PreTranslateParams = {
     crowdin: CrowdinProjectApi
-    renamedEntries: JournalEntry[]
+    renamedEntries: RenameEntry[]
     appendJournalEntry: AppendJournalEntry
     clock: Clock
 }

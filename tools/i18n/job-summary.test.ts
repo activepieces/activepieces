@@ -24,8 +24,8 @@ describe('jobSummary.afterSyncSummary', () => {
     it('lists the re-created strings and the pre-translation runs', () => {
         const summary = jobSummary.afterSyncSummary({
             journalEntries: [
-                { kind: 'restore', status: 'restored', pieceName: 'community/clearbit', textAfter: { identifier: 'Company, e.g. "Stripe".', text: 'Company, e.g. "Stripe".' } },
-                { kind: 'restore', status: 'kept-by-sync', pieceName: 'community/clearbit', textAfter: { identifier: 'Set to "Yes".', text: 'Set to "Yes".' } },
+                { kind: 'restore', status: 'restored', pieceName: 'community/clearbit', fileId: 5, stringId: 1, textBefore: { identifier: 'Company', text: 'Company' }, textAfter: { identifier: 'Company, e.g. "Stripe".', text: 'Company, e.g. "Stripe".' } },
+                { kind: 'restore', status: 'kept-by-sync', pieceName: 'community/clearbit', fileId: 5, stringId: 2, textBefore: { identifier: 'Set to Yes.', text: 'Set to Yes.' }, textAfter: { identifier: 'Set to "Yes".', text: 'Set to "Yes".' } },
                 { kind: 'pre-translation', status: 'finished', pieceName: '', preTranslationMethod: 'ai', languages: ['ja', 'de'], fileIds: [5, 6] },
             ],
             totals: { restored: 1, keptBySync: 1, notSynced: 0, preTranslated: 1, failed: 0 },

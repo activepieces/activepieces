@@ -1,13 +1,13 @@
 import { AfterSyncTotals } from './rename-after-sync'
-import { JournalEntry } from './rename-journal'
+import { JournalEntry, PendingEntry, RestoreEntry, SkipEntry } from './rename-journal'
 import { RenameTotals } from './rename-run'
 import { UndoTotals } from './rename-undo'
 
 function renameSummary({ journalEntries, totals }: RenameSummaryParams): string {
     const renameEntries = journalEntries.filter((entry) => entry.kind === 'rename')
     const keptForReview = renameEntries.filter((entry) => entry.needsReview === true && entry.status === 'renamed')
-    const onlyNewInCrowdin = journalEntries.filter((entry) => entry.kind === 'skip' && entry.status === 'only-new-in-crowdin')
-    const notRenamed = journalEntries.filter((entry) => (entry.kind === 'skip' && entry.status !== 'only-new-in-crowdin') || entry.status === 'error' || entry.status === 'precondition-failed')
+    const onlyNewInCrowdin = journalEntries.filter((entry): entry is SkipEntry => entry.kind === 'skip' && entry.status === 'only-new-in-crowdin')
+    const notRenamed = journalEntries.filter((entry): entry is Exclude<JournalEntry, PendingEntry> => (entry.kind === 'skip' && entry.status !== 'only-new-in-crowdin') || entry.status === 'error' || entry.status === 'precondition-failed')
     const totalsSentence = `${totals.renamed} renamed, ${totals.skipped} skipped, ${totals.failed} failed.`
     const keptForReviewTable = keptForReview.length === 0 ? [] : [
         '',
@@ -15,7 +15,7 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
         '',
         '| Piece | Old English | New English | Languages |',
         '|---|---|---|---|',
-        ...keptForReview.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textBefore?.text)} | ${tableCell(entry.textAfter?.text)} | ${(entry.keptLanguages ?? []).join(', ')} |`),
+        ...keptForReview.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textBefore.text)} | ${tableCell(entry.textAfter.text)} | ${entry.keptLanguages.join(', ')} |`),
     ]
     const notRenamedTable = notRenamed.length === 0 ? [] : [
         '',
@@ -23,7 +23,7 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
         '',
         '| Piece | Old English | Reason |',
         '|---|---|---|',
-        ...notRenamed.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textBefore?.text)} | ${entry.kind === 'skip' ? entry.status : `${entry.kind} ${entry.status}: ${tableCell(entry.message)}`} |`),
+        ...notRenamed.map((entry) => `| ${entry.pieceName} | ${tableCell('textBefore' in entry ? entry.textBefore.text : undefined)} | ${entry.kind === 'skip' ? entry.status : `${entry.kind} ${entry.status}: ${tableCell(entry.message)}`} |`),
     ]
     const onlyNewInCrowdinTable = onlyNewInCrowdin.length === 0 ? [] : [
         '',
@@ -33,13 +33,13 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
         '',
         '| Piece | Old English | New English |',
         '|---|---|---|',
-        ...onlyNewInCrowdin.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textBefore?.text)} | ${tableCell(entry.textAfter?.text)} |`),
+        ...onlyNewInCrowdin.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textBefore.text)} | ${tableCell(entry.textAfter.text)} |`),
     ]
     return [RENAME_HEADING, '', totalsSentence, ...keptForReviewTable, ...notRenamedTable, ...onlyNewInCrowdinTable, ''].join('\n')
 }
 
 function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalEntry[], totals: AfterSyncTotals }): string {
-    const restoreEntries = journalEntries.filter((entry) => entry.kind === 'restore' && entry.status !== 'kept-by-sync')
+    const restoreEntries = journalEntries.filter((entry): entry is RestoreEntry => entry.kind === 'restore' && entry.status !== 'kept-by-sync')
     const preTranslationEntries = journalEntries.filter((entry) => entry.kind === 'pre-translation')
     const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Failed: ${totals.failed}.`
     const restoreTable = restoreEntries.length === 0 ? [] : [
@@ -48,7 +48,7 @@ function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalE
         '',
         '| Piece | New English | Result |',
         '|---|---|---|',
-        ...restoreEntries.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textAfter?.text)} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
+        ...restoreEntries.map((entry) => `| ${entry.pieceName} | ${tableCell(entry.textAfter.text)} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
     ]
     const preTranslationTable = preTranslationEntries.length === 0 ? [] : [
         '',
@@ -56,7 +56,7 @@ function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalE
         '',
         '| Method | Languages | Files | Result |',
         '|---|---|---|---|',
-        ...preTranslationEntries.map((entry) => `| ${entry.preTranslationMethod} | ${(entry.languages ?? []).join(', ')} | ${(entry.fileIds ?? []).length} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
+        ...preTranslationEntries.map((entry) => `| ${entry.preTranslationMethod} | ${entry.languages.join(', ')} | ${entry.fileIds.length} | ${entry.status}${entry.message === undefined ? '' : `: ${tableCell(entry.message)}`} |`),
     ]
     return [`${RENAME_HEADING} after the sync`, '', totalsSentence, ...restoreTable, ...preTranslationTable, ''].join('\n')
 }

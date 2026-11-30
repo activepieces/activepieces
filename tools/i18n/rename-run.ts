@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { SourceFilesModel } from '@crowdin/crowdin-api-client'
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
-import { AppendJournalEntry, IdentifierAndText, JournalEntry } from './rename-journal'
+import { AppendJournalEntry, IdentifierAndText, JournalEntry, RenameEntry, ReviewIssueEntry, SkipEntry } from './rename-journal'
 import { EnglishEdit, PlannedRename, renamePlan, TranslationToRestore } from './rename-plan'
 import { ReviewIssueReason, reviewIssues } from './review-issues'
 import { PieceTranslatableText } from './translatable-text-by-json-path'
@@ -74,7 +74,7 @@ async function renamePiece({ crowdin, piece, crowdinFiles, targetLanguages, appe
 async function renameString({ crowdin, pieceName, fileId, plannedRename, translationsToRestore, languagesToReviewIfRecreated, appendJournalEntry }: RenameStringParams): Promise<RenameTotals> {
     const { stringId } = plannedRename
     const textAfter = { identifier: plannedRename.newIdentifier, text: plannedRename.newEnglish }
-    const renameEntry: Omit<JournalEntry, 'status'> = {
+    const renameEntry: Omit<RenameEntry, 'status' | 'textBefore'> = {
         kind: 'rename',
         pieceName,
         fileId,
@@ -120,7 +120,7 @@ async function renameString({ crowdin, pieceName, fileId, plannedRename, transla
     ]
     for (const { language, reason } of reviewIssuesToOpen) {
         const reference = randomUUID()
-        const reviewIssueEntry: Omit<JournalEntry, 'status'> = { kind: 'review-issue', pieceName, fileId, stringId, language, textBefore, textAfter, reviewIssueReference: reference }
+        const reviewIssueEntry: Omit<ReviewIssueEntry, 'status'> = { kind: 'review-issue', pieceName, fileId, stringId, language, textBefore, textAfter, reviewIssueReference: reference }
         appendJournalEntry({ ...reviewIssueEntry, status: 'opening' })
         const opened = await reviewIssues.open({ crowdin, stringId, language, reason, oldEnglish: plannedRename.oldEnglish, newEnglish: plannedRename.newEnglish, reference })
         appendJournalEntry({
@@ -208,7 +208,7 @@ function sumOfTotals({ total, added }: { total: RenameTotals, added: RenameTotal
     }
 }
 
-function skipEntryOf({ pieceName, edit, reason }: { pieceName: string, edit: EnglishEdit, reason: string }): JournalEntry {
+function skipEntryOf({ pieceName, edit, reason }: { pieceName: string, edit: EnglishEdit, reason: SkipEntry['status'] }): JournalEntry {
     return {
         kind: 'skip',
         pieceName,

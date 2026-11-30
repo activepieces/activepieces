@@ -1,6 +1,6 @@
 import { StringCommentsModel } from '@crowdin/crowdin-api-client'
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
-import { JournalEntry, renameJournal } from './rename-journal'
+import { JournalEntry, PendingEntry, RenameEntry, renameJournal, ReviewIssueEntry } from './rename-journal'
 
 async function open({ crowdin, stringId, language, reason, oldEnglish, newEnglish, reference }: OpenParams): Promise<OpenedReviewIssue> {
     try {
@@ -28,9 +28,9 @@ async function languagesWaitingForReviewByString({ crowdin, stringIds }: { crowd
     return languagesByString
 }
 
-function openedForRename({ journalEntries, renameEntry }: { journalEntries: JournalEntry[], renameEntry: JournalEntry }): ReviewIssuesOfRename {
+function openedForRename({ journalEntries, renameEntry }: { journalEntries: JournalEntry[], renameEntry: PendingEntry | RenameEntry }): ReviewIssuesOfRename {
     const renameIdentity = renameJournal.renameIdentityOf({ entry: renameEntry })
-    const reviewIssueEntries = journalEntries.filter((entry) => entry.kind === 'review-issue' && renameJournal.renameIdentityOf({ entry }) === renameIdentity)
+    const reviewIssueEntries = journalEntries.filter((entry): entry is ReviewIssueEntry => entry.kind === 'review-issue' && renameJournal.renameIdentityOf({ entry }) === renameIdentity)
     const recordedEntries = reviewIssueEntries.filter((entry) => entry.status === 'opened' && entry.reviewIssueId !== undefined)
     const recordedReferences = new Set(recordedEntries.map(({ reviewIssueReference }) => reviewIssueReference))
     return {

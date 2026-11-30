@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { SendRequest } from './crowdin-http-client'
 import { crowdinProjectApi } from './crowdin-project-api'
 import { Clock, renameAfterSync } from './rename-after-sync'
-import { JournalEntry } from './rename-journal'
+import { JournalEntry, RenameEntry } from './rename-journal'
 
 describe('renameAfterSync.finishRenames for a string the Crowdin sync re-created', () => {
     it('puts the kept human translation back without its approval after a rewording, drops the new machine translation and opens the review issue again', async () => {
@@ -210,7 +210,7 @@ async function finishRenames({ fake, renameJournalEntries, clock = fakeClock() }
     return { totals, journalEntries }
 }
 
-function renamedEntry({ updateOption, translationsToRestore = [{ language: 'ja', text: '会社名', approved: true }], languagesLeftUntranslated = [] }: RenamedEntryParams): JournalEntry {
+function renamedEntry({ updateOption, translationsToRestore = [{ language: 'ja', text: '会社名', approved: true }], languagesLeftUntranslated = [] }: RenamedEntryParams): RenameEntry {
     return {
         kind: 'rename',
         status: 'renamed',
@@ -221,8 +221,12 @@ function renamedEntry({ updateOption, translationsToRestore = [{ language: 'ja',
         textBefore: { identifier: 'Company name', text: 'Company name' },
         textAfter: { identifier: `"${NEW_ENGLISH}"`, text: NEW_ENGLISH },
         updateOption,
+        editKind: 'reworded',
+        keptLanguages: [],
         languagesLeftUntranslated,
         translationsToRestore,
+        translationIdsToReapproveOnUndo: [],
+        needsReview: false,
     }
 }
 
@@ -237,6 +241,7 @@ function openedReviewIssueEntry(): JournalEntry {
         language: 'ja',
         textBefore: { identifier: 'Company name', text: 'Company name' },
         textAfter: { identifier: `"${NEW_ENGLISH}"`, text: NEW_ENGLISH },
+        reviewIssueReference: 'ja-review-issue-reference',
         reviewIssueId: 300,
     }
 }
@@ -360,8 +365,8 @@ const FAKE_PROJECT_ID = 42
 const NEW_ENGLISH = 'Company name, e.g. "Stripe". Used only when no domain is given.'
 
 type RenamedEntryParams = {
-    updateOption: JournalEntry['updateOption']
-    translationsToRestore?: JournalEntry['translationsToRestore']
+    updateOption: RenameEntry['updateOption']
+    translationsToRestore?: RenameEntry['translationsToRestore']
     languagesLeftUntranslated?: string[]
 }
 
