@@ -236,6 +236,8 @@ const systemPropValidators: {
 
     // Tables
     [AppSystemProp.MAX_RECORDS_PER_TABLE]: numberValidator,
+    [AppSystemProp.TABLES_POSTGRES_POOL_SIZE]: numberValidator,
+    [AppSystemProp.TABLES_QUERY_TIMEOUT_MS]: numberValidator,
     [AppSystemProp.MAX_FIELDS_PER_TABLE]: numberValidator,
 
     [AppSystemProp.ENABLE_FLOW_ON_PUBLISH]: booleanValidator,
