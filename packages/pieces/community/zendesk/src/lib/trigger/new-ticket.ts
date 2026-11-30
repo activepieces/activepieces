@@ -34,7 +34,7 @@ export const newTicket = createTrigger({
   auth: zendeskAuth,
   props: {
     setup: Property.MarkDown({
-      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket is created. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces New Ticket Webhook**, and send a JSON body with a `ticket` object.",
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket is created. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces New Ticket Webhook**, and send a JSON body with a `ticket` object. Fill its fields with Zendesk placeholders, such as `id` from `ticket.id`; add `organization_id` from `ticket.organization.id` to use the Organization filter.",
       variant: MarkdownVariant.INFO,
     }),
     organization_id: Property.Dropdown({
