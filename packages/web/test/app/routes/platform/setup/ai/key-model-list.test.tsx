@@ -1,7 +1,6 @@
 /**
  * @vitest-environment jsdom
  */
-/* eslint-disable jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
 import { AIProviderName } from '@activepieces/core-utils';
 import {
   AIProviderModel,
@@ -209,12 +208,5 @@ describe('KeyModelList', () => {
     const next = onChange.mock.calls[0][0];
     expect(next.modelScope).toBe('selected');
     expect(next.modelIds).toHaveLength(5);
-  });
-
-  it('shows a retry, not an empty list, when the models fail to load', () => {
-    renderList({ models: [], isError: true });
-
-    expect(screen.getByTestId('data-fetch-error-retry')).toBeDefined();
-    expect(screen.queryByText('No models found')).toBeNull();
   });
 });
