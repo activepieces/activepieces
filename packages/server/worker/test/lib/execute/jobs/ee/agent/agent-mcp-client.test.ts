@@ -203,6 +203,55 @@ describe('agentMcpClient.withToolTimeouts circuit breaker', () => {
     })
 })
 
+describe('agentMcpClient.withToolTimeouts server errors', () => {
+    function flakyTool({ failures, status }: { failures: number, status: number }) {
+        let calls = 0
+        const tool = {
+            description: 'test',
+            inputSchema: jsonSchema({ type: 'object' }),
+            execute: async () => {
+                calls++
+                if (calls <= failures) {
+                    throw Object.assign(new Error(`MCP HTTP Transport Error: POSTing to endpoint (HTTP ${status})`), { statusCode: status })
+                }
+                return { content: [{ type: 'text', text: 'ok' }] }
+            },
+        }
+        return { tool, calls: () => calls }
+    }
+    const wrap = (name: string, tool: unknown) => agentMcpClient.withToolTimeouts({ mcpToolSet: { [name]: tool }, brokenConnectors: new Set(), taintState: { tainted: false } })
+
+    it('retries a catalog lookup once after a 502 and returns the second result', async () => {
+        const flaky = flakyTool({ failures: 1, status: 502 })
+
+        const result = await executeTool({ toolSet: wrap('ap_research_pieces', flaky.tool), name: 'ap_research_pieces', args: {} })
+
+        expect(reconnectText(result)).toContain('ok')
+        expect(flaky.calls()).toBe(2)
+    })
+
+    it('retries only once, then gives up', async () => {
+        const flaky = flakyTool({ failures: 5, status: 503 })
+
+        await expect(executeTool({ toolSet: wrap('ap_search_actions', flaky.tool), name: 'ap_search_actions', args: {} })).rejects.toThrow('HTTP 503')
+        expect(flaky.calls()).toBe(2)
+    })
+
+    it('does not retry a tool that can change things', async () => {
+        const flaky = flakyTool({ failures: 1, status: 502 })
+
+        await expect(executeTool({ toolSet: wrap('ap_build_flow', flaky.tool), name: 'ap_build_flow', args: {} })).rejects.toThrow('HTTP 502')
+        expect(flaky.calls()).toBe(1)
+    })
+
+    it('does not retry a 4xx', async () => {
+        const flaky = flakyTool({ failures: 1, status: 400 })
+
+        await expect(executeTool({ toolSet: wrap('ap_research_pieces', flaky.tool), name: 'ap_research_pieces', args: {} })).rejects.toThrow('HTTP 400')
+        expect(flaky.calls()).toBe(1)
+    })
+})
+
 describe('agentMcpClient.withToolTimeouts large results', () => {
     it('returns a result whose visible text fits unchanged, however big its structuredContent', async () => {
         const result = { content: [{ type: 'text', text: 'Found 3 records' }], structuredContent: { rows: 'x'.repeat(300_000) } }

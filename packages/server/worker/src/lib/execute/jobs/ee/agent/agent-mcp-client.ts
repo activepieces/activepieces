@@ -200,6 +200,10 @@ function parseConnectorUuid(toolName: string): string | null {
     return match ? match[1] : null
 }
 
+function shouldRetryOnServerError({ error, toolName }: { error: unknown, toolName: string }): boolean {
+    return !isNil(error) && !agentToolPhases.taintsTurn(toolName) && (extractErrorStatus(error) ?? 0) >= 500
+}
+
 function extractErrorStatus(error: unknown): number | undefined {
     if (!isObject(error)) {
         return undefined
@@ -353,11 +357,15 @@ function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelecte
                 if (agentToolPhases.taintsTurn(name)) {
                     taintState.tainted = true
                 }
-                const { data: toolResult, error } = await tryCatch(() => agentWorkerTools.withToolTimeout({
+                const runOnce = () => tryCatch(() => agentWorkerTools.withToolTimeout({
                     fn: (timeoutSignal) => originalExecute(args, options ? { ...options, abortSignal: timeoutSignal } : undefined),
                     timeoutMs: agentWorkerTools.TOOL_EXECUTION_TIMEOUT_MS,
                     toolName: name,
                 }))
+                const firstAttempt = await runOnce()
+                // A 5xx from our MCP endpoint (e.g. a Cloudflare 502 while the API restarts) is usually gone a moment
+                // later. Retry once, but only for catalog lookups: they change nothing, so running one twice is safe.
+                const { data: toolResult, error } = shouldRetryOnServerError({ error: firstAttempt.error, toolName: name }) ? await runOnce() : firstAttempt
                 if (error) {
                     const { isAuthError, connectorUuid } = classifyMcpAuthError({ error, toolName: name })
                     if (isAuthError) {
