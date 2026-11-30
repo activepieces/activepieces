@@ -11,10 +11,8 @@ export function useCaptcha({ surface }: UseCaptchaParams) {
   const siteKey = useTurnstileSiteKey();
   const [token, setToken] = useState<string | undefined>();
   const [resetSignal, setResetSignal] = useState(0);
-  const [unavailable, setUnavailable] = useState(false);
 
   const onUnavailable = useCallback(() => {
-    setUnavailable(true);
     capture({
       name: TelemetryEventName.CAPTCHA_UNAVAILABLE,
       payload: { surface },
@@ -27,11 +25,9 @@ export function useCaptcha({ surface }: UseCaptchaParams) {
     return token;
   }, [token]);
 
-  const required = !isNil(siteKey) && !unavailable;
-
   return {
     token,
-    blocked: required && isNil(token),
+    blocked: !isNil(siteKey) && isNil(token),
     take,
     widgetProps: { onToken: setToken, onUnavailable, resetSignal },
   };

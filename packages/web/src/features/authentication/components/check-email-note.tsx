@@ -4,6 +4,7 @@ import { MailCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { authMutations } from '../hooks/auth-hooks';
+import { captchaUtils } from '../utils/captcha-utils';
 
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
@@ -20,6 +21,11 @@ const CheckEmailNote = ({ email, type }: CreateOtpRequestBody) => {
           duration: 3000,
         },
       );
+    },
+    onError: (error) => {
+      if (captchaUtils.isRejection(error)) {
+        toast.error(captchaUtils.rejectionMessage());
+      }
     },
   });
   return (

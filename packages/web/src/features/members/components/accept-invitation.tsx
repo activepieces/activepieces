@@ -3,6 +3,7 @@ import { InvitationStatus, UserInvitationPreview } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Link2OffIcon, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FullLogo } from '@/components/custom/full-logo';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { internalErrorToast } from '@/components/ui/sonner';
 import { TurnstileWidget } from '@/features/authentication/components/auth-landing/turnstile-widget';
 import { useCaptcha } from '@/features/authentication/components/auth-landing/use-captcha';
+import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +44,10 @@ const AcceptInvitation = () => {
     onError: (acceptError) => {
       if (api.isApError(acceptError, ErrorCode.ENTITY_NOT_FOUND)) {
         refetch();
+        return;
+      }
+      if (api.isError(acceptError) && captchaUtils.isRejection(acceptError)) {
+        toast.error(captchaUtils.rejectionMessage());
         return;
       }
       internalErrorToast();

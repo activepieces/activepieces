@@ -22,6 +22,8 @@ import { Label } from '@/components/ui/label';
 import { CheckEmailNote } from '@/features/authentication/components/check-email-note';
 import { HttpError } from '@/lib/api';
 
+import { captchaUtils } from '../utils/captcha-utils';
+
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 
@@ -49,9 +51,18 @@ const ResetPasswordForm = () => {
   >({
     mutationFn: authenticationApi.sendOtpEmail,
     onSuccess: () => setIsSent(true),
+    onError: (error) => {
+      if (captchaUtils.isRejection(error)) {
+        form.setError('root.serverError', {
+          type: 'manual',
+          message: captchaUtils.rejectionMessage(),
+        });
+      }
+    },
   });
 
   const onSubmit: SubmitHandler<CreateOtpRequestBody> = (data) => {
+    form.clearErrors('root.serverError');
     mutate({ ...data, captchaToken: captcha.take() });
   };
 
@@ -97,6 +108,11 @@ const ResetPasswordForm = () => {
                   </FormItem>
                 )}
               />
+              {form.formState.errors.root?.serverError && (
+                <FormMessage className="mt-2">
+                  {form.formState.errors.root.serverError.message}
+                </FormMessage>
+              )}
               <TurnstileWidget {...captcha.widgetProps} shownClassName="pt-4" />
               <Button
                 className="w-full mt-4"

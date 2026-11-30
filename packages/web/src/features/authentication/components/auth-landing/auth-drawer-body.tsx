@@ -629,6 +629,13 @@ function ResetStep() {
   >({
     mutationFn: authenticationApi.sendOtpEmail,
     onSuccess: () => setSentTo(form.getValues().email.trim().toLowerCase()),
+    onError: (error) => {
+      if (captchaUtils.isRejection(error)) {
+        form.setError('root.serverError', {
+          message: captchaUtils.rejectionMessage(),
+        });
+      }
+    },
   });
 
   if (sentTo) {
@@ -678,6 +685,11 @@ function ResetStep() {
               </FormItem>
             )}
           />
+          {form.formState.errors.root?.serverError && (
+            <FormMessage>
+              {form.formState.errors.root.serverError.message}
+            </FormMessage>
+          )}
           <TurnstileWidget {...captcha.widgetProps} />
           <Button
             type="submit"

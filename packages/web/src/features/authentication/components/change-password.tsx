@@ -25,6 +25,7 @@ import { PasswordRequirementsList } from '@/features/authentication/components/p
 import { passwordValidation } from '@/features/authentication/utils/password-validation-utils';
 
 import { authMutations } from '../hooks/auth-hooks';
+import { captchaUtils } from '../utils/captcha-utils';
 
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
@@ -57,7 +58,11 @@ const ChangePasswordForm = () => {
     },
     onError: (error) => {
       setServerError(
-        t('Your password reset request has expired, please request a new one'),
+        captchaUtils.isRejection(error)
+          ? captchaUtils.rejectionMessage()
+          : t(
+              'Your password reset request has expired, please request a new one',
+            ),
       );
       console.error(error);
     },

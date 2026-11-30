@@ -15,9 +15,11 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { samlSsoApi } from '@/features/platform-admin';
+import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
 
 import { useStartSamlLogin } from '../hooks/use-start-saml-login';
+import { captchaUtils } from '../utils/captcha-utils';
 
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
@@ -60,6 +62,13 @@ export const SamlLoginForm = ({
       startSamlLogin({ platformId });
     },
     onError: (error) => {
+      if (api.isError(error) && captchaUtils.isRejection(error)) {
+        form.setError('root.serverError', {
+          type: 'manual',
+          message: captchaUtils.rejectionMessage(),
+        });
+        return;
+      }
       const message =
         error instanceof Error ? error.message : t('Sign-in failed');
       form.setError('root.serverError', { type: 'manual', message });

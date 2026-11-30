@@ -33,6 +33,8 @@ import {
   useRedirectAfterLogin,
 } from '@/lib/navigation-utils';
 
+import { captchaUtils } from '../utils/captcha-utils';
+
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 import { CheckEmailNote } from './check-email-note';
@@ -88,6 +90,12 @@ const SignInForm = ({ onForgotPassword }: SignInFormProps) => {
           name: TelemetryEventName.SIGN_IN_FAILED,
           payload: { errorCode: errorCode ?? 'UNKNOWN' },
         });
+        if (captchaUtils.isRejection(error)) {
+          form.setError('root.serverError', {
+            message: captchaUtils.rejectionMessage(),
+          });
+          return;
+        }
         if (isNil(errorCode)) {
           form.setError('root.serverError', {
             message: t('Something went wrong, please try again later'),
