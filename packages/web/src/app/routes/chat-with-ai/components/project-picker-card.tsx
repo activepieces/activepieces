@@ -1,6 +1,6 @@
 import { ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
@@ -20,6 +20,7 @@ import { useChoiceNavigation } from './chat-ui/use-choice-navigation';
 
 const SEARCH_THRESHOLD = 5;
 const COLLAPSED_COUNT = 3;
+const CUSTOM_ID = '__custom__';
 
 export function ProjectPickerCard({
   picker,
@@ -46,6 +47,7 @@ export function ProjectPickerCard({
   const [search, setSearch] = useState('');
   const [answer, setAnswer] = useState('');
   const focusedField = useRef<HTMLElement | null>(null);
+  const restoreRowFocus = useRef(false);
 
   const suggestedProjects = picker.suggestedProjects ?? [];
   const title = picker.question ?? t('Which project should I work in?');
@@ -98,6 +100,10 @@ export function ProjectPickerCard({
     : [];
   const shownRows = expanded ? [...headRows, ...tailRows] : headWithPinned;
   const customIndex = shownRows.length;
+  const navigationIds = [
+    ...shownRows.map(({ project }) => project.id),
+    CUSTOM_ID,
+  ];
 
   function handleSubmit() {
     if (customOpen) {
@@ -123,7 +129,7 @@ export function ProjectPickerCard({
   }
 
   const navigation = useChoiceNavigation({
-    count: shownRows.length + 1,
+    ids: navigationIds,
     selectedIndex: customOpen
       ? customIndex
       : shownRows.findIndex(({ project }) => project.id === effectiveId),
@@ -136,6 +142,12 @@ export function ProjectPickerCard({
       }
       handleSubmit();
     },
+  });
+
+  useEffect(() => {
+    if (!restoreRowFocus.current || customOpen) return;
+    restoreRowFocus.current = false;
+    navigation.focusCurrentOrFirst();
   });
 
   if (selected || typedAnswer || !isInteractive) {
@@ -165,7 +177,7 @@ export function ProjectPickerCard({
   ) => (
     <ChoiceRow
       key={project.id}
-      ref={navigation.register(index)}
+      ref={navigation.register(project.id)}
       kind="radio"
       selected={project.id === effectiveId}
       label={name}
@@ -234,7 +246,7 @@ export function ProjectPickerCard({
         </div>
         <ChoiceCustomRow
           itemRef={(el) => {
-            navigation.register(customIndex)(el);
+            navigation.register(CUSTOM_ID)(el);
             if (el && customOpen && el !== focusedField.current) {
               focusedField.current = el;
               el.focus({ preventScroll: true });
@@ -251,7 +263,8 @@ export function ProjectPickerCard({
               navigation.onKeyDown(customIndex, e);
             } else if (e.key === 'Escape') {
               chatDom.claimEscape(e.nativeEvent);
-              navigation.focusFirst();
+              restoreRowFocus.current = true;
+              setCustomOpen(false);
             } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleSubmit();

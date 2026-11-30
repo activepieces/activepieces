@@ -1,9 +1,16 @@
 import { Search } from 'lucide-react';
-import { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react';
+import {
+  ButtonHTMLAttributes,
+  forwardRef,
+  KeyboardEvent,
+  ReactNode,
+} from 'react';
 
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { isEditableTarget } from '@/lib/dom-utils';
 import { cn } from '@/lib/utils';
+
+import { ChoiceRow, ChoiceRowProps } from './choice-row';
 
 function focusOnMount(el: HTMLInputElement | null) {
   if (el && !isEditableTarget(document.activeElement)) {
@@ -61,6 +68,44 @@ export function PickerLink({
     </button>
   );
 }
+
+export const ChoiceActionRow = forwardRef<HTMLDivElement, ChoiceActionRowProps>(
+  function ChoiceActionRow(
+    { action, disabled, selected, tabIndex, onSelect, ...rowProps },
+    ref,
+  ) {
+    return (
+      <div
+        className={cn(
+          'flex min-h-11 items-center gap-3 rounded-lg border border-transparent transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
+          '[&>[role]]:min-w-0 [&>[role]]:flex-1 [&>[role]]:self-stretch [&>[role]]:border-transparent [&>[role]]:bg-transparent [&>[role]]:hover:bg-transparent',
+          action && 'pe-3',
+          selected && 'border-accent-5 bg-accent-2 hover:bg-accent-2',
+          disabled &&
+            'hover:bg-transparent [&>[role]]:cursor-default [&>[role]_svg_circle]:fill-gray-3 [&>[role]_svg_circle]:stroke-gray-7',
+        )}
+      >
+        <ChoiceRow
+          {...rowProps}
+          ref={ref}
+          selected={selected}
+          disabled={disabled}
+          tabIndex={disabled ? undefined : tabIndex}
+          onSelect={disabled ? noop : onSelect}
+        />
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+    );
+  },
+);
+
+function noop() {
+  return undefined;
+}
+
+type ChoiceActionRowProps = ChoiceRowProps & {
+  action?: ReactNode;
+};
 
 type PickerSearchProps = {
   value: string;

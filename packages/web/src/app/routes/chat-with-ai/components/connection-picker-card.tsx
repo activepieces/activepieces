@@ -30,8 +30,11 @@ import {
 import { useConversationId } from '../lib/use-conversation-id';
 
 import { AskCard } from './chat-ui/ask-card';
-import { ChoiceRow } from './chat-ui/choice-row';
-import { PickerLink, PickerSearch } from './chat-ui/picker-parts';
+import {
+  ChoiceActionRow,
+  PickerLink,
+  PickerSearch,
+} from './chat-ui/picker-parts';
 import { StatusCardHeader, StatusCardTile } from './chat-ui/status-card';
 import { useChoiceNavigation } from './chat-ui/use-choice-navigation';
 
@@ -358,7 +361,7 @@ export function ConnectionPickerCard({
     : headWithPinned;
 
   const navigation = useChoiceNavigation({
-    count: shownRows.length,
+    ids: shownRows.map((c) => c.externalId),
     selectedIndex: shownRows.findIndex(
       (c) => c.externalId === selectedExternalId,
     ),
@@ -492,9 +495,9 @@ export function ConnectionPickerCard({
     const disabled = isRowDisabled(conn);
     const detail = connectionDetail({ connection: conn, status });
     return (
-      <ChoiceRow
+      <ChoiceActionRow
         key={conn.externalId}
-        ref={navigation.register(index)}
+        ref={navigation.register(conn.externalId)}
         kind="radio"
         selected={!disabled && conn.externalId === selectedExternalId}
         disabled={disabled}
@@ -504,7 +507,7 @@ export function ConnectionPickerCard({
         tabIndex={navigation.tabIndexFor(index)}
         onSelect={() => setUserSelectedExternalId(conn.externalId)}
         onKeyDown={(e) => navigation.onKeyDown(index, e)}
-        trailing={
+        action={
           healthy && !reconnectOnly ? undefined : status ===
               AppConnectionStatus.MISSING && !reconnectOnly ? (
             <Button
