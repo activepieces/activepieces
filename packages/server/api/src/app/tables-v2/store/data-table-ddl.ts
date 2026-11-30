@@ -87,6 +87,7 @@ export const dataTableDdl = {
     dropField,
     listOrphanDataTableIds,
     dropDataTable,
+    sqlTypeOf,
 }
 
 type DataTableParams = {
