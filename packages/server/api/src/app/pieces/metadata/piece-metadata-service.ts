@@ -9,7 +9,7 @@ import { EntityManager, FindOptionsSelect, In, IsNull, Not } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { distributedStore } from '../../database/redis-connections'
-import { resolveVisibility } from '../../ee/pieces/filters/piece-filtering-utils'
+import { resolveVisibility, VisibilityPolicy } from '../../ee/pieces/filters/piece-filtering-utils'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
 import { projectService } from '../../project/project-service'
 import { pieceCache, PieceRegistryEntry } from './piece-cache'
@@ -58,7 +58,10 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
                 version: piece.version,
             }))
         },
-        async get({ projectId, platformId, version, name, locale }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
+        async getVisibility({ projectId, platformId }: GetVisibilityParams): Promise<VisibilityPolicy | null> {
+            return resolveVisibility({ platformId, projectId, log })
+        },
+        async get({ projectId, platformId, version, name, locale, visibility }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
             const bestMatch = await findExactVersion(log, { name, version, platformId })
             if (isNil(bestMatch)) {
                 return undefined
@@ -75,7 +78,7 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             }
             const resolvedPiece = await resolveTranslations({ piece, locale: locale ?? LocalesEnum.ENGLISH })
 
-            const policy = await resolveVisibility({ platformId, projectId, log })
+            const policy = visibility === undefined ? await resolveVisibility({ platformId, projectId, log }) : visibility
             if (isNil(policy)) {
                 return resolvedPiece
             }
@@ -643,6 +646,12 @@ type GetOrThrowParams = {
     projectId?: string
     platformId?: string
     locale?: LocalesEnum | 'all'
+    visibility?: VisibilityPolicy | null
+}
+
+type GetVisibilityParams = {
+    projectId: string | undefined
+    platformId: string | undefined
 }
 
 type DeleteParams = {
