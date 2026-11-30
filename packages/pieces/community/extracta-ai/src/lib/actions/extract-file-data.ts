@@ -1,30 +1,33 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { extractaAiAuth } from '../common/auth';
-
-const SUPPORTED_FILE_TYPES = ['pdf', 'docx', 'doc', 'txt', 'jpeg', 'jpg', 'png', 'tiff', 'bmp'];
-
-interface ExtractionOptions {
-  hasTable: boolean;
-  hasVisuals: boolean;
-  handwrittenTextRecognition: boolean;
-  checkboxRecognition: boolean;
-  longDocument: boolean;
-  splitPdfPages: boolean;
-  specificPageProcessing: boolean;
-  specificPageProcessingOptions?: {
-    from: number;
-    to: number;
-  };
-}
+import { extractaApi, extractaHelpers, LANGUAGES, OPTION_FLAGS, OptionFlag } from '../common/client';
 
 export const extractFileData = createAction({
   auth: extractaAiAuth,
   name: 'extract_file_data',
   displayName: 'Extract File Data',
-  description: 'Upload a file and immediately receive extracted content',
-  audience: 'both',
-  aiMetadata: { description: 'Runs an end-to-end Extracta.ai extraction in one call: creates a new extraction configuration from the schema of fields you define (each with a key, type, and description), uploads the given file (PDF, image, Word doc, or text), and returns the resulting extraction/batch identifiers. Choose this when you have a file in hand and want structured data out without managing the extraction and upload steps separately. The field schema and the file are required; not idempotent, since each call provisions a fresh extraction and upload.', idempotent: false },
+  description: 'Creates an extraction from the fields you define and uploads a file to it. Returns the extraction, batch and file IDs; the extracted data arrives later through the New Document Processed trigger or Get Extraction Results.',
+  audience: 'human',
+  classification: 'WRITE',
+  outputSchema: {
+    fields: [
+      { key: 'extractionId', label: 'Extraction ID' },
+      { key: 'batchId', label: 'Batch ID' },
+      {
+        key: 'files',
+        label: 'Files',
+        labelKey: 'fileName',
+        listItems: [
+          { key: 'fileId', label: 'File ID' },
+          { key: 'fileName', label: 'File Name' },
+          { key: 'numberOfPages', label: 'Number of Pages', format: 'number' },
+          { key: 'url', label: 'File URL', format: 'url' },
+        ],
+      },
+      { key: 'uploadResult', label: 'Upload Result', dynamicKey: true },
+    ],
+  },
   props: {
     file: Property.File({
       displayName: 'File',
@@ -42,34 +45,7 @@ export const extractFileData = createAction({
         "Document's language for accurate extraction. Extracta.ai supports multiple languages with advanced AI algorithms designed to parse linguistic nuances.",
       required: true,
       defaultValue: 'English',
-      options: {
-        options: [
-          { label: 'Multi-Lingual', value: 'Multi-Lingual' },
-          { label: 'Arabic', value: 'Arabic' },
-          { label: 'Bangla', value: 'Bangla' },
-          { label: 'Bulgarian', value: 'Bulgarian' },
-          { label: 'Croatian', value: 'Croatian' },
-          { label: 'Czech', value: 'Czech' },
-          { label: 'English', value: 'English' },
-          { label: 'Filipino', value: 'Filipino' },
-          { label: 'French', value: 'French' },
-          { label: 'German', value: 'German' },
-          { label: 'Hindi', value: 'Hindi' },
-          { label: 'Hungarian', value: 'Hungarian' },
-          { label: 'Italian', value: 'Italian' },
-          { label: 'Nepali', value: 'Nepali' },
-          { label: 'Polish', value: 'Polish' },
-          { label: 'Portuguese', value: 'Portuguese' },
-          { label: 'Romanian', value: 'Romanian' },
-          { label: 'Russian', value: 'Russian' },
-          { label: 'Serbian', value: 'Serbian' },
-          { label: 'Spanish', value: 'Spanish' },
-          { label: 'Turkish', value: 'Turkish' },
-          { label: 'Ukrainian', value: 'Ukrainian' },
-          { label: 'Urdu', value: 'Urdu' },
-          { label: 'Vietnamese', value: 'Vietnamese' }
-        ]
-      }
+      options: { options: LANGUAGES.map((language) => ({ label: language, value: language })) },
     }),
     fields: Property.Array({
       displayName: 'Fields to Extract',
@@ -182,169 +158,71 @@ export const extractFileData = createAction({
     })
   },
   async run(context) {
-    const apiKey = context.auth;
-    const file = context.propsValue.file;
-
-    const fileExtension = file.filename.split('.').pop()?.toLowerCase();
-    if (!fileExtension || !SUPPORTED_FILE_TYPES.includes(fileExtension)) {
-      throw new Error(
-        `File type not supported. Supported types: ${SUPPORTED_FILE_TYPES.join(', ')}`
-      );
-    }
-
-    if (context.propsValue.specificPageProcessing) {
-      if (!context.propsValue.pageFrom || !context.propsValue.pageTo) {
-        throw new Error(
-          'Page From and Page To are required when Specific Page Processing is enabled'
-        );
-      }
-      if (context.propsValue.pageFrom > context.propsValue.pageTo) {
-        throw new Error('Page From must be less than or equal to Page To');
-      }
-    }
-
-    const options: ExtractionOptions = {
-      hasTable: context.propsValue.hasTable ?? false,
-      hasVisuals: context.propsValue.hasVisuals ?? false,
-      handwrittenTextRecognition:
-        context.propsValue.handwrittenTextRecognition ?? false,
-      checkboxRecognition: context.propsValue.checkboxRecognition ?? false,
-      longDocument: context.propsValue.longDocument ?? false,
-      splitPdfPages: context.propsValue.splitPdfPages ?? false,
-      specificPageProcessing: context.propsValue.specificPageProcessing ?? false
-    };
-
-    if (
-      context.propsValue.specificPageProcessing &&
-      context.propsValue.pageFrom &&
-      context.propsValue.pageTo
-    ) {
-      options.specificPageProcessingOptions = {
-        from: context.propsValue.pageFrom,
-        to: context.propsValue.pageTo
-      };
-    }
-
-    if (!context.propsValue.fields || context.propsValue.fields.length === 0) {
-      throw new Error('At least one field must be defined');
-    }
-
-    const fieldKeys = context.propsValue.fields.map((f: any) => f.key);
-    const duplicates = fieldKeys.filter(
-      (key: string, index: number) => fieldKeys.indexOf(key) !== index
-    );
-    if (duplicates.length > 0) {
-      throw new Error(`Duplicate field keys found: ${duplicates.join(', ')}`);
-    }
-
-    const apiFields = (context.propsValue.fields || []).map((field: any) => {
-      const baseField: any = {
-        key: field.key,
-        description: field.description,
-        type:
-          field.type === 'array_string' || field.type === 'array_object'
-            ? 'array'
-            : field.type
-      };
-
-      if (field.example) {
-        baseField.example = field.example;
-      }
-
-      if (field.type === 'object' && field.objectProperties) {
-        baseField.properties = field.objectProperties;
-      }
-
-      if (field.type === 'array_string') {
-        baseField.items = {
-          type: 'string',
-          example: field.example || 'example'
-        };
-      }
-
-      if (field.type === 'array_object' && field.arrayItemProperties) {
-        baseField.items = {
-          type: 'object',
-          properties: field.arrayItemProperties
-        };
-      }
-
-      return baseField;
+    const apiKey = context.auth.secret_text;
+    const { file, name, language, description, pageFrom, pageTo } = context.propsValue;
+    const fields = extractaHelpers.validateFieldList({ value: (context.propsValue.fields ?? []).map(toFieldDefinition), path: 'Fields to Extract', depth: 1 });
+    const options = extractaHelpers.buildOptions({
+      flags: readCheckboxFlags(context.propsValue),
+      pageFrom: pageFrom ?? undefined,
+      pageTo: pageTo ?? undefined,
     });
-
-    const extractionDetails: any = {
-      name: context.propsValue.name,
-      language: context.propsValue.language,
-      fields: apiFields,
-      options
+    extractaHelpers.mimeTypeFor(file);
+    const createResponse = await extractaApi.request({
+      apiKey,
+      method: HttpMethod.POST,
+      path: '/createExtraction',
+      body: {
+        extractionDetails: {
+          name,
+          language,
+          fields,
+          options,
+          ...(extractaHelpers.readText(description) ? { description } : {}),
+        },
+      },
+      operation: 'create extraction',
+    });
+    const extractionId = extractaHelpers.isRecord(createResponse) ? extractaHelpers.readText(createResponse['extractionId']) : undefined;
+    if (!extractionId) {
+      throw new Error('Extracta.ai create extraction returned no extractionId.');
+    }
+    const uploadResult = await extractaApi.request({
+      apiKey,
+      method: HttpMethod.POST,
+      path: '/uploadFiles',
+      multipart: extractaHelpers.buildUploadForm({ file, extractionId }),
+      operation: `upload file (extraction ${extractionId} was created)`,
+    });
+    return {
+      extractionId,
+      batchId: extractaHelpers.isRecord(uploadResult) ? extractaHelpers.readText(uploadResult['batchId']) : undefined,
+      files: extractaHelpers.readUploadFiles(uploadResult),
+      uploadResult,
     };
-
-    if (context.propsValue.description) {
-      extractionDetails.description = context.propsValue.description;
-    }
-
-    try {
-      const createResponse = await httpClient.sendRequest({
-        method: HttpMethod.POST,
-        url: 'https://api.extracta.ai/api/v1/createExtraction',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey.secret_text}`
-        },
-        body: { extractionDetails }
-      });
-
-      const extractionId = createResponse.body.extractionId;
-      if (!extractionId) {
-        throw new Error('No extractionId returned from createExtraction');
-      }
-
-      const formData = new FormData();
-      formData.append('extractionId', extractionId);
-      
-      const blob = new Blob([Buffer.from(file.base64, 'base64')], { 
-        type: file.extension ? `application/${file.extension}` : 'application/octet-stream' 
-      });
-      formData.append('files', blob, file.filename);
-
-      const uploadResponse = await httpClient.sendRequest({
-        method: HttpMethod.POST,
-        url: 'https://api.extracta.ai/api/v1/uploadFiles',
-        headers: {
-          Authorization: `Bearer ${apiKey.secret_text}`
-        },
-        body: formData
-      });
-
-      return {
-        extractionId,
-        uploadResult: uploadResponse.body
-      };
-    } catch (error: any) {
-      if (error.response) {
-        const status = error.response.status;
-        const body = error.response.body;
-
-        switch (status) {
-          case 401:
-            throw new Error('Authentication failed. Please check your API key.');
-          case 403:
-            throw new Error(
-              'Access denied. Your API key may not have permission for this operation.'
-            );
-          case 429:
-            throw new Error('Rate limit exceeded. Please try again later.');
-          case 400:
-            throw new Error(
-              `Invalid request: ${body.message || JSON.stringify(body)}`
-            );
-          default:
-            throw new Error(
-              `API error (${status}): ${body.message || 'Unknown error'}`
-            );
-        }
-      }
-      throw new Error(`Request failed: ${error.message}`);
-    }
-  }
+  },
 });
+
+function toFieldDefinition(row: unknown): unknown {
+  if (!extractaHelpers.isRecord(row)) {
+    return row;
+  }
+  const rawType = extractaHelpers.readText(row['type']) ?? 'string';
+  const base = { key: row['key'], description: row['description'], example: row['example'] };
+  if (rawType === 'array_string') {
+    return { ...base, type: 'array', items: { type: 'string', example: extractaHelpers.readText(row['example']) ?? 'example' } };
+  }
+  if (rawType === 'array_object') {
+    return { ...base, type: 'array', items: { type: 'object', properties: row['arrayItemProperties'] } };
+  }
+  if (rawType === 'object') {
+    return { ...base, type: 'object', properties: row['objectProperties'] };
+  }
+  return { ...base, type: rawType };
+}
+
+function readCheckboxFlags(values: Partial<Record<OptionFlag, unknown>>): Partial<Record<OptionFlag, boolean>> {
+  return OPTION_FLAGS.reduce<Partial<Record<OptionFlag, boolean>>>(
+    (flags, flag) => ({ ...flags, [flag]: values[flag] === true }),
+    {}
+  );
+}

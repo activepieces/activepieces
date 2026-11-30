@@ -8,6 +8,22 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
+
+**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working as before.
+
+#### What you need to do
+
+If an AI agent or MCP setup called Extract File Data as a tool, switch it to Create Extraction and Upload File.
+
+#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret
+
+Both triggers now have a required **Webhook Secret Key** field and check the signature of every delivery against it. Before, they accepted deliveries with no signature, and signed deliveries never matched.
+
+#### What you need to do
+
+Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries.
+
 #### `AP_CACHE_BASE_PATH` is removed
 
 Workers no longer read `AP_CACHE_BASE_PATH`. The piece and code cache is always the `cache` folder under the worker's working directory: `/usr/src/app/cache` in the main image, and `/app/cache` in the worker-only image built with `Dockerfile.worker`. The main image already used that path by default. The worker-only image used `/tmp/cache`.
