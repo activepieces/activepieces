@@ -11,9 +11,8 @@ import { userUnsubscribesTrigger } from './lib/triggers/user-unsubscribes.trigge
 import { newSubscriptionConfirmedTrigger } from './lib/triggers/new-subscription-confirmed.trigger';
 import { newSubscriberCreatedTrigger } from './lib/triggers/new-subscriber-created.trigger';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { beehiivAuth } from './lib/common/auth';
-import { apiKeyOf, BEEHIIV_API_URL } from './lib/common/client';
+import { beehiivCustomApiCallAction } from './lib/actions/custom-api-call.action';
 import { beehiivAiActions } from './lib/actions/ai';
 
 export const beehiiv = createPiece({
@@ -32,21 +31,7 @@ export const beehiiv = createPiece({
 		listAutomationsAction,
 		listPostsAction,
 		...beehiivAiActions,
-		createCustomApiCallAction({
-			auth: beehiivAuth,
-			baseUrl: () => BEEHIIV_API_URL,
-			props: {
-				url: {
-					description: `Full URL, or a path relative to ${BEEHIIV_API_URL}`,
-					placeholder: '/publications',
-				},
-			},
-			authMapping: async (auth) => {
-				return {
-					Authorization: `Bearer ${apiKeyOf(auth)}`,
-				};
-			},
-		}),
+		beehiivCustomApiCallAction,
 	],
 	triggers: [newPostSentTrigger, userUnsubscribesTrigger, newSubscriptionConfirmedTrigger, newSubscriberCreatedTrigger],
 });
