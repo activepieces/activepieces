@@ -10,11 +10,11 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Three retired environment values are no longer accepted
 
-Activepieces used to rewrite three old values at startup. It now reads them as written:
+Activepieces used to rewrite three old values at startup. It now refuses to start when it finds one, and the error names the replacement:
 
-- `AP_QUEUE_MODE` is no longer read. `AP_QUEUE_MODE=MEMORY` used to select the in-memory Redis.
-- `AP_EXECUTION_MODE=SANDBOXED` is no longer treated as `SANDBOX_PROCESS`.
-- `AP_DB_TYPE=SQLITE3` is no longer treated as `PGLITE`.
+- `AP_QUEUE_MODE=MEMORY` used to select the in-memory Redis. It is refused unless `AP_REDIS_TYPE=MEMORY` is also set.
+- `AP_EXECUTION_MODE=SANDBOXED` is refused. It used to mean `SANDBOX_PROCESS`.
+- `AP_DB_TYPE=SQLITE3` is refused. It used to mean `PGLITE`.
 
 #### What you need to do
 
