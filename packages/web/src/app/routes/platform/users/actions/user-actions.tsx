@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Trash,
 } from 'lucide-react';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { authenticationSession } from '@/lib/authentication-session';
 
 import { UserRowData } from '../index';
 
@@ -42,6 +48,8 @@ export const UserActions = ({
   const isInvitation = row.type === 'invitation';
   const isAdmin = !isInvitation && row.data.platformRole === PlatformRole.ADMIN;
   const isActive = !isInvitation && row.data.status === UserStatus.ACTIVE;
+  const isSelf =
+    !isInvitation && row.data.id === authenticationSession.getCurrentUserId();
 
   return (
     <div className="flex justify-end">
@@ -77,52 +85,81 @@ export const UserActions = ({
             </UpdateUserDialog>
           )}
           {!isInvitation && (
-            <DropdownMenuItem
-              disabled={isAdmin || isUpdatingStatus}
-              onSelect={() => {
-                onToggleStatus(row.data.id, row.data.status);
-                setOpen(false);
-              }}
-              {...adminControl(
-                isActive
-                  ? AdminControl.USERS_DEACTIVATE_RUN
-                  : AdminControl.USERS_ACTIVATE_RUN,
-              )}
-            >
-              {isActive ? (
-                <CircleMinus className="h-4 w-4" />
-              ) : (
-                <RotateCcw className="h-4 w-4" />
-              )}
-              {isActive ? t('Deactivate') : t('Activate')}
-            </DropdownMenuItem>
+            <OwnAccountHint show={isSelf}>
+              <DropdownMenuItem
+                disabled={isAdmin || isUpdatingStatus || isSelf}
+                onSelect={() => {
+                  onToggleStatus(row.data.id, row.data.status);
+                  setOpen(false);
+                }}
+                {...adminControl(
+                  isActive
+                    ? AdminControl.USERS_DEACTIVATE_RUN
+                    : AdminControl.USERS_ACTIVATE_RUN,
+                )}
+              >
+                {isActive ? (
+                  <CircleMinus className="h-4 w-4" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" />
+                )}
+                {isActive ? t('Deactivate') : t('Activate')}
+              </DropdownMenuItem>
+            </OwnAccountHint>
           )}
-          <ConfirmationDeleteDialog
-            title={isInvitation ? t('Delete Invitation') : t('Delete User')}
-            message={
-              isInvitation
-                ? t('This invitation will be permanently deleted.')
-                : t('This user and all their data will be permanently deleted.')
-            }
-            entityName={`${isInvitation ? t('Invitation') : t('User')} ${
-              row.data.email
-            }`}
-            mutationFn={async () => {
-              onDelete(isInvitation ? row.id : row.data.id, isInvitation);
-            }}
-            controlId={AdminControl.USERS_DELETE_CONFIRM}
-          >
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={(e) => e.preventDefault()}
-              {...adminControl(AdminControl.USERS_DELETE_OPEN)}
+          <OwnAccountHint show={isSelf}>
+            <ConfirmationDeleteDialog
+              title={isInvitation ? t('Delete Invitation') : t('Delete User')}
+              message={
+                isInvitation
+                  ? t('This invitation will be permanently deleted.')
+                  : t(
+                      'This user and all their data will be permanently deleted.',
+                    )
+              }
+              entityName={`${isInvitation ? t('Invitation') : t('User')} ${
+                row.data.email
+              }`}
+              mutationFn={async () => {
+                onDelete(isInvitation ? row.id : row.data.id, isInvitation);
+              }}
+              controlId={AdminControl.USERS_DELETE_CONFIRM}
             >
-              <Trash className="h-4 w-4" />
-              {t('Delete')}
-            </DropdownMenuItem>
-          </ConfirmationDeleteDialog>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={isSelf}
+                onSelect={(e) => e.preventDefault()}
+                {...adminControl(AdminControl.USERS_DELETE_OPEN)}
+              >
+                <Trash className="h-4 w-4" />
+                {t('Delete')}
+              </DropdownMenuItem>
+            </ConfirmationDeleteDialog>
+          </OwnAccountHint>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+};
+
+const OwnAccountHint = ({
+  show,
+  children,
+}: {
+  show: boolean;
+  children: ReactNode;
+}) => {
+  if (!show) {
+    return children;
+  }
+  return (
+    <Tooltip delayDuration={100}>
+      <TooltipTrigger asChild>
+        <div>{children}</div>
+      </TooltipTrigger>
+      <TooltipContent side="left">
+        {t("You can't deactivate or delete your own account")}
+      </TooltipContent>
+    </Tooltip>
   );
 };
