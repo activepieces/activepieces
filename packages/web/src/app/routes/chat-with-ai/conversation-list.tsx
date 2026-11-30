@@ -348,10 +348,11 @@ export function ConversationList({
         {showTopFade && (
           <div className="absolute top-0 left-0 right-0 h-5 pointer-events-none z-[1] bg-gradient-to-b from-gray-1 to-transparent" />
         )}
+        {/* pb: --notch-clearance-bottom is set by AppShell while the chat notch shows. */}
         <div
           ref={listRef}
           onScroll={handleListScroll}
-          className="h-full overflow-y-auto px-2 pb-3"
+          className="h-full overflow-y-auto px-2 pb-(--notch-clearance-bottom,0.75rem)"
         >
           {isLoadingConversations ? (
             <div className="space-y-2 px-2 pt-2">

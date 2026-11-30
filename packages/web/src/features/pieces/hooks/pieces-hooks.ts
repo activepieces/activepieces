@@ -1,4 +1,4 @@
-import { LocalesEnum } from '@activepieces/core-utils';
+import { LocalesEnum, tryCatch } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -74,8 +74,12 @@ type UsePieceProps = {
   name: string;
   version?: string;
   enabled?: boolean;
-  projectId?: string;
   audience?: PieceAudienceFilter;
+};
+
+type UseAvailablePieceProps = {
+  name: string;
+  projectId?: string;
 };
 
 type UsePieceNamesProps = {
@@ -111,31 +115,22 @@ export const pieceQueryKey = ({
   name,
   version,
   locale,
-  projectId,
   audience,
 }: {
   name: string;
   version: string | undefined;
   locale: string;
-  projectId?: string;
   audience?: PieceAudienceFilter;
-}): QueryKey => ['piece', name, version, locale, projectId, audience];
+}): QueryKey => ['piece', name, version, locale, audience];
 
 export const piecesHooks = {
-  usePiece: ({
-    name,
-    version,
-    enabled = true,
-    projectId,
-    audience,
-  }: UsePieceProps) => {
+  usePiece: ({ name, version, enabled = true, audience }: UsePieceProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModel, Error>({
       queryKey: pieceQueryKey({
         name,
         version,
         locale: i18n.language,
-        projectId,
         audience,
       }),
       queryFn: () =>
@@ -143,7 +138,6 @@ export const piecesHooks = {
           name,
           version,
           locale: i18n.language as LocalesEnum,
-          projectId,
           audience,
         }),
       staleTime: Infinity,
@@ -162,6 +156,33 @@ export const piecesHooks = {
       isError: query.isError,
       isNotFound: query.isError && isPieceNotFoundError(query.error),
       refetch: query.refetch,
+    };
+  },
+  useAvailablePiece: ({ name, projectId }: UseAvailablePieceProps) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<PieceMetadataModel | null, Error>({
+      queryKey: ['piece-availability', name, i18n.language, projectId],
+      queryFn: async () => {
+        const { data, error } = await tryCatch(() =>
+          piecesApi.get({
+            name,
+            locale: i18n.language as LocalesEnum,
+            projectId,
+          }),
+        );
+        if (!error) {
+          return data;
+        }
+        if (isPieceNotFoundError(error)) {
+          return null;
+        }
+        throw error;
+      },
+      staleTime: Infinity,
+    });
+    return {
+      pieceModel: query.data,
+      isLoading: query.isLoading,
     };
   },
   usePieceModelForStepSettings: ({
@@ -686,6 +707,7 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
     ['pieces-table'],
     ['pieces-metadata'],
     ['piece'],
+    ['piece-availability'],
   ];
   return Promise.all(
     pieceDerivedQueryKeys.map((queryKey) =>

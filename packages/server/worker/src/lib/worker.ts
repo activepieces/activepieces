@@ -459,6 +459,10 @@ async function fetchAndStoreSettings(sock: Socket): Promise<void> {
                 }
                 response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
             }
+            const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
+            if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
+                throw new Error(`AP_RECYCLE_SANDBOX_AT must be an integer percentage from 1 to 100. Got: ${recycleSandboxAt}`)
+            }
             const workerGroupId = system.get(WorkerSystemProp.WORKER_GROUP_ID)
             if (!isNil(workerGroupId)) {
                 if (response.EDITION === ApEdition.CLOUD) {
@@ -572,11 +576,20 @@ async function buildSandboxInfo(): Promise<SandboxInformation[]> {
         return []
     }
     const memoryByPid = await systemUsage.getProcessTreeMemoryBytesByPids(activeExecutors.map((executor) => executor.pid))
-    return activeExecutors.map((executor) => ({
+    const memoryUsage = await Promise.all(activeExecutors.map(async (executor) => {
+        const { data, error } = await tryCatch(() => executor.getMemoryUsage())
+        if (error) {
+            logger.warn({ error, sandbox: { id: executor.sandboxId } }, 'Failed to read sandbox memory usage')
+        }
+        return data
+    }))
+    return activeExecutors.map((executor, index) => ({
         sandboxId: executor.sandboxId,
         boxId: executor.boxId,
         busy: executor.busy,
         memoryUsageBytes: memoryByPid.get(executor.pid) ?? 0,
+        sandboxPiecesUsage: memoryUsage[index]?.pieces ?? [],
+        heapUsage: memoryUsage[index]?.heap,
     }))
 }
 
