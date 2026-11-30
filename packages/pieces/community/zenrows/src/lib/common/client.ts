@@ -145,8 +145,8 @@ function apiKeyHeaderFor({ apiKey, url, followRedirects }: { apiKey: string; url
       throw new Error(`Zenrows: Custom API Call only sends your API key to https://${ZENROWS_API_HOSTS.join(' or https://')}. Use a path such as /subscriptions/self/details, or a full URL on one of those hosts.`);
     }
   }
-  if (followRedirects === true) {
-    throw new Error('Zenrows: turn off Follow redirects. The Zenrows API does not redirect, and a redirect could carry your API key to another host.');
+  if (followRedirects !== false) {
+    throw new Error('Zenrows: Follow redirects must be off (in the step\'s advanced settings; switch it on and off again if it already shows off). The Zenrows API does not redirect, and a redirect could carry your API key to another host.');
   }
   return { 'X-API-Key': apiKey };
 }
