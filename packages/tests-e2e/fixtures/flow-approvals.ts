@@ -44,7 +44,9 @@ export const test = accessTest.extend<FlowApprovalFixtures>({
         await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'LOCK_AND_PUBLISH', request: {} } });
       },
       changeDraft: async ({ flowId, editorSession }) => {
-        await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'UPDATE_ACTION', request: draftStep() } });
+        const flow = await e2eApi.callApi<SeededFlow>({ request, session: editorSession, method: 'GET', path: `/api/v1/flows/${flowId}` });
+        const { pieceVersion } = flow.version.trigger.nextAction.settings;
+        await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'UPDATE_ACTION', request: draftStep({ pieceVersion }) } });
       },
       list: ({ projectId, state }) => listRequests({ request, session, projectId, state }),
       pendingRequestOf: async ({ projectId, flowId }) => {
@@ -95,11 +97,11 @@ function explainPlanRefusal(error: unknown): never {
   throw new Error(`${error.message}\nThe plan has no environmentsEnabled. Flow Approvals needs it: check the plan of E2E_LICENSE_KEY.`);
 }
 
-function draftStep() {
+function draftStep({ pieceVersion }: { pieceVersion: string }) {
   const [{ trigger }] = webhookEcho.flows;
   const { lastUpdatedDate: _lastUpdatedDate, ...step } = trigger.nextAction;
   const { fields } = step.settings.input;
-  return { ...step, settings: { ...step.settings, input: { ...step.settings.input, fields: { ...fields, body: fields.body.replace('"value"', '"draft"') } } } };
+  return { ...step, settings: { ...step.settings, pieceVersion, input: { ...step.settings.input, fields: { ...fields, body: fields.body.replace('"value"', '"draft"') } } } };
 }
 
 type ApprovalState = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -107,6 +109,8 @@ type ApprovalState = 'PENDING' | 'APPROVED' | 'REJECTED';
 type ApprovalRequest = { id: string; flowId: string; flowVersionId: string; state: ApprovalState; rejectionReason: string | null };
 
 type FlowState = { status: string; publishedVersionId: string | null; version: { id: string; state: string } };
+
+type SeededFlow = { version: { trigger: { nextAction: { settings: { pieceVersion: string } } } } };
 
 type Member = { userId: string; email: string; session: E2eSession };
 
