@@ -21,7 +21,7 @@ import {
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 export function AddDefaultProjectsDialog({
   open,
@@ -80,9 +80,7 @@ function AddDefaultProjectsContent({
   const showServerError = (error: unknown) => {
     form.setError('root.serverError', {
       type: 'manual',
-      message:
-        api.serverErrorMessage(error) ??
-        t('Failed to save changes. Please try again.'),
+      message: apiErrors.userFacingMessage(error, t("Couldn't save changes")),
     });
   };
 

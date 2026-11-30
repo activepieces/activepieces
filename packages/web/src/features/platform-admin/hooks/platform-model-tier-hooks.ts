@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { isCancel } from 'axios';
 import { t } from 'i18next';
 import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
@@ -23,7 +24,7 @@ import {
   modelMeta,
 } from '@/features/agents/ai-model/model-meta';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiProviderApi } from '../api/ai-provider-api';
 import { platformModelTierApi } from '../api/platform-model-tier-api';
@@ -282,7 +283,10 @@ function toastError({
   error: unknown;
   fallback: string;
 }): void {
-  toast.error(api.serverErrorMessage(error) ?? fallback, {
+  if (isCancel(error)) {
+    return;
+  }
+  toast.error(apiErrors.userFacingMessage(error, fallback), {
     duration: TOAST_ERROR_MS,
   });
 }

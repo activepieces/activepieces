@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,9 +28,10 @@ import { templateUtils } from '@/features/flows';
 import { templatesApi } from '@/features/templates';
 import { userHooks } from '@/hooks/user-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 
 import { Textarea } from '../../../../../components/ui/textarea';
+
+import { templateErrors } from './template-errors';
 
 const CreateFlowTemplateSchema = z.object({
   displayName: z.string().min(1, t('Name is required')),
@@ -96,11 +98,9 @@ export const CreateTemplateDialog = ({
       setOpen(false);
     },
     onError: (error) => {
-      if (api.isError(error)) {
-        form.setError('template', {
-          message: error.message,
-        });
-      }
+      form.setError('root.serverError', {
+        message: templateErrors.reason(error),
+      });
     },
   });
 
@@ -226,6 +226,12 @@ export const CreateTemplateDialog = ({
                 </FormItem>
               )}
             />
+            {form.formState.errors.root?.serverError && (
+              <FailureAlert
+                title={t("Couldn't create template")}
+                reason={form.formState.errors.root.serverError.message}
+              />
+            )}
           </form>
         </Form>
         <DialogFooter>
