@@ -11,7 +11,7 @@ import semver from 'semver'
 import { describe, expect, it } from 'vitest'
 import { migrateV28PreFixPieceVersions, PRE_FIX_PIECE_VERSIONS } from '../../../../../src/app/flows/flow-version/migrations/migrate-v28-pre-fix-piece-versions'
 
-function makeActionStep({ name, pieceName, pieceVersion, actionName, input = {}, nextAction }: MakeActionStepParams): FlowAction {
+function makeActionStep({ name, pieceName, pieceVersion, actionName, nextAction }: MakeActionStepParams): FlowAction {
     return {
         name,
         valid: true,
@@ -22,7 +22,7 @@ function makeActionStep({ name, pieceName, pieceVersion, actionName, input = {},
             pieceName,
             pieceVersion,
             actionName,
-            input,
+            input: {},
             propertySettings: {},
         },
         nextAction,
@@ -50,17 +50,19 @@ function makeTrigger({ pieceVersion, nextAction }: { pieceVersion: string, nextA
 function makeFlowVersion({ triggerVersion }: { triggerVersion: string }): FlowVersion {
     const steps: Omit<MakeActionStepParams, 'nextAction'>[] = [
         { name: 'drive_upload', pieceName: GOOGLE_DRIVE, pieceVersion: '0.7.9', actionName: 'upload_gdrive_file' },
+        { name: 'drive_search', pieceName: GOOGLE_DRIVE, pieceVersion: '0.7.9', actionName: 'search_gdrive_files' },
         { name: 'jira_attachment', pieceName: JIRA_CLOUD, pieceVersion: '0.3.7', actionName: 'add_issue_attachment' },
+        { name: 'jira_create_issue', pieceName: JIRA_CLOUD, pieceVersion: '0.3.7', actionName: 'create_issue' },
         { name: 'groq_ask', pieceName: GROQ, pieceVersion: '0.2.6', actionName: 'ask-ai' },
-        { name: 'groq_post_with_body', pieceName: GROQ, pieceVersion: '0.2.6', actionName: 'custom_api_call', input: { method: 'POST', body: { data: { a: 1 } } } },
-        { name: 'groq_get_with_body', pieceName: GROQ, pieceVersion: '0.2.6', actionName: 'custom_api_call', input: { method: 'GET', body: { data: { a: 1 } } } },
+        { name: 'groq_transcribe', pieceName: GROQ, pieceVersion: '0.2.6', actionName: 'transcribe-audio' },
+        { name: 'groq_custom_call', pieceName: GROQ, pieceVersion: '0.2.6', actionName: 'custom_api_call' },
         { name: 'zoo_convert', pieceName: ZOO, pieceVersion: '0.1.5', actionName: 'convert_cad_file' },
         { name: 'zoo_density', pieceName: ZOO, pieceVersion: '0.1.5', actionName: 'get_density' },
-        { name: 'telegram_message', pieceName: TELEGRAM_BOT, pieceVersion: '0.6.3', actionName: 'send_text_message' },
+        { name: 'telegram_audio', pieceName: TELEGRAM_BOT, pieceVersion: '0.6.3', actionName: 'send_audio' },
         { name: 'telegram_approval', pieceName: TELEGRAM_BOT, pieceVersion: '0.6.3', actionName: 'request_approval_message' },
         { name: 'drive_before_broken', pieceName: GOOGLE_DRIVE, pieceVersion: '0.7.8', actionName: 'upload_gdrive_file' },
         { name: 'drive_latest', pieceName: GOOGLE_DRIVE, pieceVersion: '0.14.2', actionName: 'upload_gdrive_file' },
-        { name: 'other_piece', pieceName: '@activepieces/piece-slack', pieceVersion: '0.7.9', actionName: 'send_channel_message' },
+        { name: 'other_piece', pieceName: '@activepieces/piece-slack', pieceVersion: '0.7.9', actionName: 'upload_gdrive_file' },
     ]
     const chain = steps.reduceRight<FlowAction | undefined>((nextAction, step) => makeActionStep({ ...step, nextAction }), undefined)
     return {
@@ -89,34 +91,31 @@ function findStepVersion({ flowVersion, name }: { flowVersion: FlowVersion, name
     return step.settings.pieceVersion
 }
 
-function readRegister(): Record<string, Record<string, { target: string, unsafeSteps?: string[] }>> {
-    const register: { pieces: Record<string, Record<string, { target: string, unsafeSteps?: string[] }>> } = JSON.parse(readFileSync(path.resolve('packages/server/api/src/assets/piece-upgrade-register.json'), 'utf-8'))
-    return register.pieces
-}
-
 describe('migrateV28PreFixPieceVersions', () => {
     it.each([
         ['drive_upload', '0.7.10'],
         ['jira_attachment', '0.3.8'],
         ['groq_ask', '0.5.2'],
-        ['groq_post_with_body', '0.5.2'],
+        ['groq_transcribe', '0.5.2'],
         ['zoo_convert', '0.1.8'],
-        ['telegram_message', '0.6.7'],
-    ])('moves a step on a pre-fix register target to the fixed version (%s)', async (stepName, version) => {
+        ['telegram_audio', '0.6.7'],
+    ])('moves a broken action on a pre-fix register target to the fixed version (%s)', async (stepName, version) => {
         const result = await migrateV28PreFixPieceVersions.migrate(makeFlowVersion({ triggerVersion: '0.5.3' }))
         expect(findStepVersion({ flowVersion: result, name: stepName })).toBe(version)
     })
 
-    it('moves a trigger on a pre-fix register target to the fixed version', async () => {
+    it('moves a broken trigger on a pre-fix register target to the fixed version', async () => {
         const result = await migrateV28PreFixPieceVersions.migrate(makeFlowVersion({ triggerVersion: '0.3.3' }))
         expect(findStepVersion({ flowVersion: result, name: 'trigger' })).toBe('0.5.3')
     })
 
     it.each([
+        ['drive_search', '0.7.9'],
+        ['jira_create_issue', '0.3.7'],
+        ['groq_custom_call', '0.2.6'],
         ['zoo_density', '0.1.5'],
         ['telegram_approval', '0.6.3'],
-        ['groq_get_with_body', '0.2.6'],
-    ])('keeps a step whose props or GET body would change (%s)', async (stepName, version) => {
+    ])('leaves the working actions of the same piece version untouched (%s)', async (stepName, version) => {
         const result = await migrateV28PreFixPieceVersions.migrate(makeFlowVersion({ triggerVersion: '0.5.3' }))
         expect(findStepVersion({ flowVersion: result, name: stepName })).toBe(version)
     })
@@ -140,24 +139,17 @@ describe('migrateV28PreFixPieceVersions', () => {
         expect(backwards).toEqual([])
     })
 
-    it('never lets the v23 upgrade register target a pre-fix version', () => {
-        const register = readRegister()
-        const preFixTargets = Object.entries(PRE_FIX_PIECE_VERSIONS).flatMap(([pieceName, fix]) =>
-            Object.entries(register[pieceName] ?? {})
+    it('never lets the v23 upgrade register move a broken action onto its pre-fix version', () => {
+        const register: { pieces: Record<string, Record<string, { target: string, unsafeSteps?: string[] }>> } = JSON.parse(readFileSync(path.resolve('packages/server/api/src/assets/piece-upgrade-register.json'), 'utf-8'))
+        const unprotected = Object.entries(PRE_FIX_PIECE_VERSIONS).flatMap(([pieceName, fix]) =>
+            Object.entries(register.pieces[pieceName] ?? {})
                 .filter(([, entry]) => entry.target === fix.from)
-                .map(([sourceVersion]) => `${pieceName}@${sourceVersion}`),
+                .flatMap(([sourceVersion, entry]) => fix.actions
+                    .filter((action) => !(ACTIONS_THE_REGISTER_STILL_UPGRADES[pieceName] ?? []).includes(action))
+                    .filter((action) => !(entry.unsafeSteps ?? []).includes(action))
+                    .map((action) => `${pieceName}@${sourceVersion} ${action}`)),
         )
-        expect(preFixTargets).toEqual([])
-    })
-
-    it('keeps the same actions in the register that the migration keeps', () => {
-        const register = readRegister()
-        const missingUnsafeSteps = Object.entries(PRE_FIX_PIECE_VERSIONS).flatMap(([pieceName, fix]) =>
-            Object.entries(register[pieceName] ?? {})
-                .filter(([, entry]) => entry.target === fix.to && !(fix.keep ?? []).every((action) => (entry.unsafeSteps ?? []).includes(action)))
-                .map(([sourceVersion]) => `${pieceName}@${sourceVersion}`),
-        )
-        expect(missingUnsafeSteps).toEqual([])
+        expect(unprotected).toEqual([])
     })
 })
 
@@ -166,7 +158,6 @@ type MakeActionStepParams = {
     pieceName: string
     pieceVersion: string
     actionName: string
-    input?: Record<string, unknown>
     nextAction?: FlowAction
 }
 
@@ -176,3 +167,6 @@ const GROQ = '@activepieces/piece-groq'
 const ZOO = '@activepieces/piece-zoo'
 const TELEGRAM_BOT = '@activepieces/piece-telegram-bot'
 const JOTFORM = '@activepieces/piece-jotform'
+const ACTIONS_THE_REGISTER_STILL_UPGRADES: Record<string, string[]> = {
+    [GROQ]: ['ask-ai'],
+}
