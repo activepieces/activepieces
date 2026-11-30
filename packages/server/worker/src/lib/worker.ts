@@ -86,8 +86,13 @@ export const worker = {
 
         socket.on('connect', async () => {
             logger.info('Connected to API server via Socket.IO')
+            const generation = connectionGeneration
+            resetPollLoopLiveness({ loopCount: 1 })
+            const settingsStored = await fetchAndStoreSettings({ sock: socket!, generation })
+            if (!settingsStored || generation !== connectionGeneration) {
+                return
+            }
             resetPollLoopLiveness({ loopCount: 0 })
-            await fetchAndStoreSettings(socket!)
             void startPollingWorkers(apiClient).catch((err) => {
                 logger.error({ error: err }, 'Polling workers crashed unexpectedly')
             })
@@ -440,13 +445,16 @@ export function ensurePublicApiUrl(publicUrl: string): string {
     return publicUrl + '/api/'
 }
 
-async function fetchAndStoreSettings(sock: Socket): Promise<void> {
+async function fetchAndStoreSettings({ sock, generation }: { sock: Socket, generation: number }): Promise<boolean> {
     const { data: request, error } = await tryCatch(buildMachineInfo)
     if (error) {
-        logger.error({ error }, 'Failed to build machine info for settings fetch')
-        return
+        logger.error({ error }, 'Failed to build machine info for the settings request, not polling on this connection')
+        return false
     }
-    return new Promise<void>((resolve) => {
+    if (generation !== connectionGeneration) {
+        return false
+    }
+    return new Promise<boolean>((resolve) => {
         sock.emit(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request, (response: WorkerSettingsResponse) => {
             const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
             if (!isNil(localExecutionMode)) {
@@ -479,7 +487,7 @@ async function fetchAndStoreSettings(sock: Socket): Promise<void> {
             workerSettings.set(response)
             aiObservability.init({ enabled: response.EDITION === ApEdition.CLOUD, projectToken: response.POSTHOG_PROJECT_TOKEN ?? null })
             logger.info({ environment: response.ENVIRONMENT, executionMode: response.EXECUTION_MODE, sandboxMemoryLimitKb: response.SANDBOX_MEMORY_LIMIT }, 'Worker settings loaded')
-            resolve()
+            resolve(true)
         })
     })
 }
@@ -701,7 +709,7 @@ function startPollWatchdog(): void {
         if (isNil(stalled)) {
             return
         }
-        logger.error({ ...stalled, loopCount: pollLoopLiveness.length }, 'Poll loop stalled — exiting so the process manager restarts a worker that can consume jobs')
+        logger.error({ ...stalled, loopCount: pollLoopLiveness.length, polling }, 'Poll loop stalled — exiting so the process manager restarts a worker that can consume jobs')
         process.exit(1)
     }, POLL_WATCHDOG_INTERVAL_MS)
     pollWatchdogInterval.unref()

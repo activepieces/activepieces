@@ -9,6 +9,7 @@ import {
     EngineResponseStatus,
     WebsocketServerEvent,
 } from '@activepieces/shared'
+import { systemUsage } from '@activepieces/server-utils'
 import { JobResultKind } from '../../src/lib/execute/types'
 import type {
     WorkerToApiContract,
@@ -762,6 +763,100 @@ describe('worker integration', () => {
         }, 15_000)
     })
 
+    describe('settings handshake', () => {
+        function acceptConnections({ serverSockets, settingsRequests, ackSettings }: AcceptConnectionsParams): void {
+            ioServer.on('connection', (serverSocket) => {
+                const index = serverSockets.push(serverSocket) - 1
+                settingsRequests[index] = 0
+                serverSocket.on(WebsocketServerEvent.FETCH_WORKER_SETTINGS, (...args: unknown[]) => {
+                    settingsRequests[index]++
+                    const callback = args[args.length - 1]
+                    if (ackSettings && typeof callback === 'function') {
+                        callback(WORKER_SETTINGS)
+                    }
+                })
+                createRpcServer<WorkerToApiContract>(serverSocket, {
+                    poll: vi.fn(() => new Promise(() => {})),
+                    beginShutdown: vi.fn(),
+                } as unknown as WorkerToApiContract)
+            })
+        }
+
+        function startWorker(): void {
+            worker.start({
+                apiUrl: `http://127.0.0.1:${port}/api/`,
+                socketUrl: { url: `http://127.0.0.1:${port}`, path: '/api/socket.io' },
+                workerToken: 'test-token',
+            })
+        }
+
+        it('sends one settings request on a new connection when the old one dropped while it built machine info', async () => {
+            const realFetch = globalThis.fetch
+            let releaseHeldProbe: () => void = () => undefined
+            let probeHeld = false
+            vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+                const url = typeof input === 'string' ? input : input.toString()
+                if (!url.endsWith('/v1/health')) {
+                    return realFetch(input, init)
+                }
+                if (probeHeld) {
+                    return Promise.resolve(new Response('{}', { status: 200 }))
+                }
+                probeHeld = true
+                return new Promise((resolve) => {
+                    releaseHeldProbe = () => resolve(new Response('{}', { status: 200 }))
+                })
+            })
+            const serverSockets: Socket[] = []
+            const settingsRequests: number[] = []
+            acceptConnections({ serverSockets, settingsRequests, ackSettings: true })
+
+            startWorker()
+            await waitFor(() => probeHeld)
+            serverSockets[0].disconnect(true)
+            await waitFor(() => serverSockets.length === 2 && settingsRequests[1] === 1)
+            releaseHeldProbe()
+            await sleepMs(500)
+
+            expect(settingsRequests).toEqual([0, 1])
+        }, 15_000)
+
+        it('does not poll on a connection whose settings request it could not build', async () => {
+            vi.spyOn(systemUsage, 'getContainerMemoryUsage').mockRejectedValueOnce(new Error('cannot read cgroup memory'))
+            let pollCount = 0
+            registerRpcServer({
+                poll: vi.fn(async () => {
+                    pollCount++
+                    return null
+                }),
+            })
+
+            startWorker()
+            await sleepMs(1_500)
+
+            expect(pollCount).toBe(0)
+        }, 15_000)
+
+        it('exits when it stays connected without settings past the poll liveness timeout', async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'Date'] })
+            try {
+                const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+                const serverSockets: Socket[] = []
+                const settingsRequests: number[] = []
+                acceptConnections({ serverSockets, settingsRequests, ackSettings: false })
+
+                startWorker()
+                await waitFor(() => settingsRequests[0] === 1)
+                vi.advanceTimersByTime(PAST_POLL_LIVENESS_TIMEOUT_MS)
+
+                expect(exit).toHaveBeenCalledWith(1)
+            }
+            finally {
+                vi.useRealTimers()
+            }
+        }, 15_000)
+    })
+
     describe('health endpoint', () => {
         let healthPort: number
 
@@ -950,6 +1045,14 @@ const WORKER_SETTINGS = {
     S3_USE_SIGNED_URLS: 'false',
     EVENT_DESTINATION_TIMEOUT_SECONDS: 30,
     EDITION: 'community',
+}
+
+const PAST_POLL_LIVENESS_TIMEOUT_MS = 11 * 60_000
+
+type AcceptConnectionsParams = {
+    serverSockets: Socket[]
+    settingsRequests: number[]
+    ackSettings: boolean
 }
 
 type CompleteJobCall = {
