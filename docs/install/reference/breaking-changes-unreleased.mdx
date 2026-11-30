@@ -18,6 +18,16 @@ Nothing for most flows. If a flow relied on an empty mapped value to clear a cel
 
 Steps keep running on the version they were built with until you upgrade them.
 
+#### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
+
+The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
+
+#### What you need to do
+
+If a flow calls a full URL on another host through Beehiiv's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Buffer 0.2.3: Custom API Call only sends to Buffer
 
 The **Custom API Call** action now accepts only `https://api.buffer.com` URLs, or a path relative to it. Before, any full URL was accepted and the Buffer API key was sent to it.

@@ -61,29 +61,53 @@ function planRename({ edit, stringId, translationsByLanguage, approvalsByLanguag
     }
     const translatedLanguages = Object.keys(translationsByLanguage).filter((language) => translationsByLanguage[language].some((translation) => translation.stringId === stringId))
     if (SAME_WORDS_EDIT_KINDS.includes(edit.editKind)) {
-        return { ...planForEveryEditKind, updateOption: 'keep_translations_and_approvals', keptLanguages: translatedLanguages, clearedLanguages: [], translationIdsToReapproveOnUndo: [], humanApprovedLanguages: [], needsReview: false }
+        return { ...planForEveryEditKind, updateOption: 'keep_translations_and_approvals', keptLanguages: translatedLanguages, clearedLanguages: [], languagesLeftUntranslated: [], translationIdsToReapproveOnUndo: [], humanApprovedLanguages: [], needsReview: false }
     }
     const humanApprovedTranslationIdsIn = (language: string): number[] => (approvalsByLanguage[language] ?? [])
         .filter((approval) => approval.stringId === stringId && !isPreTranslationAccount({ userName: approval.user?.username }))
         .map(({ translationId }) => translationId)
     const keptLanguages = translatedLanguages.filter((language) => humanApprovedTranslationIdsIn(language).length > 0 || languagesWaitingForReview.includes(language))
     if (keptLanguages.length === 0) {
-        return { ...planForEveryEditKind, updateOption: 'clear_translations_and_approvals', keptLanguages: [], clearedLanguages: [], translationIdsToReapproveOnUndo: [], humanApprovedLanguages: [], needsReview: false }
+        return { ...planForEveryEditKind, updateOption: 'clear_translations_and_approvals', keptLanguages: [], clearedLanguages: [], languagesLeftUntranslated: translatedLanguages, translationIdsToReapproveOnUndo: [], humanApprovedLanguages: [], needsReview: false }
     }
+    const clearedLanguages = translatedLanguages.filter((language) => !keptLanguages.includes(language))
     return {
         ...planForEveryEditKind,
         updateOption: 'keep_translations',
         keptLanguages,
-        clearedLanguages: translatedLanguages.filter((language) => !keptLanguages.includes(language)),
+        clearedLanguages,
+        languagesLeftUntranslated: clearedLanguages,
         translationIdsToReapproveOnUndo: keptLanguages.flatMap((language) => humanApprovedTranslationIdsIn(language)),
         humanApprovedLanguages: keptLanguages.filter((language) => humanApprovedTranslationIdsIn(language).length > 0),
         needsReview: true,
     }
 }
 
+function mayBeRecreatedBySync({ newEnglish }: { newEnglish: string }): boolean {
+    return newEnglish.includes(QUOTE_BEFORE_DOT)
+}
+
+function translationsToRestoreIfRecreated({ plannedRename, translationsByLanguage, approvalsByLanguage, languagesWaitingForReview }: TranslationsToRestoreParams): TranslationToRestore[] {
+    if (!mayBeRecreatedBySync({ newEnglish: plannedRename.newEnglish })) {
+        return []
+    }
+    return plannedRename.keptLanguages.flatMap((language) => {
+        const approvedTranslationIds = new Set((approvalsByLanguage[language] ?? [])
+            .filter((approval) => approval.stringId === plannedRename.stringId)
+            .map(({ translationId }) => translationId))
+        const waitingForReview = languagesWaitingForReview.includes(language)
+        return (translationsByLanguage[language] ?? [])
+            .flatMap(({ stringId, translationId, text, user, isPreTranslated }) => {
+                const approved = translationId !== undefined && approvedTranslationIds.has(translationId)
+                const restorable = stringId === plannedRename.stringId && text !== undefined && (approved || waitingForReview || !isAutomaticTranslation({ user, isPreTranslated }))
+                return restorable ? [{ language, text, approved }] : []
+            })
+    })
+}
+
 function automaticTranslationIdsWithoutHumanApproval({ translations, humanApprovedTranslationIds }: AutomaticTranslationIdsParams): number[] {
     return translations
-        .filter(({ id, user }) => isPreTranslationAccount({ userName: user?.username }) && !humanApprovedTranslationIds.includes(id))
+        .filter(({ id, user, isPreTranslated }) => isAutomaticTranslation({ user, isPreTranslated }) && !humanApprovedTranslationIds.includes(id))
         .map(({ id }) => id)
 }
 
@@ -141,6 +165,10 @@ function isPreTranslationAccount({ userName }: { userName: string | undefined })
     return userName !== undefined && PRE_TRANSLATION_ACCOUNTS.includes(userName)
 }
 
+function isAutomaticTranslation({ user, isPreTranslated }: Partial<CrowdinUserOrNone & PreTranslatedFlag>): boolean {
+    return isPreTranslated === true || isPreTranslationAccount({ userName: user?.username })
+}
+
 function wordsOf(english: string): string[] {
     return english.normalize('NFKC')
         .replace(DASH_VARIANT, '-')
@@ -164,6 +192,7 @@ function crowdinKeyOf(english: string): string {
 }
 
 const IDENTIFIER_QUOTE = '"'
+const QUOTE_BEFORE_DOT = '".'
 const LONGEST_RENAMEABLE_ENGLISH = MAX_KEY_LENGTH_FOR_CORWDIN - 2 * IDENTIFIER_QUOTE.length
 const SAME_WORDS_EDIT_KINDS: EditKind[] = ['case-only', 'punct-whitespace-only']
 const DASH_VARIANT = /[‐-―−]/g
@@ -177,7 +206,7 @@ const FIRST_LETTER = /(?<=^|['-])\p{L}/gu
 
 export const PRE_TRANSLATION_ACCOUNTS = ['abuaboud']
 
-export const renamePlan = { classifyEdit, englishEditsOf, matchCrowdinStrings, planRename, automaticTranslationIdsWithoutHumanApproval }
+export const renamePlan = { classifyEdit, englishEditsOf, matchCrowdinStrings, planRename, mayBeRecreatedBySync, translationsToRestoreIfRecreated, automaticTranslationIdsWithoutHumanApproval, isPreTranslationAccount }
 
 export type EditKind = 'case-only' | 'punct-whitespace-only' | 'reworded'
 
@@ -199,7 +228,15 @@ export type LanguageTranslation = Pick<StringTranslationsModel.PlainLanguageTran
 
 export type TranslationApproval = Pick<StringTranslationsModel.Approval, 'translationId' | 'stringId'> & CrowdinUserOrNone
 
-export type StringTranslationAuthor = Pick<StringTranslationsModel.StringTranslation, 'id'> & CrowdinUserOrNone
+export type RestorableLanguageTranslation = Pick<StringTranslationsModel.PlainLanguageTranslation, 'stringId'> & Partial<Pick<StringTranslationsModel.PlainLanguageTranslation, 'translationId' | 'text'> & CrowdinUserOrNone & PreTranslatedFlag>
+
+export type TranslationToRestore = {
+    language: string
+    text: string
+    approved: boolean
+}
+
+export type StringTranslationAuthor = Pick<StringTranslationsModel.StringTranslation, 'id'> & CrowdinUserOrNone & Partial<PreTranslatedFlag>
 
 export type MatchedEdit = {
     edit: EnglishEdit
@@ -226,6 +263,7 @@ export type PlannedRename = {
     updateOption: SourceStringsModel.UpdateOption
     keptLanguages: string[]
     clearedLanguages: string[]
+    languagesLeftUntranslated: string[]
     translationIdsToReapproveOnUndo: number[]
     humanApprovedLanguages: string[]
     needsReview: boolean
@@ -233,6 +271,10 @@ export type PlannedRename = {
 
 type CrowdinUserOrNone = {
     user: Pick<StringTranslationsModel.User, 'username'> | null
+}
+
+type PreTranslatedFlag = {
+    isPreTranslated: boolean
 }
 
 type EnglishTextPair = {
@@ -252,6 +294,13 @@ type MatchCrowdinStringsParams = {
 
 type PlanRenameParams = MatchedEdit & {
     translationsByLanguage: Record<string, LanguageTranslation[]>
+    approvalsByLanguage: Record<string, TranslationApproval[]>
+    languagesWaitingForReview: string[]
+}
+
+type TranslationsToRestoreParams = {
+    plannedRename: PlannedRename
+    translationsByLanguage: Record<string, RestorableLanguageTranslation[]>
     approvalsByLanguage: Record<string, TranslationApproval[]>
     languagesWaitingForReview: string[]
 }
