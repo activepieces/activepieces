@@ -21,8 +21,7 @@ import { HorizontalSeparatorWithText } from '@/components/ui/separator';
 import { flowHooks } from '@/features/flows';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api, API_URL } from '@/lib/api';
-import { HandlerFlowStatus } from '@/lib/statuses';
+import { api } from '@/lib/api';
 
 import { destinationErrors } from '../lib/destination-errors';
 import {
@@ -183,7 +182,6 @@ const GenerateHandlerFlowCard = ({
           label: eventLabels[name],
         })),
         labels: handlerFlowLabels({ selectedEvents, eventLabels }),
-        pieceSetsUrl: `${API_URL}/v1/piece-sets`,
       }),
       selectedEvents,
     });
@@ -236,11 +234,7 @@ const HandlerFlowCard = ({ flowId }: { flowId: string }) => {
       </div>
       {!isNil(flow) && (
         <StatusDot
-          status={
-            isNil(flow.publishedVersionId)
-              ? HandlerFlowStatus.DRAFT
-              : HandlerFlowStatus.PUBLISHED
-          }
+          tone={isNil(flow.publishedVersionId) ? 'warning' : 'success'}
         >
           {isNil(flow.publishedVersionId) ? t('Draft') : t('Published')}
         </StatusDot>
@@ -277,7 +271,6 @@ function handlerFlowLabels({
     eventTypeRouterDisplayName: t('Event type checker'),
     runStatusRouterDisplayName: t('Run status check'),
     failedRunBranchName: t('Failed run'),
-    listPieceSetsStepDisplayName: t('List piece sets'),
     otherwiseBranchName: t('Otherwise'),
     noteContent: t(
       '**Audit event handler**\n\nThis flow runs whenever any of these events fire:\n\n{events}\n\n**Add your channel** (Slack, Gmail, Teams, HTTP…) inside each branch below.\n\nOnce you are done:\n\n1. **Publish this flow** so it can receive events.\n2. Head back to the **Event Streaming** tab and create the destination to start sending events here.',

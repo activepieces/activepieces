@@ -31,14 +31,10 @@ const ApAddButton = React.memo((props: ApButtonData) => {
   });
 
   const showDropIndicator = !isNil(activeDraggingStep);
-  const slotAttributes = flowCanvasUtils.slotAttributesFromAddButtonData(props);
 
   useDndMonitor({
     onDragMove(event: DragMoveEvent) {
-      const isOver = event.collisions?.[0]?.id === props.edgeId;
-      if (isOver !== isStepInsideDropZone) {
-        setIsStepInsideDropzone(isOver);
-      }
+      setIsStepInsideDropzone(event.collisions?.[0]?.id === props.edgeId);
     },
     onDragEnd() {
       setIsStepInsideDropzone(false);
@@ -82,8 +78,6 @@ const ApAddButton = React.memo((props: ApButtonData) => {
             }}
             className={cn(' absolute    rounded-md box-content ')}
             ref={setNodeRef}
-            data-testid="step-drop-zone"
-            {...slotAttributes}
           ></div>
         </div>
       )}
@@ -120,7 +114,7 @@ const ApAddButton = React.memo((props: ApButtonData) => {
                   },
                 )}
                 data-testid="add-action-button"
-                {...slotAttributes}
+                data-parent-step={props.parentStepName}
               >
                 {!isPieceSelectorOpen && (
                   <Plus className="w-3 h-3 stroke-[3px] text-gray-12" />

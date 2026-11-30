@@ -3,9 +3,9 @@ import { DropdownOption, isNil, Property } from '@activepieces/pieces-framework'
 import { drive as googleDrive, drive_v3 } from '@googleapis/drive';
 import { driveQuery } from './drive-query';
 
-export const folderIdPropWith = ({ description }: { description: string }) => Property.Dropdown({
+export const folderIdProp = Property.Dropdown({
 	displayName: 'Folder',
-	description,
+	description: 'Leave empty to include all of Drive.',
 	refreshers: [],
 	refreshOnSearch: true,
 	auth: googleDocsAuth,
@@ -56,11 +56,9 @@ export const folderIdPropWith = ({ description }: { description: string }) => Pr
 	},
 });
 
-export const folderIdProp = folderIdPropWith({ description: 'Leave empty to include all of Drive.' });
-
-export const documentIdProp = ({ displayName, description }: { displayName?: string; description?: string } = {}) =>
+export const documentIdProp = ({ description }: { description?: string } = {}) =>
 	Property.Dropdown({
-		displayName: displayName ?? 'Document',
+		displayName: 'Document',
 		description,
 		auth: googleDocsAuth,
 		required: true,

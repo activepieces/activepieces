@@ -34,9 +34,7 @@ export const OptionalIsoDateTimeQuery = z.optional(
 )
 
 export const OptionalArrayFromQuery = <T extends z.ZodMiniType>(schema: T) =>
-    z.optional(
-        z.pipe(
-            z.transform((val) => (Array.isArray(val) ? val : val !== undefined ? [val] : undefined)),
-            z.optional(z.array(schema)),
-        ),
+    z.pipe(
+        z.transform((val) => (Array.isArray(val) ? val : val !== undefined ? [val] : undefined)),
+        z.optional(z.array(schema)),
     )

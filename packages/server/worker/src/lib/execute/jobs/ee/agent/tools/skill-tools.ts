@@ -1,24 +1,18 @@
-import { isNil, isObject, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
+import { isNil, isObject, tryCatch, unique } from '@activepieces/core-utils'
 import { AGENT_SKILLS, AgentSkill, agentToolSkills, chatBilling, GET_TOOL_SCHEMA_NAME, LAZY_TOOL_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, SkillSurface } from '@activepieces/shared'
 import { asSchema, jsonSchema, JSONValue, Schema, tool, ToolExecutionOptions, ToolResultPart, ToolSet } from 'ai'
 import { z } from 'zod'
 import { cardTitleFields, plainJsonSchema, stableStringify } from './tool-primitives'
 
-export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoaded, canAffordPaidTool, wasRerouted = (): boolean => false, preloadedSkills = [] }: {
+export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoaded, canAffordPaidTool, wasRerouted = (): boolean => false }: {
     tools: ToolSet
     surface: SkillSurface
     guides: Record<string, string>
     onSkillLoaded: (skill: AgentSkill) => void
     canAffordPaidTool: () => boolean
     wasRerouted?: (toolCallId: string) => boolean
-    preloadedSkills?: string[]
 }): SkillSurfaceResult {
-    const preloaded = preloadedSkills.flatMap((name) => {
-        const skill = agentToolSkills.findSkill({ name })
-        return skill === undefined ? [] : [skill]
-    })
-    preloaded.forEach(onSkillLoaded)
-    const loadedSkills = new Set<string>(preloaded.map((skill) => skill.name))
+    const loadedSkills = new Set<string>()
     const skillTools = createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted })
     const surfaceTools = { ...registry, ...skillTools }
     const allToolNames = Object.keys(surfaceTools)
@@ -50,26 +44,20 @@ export function unwrapLazyToolChunk({ chunk, heldStarts }: {
         return { emit: [], hold: { callId, chunk } }
     }
     const heldStart = heldStarts.get(callId)
-    if (type === 'tool-input-delta' && heldStart !== undefined) {
+    if (heldStart === undefined) {
+        return { emit: [chunk] }
+    }
+    if (type === 'tool-input-delta') {
         return { emit: [] }
     }
-    if ((type === 'tool-input-available' || type === 'tool-input-error') && (heldStart !== undefined || chunk['toolName'] === LAZY_TOOL_NAME)) {
+    if (type === 'tool-input-available' || type === 'tool-input-error') {
         const inner = agentToolSkills.effectiveToolCall({ toolName: LAZY_TOOL_NAME, input: chunk['input'] })
-        const unwrapped = { ...chunk, toolName: inner.toolName, input: inner.input }
-        return heldStart === undefined
-            ? { emit: [unwrapped] }
-            : { emit: [{ ...heldStart, toolName: inner.toolName }, unwrapped], release: callId }
+        return {
+            emit: [{ ...heldStart, toolName: inner.toolName }, { ...chunk, toolName: inner.toolName, input: inner.input }],
+            release: callId,
+        }
     }
     return { emit: [chunk] }
-}
-
-export async function decodeReroutedInput({ target, input }: { target: ToolSet[string], input: unknown }): Promise<unknown> {
-    if (!isObject(input) || Array.isArray(input)) {
-        return input
-    }
-    const schema = plainJsonSchema<unknown>(await asSchema(target.inputSchema).jsonSchema)
-    const properties = isObject(schema) && isObject(schema['properties']) ? schema['properties'] : {}
-    return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, decodedArg({ value, propertySchema: properties[key] })]))
 }
 
 function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted }: {
@@ -92,7 +80,7 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
                 skills: z.array(z.enum([firstSkill, ...otherSkills])).min(1).describe('The skills the work in front of you needs now, loaded together'),
             }),
             execute: async ({ skills: skillNames }) => {
-                const playbooks = await Promise.all(withCompanionSkills({ skillNames, loadedSkills, guides }).map(async (skillName) => {
+                const playbooks = await Promise.all([...new Set(skillNames)].map(async (skillName) => {
                     const skill = agentToolSkills.findSkill({ name: skillName })
                     if (skill === undefined) {
                         return `No skill named "${skillName}".`
@@ -128,7 +116,7 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
             },
         }),
         [LAZY_TOOL_NAME]: tool({
-            description: 'Run any tool by name. `tool` is the tool name and `input` is that tool\'s arguments, shaped exactly by its input schema, both at the top level: {"tool": "ap_validate_flow", "input": {"flowId": "..."}}. Never wrap them in another object, and put every argument inside `input`, even one the tool itself calls input: {"tool": "ap_explore_data", "input": {"pieceName": "...", "actionName": "get_rows", "input": {...}}}. Numbers, booleans and lists keep their JSON types. Always set title, activeTitle and doneTitle on this call: they are the step label the user sees, so name their thing in plain words, never the tool.',
+            description: 'Run any tool by name. Pass the tool name as `tool` and its arguments as `input`, shaped exactly by that tool\'s input schema. Put the pill labels (title, activeTitle, doneTitle) on this call.',
             inputSchema: lazyToolInputSchema({ registry, canAffordPaidTool }),
             execute: async ({ tool: toolName, input }, options: ToolExecutionOptions<undefined>) => {
                 const target = registry[toolName]
@@ -143,17 +131,6 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
             }),
         }),
     }
-}
-
-function withCompanionSkills({ skillNames, loadedSkills, guides }: {
-    skillNames: string[]
-    loadedSkills: Set<string>
-    guides: Record<string, string>
-}): string[] {
-    const companions = skillNames.includes(FLOW_BUILDING_SKILL) && !loadedSkills.has(DISCOVERY_SKILL) && DISCOVERY_SKILL in guides
-        ? [DISCOVERY_SKILL]
-        : []
-    return unique([...companions, ...skillNames])
 }
 
 function asModelOutput(output: JSONValue | undefined): ToolResultPart['output'] {
@@ -176,23 +153,16 @@ function lazyToolModelOutput({ output, reroutedTool }: { output: ToolResultPart[
 }
 
 function lazyToolInputSchema({ registry, canAffordPaidTool }: { registry: ToolSet, canAffordPaidTool: () => boolean }): Schema<LazyToolInput> {
-    const advertised = asSchema(LAZY_TOOL_ADVERTISED_SCHEMA)
-    return jsonSchema<LazyToolInput>(async () => plainJsonSchema(stripSchemaNoise(plainJsonSchema<unknown>(await advertised.jsonSchema))), {
+    const outer = asSchema(LAZY_TOOL_OUTER_SCHEMA)
+    return jsonSchema<LazyToolInput>(async () => plainJsonSchema(await outer.jsonSchema), {
         validate: async (value) => {
-            const call = agentToolSkills.lazyCall(value)
-            if (call === undefined) {
-                return { success: false, error: new Error(`${LAZY_CALL_SHAPE} This call named no \`tool\`.`) }
-            }
-            const parsed = LAZY_TOOL_OUTER_SCHEMA.safeParse({ input: {}, ...call })
+            const parsed = LAZY_TOOL_OUTER_SCHEMA.safeParse(value)
             if (!parsed.success) {
-                return { success: false, error: new Error(`${LAZY_CALL_SHAPE} ${parsed.error.message}`) }
+                return { success: false, error: new Error(`Pass the tool name as \`tool\` and its arguments as an \`input\` object: ${parsed.error.message}`) }
             }
             const { tool: toolName, input } = parsed.data
-            if (agentToolSkills.isMetaTool(toolName)) {
-                return { success: false, error: new Error(`"${toolName}" is attached to you: call it by its own name, not through ${LAZY_TOOL_NAME}.`) }
-            }
             const target = registry[toolName]
-            if (target?.execute === undefined) {
+            if (target?.execute === undefined || agentToolSkills.isMetaTool(toolName)) {
                 return { success: false, error: new Error(`There is no tool named "${toolName}". Use a name from a loaded skill or from your instructions.`) }
             }
             if (chatBilling.isPaidTool(toolName) && !canAffordPaidTool()) {
@@ -283,70 +253,7 @@ async function withoutNoise(schema: unknown): Promise<unknown> {
     const properties = isObject(schema['properties'])
         ? Object.fromEntries(Object.entries(schema['properties']).filter(([key]) => !labelKeys.has(key)))
         : undefined
-    return stripSchemaNoise({ ...schema, properties })
-}
-
-function stripSchemaNoise(schema: unknown): unknown {
-    if (!isObject(schema)) {
-        return schema
-    }
-    return Object.fromEntries(Object.entries(schema)
-        .filter(([key, value]) => value !== undefined && !SCHEMA_NOISE_KEYS.has(key) && !(key === 'additionalProperties' && isEmptySubschema(value)))
-        .map(([key, value]) => [key, stripSubschemas({ key, value })]))
-}
-
-function stripSubschemas({ key, value }: { key: string, value: unknown }): unknown {
-    if (SUBSCHEMA_MAP_KEYS.has(key) && isObject(value)) {
-        return Object.fromEntries(Object.entries(value).map(([name, subschema]) => [name, stripSchemaNoise(subschema)]))
-    }
-    if (SUBSCHEMA_LIST_KEYS.has(key) && Array.isArray(value)) {
-        return value.map(stripSchemaNoise)
-    }
-    if (SUBSCHEMA_KEYS.has(key)) {
-        return Array.isArray(value) ? value.map(stripSchemaNoise) : stripSchemaNoise(value)
-    }
-    return value
-}
-
-function isEmptySubschema(value: unknown): boolean {
-    return typeof value === 'boolean' || (isObject(value) && Object.keys(value).length === 0)
-}
-
-function decodedArg({ value, propertySchema }: { value: unknown, propertySchema: unknown }): unknown {
-    if (typeof value !== 'string') {
-        return value
-    }
-    const types = declaredTypes(propertySchema)
-    if (types.length === 0 || types.includes('string')) {
-        return value
-    }
-    const { data, error } = tryCatchSync((): unknown => JSON.parse(value))
-    if (error !== null) {
-        return value
-    }
-    return jsonTypesOf(data).some((type) => types.includes(type)) ? data : value
-}
-
-function declaredTypes(schema: unknown): string[] {
-    if (!isObject(schema)) {
-        return []
-    }
-    const own = typeof schema['type'] === 'string' ? [schema['type']] : Array.isArray(schema['type']) ? schema['type'].filter((type): type is string => typeof type === 'string') : []
-    const members = [schema['anyOf'], schema['oneOf']].flatMap((list) => Array.isArray(list) ? list.flatMap(declaredTypes) : [])
-    return unique([...own, ...members])
-}
-
-function jsonTypesOf(value: unknown): string[] {
-    if (value === null) {
-        return ['null']
-    }
-    if (Array.isArray(value)) {
-        return ['array']
-    }
-    if (typeof value === 'number') {
-        return Number.isInteger(value) ? ['integer', 'number'] : ['number']
-    }
-    return [typeof value]
+    return Object.fromEntries(Object.entries({ ...schema, properties }).filter(([key, value]) => value !== undefined && !SCHEMA_NOISE_KEYS.has(key)))
 }
 
 async function workerLabelKeys(schema: unknown): Promise<Set<string>> {
@@ -367,31 +274,14 @@ function paidToolRefusal(toolName: string): string {
 }
 
 const OTHER_TOOLS_HEADING = '## Other tools you have'
-
-const LAZY_CALL_SHAPE = 'Pass the tool name as `tool` and its arguments as an `input` object, both at the top level: {"tool": "ap_validate_flow", "input": {"flowId": "..."}}.'
-
-const FLOW_BUILDING_SKILL = 'flow_building'
-
-const DISCOVERY_SKILL = 'discovery'
-
 const LAZY_TOOL_OUTER_SCHEMA = z.object({
     tool: z.string().describe('The tool name, e.g. "ap_add_step"'),
     input: z.record(z.string(), z.unknown()).describe('The tool\'s arguments, matching its input schema'),
     ...cardTitleFields,
 })
-
-const LAZY_TOOL_ADVERTISED_SCHEMA = LAZY_TOOL_OUTER_SCHEMA.extend({
-    title: z.string().min(1).describe('The 2-4 word label the user sees for this step, about their thing, e.g. "Your Gmail inbox".'),
-    activeTitle: z.string().min(1).describe('The label while it runs, -ing form, e.g. "Reading your Gmail inbox".'),
-    doneTitle: z.string().min(1).describe('The same label in past tense, e.g. "Read your Gmail inbox".'),
-})
-
 const LABEL_FIELDS = new Set(Object.keys(cardTitleFields))
 const LABEL_SCHEMA = asSchema(z.object(cardTitleFields))
-const SCHEMA_NOISE_KEYS = new Set(['$schema', 'propertyNames'])
-const SUBSCHEMA_MAP_KEYS = new Set(['properties', 'patternProperties', '$defs', 'definitions'])
-const SUBSCHEMA_LIST_KEYS = new Set(['anyOf', 'oneOf', 'allOf', 'prefixItems'])
-const SUBSCHEMA_KEYS = new Set(['items', 'additionalProperties', 'not'])
+const SCHEMA_NOISE_KEYS = new Set(['$schema', 'additionalProperties'])
 
 export type LazyToolChunkResult = {
     emit: unknown[]

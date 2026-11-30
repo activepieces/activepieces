@@ -1,5 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import { PlatformBillingInformation } from '@activepieces/shared';
+import dayjs from 'dayjs';
 import { t } from 'i18next';
 
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,6 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { billingMutations, billingQueries } from '../hooks/billing-hooks';
-import { billingUtils } from '../utils/billing-utils';
 
 import { DetailRow } from './detail-row';
 import { planSelectorUtils } from './plan-selector-utils';
@@ -65,7 +65,7 @@ export function KeepPlanDialog({
               'Your scheduled switch to the {plan} plan on {date} will be canceled and your subscription will continue unchanged.',
               {
                 plan: info.scheduledPlanName ?? t('Free'),
-                date: billingUtils.formatDate(info.cancelAt),
+                date: dayjs(info.cancelAt).format('MMM D, YYYY'),
               },
             )}
           </DialogDescription>
@@ -84,7 +84,7 @@ export function KeepPlanDialog({
           {!isNil(info.nextBillingDate) && (
             <DetailRow
               label={t('Renews on')}
-              value={billingUtils.formatDate(info.nextBillingDate)}
+              value={dayjs(info.nextBillingDate).format('MMM D, YYYY')}
             />
           )}
         </div>

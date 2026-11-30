@@ -368,7 +368,5 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "BORRAR",
-  "HEAD": "LIMPIO",
-  "Request": "Solicitud",
-  "Data to send": "Datos a enviar"
+  "HEAD": "LIMPIO"
 }

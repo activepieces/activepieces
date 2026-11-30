@@ -15,6 +15,7 @@ import {
   Lock,
   Shield,
   SlidersHorizontal,
+  SquarePen,
   Unplug,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -23,7 +24,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import {
   DropdownMenu,
@@ -41,14 +41,13 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
 import { useAgentsNavVisible } from '@/features/agents';
+import { chatUtils } from '@/features/chat/lib/chat-utils';
 import {
   CreateProjectButton,
   getProjectName,
   projectCollectionUtils,
 } from '@/features/projects';
 import { templatesTelemetryApi } from '@/features/templates';
-import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
-import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -105,9 +104,9 @@ export function AppNav() {
 }
 
 function DriversGroup() {
+  const { platform } = platformHooks.useCurrentPlatform();
   const { reachesMcp } = mcpHooks.useMcpReach({ enabled: true });
-  const showChat = useChatOn();
-  const chatRoute = chatPanelUtils.useChatRoute();
+  const showChat = platform.plan.chatEnabled;
 
   if (!showChat && !reachesMcp) {
     return null;
@@ -120,9 +119,12 @@ function DriversGroup() {
           {showChat && (
             <ApSidebarItem
               type="link"
-              to={chatRoute}
-              icon={ChatSparkIcon}
+              to="/chat"
+              icon={SquarePen}
               label={t('Chat')}
+              onClick={() =>
+                window.dispatchEvent(new Event(chatUtils.newChatEvent))
+              }
             />
           )}
           {reachesMcp && (
@@ -264,7 +266,6 @@ function ProjectsGroup() {
         </div>
         <SidebarMenu
           ref={listRef}
-          data-testid="rail-projects"
           className={cn(
             'min-h-0 flex-1 gap-0.5',
             sidebarStyles.scrollArea,

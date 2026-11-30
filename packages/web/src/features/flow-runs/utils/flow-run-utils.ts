@@ -4,8 +4,6 @@ import {
   FlowActionType,
   FlowRun,
   FlowRunStatus,
-  flowStructureUtil,
-  FlowVersion,
   isFailedState,
   StepOutput,
   StepOutputStatus,
@@ -21,7 +19,7 @@ import {
   Timer,
 } from 'lucide-react';
 
-import { Status, statusColors } from '@/lib/status-colors';
+import { StatusVariant } from '@/components/custom/status-icon-with-text';
 import { cn } from '@/lib/utils';
 
 export const flowRunUtils = {
@@ -141,76 +139,108 @@ export const flowRunUtils = {
   },
 
   getStatusIconForStep(stepOutput: StepOutputStatus): {
+    variant: StatusVariant;
     Icon: LucideIcon;
     text: string;
+    extraClassName?: string;
   } {
     switch (stepOutput) {
       case StepOutputStatus.RUNNING:
-        return { Icon: Timer, text: t('Running') };
+        return {
+          variant: 'default',
+          Icon: Timer,
+          text: t('Running'),
+          extraClassName: 'text-gray-12 stroke-gray-12',
+        };
       case StepOutputStatus.PAUSED:
-        return { Icon: PauseIcon, text: t('Paused') };
+        return {
+          variant: 'warning',
+          Icon: PauseIcon,
+          text: t('Paused'),
+          extraClassName: 'text-warning-11',
+        };
       case StepOutputStatus.STOPPED:
       case StepOutputStatus.SUCCEEDED:
-        return { Icon: CircleCheck, text: t('Succeeded') };
+        return {
+          variant: 'success',
+          Icon: CircleCheck,
+          text: t('Succeeded'),
+          extraClassName: 'text-success-11',
+        };
       case StepOutputStatus.FAILED:
-        return { Icon: CircleAlert, text: t('Failed') };
+        return {
+          variant: 'error',
+          Icon: CircleAlert,
+          text: t('Failed'),
+          extraClassName: 'text-danger-11',
+        };
     }
   },
 
   getStatusContainerClassName({
-    status,
+    variant,
     withPaddingAndAnimation = false,
   }: {
-    status: Status;
+    variant: StatusVariant;
     withPaddingAndAnimation?: boolean;
   }) {
-    const colors = statusColors.of(status);
-    return cn(
-      'text-xs border rounded-md leading-tight',
-      colors.text,
-      colors.background,
-      colors.border,
-      withPaddingAndAnimation &&
-        'flex gap-1 animate-in fade-in slide-in-from-bottom-2 duration-500 items-center  justify-center px-2 py-0.5',
-    );
+    return cn('text-xs border rounded-md leading-tight', {
+      'text-success-11 bg-success-3 border-success-7': variant === 'success',
+      'text-danger-11 bg-danger-3 border-danger-7': variant === 'error',
+      'text-warning-11 bg-warning-3 border-warning-7': variant === 'warning',
+      'text-accent-11 bg-accent-3 border-accent-7': variant === 'primary',
+      'text-gray-11 bg-gray-3 border-gray-7': variant === 'neutral',
+      'bg-gray-1 border-gray-6 text-gray-12': variant === 'default',
+      'flex gap-1 animate-in fade-in slide-in-from-bottom-2 duration-500 items-center  justify-center px-2 py-0.5':
+        withPaddingAndAnimation,
+    });
   },
 
-  getStatusIcon(status: FlowRunStatus): LucideIcon {
+  getStatusIcon(status: FlowRunStatus): {
+    variant: StatusVariant;
+    Icon: LucideIcon;
+  } {
     switch (status) {
       case FlowRunStatus.QUEUED:
-        return Timer;
+        return {
+          variant: 'neutral',
+          Icon: Timer,
+        };
       case FlowRunStatus.RUNNING:
-        return Play;
-      case FlowRunStatus.PAUSED:
-        return PauseIcon;
-      case FlowRunStatus.CANCELED:
-        return CircleX;
-      case FlowRunStatus.SUCCEEDED:
-        return CircleCheck;
+        return {
+          variant: 'default',
+          Icon: Play,
+        };
       case FlowRunStatus.FAILED:
+        return {
+          variant: 'error',
+          Icon: CircleAlert,
+        };
+      case FlowRunStatus.PAUSED:
+        return {
+          variant: 'warning',
+          Icon: PauseIcon,
+        };
+      case FlowRunStatus.CANCELED:
+        return {
+          variant: 'neutral',
+          Icon: CircleX,
+        };
+      case FlowRunStatus.SUCCEEDED:
+        return {
+          variant: 'success',
+          Icon: CircleCheck,
+        };
       case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
       case FlowRunStatus.LOG_SIZE_EXCEEDED:
       case FlowRunStatus.QUOTA_EXCEEDED:
       case FlowRunStatus.INTERNAL_ERROR:
       case FlowRunStatus.TIMEOUT:
-        return CircleAlert;
+        return {
+          variant: 'error',
+          Icon: CircleAlert,
+        };
     }
-  },
-  mayProcessInBatches({
-    versions,
-    includesUnlistedRuns,
-  }: {
-    versions: (FlowVersion | undefined)[];
-    includesUnlistedRuns: boolean;
-  }): boolean {
-    if (includesUnlistedRuns) {
-      return true;
-    }
-    return versions.some(
-      (version) =>
-        isNil(version) ||
-        flowStructureUtil.getBatchSteps(version.trigger).length > 0,
-    );
   },
   getStatusLabelOverride(status: FlowRunStatus): string | null {
     if (status === FlowRunStatus.QUOTA_EXCEEDED) {

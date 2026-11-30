@@ -1,5 +1,3 @@
-import { escapeCriteriaValue } from '../common/helpers';
-import { biginOutputSchemas } from '../common/output-schemas';
 import { biginAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { biginApiService } from '../common/request';
@@ -10,8 +8,7 @@ export const searchCompanyRecord = createAction({
   classification: 'SEARCH',
   displayName: 'Search Company Record',
   description: 'Searches companies by full name (criteria) or word',
-  audience: 'human',
-  outputSchema: biginOutputSchemas.legacyCompanySearch,
+  audience: 'both',
   aiMetadata: { description: 'Searches company (account) records in Bigin CRM and returns matches. Choose between Criteria mode (matches the Account Name with equals or starts-with) and Word mode (a free-text word search across the module). Use to find a company by name before referencing or updating it. Idempotent: read-only, repeating the search returns the same matches.', idempotent: true },
   props: {
     mode: Property.StaticDropdown({
@@ -37,7 +34,7 @@ export const searchCompanyRecord = createAction({
     const { access_token, data } = auth;
     const api_domain = data['api_domain'];
 
-    
+    try {
       const response = await biginApiService.searchRecords(
         access_token,
         api_domain,
@@ -46,14 +43,16 @@ export const searchCompanyRecord = createAction({
           ? { key: 'word', value: companyName }
           : {
               key: 'criteria',
-              value: `(Account_Name:equals:${escapeCriteriaValue(companyName)})OR(Account_Name:starts_with:${escapeCriteriaValue(companyName)})`,
+              value: `(Account_Name:equals:${companyName})OR(Account_Name:starts_with:${companyName})`,
             }
       );
 
       return {
         message: 'Company record search completed successfully',
-        data: response.data ?? [],
+        data: response.data,
       };
-    
+    } catch (error: any) {
+      throw new Error(`Error searching company record: ${error.message}`);
+    }
   },
 });

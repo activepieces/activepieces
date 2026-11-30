@@ -1,58 +1,62 @@
 import { activeCampaignAuth } from '../auth';
 import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
-import { activeCampaignWebhook } from '../common/webhook';
-import { updatedContactTriggerOutputSchema } from '../common/output-schemas';
-
-const STORE_KEY = 'activecampaign_updated_contact';
+import { makeClient } from '../common';
+import { CreateWebhookResponse } from '../common/types';
+import { WEBHOOK_SOURCES } from '../common/constants';
 
 export const updatedContactTrigger = createTrigger({
 	auth: activeCampaignAuth,
 	name: 'activecampaign_updated_contact',
 	classification: 'READ',
 	displayName: 'Updated Contact',
-	description: 'Triggers when an existing contact details are updated. Also fires for changes made through the API, including this piece\'s own actions, so a flow that changes the same record can trigger itself again.',
+	description: 'Triggers when an existing contact details are updated.',
 	aiMetadata: {
 		description: 'Fires when an existing contact\'s details are updated. The payload contains the updated contact record including its current field values and tags.',
 	},
-	outputSchema: updatedContactTriggerOutputSchema,
 	type: TriggerStrategy.WEBHOOK,
 	props: {},
 	async onEnable(context) {
-		await activeCampaignWebhook.enable({
-			auth: context.auth.props,
-			store: context.store,
-			storeKey: STORE_KEY,
-			webhookUrl: context.webhookUrl,
-			hookName: 'Activepieces Updated Contact Hook',
+		const client = makeClient(context.auth.props);
+		const res = await client.subscribeWebhook({
+			name: `Activepieces Updated Contact Hook`,
+			url: context.webhookUrl,
 			events: ['update'],
+			sources: WEBHOOK_SOURCES,
 		});
+		await context.store.put<CreateWebhookResponse>('activecampaign_updated_contact', res);
 	},
 	async run(context) {
-		return activeCampaignWebhook.run({ store: context.store, storeKey: STORE_KEY, body: context.payload.body });
+		return [context.payload.body];
 	},
 	async onDisable(context) {
-		await activeCampaignWebhook.disable({ auth: context.auth.props, store: context.store, storeKey: STORE_KEY });
+		const webhook = await context.store.get<CreateWebhookResponse>(
+			'activecampaign_updated_contact',
+		);
+		if (webhook != null) {
+			const client = makeClient(context.auth.props);
+			await client.unsubscribeWebhook(webhook.webhook.id);
+		}
 	},
 	sampleData: {
 		type: 'update',
-		date_time: '2026-11-08T01:36:38-06:00',
-		initiated_from: 'api',
-		initiated_by: 'api',
+		date_time: '2024-02-28T07:16:48-06:00',
+		initiated_from: 'admin',
+		initiated_by: 'admin',
 		list: '0',
 		contact: {
-			id: '2',
-			email: 'apqa1@example.com',
-			first_name: 'QA2',
-			last_name: 'Trig',
-			phone: '+15550001',
+			id: '3',
+			email: 'code.test@gmail.com',
+			first_name: 'John',
+			last_name: 'Wick',
+			phone: '',
 			ip: '0.0.0.0',
-			tags: 'ap-qa-tag',
-			fields: ['fr'],
-			customer_acct_name: 'AP QA Corp',
-			orgname: 'AP QA Corp',
+			tags: 'tag1, tag2',
+			fields: ['Option 1', '||Option 1||Option 2||'],
+			customer_acct_name: '',
+			orgname: '',
 		},
-		customer_acct_name: 'AP QA Corp',
-		customer_acct_id: '1',
-		orgname: 'AP QA Corp',
+		customer_acct_name: '',
+		customer_acct_id: '0',
+		orgname: '',
 	},
 });

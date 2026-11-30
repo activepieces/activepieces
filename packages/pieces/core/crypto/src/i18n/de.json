@@ -51,10 +51,10 @@
   "SHA384": "SHA384",
   "Alphanumeric": "Alphanumeric",
   "With Symbols": "With Symbols",
-  "Hash": "Hashen",
-  "Signing key": "Signaturschlüssel",
-  "Signature": "Signatur",
+  "Hash": "Hash",
+  "Signing key": "Signing key",
+  "Signature": "Signature",
   "Password": "Kennwort",
-  "Encrypt for recipient": "Für Empfänger verschlüsseln",
+  "Encrypt for recipient": "Encrypt for recipient",
   "Crypto": "Crypto"
 }

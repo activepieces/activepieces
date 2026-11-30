@@ -1,8 +1,9 @@
 import { Timer } from 'lucide-react';
+import { useMemo } from 'react';
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
-import { useStepOutputInRun } from '@/app/builder/run-details/use-step-output-in-run';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { flowRunUtils } from '@/features/flow-runs';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
@@ -22,11 +23,19 @@ const StepNodeRunDurationAndPieceName = ({
   stepName: string;
   pieceDisplayName: string;
 }) => {
-  const canvasOrientation = useBuilderStateContext(
-    (state) => state.canvasOrientation,
-  );
+  const [run, loopIndexes, flowVersion, canvasOrientation] =
+    useBuilderStateContext((state) => [
+      state.run,
+      state.loopsIndexes,
+      state.flowVersion,
+      state.canvasOrientation,
+    ]);
   const isHorizontal = canvasOrientation === 'horizontal';
-  const { stepOutput: selectedStepOutput } = useStepOutputInRun(stepName);
+  const selectedStepOutput = useMemo(() => {
+    return run && run.steps
+      ? flowRunUtils.extractStepOutput(stepName, loopIndexes, run.steps)
+      : null;
+  }, [run, stepName, loopIndexes, flowVersion.trigger]);
 
   return (
     <div

@@ -54,6 +54,6 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
-  "Request": "Demande à effectuer",
-  "Data to send": "Données à envoyer"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

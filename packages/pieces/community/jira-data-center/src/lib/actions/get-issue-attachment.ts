@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { jiraDataCenterAuth } from '../../auth';
-import { jiraApiCall, jiraToken } from '../common';
+import { jiraApiCall } from '../common';
 import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
 
 export const getIssueAttachmentAction = createAction({
@@ -8,7 +8,7 @@ export const getIssueAttachmentAction = createAction({
 	name: 'get-issue-attachment',
 	classification: 'READ',
 	displayName: 'Get Issue Attachment',
-	description: "Gets an attachment's details and downloads its file.",
+	description: 'Retrieves an attachment from an issue.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -18,8 +18,6 @@ export const getIssueAttachmentAction = createAction({
 	props: {
 		attachmentId: Property.ShortText({
 			displayName: 'Attachment ID',
-			description: "Found in a Get Issue step's output, under fields → attachment.",
-			placeholder: '10001',
 			required: true,
 		}),
 	},
@@ -39,7 +37,7 @@ export const getIssueAttachmentAction = createAction({
 			method: HttpMethod.GET,
 			authentication: {
 				type: AuthenticationType.BEARER_TOKEN,
-				token: jiraToken(context.auth),
+				token: context.auth.props.personalAccessToken,
 			},
 			responseType: 'arraybuffer',
 			followRedirects: true,

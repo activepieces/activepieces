@@ -1,9 +1,9 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { publicationId } from '../common/props';
 import { beehiivAuth } from '../common/auth';
-import { apiKeyOf, beehiivClient, pathFor } from '../common/client';
-import { beehiivWebhook } from '../common/webhook';
-import { beehiivOutputSchemas } from '../common/output-schemas';
+import { beehiivApiCall, WebhookPayload } from '../common/client';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { isNil } from '@activepieces/pieces-framework';
 
 const TRIGGER_KEY = 'new-post-sent-trigger';
 
@@ -12,52 +12,43 @@ export const newPostSentTrigger = createTrigger({
 	name: 'beehiiv_new_post_sent',
 	classification: 'READ',
 	displayName: 'New Post Sent',
-	description: 'Triggers when a post is sent or published in the selected publication. Requires a paid beehiiv plan (Lite allows 3 webhooks in total).',
+	description: 'Triggers when a new post is sent.',
 	aiMetadata: {
-		description: 'Fires once per post when beehiiv sends or publishes it (post.sent event) in the selected publication, emitting the post with its title, slug, audience, status and URLs. Retried deliveries of the same event are ignored.',
+		description: 'Fires when a post is sent (published/delivered) in the selected beehiiv publication, emitting the post with its title, slug, audience, status, and URLs.',
 	},
 	props: {
 		publicationId: publicationId,
 	},
-	outputSchema: beehiivOutputSchemas.postPayload,
 	type: TriggerStrategy.WEBHOOK,
 	async onEnable(context) {
-		await beehiivWebhook.enable({
-			auth: context.auth,
-			publicationId: context.propsValue.publicationId,
-			webhookUrl: context.webhookUrl,
-			eventTypes: ['post.sent'],
-			description: 'Activepieces trigger: New Post Sent',
-			store: context.store,
-			storeKey: TRIGGER_KEY,
+		const { publicationId } = context.propsValue;
+		const response = await beehiivApiCall<{ data: { id: string } }>({
+			apiKey: context.auth.secret_text,
+			method: HttpMethod.POST,
+			resourceUri: `/publications/${publicationId}/webhooks`,
+			body: {
+				url: context.webhookUrl,
+				event_types: ['post.sent'],
+			},
 		});
+
+		await context.store.put<string>(TRIGGER_KEY, response.data.id);
 	},
 	async onDisable(context) {
-		await beehiivWebhook.disable({
-			auth: context.auth,
-			publicationId: context.propsValue.publicationId,
-			store: context.store,
-			storeKey: TRIGGER_KEY,
-		});
-	},
-	async test(context) {
-		const page = await beehiivClient.listPage<Record<string, unknown>>({
-			apiKey: apiKeyOf(context.auth),
-			path: `${pathFor(['publications', context.propsValue.publicationId])}/posts`,
-			operation: 'list posts',
-			query: { status: 'confirmed', order_by: 'publish_date', direction: 'desc' },
-			page: 1,
-			limit: 5,
-		});
-		return page.items;
+		const { publicationId } = context.propsValue;
+
+		const webhookId = await context.store.get<string>(TRIGGER_KEY);
+		if (!isNil(webhookId)) {
+			await beehiivApiCall({
+				apiKey: context.auth.secret_text,
+				method: HttpMethod.DELETE,
+				resourceUri: `/publications/${publicationId}/webhooks/${webhookId}`,
+			});
+		}
 	},
 	async run(context) {
-		return beehiivWebhook.eventsFrom({
-			body: context.payload.body,
-			headers: context.payload.headers,
-			store: context.store,
-			storeKey: TRIGGER_KEY,
-		});
+		const payload = context.payload.body as WebhookPayload;
+		return [payload.data];
 	},
 	sampleData: {
 		audience: 'free',

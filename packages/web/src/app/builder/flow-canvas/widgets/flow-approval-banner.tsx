@@ -127,10 +127,7 @@ const FlowApprovalBanner = () => {
 
   return (
     <LargeWidgetWrapper>
-      <div
-        className="flex items-center gap-2"
-        data-testid="flow-approval-banner"
-      >
+      <div className="flex items-center gap-2">
         <ShieldAlert className="size-5" />
         <div className="flex flex-col">
           <span>{t('Awaiting approval to publish this flow.')}</span>

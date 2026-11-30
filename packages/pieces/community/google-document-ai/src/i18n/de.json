@@ -45,7 +45,5 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
-  "HEAD": "HEAD",
-  "Request": "Anforderung",
-  "Data to send": "Zu sendende Daten"
+  "HEAD": "HEAD"
 }

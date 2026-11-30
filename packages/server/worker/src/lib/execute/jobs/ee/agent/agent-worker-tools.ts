@@ -1,10 +1,10 @@
 import { createConfiguredFlowTools, createConfiguredKnowledgeBaseTools, createConfiguredPieceTools } from './tools/configured-tools'
-import { createCrossProjectTools, createProgressGuard } from './tools/cross-project-tools'
+import { createCrossProjectTools } from './tools/cross-project-tools'
 import { createDisplayTools } from './tools/display-tools'
 import { createEmailTools } from './tools/email-tools'
 import { createEventEmitter } from './tools/event-emitter'
-import { neutralizeDiscoveryWrites, wrapDeleteGate, wrapTestFlowGate } from './tools/flow-gate-tools'
-import { createAgentSurfaceTools, createBuildPlanTools, createLocalTools, createResultTools, createStructuredOutputTool, createThinkingTools } from './tools/session-tools'
+import { wrapDeleteGate, wrapTestFlowGate } from './tools/flow-gate-tools'
+import { createAgentSurfaceTools, createBuildPlanTools, createLocalTools, createStructuredOutputTool, createThinkingTools } from './tools/session-tools'
 import { unwrapLazyToolChunk } from './tools/skill-tools'
 import { createTaintState, extractResultText, extractUserFacingError, isSuccessResult, normalizePieceName, previousReplyReadData, TOOL_EXECUTION_TIMEOUT_MS, truncateLargeResult, withToolTimeout, wrapToolsWithTaint } from './tools/tool-primitives'
 import { wrapToolsWithUserWaitBarrier } from './tools/user-wait-barrier'
@@ -21,9 +21,7 @@ export const agentWorkerTools = {
     createDisplayTools,
     createAgentSurfaceTools,
     createLocalTools,
-    createResultTools,
     createCrossProjectTools,
-    createProgressGuard,
     createWebTools,
     createSearchTools,
     createProviderSearchTools,
@@ -34,7 +32,6 @@ export const agentWorkerTools = {
     createEmailTools,
     wrapTestFlowGate,
     wrapDeleteGate,
-    neutralizeDiscoveryWrites,
     createThinkingTools,
     createBuildPlanTools,
     createConfiguredPieceTools,

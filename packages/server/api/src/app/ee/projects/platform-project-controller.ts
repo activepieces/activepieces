@@ -6,7 +6,6 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../../core/security/authorization/common'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
-import { platformAdminApi } from '../../mcp/platform-admin/platform-admin-api'
 import { platformService } from '../../platform/platform.service'
 import { projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
@@ -16,7 +15,6 @@ import { platformProjectService } from './platform-project-service'
 const DEFAULT_LIMIT_SIZE = 50
 
 export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
-    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/structure-projects'))
 
     app.get('/:id', GetProjectRequest, async (request) => {
         return platformProjectService(request.log).getWithPlanAndUsageOrThrow(request.projectId)
@@ -193,7 +191,6 @@ const UpdateProjectRequest = {
             type: ProjectResourceType.PARAM,
             paramKey: 'id',
         }),
-        mcp: { writableFields: ['displayName', 'icon', 'releasesEnabled', 'notifyFlowOwnerOnFailure', 'plan', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -211,7 +208,6 @@ const UpdateProjectRequest = {
 const CreateProjectRequest = {
     config: {
         security: securityAccess.publicPlatform([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { writableFields: ['displayName', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -239,7 +235,6 @@ const ListProjectRequestForPlatform = {
 
 const DeleteProjectRequest = {
     config: {
-        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

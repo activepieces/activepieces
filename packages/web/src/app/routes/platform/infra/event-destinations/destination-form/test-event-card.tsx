@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/select';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { TestEventStatus } from '@/lib/statuses';
 
 import { destinationErrors } from '../lib/destination-errors';
 import { destinationFormUtils } from '../lib/destination-form-utils';
@@ -137,7 +136,7 @@ export const TestEventCard = ({
 
       {isCurrent && !isNil(testError) && (
         <div className="flex flex-col gap-2 border-t pt-4">
-          <StatusDot status={TestEventStatus.FAILED}>{t('Failed')}</StatusDot>
+          <StatusDot tone="danger">{t('Failed')}</StatusDot>
           <p className="text-xs text-danger-11">
             {destinationErrors.describe(testError)}
           </p>
@@ -149,19 +148,17 @@ export const TestEventCard = ({
           <div className="flex items-center gap-2.5">
             {!isNil(testResult.status) && (
               <StatusDot
-                status={
+                tone={
                   testResult.status < SUCCESS_STATUS_CEILING
-                    ? TestEventStatus.SUCCEEDED
-                    : TestEventStatus.FAILED
+                    ? 'success'
+                    : 'danger'
                 }
               >
                 {testResult.status}
               </StatusDot>
             )}
             {!isNil(testResult.errorCode) && (
-              <StatusDot status={TestEventStatus.FAILED}>
-                {t('Failed')}
-              </StatusDot>
+              <StatusDot tone="danger">{t('Failed')}</StatusDot>
             )}
             <span className="text-sm text-gray-11">
               {t('{duration} ms', { duration: testResult.durationMs })}

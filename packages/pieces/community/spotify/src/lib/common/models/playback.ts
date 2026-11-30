@@ -1,4 +1,3 @@
-import { Episode } from './catalog';
 import { Track } from './track';
 
 export enum RepeatState {
@@ -28,16 +27,15 @@ export interface PlaybackActions {
 }
 
 export interface PlaybackState {
-  device: Device | null;
+  device: Device;
   timestamp: number;
   progress_ms?: number;
   is_playing: boolean;
   shuffle_state: boolean;
   repeat_state: RepeatState;
-  item?: Track | Episode | null;
-  currently_playing_type?: PlayingType;
-  actions?: PlaybackActions;
-  context?: { type: string; uri: string } | null;
+  item?: Track;
+  current_playing_type: PlayingType;
+  actions: PlaybackActions;
 }
 
 export interface PlaybackVolumeRequest {
@@ -54,7 +52,6 @@ export interface PlaybackPlayRequest {
   context_uri?: string;
   uris?: string[];
   position_ms?: number;
-  offset?: { position: number } | { uri: string };
 }
 
 export interface PlaybackSeekRequest {
@@ -62,15 +59,20 @@ export interface PlaybackSeekRequest {
   position_ms: number;
 }
 
+export enum DeviceType {
+  COMPUTER = 'computer',
+  SMARTPHONE = 'smartphone',
+  SPEAKER = 'speaker',
+}
+
 export interface Device {
-  id: string | null;
+  id: string;
   is_active: boolean;
   is_private_session: boolean;
   is_restricted: boolean;
   name: string;
-  type: string;
-  volume_percent: number | null;
-  supports_volume?: boolean;
+  type: DeviceType;
+  volume_percent: number;
 }
 
 export interface DeviceListResponse {

@@ -29,8 +29,7 @@ export const flowRunController: FastifyPluginAsyncZod = async (app) => {
             flowRunIds: request.query.flowRunIds,
             includeArchived: request.query.includeArchived,
             parentWaitpointId: request.query.parentWaitpointId,
-            dispatchIndex: request.query.dispatchIndex,
-            environment: isNil(request.query.parentWaitpointId) ? RunEnvironment.PRODUCTION : undefined,
+            environment: RunEnvironment.PRODUCTION,
         })
     })
 

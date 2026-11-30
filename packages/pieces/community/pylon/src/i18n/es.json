@@ -22,6 +22,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Solicitud",
-  "Data to send": "Datos a enviar"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

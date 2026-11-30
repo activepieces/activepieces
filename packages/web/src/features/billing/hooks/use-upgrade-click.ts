@@ -1,12 +1,9 @@
-import {
-  PlanName,
-  UpgradeLocationInWebApp,
-  TelemetryEventName,
-} from '@activepieces/shared';
+import { PlatformAdminSurface, TelemetryEventName } from '@activepieces/shared';
 
 import { useTelemetry } from '@/components/providers/telemetry-provider';
 
-import { FeatureKey } from '../utils/platform-features';
+import { FeatureKey } from '../components/request-trial';
+import { FeatureTier } from '../utils/feature-tier';
 
 import { billingDialogHooks } from './billing-dialog-hooks';
 
@@ -14,14 +11,10 @@ export function useUpgradeClick() {
   const { capture } = useTelemetry();
   const { openDialog } = billingDialogHooks.useManagePlanDialogStore();
 
-  return ({ feature, plan, locationInWebApp }: UpgradeClickParams) => {
+  return ({ feature, tier, surface }: UpgradeClickParams) => {
     capture({
       name: TelemetryEventName.PLATFORM_ADMIN_UPGRADE_CLICKED,
-      payload: {
-        feature: feature ?? null,
-        tier: plan ?? null,
-        surface: locationInWebApp,
-      },
+      payload: { feature: feature ?? null, tier: tier ?? null, surface },
     });
     openDialog();
   };
@@ -29,6 +22,6 @@ export function useUpgradeClick() {
 
 type UpgradeClickParams = {
   feature?: FeatureKey;
-  plan?: PlanName;
-  locationInWebApp: UpgradeLocationInWebApp;
+  tier?: FeatureTier;
+  surface: PlatformAdminSurface;
 };

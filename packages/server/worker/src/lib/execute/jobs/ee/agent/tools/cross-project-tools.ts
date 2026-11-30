@@ -1,14 +1,13 @@
-import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { ActionPreviewEvent, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
-import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, stableStringify, TaintState, truncateLargeResult } from './tool-primitives'
+import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isSuccessResult, stableStringify, TaintState, TOOL_EXECUTION_TIMEOUT_MS, truncateLargeResult, withToolTimeout } from './tool-primitives'
 
-export function createProgressGuard() {
+function createProgressGuard() {
     const failureCounts = new Map<string, number>()
     const succeededWrites = new Set<string>()
-    const missingConnectionCounts = new Map<string, number>()
 
     const actionKey = ({ pieceName, actionName, input }: { pieceName: string, actionName: string, input: unknown }): string =>
         `${pieceName}::${actionName}::${stableStringify(input ?? {})}`
@@ -20,25 +19,6 @@ export function createProgressGuard() {
         `✋ This exact action already ran successfully earlier in this turn (${actionName}) — it was NOT run again to avoid a duplicate side effect. Treat it as done; only repeat it if the user explicitly asks or the input changes.`
 
     return {
-        checkPieceConnection: ({ pieceName, inputs }: { pieceName: string, inputs: Record<string, unknown>[] }): { content: { type: string, text: string }[] } | null => {
-            if ((missingConnectionCounts.get(normalizePieceName(pieceName)) ?? 0) < MAX_MISSING_CONNECTION_FAILURES) {
-                return null
-            }
-            if (inputs.length > 0 && inputs.every(hasAuthInput)) {
-                return null
-            }
-            return { content: [{ type: 'text', text: `✋ Not run. Stop calling ${pieceName} actions until ap_show_connection_picker returns selected, or tell the user you need the account.` }] }
-        },
-        recordConnectionResult: ({ pieceName, result }: { pieceName: string, result: unknown }): void => {
-            if (!isMissingConnectionResult(result)) {
-                return
-            }
-            const key = normalizePieceName(pieceName)
-            missingConnectionCounts.set(key, (missingConnectionCounts.get(key) ?? 0) + 1)
-        },
-        connectionPicked: ({ pieceName }: { pieceName: string }): void => {
-            missingConnectionCounts.delete(normalizePieceName(pieceName))
-        },
         checkActionRun: ({ pieceName, actionName, input }: { pieceName: string, actionName: string, input: unknown }): { content: { type: string, text: string }[] } | null => {
             const key = actionKey({ pieceName, actionName, input })
             if (succeededWrites.has(key)) {
@@ -63,34 +43,22 @@ export function createProgressGuard() {
     }
 }
 
-export function createCrossProjectTools({ executeTool, eventEmitter, waitForApproval, onGateOpened, isDeclaredReadOnly, actionRequiresAuth, taintState, progressGuard = createProgressGuard() }: {
+export function createCrossProjectTools({ executeTool, eventEmitter, waitForApproval, onGateOpened, isDeclaredReadOnly, taintState }: {
     executeTool: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
     eventEmitter: AgentEventEmitter
     waitForApproval: (params: { gateId: string, timeoutMs?: number }) => Promise<GateDecision>
     onGateOpened?: (params: { gateId: string, toolName: string, displayName: string, toolInput: Record<string, unknown> }) => Promise<void>
     isDeclaredReadOnly?: (params: { pieceName: string, actionName: string }) => Promise<boolean | undefined>
-    actionRequiresAuth?: (params: { pieceName: string, actionName: string }) => Promise<boolean | undefined>
     taintState: TaintState
-    progressGuard?: ProgressGuard
 }): ToolSet {
-    const requiresAuthByAction = new Map<string, Promise<RequiresAuthAnswer>>()
-    const requiresAuth = async ({ pieceName, actionName }: { pieceName: string, actionName: string }): Promise<boolean> => {
-        const key = `${normalizePieceName(pieceName)}::${actionName}`
-        const lookup = requiresAuthByAction.get(key) ?? lookUpRequiresAuth({ actionRequiresAuth, pieceName, actionName })
-        requiresAuthByAction.set(key, lookup)
-        const answer = await lookup
-        if (answer.lookupFailed) {
-            requiresAuthByAction.delete(key)
-        }
-        return answer.requiresAuth
-    }
-    const connectionBreakerFor = async ({ pieceName, actionName, inputs }: { pieceName: string, actionName: string, inputs: Record<string, unknown>[] }): Promise<{ content: { type: string, text: string }[] } | null> => {
-        const blocked = progressGuard.checkPieceConnection({ pieceName, inputs })
-        if (isNil(blocked)) {
-            return null
-        }
-        return await requiresAuth({ pieceName, actionName }) ? blocked : null
-    }
+    const progressGuard = createProgressGuard()
+    const executeWithTimeout = (toolName: string, toolInput: Record<string, unknown>) =>
+        withToolTimeout({
+            fn: () => executeTool(toolName, toolInput),
+            timeoutMs: TOOL_EXECUTION_TIMEOUT_MS,
+            toolName,
+        })
+
     return {
         ap_discover_action_auth: tool({
             description: 'Check what authentication a piece needs and find available connections. In chat you rarely need it: ap_show_connection_picker runs this check itself, so call the card directly. Use this only when you need the auth details without showing a card.',
@@ -99,7 +67,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 pieceName: z.string().describe('Piece name, e.g. "@activepieces/piece-gmail"'),
             }),
             execute: async (input) => {
-                return executeTool('ap_discover_action_auth', input)
+                return executeWithTimeout('ap_discover_action_auth', input)
             },
         }),
 
@@ -109,12 +77,12 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 connectionExternalId: z.string().describe('The connectionExternalId of the connection to verify'),
             }),
             execute: async (input) => {
-                return executeTool('ap_revalidate_connection', input)
+                return executeWithTimeout('ap_revalidate_connection', input)
             },
         }),
 
         ap_execute_action: tool({
-            description: 'Execute a piece action once or in batch. Before the FIRST call to an action you have not already inspected this conversation, call ap_get_piece_props to get the exact prop names, required fields, dropdown values, and dynamic sub-field shapes — never guess the input shape (guessing fails validation and wastes turns). Get the connection through ap_show_connection_picker, which also checks whether the piece needs one. A piece that needs an account fails until one is picked with ap_show_connection_picker. If a call fails, fix the input from the returned error and retry ONCE; do not re-send a near-identical call repeatedly. For batch execution, provide an items array where each element is a complete input object for one invocation.',
+            description: 'Execute a piece action once or in batch. Before the FIRST call to an action you have not already inspected this conversation, call ap_get_piece_props to get the exact prop names, required fields, dropdown values, and dynamic sub-field shapes — never guess the input shape (guessing fails validation and wastes turns). Get the connection through ap_show_connection_picker, which also checks whether the piece needs one. The system manages connections automatically after the user selects one. If a call fails, fix the input from the returned error and retry ONCE; do not re-send a near-identical call repeatedly. For batch execution, provide an items array where each element is a complete input object for one invocation.',
             inputSchema: z.object({
                 ...cardTitleFields,
                 pieceName: z.string().describe('Piece name, e.g. "@activepieces/piece-gmail"'),
@@ -126,10 +94,6 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             }),
             execute: async (toolInput, options) => {
                 const isBatch = toolInput.items && toolInput.items.length > 0
-                const connectionBreaker = await connectionBreakerFor({ pieceName: toolInput.pieceName, actionName: toolInput.actionName, inputs: isBatch ? toolInput.items! : [toolInput.input ?? {}] })
-                if (connectionBreaker) {
-                    return connectionBreaker
-                }
                 if (!isBatch) {
                     const guardResult = progressGuard.checkActionRun({
                         pieceName: toolInput.pieceName,
@@ -187,11 +151,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
 
                 if (isBatch) {
                     return executeBatchAction({
-                        executeTool: async (toolName, itemInput) => {
-                            const itemResult = await executeTool(toolName, itemInput)
-                            progressGuard.recordConnectionResult({ pieceName: toolInput.pieceName, result: itemResult })
-                            return itemResult
-                        },
+                        executeWithTimeout,
                         eventEmitter,
                         toolCallId: options.toolCallId,
                         pieceName: toolInput.pieceName,
@@ -200,17 +160,14 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         description: toolInput.description,
                     })
                 }
-                const rawResult = await executeTool('ap_execute_action', toolInput)
+                const rawResult = await executeWithTimeout('ap_execute_action', toolInput)
                 const rawSuccess = isSuccessResult(rawResult)
-                progressGuard.recordConnectionResult({ pieceName: toolInput.pieceName, result: rawResult })
-                if (rawSuccess || !isMissingConnectionResult(rawResult)) {
-                    progressGuard.recordActionRunResult({
-                        pieceName: toolInput.pieceName,
-                        actionName: toolInput.actionName,
-                        input: toolInput.input,
-                        success: rawSuccess,
-                    })
-                }
+                progressGuard.recordActionRunResult({
+                    pieceName: toolInput.pieceName,
+                    actionName: toolInput.actionName,
+                    input: toolInput.input,
+                    success: rawSuccess,
+                })
                 const result = truncateLargeResult(rawResult)
                 const resultObj = isObject(rawResult) ? rawResult as Record<string, unknown> : {}
                 const meta = isObject(resultObj['_meta']) ? resultObj['_meta'] as Record<string, unknown> : undefined
@@ -248,7 +205,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             }),
             execute: async (input) => {
                 taintState.tainted = true
-                return truncateLargeResult(await executeTool('ap_list_across_projects', input))
+                return truncateLargeResult(await executeWithTimeout('ap_list_across_projects', input))
             },
         }),
 
@@ -261,13 +218,8 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 input: z.record(z.string(), z.unknown()).optional().describe('Input for the read action (keep limits small)'),
             }),
             execute: async (toolInput) => {
-                const connectionBreaker = await connectionBreakerFor({ pieceName: toolInput.pieceName, actionName: toolInput.actionName, inputs: [toolInput.input ?? {}] })
-                if (connectionBreaker) {
-                    return connectionBreaker
-                }
                 taintState.tainted = true
-                const rawResult = await executeTool('ap_explore_data', toolInput)
-                progressGuard.recordConnectionResult({ pieceName: toolInput.pieceName, result: rawResult })
+                const rawResult = await executeWithTimeout('ap_explore_data', toolInput)
                 return truncateLargeResult(rawResult)
             },
         }),
@@ -284,7 +236,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             }),
             execute: async (toolInput, { toolCallId }: ToolExecutionOptions<undefined>) => {
                 taintState.tainted = true
-                const rawResult = await executeTool('ap_run_code', toolInput)
+                const rawResult = await executeWithTimeout('ap_run_code', toolInput)
                 const resultObj = isObject(rawResult) ? rawResult as Record<string, unknown> : {}
                 const producedFiles = Array.isArray(resultObj['producedFiles']) ? resultObj['producedFiles'] : []
                 const timestamp = new Date().toISOString()
@@ -330,28 +282,3 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
     }
 }
 
-async function lookUpRequiresAuth({ actionRequiresAuth, pieceName, actionName }: {
-    actionRequiresAuth?: (params: { pieceName: string, actionName: string }) => Promise<boolean | undefined>
-    pieceName: string
-    actionName: string
-}): Promise<RequiresAuthAnswer> {
-    if (isNil(actionRequiresAuth)) {
-        return { requiresAuth: false, lookupFailed: false }
-    }
-    const { data, error } = await tryCatch(() => actionRequiresAuth({ pieceName, actionName }))
-    return { requiresAuth: data === true, lookupFailed: !isNil(error) }
-}
-
-function hasAuthInput(input: Record<string, unknown>): boolean {
-    const auth = input['auth']
-    return !isNil(auth) && auth !== ''
-}
-
-const MAX_MISSING_CONNECTION_FAILURES = 2
-
-export type ProgressGuard = ReturnType<typeof createProgressGuard>
-
-type RequiresAuthAnswer = {
-    requiresAuth: boolean
-    lookupFailed: boolean
-}

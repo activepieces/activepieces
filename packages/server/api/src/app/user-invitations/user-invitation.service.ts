@@ -1,8 +1,7 @@
-import { ActivepiecesError, apId, assertEqual, assertNotNullOrUndefined, ErrorCode, isNil, ProjectRole, RoleType, SeekPage, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
-import { ApEdition, DEFAULT_BRAND_LOGOS, INVITATION_EXPIRY_SECONDS, InvitationStatus, InvitationType, PlatformRole, RemoveProjectFromInvitationResponse, TelemetryEventName, UserInvitation, UserInvitationPreview, UserInvitationWithLink } from '@activepieces/shared'
+import { ActivepiecesError, apId, assertEqual, assertNotNullOrUndefined, ErrorCode, isNil, ProjectRole, RoleType, SeekPage, spreadIfDefined, unique } from '@activepieces/core-utils'
+import { ApEdition, InvitationStatus, InvitationType, PlatformRole, RemoveProjectFromInvitationResponse, TelemetryEventName, UserInvitation, UserInvitationWithLink } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
-import { JsonWebTokenError } from 'jsonwebtoken'
 import { EntityManager, In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { userIdentityService } from '../authentication/user-identity/user-identity-service'
 import { repoFactory } from '../core/db/repo-factory'
@@ -17,11 +16,9 @@ import { paginationHelper } from '../helper/pagination/pagination-utils'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { telemetry } from '../helper/telemetry.utils'
-import { platformRepo, platformService } from '../platform/platform.service'
+import { platformService } from '../platform/platform.service'
 import { ProjectEntity } from '../project/project-entity'
 import { userService } from '../user/user-service'
-import { resumePageHooks } from '../waitpoints/resume-page-hooks'
-import { userInvitationHooks } from './user-invitation-hooks'
 import { UserInvitationEntity } from './user-invitation.entity'
 
 export const userInvitationRepo = repoFactory(UserInvitationEntity)
@@ -30,23 +27,11 @@ const projectRepo = repoFactory(ProjectEntity)
 
 export const userInvitationsService = (log: FastifyBaseLogger) => ({
     async getOneByInvitationTokenOrThrow(invitationToken: string): Promise<UserInvitation> {
-        const key = await jwtUtils.getJwtSecret()
-        const { data: decodedToken, error } = await tryCatch(() => jwtUtils.decodeAndVerify<UserInvitationToken>({
+        const decodedToken = await jwtUtils.decodeAndVerify<UserInvitationToken>({
             jwt: invitationToken,
-            key,
+            key: await jwtUtils.getJwtSecret(),
             audience: JwtAudience.USER_INVITATION,
-        }))
-        if (error instanceof JsonWebTokenError) {
-            throw new ActivepiecesError({
-                code: ErrorCode.ENTITY_NOT_FOUND,
-                params: {
-                    entityType: 'UserInvitation',
-                },
-            })
-        }
-        if (isNil(decodedToken)) {
-            throw error
-        }
+        })
         const invitation = await repo().findOneBy({
             id: decodedToken.id,
         })
@@ -60,19 +45,6 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
             })
         }
         return invitation
-    },
-    async getPreviewByInvitationToken(invitationToken: string): Promise<UserInvitationPreview> {
-        const invitation = await this.getOneByInvitationTokenOrThrow(invitationToken)
-        const platform = await platformService(log).getOneOrThrow(invitation.platformId)
-        const theme = await resumePageHooks.get(log).getTheme({ platformId: invitation.platformId })
-        const memberCount = await userService(log).countActiveByPlatformId({ platformId: invitation.platformId })
-        return {
-            email: invitation.email,
-            platformName: platform.name,
-            platformLogoUrl: theme.logos.logoIconUrl === DEFAULT_BRAND_LOGOS.logoIconUrl ? null : theme.logos.logoIconUrl,
-            memberCount,
-            status: invitation.status,
-        }
     },
     async provisionUserInvitation({ email }: ProvisionUserInvitationParams): Promise<void> {
         const invitations = await repo().createQueryBuilder('user_invitation')
@@ -91,7 +63,7 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         const context = await loadProvisioningContext({ invitations, log })
         for (const invitation of invitations) {
             log.info({ invitation }, '[provisionUserInvitation] provision')
-            const { user, created } = await userService(log).getOrCreateWithProject({
+            const { user } = await userService(log).getOrCreateWithProject({
                 identity,
                 platformId: invitation.platformId,
             })
@@ -101,13 +73,11 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
                     if (!isNil(invitation.projectId) && !isNil(invitation.projectRoleId)) {
                         await addToInvitedProject({ invitation, userId: user.id, log, context, failsWithoutProjectRoles: false })
                     }
-                    if (context.ownerIdByPlatformId.get(invitation.platformId) !== user.id) {
-                        await userService(log).update({
-                            id: user.id,
-                            platformId: invitation.platformId,
-                            platformRole: invitation.platformRole,
-                        })
-                    }
+                    await userService(log).update({
+                        id: user.id,
+                        platformId: invitation.platformId,
+                        platformRole: invitation.platformRole,
+                    })
                     break
                 }
                 case InvitationType.PROJECT: {
@@ -116,9 +86,6 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
                 }
             }
             await deleteIfUnchanged({ invitation })
-            if (created) {
-                rejectedPromiseHandler(userInvitationHooks.get(log).onInvitedUserJoined({ platformId: invitation.platformId, invitationId: invitation.id, inviteeEmail: identity.email }), log)
-            }
         }
     },
     async detachProjectFromPlatformInvites({ projectId, entityManager }: DetachProjectFromPlatformInvitesParams): Promise<void> {
@@ -261,41 +228,10 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         const query = repo(entityManager)
             .createQueryBuilder('invitation')
             .select('COUNT(DISTINCT LOWER(invitation.email))', 'count')
-        const result = await invitationsHoldingSeats(query, platformId)
+        const result = await withinReservationWindow(query, platformId)
             .andWhere(EMAIL_IS_NOT_ALREADY_A_PLATFORM_USER)
             .getRawOne<{ count: string }>()
         return Number(result?.count ?? 0)
-    },
-    async lockPendingInvites({ platformId, entityManager }: CountReservedSeatsParams): Promise<void> {
-        await invitationsHoldingSeats(repo(entityManager).createQueryBuilder('invitation').select('invitation.id'), platformId)
-            .setLock('pessimistic_write')
-            .getMany()
-    },
-    async revokeNewestInvitedBetween({ platformId, from, to, limit, entityManager }: RevokeNewestInvitedBetweenParams): Promise<number> {
-        const rows: { revoked: string }[] = await entityManager.query(`
-            WITH newest_emails AS (
-                SELECT LOWER(invitation.email) AS email
-                FROM user_invitation invitation
-                WHERE invitation."platformId" = $1
-                AND invitation.status = ANY($2)
-                AND invitation.updated > $3
-                AND ${EMAIL_IS_NOT_ALREADY_A_PLATFORM_USER}
-                GROUP BY LOWER(invitation.email)
-                HAVING MIN(invitation.created) >= $4
-                AND MIN(invitation.created) <= $5
-                ORDER BY MIN(invitation.created) DESC
-                LIMIT $6
-            ), deleted AS (
-                DELETE FROM user_invitation invitation
-                WHERE invitation."platformId" = $1
-                AND invitation.status = ANY($2)
-                AND invitation.updated > $3
-                AND LOWER(invitation.email) IN (SELECT email FROM newest_emails)
-                RETURNING LOWER(invitation.email) AS email
-            )
-            SELECT COUNT(DISTINCT email) AS revoked FROM deleted
-        `, [platformId, SEAT_HOLDING_STATUSES, getInvitationExpiryCutoff(), from, to, limit])
-        return Number(rows[0]?.revoked ?? 0)
     },
     async countAdditionalSeatsNeeded({
         email,
@@ -306,7 +242,7 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         if (!addsNewUser) {
             return 0
         }
-        const alreadyReserved = await invitationsHoldingSeats(repo(entityManager).createQueryBuilder('invitation'), platformId)
+        const alreadyReserved = await withinReservationWindow(repo(entityManager).createQueryBuilder('invitation'), platformId)
             .andWhere('LOWER(invitation.email) = :email', { email: email.toLowerCase().trim() })
             .getExists()
         return alreadyReserved ? 0 : 1
@@ -340,27 +276,6 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         }))
         return paginationHelper.createPage<UserInvitation>(await Promise.all(enrichedData), cursor)
     },
-    async withProjectRoles(invitations: UserInvitation[]): Promise<UserInvitation[]> {
-        const roleIds = invitations.map((invitation) => invitation.projectRoleId).filter((id): id is string => !isNil(id))
-        const platformIds = unique(invitations.map((invitation) => invitation.platformId))
-        const roles = roleIds.length > 0 ? await projectRoleRepo().findBy([
-            { id: In(roleIds), platformId: In(platformIds) },
-            { id: In(roleIds), type: RoleType.DEFAULT },
-        ]) : []
-        return invitations.map((invitation) => {
-            if (isNil(invitation.projectRoleId)) {
-                return { ...invitation, projectRole: null }
-            }
-            const projectRole = roles.find((role) => role.id === invitation.projectRoleId)
-            if (isNil(projectRole)) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: { entityType: 'project_role', entityId: invitation.projectRoleId, message: 'Project Role by id not found' },
-                })
-            }
-            return { ...invitation, projectRole }
-        })
-    },
     async delete({ id, platformId }: PlatformAndIdParams): Promise<void> {
         const invitation = await this.getOneOrThrow({ id, platformId })
         await repo().delete({
@@ -376,13 +291,22 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
             },
         })
         if (isNil(invitation)) {
-            throw invitationNotFound(id)
+            throw new ActivepiecesError({
+                code: ErrorCode.ENTITY_NOT_FOUND,
+                params: {
+                    entityId: `id=${id}`,
+                    entityType: 'UserInvitation',
+                },
+            })
         }
         return invitation
     },
     async accept({ invitationId, platformId }: AcceptParams): Promise<AcceptResult> {
         const invitation = await this.getOneOrThrow({ id: invitationId, platformId })
-        const firstAcceptance = await acceptIfPending({ id: invitation.id, platformId })
+        const firstAcceptance = invitation.status !== InvitationStatus.ACCEPTED
+        await repo().update(invitation.id, {
+            status: InvitationStatus.ACCEPTED,
+        })
         if (firstAcceptance) {
             rejectedPromiseHandler(telemetry(log).trackPlatform({
                 platformId,
@@ -397,12 +321,12 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         }
         const identity = await userIdentityService(log).getIdentityByEmail(invitation.email)
         if (isNil(identity)) {
-            return { registered: false, firstAcceptance }
+            return { registered: false }
         }
         await this.provisionUserInvitation({
             email: invitation.email,
         })
-        return { registered: true, firstAcceptance }
+        return { registered: true }
     },
     async getAcceptedAdminOrOperatorInviteRole({ email, platformId, entityManager }: GetAcceptedAdminOrOperatorInviteRoleParams): Promise<PlatformRole | null> {
         const latestInvitation = await repo(entityManager).createQueryBuilder('user_invitation')
@@ -456,20 +380,20 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
     },
 })
 
+export const INVITATION_EXPIRY_SECONDS = dayjs.duration(7, 'days').asSeconds()
+
 export function getInvitationExpiryCutoff(): string {
     return dayjs().subtract(INVITATION_EXPIRY_SECONDS, 'seconds').toISOString()
 }
 
-function invitationsHoldingSeats<T extends ObjectLiteral>(query: SelectQueryBuilder<T>, platformId: string): SelectQueryBuilder<T> {
+function withinReservationWindow<T extends ObjectLiteral>(query: SelectQueryBuilder<T>, platformId: string): SelectQueryBuilder<T> {
     return query
         .where('invitation.platformId = :platformId', { platformId })
-        .andWhere('invitation.status IN (:...statuses)', { statuses: SEAT_HOLDING_STATUSES })
+        .andWhere('invitation.status IN (:...statuses)', { statuses: [InvitationStatus.PENDING, InvitationStatus.ACCEPTED] })
         .andWhere('invitation.updated > :expiryCutoff', { expiryCutoff: getInvitationExpiryCutoff() })
 }
 
-const SEAT_HOLDING_STATUSES = [InvitationStatus.PENDING, InvitationStatus.ACCEPTED]
-
-export const EMAIL_IS_NOT_ALREADY_A_PLATFORM_USER = `NOT EXISTS (
+const EMAIL_IS_NOT_ALREADY_A_PLATFORM_USER = `NOT EXISTS (
     SELECT 1
     FROM user_identity identity
     INNER JOIN "user" existing_user
@@ -477,6 +401,7 @@ export const EMAIL_IS_NOT_ALREADY_A_PLATFORM_USER = `NOT EXISTS (
         AND existing_user."platformId" = invitation."platformId"
     WHERE LOWER(identity.email) = LOWER(invitation.email)
 )`
+
 
 async function replacePlatformInvites({ email, platformId, entityManager }: ReplacePlatformInvitesParams): Promise<ReplacedPlatformInvite> {
     const invitations = await repo(entityManager).find({
@@ -505,26 +430,6 @@ async function deleteIfUnchanged({ invitation }: { invitation: UserInvitation })
     })
 }
 
-async function acceptIfPending({ id, platformId }: { id: string, platformId: string }): Promise<boolean> {
-    const accepted = await repo().createQueryBuilder()
-        .update()
-        .set({ status: InvitationStatus.ACCEPTED })
-        .where('"id" = :id AND "platformId" = :platformId AND "status" = :pending', { id, platformId, pending: InvitationStatus.PENDING })
-        .returning('id')
-        .execute()
-    return rowsOf(accepted).length > 0
-}
-
-function invitationNotFound(id: string): ActivepiecesError {
-    return new ActivepiecesError({
-        code: ErrorCode.ENTITY_NOT_FOUND,
-        params: {
-            entityId: `id=${id}`,
-            entityType: 'UserInvitation',
-        },
-    })
-}
-
 function rowsOf(result: { raw: unknown }): ObjectLiteral[] {
     return Array.isArray(result.raw) ? result.raw : []
 }
@@ -534,21 +439,18 @@ async function loadProvisioningContext({ invitations, log }: LoadProvisioningCon
     const projectRoleIds = unique(withProject.map((invitation) => invitation.projectRoleId).filter((id): id is string => !isNil(id)))
     const projectIds = unique(withProject.map((invitation) => invitation.projectId).filter((id): id is string => !isNil(id)))
     const platformIds = unique(withProject.map((invitation) => invitation.platformId))
-    const invitedPlatformIds = unique(invitations.map((invitation) => invitation.platformId))
-    const [projectRoles, liveProjects, platforms, invitedPlatforms] = await Promise.all([
+    const [projectRoles, liveProjects, platforms] = await Promise.all([
         projectRoleIds.length === 0 ? [] : projectRoleRepo().findBy([
             { id: In(projectRoleIds), platformId: In(platformIds) },
             { id: In(projectRoleIds), type: RoleType.DEFAULT },
         ]),
         projectIds.length === 0 ? [] : projectRepo().findBy({ id: In(projectIds), platformId: In(platformIds) }),
         Promise.all(platformIds.map((platformId) => platformService(log).getOneWithPlanOrThrow(platformId))),
-        platformRepo().findBy({ id: In(invitedPlatformIds) }),
     ])
     return {
         projectRoleById: new Map(projectRoles.map((projectRole) => [projectRole.id, projectRole])),
         liveProjectPlatformIdById: new Map(liveProjects.map((project) => [project.id, project.platformId])),
         projectRolesEnabledByPlatformId: new Map(platforms.map((platform) => [platform.id, platform.plan.projectRolesEnabled])),
-        ownerIdByPlatformId: new Map(invitedPlatforms.map((platform) => [platform.id, platform.ownerId])),
     }
 }
 
@@ -661,7 +563,6 @@ type ProvisioningContext = {
     projectRoleById: Map<string, ProjectRole>
     liveProjectPlatformIdById: Map<string, string>
     projectRolesEnabledByPlatformId: Map<string, boolean>
-    ownerIdByPlatformId: Map<string, string>
 }
 
 type AddToInvitedProjectParams = {
@@ -711,7 +612,6 @@ type AcceptParams = {
 
 type AcceptResult = {
     registered: boolean
-    firstAcceptance: boolean
 }
 
 export type CreateInvitationRecordParams = {
@@ -740,14 +640,6 @@ export type CountAdditionalSeatsNeededParams = {
 export type CountReservedSeatsParams = {
     platformId: string
     entityManager?: EntityManager
-}
-
-type RevokeNewestInvitedBetweenParams = {
-    platformId: string
-    from: string
-    to: string
-    limit: number
-    entityManager: EntityManager
 }
 
 type GetOneByPlatformIdAndEmailParams = {

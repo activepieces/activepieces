@@ -1,10 +1,43 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bufferAuth } from '../common/auth';
 import { bufferClient } from '../common/client';
-import { bufferProps, bufferFetch } from '../common/props';
-import { bufferQueries } from '../common/queries';
-import { bufferAiProps, YOUTUBE_CATEGORIES } from '../common/ai-props';
-import { createPostOutputSchema } from '../common/output-schemas';
+import { bufferProps } from '../common/props';
+
+type CreatePostResponse = {
+  createPost: {
+    __typename?: string;
+    message?: string;
+    post?: {
+      id: string;
+      text?: string;
+      status?: string;
+      dueAt?: string;
+      sentAt?: string;
+      channelId?: string;
+    };
+  };
+};
+
+const CREATE_POST_MUTATION = `
+  mutation CreatePost($input: CreatePostInput!) {
+    createPost(input: $input) {
+      __typename
+      ... on PostActionSuccess {
+        post {
+          id
+          text
+          status
+          dueAt
+          sentAt
+          channelId
+        }
+      }
+      ... on MutationError {
+        message
+      }
+    }
+  }
+`;
 
 export const createPost = createAction({
   auth: bufferAuth,
@@ -12,11 +45,11 @@ export const createPost = createAction({
   classification: 'WRITE',
   displayName: 'Create Post',
   description:
-    'Queue, schedule or publish a post on one or more Buffer channels. Each run also loads your channel list (one extra Buffer API request, counted against your plan limit; Free: 600 a day).',
-  audience: 'human',
+    'Create a post in Buffer and add it to the queue, share it next, share it now, or schedule it for a custom time.',
+  audience: 'both',
   aiMetadata: {
     description:
-      'Creates one Buffer post per selected channel, with a share mode that controls timing. Each call creates new posts.',
+      'Creates a social media post in Buffer for one or more channels, where the share mode controls timing: add to the channel queue, share next (skip the queue), share now, or schedule for a custom time. Choose it to draft or publish content to connected social accounts. A custom-scheduled post requires the scheduled time; posting to multiple channels creates a separate post per channel. Not idempotent — each call creates new posts.',
     idempotent: false,
   },
   props: {
@@ -24,138 +57,64 @@ export const createPost = createAction({
     channelIds: bufferProps.channelIds(true),
     text: Property.LongText({
       displayName: 'Text',
-      description: 'Posted as written to every channel you picked.',
-      placeholder: 'Our spring collection is live!',
+      description: 'The text content of the post.',
       required: true,
     }),
     mode: Property.StaticDropdown({
-      displayName: 'When to Publish',
+      displayName: 'Share Mode',
+      description: 'When and how the post should be published.',
       required: true,
       defaultValue: 'addToQueue',
       options: {
         disabled: false,
         options: [
-          {
-            label: 'Add to Queue',
-            value: 'addToQueue',
-            description: 'Next open slot',
-            icon: 'inbox',
-          },
-          {
-            label: 'Share Next',
-            value: 'shareNext',
-            description: 'Top of queue',
-            icon: 'sliders',
-          },
-          {
-            label: 'Share Now',
-            value: 'shareNow',
-            description: 'Right away',
-            icon: 'send',
-          },
-          {
-            label: 'Schedule',
-            value: 'customScheduled',
-            description: 'At a set time',
-            icon: 'calendar',
-          },
+          { label: 'Add to Queue', value: 'addToQueue' },
+          { label: 'Share Next (skip the queue)', value: 'shareNext' },
+          { label: 'Share Now', value: 'shareNow' },
+          { label: 'Schedule for Custom Time', value: 'customScheduled' },
         ],
       },
-      display: 'cards',
     }),
     dueAt: Property.DateTime({
       displayName: 'Scheduled Time',
       description:
-        'Used only with Schedule; times without an offset are read as UTC.',
-      placeholder: '2026-12-01T09:00:00Z',
+        'When to publish the post. Required when Share Mode is "Schedule for Custom Time". ISO 8601 (UTC).',
       required: false,
     }),
     schedulingType: Property.StaticDropdown({
-      displayName: 'How to Publish',
+      displayName: 'Scheduling Type',
       description:
-        'Pick Notification for channels Buffer cannot post to directly.',
+        'Use "Automatic" for channels Buffer can publish to directly. Use "Notification" for channels that require manual publishing via the Buffer mobile app (e.g. Instagram personal accounts).',
       required: true,
       defaultValue: 'automatic',
       options: {
         disabled: false,
         options: [
-          {
-            label: 'Automatic',
-            value: 'automatic',
-            description: 'Buffer posts it',
-            icon: 'send',
-          },
-          {
-            label: 'Notification',
-            value: 'notification',
-            description: 'Via mobile app',
-            icon: 'user',
-          },
+          { label: 'Automatic', value: 'automatic' },
+          { label: 'Notification (manual publish)', value: 'notification' },
         ],
       },
-      display: 'cards',
     }),
     saveToDraft: Property.Checkbox({
       displayName: 'Save as Draft',
       description:
-        'Keep the post as a draft in Buffer instead of publishing it.',
+        'Save the post as a draft instead of scheduling it. Drafts are not published until explicitly scheduled.',
       required: false,
       defaultValue: false,
     }),
     imageUrls: Property.Array({
       displayName: 'Image URLs',
-      description: 'Public links to images to attach to the post.',
+      description: 'Public URLs of images to attach to the post.',
       required: false,
     }),
     linkUrl: Property.ShortText({
       displayName: 'Link URL',
-      description:
-        'A link to share. On Facebook, LinkedIn, Threads, Bluesky and Substack it becomes a link preview card when no images are attached; otherwise it is added to the end of the text.',
-      placeholder: 'https://example.com/article',
+      description: 'A link to attach to the post (used as a link preview).',
       required: false,
-    }),
-    youtubeTitle: Property.ShortText({
-      displayName: 'YouTube Title',
-      description: 'The video title. Required when a YouTube channel is selected; ignored for other channels.',
-      required: false,
-    }),
-    youtubeCategoryId: Property.StaticDropdown({
-      displayName: 'YouTube Category',
-      description: 'The video category. Required when a YouTube channel is selected; ignored for other channels.',
-      required: false,
-      options: {
-        disabled: false,
-        options: YOUTUBE_CATEGORIES,
-      },
     }),
   },
-  propertyGroups: [
-    {
-      key: 'destination',
-      display: 'section',
-      label: 'Post to',
-      icon: 'users',
-      props: ['organizationId', 'channelIds'],
-    },
-    {
-      key: 'content',
-      display: 'section',
-      label: 'Content',
-      icon: 'text',
-      props: ['text', 'imageUrls', 'linkUrl', 'youtubeTitle', 'youtubeCategoryId'],
-    },
-    {
-      key: 'publishing',
-      display: 'section',
-      label: 'Publishing',
-      icon: 'calendar',
-      props: ['mode', 'dueAt', 'schedulingType', 'saveToDraft'],
-    },
-  ],
-  outputSchema: createPostOutputSchema,
   async run(context) {
     const {
-      organizationId,
       channelIds,
       text,
       mode,
@@ -164,48 +123,31 @@ export const createPost = createAction({
       saveToDraft,
       imageUrls,
       linkUrl,
-      youtubeTitle,
-      youtubeCategoryId,
     } = context.propsValue;
 
     if (mode === 'customScheduled' && !dueAt) {
       throw new Error(
-        'Scheduled Time is required to schedule this post.',
-      );
-    }
-    const images = bufferAiProps.cleanList(imageUrls);
-    const link = bufferAiProps.textOf(linkUrl);
-    const accessToken = context.auth.secret_text;
-    const channels = await bufferFetch.fetchChannels({ accessToken, organizationId });
-    const serviceById = new Map(channels.map((channel) => [channel.id, channel.service]));
-    const youtube = youtubeMetadata({ title: youtubeTitle, categoryId: youtubeCategoryId });
-    const youtubeChannelIds = (channelIds ?? []).filter((channelId) => serviceById.get(channelId) === 'youtube');
-    if (youtubeChannelIds.length > 0 && youtube === undefined) {
-      throw new Error(
-        `YouTube Title and YouTube Category are required when a YouTube channel is selected (${youtubeChannelIds.join(', ')}). Nothing was created.`,
+        'Scheduled Time is required when Share Mode is "Schedule for Custom Time".',
       );
     }
 
-    const created: CreatePostResult[] = [];
+    const assets: Array<Record<string, unknown>> = [];
+    for (const url of imageUrls ?? []) {
+      assets.push({ image: { url: url as string } });
+    }
+    if (linkUrl) {
+      assets.push({ link: { url: linkUrl } });
+    }
+
+    const results: CreatePostResponse['createPost'][] = [];
     for (const channelId of channelIds ?? []) {
-      const service = serviceById.get(channelId);
-      const content = bufferAiProps.postContentFor({
-        service,
-        text,
-        images,
-        link,
-        metadata: service === 'youtube' ? youtube : undefined,
-      });
       const input: Record<string, unknown> = {
         channelId,
-        text: content.text,
+        text,
         mode,
         schedulingType,
-        assets: content.assets,
+        assets,
       };
-      if (content.metadata !== undefined) {
-        input['metadata'] = content.metadata;
-      }
       if (mode === 'customScheduled' && dueAt) {
         input['dueAt'] = dueAt;
       }
@@ -213,66 +155,20 @@ export const createPost = createAction({
         input['saveToDraft'] = true;
       }
 
-      let result: CreatePostResult;
-      try {
-        const data = await bufferClient.graphql<{ createPost: CreatePostResult }>({
-          accessToken,
-          query: bufferQueries.CREATE_POST_LEGACY,
-          variables: { input },
-          operation: `create the post for channel ${channelId}`,
-        });
-        result = data.createPost;
-      } catch (error) {
-        throw new Error(partialFailure({ created, reason: error instanceof Error ? error.message : String(error) }));
-      }
-      if (result.message || !result.post) {
+      const data = await bufferClient.graphql<CreatePostResponse>({
+        accessToken: context.auth.secret_text,
+        query: CREATE_POST_MUTATION,
+        variables: { input },
+      });
+
+      if (data.createPost.message) {
         throw new Error(
-          partialFailure({
-            created,
-            reason: `Buffer rejected the post for channel ${channelId}: ${result.message ?? `unexpected result ${result.__typename ?? ''}`}`,
-          }),
+          `Buffer rejected the post for channel ${channelId}: ${data.createPost.message}`,
         );
       }
-      created.push(result);
+      results.push(data.createPost);
     }
 
-    return { posts: created };
+    return { posts: results };
   },
 });
-
-function youtubeMetadata({ title, categoryId }: { title: unknown; categoryId: unknown }): Record<string, unknown> | undefined {
-  const cleanTitle = bufferAiProps.textOf(title);
-  const cleanCategoryId = bufferAiProps.textOf(categoryId);
-  if (cleanTitle === undefined || cleanCategoryId === undefined) {
-    return undefined;
-  }
-  return { youtube: { title: cleanTitle, categoryId: cleanCategoryId } };
-}
-
-function partialFailure({ created, reason }: { created: CreatePostResult[]; reason: string }): string {
-  if (created.length === 0) {
-    return reason;
-  }
-  const ids = created
-    .map((result) => `${result.post?.id ?? '?'} (channel ${result.post?.channelId ?? '?'})`)
-    .join(', ');
-  return `${withFullStop(reason)} These posts were already created before the failure, so running the step again would post them twice: ${ids}.`;
-}
-
-function withFullStop(reason: string): string {
-  const trimmed = reason.trimEnd();
-  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-}
-
-type CreatePostResult = {
-  __typename?: string;
-  message?: string;
-  post?: {
-    id: string;
-    text?: string;
-    status?: string;
-    dueAt?: string;
-    sentAt?: string;
-    channelId?: string;
-  };
-};

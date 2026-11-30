@@ -6,8 +6,6 @@ import { includeTeamDrivesProp, spreadsheetIdProp } from '../common/props';
 import { createGoogleClient } from '../common/common';
 import { newWorksheetTriggerOutputSchema } from '../output-schemas';
 
-const FIRST_TAB_ID = 0;
-
 export const newWorksheetTrigger = createTrigger({
 	auth: googleSheetsAuth,
 	name: 'new-worksheet',
@@ -25,9 +23,6 @@ export const newWorksheetTrigger = createTrigger({
 	},
 	outputSchema: newWorksheetTriggerOutputSchema,
 	async onEnable(context) {
-		if (context.isRepublish && !isNil(await context.store.get('worksheets'))) {
-			return;
-		}
 		const ids: number[] = [];
 		const authClient = await createGoogleClient(context.auth);
 		const sheets = googleSheets({ version: 'v4', auth: authClient });
@@ -37,10 +32,13 @@ export const newWorksheetTrigger = createTrigger({
 		if (response.data.sheets) {
 			for (const sheet of response.data.sheets) {
 				const sheetId = sheet.properties?.sheetId;
-				if (!isNil(sheetId)) {
+				if (sheetId) {
 					ids.push(sheetId);
 				}
 			}
+		}
+		if (context.isRepublish && !isNil(await context.store.get('worksheets'))) {
+			return;
 		}
 		await context.store.put('worksheets', JSON.stringify(ids));
 	},
@@ -66,7 +64,8 @@ export const newWorksheetTrigger = createTrigger({
 		return worksheets;
 	},
 	async run(context) {
-		const existingIds = await context.store.get<string>('worksheets');
+		const existingIds = (await context.store.get<string>('worksheets')) ?? '[]';
+		const parsedExistingIds = JSON.parse(existingIds) as number[];
 
 		const authClient = await createGoogleClient(context.auth);
 
@@ -75,42 +74,24 @@ export const newWorksheetTrigger = createTrigger({
 		const response = await sheets.spreadsheets.get({
 			spreadsheetId: context.propsValue.spreadsheetId as string,
 		});
-		if (isNil(existingIds)) {
-			const baseline = (response.data.sheets ?? [])
-				.map((sheet) => sheet.properties?.sheetId)
-				.filter((id): id is number => !isNil(id));
-			console.info('[google-sheets] new_worksheet: no known worksheets for this flow, taking a new baseline.');
-			await context.store.put('worksheets', JSON.stringify(baseline));
-			return [];
-		}
-		const parsedIds: unknown = JSON.parse(existingIds);
-		const parsedExistingIds = Array.isArray(parsedIds)
-			? parsedIds.filter((id): id is number => typeof id === 'number')
-			: [];
 		if (isNil(response.data.sheets) || response.data.sheets.length === 0) {
 			return [];
 		}
-		const hasFirstTab = response.data.sheets.some((sheet) => sheet.properties?.sheetId === FIRST_TAB_ID);
-		const knownIds =
-			hasFirstTab && !parsedExistingIds.includes(FIRST_TAB_ID)
-				? [FIRST_TAB_ID, ...parsedExistingIds]
-				: parsedExistingIds;
+		// Filter valid worksheetss
 		const newWorksheets = response.data.sheets.filter((sheet) => {
-			const sheetId = sheet.properties?.sheetId;
-			return !isNil(sheetId) && !knownIds.includes(sheetId);
+			const sheetId = sheet.properties?.sheetId ?? undefined;
+			return sheetId !== undefined && !parsedExistingIds.includes(sheetId);
 		});
 
 		const newIds = newWorksheets
-			.map((sheet) => sheet.properties?.sheetId)
-			.filter((id): id is number => !isNil(id));
+			.map((sheet) => sheet.properties?.sheetId ?? undefined)
+			.filter((id): id is number => id !== undefined);
 
 		if (newIds.length === 0) {
-			if (knownIds !== parsedExistingIds) {
-				await context.store.put('worksheets', JSON.stringify(knownIds));
-			}
 			return [];
 		}
-		await context.store.put('worksheets', JSON.stringify([...newIds, ...knownIds]));
+		// Store new IDs
+		await context.store.put('worksheets', JSON.stringify([...newIds, ...parsedExistingIds]));
 		return newWorksheets;
 	},
 	sampleData: {

@@ -1,19 +1,15 @@
 import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import React from 'react';
-import {
-  Navigate,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { projectCollectionUtils } from '@/features/projects';
-import { RouteHandle } from '@/lib/shell-handle';
 
 import { authenticationSession } from '../../lib/authentication-session';
+import { AllowOnlyLoggedInUserOnlyGuard } from '../components/allow-logged-in-user-only-guard';
 import { NoProjectsState } from '../components/no-projects-state';
+import { ProjectDashboardLayout } from '../components/project-layout';
 
 export const TokenCheckerWrapper: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -53,9 +49,12 @@ const RedirectToCurrentProjectRoute: React.FC<
   const currentProjectId = authenticationSession.getProjectId();
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const { hash, state } = useLocation();
   if (isNil(currentProjectId)) {
-    return <NoProjectsState />;
+    return (
+      <ProjectDashboardLayout>
+        <NoProjectsState />
+      </ProjectDashboardLayout>
+    );
   }
 
   const pathWithParams = `${path.startsWith('/') ? path : `/${path}`}`.replace(
@@ -69,8 +68,7 @@ const RedirectToCurrentProjectRoute: React.FC<
   }`;
   return (
     <Navigate
-      to={`/projects/${currentProjectId}${pathWithParamsAndSearchParams}${hash}`}
-      state={state}
+      to={`/projects/${currentProjectId}${pathWithParamsAndSearchParams}`}
       replace
     />
   );
@@ -79,26 +77,28 @@ const RedirectToCurrentProjectRoute: React.FC<
 interface ProjectRouterWrapperProps {
   path: string;
   element: React.ReactNode;
-  handle: RouteHandle;
 }
 
 export const ProjectRouterWrapper = ({
   element,
   path,
-  handle,
 }: ProjectRouterWrapperProps) => [
   {
     path: `/projects/:projectId${path.startsWith('/') ? path : `/${path}`}`,
-    handle,
-    element: <TokenCheckerWrapper>{element}</TokenCheckerWrapper>,
+    element: (
+      <AllowOnlyLoggedInUserOnlyGuard>
+        <TokenCheckerWrapper>{element}</TokenCheckerWrapper>
+      </AllowOnlyLoggedInUserOnlyGuard>
+    ),
   },
   {
     path,
-    handle,
     element: (
-      <RedirectToCurrentProjectRoute path={path}>
-        {element}
-      </RedirectToCurrentProjectRoute>
+      <AllowOnlyLoggedInUserOnlyGuard>
+        <RedirectToCurrentProjectRoute path={path}>
+          {element}
+        </RedirectToCurrentProjectRoute>
+      </AllowOnlyLoggedInUserOnlyGuard>
     ),
   },
 ];

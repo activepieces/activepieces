@@ -1,4 +1,4 @@
-import { ActivepiecesAiBilling, AIProviderName, isNil, isObject, spreadIfDefined, toError } from '@activepieces/core-utils';
+import { ActivepiecesAiBilling, AIProviderName, isNil, spreadIfDefined, toError } from '@activepieces/core-utils';
 import { agentPersistenceUtils, agentToolClassification, agentToolSkills, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus } from '@activepieces/shared';
 import { agentProviderOptions } from './agent-provider-options'
 import { AI_TRACE_RUNTIME_CONTEXT, AiTraceContext, aiObservability } from './ai-observability'
@@ -6,6 +6,7 @@ import { ModelMessage, TelemetryOptions } from 'ai'
 import { createEvlogIntegration } from 'evlog/ai'
 import { modelCatalog } from './model-catalog'
 import { wideEvent } from './wide-event'
+
 
 const MAX_RESPONSE_OUTPUT_TOKENS = 32_000
 const UNKNOWN_MODEL_OUTPUT_CEILING: Partial<Record<AIProviderName, number>> = {
@@ -17,6 +18,7 @@ const COLLAPSE_OUTPUT_OVER_CHARS = 600
 // so it doesn't re-discover or guess a schema it already fetched (A5 pin-discovered-schemas).
 const SCHEMA_TOOL_NAMES = new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema'])
 const CHARS_PER_TOKEN_ESTIMATE = 4
+
 
 /**
  * Strips for ALL providers (not just non-thinking ones) because Anthropic rejects
@@ -92,8 +94,7 @@ function collectStepMessages(steps: Array<{ response: { messages: ModelMessage[]
 }
 
 function estimateTokenCount({ messages, systemPromptLength }: { messages: ModelMessage[], systemPromptLength: number }): number {
-    const { text, attachmentTokens } = textForEstimate(messages)
-    return Math.ceil((text.length + systemPromptLength) / CHARS_PER_TOKEN_ESTIMATE) + attachmentTokens
+    return Math.ceil((JSON.stringify(messages).length + systemPromptLength) / CHARS_PER_TOKEN_ESTIMATE)
 }
 
 /**
@@ -161,7 +162,7 @@ function buildTelemetry({ functionId, billing }: { functionId: string, billing?:
     }
     return {
         telemetry: { functionId, integrations, includeRuntimeContext: AI_TRACE_RUNTIME_CONTEXT },
-        runtimeContext: aiObservability.runtimeContextOf({ billing, functionId }),
+        runtimeContext: aiObservability.runtimeContextOf({ billing }),
     }
 }
 
@@ -260,12 +261,11 @@ function buildStepParts({ content }: {
                 }
                 if (toolName === 'ap_set_build_plan') {
                     const buildId = typeof toRecord(rawOutput)['buildId'] === 'string' ? toRecord(rawOutput)['buildId'] : undefined
-                    const plan = toRecord(rawOutput)['plan']
                     if (typeof buildId === 'string') {
                         parts.push({
                             type: PersistedAgentPartType.BUILD_PLAN,
                             buildId,
-                            data: { ...(isObject(plan) ? plan : input), updatedAt: new Date().toISOString() },
+                            data: { ...input, updatedAt: new Date().toISOString() },
                         })
                     }
                 }
@@ -344,21 +344,11 @@ function buildStepParts({ content }: {
 const DATA_ARRAY_KEYS = ['data', 'results', 'records', 'items', 'value', 'rows', 'entries']
 const PREVIEW_RECORD_COUNT = 5
 
-const IMAGE_TOKEN_ESTIMATE = 1_600
-
-const MAX_FILE_TOKEN_ESTIMATE = 60_000
-
-const BYTES_PER_FILE_TOKEN = 16
-
-const BASE64_DECODED_RATIO = 0.75
-
-const ATTACHMENT_PLACEHOLDER = '[attachment]'
-
 function findDataArray(payload: unknown): { array: unknown[], path: string } | null {
     if (Array.isArray(payload)) {
         return { array: payload, path: 'root' }
     }
-    if (!isObject(payload)) {
+    if (!isPlainObject(payload)) {
         return null
     }
     for (const key of DATA_ARRAY_KEYS) {
@@ -368,6 +358,25 @@ function findDataArray(payload: unknown): { array: unknown[], path: string } | n
         }
     }
     return null
+}
+
+// Depth-capped, value-clipped copy of a value — shows the SHAPE of a record (so the model can
+// see how to project it) without dragging the full payload (incl. deep history) into context.
+function shrinkForPreview(value: unknown, opts: { maxDepth: number, maxString: number, maxArray: number, depth?: number }): unknown {
+    const depth = opts.depth ?? 0
+    if (typeof value === 'string') {
+        return value.length <= opts.maxString ? value : `${value.slice(0, opts.maxString)}…`
+    }
+    if (Array.isArray(value)) {
+        if (depth >= opts.maxDepth) return `[${value.length} items]`
+        const kept = value.slice(0, opts.maxArray).map((item) => shrinkForPreview(item, { ...opts, depth: depth + 1 }))
+        return value.length > opts.maxArray ? [...kept, `…+${value.length - opts.maxArray} more`] : kept
+    }
+    if (isPlainObject(value)) {
+        if (depth >= opts.maxDepth) return '{…}'
+        return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, shrinkForPreview(val, { ...opts, depth: depth + 1 })]))
+    }
+    return value
 }
 
 // Builds a compact, never-mangled preview of a large tool result: a depth-capped shape sample of
@@ -387,32 +396,19 @@ function buildLargeResultPreview({ payload, byteSize, fileId, label = 'Result', 
         const previewCount = Math.min(found.array.length, PREVIEW_RECORD_COUNT)
         const preview = found.array.slice(0, previewCount).map((record) => shrinkForPreview(record, { maxDepth: 4, maxString: 200, maxArray: 4 }))
         const how = fileId !== undefined
-            ? `→ Full result (all ${found.array.length} records) saved as file ${fileId}. Read exactly what you need with ap_read_result({ fileId: '${fileId}', path: '${found.path === 'root' ? '' : found.path}', fields: [...], offset, limit }) or find records with search. Use ap_run_code (inputFileIds:['${fileId}'], read inputs.data) only to compute over all records. Do NOT re-run this call.`
+            ? `→ Full result (all ${found.array.length} records) saved as file ${fileId}. Process it with ap_run_code: pass inputFileIds:['${fileId}'] and read inputs.data (parsed JSON) — pull just the fields you need (e.g. name, stage, value, owner), then return a compact summary. Do NOT re-run this call or regex the preview.`
             : `→ Narrow with a filter/limit or paginate (offset/cursor) to get the rest — or process it in ap_run_code.`
         return `✅ ${label} completed${statusNote}. ${found.array.length} record(s) at "${found.path}", ~${kb}KB — too large to load inline.\nShape preview (first ${previewCount}, values clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
     }
     const preview = shrinkForPreview(payload, { maxDepth: 3, maxString: 300, maxArray: 5 })
     const how = fileId !== undefined
-        ? `→ Full result saved as file ${fileId}. Read the part you need with ap_read_result({ fileId: '${fileId}', path: '<a.b[0].c>', fields: [...] }). Use ap_run_code (inputFileIds:['${fileId}']) only to compute over it. Do NOT re-run this call.`
+        ? `→ Full result saved as file ${fileId}. Inspect/process it with ap_run_code via inputFileIds:['${fileId}'] (read inputs.data).`
         : '→ Process it in ap_run_code or request a narrower slice.'
     return `✅ ${label} completed${statusNote}. Large result ~${kb}KB — too large to load inline.\nShape preview (clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
 }
 
-function shrinkForPreview(value: unknown, opts: { maxDepth: number, maxString: number, maxArray: number, depth?: number }): unknown {
-    const depth = opts.depth ?? 0
-    if (typeof value === 'string') {
-        return value.length <= opts.maxString ? value : `${value.slice(0, opts.maxString)}…`
-    }
-    if (Array.isArray(value)) {
-        if (depth >= opts.maxDepth) return `[${value.length} items]`
-        const kept = value.slice(0, opts.maxArray).map((item) => shrinkForPreview(item, { ...opts, depth: depth + 1 }))
-        return value.length > opts.maxArray ? [...kept, `…+${value.length - opts.maxArray} more`] : kept
-    }
-    if (isObject(value)) {
-        if (depth >= opts.maxDepth) return '{…}'
-        return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, shrinkForPreview(val, { ...opts, depth: depth + 1 })]))
-    }
-    return value
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 async function affordableOutputTokens({ provider, modelIds, thinkingBudget }: { provider: AIProviderName, modelIds: (string | undefined)[], thinkingBudget: number }): Promise<number> {
@@ -426,38 +422,7 @@ function clampOutputTokens({ thinkingBudget, ceilings }: { thinkingBudget: numbe
     return Math.min(thinkingBudget + MAX_RESPONSE_OUTPUT_TOKENS, ...known)
 }
 
-function textForEstimate(value: unknown): { text: string, attachmentTokens: number } {
-    let attachmentTokens = 0
-    const text = JSON.stringify(value, (_key, entry: unknown) => {
-        if (!isAttachmentPart(entry)) {
-            return entry
-        }
-        attachmentTokens += attachmentTokenCost(entry)
-        return { ...entry, data: ATTACHMENT_PLACEHOLDER, image: undefined }
-    }) ?? ''
-    return { text, attachmentTokens }
-}
-
-function attachmentTokenCost(part: AttachmentPart): number {
-    const mediaType = typeof part.mediaType === 'string' ? part.mediaType : typeof part.mimeType === 'string' ? part.mimeType : ''
-    if (part.type === 'image' || mediaType.startsWith('image/')) {
-        return IMAGE_TOKEN_ESTIMATE
-    }
-    const payload = part.data ?? part.image
-    const encodedLength = typeof payload === 'string' ? payload.length : 0
-    const decodedBytes = Math.ceil(encodedLength * BASE64_DECODED_RATIO)
-    return Math.min(MAX_FILE_TOKEN_ESTIMATE, Math.max(IMAGE_TOKEN_ESTIMATE, Math.ceil(decodedBytes / BYTES_PER_FILE_TOKEN)))
-}
-
-function isAttachmentPart(value: unknown): value is AttachmentPart {
-    if (!isObject(value)) {
-        return false
-    }
-    return (value['type'] === 'file' && 'data' in value) || (value['type'] === 'image' && 'image' in value)
-}
-
 export const agentAiUtils = {
-    textForEstimate,
     affordableOutputTokens,
     clampOutputTokens,
     stripThinkingBlocks,
@@ -473,14 +438,6 @@ export const agentAiUtils = {
 }
 
 export type { ContentPartLike }
-
-type AttachmentPart = {
-    type: string
-    data?: unknown
-    image?: unknown
-    mediaType?: unknown
-    mimeType?: unknown
-}
 
 export type AgentTelemetry = {
     telemetry?: TelemetryOptions<AiTraceContext>

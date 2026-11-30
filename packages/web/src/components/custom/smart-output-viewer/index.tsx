@@ -85,7 +85,7 @@ function OutputViewerShell({
               </Tooltip>
             </TooltipProvider>
             <CopyButton
-              value={serializedJson}
+              textToCopy={serializedJson}
               variant="ghost"
               tooltipSide="bottom"
             />

@@ -51,28 +51,23 @@ export const flowRunsApi = {
   retry(flowRunId: string, request: RetryFlowRequestBody): Promise<FlowRun> {
     return api.post<FlowRun>(`/v1/flow-runs/${flowRunId}/retry`, request);
   },
-  async subscribeToTestFlowOrManualRun({
-    socket,
-    request,
-    onUpdate,
-    isForManualTrigger,
-    signal,
-  }: SubscribeToTestFlowOrManualRunParams): Promise<void> {
+  async subscribeToTestFlowOrManualRun(
+    socket: Socket,
+    request: TestFlowRunRequestBody,
+    onUpdate: (response: UpdateRunProgressRequest) => void,
+    isForManualTrigger: boolean,
+  ): Promise<void> {
     socket.emit(
       isForManualTrigger
         ? WebsocketServerEvent.MANUAL_TRIGGER_RUN_STARTED
         : WebsocketServerEvent.TEST_FLOW_RUN,
       request,
     );
-    const initialRun = await waitForStartedRun({
+    const initialRun = await getInitialRun(
       socket,
-      flowVersionId: request.flowVersionId,
+      request.flowVersionId,
       isForManualTrigger,
-      signal,
-    });
-    if (initialRun === null || signal.aborted) {
-      return;
-    }
+    );
     onUpdate({
       flowRun: initialRun,
     });
@@ -91,15 +86,6 @@ export const flowRunsApi = {
       WebsocketClientEvent.UPDATE_RUN_PROGRESS,
       handleUpdateRunProgress,
     );
-    signal.addEventListener(
-      'abort',
-      () =>
-        socket.off(
-          WebsocketClientEvent.UPDATE_RUN_PROGRESS,
-          handleUpdateRunProgress,
-        ),
-      { once: true },
-    );
   },
   async testStep(params: TestStepParams): Promise<{ runId: string }> {
     const { request } = params;
@@ -110,45 +96,31 @@ export const flowRunsApi = {
     return { runId: stepRun.id };
   },
 };
-function waitForStartedRun({
-  socket,
-  flowVersionId,
-  isForManualTrigger,
-  signal,
-}: WaitForStartedRunParams): Promise<FlowRun | null> {
-  const startedEvent = isForManualTrigger
-    ? WebsocketClientEvent.MANUAL_TRIGGER_RUN_STARTED
-    : WebsocketClientEvent.TEST_FLOW_RUN_STARTED;
-  return new Promise<FlowRun | null>((resolve) => {
+function getInitialRun(
+  socket: Socket,
+  flowVersionId: string,
+  forManualTrigger: boolean,
+): Promise<FlowRun> {
+  return new Promise<FlowRun>((resolve) => {
     const onRunStarted = (run: FlowRun) => {
       if (run.flowVersionId !== flowVersionId) {
         return;
       }
-      socket.off(startedEvent, onRunStarted);
+      if (forManualTrigger) {
+        socket.off(
+          WebsocketClientEvent.MANUAL_TRIGGER_RUN_STARTED,
+          onRunStarted,
+        );
+      } else {
+        socket.off(WebsocketClientEvent.TEST_FLOW_RUN_STARTED, onRunStarted);
+      }
       resolve(run);
     };
-    socket.on(startedEvent, onRunStarted);
-    signal.addEventListener(
-      'abort',
-      () => {
-        socket.off(startedEvent, onRunStarted);
-        resolve(null);
-      },
-      { once: true },
-    );
+
+    if (forManualTrigger) {
+      socket.on(WebsocketClientEvent.MANUAL_TRIGGER_RUN_STARTED, onRunStarted);
+    } else {
+      socket.on(WebsocketClientEvent.TEST_FLOW_RUN_STARTED, onRunStarted);
+    }
   });
 }
-
-type SubscribeToTestFlowOrManualRunParams = {
-  socket: Socket;
-  request: TestFlowRunRequestBody;
-  onUpdate: (response: UpdateRunProgressRequest) => void;
-  isForManualTrigger: boolean;
-  signal: AbortSignal;
-};
-type WaitForStartedRunParams = {
-  socket: Socket;
-  flowVersionId: string;
-  isForManualTrigger: boolean;
-  signal: AbortSignal;
-};

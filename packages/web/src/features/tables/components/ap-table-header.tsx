@@ -122,10 +122,7 @@ export function ApTableHeader({
         <BreadcrumbSeparator />
         <BreadcrumbItem>
           <BreadcrumbPage>
-            <div
-              className="flex items-center gap-1"
-              data-editing={isEditingTableName}
-            >
+            <div className="flex items-center gap-1">
               <EditableText
                 className="hover:cursor-text"
                 value={table?.name || t('Table Editor')}

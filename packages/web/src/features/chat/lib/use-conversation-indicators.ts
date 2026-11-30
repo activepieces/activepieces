@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSocket } from '@/components/providers/socket-provider';
 
 import { chatApi } from './chat-api';
-import { chatQueryKeys } from './chat-query-keys';
 
 export function useConversationIndicators({
   conversations,
@@ -69,9 +68,7 @@ export function useConversationIndicators({
     const knownStreaming = new Set<string>();
 
     const invalidateList = () => {
-      queryClient
-        .invalidateQueries({ queryKey: chatQueryKeys.allConversationLists() })
-        .catch(() => undefined);
+      void queryClient.invalidateQueries({ queryKey: ['chat-conversations'] });
     };
 
     const handler = (event: SocketEvent) => {
@@ -85,9 +82,9 @@ export function useConversationIndicators({
           break;
         case AgentEventType.ACTION_PREVIEW:
         case AgentEventType.ACTION_RECEIPT:
-          queryClient
-            .invalidateQueries({ queryKey: ['chat-pending-gate', convId] })
-            .catch(() => undefined);
+          void queryClient.invalidateQueries({
+            queryKey: ['chat-pending-gate', convId],
+          });
           invalidateList();
           break;
         case AgentEventType.CHUNK:

@@ -52,10 +52,7 @@ export const ApStraightLineCanvasEdge = ({
           <ApAddButton
             edgeId={id}
             parentStepName={data.parentStepName}
-            stepLocationRelativeToParent={
-              data.stepLocationRelativeToParent ??
-              StepLocationRelativeToParent.AFTER
-            }
+            stepLocationRelativeToParent={StepLocationRelativeToParent.AFTER}
           ></ApAddButton>
         </foreignObject>
       )}

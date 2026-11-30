@@ -1,12 +1,10 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { quickzuAuth } from '../../auth';
-import { quickzuOutputSchemas } from '../../common/output-schemas';
-import { makeClient, quickzuCommon, requireValue } from '../../common';
+import { makeClient, quickzuCommon } from '../../common';
 
 export const getOrderDetailsAction = createAction({
   auth: quickzuAuth,
   name: 'quickzu_get_order_details',
-  outputSchema: quickzuOutputSchemas.order,
   classification: 'READ',
   displayName: 'Get Order Details',
   description: 'Retrieves order details from store.',
@@ -23,6 +21,6 @@ export const getOrderDetailsAction = createAction({
     const { orderId } = context.propsValue;
 
     const client = makeClient(context.auth);
-    return await client.getOrderDetails(requireValue({ value: orderId, label: 'Order' }));
+    return await client.getOrderDetails(orderId!);
   },
 });

@@ -50,7 +50,7 @@ export const googleTasks = createPiece({
   displayName: 'Google Tasks',
   description: 'Task list management application',
 
-  authors: ["Salem-Alaa","kishanprmr","MoShizzle","khaledmashaly","abuaboud","OdaiAhmed99"],
+  authors: ["Salem-Alaa","kishanprmr","MoShizzle","khaledmashaly","abuaboud"],
   triggers: [newTaskTrigger],
   auth: googleTasksAuth,
 });

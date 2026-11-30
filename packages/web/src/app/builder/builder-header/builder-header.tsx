@@ -1,4 +1,4 @@
-import { ApResourceKind, Permission } from '@activepieces/core-utils';
+import { Permission } from '@activepieces/core-utils';
 import {
   ApFlagId,
   FlowOperationType,
@@ -33,8 +33,6 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
-import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
-import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { flowHooks } from '@/features/flows';
 import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { foldersHooks } from '@/features/folders';
@@ -83,15 +81,6 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
     state.readonly,
   ]);
 
-  useAiHighlight({
-    resource: { kind: ApResourceKind.FLOW, id: flow.id },
-    key: aiHighlightKey.flowName(flow.id),
-  });
-  useAiHighlight({
-    resource: { kind: ApResourceKind.FLOW, id: flow.id },
-    key: aiHighlightKey.flowStatus(flow.id),
-  });
-
   const { embedState } = useEmbedding();
   const { project } = projectCollectionUtils.useCurrentProject();
 
@@ -117,38 +106,29 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
   };
 
   const titleContent = (
-    <div className="flex min-w-0 items-center gap-2 px-4">
-      <Breadcrumb className="min-w-0">
-        <BreadcrumbList className="flex-nowrap">
+    <div className="flex items-center gap-2 px-4">
+      <Breadcrumb>
+        <BreadcrumbList>
           {!embedState.disableNavigationInBuilder && (
             <>
-              <BreadcrumbItem className="min-w-0 @max-xl:hidden">
+              <BreadcrumbItem>
                 <BreadcrumbLink
                   onClick={goToFlowsPage}
-                  className="cursor-pointer truncate text-sm"
+                  className="cursor-pointer text-sm"
                 >
                   {getProjectName(project)}
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator className="@max-xl:hidden" />
+              <BreadcrumbSeparator />
             </>
           )}
           {!embedState.hideFlowNameInBuilder && (
-            <BreadcrumbItem className="min-w-16">
-              <BreadcrumbPage
-                className="min-w-0"
-                role={undefined}
-                aria-disabled={undefined}
-              >
+            <BreadcrumbItem>
+              <BreadcrumbPage>
                 <div
-                  data-ai-field={aiHighlightKey.flowName(flow.id)}
-                  className={cn(
-                    'relative flex min-w-0 items-center gap-1 rounded-md px-1 text-sm',
-                    {
-                      'max-w-[500px]': !isEditingFlowName || readonly,
-                    },
-                  )}
-                  data-testid="builder-flow-name"
+                  className={cn('flex items-center gap-1 text-sm', {
+                    'max-w-[500px]': !isEditingFlowName || readonly,
+                  })}
                 >
                   <EditableText
                     className="hover:cursor-text"
@@ -187,12 +167,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
                     onMoveTo={(folderId) => moveToFolderClientSide(folderId)}
                     onDuplicate={() => {}}
                   >
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      data-testid="builder-flow-menu"
-                      aria-label={t('Actions')}
-                    >
+                    <Button variant="ghost" size="icon-xs">
                       <ChevronDown className="h-4 w-4 text-gray-11" />
                     </Button>
                   </FlowActionMenu>
@@ -206,20 +181,16 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
   );
 
   const rightContent = (
-    <div className="flex shrink-0 items-center justify-center gap-4 @max-2xl:gap-2">
+    <div className="flex items-center justify-center gap-4">
       {isLatestVersion &&
         !isRunsPage &&
         !embedState.hideConnectionsInBuilder && (
           <FlowConnectionsPopover isFlowLocked={isFlowLocked} />
         )}
       {showSupport && (
-        <Button
-          variant="ghost"
-          aria-label={t('Support')}
-          onClick={() => openNewWindow(supportUrl)}
-        >
+        <Button variant="ghost" onClick={() => openNewWindow(supportUrl)}>
           <CircleHelp className="w-4 h-4"></CircleHelp>
-          <span className="@max-2xl:hidden">{t('Support')}</span>
+          {t('Support')}
         </Button>
       )}
       {!embedState.hideActiveUsers && (
@@ -228,20 +199,14 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
       {hasPermissionToReadRuns && (
         <Button
           variant="ghost"
-          aria-label={t('Runs')}
           onClick={() => setRightSidebar(RightSideBarType.RUNS)}
         >
           <HistoryIcon className="w-4 h-4" />
-          <span className="@max-2xl:hidden">{t('Runs')}</span>
+          {t('Runs')}
         </Button>
       )}
 
-      <div
-        data-ai-field={aiHighlightKey.flowStatus(flow.id)}
-        className="relative rounded-md"
-      >
-        <BuilderFlowStatusSection></BuilderFlowStatusSection>
-      </div>
+      <BuilderFlowStatusSection></BuilderFlowStatusSection>
       <FlowCreatedByBadge createdBy={flow.createdBy} />
     </div>
   );
@@ -250,7 +215,6 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
 
   return (
     <div
-      className="@container"
       style={{
         height: `$${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
       }}

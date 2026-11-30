@@ -1,4 +1,3 @@
-import { ErrorCode } from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   CreatePlatformProjectRequest,
@@ -8,6 +7,8 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { Gem } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -21,6 +22,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -39,17 +41,21 @@ import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 
 type NewProjectDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  children: React.ReactNode;
   onCreate?: (project: ProjectWithLimits) => void;
-  limitReached?: boolean;
-  onLimitReached: () => void;
+  onBlocked?: () => void;
+  gate?: {
+    locked: boolean;
+    content: (args: { onClose: () => void }) => React.ReactNode;
+  };
 };
 
 export const NewProjectDialog = (props: NewProjectDialogProps) => {
+  const [open, setOpen] = useState(false);
+  const [blockedOnSubmit, setBlockedOnSubmit] = useState(false);
+  const showGate = props.gate?.locked === true || blockedOnSubmit;
   const { platform } = platformHooks.useCurrentPlatform();
   const globalConnectionsEnabled = platform.plan.globalConnectionsEnabled;
 
@@ -61,33 +67,59 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
 
   const globalConnections = globalConnectionsPage?.data ?? [];
 
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (next && props.gate?.locked === true) {
+      props.onBlocked?.();
+    }
+    if (!next) {
+      setBlockedOnSubmit(false);
+    }
+  };
+
   return (
     <Dialog
-      key={props.open ? 'open' : 'closed'}
-      open={props.open}
-      onOpenChange={props.onOpenChange}
+      key={open ? 'open' : 'closed'}
+      open={open}
+      onOpenChange={changeOpen}
     >
+      <DialogTrigger asChild>{props.children}</DialogTrigger>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('Create Project')}</DialogTitle>
-          <DialogDescription>
-            {t(
-              'Set up a new project to organize your automations and connections.',
+        {showGate && props.gate !== undefined ? (
+          props.gate.content({ onClose: () => changeOpen(false) })
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t('Create Project')}</DialogTitle>
+              <DialogDescription>
+                {t(
+                  'Set up a new project to organize your automations and connections.',
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            {(!isLoadingConnections || !globalConnectionsEnabled) && (
+              <NewProjectForm
+                setOpen={setOpen}
+                globalConnections={globalConnections}
+                globalConnectionsEnabled={globalConnectionsEnabled}
+                onCreate={props.onCreate}
+                gate={
+                  props.gate === undefined
+                    ? undefined
+                    : {
+                        locked: props.gate.locked,
+                        onBlocked: () => {
+                          setBlockedOnSubmit(true);
+                          props.onBlocked?.();
+                        },
+                      }
+                }
+              />
             )}
-          </DialogDescription>
-        </DialogHeader>
-        {(!isLoadingConnections || !globalConnectionsEnabled) && (
-          <NewProjectForm
-            setOpen={props.onOpenChange}
-            globalConnections={globalConnections}
-            globalConnectionsEnabled={globalConnectionsEnabled}
-            onCreate={props.onCreate}
-            limitReached={props.limitReached}
-            onLimitReached={props.onLimitReached}
-          />
-        )}
-        {isLoadingConnections && globalConnectionsEnabled && (
-          <SkeletonList numberOfItems={3} className="h-10" />
+            {isLoadingConnections && globalConnectionsEnabled && (
+              <SkeletonList numberOfItems={3} className="h-10" />
+            )}
+          </>
         )}
       </DialogContent>
     </Dialog>
@@ -96,15 +128,15 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
 
 const NewProjectForm = ({
   onCreate,
-  limitReached,
-  onLimitReached,
   setOpen,
   globalConnections,
   globalConnectionsEnabled,
-}: Omit<NewProjectDialogProps, 'open' | 'onOpenChange'> & {
+  gate,
+}: Omit<NewProjectDialogProps, 'children' | 'gate'> & {
   setOpen: (open: boolean) => void;
   globalConnections: AppConnectionWithoutSensitiveData[];
   globalConnectionsEnabled: boolean;
+  gate?: { locked: boolean; onBlocked: () => void };
 }) => {
   const queryClient = useQueryClient();
   const { platform } = platformHooks.useCurrentPlatform();
@@ -127,28 +159,11 @@ const NewProjectForm = ({
       }),
     ),
     defaultValues: {
-      displayName: '',
       globalConnectionExternalIds: preselectedConnectionExternalIds,
       alertReceiverEmail: '',
       sensitive: false,
     },
   });
-
-  const showLimit = () => {
-    setOpen(false);
-    onLimitReached();
-  };
-
-  const submit = (event: React.BaseSyntheticEvent) => {
-    if (limitReached) {
-      event.preventDefault();
-      showLimit();
-      return;
-    }
-    form
-      .handleSubmit(handleCreate)(event)
-      .catch(() => undefined);
-  };
 
   const handleCreate = () => {
     const values = form.getValues();
@@ -171,13 +186,6 @@ const NewProjectForm = ({
       });
     },
     (error) => {
-      if (api.isApError(error, ErrorCode.QUOTA_EXCEEDED)) {
-        queryClient
-          .invalidateQueries({ queryKey: ['platform'] })
-          .catch(() => undefined);
-        showLimit();
-        return;
-      }
       console.error(error);
       internalErrorToast();
     },
@@ -186,7 +194,10 @@ const NewProjectForm = ({
   return (
     <>
       <Form {...form}>
-        <form className="grid space-y-4" onSubmit={submit}>
+        <form
+          className="grid space-y-4"
+          onSubmit={(e) => form.handleSubmit(handleCreate)(e)}
+        >
           <FormField
             name="displayName"
             render={({ field }) => (
@@ -197,10 +208,8 @@ const NewProjectForm = ({
                 <Input
                   {...field}
                   id="displayName"
-                  data-testid="new-project-name"
                   placeholder={t('Project Name')}
                 />
-                <FormMessage data-testid="new-project-name-error" />
               </FormItem>
             )}
           />
@@ -300,14 +309,20 @@ const NewProjectForm = ({
             <Button
               disabled={isPending}
               loading={isPending}
-              data-testid="new-project-submit"
               {...adminControl(AdminControl.PROJECTS_NEW_SUBMIT)}
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                submit(e);
+                if (gate?.locked === true) {
+                  gate.onBlocked();
+                  return;
+                }
+                form.handleSubmit(handleCreate)(e);
               }}
             >
+              {gate?.locked === true && (
+                <Gem className="size-3.5 shrink-0 text-on-accent/90" />
+              )}
               {t('Create Project')}
             </Button>
           </DialogFooter>

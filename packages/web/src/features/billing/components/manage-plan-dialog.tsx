@@ -19,7 +19,7 @@ export function ManagePlanDialog() {
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && closeDialog()}>
-        <DialogContent className="max-h-[90vh] max-w-[1100px] overflow-y-auto">
+        <DialogContent className="max-w-[1100px]">
           <DialogHeader>
             <DialogTitle>{t('Explore plans')}</DialogTitle>
           </DialogHeader>

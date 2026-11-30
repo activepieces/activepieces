@@ -9,49 +9,72 @@ import {
   TooltipContent,
 } from '@/components/ui/tooltip';
 
-import { CopyParams, useCopyToClipboard } from './use-copy-to-clipboard';
+import { useCopyToClipboard } from './use-copy-to-clipboard';
+
+interface CopyButtonProps extends ButtonProps {
+  textToCopy: string;
+  tooltipSide?: React.ComponentProps<typeof TooltipContent>['side'];
+  withoutTooltip?: boolean;
+  children?: React.ReactNode;
+}
 
 export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
   (
     {
-      value,
+      textToCopy,
+      className,
       tooltipSide,
       withoutTooltip = false,
       variant = 'outline',
       children,
-      onClick,
       ...props
     },
     ref,
   ) => {
     const { isCopied, copy } = useCopyToClipboard();
+    const copyToClipboard = () => copy(textToCopy);
 
-    const button = (
-      <Button
-        ref={ref}
-        variant={variant}
-        size={children ? 'default' : 'icon'}
-        type="button"
-        aria-label={children ? undefined : t('Copy')}
-        {...props}
-        onClick={(event) => {
-          onClick?.(event);
-          if (!event.defaultPrevented) {
-            copy({ value });
-          }
-        }}
-      >
-        {isCopied ? <Check /> : <Copy />}
+    const content = (
+      <>
+        {isCopied ? (
+          <Check className="h-4 w-4" />
+        ) : (
+          <Copy className="h-4 w-4" />
+        )}
         {children}
-      </Button>
+      </>
     );
 
     if (withoutTooltip || children) {
-      return button;
+      return (
+        <Button
+          ref={ref}
+          variant={variant}
+          size={children ? 'default' : 'icon'}
+          type="button"
+          className={className}
+          onClick={() => copyToClipboard()}
+          {...props}
+        >
+          {content}
+        </Button>
+      );
     }
     return (
       <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipTrigger asChild>
+          <Button
+            ref={ref}
+            variant={variant}
+            size={'icon'}
+            type="button"
+            className={className}
+            onClick={() => copyToClipboard()}
+            {...props}
+          >
+            {content}
+          </Button>
+        </TooltipTrigger>
         <TooltipContent side={tooltipSide}>{t('Copy')}</TooltipContent>
       </Tooltip>
     );
@@ -59,10 +82,3 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
 );
 
 CopyButton.displayName = 'CopyButton';
-
-type CopyButtonProps = Omit<ButtonProps, 'value'> &
-  CopyParams & {
-    tooltipSide?: React.ComponentProps<typeof TooltipContent>['side'];
-    withoutTooltip?: boolean;
-    children?: React.ReactNode;
-  };

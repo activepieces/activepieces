@@ -1,24 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { test } from '../../fixtures';
 import { e2eFlows } from '../../fixtures/flows';
-import { AutomationsPage } from '../../pages/automations.page';
-import { BuilderPage } from '../../pages/builder.page';
-import { RunsPage } from '../../pages/runs.page';
 
-test.describe('Connection step', { tag: '@feature:connections' }, () => {
-  test('a piece step sends the API key of its connection', async ({ page, cleanup, seed }) => {
-    const automationsPage = new AutomationsPage(page);
-    const builderPage = new BuilderPage(page);
-    const runsPage = new RunsPage(page);
+test.describe('Connection step', () => {
+  test('a piece step sends the API key of its connection', async ({ automationsPage, builderPage, runsPage, flowCleanup, connectionCleanup }) => {
     test.setTimeout(240000);
     const apiKey = `e2e-${randomUUID()}`;
 
     const echo = await test.step('Publish a webhook flow for the step to call', () =>
-      e2eFlows.publishWebhookEchoFlow({ seed }),
+      e2eFlows.publishWebhookEchoFlow({ automationsPage, builderPage, flowCleanup }),
     );
 
     await test.step('Add an Activepieces Platform step to a new flow', async () => {
-      cleanup.track({ resource: 'flows', id: await automationsPage.createFlow() });
+      flowCleanup.track(await automationsPage.createFlow());
       await builderPage.nameNewFlow(e2eFlows.uniqueName('connection'));
       await builderPage.selectTrigger({ piece: 'Webhook', trigger: 'Catch Webhook' });
       await builderPage.addStep({ after: 'trigger', piece: 'Activepieces Platform', action: 'Custom API Call' });
@@ -29,8 +23,7 @@ test.describe('Connection step', { tag: '@feature:connections' }, () => {
         name: e2eFlows.uniqueName('connection'),
         fields: { 'Base URL': echo.webhookUrl, 'API Key': apiKey },
       });
-      cleanup.track({ resource: 'app-connections', id: connectionId });
-      await builderPage.expectStepPanelText(`relative to ${new URL(echo.webhookUrl).origin}`);
+      connectionCleanup.track(connectionId);
       await builderPage.setTextInput({ name: 'URL', value: '/' });
       await builderPage.testStep();
     });

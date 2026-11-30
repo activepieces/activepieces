@@ -15,7 +15,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 export function PreviewIconButton({
@@ -66,9 +65,9 @@ export function PreviewCard({
         'my-3 w-full overflow-hidden rounded-xl border bg-panel',
         className,
       )}
-      initial={{ opacity: 0, y: 4 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+      transition={{ duration: 0.3 }}
     >
       <div className="flex items-center justify-between gap-2 border-b border-gray-6 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">

@@ -9,7 +9,6 @@ import {
 	isNil,
 	Property,
 	Store,
-	tryCatch,
 } from '@activepieces/pieces-framework';
 
 import { outlookAtomicCommon } from '../common/atomic-common';
@@ -23,7 +22,6 @@ const TEST_SAMPLE_SIZE = 5;
 const TEST_MAX_MESSAGES = 100;
 const POLL_CURSOR_KEY = 'pollCursor';
 const LEGACY_LAST_POLL_KEY = 'lastPoll';
-const FILE_SIZE_ERROR_NAME = 'FileSizeError';
 
 export const newAttachmentTrigger = createTrigger({
 	auth: microsoftOutlookAuth,
@@ -99,7 +97,7 @@ export const newAttachmentTrigger = createTrigger({
 			filters,
 			limit: TEST_SAMPLE_SIZE,
 		});
-		return attachments;
+		return attachments.reverse();
 	},
 	async run(context) {
 		const cursor = await readPollCursor(context.store);
@@ -310,17 +308,13 @@ async function enrichAttachments({
 						attachmentId: attachment.id!,
 				  });
 
-			const fileName = attachment.name;
-			const { data: file, error: fileError } = await tryCatch(() =>
-				files.write({ fileName, data }),
-			);
-			if (!isNil(fileError) && fileError.name !== FILE_SIZE_ERROR_NAME) {
-				throw fileError;
-			}
+			const file = await files.write({
+				fileName: attachment.name,
+				data,
+			});
 
 			attachments.push({
 				file,
-				...(isNil(fileError) ? {} : { fileError: fileError.message }),
 				messageId: message.id!,
 				messageSubject: message.subject,
 				messageSender: message.sender,

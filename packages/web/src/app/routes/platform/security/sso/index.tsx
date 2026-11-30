@@ -17,7 +17,7 @@ const SSOPage = () => {
     <AdminPage width="content">
       <AdminPageHeader
         title={t('Authentication')}
-        description={t('Manage who can sign in to your platform and how.')}
+        description={t('Verify your domain and choose how people sign in.')}
         resources={adminPageResources.sso}
       />
       <DomainsSection platform={platform} refetch={refetch} />

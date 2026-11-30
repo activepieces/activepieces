@@ -152,13 +152,13 @@
   "HEAD": "HOOFD",
   "Message": "bericht",
   "Settings": "Instellingen",
-  "Search in": "Zoeken in",
-  "History": "Geschiedenis",
+  "Search in": "Search in",
+  "History": "History",
   "Script": "Script",
-  "Speaker": "Spreker",
+  "Speaker": "Speaker",
   "Video": "Video",
   "Output": "Uitvoer",
   "Content": "Inhoud",
-  "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

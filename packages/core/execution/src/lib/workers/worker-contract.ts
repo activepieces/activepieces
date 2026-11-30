@@ -7,7 +7,7 @@ import { SourceCode } from '../flows/actions/action'
 import { FlowVersion, FlowVersionState } from '../flows/flow-version'
 import { TriggerRunStatus } from '../flows/triggers/trigger-run'
 import { AgentEvent } from './agent-events'
-import { AgentPageContext, AgentPromptOverride, AgentRunSource, PersonalizationScope } from './job-data'
+import { AgentPromptOverride, AgentRunSource, PersonalizationScope } from './job-data'
 import { ConsumeJobRequest, ConsumeJobResponse, WorkerMachineHealthcheckRequest } from './index'
 
 export type SubmitPayloadsRequest = {
@@ -85,7 +85,6 @@ export type WorkerToApiContract = {
     uploadFlowBundle(input: UploadFlowBundleRequest): Promise<void>
     recordTriggerRun(input: RecordTriggerRunRequest): Promise<void>
     extendLock(input: { jobId: string, token: string, queueName: string }): Promise<void>
-    beginShutdown(): Promise<void>
     disableFlow(input: DisableFlowRequest): Promise<void>
     sendAgentEvent(input: SendAgentEventRequest): Promise<void>
     getAgentConfig(input: GetAgentConfigRequest): Promise<AgentConfigResponse>
@@ -136,7 +135,6 @@ export type GetAgentConfigRequest = {
     userId: string
     source?: AgentRunSource
     messageSource?: 'onboarding'
-    pageContext?: AgentPageContext
     agentId?: string
     flowRunId?: string
     waitpointId?: string
@@ -179,7 +177,6 @@ export type AgentConfigResponse = {
     messages: unknown[]
     allMessages: unknown[]
     previousUiMessages: unknown[]
-    readsData?: boolean
     tier: { id: string, thinkingBudget: number, modelId: string }
     mcpCredentials: { mcpServerUrl: string, mcpToken: string } | null
     projects: Array<{ id: string, displayName: string, type: string }>
@@ -253,7 +250,6 @@ export type ReadAgentFileRequest = {
     projectId?: string
     conversationId: string
     fileId: string
-    markReadForRunId?: string
 }
 
 export type SaveAgentFileResponse = {
@@ -264,16 +260,8 @@ export type SaveAgentFileResponse = {
 export type UpdateAgentProgressRequest = {
     conversationId: string
     runId?: string
-    uiMessages?: unknown[]
-    messages?: unknown[]
-    turn?: AgentProgressTurn
-}
-
-export type AgentProgressTurn = {
-    baseMessageCount: number
-    messages: unknown[]
-    baseUiMessageCount: number
     uiMessages: unknown[]
+    messages?: unknown[]
 }
 
 export type HeartbeatAgentConversationRequest = {
@@ -369,7 +357,6 @@ export type ResumeFlowStepRequest = {
 
 export type ExecuteAgentToolResponse = {
     result: unknown
-    cancelReason?: string
 }
 
 export type SendAgentEmailRequest = {

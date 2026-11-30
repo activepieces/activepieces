@@ -36,7 +36,7 @@ import {
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { StatusBadge } from '@/components/custom/status-badge';
+import { StatusIconWithText } from '@/components/custom/status-icon-with-text';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { ReplaceIcon } from '@/components/icons/replace';
@@ -85,7 +85,7 @@ function AppConnectionsPage() {
     ? parseInt(searchParams.get(LIMIT_QUERY_PARAM)!)
     : 10;
   const status = (searchParams.getAll('status') as AppConnectionStatus[]) ?? [];
-  const pieceNames = searchParams.getAll('pieceName');
+  const pieceName = searchParams.get('pieceName') ?? undefined;
   const displayName = searchParams.get('displayName') ?? undefined;
 
   const {
@@ -99,7 +99,7 @@ function AppConnectionsPage() {
       cursor,
       limit,
       status,
-      pieceName: pieceNames.length > 0 ? pieceNames : undefined,
+      pieceName,
       displayName,
     },
     extraKeys: [location.search, projectId],
@@ -238,12 +238,14 @@ function AppConnectionsPage() {
         ),
         cell: ({ row }) => {
           const status = row.original.status;
+          const { variant, icon: Icon } =
+            appConnectionUtils.getStatusIcon(status);
           return (
             <div className="text-left">
-              <StatusBadge
-                status={status}
-                icon={appConnectionUtils.getStatusIcon(status)}
+              <StatusIconWithText
+                icon={Icon}
                 text={formatUtils.convertEnumToHumanReadable(status)}
+                variant={variant}
               />
             </div>
           );

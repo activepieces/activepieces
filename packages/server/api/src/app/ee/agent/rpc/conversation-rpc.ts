@@ -11,7 +11,7 @@ import { filesService } from '../../../file/files-service'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
 import { creditsLeftAfter } from '../../../platform/billing-provider'
 
-import { markTurnAsHavingRead, updateConversationForRun } from './rpc-shared'
+import { updateConversationForRun } from './rpc-shared'
 
 
 export const conversationRpc = (log: FastifyBaseLogger) => ({
@@ -45,10 +45,7 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
             throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityType: 'conversation', entityId: input.conversationId } })
         }
         const projects = await agentHelpers.getUserProjects({ platformId: input.platformId, userId: conversation.userId, log })
-        const file = await readConversationFile({ platformId: input.platformId, conversationId: input.conversationId, userId: conversation.userId, accessibleProjectIds: projects.map((project) => project.id), fileId: input.fileId, log })
-        if (!isNil(input.markReadForRunId)) {
-            await markTurnAsHavingRead({ conversationId: input.conversationId, runId: input.markReadForRunId })
-        }
+        const file = await readConversationFile({ platformId: input.platformId, conversationId: input.conversationId, accessibleProjectIds: projects.map((project) => project.id), fileId: input.fileId, log })
         return {
             data: file.data,
             ...spreadIfDefined('mimeType', file.metadata?.['mimetype']),
@@ -128,28 +125,6 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
     },
 
     async updateAgentProgress(input: UpdateAgentProgressRequest): Promise<void> {
-        if (!isNil(input.turn)) {
-            await updateConversationForRun({
-                conversationId: input.conversationId,
-                runId: input.runId,
-                updates: {
-                    messages: () => replaceTurnSql({ column: '"messages"', baseParam: 'baseMessageCount', turnParam: 'turnMessages' }),
-                    uiMessages: () => replaceTurnSql({ column: 'coalesce("uiMessages", \'[]\'::jsonb)', baseParam: 'baseUiMessageCount', turnParam: 'turnUiMessages' }),
-                },
-                parameters: {
-                    baseMessageCount: input.turn.baseMessageCount,
-                    turnMessages: JSON.stringify(sanitizeObjectForPostgresql(input.turn.messages)),
-                    baseUiMessageCount: input.turn.baseUiMessageCount,
-                    turnUiMessages: JSON.stringify(sanitizeObjectForPostgresql(input.turn.uiMessages)),
-                },
-                onlyWhileStreaming: true,
-            })
-            log.debug({ conversation: { id: input.conversationId }, baseMessageCount: input.turn.baseMessageCount, turnMessageCount: input.turn.messages.length }, '[agentRpc#updateAgentProgress] Turn progress persisted')
-            return
-        }
-        if (isNil(input.uiMessages)) {
-            return
-        }
         const updates: Record<string, unknown> = {
             uiMessages: JSON.parse(JSON.stringify(input.uiMessages)),
         }
@@ -211,12 +186,6 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
     },
 
 })
-
-function replaceTurnSql({ column, baseParam, turnParam }: { column: string, baseParam: string, turnParam: string }): string {
-    return `CASE WHEN jsonb_array_length(${column}) >= :${baseParam}::int
-        THEN jsonb_path_query_array(${column}, '$[0 to $last]', jsonb_build_object('last', :${baseParam}::int - 1)) || :${turnParam}::jsonb
-        ELSE ${column} END`
-}
 
 function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && !isNil(value)

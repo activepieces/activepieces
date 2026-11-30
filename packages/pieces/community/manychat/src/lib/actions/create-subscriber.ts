@@ -1,7 +1,8 @@
-import { createAction, isNil, Property } from '@activepieces/pieces-framework';
+import { createAction, Property } from '@activepieces/pieces-framework';
+import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { manychatAuth } from '../auth';
-import { manychatClient, manychatUtils } from '../common/client';
-import { manychatOutputSchemas } from '../common/output-schemas';
+import { BASE_URL } from '../common/props';
+import { isNil } from '@activepieces/pieces-framework';
 
 export const createSubscriberAction = createAction({
 	auth: manychatAuth,
@@ -10,12 +11,7 @@ export const createSubscriberAction = createAction({
 	displayName: 'Create Subscriber',
 	description: 'Creates a Unified or a Whatsapp subscriber.',
 	audience: 'both',
-	aiMetadata: {
-		description:
-			'Creates a new Manychat subscriber from contact details such as name, email, phone, or WhatsApp phone. Use when onboarding a new contact into Manychat. At least one of phone, email, or WhatsApp phone must be provided. ManyChat decides the opt-in and consent rules; its error is shown as is. Not idempotent: each call creates another subscriber.',
-		idempotent: false,
-	},
-	outputSchema: manychatOutputSchemas.createSubscriber,
+	aiMetadata: { description: 'Creates a new Manychat subscriber from contact details such as name, email, phone, or WhatsApp phone. Use when onboarding a new contact into Manychat. At least one of phone, email, or WhatsApp phone must be provided. Not idempotent: each call creates another subscriber.', idempotent: false },
 	props: {
 		first_name: Property.ShortText({
 			displayName: 'First Name',
@@ -71,13 +67,17 @@ export const createSubscriberAction = createAction({
 			consent_phrase,
 		} = propsValue;
 		if (isNil(phone) && isNil(whatsapp_phone) && isNil(email)) {
-			throw new Error('To create a subscriber you must fill in at least one field: phone or email or whatsapp_phone.');
+			throw Error(
+				'To create a subscriber you must fill in at least one field: phone or email or whatsapp_phone.',
+			);
 		}
-		const body = await manychatClient.request({
-			apiKey: manychatUtils.apiKeyOf(auth),
-			method: 'POST',
-			path: '/subscriber/createSubscriber',
-			operation: 'create subscriber',
+		const response = await httpClient.sendRequest<{ status: string; data: Record<string, any> }>({
+			method: HttpMethod.POST,
+			url: `${BASE_URL}/subscriber/createSubscriber`,
+			authentication: {
+				type: AuthenticationType.BEARER_TOKEN,
+				token: auth.secret_text,
+			},
 			body: {
 				first_name,
 				last_name,
@@ -90,6 +90,7 @@ export const createSubscriberAction = createAction({
 				consent_phrase,
 			},
 		});
-		return manychatUtils.recordOf(body);
+
+		return response.body;
 	},
 });

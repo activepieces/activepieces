@@ -1,12 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import {
-  ReactNode,
-  useContext,
-  useLayoutEffect,
-  useState,
-  createContext,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
@@ -23,10 +16,6 @@ export function AdminPage({
   className,
   children,
 }: AdminPageProps) {
-  const lock = useAdminPageLock();
-  const claim = lock?.claim;
-  const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => claim?.(), [claim]);
   return (
     <div
       data-slot="admin-page"
@@ -44,34 +33,9 @@ export function AdminPage({
           className,
         )}
       >
-        <AdminPageHeaderSlotContext.Provider
-          value={lock ? { target: headerTarget } : null}
-        >
-          {lock ? (
-            <>
-              <div
-                ref={setHeaderTarget}
-                data-slot="admin-page-lock-header"
-                className="contents"
-              />
-              {lock.callout}
-              <AdminPageLockContext.Provider value={null}>
-                <div
-                  inert
-                  aria-hidden
-                  data-slot="admin-page-lock-preview"
-                  className="pointer-events-none flex min-h-0 flex-1 select-none flex-col gap-6 opacity-50 grayscale mask-b-from-40%"
-                >
-                  {children}
-                </div>
-              </AdminPageLockContext.Provider>
-            </>
-          ) : (
-            children
-          )}
-        </AdminPageHeaderSlotContext.Provider>
+        {children}
       </div>
-      {!lock && footer}
+      {footer}
     </div>
   );
 }
@@ -85,42 +49,8 @@ export function AdminPageHeader({
   children,
 }: AdminPageHeaderProps) {
   const { embedState } = useEmbedding();
-  const headerSlot = useContext(AdminPageHeaderSlotContext);
-  const lock = useAdminPageLock();
-  const locked = headerSlot !== null || lock !== null;
-  const actions = locked ? null : children;
-  const content = headerContent({
-    title,
-    description,
-    back,
-    badge,
-    resources,
-    actions,
-    hidden: embedState.hidePageHeader,
-    embedded: embedState.isEmbedded,
-  });
-  if (headerSlot === null) {
-    return content;
-  }
-  return headerSlot.target ? createPortal(content, headerSlot.target) : null;
-}
-
-function headerContent({
-  title,
-  description,
-  back,
-  badge,
-  resources,
-  actions,
-  hidden,
-  embedded,
-}: Omit<AdminPageHeaderProps, 'children'> & {
-  actions: ReactNode;
-  hidden: boolean;
-  embedded: boolean;
-}): ReactNode {
-  if (hidden) {
-    if (!back && !actions) {
+  if (embedState.hidePageHeader) {
+    if (!back && !children) {
       return null;
     }
     return (
@@ -129,16 +59,16 @@ function headerContent({
         className="flex shrink-0 flex-wrap items-center justify-between gap-2"
       >
         {back && <AdminBackLink back={back} />}
-        {actions && (
+        {children && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {actions}
+            {children}
           </div>
         )}
       </div>
     );
   }
   const hasResources =
-    !embedded && resources !== undefined && resources.length > 0;
+    !embedState.isEmbedded && resources !== undefined && resources.length > 0;
 
   return (
     <header
@@ -157,10 +87,10 @@ function headerContent({
           )}
           {badge}
         </div>
-        {(hasResources || actions) && (
+        {(hasResources || children) && (
           <div className="flex flex-wrap items-center gap-2">
             {hasResources && <AdminResources resources={resources} />}
-            {actions}
+            {children}
           </div>
         )}
       </div>
@@ -174,7 +104,6 @@ function headerContent({
 export function AdminSection({
   title,
   description,
-  aside,
   action,
   className,
   children,
@@ -183,14 +112,9 @@ export function AdminSection({
     <section className={cn('flex flex-col gap-4', className)}>
       {(title || action) && (
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div className={cn('flex min-w-0 flex-col gap-1', aside && 'flex-1')}>
+          <div className="flex min-w-0 flex-col gap-1">
             {title && (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <h2 className="text-base font-semibold text-gray-12">
-                  {title}
-                </h2>
-                {aside}
-              </div>
+              <h2 className="text-base font-semibold text-gray-12">{title}</h2>
             )}
             {description && (
               <p className="text-sm text-gray-11">{description}</p>
@@ -222,15 +146,6 @@ const WIDTH_CLASS: Record<AdminPageWidth, string> = {
   wide: 'mx-auto max-w-5xl',
 };
 
-export function useAdminPageLock() {
-  return useContext(AdminPageLockContext);
-}
-
-export const AdminPageLockContext = createContext<AdminPageLock | null>(null);
-
-export const AdminPageHeaderSlotContext =
-  createContext<AdminPageHeaderSlot | null>(null);
-
 type AdminPageBack = { label: string; to: string };
 
 type AdminPageWidth = 'full' | 'content' | 'wide';
@@ -255,17 +170,7 @@ type AdminPageHeaderProps = {
 type AdminSectionProps = {
   title?: ReactNode;
   description?: ReactNode;
-  aside?: ReactNode;
   action?: ReactNode;
   className?: string;
   children: ReactNode;
-};
-
-type AdminPageHeaderSlot = {
-  target: HTMLElement | null;
-};
-
-type AdminPageLock = {
-  callout: ReactNode;
-  claim: () => void;
 };

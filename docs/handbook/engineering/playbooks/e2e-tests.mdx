@@ -13,5 +13,5 @@ The guidelines for writing a spec live in one place: the [`packages/tests-e2e` R
 
 ## Debugging a failed spec
 
-- **Trace viewer**: each CE cell of the E2E matrix uploads `test-results/` as a run artifact, and a spec that failed and retried holds a `trace.zip`. An EE cell uploads only `results.json`, so run a failed EE spec locally to get its trace. Open a trace with `npx playwright show-trace <trace.zip>` to see each action, the DOM and the network calls.
+- **Trace viewer**: the E2E matrix uploads `test-results/` as a run artifact, and a spec that failed and retried holds a `trace.zip`. Open it with `npx playwright show-trace <trace.zip>` to see each action, the DOM and the network calls.
 - **VS Code**: the **Playwright Test for VSCode** extension (by Microsoft) runs a single spec with breakpoints and shows its trace.

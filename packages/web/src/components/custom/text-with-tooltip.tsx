@@ -10,14 +10,12 @@ import { cn } from '@/lib/utils';
 
 interface TextWithTooltipProps {
   tooltipMessage: string;
-  delayDuration?: number;
   children: React.ReactElement<
     React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
   >;
 }
 export const TextWithTooltip = ({
   tooltipMessage,
-  delayDuration,
   children,
 }: TextWithTooltipProps) => {
   const textRef = useRef<HTMLDivElement>(null);
@@ -67,7 +65,7 @@ export const TextWithTooltip = ({
 
   return (
     <TooltipProvider>
-      <Tooltip delayDuration={delayDuration}>
+      <Tooltip>
         <TooltipTrigger asChild>{childWithRef}</TooltipTrigger>
         <TooltipContent className="max-w-md wrap-break-word whitespace-normal">
           <p>{tooltipMessage}</p>

@@ -19,24 +19,10 @@ function describeStandardError(
     return null;
   }
   const reported = (friendlyError.apiMessage ?? friendlyError.message).trim();
-  if (reported.length === 0) {
+  if (reported.length === 0 || isJsonEnvelope(reported)) {
     return null;
   }
-  return isJsonEnvelope(reported) ? messageOfEnvelope(reported) : reported;
-}
-
-function messageOfEnvelope(value: string): string | null {
-  const { data } = tryCatchSync<unknown>(() => JSON.parse(value));
-  if (
-    typeof data !== 'object' ||
-    isNil(data) ||
-    !('message' in data) ||
-    typeof data.message !== 'string'
-  ) {
-    return null;
-  }
-  const message = data.message.trim();
-  return message.length > 0 ? message : null;
+  return reported;
 }
 
 function isJsonEnvelope(value: string): boolean {

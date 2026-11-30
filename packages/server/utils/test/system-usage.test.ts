@@ -6,7 +6,6 @@ vi.mock('fs', () => ({
     default: {
         promises: {
             readFile: vi.fn(),
-            readdir: vi.fn(),
         },
     },
 }))
@@ -23,6 +22,10 @@ vi.mock('systeminformation', () => ({
     },
 }))
 
+vi.mock('pidtree', () => ({
+    default: vi.fn(),
+}))
+
 vi.mock('pidusage', () => ({
     default: vi.fn(),
 }))
@@ -33,6 +36,7 @@ vi.mock('check-disk-space', () => ({
 
 import fs from 'fs'
 import checkDiskSpace from 'check-disk-space'
+import pidtree from 'pidtree'
 import pidusage from 'pidusage'
 import si from 'systeminformation'
 import { fileSystemUtils } from '../src/file-system-utils'
@@ -40,7 +44,7 @@ import { fileSystemUtils } from '../src/file-system-utils'
 const mockFileExists = vi.mocked(fileSystemUtils.fileExists)
 const mockReadFile = vi.mocked(fs.promises.readFile)
 const mockMem = vi.mocked(si.mem)
-const mockReaddir = vi.mocked(fs.promises.readdir)
+const mockPidtree = vi.mocked(pidtree)
 const mockPidusage = vi.mocked(pidusage)
 const mockCheckDiskSpace = vi.mocked(checkDiskSpace)
 
@@ -302,19 +306,8 @@ describe('getCpuUsage', () => {
 })
 
 describe('getProcessTreeMemoryBytesByPids', () => {
-    function mockProcDirectory(list: { pid: number, ppid: number }[]) {
-        mockReaddir.mockResolvedValue([...list.map(({ pid }) => String(pid)), 'meminfo', 'self'] as never)
-        mockReadFile.mockImplementation((async (path: string) => {
-            const row = list.find(({ pid }) => path === `/proc/${pid}/stat`)
-            if (!row) {
-                throw new Error('ENOENT')
-            }
-            return `${row.pid} (node (sandbox) x) S ${row.ppid} ${row.pid} ${row.pid} 0 -1 4194560`
-        }) as never)
-    }
-
     function mockProcessTable(list: { pid: number, ppid: number, memory: number }[]) {
-        mockProcDirectory(list)
+        mockPidtree.mockResolvedValue(list.map(({ pid, ppid }) => ({ pid, ppid })) as never)
         mockPidusage.mockImplementation((async (pids: number[]) => Object.fromEntries(
             list.filter(({ pid }) => pids.includes(pid)).map(({ pid, memory }) => [pid, { memory }]),
         )) as never)
@@ -323,7 +316,7 @@ describe('getProcessTreeMemoryBytesByPids', () => {
     it('returns an empty map without scanning when given no pids', async () => {
         const result = await systemUsage.getProcessTreeMemoryBytesByPids([])
         expect(result.size).toBe(0)
-        expect(mockReaddir).not.toHaveBeenCalled()
+        expect(mockPidtree).not.toHaveBeenCalled()
     })
 
     it('sums the memory of each pid and its descendants', async () => {
@@ -344,12 +337,12 @@ describe('getProcessTreeMemoryBytesByPids', () => {
             { pid: 200, ppid: 1, memory: 20 },
         ])
         await systemUsage.getProcessTreeMemoryBytesByPids([100, 200])
-        expect(mockReaddir).toHaveBeenCalledTimes(1)
+        expect(mockPidtree).toHaveBeenCalledTimes(1)
         expect(mockPidusage).toHaveBeenCalledTimes(1)
     })
 
     it('counts a pid that exited between the scan and the read as 0', async () => {
-        mockProcDirectory([{ pid: 100, ppid: 1 }, { pid: 200, ppid: 100 }])
+        mockPidtree.mockResolvedValue([{ pid: 100, ppid: 1 }, { pid: 200, ppid: 100 }] as never)
         mockPidusage.mockResolvedValue({ 100: { memory: 10 } } as never)
         const result = await systemUsage.getProcessTreeMemoryBytesByPids([100])
         expect(result.get(100)).toBe(10)
@@ -364,15 +357,8 @@ describe('getProcessTreeMemoryBytesByPids', () => {
         expect(result.get(200)).toBe(20)
     })
 
-    it('skips a process whose stat file vanished during the scan', async () => {
-        mockProcessTable([{ pid: 100, ppid: 1, memory: 10 }])
-        mockReaddir.mockResolvedValue(['100', '200'] as never)
-        const result = await systemUsage.getProcessTreeMemoryBytesByPids([100])
-        expect(result.get(100)).toBe(10)
-    })
-
     it('maps every pid to 0 when scanning the process table fails', async () => {
-        mockReaddir.mockRejectedValue(new Error('no /proc'))
+        mockPidtree.mockRejectedValue(new Error('ps failed'))
         const result = await systemUsage.getProcessTreeMemoryBytesByPids([100, 200])
         expect(result.get(100)).toBe(0)
         expect(result.get(200)).toBe(0)
@@ -380,7 +366,7 @@ describe('getProcessTreeMemoryBytesByPids', () => {
     })
 
     it('maps every pid to 0 when reading usage fails', async () => {
-        mockProcDirectory([{ pid: 100, ppid: 1 }])
+        mockPidtree.mockResolvedValue([{ pid: 100, ppid: 1 }] as never)
         mockPidusage.mockRejectedValue(new Error('read failed'))
         const result = await systemUsage.getProcessTreeMemoryBytesByPids([100, 200])
         expect(result.get(100)).toBe(0)

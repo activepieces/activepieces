@@ -31,7 +31,7 @@ async function replaceTokensAsync(
 }
 
 
-export const createPropsResolver = ({ engineToken, projectId, apiUrl, contextVersion, stepNames, pieceName, flowVersionDir, scriptSession: providedScriptSession }: PropsResolverParams) => {
+export const createPropsResolver = ({ engineToken, projectId, apiUrl, contextVersion, stepNames, pieceName }: PropsResolverParams) => {
     return {
         resolve: async <T = unknown>(params: ResolveInputParams): Promise<ResolveResult<T>> => {
             const { unresolvedInput, executionState } = params
@@ -42,8 +42,7 @@ export const createPropsResolver = ({ engineToken, projectId, apiUrl, contextVer
                 }
             }
             const getStepView = createMemoizedStepViewGetter(executionState)
-            const ownsScriptSession = isNil(providedScriptSession)
-            const scriptSession = providedScriptSession ?? scriptEvaluator.initSession({ flowVersionDir })
+            const scriptSession = scriptEvaluator.initSession()
             try {
                 const resolveOptions = {
                     engineToken,
@@ -76,12 +75,7 @@ export const createPropsResolver = ({ engineToken, projectId, apiUrl, contextVer
                 }
             }
             finally {
-                if (ownsScriptSession) {
-                    await scriptSession.dispose()
-                }
-                else {
-                    await scriptSession.reset()
-                }
+                await scriptSession.dispose()
             }
         },
     }
@@ -162,7 +156,7 @@ async function evalWithScript({ variableName, getStepView, scriptSession, stepNa
     for (const stepName of extractReferencedStepNames(variableName, stepNames)) {
         const view = await getStepView(stepName)
         if (view !== undefined) {
-            await session.setGlobal(stepName, view, false)
+            await session.setGlobal(stepName, view)
         }
     }
     return scriptEvaluator.evaluate({ script: variableName, scriptSession })
@@ -336,6 +330,4 @@ type PropsResolverParams = {
     contextVersion: ContextVersion | undefined
     stepNames: string[]
     pieceName?: string
-    flowVersionDir?: string
-    scriptSession?: SharedScriptSession
 }

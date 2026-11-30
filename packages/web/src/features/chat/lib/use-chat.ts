@@ -12,7 +12,6 @@ import {
   PersistedAgentMessage,
   ToolProgressEvent,
   AgentMessageSource,
-  AgentPageContext,
   SubagentActivity,
   subagentProgressId,
   SubagentProgressEvent,
@@ -34,7 +33,6 @@ import {
 import { useChatStoreApi, useChatStoreContext } from './chat-store-context';
 import { ChatUIMessage, QuickRepliesData, chatPartUtils } from './chat-types';
 import { ChatModelPick, chatUtils } from './chat-utils';
-import { pageContextUtils } from './page-context';
 import { useStreamingReducer } from './use-streaming-reducer';
 
 function applyQuickRepliesToStore({
@@ -337,7 +335,6 @@ export function useAgentChat({
   onConversationCreated,
   onCreditsExhausted,
   onTurnEnd,
-  onConversationMissing,
 }: {
   agentId?: string;
   builder?: boolean;
@@ -346,7 +343,6 @@ export function useAgentChat({
   onConversationCreated?: (conversationId: string) => void;
   onCreditsExhausted?: () => void;
   onTurnEnd?: () => void;
-  onConversationMissing?: () => void;
 } = {}) {
   const store = useChatStoreApi();
   const toolCallMeta = useChatStoreContext((state) => state.toolCallMeta);
@@ -359,7 +355,6 @@ export function useAgentChat({
     string | null
   >(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [historyFailedId, setHistoryFailedId] = useState<string | null>(null);
   const [sendStatus, setSendStatus] = useState<SendStatus>({ type: 'idle' });
   const sendStatusRef = useRef<SendStatus>({ type: 'idle' });
   const onCreditsExhaustedRef = useRef(onCreditsExhausted);
@@ -379,11 +374,7 @@ export function useAgentChat({
     { name: string; mimeType: AgentAllowedMimeType; data: string }[] | undefined
   >(undefined);
   const lastSentFileNamesRef = useRef<string[]>([]);
-  const lastSentRef = useRef<{
-    content: string;
-    files?: File[];
-    pageContext: AgentPageContext | null;
-  } | null>(null);
+  const lastSentRef = useRef<{ content: string; files?: File[] } | null>(null);
   const conversationIdRef = useRef<string | null>(null);
   const modelPickRef = useRef<ChatModelPick | null>(null);
   const savedPickRef = useRef<ChatModelPick | null>(null);
@@ -394,11 +385,6 @@ export function useAgentChat({
   onTitleUpdateRef.current = onTitleUpdate;
   const onConversationCreatedRef = useRef(onConversationCreated);
   onConversationCreatedRef.current = onConversationCreated;
-  const onConversationMissingRef = useRef(onConversationMissing);
-  onConversationMissingRef.current = onConversationMissing;
-  const sessionGenRef = useRef(0);
-  const [session, setSession] = useState(0);
-  const createAbortRef = useRef<AbortController | null>(null);
 
   const handleTitleUpdate = useCallback((title: string) => {
     onTitleUpdateRef.current?.(title);
@@ -758,29 +744,18 @@ export function useAgentChat({
     async ({
       title,
       pick,
-      gen,
-    }: {
-      title?: string | null;
-      pick?: ChatModelPick | null;
-      gen: number;
-    }) => {
+    }: { title?: string | null; pick?: ChatModelPick | null } = {}) => {
       const chatProjectId = projectIdRef.current;
-      const abort = new AbortController();
-      createAbortRef.current = abort;
       const conv = await chatApi.createConversation({
-        request: {
-          title: title ?? null,
-          ...(agentId === undefined
-            ? {
-                ...(pick ?? {}),
-                ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
-              }
-            : { agentId }),
-          ...(builder === undefined ? {} : { builder }),
-        },
-        signal: abort.signal,
+        title: title ?? null,
+        ...(agentId === undefined
+          ? {
+              ...(pick ?? {}),
+              ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
+            }
+          : { agentId }),
+        ...(builder === undefined ? {} : { builder }),
       });
-      if (createAbortRef.current === abort) createAbortRef.current = null;
       setConversationProjectId(conv.projectId ?? null);
       savedPickRef.current = pick ?? null;
       conversationIdRef.current = conv.id;
@@ -791,7 +766,7 @@ export function useAgentChat({
           const { error } = await tryCatch(() =>
             chatApi.updateConversation(conv.id, latestPick),
           );
-          if (isNil(error) && gen === sessionGenRef.current) {
+          if (isNil(error)) {
             savedPickRef.current = latestPick;
           }
         });
@@ -805,26 +780,17 @@ export function useAgentChat({
     async (
       content: string,
       files?: File[],
-      options?: {
-        messageSource?: AgentMessageSource;
-        pageContext?: AgentPageContext | null;
-      },
+      options?: { messageSource?: AgentMessageSource },
     ) => {
-      const pageContext =
-        options?.pageContext !== undefined
-          ? options.pageContext
-          : pageContextUtils.current();
-      const gen = sessionGenRef.current;
-      const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
       await pickSaveQueueRef.current;
-      if (isStale() || isSendCancelled({ statusRef: sendStatusRef })) {
+      if (isSendCancelled({ statusRef: sendStatusRef })) {
         return;
       }
 
       const fileNames = files?.map((f) => f.name) ?? [];
       lastSentFileNamesRef.current = fileNames;
-      lastSentRef.current = { content, files, pageContext };
+      lastSentRef.current = { content, files };
 
       const optimisticUser: ChatUIMessage = {
         id: `optimistic-${Date.now()}`,
@@ -856,7 +822,6 @@ export function useAgentChat({
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
-        if (isStale()) return;
         if (fileError) {
           setOptimisticUserMessage(null);
           updateSendStatus({
@@ -871,14 +836,13 @@ export function useAgentChat({
       }
 
       if (!conversationIdRef.current) {
-        const { data: conv, error: convError } = await tryCatch(async () =>
-          createConversation({
+        const { error: convError } = await tryCatch(async () => {
+          const conv = await createConversation({
             title: content.slice(0, 100),
             pick: modelPickRef.current,
-            gen,
-          }),
-        );
-        if (isStale()) return;
+          });
+          onConversationCreatedRef.current?.(conv.id);
+        });
         if (convError) {
           setOptimisticUserMessage(null);
           updateSendStatus({
@@ -890,7 +854,6 @@ export function useAgentChat({
           });
           return;
         }
-        onConversationCreatedRef.current?.(conv.id);
         if (isSendCancelled({ statusRef: sendStatusRef })) {
           setOptimisticUserMessage(null);
           return;
@@ -930,10 +893,9 @@ export function useAgentChat({
           ...(options?.messageSource
             ? { messageSource: options.messageSource }
             : {}),
-          ...(pageContext ? { pageContext } : {}),
         }),
       );
-      if (sendError && !isStale()) {
+      if (sendError) {
         chatDebug.error(
           {
             conversation: { id: convId },
@@ -974,79 +936,45 @@ export function useAgentChat({
       const lastSent = lastSentRef.current;
       return isNil(lastSent)
         ? sendMessage(fallbackContent)
-        : sendMessage(lastSent.content, lastSent.files, {
-            pageContext: lastSent.pageContext,
-          });
+        : sendMessage(lastSent.content, lastSent.files);
     },
     [sendMessage],
   );
 
-  const resetSession = useCallback(
-    (id: string | null) => {
-      sessionGenRef.current += 1;
-      setSession(sessionGenRef.current);
-      createAbortRef.current?.abort();
-      createAbortRef.current = null;
+  const setConversationId = useCallback(
+    async (id: string) => {
+      if (
+        chatUtils.reopensSameConversation({
+          current: conversationIdRef.current,
+          next: id,
+        })
+      )
+        return;
       stopStream();
       updateSendStatus({ type: 'idle' });
       conversationIdRef.current = id;
       setConversationIdState(id);
-      setPersistedMessages([]);
-      setOptimisticUserMessage(null);
-      setIsLoadingHistory(false);
-      setHistoryFailedId(null);
+      store.getState().resetInteractions();
+      store.getState().resetBuilds();
+
       pendingFilesRef.current = undefined;
       lastSentFileNamesRef.current = [];
       lastSentRef.current = null;
-      pickSaveQueueRef.current = Promise.resolve();
-      modelPickRef.current = null;
-      savedPickRef.current = null;
-      setModelPickState(null);
-      setConversationProjectId(null);
-      store.getState().resetInteractions();
-      store.getState().resetBuilds();
-      return sessionGenRef.current;
-    },
-    [stopStream, updateSendStatus, store],
-  );
+      setOptimisticUserMessage(null);
 
-  useEffect(
-    () => () => {
-      sessionGenRef.current += 1;
-      conversationIdRef.current = null;
-      createAbortRef.current?.abort();
-    },
-    [],
-  );
-
-  const loadConversation = useCallback(
-    async (id: string) => {
-      const gen = resetSession(id);
       setIsLoadingHistory(true);
       const [historyResult, convResult] = await Promise.all([
         tryCatch(async () => chatApi.getMessages(id)),
         tryCatch(async () => chatApi.getConversation(id)),
       ]);
-      if (gen !== sessionGenRef.current) return;
+      if (conversationIdRef.current !== id) return;
       if (historyResult.error || convResult.error) {
-        setIsLoadingHistory(false);
-        const missing = [historyResult.error, convResult.error].some((e) =>
-          api.isApError(e, ErrorCode.ENTITY_NOT_FOUND),
-        );
-        if (!missing) {
-          setHistoryFailedId(id);
-          return;
-        }
         conversationIdRef.current = null;
         setConversationIdState(null);
-        const onMissing = onConversationMissingRef.current;
-        if (onMissing) {
-          onMissing();
-          return;
-        }
+        setIsLoadingHistory(false);
         updateSendStatus({
           type: 'error',
-          message: t('Conversation not found'),
+          message: 'Conversation not found',
         });
         return;
       }
@@ -1079,7 +1007,7 @@ export function useAgentChat({
           setPersistedMessages(mapped);
         }
         const { data: gate } = await tryCatch(() => chatApi.getPendingGate(id));
-        if (gen !== sessionGenRef.current) return;
+        if (conversationIdRef.current !== id) return;
         const baseParts = isCurrentStreamingResponse
           ? mapped[lastAssistantIdx].parts
           : undefined;
@@ -1109,26 +1037,10 @@ export function useAgentChat({
       }
       setIsLoadingHistory(false);
     },
-    [resetSession, startStream, updateSendStatus, store],
-  );
-
-  const setConversationId = useCallback(
-    async (id: string) => {
-      if (
-        chatUtils.reopensSameConversation({
-          current: conversationIdRef.current,
-          next: id,
-        })
-      ) {
-        return;
-      }
-      await loadConversation(id);
-    },
-    [loadConversation],
+    [stopStream, startStream, updateSendStatus, store, t],
   );
 
   const setModelPick = useCallback(async (newPick: ChatModelPick) => {
-    const gen = sessionGenRef.current;
     modelPickRef.current = newPick;
     setModelPickState(newPick);
     const convId = conversationIdRef.current;
@@ -1140,9 +1052,6 @@ export function useAgentChat({
     );
     pickSaveQueueRef.current = save;
     const { error } = await save;
-    if (gen !== sessionGenRef.current) {
-      return;
-    }
     if (isNil(error)) {
       savedPickRef.current = newPick;
       return;
@@ -1157,7 +1066,6 @@ export function useAgentChat({
   }, []);
 
   return {
-    session,
     conversationId,
     conversationProjectId,
     modelPick,
@@ -1169,10 +1077,6 @@ export function useAgentChat({
     isLoadingHistory,
     error,
     failed,
-    historyFailed: historyFailedId !== null,
-    reloadHistory: async () => {
-      if (historyFailedId !== null) await loadConversation(historyFailedId);
-    },
     sendMessage,
     retryLastMessage,
     cancelStream,

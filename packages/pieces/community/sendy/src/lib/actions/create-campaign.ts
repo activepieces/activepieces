@@ -1,152 +1,133 @@
 import {
   createAction,
-  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { sendyApi } from '../api';
+import { createCampaign } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth } from '../auth';
+import { sendyAuth, SendyAuthType } from '../auth';
+import * as z from 'zod/mini'
+import { propsValidation } from '@activepieces/pieces-common';
 
 export const createCampaignAction = createAction({
   name: 'create_campaign',
   classification: 'WRITE',
   auth: sendyAuth,
   displayName: 'Create Campaign',
-  description: 'Create a campaign as a draft, or send or schedule it.',
+  description: 'Create a new campaign',
   audience: 'both',
-  aiMetadata: { description: 'Creates a new email campaign in Sendy from the supplied from/reply-to addresses, subject, and HTML (plus optional plain text), targeting selected lists/segments. By default it is saved as a draft, but it can instead be sent immediately or scheduled for a future date/time via the auto-send and schedule options (Sendy needs a cron job set up for sending or scheduling). Use to author or dispatch a campaign; HTML body and sender fields are required. Not idempotent — each call creates (and may send) a separate campaign.', idempotent: false },
+  aiMetadata: { description: 'Creates a new email campaign in Sendy from the supplied from/reply-to addresses, subject, and HTML (plus optional plain text), targeting selected lists/segments. By default it is saved as a draft, but it can instead be sent immediately or scheduled for a future date/time via the auto-send and schedule options. Use to author or dispatch a campaign; HTML body and sender fields are required. Not idempotent — each call creates (and may send) a separate campaign.', idempotent: false },
   props: {
-    fromName: Property.ShortText({
-      displayName: 'From Name',
-      description: 'The sender name recipients see.',
-      placeholder: 'Acme Newsletter',
-      required: true,
-      width: 'half',
-    }),
     fromEmail: Property.ShortText({
       displayName: 'From Email',
-      description: 'The address the campaign is sent from.',
-      placeholder: 'news@example.com',
+      description: 'The email address the campaign will be sent from',
       required: true,
-      width: 'half',
+    }),
+    fromName: Property.ShortText({
+      displayName: 'From Name',
+      description: 'The name the campaign will be sent from',
+      required: true,
     }),
     replyTo: Property.ShortText({
       displayName: 'Reply To',
-      description: 'Replies go here instead of the From Email.',
-      placeholder: 'support@example.com',
+      description: 'The email address that will be used for replies',
       required: true,
     }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: "The campaign's title in Sendy.",
-      placeholder: 'Newsletter #12',
+      description: 'The title of the campaign',
       required: true,
-      width: 'half',
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'What recipients see in their inbox.',
-      placeholder: 'Our June news',
-      required: true,
-      width: 'half',
-    }),
-    html: Property.LongText({
-      displayName: 'HTML Body',
-      description: 'The email content as HTML.',
-      placeholder: '<h1>Hello</h1><p>Our news…</p>',
+      description: 'The subject of the campaign email',
       required: true,
     }),
     plainText: Property.LongText({
-      displayName: 'Plain Text Body',
-      description: 'Text version for email apps that do not show HTML.',
+      displayName: 'Plain Text',
+      description: 'The plain text version of the campaign email',
       required: false,
     }),
-    audienceInfo: Property.MarkDown({
-      value: 'To send the campaign, pick at least one list or segment.',
-      variant: MarkdownVariant.INFO,
+    html: Property.LongText({
+      displayName: 'HTML',
+      description: 'The HTML version of the campaign email',
+      required: true,
     }),
     lists: Property.MultiSelectDropdown({
       auth: sendyAuth,
       displayName: 'Lists',
-      description: 'Send to everyone on these lists.',
+      description: 'Select lists to send the campaign to',
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth),
+        await buildListDropdown(auth as SendyAuthType),
     }),
     excludeLists: Property.MultiSelectDropdown({
       auth: sendyAuth,
       displayName: 'Exclude Lists',
-      description: 'Skip anyone who is also on these lists.',
+      description: 'Select lists to exclude from the campaign send',
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth),
+        await buildListDropdown(auth as SendyAuthType),
     }),
     segments: Property.ShortText({
       displayName: 'Segment IDs',
-      description: 'Segment IDs to send to, separated by commas.',
-      placeholder: '12,34',
+      description:
+        'Comma separated list of segment IDs to send the campaign to',
       required: false,
-      width: 'half',
     }),
     excludeSegments: Property.ShortText({
       displayName: 'Exclude Segment IDs',
-      description: 'Segment IDs to leave out, separated by commas.',
-      placeholder: '56',
+      description:
+        'Comma separated list of segment IDs to exclude from the campaign send',
       required: false,
-      width: 'half',
+    }),
+    queryString: Property.ShortText({
+      displayName: 'Query String',
+      description: 'The query string to append to the campaign URL',
+      required: false,
     }),
     trackOpens: Property.StaticDropdown({
       displayName: 'Track Opens',
-      description: 'How Sendy tracks who opens the email.',
+      description: 'Enable open tracking',
       required: true,
       defaultValue: '1',
-      display: 'cards',
       options: {
         options: [
-          { label: 'Enable', value: '1', description: 'Per subscriber', icon: 'user' },
-          { label: 'Anonymous', value: '2', description: 'Counts only', icon: 'users' },
-          { label: 'Disable', value: '0', description: 'Not tracked', icon: 'blank' },
+          { label: 'Disable', value: '0' },
+          { label: 'Enable', value: '1' },
+          { label: 'Anonymous', value: '2' },
         ],
       },
     }),
     trackClicks: Property.StaticDropdown({
       displayName: 'Track Clicks',
-      description: 'How Sendy tracks link clicks.',
+      description: 'Enable click tracking',
       required: true,
       defaultValue: '1',
-      display: 'cards',
       options: {
         options: [
-          { label: 'Enable', value: '1', description: 'Per subscriber', icon: 'user' },
-          { label: 'Anonymous', value: '2', description: 'Counts only', icon: 'users' },
-          { label: 'Disable', value: '0', description: 'Not tracked', icon: 'blank' },
+          { label: 'Disable', value: '0' },
+          { label: 'Enable', value: '1' },
+          { label: 'Anonymous', value: '2' },
         ],
       },
     }),
-    queryString: Property.ShortText({
-      displayName: 'Link Tracking Tags',
-      description: 'Tracking tags for links, e.g. Google Analytics UTM tags.',
-      placeholder: 'utm_source=sendy&utm_medium=email',
-      required: false,
-      advanced: true,
-    }),
     autoSend: Property.Checkbox({
-      displayName: 'Send Campaign',
-      description: 'Off saves a draft; sending needs a cron job set up in Sendy.',
+      displayName: 'Automatically Send',
+      description: 'Automatically send the campaign after creation',
       required: false,
       defaultValue: false,
     }),
     schedule: Property.DateTime({
-      displayName: 'Schedule',
-      description: 'Scheduled if a valid date and time is given, and a cron job is set up in Sendy; minutes in steps of 5.',
-      placeholder: '2026-06-15T18:05:00Z',
+      displayName: 'Schedule the Campaign',
+      description:
+        'Schedule the campaign to be sent at a specific date and time. Date/time format: 2023-06-09T12:00:00Z',
       required: false,
     }),
     timezone: Property.StaticDropdown({
       displayName: 'Timezone',
-      description: 'Only applies with a Schedule; empty uses your Sendy default timezone.',
+      description: 'The timezone to use for the schedule',
       required: false,
       options: {
         options: [
@@ -644,35 +625,25 @@ export const createCampaignAction = createAction({
       },
     }),
   },
-  propertyGroups: [
-    { key: 'sender', display: 'section', label: 'Sender', icon: 'send', props: ['fromName', 'fromEmail', 'replyTo'] },
-    { key: 'content', display: 'section', label: 'Content', icon: 'text', props: ['title', 'subject', 'html', 'plainText'] },
-    { key: 'audience', display: 'section', label: 'Audience', icon: 'users', props: ['audienceInfo', 'lists', 'excludeLists', 'segments', 'excludeSegments'] },
-    { key: 'tracking', display: 'section', label: 'Tracking', icon: 'sliders', props: ['trackOpens', 'trackClicks'] },
-    { key: 'sending', display: 'section', label: 'Sending', icon: 'calendar', props: ['autoSend', 'schedule', 'timezone'] },
-  ],
   async run(context) {
-    return await sendyApi.createCampaign({
-      auth: context.auth,
-      data: {
-        list_ids: context.propsValue.lists?.join(','),
-        title: context.propsValue.title,
-        from_name: context.propsValue.fromName,
-        from_email: context.propsValue.fromEmail,
-        reply_to: context.propsValue.replyTo,
-        subject: context.propsValue.subject,
-        plain_text: context.propsValue.plainText,
-        html_text: context.propsValue.html,
-        exclude_list_ids: context.propsValue.excludeLists?.join(','),
-        segment_ids: context.propsValue.segments,
-        exclude_segment_ids: context.propsValue.excludeSegments,
-        query_string: context.propsValue.queryString,
-        track_clicks: context.propsValue.trackClicks,
-        track_opens: context.propsValue.trackOpens,
-        send_campaign: context.propsValue.autoSend ? '1' : '0',
-        schedule_date_time: context.propsValue.schedule,
-        schedule_timezone: context.propsValue.timezone,
-      },
+    return await createCampaign(context.auth, {
+      list_ids: context.propsValue.lists?.join(','),
+      title: context.propsValue.title,
+      from_name: context.propsValue.fromName,
+      from_email: context.propsValue.fromEmail,
+      reply_to: context.propsValue.replyTo,
+      subject: context.propsValue.subject,
+      plain_text: context.propsValue.plainText,
+      html_text: context.propsValue.html,
+      exclude_list_ids: context.propsValue.excludeLists?.join(','),
+      segment_ids: context.propsValue.segments,
+      exclude_segment_ids: context.propsValue.excludeSegments,
+      query_string: context.propsValue.queryString,
+      track_clicks: context.propsValue.trackClicks,
+      track_opens: context.propsValue.trackOpens,
+      send_campaign: context.propsValue.autoSend ? '1' : '0',
+      schedule_date_time: context.propsValue.schedule,
+      schedule_timezone: context.propsValue.timezone,
     });
   },
 });

@@ -30,7 +30,6 @@ import { triggerRunHooks } from '@/features/flows';
 import { PieceDisplayName, PieceIconWithPieceName } from '@/features/pieces';
 
 import { StatusProgressBar, type DayStatus } from './status-progress-bar';
-import { triggerHealthUtils } from './trigger-health-utils';
 
 type TriggerHealthRow = {
   id: string;
@@ -70,7 +69,9 @@ const percentageForLastXDays = (
     (acc, day) => acc + (pieceData.dailyStats[day]?.failure ?? 0),
     0,
   );
-  return triggerHealthUtils.successRate({ successRuns, failureRuns });
+  const percentage =
+    successRuns > 0 ? (successRuns / (successRuns + failureRuns)) * 100 : 100;
+  return Number(percentage.toFixed(1));
 };
 
 const generateLastXDays = (days: number): string[] => {
@@ -89,41 +90,39 @@ export default function TriggerHealthPage() {
 
   const triggerHealthData: TriggerHealthRow[] = isLoading
     ? []
-    : Object.entries(report?.pieces ?? {})
-        .map(([pieceName, pieceData]): TriggerHealthRow => {
-          const last7Days = percentageForLastXDays(7, pieceData);
-          const last14Days = percentageForLastXDays(14, pieceData);
-          const last24Hours = percentageForLastXDays(1, pieceData);
-          return {
-            id: pieceName,
-            status: {
-              type:
-                last14Days === 100
-                  ? STATUS.SUCCESS
-                  : last14Days > 0
-                  ? STATUS.WARNING
-                  : STATUS.FAULT,
-            },
-            last24Hours,
-            last7Days,
-            last14Days,
-            lastResults: generateLastXDays(14).map((day) => {
-              const success = pieceData.dailyStats[day]?.success ?? 0;
-              const failure = pieceData.dailyStats[day]?.failure ?? 0;
-              const totalRuns = success + failure;
-              return {
-                date: day,
-                success,
-                failure,
-                status:
-                  failure > 0 ? (success > 0 ? 'warning' : 'fault') : 'success',
-                totalRuns: totalRuns,
-              };
-            }),
-            runs: pieceData.totalRuns,
-          };
-        })
-        .sort(triggerHealthUtils.compareWorstFirst);
+    : Object.entries(report?.pieces ?? {}).map(([pieceName, pieceData]) => {
+        const last7Days = percentageForLastXDays(7, pieceData);
+        const last14Days = percentageForLastXDays(14, pieceData);
+        const last24Hours = percentageForLastXDays(1, pieceData);
+        return {
+          id: pieceName,
+          status: {
+            type:
+              last14Days === 100
+                ? STATUS.SUCCESS
+                : last14Days > 0
+                ? STATUS.WARNING
+                : STATUS.FAULT,
+          },
+          last24Hours,
+          last7Days,
+          last14Days,
+          lastResults: generateLastXDays(14).map((day) => {
+            const success = pieceData.dailyStats[day]?.success ?? 0;
+            const failure = pieceData.dailyStats[day]?.failure ?? 0;
+            const totalRuns = success + failure;
+            return {
+              date: day,
+              success,
+              failure,
+              status:
+                failure > 0 ? (success > 0 ? 'warning' : 'fault') : 'success',
+              totalRuns: totalRuns,
+            };
+          }),
+          runs: pieceData.totalRuns,
+        };
+      });
 
   const getStatusIcon = (statusType: string) => {
     switch (statusType) {
@@ -189,9 +188,7 @@ export default function TriggerHealthPage() {
         />
       ),
       cell: ({ row }) => (
-        <div data-testid="trigger-health-total-runs" className="font-medium">
-          {row.original.runs.toLocaleString()}
-        </div>
+        <div className="font-medium">{row.original.runs.toLocaleString()}</div>
       ),
     },
     {
@@ -251,10 +248,9 @@ export default function TriggerHealthPage() {
           'Trigger health information will appear here',
         )}
         emptyStateIcon={<CheckCircle />}
-        pageInBrowser
-        hideFooterUntilNeeded
+        hidePagination={true}
         columns={columns}
-        page={{ data: triggerHealthData, previous: null, next: null }}
+        page={{ data: triggerHealthData, previous: '', next: '' }}
         isLoading={isLoading}
         isError={isError}
         errorStateEntity={t('trigger status')}

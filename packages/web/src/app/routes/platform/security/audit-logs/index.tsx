@@ -81,20 +81,12 @@ export default function AuditLogsPage() {
       type: 'select',
       title: t('Action'),
       accessorKey: 'action',
-      options: Object.values(ApplicationEventName)
-        .filter(
-          (action) =>
-            action !== ApplicationEventName.OFFICIAL_PIECE_ADDED &&
-            action !==
-              ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED &&
-            action !== ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
-        )
-        .map((action) => {
-          return {
-            label: eventLabels[action],
-            value: action,
-          };
-        }),
+      options: Object.values(ApplicationEventName).map((action) => {
+        return {
+          label: eventLabels[action],
+          value: action,
+        };
+      }),
       icon: Wand,
     },
     {
@@ -679,27 +671,6 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
       return [];
-    case ApplicationEventName.USER_INVITATION_SENT:
-    case ApplicationEventName.USER_INVITATION_ACCEPTED:
-    case ApplicationEventName.USER_INVITATION_DELETED: {
-      const { invitation, projectRole } = event.data;
-      return [
-        { label: t('Email'), value: invitation.email },
-        ...(invitation.platformRole
-          ? [
-              {
-                label: t('Role'),
-                value: formatUtils.convertEnumToHumanReadable(
-                  invitation.platformRole,
-                ),
-              },
-            ]
-          : []),
-        ...(projectRole
-          ? [{ label: t('Project Role'), value: projectRole.name }]
-          : []),
-      ];
-    }
     case ApplicationEventName.PROJECT_ROLE_CREATED:
     case ApplicationEventName.PROJECT_ROLE_UPDATED:
     case ApplicationEventName.PROJECT_ROLE_DELETED: {
@@ -773,20 +744,6 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
         rows.push({ label: t('Reason'), value: event.data.rejectionReason });
       }
       return rows;
-    }
-    case ApplicationEventName.OFFICIAL_PIECE_ADDED:
-    case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED:
-    case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED: {
-      const { piece } = event.data;
-      return [
-        { label: t('Piece'), value: piece.displayName },
-        {
-          label: t('Version'),
-          value: isNil(piece.previousVersion)
-            ? piece.version
-            : `${piece.previousVersion} → ${piece.version}`,
-        },
-      ];
     }
   }
 }

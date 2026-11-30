@@ -9,21 +9,13 @@ import {
 import { JiraDataCenterAuth } from '../../auth';
 import { isNil } from '@activepieces/pieces-framework';
 
-export function jiraBaseUrl(auth: JiraDataCenterAuth): string {
-	return `${auth.props.instanceUrl.trim().replace(/\/+$/, '')}/rest/api/2`;
-}
-
-export function jiraToken(auth: JiraDataCenterAuth): string {
-	return auth.props.personalAccessToken.trim();
-}
-
 export async function sendJiraRequest(request: HttpRequest & { auth: JiraDataCenterAuth }) {
 	return httpClient.sendRequest({
 		...request,
-		url: `${jiraBaseUrl(request.auth)}/${request.url}`,
+		url: `${request.auth.props.instanceUrl}/rest/api/2/${request.url}`,
 		authentication: {
 			type: AuthenticationType.BEARER_TOKEN,
-			token: jiraToken(request.auth),
+			token: request.auth.props.personalAccessToken,
 		},
 	});
 }
@@ -169,7 +161,7 @@ export async function jiraApiCall<T extends HttpMessageBody>({
 	query,
 	body,
 }: JiraApiCallParams): Promise<T> {
-	const baseUrl = jiraBaseUrl(auth);
+	const baseUrl = `${auth.props.instanceUrl}/rest/api/2`;
 	const qs: QueryParams = {};
 	if (query) {
 		for (const [key, value] of Object.entries(query)) {
@@ -186,7 +178,7 @@ export async function jiraApiCall<T extends HttpMessageBody>({
 		body,
 		authentication: {
 			type: AuthenticationType.BEARER_TOKEN,
-			token: jiraToken(auth),
+			token: auth.props.personalAccessToken,
 		},
 	};
 

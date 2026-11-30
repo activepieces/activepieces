@@ -122,8 +122,10 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
-  "Request": "リクエスト",
-  "Data to send": "送信するデータ",
+  "None": "なし",
+  "JSON": "JSON",
+  "Form Data": "フォームデータ",
+  "Raw": "Raw",
   "New Submission": "新しい提出",
   "Triggers when someone submits the selected form": "Triggers when someone submits the selected form"
 }

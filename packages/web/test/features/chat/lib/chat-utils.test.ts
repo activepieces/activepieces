@@ -5,12 +5,10 @@ import {
   PersistedAgentRole,
 } from '@activepieces/shared';
 import { mcpToolNameUtils } from '@activepieces/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { AnyToolPart } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
-
-vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 function buildPlanMessage(
   data: Record<string, unknown>,
@@ -243,12 +241,6 @@ describe('chatUtils — tool pill active/done labels', () => {
     ).toBe('Some Helper');
   });
 
-  it('labels an unresolved lazy call with a neutral title', () => {
-    expect(
-      chatUtils.formatToolActionName({ part: toolPart('ap_lazy_tool', {}) }),
-    ).toBe('Working on it');
-  });
-
   it('uses the model-authored activeTitle (-ing) and doneTitle (-ed) when provided', () => {
     const part = toolPart('ap_generate_image', {
       activeTitle: 'Designing your Instagram post',
@@ -288,13 +280,5 @@ describe('chatUtils — tool pill active/done labels', () => {
     expect(chatUtils.formatToolActionName({ part })).toBe('Generating image');
     expect(chatUtils.formatToolDoneTitle({ part })).toBe('Generated image');
     expect(chatUtils.formatToolActionName({ part })).not.toContain('mascot');
-  });
-});
-
-describe('chatUtils.displayTitle', () => {
-  it('labels a chat without a usable title as New chat', () => {
-    expect(chatUtils.displayTitle(null)).toBe('New chat');
-    expect(chatUtils.displayTitle('**')).toBe('New chat');
-    expect(chatUtils.displayTitle('**Leads** sync')).toBe('Leads sync');
   });
 });

@@ -2,7 +2,7 @@ import { ApplicationEvent, ApplicationEventName, SsoDomainVerification, SsoDomai
 import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
 import { auditLogRepo } from '../../../../src/app/ee/audit-logs/audit-event-service'
-import { emailDomainRepo, emailDomainService } from '../../../../src/app/ee/authentication/email-domain/email-domain.service'
+import { authnSsoSamlService } from '../../../../src/app/ee/authentication/saml-authn/authn-sso-saml-service'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -135,8 +135,8 @@ describe('Authentication audit events', () => {
     it('records the SSO domain being added and its verification being cancelled', async () => {
         const ctx = await createTestContext(app!, { plan: { auditLogEnabled: true, ssoEnabled: true } })
 
-        const added = await ctx.post(EMAIL_DOMAINS, { domain: 'pending.example.com' })
-        await ctx.delete(`${EMAIL_DOMAINS}/${added.json().id}`)
+        await ctx.post(SSO_DOMAIN, { ssoDomain: 'pending.example.com' })
+        await ctx.post(SSO_DOMAIN, { ssoDomain: null })
         const events = await savedEvents({ platformId: ctx.platform.id, expectedCount: 2 })
 
         expect(events).toEqual(expect.arrayContaining([
@@ -155,8 +155,7 @@ describe('Authentication audit events', () => {
             },
         })
 
-        const emailDomain = await emailDomainRepo().findOneByOrFail({ platformId: ctx.platform.id })
-        await ctx.delete(`${EMAIL_DOMAINS}/${emailDomain.id}`)
+        await ctx.post(SSO_DOMAIN, { ssoDomain: null })
         const events = await savedEvents({ platformId: ctx.platform.id, expectedCount: 2 })
 
         expect(events.map((event) => event.action)).toEqual(expect.arrayContaining([
@@ -194,7 +193,7 @@ describe('Authentication audit events', () => {
             },
         })
 
-        await emailDomainService(app!.log).expirePending()
+        await authnSsoSamlService(app!.log).expirePendingSsoDomains()
         const events = await savedEvents({ platformId: ctx.platform.id, expectedCount: 1 })
 
         expect(events).toEqual([domainEvent({ action: ApplicationEventName.SSO_DOMAIN_EXPIRED, domain: 'expired.example.com', userId: null })])
@@ -227,7 +226,7 @@ function verification({ domain, status }: { domain: string, status: SsoDomainVer
     }
 }
 
-const EMAIL_DOMAINS = '/v1/email-domains'
+const SSO_DOMAIN = '/v1/authn/saml/sso-domain'
 
 const SAML = {
     idpMetadata: '<EntityDescriptor />',

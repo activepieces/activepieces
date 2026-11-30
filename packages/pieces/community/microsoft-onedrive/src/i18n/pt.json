@@ -252,8 +252,8 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "Request": "Solicitação",
-  "Data to send": "Dados a enviar",
+  "Request": "Request",
+  "Data to send": "Data to send",
   "New File": "Novo arquivo",
   "Trigger when a new file is uploaded.": "Dispara quando um novo arquivo é carregado."
 }

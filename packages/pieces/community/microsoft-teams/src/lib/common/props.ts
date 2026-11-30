@@ -1,5 +1,4 @@
 import { DropdownOption, DropdownState, Property } from '@activepieces/pieces-framework';
-import type { AadUserConversationMember } from '@microsoft/microsoft-graph-types';
 
 import { microsoftTeamsAuth } from '../auth';
 import { microsoftTeamsApi } from './api';
@@ -15,7 +14,7 @@ import type {
   Team,
 } from './types';
 
-function teamId<R extends boolean>({ required, displayName = 'Team', description }: PropParams<R>) {
+function teamId<R extends boolean>({ required, displayName = 'Team ID', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoftTeamsAuth,
     displayName,
@@ -44,7 +43,7 @@ function teamId<R extends boolean>({ required, displayName = 'Team', description
   });
 }
 
-function channelId<R extends boolean>({ required, displayName = 'Channel', description }: PropParams<R>) {
+function channelId<R extends boolean>({ required, displayName = 'Channel ID', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoftTeamsAuth,
     displayName,
@@ -52,11 +51,8 @@ function channelId<R extends boolean>({ required, displayName = 'Channel', descr
     refreshers: ['teamId'],
     required,
     options: async ({ auth, teamId }) => {
-      if (!auth) {
-        return disabledOptions({ placeholder: 'Please connect your account first.' });
-      }
-      if (!teamId) {
-        return disabledOptions({ placeholder: 'Select a team first.' });
+      if (!auth || !teamId) {
+        return disabledOptions({ placeholder: 'Please connect your account first and select team.' });
       }
       const { items, error } = await microsoftTeamsClient.paginate<Channel>({
         auth,
@@ -76,7 +72,7 @@ function channelId<R extends boolean>({ required, displayName = 'Channel', descr
   });
 }
 
-function memberIds<R extends boolean>({ required, displayName = 'Members', description }: PropParams<R>) {
+function memberIds<R extends boolean>({ required, displayName = 'Member', description }: PropParams<R>) {
   return Property.MultiSelectDropdown({
     auth: microsoftTeamsAuth,
     displayName,
@@ -84,13 +80,10 @@ function memberIds<R extends boolean>({ required, displayName = 'Members', descr
     refreshers: ['teamId'],
     required,
     options: async ({ auth, teamId }) => {
-      if (!auth) {
-        return disabledOptions({ placeholder: 'Please connect your account first.' });
+      if (!auth || !teamId) {
+        return disabledOptions({ placeholder: 'Please connect your account first and select team.' });
       }
-      if (!teamId) {
-        return disabledOptions({ placeholder: 'Select a team first.' });
-      }
-      const { items, error } = await microsoftTeamsClient.paginate<AadUserConversationMember>({
+      const { items, error } = await microsoftTeamsClient.paginate<ConversationMember>({
         auth,
         path: `/teams/${teamId}/members`,
         maxItems: DROPDOWN_LIST_MAX,
@@ -102,15 +95,13 @@ function memberIds<R extends boolean>({ required, displayName = 'Members', descr
 
       return {
         disabled: false,
-        options: items.flatMap((member) =>
-          member.userId ? [{ label: member.displayName ?? '', value: member.userId }] : [],
-        ),
+        options: items.map((member) => ({ label: member.displayName ?? '', value: member.id ?? '' })),
       };
     },
   });
 }
 
-function chatId<R extends boolean>({ required, displayName = 'Chat', description }: PropParams<R>) {
+function chatId<R extends boolean>({ required, displayName = 'Chat ID', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoftTeamsAuth,
     displayName,
@@ -119,7 +110,7 @@ function chatId<R extends boolean>({ required, displayName = 'Chat', description
     required,
     options: async ({ auth }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Please connect your account first.' });
+        return disabledOptions({ placeholder: 'Please connect your account first and select team.' });
       }
       const { items, error } = await microsoftTeamsClient.paginate<Chat>({
         auth,
@@ -142,9 +133,8 @@ function chatId<R extends boolean>({ required, displayName = 'Chat', description
               ?.filter((member: ConversationMember) => member.displayName)
               .map((member: ConversationMember) => member.displayName)
               .join(',');
-          const typePrefix = chat.chatType ? `(${CHAT_TYPE[chat.chatType]} Chat) ` : '';
           return {
-            label: `${typePrefix}${chatName || '(no title)'}`,
+            label: `(${chat.chatType ? CHAT_TYPE[chat.chatType] : undefined} Chat) ${chatName || '(no title)'}`,
             value: chat.id ?? '',
           };
         }),
@@ -155,21 +145,20 @@ function chatId<R extends boolean>({ required, displayName = 'Chat', description
 
 function meetingIdentifierType<R extends boolean>({
   required,
-  displayName = 'Find Meeting By',
-  description = 'How you will identify the meeting.',
+  displayName = 'Meeting Identifier Type',
+  description = 'Choose how to identify the meeting.',
 }: PropParams<R>) {
   return Property.StaticDropdown({
     displayName,
     description,
     required,
     defaultValue: 'meetingId',
-    display: 'cards',
     options: {
       disabled: false,
       options: [
-        { label: 'Meeting ID', value: 'meetingId', description: 'Graph ID', icon: 'tag' },
-        { label: 'Join Web URL', value: 'joinWebUrl', description: 'Meeting link', icon: 'paperclip' },
-        { label: 'Join ID', value: 'joinMeetingId', description: 'Numeric ID', icon: 'calendar' },
+        { label: 'Meeting ID', value: 'meetingId' },
+        { label: 'Join Web URL', value: 'joinWebUrl' },
+        { label: 'Join Meeting ID', value: 'joinMeetingId' },
       ],
     },
   });
@@ -177,8 +166,8 @@ function meetingIdentifierType<R extends boolean>({
 
 function meetingIdentifierValue<R extends boolean>({
   required,
-  displayName = 'Meeting',
-  description = 'The meeting ID, join link or join ID chosen above.',
+  displayName = 'Meeting Identifier Value',
+  description,
 }: PropParams<R>) {
   return Property.ShortText({ displayName, description, required });
 }
@@ -191,16 +180,14 @@ function transcriptId<R extends boolean>({ required, displayName = 'Transcript',
     refreshers: ['meetingIdentifierType', 'meetingIdentifierValue'],
     required,
     options: async ({ auth, meetingIdentifierType, meetingIdentifierValue }) => {
-      if (!auth) {
-        return disabledOptions({ placeholder: 'Please connect your account first.' });
-      }
       if (
+        !auth ||
         !meetingIdentifierType ||
         !meetingIdentifierValue ||
         typeof meetingIdentifierType !== 'string' ||
         typeof meetingIdentifierValue !== 'string'
       ) {
-        return disabledOptions({ placeholder: 'Enter the meeting first.' });
+        return disabledOptions({ placeholder: 'Please connect your account first and select a meeting.' });
       }
       const client = microsoftTeamsClient.create({ auth });
       const options: DropdownOption<string>[] = [];
@@ -240,16 +227,14 @@ function recordingId<R extends boolean>({ required, displayName = 'Recording', d
     refreshers: ['meetingIdentifierType', 'meetingIdentifierValue'],
     required,
     options: async ({ auth, meetingIdentifierType, meetingIdentifierValue }) => {
-      if (!auth) {
-        return disabledOptions({ placeholder: 'Please connect your account first.' });
-      }
       if (
+        !auth ||
         !meetingIdentifierType ||
         !meetingIdentifierValue ||
         typeof meetingIdentifierType !== 'string' ||
         typeof meetingIdentifierValue !== 'string'
       ) {
-        return disabledOptions({ placeholder: 'Enter the meeting first.' });
+        return disabledOptions({ placeholder: 'Please connect your account first and select a meeting.' });
       }
       const client = microsoftTeamsClient.create({ auth });
       const options: DropdownOption<string>[] = [];

@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
 import { googleCloudStorageAuth } from '../common/auth';
 import { gcsCommon } from '../common/client';
 import { bucketDropdown, projectIdProperty } from '../common/props';
@@ -17,10 +17,10 @@ export const deleteEmptyBucket = createAction({
   },
   async run(context) {
     const { bucket } = context.propsValue;
-    const accessToken = await gcsCommon.getAccessToken({ auth: context.auth, server: context.server });
+    const auth = context.auth as OAuth2PropertyValue;
 
     try {
-      await gcsCommon.makeRequest(HttpMethod.DELETE, `/b/${bucket}`, accessToken);
+      await gcsCommon.makeRequest(HttpMethod.DELETE, `/b/${bucket}`, auth.access_token);
 
       return {
         success: true,

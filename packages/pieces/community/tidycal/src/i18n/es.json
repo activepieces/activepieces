@@ -24,8 +24,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Solicitud",
-  "Data to send": "Datos a enviar",
   "Booking Canceled": "Reserva cancelada",
   "New Booking": "Nueva reserva",
   "New Contact": "Nuevo contacto",

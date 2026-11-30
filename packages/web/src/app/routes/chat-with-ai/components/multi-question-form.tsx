@@ -20,8 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { chatDom } from '@/features/chat/lib/chat-dom';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 import { MultiQuestion } from '../lib/message-parsers';
@@ -65,11 +63,7 @@ export function MultiQuestionForm({
 
   useEffect(() => {
     const target = firstOptionRef.current;
-    if (
-      target &&
-      lastFocusedElRef.current !== target &&
-      !chatDom.composerFocused()
-    ) {
+    if (target && lastFocusedElRef.current !== target) {
       target.focus({ preventScroll: true });
       lastFocusedElRef.current = target;
     }
@@ -89,7 +83,7 @@ export function MultiQuestionForm({
 
   function setFirstOptionEl(el: HTMLDivElement | null) {
     firstOptionRef.current = el;
-    if (el && lastFocusedElRef.current !== el && !chatDom.composerFocused()) {
+    if (el && lastFocusedElRef.current !== el) {
       el.focus({ preventScroll: true });
       lastFocusedElRef.current = el;
     }
@@ -172,14 +166,10 @@ export function MultiQuestionForm({
         <AnimatePresence mode="wait">
           <motion.div
             key={`q-${currentStep}`}
-            initial={{ opacity: 0, x: 8 }}
+            initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{
-              opacity: 0,
-              x: -8,
-              transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-            }}
-            transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2 }}
           >
             <Label
               htmlFor={fieldId}
@@ -222,14 +212,10 @@ export function MultiQuestionForm({
       <AnimatePresence mode="wait">
         <motion.div
           key={`opts-${currentStep}`}
-          initial={{ opacity: 0, x: 8 }}
+          initial={{ opacity: 0, x: 12 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{
-            opacity: 0,
-            x: -8,
-            transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-          }}
-          transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+          exit={{ opacity: 0, x: -12 }}
+          transition={{ duration: 0.2 }}
         >
           {isChoiceQuestion(q) ? (
             <ChoiceBody
@@ -324,7 +310,7 @@ function ChoiceBody({
   return (
     <div>
       {useIconGrid ? (
-        <div className="grid grid-cols-2 gap-2 @xs/chat:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {options.map((option) => {
             const selected = answer === option.label;
             return (
@@ -334,7 +320,7 @@ function ChoiceBody({
                 onClick={() => onPick(option.label)}
                 aria-pressed={selected}
                 className={cn(
-                  'flex flex-col items-center gap-2 rounded-xl border border-gray-6/60 px-3 py-4 text-center text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
+                  'flex flex-col items-center gap-2 rounded-xl border border-gray-6/60 px-3 py-4 text-center text-sm transition-colors hover:bg-gray-3',
                   selected && 'border-accent-7 bg-accent-3 hover:bg-accent-4',
                 )}
               >
@@ -350,7 +336,7 @@ function ChoiceBody({
           })}
         </div>
       ) : (
-        <div role="radiogroup" aria-label={question.question} className="gap-0">
+        <div role="menu" aria-label={question.question} className="gap-0">
           {options.map((option, i) => {
             const selected = answer === option.label;
             const isFirst = i === 0;
@@ -361,14 +347,14 @@ function ChoiceBody({
                   <div className="px-3">
                     <Separator
                       className={cn(
-                        'bg-gray-6/60 transition-opacity duration-(--dur-micro) ease-[ease]',
+                        'bg-gray-6/60 transition-opacity duration-150',
                         isMidSepHidden(i) && 'opacity-0',
                       )}
                     />
                   </div>
                 )}
                 <div
-                  role="radio"
+                  role="menuitemradio"
                   tabIndex={
                     focusedRow === i || (focusedRow === null && isFirst)
                       ? 0
@@ -421,7 +407,10 @@ function ChoiceBody({
                     }
                   }}
                   className={cn(
-                    'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-pointer transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-8',
+                    'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-pointer transition-colors hover:bg-gray-3 outline-none',
+                    focusedRow === i &&
+                      !selected &&
+                      'bg-gray-3 hover:bg-gray-4',
                     selected && 'bg-gray-4 hover:bg-gray-5',
                   )}
                 >
@@ -429,14 +418,15 @@ function ChoiceBody({
                     <OptionIcon
                       piece={option.piece}
                       icon={option.icon}
-                      selected={selected}
+                      selected={selected || focusedRow === i}
                       variant="list"
                     />
                   ) : (
                     <span
                       aria-hidden
                       className={cn(
-                        'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-xs font-medium text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
+                        'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-xs font-medium text-gray-11 transition-colors',
+                        focusedRow === i && 'bg-gray-12 text-gray-1',
                         selected && 'bg-gray-12 text-gray-1',
                       )}
                     >
@@ -463,7 +453,7 @@ function ChoiceBody({
           <div className="px-3">
             <Separator
               className={cn(
-                'bg-gray-6/60 transition-opacity duration-(--dur-micro) ease-[ease]',
+                'bg-gray-6/60 transition-opacity duration-150',
                 isBottomSepHidden && 'opacity-0',
               )}
             />
@@ -480,14 +470,14 @@ function ChoiceBody({
               setFocusedRow((prev) => (prev === 'custom' ? null : prev))
             }
             className={cn(
-              'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-text transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-within:bg-gray-3',
+              'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-text transition-colors hover:bg-gray-3 focus-within:bg-gray-3',
               isCustomTextActive && 'bg-gray-3 hover:bg-gray-4',
             )}
           >
             <span
               aria-hidden
               className={cn(
-                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] group-focus-within:bg-gray-12 group-focus-within:text-gray-1',
+                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-gray-11 transition-colors group-focus-within:bg-gray-12 group-focus-within:text-gray-1',
                 isCustomTextActive && 'bg-gray-12 text-gray-1',
               )}
             >

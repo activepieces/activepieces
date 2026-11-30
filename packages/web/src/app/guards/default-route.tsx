@@ -1,8 +1,8 @@
 import { isNil } from '@activepieces/core-utils';
 import { Navigate, useLocation } from 'react-router-dom';
 
-import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import {
   determineDefaultRoute,
@@ -10,6 +10,7 @@ import {
 } from '@/lib/route-utils';
 
 import { NoProjectsState } from '../components/no-projects-state';
+import { ProjectDashboardLayout } from '../components/project-layout';
 
 export const DefaultRoute = () => {
   const token = authenticationSession.getToken();
@@ -32,21 +33,25 @@ export const DefaultRoute = () => {
 
 const AuthenticatedDefaultRoute = () => {
   const { checkAccess } = useAuthorization();
-  const chatOn = useChatEnabled();
+  const { platform } = platformHooks.useCurrentPlatform();
   const location = useLocation();
   const currentProjectId = authenticationSession.getProjectId();
   const trialKey = new URLSearchParams(location.search).get(
     TRIAL_KEY_QUERY_PARAM,
   );
   if (isNil(currentProjectId)) {
-    return <NoProjectsState />;
+    return (
+      <ProjectDashboardLayout>
+        <NoProjectsState />
+      </ProjectDashboardLayout>
+    );
   }
   return (
     <Navigate
       to={{
         pathname: determineDefaultRoute({
           checkAccess,
-          chatEnabled: chatOn,
+          chatEnabled: platform.plan.chatEnabled,
         }),
         search: isNil(trialKey)
           ? ''

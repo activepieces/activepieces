@@ -191,11 +191,11 @@
   "HEAD": "LIMPIO",
   "Page": "Pgina",
   "Output": "Salida",
-  "Pages": "Páginas",
-  "What to extract": "Qué extraer",
+  "Pages": "Pages",
+  "What to extract": "What to extract",
   "Site": "Sitio",
-  "Limits": "Límites",
+  "Limits": "Limits",
   "Webhook": "Webhook",
-  "Request": "Solicitud",
-  "Data to send": "Datos a enviar"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

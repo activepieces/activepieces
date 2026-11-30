@@ -158,7 +158,7 @@ async function pollRecentMessages({
             ),
           },
           thread: {
-            data: threadResponse.data,
+            ...threadResponse,
           },
         },
       });

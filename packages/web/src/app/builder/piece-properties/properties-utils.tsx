@@ -1,4 +1,4 @@
-import { isNil, parseToJsonIfPossible } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils';
 import {
   PieceProperty,
   PiecePropertyMap,
@@ -158,7 +158,7 @@ export const selectGenericFormComponentForProperty = ({
           <FormControl>
             <Switch
               id={propertyName}
-              checked={parseToJsonIfPossible(field.value) === true}
+              checked={field.value}
               disabled={disabled}
               onCheckedChange={field.onChange}
             />

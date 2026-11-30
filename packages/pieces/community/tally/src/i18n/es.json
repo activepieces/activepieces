@@ -122,8 +122,10 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Solicitud",
-  "Data to send": "Datos para enviar",
+  "None": "Ninguna",
+  "JSON": "JSON",
+  "Form Data": "Datos de Formulario",
+  "Raw": "Rápido",
   "New Submission": "Nuevo envío",
   "Triggers when someone submits the selected form": "Triggers when someone submits the selected form"
 }

@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { test } from '../../../fixtures';
 import { e2eFlows } from '../../../fixtures/flows';
-import { BuilderPage } from '../../../pages/builder.page';
 
 /**
  * Warmup resilience smoke test.
@@ -12,7 +11,7 @@ import { BuilderPage } from '../../../pages/builder.page';
  * flows from executing.
  */
 test.describe('Piece isolation — CE', () => {
-  test('worker stays healthy after piece sync and can execute a webhook flow', async ({ page, request, session, seed }) => {
+  test('worker stays healthy after piece sync and can execute a webhook flow', async ({ automationsPage, builderPage, request, session, flowCleanup }) => {
     test.setTimeout(120000);
 
     // Trigger a piece sync — this exercises the warmup path
@@ -20,9 +19,9 @@ test.describe('Piece isolation — CE', () => {
       headers: { Authorization: `Bearer ${session.token}` },
     });
 
-    const { webhookUrl } = await e2eFlows.publishWebhookEchoFlow({ seed });
+    const { webhookUrl } = await e2eFlows.publishWebhookEchoFlow({ automationsPage, builderPage, flowCleanup });
     const value = randomInt(1, 1000000);
-    await new BuilderPage(page).expectSyncWebhookResponse({
+    await builderPage.expectSyncWebhookResponse({
       url: `${webhookUrl}/sync?value=${value}`,
       expected: { value: String(value) },
     });

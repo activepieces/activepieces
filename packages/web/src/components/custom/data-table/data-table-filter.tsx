@@ -9,7 +9,6 @@ import {
 } from '@/components/custom/date-time-picker-range';
 
 import { DataTableInputCheckbox } from './data-table-checkbox-filter';
-import { dataTableFilterUtils } from './data-table-filter-utils';
 import { DataTableInputPopover } from './data-table-input-popover';
 import { DataTableSelectPopover } from './data-table-select-popover';
 
@@ -22,7 +21,6 @@ type DropdownFilterProps = {
     value: string;
     icon?: React.ComponentType<{ className?: string }> | string;
   }[];
-  defaultValues?: string[];
 };
 
 type InputFilterProps = {
@@ -53,48 +51,46 @@ export function DataTableFilter<TData, TValue>({
   ...props
 }: DataTableFilterProps & {
   column?: Column<TData, TValue>;
-  accessorKey: string;
+  accessorKey?: string;
 }) {
   const facets = column?.getFacetedUniqueValues();
   const [searchParams, setSearchParams] = useSearchParams();
-  const defaultValues =
-    props.type === 'select' ? props.defaultValues : undefined;
+  const paramKey = accessorKey ?? column?.id;
 
   const handleFilterChange = React.useCallback(
     (filterValue: string | string[] | DateRange | undefined) => {
       setSearchParams(
         (prev) => {
           const newParams = new URLSearchParams(prev);
-          newParams.delete(accessorKey);
-          newParams.delete(`${accessorKey}After`);
-          newParams.delete(`${accessorKey}Before`);
+          newParams.delete(paramKey as string);
+          newParams.delete(`${paramKey}After`);
+          newParams.delete(`${paramKey}Before`);
           newParams.delete(CURSOR_QUERY_PARAM);
           if (!filterValue) {
             return newParams;
           }
 
           if (Array.isArray(filterValue)) {
-            if (filterValue.length === 0 && defaultValues?.length) {
-              newParams.set(accessorKey, '');
-            }
             filterValue.forEach((value) => {
-              newParams.append(accessorKey, value);
+              if (paramKey) {
+                newParams.append(paramKey, value);
+              }
             });
           } else if (typeof filterValue === 'object' && filterValue !== null) {
             if (filterValue.from) {
               newParams.append(
-                `${accessorKey}After`,
+                `${paramKey}After`,
                 filterValue.from.toISOString(),
               );
             }
             if (filterValue.to) {
               newParams.append(
-                `${accessorKey}Before`,
+                `${paramKey}Before`,
                 filterValue.to.toISOString(),
               );
             }
           } else {
-            newParams.append(accessorKey, filterValue);
+            newParams.append(paramKey as string, filterValue);
           }
 
           return newParams;
@@ -112,12 +108,12 @@ export function DataTableFilter<TData, TValue>({
         column?.setFilterValue(filterValue ? filterValue : undefined);
       }
     },
-    [accessorKey, defaultValues, column, setSearchParams],
+    [paramKey, column, setSearchParams],
   );
 
   switch (props.type) {
     case 'input': {
-      const filterValue = searchParams.get(accessorKey) || '';
+      const filterValue = searchParams.get(paramKey as string) || '';
       return (
         <DataTableInputPopover
           title={title}
@@ -127,14 +123,8 @@ export function DataTableFilter<TData, TValue>({
       );
     }
     case 'select': {
-      const selectedValues = new Set(
-        dataTableFilterUtils.getSelectedValues({
-          searchParams,
-          key: accessorKey,
-          allowedValues: props.options.map((option) => option.value),
-          defaultValues,
-        }),
-      );
+      const filterValue = searchParams.getAll(paramKey as string) as string[];
+      const selectedValues = new Set(filterValue);
       return (
         <DataTableSelectPopover
           title={title}
@@ -146,8 +136,8 @@ export function DataTableFilter<TData, TValue>({
       );
     }
     case 'date': {
-      const from = searchParams.get(`${accessorKey}After`);
-      const to = searchParams.get(`${accessorKey}Before`);
+      const from = searchParams.get(`${paramKey}After`);
+      const to = searchParams.get(`${paramKey}Before`);
 
       return (
         <DateTimePickerWithRange
@@ -160,16 +150,17 @@ export function DataTableFilter<TData, TValue>({
       );
     }
     case 'checkbox': {
-      const isArchived = searchParams.get(accessorKey) === 'true';
+      const key = paramKey || 'archivedAt';
+      const isArchived = searchParams.get(key) === 'true';
 
       const handleCheckedChange = (checked: boolean) => {
         setSearchParams(
           (prev) => {
             const newParams = new URLSearchParams(prev);
-            newParams.delete(accessorKey);
+            newParams.delete(key);
             newParams.delete(CURSOR_QUERY_PARAM);
             if (checked) {
-              newParams.append(accessorKey, 'true');
+              newParams.append(key, 'true');
             }
             return newParams;
           },

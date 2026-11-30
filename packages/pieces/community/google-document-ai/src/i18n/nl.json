@@ -45,7 +45,5 @@
   "PATCH": "BEKIJK",
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
-  "HEAD": "HOOFD",
-  "Request": "Aanvraag",
-  "Data to send": "Gegevens om te verzenden"
+  "HEAD": "HOOFD"
 }

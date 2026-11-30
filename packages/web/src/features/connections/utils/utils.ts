@@ -44,14 +44,26 @@ export class NoProjectSelected extends Error {
 }
 
 export const appConnectionUtils = {
-  getStatusIcon(status: AppConnectionStatus): React.ComponentType {
+  getStatusIcon(status: AppConnectionStatus): {
+    variant: 'default' | 'success' | 'error';
+    icon: React.ComponentType;
+  } {
     switch (status) {
       case AppConnectionStatus.ACTIVE:
-        return CheckIcon;
+        return {
+          variant: 'success',
+          icon: CheckIcon,
+        };
       case AppConnectionStatus.MISSING:
-        return UnplugIcon;
+        return {
+          variant: 'default',
+          icon: UnplugIcon,
+        };
       case AppConnectionStatus.ERROR:
-        return XIcon;
+        return {
+          variant: 'error',
+          icon: XIcon,
+        };
     }
   },
   getConnectionAccountIdentifier(

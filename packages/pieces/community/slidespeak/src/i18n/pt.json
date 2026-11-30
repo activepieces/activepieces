@@ -63,8 +63,8 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "Request": "Solicitação",
-  "Data to send": "Dados a enviar",
+  "Request": "Request",
+  "Data to send": "Data to send",
   "New Presentation": "Nova apresentação",
   "Triggers when a new presentation is created.": "Dispara quando uma nova apresentação é criada."
 }

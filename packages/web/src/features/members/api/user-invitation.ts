@@ -4,7 +4,6 @@ import {
   RemoveProjectFromInvitationResponse,
   SendUserInvitationRequest,
   UserInvitation,
-  UserInvitationPreview,
   UserInvitationWithLink,
 } from '@activepieces/shared';
 
@@ -29,18 +28,9 @@ export const userInvitationApi = {
   delete(id: string): Promise<void> {
     return api.delete<void>(`/v1/user-invitations/${id}`);
   },
-  preview(token: string): Promise<UserInvitationPreview> {
-    return api.get<UserInvitationPreview>('/v1/user-invitations/preview', {
-      token,
-    });
-  },
-  accept({
-    invitationToken,
-    captchaToken,
-  }: AcceptInvitationRequest): Promise<{ registered: boolean }> {
+  accept(token: string): Promise<{ registered: boolean }> {
     return api.post<{ registered: boolean }>(`/v1/user-invitations/accept`, {
-      invitationToken,
-      captchaToken,
+      invitationToken: token,
     });
   },
 };
@@ -64,8 +54,3 @@ async function listAllPages({
     ...(await listAllPages({ request, cursor: page.next })),
   ];
 }
-
-export type AcceptInvitationRequest = {
-  invitationToken: string;
-  captchaToken?: string;
-};

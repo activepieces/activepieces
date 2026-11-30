@@ -40,7 +40,7 @@ const CopyToClipboardInput = ({
         })}
       >
         <CopyButton
-          value={textToCopy}
+          textToCopy={textToCopy}
           variant="ghost"
           {...adminControl(controlId)}
         />

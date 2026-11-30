@@ -145,6 +145,6 @@
   "Android": "Android",
   "iOS": "iOS",
   "Desktop": "Desktop",
-  "Urgency": "Dringlichkeit",
+  "Urgency": "Urgency",
   "Link": "Link"
 }

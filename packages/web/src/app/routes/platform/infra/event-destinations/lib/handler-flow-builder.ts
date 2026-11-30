@@ -6,7 +6,6 @@ import {
   FlowActionType,
   FlowTriggerType,
   Note,
-  PieceAction,
   NoteColorVariant,
   PropertyExecutionType,
   RouterAction,
@@ -22,31 +21,16 @@ const WEBHOOK_PIECE_VERSION = '0.1.33';
 const WEBHOOK_TRIGGER_NAME = 'catch_webhook';
 const EVENT_FIELD_PATH = "{{trigger['body']['action']}}";
 const STATUS_FIELD_PATH = "{{trigger['body']['data']['flowRun']['status']}}";
-const HTTP_PIECE_NAME = '@activepieces/piece-http';
-const HTTP_PIECE_VERSION = '0.13.0';
-const HTTP_SEND_REQUEST_ACTION_NAME = 'send_request';
-const OFFICIAL_PIECE_EVENTS: ReadonlySet<ApplicationEventName> = new Set([
-  ApplicationEventName.OFFICIAL_PIECE_ADDED,
-  ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED,
-  ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
-]);
 
 export const handlerFlowBuilder = {
-  buildHandlerFlowTemplate: ({
-    events,
-    labels,
-    pieceSetsUrl,
-  }: BuildParams): Template => {
+  buildHandlerFlowTemplate: ({ events, labels }: BuildParams): Template => {
     if (events.length === 0) {
       throw new Error(
         'At least one event is required to build a handler flow.',
       );
     }
 
-    const topRouter = buildTopRouter({ events, labels, pieceSetsUrl });
-    const hasOfficialPieceEvents = events.some(({ name }) =>
-      OFFICIAL_PIECE_EVENTS.has(name),
-    );
+    const topRouter = buildTopRouter(events, labels);
     const lastUpdatedDate = new Date().toISOString();
     const onboardingNote = buildOnboardingNote({
       content: labels.noteContent,
@@ -70,9 +54,7 @@ export const handlerFlowBuilder = {
       metadata: null,
       author: 'Activepieces',
       categories: [],
-      pieces: hasOfficialPieceEvents
-        ? [WEBHOOK_PIECE_NAME, HTTP_PIECE_NAME]
-        : [WEBHOOK_PIECE_NAME],
+      pieces: [WEBHOOK_PIECE_NAME],
       platformId: null,
       status: TemplateStatus.PUBLISHED,
       tables: [],
@@ -112,11 +94,10 @@ export const handlerFlowBuilder = {
   },
 };
 
-function buildTopRouter({
-  events,
-  labels,
-  pieceSetsUrl,
-}: BuildParams): RouterAction {
+function buildTopRouter(
+  events: LabeledEvent[],
+  labels: HandlerFlowLabels,
+): RouterAction {
   const lastUpdatedDate = new Date().toISOString();
   const branches: RouterBranches = events.map(({ name, label }) => ({
     branchType: BranchExecutionType.CONDITION,
@@ -138,26 +119,17 @@ function buildTopRouter({
   });
 
   let nextStepIndex = 2;
-  const children: (RouterAction | PieceAction | null)[] = events.map(
-    ({ name }) => {
-      if (name === ApplicationEventName.FLOW_RUN_FINISHED) {
-        return buildFlowRunFinishedStatusRouter({
-          stepName: `step_${nextStepIndex++}`,
-          lastUpdatedDate,
-          labels,
-        });
-      }
-      if (OFFICIAL_PIECE_EVENTS.has(name)) {
-        return buildListPieceSetsStep({
-          stepName: `step_${nextStepIndex++}`,
-          lastUpdatedDate,
-          displayName: labels.listPieceSetsStepDisplayName,
-          pieceSetsUrl,
-        });
-      }
+  const children: (RouterAction | null)[] = events.map(({ name }) => {
+    if (name !== ApplicationEventName.FLOW_RUN_FINISHED) {
       return null;
-    },
-  );
+    }
+    const stepName = `step_${nextStepIndex++}`;
+    return buildFlowRunFinishedStatusRouter({
+      stepName,
+      lastUpdatedDate,
+      labels,
+    });
+  });
   children.push(null);
 
   return {
@@ -262,53 +234,6 @@ function buildFlowRunFinishedStatusRouter({
   };
 }
 
-function buildListPieceSetsStep({
-  stepName,
-  lastUpdatedDate,
-  displayName,
-  pieceSetsUrl,
-}: {
-  stepName: string;
-  lastUpdatedDate: string;
-  displayName: string;
-  pieceSetsUrl: string;
-}): PieceAction {
-  return {
-    name: stepName,
-    type: FlowActionType.PIECE,
-    valid: false,
-    skip: false,
-    displayName,
-    lastUpdatedDate,
-    settings: {
-      pieceName: HTTP_PIECE_NAME,
-      pieceVersion: HTTP_PIECE_VERSION,
-      actionName: HTTP_SEND_REQUEST_ACTION_NAME,
-      input: {
-        method: 'GET',
-        url: pieceSetsUrl,
-        headers: {},
-        queryParams: { limit: '100' },
-        authType: 'BEARER_TOKEN',
-        authFields: { token: '' },
-        body_type: 'none',
-        body: {},
-      },
-      propertySettings: {
-        method: { type: PropertyExecutionType.MANUAL },
-        url: { type: PropertyExecutionType.MANUAL },
-        headers: { type: PropertyExecutionType.MANUAL },
-        queryParams: { type: PropertyExecutionType.MANUAL },
-        authType: { type: PropertyExecutionType.MANUAL },
-        authFields: { type: PropertyExecutionType.MANUAL, schema: {} },
-        body_type: { type: PropertyExecutionType.MANUAL },
-        body: { type: PropertyExecutionType.MANUAL, schema: {} },
-      },
-      errorHandlingOptions: {},
-    },
-  };
-}
-
 type RouterBranches = RouterAction['settings']['branches'];
 
 export type LabeledEvent = {
@@ -323,7 +248,6 @@ export type HandlerFlowLabels = {
   eventTypeRouterDisplayName: string;
   runStatusRouterDisplayName: string;
   failedRunBranchName: string;
-  listPieceSetsStepDisplayName: string;
   otherwiseBranchName: string;
   noteContent: string;
   sampleDataNoteContent: string;
@@ -332,5 +256,4 @@ export type HandlerFlowLabels = {
 type BuildParams = {
   events: LabeledEvent[];
   labels: HandlerFlowLabels;
-  pieceSetsUrl: string;
 };

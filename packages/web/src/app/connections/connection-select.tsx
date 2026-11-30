@@ -53,7 +53,6 @@ import {
   useIsPlatformAdmin,
 } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
-import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
 export function ConnectionSelect({
@@ -83,7 +82,7 @@ export function ConnectionSelect({
     refetch,
   } = appConnectionsQueries.useAppConnections({
     request: {
-      pieceName: [piece.name],
+      pieceName: piece.name,
       projectId: authenticationSession.getProjectId()!,
       limit: 1000,
     },
@@ -353,24 +352,23 @@ function getConnectionStatusDisplay(status: AppConnectionStatus): {
   iconClassName: string;
   label: string;
 } {
-  const iconClassName = statusColors.of(status).text;
   switch (status) {
     case AppConnectionStatus.ACTIVE:
       return {
         Icon: Check,
-        iconClassName,
+        iconClassName: 'text-success-11',
         label: t('Connected'),
       };
     case AppConnectionStatus.ERROR:
       return {
         Icon: X,
-        iconClassName,
+        iconClassName: 'text-danger-11',
         label: t('Error'),
       };
     case AppConnectionStatus.MISSING:
       return {
         Icon: Unplug,
-        iconClassName,
+        iconClassName: 'text-gray-11',
         label: t('Missing'),
       };
   }

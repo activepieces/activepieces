@@ -604,15 +604,12 @@ export const TiptapEditor = ({
                   variant="ghost"
                   size="icon-xs"
                   withoutTooltip
-                  value={[...typeErrors, previewErrorMsg ?? '']
+                  textToCopy={[...typeErrors, previewErrorMsg ?? '']
                     .filter(Boolean)
                     .join('\n')}
                 />
               </div>
-              <div
-                className="px-3 pb-2 text-danger-11 break-all whitespace-pre-wrap space-y-0.5"
-                data-testid="formula-error"
-              >
+              <div className="px-3 pb-2 text-danger-11 break-all whitespace-pre-wrap space-y-0.5">
                 {typeErrors.map((err, i) => (
                   <div key={i}>{err}</div>
                 ))}
@@ -631,14 +628,11 @@ export const TiptapEditor = ({
                 variant="ghost"
                 size="icon-xs"
                 withoutTooltip
-                value={previewResult}
+                textToCopy={previewResult}
               />
             </div>
 
-            <div
-              className="px-3 pb-2 text-gray-12 break-all whitespace-pre-wrap"
-              data-testid="formula-preview"
-            >
+            <div className="px-3 pb-2 text-gray-12 break-all whitespace-pre-wrap">
               {previewResult || (
                 <span className="text-gray-11 italic">{t('empty')}</span>
               )}

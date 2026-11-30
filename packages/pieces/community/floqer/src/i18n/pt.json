@@ -50,7 +50,5 @@
   "PATCH": "COMPRAR",
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
-  "HEAD": "CABEÇA",
-  "Request": "Solicitação",
-  "Data to send": "Dados a enviar"
+  "HEAD": "CABEÇA"
 }

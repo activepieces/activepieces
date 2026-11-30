@@ -15,6 +15,5 @@ dev
 Dockerfile
 dist
 **/dist
-docs/*
-!docs/admin-guide
+docs
 **/node_modules

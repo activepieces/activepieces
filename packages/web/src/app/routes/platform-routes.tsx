@@ -4,9 +4,8 @@ import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { Error, Success } from '@/features/billing';
-import { shellHandles } from '@/lib/shell-handle';
 
-import { PlatformAdminGuard } from '../guards/platform-admin-guard';
+import { PlatformLayout } from '../components/platform-layout';
 
 import { LegacyPathRedirect } from './platform/legacy-path-redirect';
 import { LegacyTabRedirect } from './platform/legacy-tab-redirect';
@@ -120,53 +119,53 @@ export const platformRoutes = [
   {
     path: '/platform',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Platform">
           <Navigate to="/platform/projects" />
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/projects',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Projects">
           <SuspenseWrapper>
             <ProjectsPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/users',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Members">
           <SuspenseWrapper>
             <UsersPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/connections',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Connections">
           <SuspenseWrapper>
             <PlatformConnectionsPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Center">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <SuspenseWrapper>
@@ -174,13 +173,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai/capabilities',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Capabilities">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <PlanFeatureSample feature="aiProviders">
@@ -190,13 +189,13 @@ export const platformRoutes = [
             </PlanFeatureSample>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai/tiers',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Tiers">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <PlanFeatureSample feature="aiProviders">
@@ -206,13 +205,13 @@ export const platformRoutes = [
             </PlanFeatureSample>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai/usage',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Usage">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <PlanFeatureSample feature="aiProviders">
@@ -222,13 +221,13 @@ export const platformRoutes = [
             </PlanFeatureSample>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai/usage/:dimension',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Usage">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <PlanFeatureSample feature="aiProviders">
@@ -238,13 +237,13 @@ export const platformRoutes = [
             </PlanFeatureSample>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/ai/usage/:dimension/:id',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="AI Usage">
           <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
             <PlanFeatureSample feature="aiProviders">
@@ -254,19 +253,19 @@ export const platformRoutes = [
             </PlanFeatureSample>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/mcp',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="MCP Tools">
           <SuspenseWrapper>
             <PlatformMcpPage section="access" />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
@@ -276,19 +275,19 @@ export const platformRoutes = [
   {
     path: '/platform/mcp/activity',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="MCP Activity">
           <SuspenseWrapper>
             <PlatformMcpPage section="activity" />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/pieces',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Pieces">
           <LegacyTabRedirect
             basePath="/platform/pieces"
@@ -299,46 +298,42 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/pieces/piece-sets',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Piece Sets">
           <LegacyTabRedirect
             basePath="/platform/pieces"
             tabPaths={PIECES_TAB_PATHS}
           >
-            <PlanFeatureSample feature="pieces">
-              <SuspenseWrapper>
-                <PieceSetsPage />
-              </SuspenseWrapper>
-            </PlanFeatureSample>
+            <SuspenseWrapper>
+              <PieceSetsPage />
+            </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/pieces/piece-sets/:id',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Piece Set">
-          <PlanFeatureSample feature="pieces">
-            <SuspenseWrapper>
-              <PieceSetDetailsPage />
-            </SuspenseWrapper>
-          </PlanFeatureSample>
+          <SuspenseWrapper>
+            <PieceSetDetailsPage />
+          </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/connections/global',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Global Connections">
           <PlanFeatureSample feature="globalConnections">
             <SuspenseWrapper>
@@ -346,13 +341,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/templates',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Templates">
           <PlanFeatureSample feature="templates">
             <SuspenseWrapper>
@@ -360,69 +355,69 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/general',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="General">
           <SuspenseWrapper>
             <GeneralPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/billing',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Billing">
           <SuspenseWrapper>
             <SettingsBilling />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/usage',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Usage">
           <SuspenseWrapper>
             <SettingsUsage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/billing/success',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Billing">
           <Success />
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/billing/error',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Billing">
           <Error />
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/api-keys',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="API Keys">
           <PlanFeatureSample feature="apiKeys">
             <SuspenseWrapper>
@@ -430,13 +425,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/secret-managers',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Secret managers">
           <PlanFeatureSample feature="secretManagers">
             <SuspenseWrapper>
@@ -444,13 +439,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/audit-log',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Audit Logs">
           <PlanFeatureSample feature="auditLogs">
             <SuspenseWrapper>
@@ -458,13 +453,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/embedding',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Embedding">
           <PlanFeatureSample feature="embedding">
             <SuspenseWrapper>
@@ -472,13 +467,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/sso',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Authentication">
           <PlanFeatureSample feature="sso">
             <SuspenseWrapper>
@@ -486,13 +481,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/sso/saml',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Single sign-on">
           <PlanFeatureGuard feature="sso">
             <SuspenseWrapper>
@@ -500,13 +495,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureGuard>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/users/roles',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Roles & Access">
           <PlanFeatureSample feature="projectRoles">
             <SuspenseWrapper>
@@ -514,13 +509,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/workers',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Workers">
           <LegacyTabRedirect
             basePath="/platform/workers"
@@ -531,13 +526,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/workers/groups',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Worker Groups">
           <LegacyTabRedirect
             basePath="/platform/workers"
@@ -548,13 +543,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/health',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Health">
           <LegacyTabRedirect
             basePath="/platform/health"
@@ -565,13 +560,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/health/runs',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Runs Health">
           <LegacyTabRedirect
             basePath="/platform/health"
@@ -582,13 +577,13 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/health/queue',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Queue Health">
           <LegacyTabRedirect
             basePath="/platform/health"
@@ -599,37 +594,37 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </LegacyTabRedirect>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/configurations',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Configurations">
           <SuspenseWrapper>
             <PlatformConfigurationsPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/triggers',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Trigger Health">
           <SuspenseWrapper>
             <TriggerHealthPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   {
     path: '/platform/audit-log/streaming',
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title="Event Streaming">
           <PlanFeatureSample feature="eventStreaming">
             <SuspenseWrapper>
@@ -637,7 +632,7 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureSample>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   },
   ...[
@@ -646,7 +641,7 @@ export const platformRoutes = [
   ].map(({ path, title }) => ({
     path,
     element: (
-      <PlatformAdminGuard>
+      <PlatformLayout>
         <PageTitle title={title}>
           <PlanFeatureGuard feature="eventStreaming">
             <SuspenseWrapper>
@@ -654,7 +649,7 @@ export const platformRoutes = [
             </SuspenseWrapper>
           </PlanFeatureGuard>
         </PageTitle>
-      </PlatformAdminGuard>
+      </PlatformLayout>
     ),
   })),
   ...[
@@ -662,7 +657,7 @@ export const platformRoutes = [
     '/platform/security/*',
     '/platform/infrastructure/*',
   ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
-].map((route) => ({ ...route, handle: shellHandles.platform }));
+];
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   const page = useAdminPage();

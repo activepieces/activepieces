@@ -1,6 +1,6 @@
 import { AP_FUNCTIONS } from '@activepieces/core-formula'
 import { isNil } from '@activepieces/core-utils'
-import { BranchExecutionType, FlowActionType, flowStructureUtil, FlowTrigger, FlowTriggerType, Step } from '@activepieces/shared'
+import { BranchExecutionType, flowStructureUtil, FlowTrigger, FlowTriggerType, Step } from '@activepieces/shared'
 
 function validateFlow({ trigger }: { trigger: FlowTrigger }): ValidationResult {
     const allSteps = flowStructureUtil.getAllSteps(trigger)
@@ -68,18 +68,6 @@ function validateFlow({ trigger }: { trigger: FlowTrigger }): ValidationResult {
                             ? `"${step.displayName}" has an empty fallback branch: "${branchName}". This is fine if the unmatched case intentionally does nothing.`
                             : `"${step.displayName}" has empty branch: "${branchName}".`,
                     })
-                }
-            }
-        }
-
-        if (step.type === FlowActionType.ROUTER) {
-            for (const branch of step.settings.branches ?? []) {
-                if (branch.branchType !== BranchExecutionType.CONDITION) continue
-                const reason = branch.conditions.length === 0
-                    ? 'has no condition, so it never matches'
-                    : branch.conditions.some((group) => group.length === 0) ? 'has a condition group with no condition, so it would match every run' : undefined
-                if (!isNil(reason)) {
-                    issues.push({ category: 'empty_branch', severity: 'error', stepName: step.name, message: `"${step.displayName}" branch "${branch.branchName}" ${reason}. Set its conditions with ap_update_branch.` })
                 }
             }
         }

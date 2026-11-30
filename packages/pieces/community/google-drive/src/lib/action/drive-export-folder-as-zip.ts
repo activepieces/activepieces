@@ -9,7 +9,7 @@ import { ZipWriter, ZipWriterAddDataOptions } from '@zip.js/zip.js';
 import { extension } from 'mime-types';
 import { googleDriveAuth, GoogleDriveAuthValue, getAccessToken } from '../auth';
 import { common } from '../common';
-import { listDriveFiles, resolveFolderScope } from '../common/list-drive-files';
+import { listDriveFiles } from '../common/list-drive-files';
 
 // A zip is a sequential format. Only the entry holding the writer lock streams straight into the
 // archive -- that one is paced by backpressure and costs almost nothing. Every *other* in-flight
@@ -91,18 +91,20 @@ interface DriveListItem {
 async function listFolderChildren({
   auth,
   folderId,
-  scope,
+  includeTeamDrives,
 }: {
   auth: GoogleDriveAuthValue;
   folderId: string;
-  scope: Record<string, string>;
+  includeTeamDrives: boolean;
 }): Promise<DriveListItem[]> {
   return listDriveFiles<DriveListItem>({
     auth,
     params: {
-      q: `'${common.escapeDriveQueryLiteral(folderId)}' in parents and trashed=false`,
-      fields: 'nextPageToken,incompleteSearch,files(id,name,mimeType,size)',
-      ...scope,
+      q: `'${folderId}' in parents and trashed=false`,
+      fields: 'nextPageToken,files(id,name,mimeType,size)',
+      supportsAllDrives: 'true',
+      includeItemsFromAllDrives: includeTeamDrives ? 'true' : 'false',
+      corpora: includeTeamDrives ? 'allDrives' : 'user',
       pageSize: '1000',
     },
   });
@@ -256,7 +258,7 @@ async function walk({
   folderId,
   relativePrefix,
   nativeFormats,
-  scope,
+  includeTeamDrives,
   out,
   errors,
 }: {
@@ -264,14 +266,14 @@ async function walk({
   folderId: string;
   relativePrefix: string;
   nativeFormats: NativeFormatChoice;
-  scope: Record<string, string>;
+  includeTeamDrives: boolean;
   out: ZipFolderEntry[];
   errors: ExportError[];
 }): Promise<void> {
   const children = await listFolderChildren({
     auth,
     folderId,
-    scope,
+    includeTeamDrives,
   });
 
   if (children.length === 0) {
@@ -315,7 +317,7 @@ async function walk({
         folderId: resolved.item.id,
         relativePrefix: itemPath,
         nativeFormats,
-        scope,
+        includeTeamDrives,
         out,
         errors,
       });
@@ -348,17 +350,12 @@ async function collectZipEntries({
 }): Promise<ZipFolderEntry[]> {
   const out: ZipFolderEntry[] = [];
   const errors: ExportError[] = [];
-  const scope = await resolveFolderScope({
-    auth,
-    folderId: rootFolderId,
-    includeTeamDrives,
-  });
   await walk({
     auth,
     folderId: rootFolderId,
     relativePrefix: '',
     nativeFormats,
-    scope,
+    includeTeamDrives,
     out,
     errors,
   });

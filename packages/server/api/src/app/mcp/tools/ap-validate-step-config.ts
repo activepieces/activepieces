@@ -1,9 +1,7 @@
 import {
     BranchExecutionType,
-    DEFAULT_BATCH_SIZE,
     McpToolDefinition,
     McpToolResult,
-    ProcessInBatchesActionSettingsWithValidation,
     ProjectScopedMcpServer,
     RouterActionSettingsWithValidation,
     RouterExecutionType,
@@ -38,8 +36,6 @@ export const apValidateStepConfigTool = (mcp: ProjectScopedMcpServer, log: Fasti
                         return validateWithSchema({ schema: codeValidator, data: { sourceCode: { code: params.sourceCode ?? '', packageJson: params.packageJson ?? '{}' }, input: {} }, label: 'CODE' })
                     case 'LOOP_ON_ITEMS':
                         return validateWithSchema({ schema: loopValidator, data: { items: params.loopItems ?? '' }, label: 'LOOP_ON_ITEMS' })
-                    case 'PROCESS_IN_BATCHES':
-                        return validateWithSchema({ schema: ProcessInBatchesActionSettingsWithValidation, data: { items: params.loopItems ?? '', batchSize: params.batchSize ?? DEFAULT_BATCH_SIZE }, label: 'PROCESS_IN_BATCHES' })
                     case 'ROUTER':
                         return validateRouter(params.settings)
                 }
@@ -52,7 +48,7 @@ export const apValidateStepConfigTool = (mcp: ProjectScopedMcpServer, log: Fasti
 }
 
 const validateStepConfigInput = z.object({
-    stepType: z.enum(['PIECE_ACTION', 'PIECE_TRIGGER', 'CODE', 'LOOP_ON_ITEMS', 'PROCESS_IN_BATCHES', 'ROUTER'])
+    stepType: z.enum(['PIECE_ACTION', 'PIECE_TRIGGER', 'CODE', 'LOOP_ON_ITEMS', 'ROUTER'])
         .describe('The type of step to validate.'),
     pieceName: z.string().optional()
         .describe('For PIECE_ACTION/PIECE_TRIGGER: piece name (e.g. "slack" or "@activepieces/piece-slack").'),
@@ -69,9 +65,7 @@ const validateStepConfigInput = z.object({
     packageJson: z.string().optional()
         .describe('For CODE: package.json content as JSON string.'),
     loopItems: z.string().optional()
-        .describe('For LOOP_ON_ITEMS and PROCESS_IN_BATCHES: expression for the list.'),
-    batchSize: z.number().optional()
-        .describe(`For PROCESS_IN_BATCHES: how many items each batch carries. Defaults to ${DEFAULT_BATCH_SIZE}.`),
+        .describe('For LOOP_ON_ITEMS: expression for items to iterate over.'),
     settings: z.record(z.string(), z.unknown()).optional()
         .describe('For ROUTER: raw router settings including branches and executionType.'),
 })

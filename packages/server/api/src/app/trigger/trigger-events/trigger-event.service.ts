@@ -84,7 +84,7 @@ export const triggerEventService = (log: FastifyBaseLogger) => ({
                     flowId: flow.id,
                 })
 
-                for (const output of [...engineResponse.response.output].reverse()) {
+                for (const output of engineResponse.response.output) {
                     await this.saveEvent({
                         projectId,
                         flowId: flow.id,

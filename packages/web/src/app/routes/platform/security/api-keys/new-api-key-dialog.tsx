@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/dialog';
 import {
   Form,
-  FormControl,
   FormField,
   FormItem,
   FormLabel,
@@ -130,14 +129,11 @@ export const NewApiKeyDialog = ({
                 render={({ field }) => (
                   <FormItem className="grid space-y-4">
                     <FormLabel>{t('Name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        required
-                        placeholder={t('API Key Name')}
-                        data-testid="api-keys-name-input"
-                      />
-                    </FormControl>
+                    <Input
+                      {...field}
+                      required
+                      placeholder={t('API Key Name')}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}

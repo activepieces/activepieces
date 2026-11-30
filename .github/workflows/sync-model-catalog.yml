@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
-    inputs:
-      allow_model_loss:
-        description: 'Publish even if providers lost models upstream'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -42,8 +37,6 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Regenerate catalog
-        env:
-          AP_MODEL_CATALOG_ALLOW_LOSS: ${{ inputs.allow_model_loss }}
         run: npm run sync-model-catalog
 
       - name: Upload to CDN

@@ -1,9 +1,4 @@
-import {
-  INVITED_USER_STATUS,
-  PlatformRole,
-  PlatformUserListStatus,
-  UserStatus,
-} from '@activepieces/shared';
+import { PlatformRole, UserStatus } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
@@ -27,7 +22,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { MemberStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import { UserRowData } from './index';
@@ -187,21 +181,14 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
       />
     ),
     cell: ({ row }) => {
-      const status = getUserRowStatus(row.original);
-      if (status === INVITED_USER_STATUS) {
-        return (
-          <StatusDot status={MemberStatus.INVITED}>{t('Invited')}</StatusDot>
-        );
+      if (row.original.type === 'invitation') {
+        return <StatusDot tone="warning">{t('Pending')}</StatusDot>;
       }
-      return (
-        <StatusDot status={status}>
-          {status === UserStatus.ACTIVE ? t('Activated') : t('Deactivated')}
-        </StatusDot>
+      return row.original.data.status === UserStatus.ACTIVE ? (
+        <StatusDot tone="success">{t('Activated')}</StatusDot>
+      ) : (
+        <StatusDot tone="neutral">{t('Deactivated')}</StatusDot>
       );
     },
   },
 ];
-
-function getUserRowStatus(row: UserRowData): PlatformUserListStatus {
-  return row.type === 'invitation' ? INVITED_USER_STATUS : row.data.status;
-}

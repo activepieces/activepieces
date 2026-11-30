@@ -142,12 +142,17 @@ const PieceSelectorContent = ({
     }
   }, [isOpen]);
   const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
-  const { pieceModel: aiPieceModel } = piecesHooks.useAvailablePiece({
+  const {
+    pieceModel: aiPieceModel,
+    isError: isAiPieceError,
+    isSuccess: isAiPieceLoaded,
+  } = piecesHooks.usePiece({
     name: '@activepieces/piece-ai',
     projectId: authenticationSession.getProjectId() ?? undefined,
   });
-  const isAiPieceAvailable =
-    Object.keys(aiPieceModel?.actions ?? {}).length > 0;
+  const isAiPieceUnavailable =
+    isAiPieceError ||
+    (isAiPieceLoaded && Object.keys(aiPieceModel?.actions ?? {}).length === 0);
   const clearSearch = () => {
     setSearchQuery('');
     setSelectedPieceMetadataInPieceSelector(null);
@@ -155,7 +160,7 @@ const PieceSelectorContent = ({
 
   const { platform } = platformHooks.useCurrentPlatform();
   const hasAiPieceActions =
-    !isNil(aiProviders) && aiProviders.length > 0 && isAiPieceAvailable;
+    !isNil(aiProviders) && aiProviders.length > 0 && !isAiPieceUnavailable;
   const tabsList = pieceSelectorCustomization.buildResolvedTabs({
     availableBuiltinTabs: getTabsList(operation.type, hasAiPieceActions),
     config: platform.pieceSelectorConfig,

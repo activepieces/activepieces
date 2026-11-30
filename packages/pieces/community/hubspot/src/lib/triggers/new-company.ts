@@ -3,11 +3,13 @@ import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 
 import { getDefaultPropertiesForObject, standardObjectPropertiesDropdown } from '../common/props';
+import dayjs from 'dayjs';
+import { isNil } from '@activepieces/pieces-framework';
 import { MarkdownVariant } from '@activepieces/pieces-framework';
-import { OBJECT_TYPE } from '../common/constants';
+import { OBJECT_TYPE, MAX_SEARCH_PAGE_SIZE, MAX_SEARCH_TOTAL_RESULTS } from '../common/constants';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
-import { hubspotPolling } from '../common/polling';
 import { Client } from '@hubspot/api-client';
+import { FilterOperatorEnum } from '../common/types';
 
 import { crmObjectOutputSchema } from '../output-schemas';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
@@ -17,24 +19,59 @@ type Props = {
 	additionalPropertiesToRetrieve?: string | string[];
 };
 
-const polling = {
+const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Props> = {
 	strategy: DedupeStrategy.TIMEBASED,
-	async items({ auth, propsValue, lastFetchEpochMS, store }) {
+	async items({ auth, propsValue, lastFetchEpochMS }) {
 		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
 
 		const additionalProperties = propsValue.additionalPropertiesToRetrieve ?? [];
 		const defaultCompanyProperties = getDefaultPropertiesForObject(OBJECT_TYPE.COMPANY);
 		const propertiesToRetrieve = [...defaultCompanyProperties, ...additionalProperties];
 
-		return hubspotPolling.pollSearchTrigger({
-			store,
-			search: (request) => client.crm.companies.searchApi.doSearch(request),
-			timestampProperty: 'createdate',
-			lastFetchEpochMS,
-			properties: propertiesToRetrieve,
-		});
+		const items = [];
+		let after: string | undefined;
+
+		do {
+			const isTest = lastFetchEpochMS === 0;
+			const response = await client.crm.companies.searchApi.doSearch({
+				limit: isTest ? 10 : MAX_SEARCH_PAGE_SIZE,
+				properties: propertiesToRetrieve,
+				sorts: ['-createdate'],
+				filterGroups: isTest
+					? []
+					: [
+							{
+								filters: [
+									{
+										propertyName: 'createdate',
+										operator: FilterOperatorEnum.Gt,
+										value: lastFetchEpochMS.toString(),
+									},
+								],
+							},
+					  ],
+			});
+			after = response.paging?.next?.after;
+			items.push(...response.results);
+
+			// Stop fetching if it's a test
+			if (isTest) break;
+
+			// Stop fetching if it exceeds max search results or will encounter 400 status
+			if (
+				!isNil(after) &&
+				parseInt(after) + MAX_SEARCH_PAGE_SIZE > MAX_SEARCH_TOTAL_RESULTS
+			) {
+				break;
+			}
+		} while (after);
+
+		return items.map((item) => ({
+			epochMilliSeconds: dayjs(item.properties['createdate']).valueOf(),
+			data: item,
+		}));
 	},
-} satisfies Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Props>;
+};
 export const newCompanyTrigger = createTrigger({
 	auth: hubspotAuth,
 	name: 'new-company',
@@ -67,10 +104,10 @@ Pick more below.`,
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
-		return await hubspotPolling.poll({ polling, context });
+		return await pollingHelper.poll(polling, context);
 	},
 
 	sampleData: {

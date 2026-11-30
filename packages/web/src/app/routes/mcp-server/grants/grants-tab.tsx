@@ -82,10 +82,7 @@ export function GrantsTab() {
   ) {
     return (
       <PageBand className="py-8">
-        <Empty
-          className="border border-dashed py-20"
-          data-testid="mcp-grants-empty"
-        >
+        <Empty className="border border-dashed py-20">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Plug />

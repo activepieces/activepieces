@@ -1,46 +1,68 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
-import { jiraDataCenterAuth } from '../../auth';
-import { createJiraPolling } from '../common/polling';
-import { jiraSampleData } from '../common/sample-data';
-import { jiraTriggerProps } from '../common/trigger-props';
+import {
+	Property,
+	TriggerStrategy,
+	createTrigger,
+} from '@activepieces/pieces-framework';
+import {
+	Polling,
+	DedupeStrategy,
+	pollingHelper,
+} from '@activepieces/pieces-common';
+import { JiraDataCenterAuth, jiraDataCenterAuth } from '../../auth';
+import { searchIssuesByJql } from '../common';
+import dayjs from 'dayjs';
 
-const polling = createJiraPolling({ timeField: 'created' });
+const polling: Polling<
+	JiraDataCenterAuth,
+	{ jql?: string }
+> = {
+	strategy: DedupeStrategy.TIMEBASED,
+	items: async ({ auth, lastFetchEpochMS, propsValue }) => {
+		const { jql } = propsValue;
+		const searchQuery = `${jql ? jql + ' AND ' : ''}created > '${dayjs(
+			lastFetchEpochMS,
+		).format('YYYY-MM-DD HH:mm')}'`;
+		const issues = await searchIssuesByJql({
+			auth,
+			jql: searchQuery,
+			maxResults: 50,
+		});
+		return issues.map((issue) => ({
+			epochMilliSeconds: Date.parse(issue.fields.created),
+			data: issue,
+		}));
+	},
+};
 
 export const newIssue = createTrigger({
 	name: 'new_issue',
 	classification: 'READ',
 	displayName: 'New Issue',
-	description: 'Triggers when a new issue is created.',
+	description: 'Triggers when a new issue is created',
 	aiMetadata: {
 		description:
-			'Fires when a new issue is created in Jira Data Center/Server, optionally limited to issues matching a JQL filter. Each event is one newly created issue with its full field data (summary, project, type, status, reporter, etc.). Polling-based; events arrive on the next poll, not instantly.',
+			'Fires when a new issue is created in Jira Data Center/Server (polls for issues by creation time). An optional JQL filter narrows which issues are watched (e.g. a specific project or type); each newly created matching issue emits one event.',
 	},
 	auth: jiraDataCenterAuth,
 	type: TriggerStrategy.POLLING,
 	props: {
-		filterHelp: jiraTriggerProps.filterHelp(),
-		jql: jiraTriggerProps.issueFilter(),
+		jql: Property.LongText({
+			displayName: 'JQL',
+			description: 'Use to filter issues watched',
+			required: false,
+		}),
 	},
-	propertyGroups: [
-		{
-			key: 'filter',
-			display: 'section',
-			label: 'Filter',
-			icon: 'filter',
-			props: ['filterHelp', 'jql'],
-		},
-	],
-	sampleData: jiraSampleData.newIssue,
+	sampleData: {},
 	async onEnable(context) {
-		await polling.onEnable({ context });
+		await pollingHelper.onEnable(polling, context);
 	},
-	async onDisable() {
-		return;
+	async onDisable(context) {
+		await pollingHelper.onDisable(polling, context);
 	},
 	async run(context) {
-		return await polling.poll({ context });
+		return await pollingHelper.poll(polling, context);
 	},
 	async test(context) {
-		return await polling.test({ context });
+		return await pollingHelper.test(polling, context);
 	},
 });

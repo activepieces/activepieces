@@ -210,9 +210,7 @@ const getS3Client = (): S3 => {
         options.requestChecksumCalculation = 'WHEN_REQUIRED'
         options.responseChecksumValidation = 'WHEN_REQUIRED'
     }
-    const hasNoStaticKeys = isNil(system.get(AppSystemProp.S3_ACCESS_KEY_ID)) && isNil(system.get(AppSystemProp.S3_SECRET_ACCESS_KEY))
-    const useDefaultCredentials = useIRSA || hasNoStaticKeys
-    if (!useDefaultCredentials) {
+    if (!useIRSA) {
         const accessKeyId = system.getOrThrow<string>(AppSystemProp.S3_ACCESS_KEY_ID)
         const secretAccessKey = system.getOrThrow<string>(AppSystemProp.S3_SECRET_ACCESS_KEY)
         options.credentials = {

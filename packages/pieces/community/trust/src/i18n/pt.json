@@ -90,8 +90,8 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "Request": "Solicitação",
-  "Data to send": "Dados para enviar",
+  "Request": "Request",
+  "Data to send": "Data to send",
   "New Testimonial Created": "New Testimonial Created",
   "Triggers when a new testimonial is created in your Trust workspace.": "Triggers when a new testimonial is created in your Trust workspace."
 }

@@ -144,7 +144,7 @@ const BranchLabel = (props: BaseBranchLabel) => {
           }}
         >
           <div className="truncate">
-            {flowCanvasUtils.getBranchDisplayName(props.label)}
+            {props.label === 'Otherwise' ? t('Otherwise') : props.label}
           </div>
 
           {!isOtherwiseBranch &&

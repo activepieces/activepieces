@@ -25,6 +25,7 @@ services:
     environment:
       AP_CONTAINER_TYPE: ${AP_CONTAINER_TYPE:-APP}
       AP_EDITION: ${AP_EDITION:-ce}
+      AP_LICENSE_KEY: ${AP_LICENSE_KEY:-}
       AP_POSTGRES_DATABASE: activepieces
       AP_POSTGRES_PASSWORD: password
       AP_POSTGRES_USERNAME: postgres
@@ -36,8 +37,7 @@ services:
       AP_EXECUTION_MODE: ${AP_EXECUTION_MODE:-SANDBOX_CODE_ONLY}
       AP_REDIS_HOST: redis
       AP_REDIS_PORT: 6379
-      AP_ENVIRONMENT: ${AP_ENVIRONMENT:-prod}
-      AP_API_KEY: ${AP_API_KEY:-}
+      AP_ENVIRONMENT: prod
       AP_LOG_LEVEL: ${AP_LOG_LEVEL:-error}
       AP_TELEMETRY_ENABLED: false
       AP_PROJECT_RATE_LIMITER_ENABLED: false
@@ -92,8 +92,8 @@ services:
       replicas: ${WORKER_REPLICAS:-2}
       resources:
         limits:
-          cpus: ${WORKER_CPUS:-0.5}
-          memory: ${WORKER_MEMORY:-1G}
+          cpus: '0.5'
+          memory: 1G
     networks:
       - bench
 

@@ -15,14 +15,9 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { samlSsoApi } from '@/features/platform-admin';
-import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
 
 import { useStartSamlLogin } from '../hooks/use-start-saml-login';
-import { captchaUtils } from '../utils/captcha-utils';
-
-import { TurnstileWidget } from './auth-landing/turnstile-widget';
-import { useCaptcha } from './auth-landing/use-captcha';
 
 const FormValues = z.object({
   email: z.string().regex(formatUtils.emailRegex, t('Email is invalid')),
@@ -42,7 +37,6 @@ export const SamlLoginForm = ({
   showBackButton = true,
 }: SamlLoginFormProps) => {
   const startSamlLogin = useStartSamlLogin();
-  const captcha = useCaptcha({ surface: 'saml-discover' });
   const form = useForm<FormValues>({
     resolver: zodResolver(FormValues),
     defaultValues: { email: '' },
@@ -50,25 +44,15 @@ export const SamlLoginForm = ({
   });
 
   const { mutate, isPending } = useMutation({
-    mutationFn: async (values: FormValues & { captchaToken?: string }) => {
+    mutationFn: async (values: FormValues) => {
       const domain = values.email.trim().toLowerCase().split('@')[1];
-      const { platformId } = await samlSsoApi.discover({
-        domain,
-        captchaToken: values.captchaToken,
-      });
+      const { platformId } = await samlSsoApi.discover(domain);
       if (!platformId) {
         throw new Error(t('No SAML provider found for this domain'));
       }
       startSamlLogin({ platformId });
     },
     onError: (error) => {
-      if (api.isError(error) && captchaUtils.isRejection(error)) {
-        form.setError('root.serverError', {
-          type: 'manual',
-          message: captchaUtils.rejectionMessage(),
-        });
-        return;
-      }
       const message =
         error instanceof Error ? error.message : t('Sign-in failed');
       form.setError('root.serverError', { type: 'manual', message });
@@ -81,7 +65,7 @@ export const SamlLoginForm = ({
         className="flex flex-col gap-4"
         onSubmit={form.handleSubmit((data) => {
           form.clearErrors('root.serverError');
-          mutate({ ...data, captchaToken: captcha.take() });
+          mutate(data);
         })}
       >
         <p className="text-sm text-gray-11">
@@ -107,11 +91,10 @@ export const SamlLoginForm = ({
             {form.formState.errors.root.serverError.message}
           </FormMessage>
         )}
-        <TurnstileWidget {...captcha.widgetProps} />
         <Button
           type="submit"
           loading={isPending}
-          disabled={!form.formState.isValid || captcha.blocked}
+          disabled={!form.formState.isValid}
         >
           {t('Continue')}
         </Button>

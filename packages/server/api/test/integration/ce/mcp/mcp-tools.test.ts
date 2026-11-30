@@ -1,5 +1,5 @@
 import { apId, isObject } from '@activepieces/core-utils'
-import { DEFAULT_BATCH_SIZE, EngineResponseStatus, FlowActionType, FlowCreatorType, FlowOperationType, FlowRunStatus, flowStructureUtil, FlowTriggerType, McpServerType, PackageType, PieceType, ProjectScopedMcpServer, RunEnvironment, StepLocationRelativeToParent, TriggerStrategy, TriggerTestStrategy } from '@activepieces/shared'
+import { EngineResponseStatus, FlowActionType, FlowCreatorType, FlowOperationType, FlowRunStatus, flowStructureUtil, FlowTriggerType, McpServerType, PackageType, PieceType, ProjectScopedMcpServer, RunEnvironment, StepLocationRelativeToParent, TriggerStrategy, TriggerTestStrategy } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -216,28 +216,6 @@ async function createFlowAndGetId(mcp: ProjectScopedMcpServer, flowName: string)
     const match = text(result).match(/\(id: (\S+?)\)/)
     if (!match) throw new Error(`Could not extract flowId from: ${text(result)}`)
     return match[1]
-}
-
-async function addBatchStep({ mcp, platformId, flowId, items, batchSize = DEFAULT_BATCH_SIZE }: { mcp: ProjectScopedMcpServer, platformId: string, flowId: string, items: string, batchSize?: number }): Promise<void> {
-    await flowService(mockLog).update({
-        id: flowId,
-        projectId: mcp.projectId,
-        userId: null,
-        platformId,
-        operation: {
-            type: FlowOperationType.ADD_ACTION,
-            request: {
-                parentStep: 'trigger',
-                action: {
-                    type: FlowActionType.PROCESS_IN_BATCHES,
-                    name: 'step_1',
-                    displayName: 'Process in Batches',
-                    valid: true,
-                    settings: { items, batchSize },
-                },
-            },
-        },
-    })
 }
 
 describe('MCP Tools integration', () => {
@@ -514,39 +492,6 @@ describe('MCP Tools integration', () => {
         expect(text(blank)).toContain('❌')
     })
 
-    it('11c. ap_get_piece_props — describes a trigger and several actions in one call, keeping a failed one separate', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apGetPiecePropsTool(mcp, mockLog).execute({
-            items: [
-                { pieceName: '@activepieces/piece-test-email', actionOrTriggerName: 'new_email', type: 'trigger' },
-                { pieceName: '@activepieces/piece-test-email', actionOrTriggerName: 'send_email', type: 'action' },
-                { pieceName: '@activepieces/piece-does-not-exist', actionOrTriggerName: 'nothing', type: 'action' },
-            ],
-        })
-
-        expect(text(result)).toContain('/new_email')
-        expect(text(result)).toContain('/send_email')
-        expect(text(result)).toContain('❌')
-        expect(result.structuredContent).toMatchObject({
-            results: [
-                { name: 'new_email' },
-                { name: 'send_email', exampleInput: expect.any(Object) },
-                { error: expect.any(String) },
-            ],
-        })
-    })
-
-    it('11d. ap_get_piece_props — asks for the action when neither a single lookup nor items is given', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apGetPiecePropsTool(mcp, mockLog).execute({ pieceName: '@activepieces/piece-test-email' })
-
-        expect(text(result)).toContain('Pass pieceName, actionOrTriggerName and type')
-    })
-
     it('12. ap_get_piece_props — returns error for non-existent piece', async () => {
         const ctx = await createTestContext(app)
         const mcp = makeMcp(ctx.project.id)
@@ -738,7 +683,7 @@ describe('MCP Tools integration', () => {
         expect(text(result)).toContain('✅')
         expect(text(result)).toContain('folder')
         expect(text(result)).toContain('DROPDOWN')
-        expect(text(result)).toContain('ap_resolve_property_chain')
+        expect(text(result)).toContain('ap_resolve_property_options')
     })
 
     it('23. ap_get_piece_props — schema includes all fields regardless of auth', async () => {
@@ -771,7 +716,7 @@ describe('MCP Tools integration', () => {
 
         expect(text(result)).toContain('✅')
         expect(text(result)).not.toContain('DROPDOWN')
-        expect(text(result)).not.toContain('ap_resolve_property_chain')
+        expect(text(result)).not.toContain('ap_resolve_property_options')
     })
 
     it('25. ap_get_piece_props — with auth and invalid piece returns error before resolution', async () => {
@@ -964,47 +909,6 @@ describe('MCP Tools integration', () => {
         expect(text(stillValid)).toContain('✅')
     })
 
-    it('ap_update_trigger, ap_add_step and ap_update_step save a checkbox or option sent as text as the type the field declares', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const scheduleProps = {
-            hour_of_the_day: { type: 'STATIC_DROPDOWN', displayName: 'Hour', required: true, options: { options: [{ label: '9 am', value: 9 }, { label: '11 am', value: 11 }] } },
-            run_on_weekends: { type: 'CHECKBOX', displayName: 'Run on weekends', required: true },
-        }
-        await db.save('piece_metadata', createMockPieceMetadata({
-            name: '@activepieces/piece-test-typed',
-            displayName: 'Test Typed',
-            version: '0.1.0',
-            pieceType: PieceType.CUSTOM,
-            packageType: PackageType.REGISTRY,
-            platformId: ctx.platform.id,
-            actions: { remind: { name: 'remind', displayName: 'Remind', description: 'Remind', requireAuth: false, props: scheduleProps } },
-            triggers: { every_day: { name: 'every_day', displayName: 'Every Day', description: 'Every day', requireAuth: false, props: scheduleProps } },
-        }))
-        const flowId = await createFlowAndGetId(mcp, 'Typed inputs')
-        const textInput = { hour_of_the_day: '11', run_on_weekends: 'false' }
-        const typedInput = { hour_of_the_day: 11, run_on_weekends: false }
-
-        await apUpdateTriggerTool({ mcp }, mockLog).execute({ flowId, pieceName: '@activepieces/piece-test-typed', triggerName: 'every_day', input: textInput })
-        await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PIECE,
-            displayName: 'Remind',
-            pieceName: '@activepieces/piece-test-typed',
-            actionName: 'remind',
-            input: textInput,
-        })
-        const afterAdd = (await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })).version.trigger
-        await apUpdateStepTool({ mcp }, mockLog).execute({ flowId, stepName: 'step_1', input: { run_on_weekends: 'true' } })
-        const afterUpdate = (await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })).version.trigger
-
-        expect(afterAdd.settings.input).toMatchObject(typedInput)
-        expect(flowStructureUtil.getStep('step_1', afterAdd)?.settings.input).toMatchObject(typedInput)
-        expect(flowStructureUtil.getStep('step_1', afterUpdate)?.settings.input).toMatchObject({ hour_of_the_day: 11, run_on_weekends: true })
-    })
-
     // ── Fix 3: Dynamic property resolution ────────────────────────────
 
     it('34. ap_get_piece_props — DYNAMIC properties show note when refreshers not provided', async () => {
@@ -1174,13 +1078,6 @@ describe('MCP Tools integration', () => {
             displayName: 'Priority Router',
         })
 
-        await apUpdateBranchTool({ mcp }, mockLog).execute({
-            flowId,
-            routerStepName: 'step_2',
-            branchIndex: 0,
-            conditions: [[{ firstValue: '{{step_1.item.priority}}', operator: 'TEXT_EXACTLY_MATCHES', secondValue: 'high' }]],
-        })
-
         await apAddStepTool({ mcp }, mockLog).execute({
             flowId,
             parentStepName: 'step_2',
@@ -1279,13 +1176,13 @@ describe('MCP Tools integration', () => {
         })
 
         const output = text(result)
-        expect(output).toContain('"name":"to"')
-        expect(output).toContain('"required":true')
-        expect(output).toContain('"type":"SHORT_TEXT"')
-        expect(output).toContain('"name":"subject"')
-        expect(output).toContain('"name":"folder"')
-        expect(output).toContain('"type":"DROPDOWN"')
-        expect(output).toContain('"required":false')
+        expect(output).toContain('"name": "to"')
+        expect(output).toContain('"required": true')
+        expect(output).toContain('"type": "SHORT_TEXT"')
+        expect(output).toContain('"name": "subject"')
+        expect(output).toContain('"name": "folder"')
+        expect(output).toContain('"type": "DROPDOWN"')
+        expect(output).toContain('"required": false')
     })
 
     it('42. ap_validate_step_config — PIECE action with missing required fields returns specific field names', async () => {
@@ -1412,101 +1309,6 @@ describe('MCP Tools integration', () => {
         expect(output).toContain('step_1')
         expect(output).toContain('step_2')
         expect(output).toContain('step_3')
-    })
-
-    it('46b. ap_build_flow — builds a router with its branches and the steps inside them in one call', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Build Router',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [
-                { type: FlowActionType.CODE, displayName: 'Classify', sourceCode: 'export const code = async () => ({ urgent: true });', input: {} },
-                {
-                    type: FlowActionType.ROUTER,
-                    displayName: 'Route by urgency',
-                    branches: [{ branchName: 'Urgent', conditions: [[{ firstValue: '{{step_1.urgent}}', operator: 'BOOLEAN_IS_TRUE' }]] }],
-                },
-                { type: FlowActionType.CODE, displayName: 'Alert', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by urgency', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 0 },
-                { type: FlowActionType.CODE, displayName: 'Log alert', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Alert' },
-                { type: FlowActionType.CODE, displayName: 'Archive', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by urgency', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 1 },
-                { type: FlowActionType.CODE, displayName: 'Done', sourceCode: 'export const code = async () => ({});', input: {} },
-            ],
-        })
-
-        expect(text(result)).not.toContain('Skipped')
-        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
-        const router = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Route by urgency')
-        expect(router?.type).toBe(FlowActionType.ROUTER)
-        if (router?.type !== FlowActionType.ROUTER) return
-        expect(router.settings.branches.map((branch) => branch.branchName)).toEqual(['Urgent', 'Otherwise'])
-        expect(router.children[0]?.displayName).toBe('Alert')
-        expect(router.children[0]?.nextAction?.displayName).toBe('Log alert')
-        expect(router.children[1]?.displayName).toBe('Archive')
-        expect(router.nextAction?.displayName).toBe('Done')
-    })
-
-    it('46b2. ap_build_flow — builds branch steps the model listed before their router', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Build Router Children First',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [
-                { type: FlowActionType.CODE, displayName: 'Save high value', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by amount', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 0 },
-                { type: FlowActionType.CODE, displayName: 'Save regular', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by amount', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 1 },
-                { type: FlowActionType.ROUTER, displayName: 'Route by amount', branches: [{ branchName: 'High value', conditions: [[{ firstValue: '{{trigger.amount}}', operator: 'NUMBER_IS_GREATER_THAN', secondValue: '1000' }]] }] },
-            ],
-        })
-
-        expect(text(result)).not.toContain('Skipped')
-        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
-        const router = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Route by amount')
-        if (router?.type !== FlowActionType.ROUTER) throw new Error('router was not built')
-        expect(router.children[0]?.displayName).toBe('Save high value')
-        expect(router.children[1]?.displayName).toBe('Save regular')
-    })
-
-    it('46b3. ap_build_flow — finds the app for a step sent without pieceName when one app owns the action, and says why when none does', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Build Without Piece Name',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [
-                { type: FlowActionType.PIECE, displayName: 'Uses array', actionName: 'action_with_array', input: {} },
-                { type: FlowActionType.PIECE, displayName: 'Made up', actionName: 'no_such_action_anywhere', input: {} },
-            ],
-        })
-
-        expect(text(result)).toContain('Skipped: Made up (pieceName is missing and no single app has the action "no_such_action_anywhere")')
-        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
-        const built = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Uses array')
-        expect(built?.type).toBe(FlowActionType.PIECE)
-        if (built?.type !== FlowActionType.PIECE) return
-        expect(built.settings.pieceName).toBe('@activepieces/piece-test-array')
-    })
-
-    it('46c. ap_build_flow — skips a branch step whose branch does not exist and says why', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Build Router Bad Branch',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [
-                { type: FlowActionType.ROUTER, displayName: 'Router', branches: [{ branchName: 'Only' }] },
-                { type: FlowActionType.CODE, displayName: 'Lost', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Router', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 5 },
-            ],
-        })
-
-        expect(text(result)).toContain('Skipped: Lost (INSIDE_BRANCH needs a branchIndex from 0 to 1)')
     })
 
     it('47. ap_build_flow — partial success: invalid steps reported', async () => {
@@ -2249,8 +2051,8 @@ describe('MCP Tools integration', () => {
         expect(output).toContain('✅')
         expect(output).toContain('ARRAY')
         expect(output).toContain('"items"')
-        expect(output).toContain('"name":"name"')
-        expect(output).toContain('"name":"value"')
+        expect(output).toContain('"name": "name"')
+        expect(output).toContain('"name": "value"')
         expect(output).toContain('SHORT_TEXT')
         expect(output).toContain('NUMBER')
     })
@@ -3490,449 +3292,5 @@ describe('MCP Tools integration', () => {
         expect(upgraded?.settings.input).toMatchObject({ keep: 'a', fields: { count: '3' } })
         expect(upgraded?.settings.propertySettings).toMatchObject({ fields: { schema: newSchema } })
         expect(refreshesOnSameVersion).toBe(0)
-    })
-
-    it('ap_flow_structure — describes a batch step, its settings and its nestable body', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Structure Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}', batchSize: 25 })
-
-        const output = text(await apFlowStructureTool(mcp, mockLog).execute({ flowId }))
-
-        expect(output).toContain('step_1 | PROCESS_IN_BATCHES | "Process in Batches"')
-        expect(output).toContain('loopItems: {{trigger.items}}')
-        expect(output).toContain('batchSize: 25')
-        expect(output).toContain(`stepLocationRelativeToParent="${StepLocationRelativeToParent.INSIDE_BATCH}"`)
-        expect(output).toContain('Step types: trigger = EMPTY | PIECE_TRIGGER; action = CODE | PIECE | LOOP_ON_ITEMS | PROCESS_IN_BATCHES | ROUTER')
-        expect(output).toContain('{{<batchStepName>[\'output\'].items}}')
-    })
-
-    it('ap_flow_structure — an invalid batch step reports a reason', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Invalid Batch Structure Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '' })
-
-        const output = text(await apFlowStructureTool(mcp, mockLog).execute({ flowId }))
-
-        expect(output).toMatch(/step_1 \| PROCESS_IN_BATCHES \|.*\| invalid \(loopItems expression missing or batchSize below 1\)/)
-    })
-
-    it('ap_flow_structure — a step in a batch body reports the batch as its parent', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Body Structure Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}' })
-        await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'step_1',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.INSIDE_BATCH,
-            stepType: FlowActionType.CODE,
-            displayName: 'Inside Batch',
-        })
-
-        const result = await apFlowStructureTool(mcp, mockLog).execute({ flowId })
-
-        expect(text(result)).toContain('parent: step_1 | inside_batch')
-        expect(result.structuredContent?.steps).toContainEqual(
-            expect.objectContaining({ name: 'step_2', parentName: 'step_1', relationship: 'first_batch_action' }),
-        )
-    })
-
-    it('ap_add_step — describes INSIDE_BATCH and adds a step into a batch body', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Add Step Test')
-
-        const description = apAddStepTool({ mcp }, mockLog).inputSchema.stepLocationRelativeToParent.description
-        expect(description).toContain(StepLocationRelativeToParent.INSIDE_BATCH)
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}' })
-
-        const result = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'step_1',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.INSIDE_BATCH,
-            stepType: FlowActionType.CODE,
-            displayName: 'Inside Batch',
-        })
-
-        expect(text(result)).toContain('✅')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.firstLoopAction.name).toBe('step_2')
-    })
-
-    it('ap_build_flow — builds a batch step and nests a step into its body in one call', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Batch Build Flow',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [
-                { type: FlowActionType.PROCESS_IN_BATCHES, displayName: 'Process in Batches', loopItems: '{{trigger.items}}', batchSize: 25 },
-                {
-                    type: FlowActionType.CODE,
-                    displayName: 'Inside Batch',
-                    sourceCode: 'export const code = async (inputs) => { return inputs }',
-                    parentStepName: 'step_1',
-                    stepLocationRelativeToParent: StepLocationRelativeToParent.INSIDE_BATCH,
-                },
-            ],
-        })
-
-        expect(text(result)).not.toContain('❌')
-        expect(text(result)).not.toContain('Skipped')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: result.structuredContent.flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction).toMatchObject({
-            type: FlowActionType.PROCESS_IN_BATCHES,
-            name: 'step_1',
-            settings: { items: '{{trigger[\'output\'].items}}', batchSize: 25 },
-        })
-        expect(flow.version.trigger.nextAction.firstLoopAction.name).toBe('step_2')
-    })
-
-    it('ap_build_flow — a batch step without batchSize falls back to the default', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Batch Build Default Size Flow',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [{ type: FlowActionType.PROCESS_IN_BATCHES, displayName: 'Process in Batches', loopItems: '{{trigger.items}}' }],
-        })
-
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: result.structuredContent.flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings).toMatchObject({ batchSize: DEFAULT_BATCH_SIZE })
-    })
-
-    it('ap_build_flow — refuses an unsupported error-handling flag before creating the flow', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const batchResult = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Batch Retry Guard Flow',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [{ type: FlowActionType.PROCESS_IN_BATCHES, displayName: 'Process in Batches', loopItems: '{{trigger.items}}', retryOnFailure: true }],
-        })
-        expect(text(batchResult)).toContain('retryOnFailure is not supported')
-
-        const loopResult = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Loop Guard Flow',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [{ type: FlowActionType.LOOP_ON_ITEMS, displayName: 'My Loop', loopItems: '{{trigger.items}}', continueOnFailure: true }],
-        })
-        expect(text(loopResult)).toContain('❌')
-        expect(text(loopResult)).toContain(FlowActionType.LOOP_ON_ITEMS)
-
-        const list = await apListFlowsTool(mcp, mockLog).execute({})
-        expect(list.structuredContent?.count).toBe(0)
-    })
-
-    it('ap_validate_step_config — validates a batch step config', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const tool = apValidateStepConfigTool(mcp, mockLog)
-
-        const valid = await tool.execute({ stepType: FlowActionType.PROCESS_IN_BATCHES, loopItems: '{{trigger[\'output\'].items}}', batchSize: 25 })
-        expect(valid.structuredContent).toMatchObject({ valid: true })
-
-        const defaulted = await tool.execute({ stepType: FlowActionType.PROCESS_IN_BATCHES, loopItems: '{{trigger[\'output\'].items}}' })
-        expect(defaulted.structuredContent).toMatchObject({ valid: true })
-
-        const missingItems = await tool.execute({ stepType: FlowActionType.PROCESS_IN_BATCHES, batchSize: 25 })
-        expect(missingItems.structuredContent).toMatchObject({ valid: false })
-        expect(text(missingItems)).toContain('items')
-
-        const badSize = await tool.execute({ stepType: FlowActionType.PROCESS_IN_BATCHES, loopItems: '{{trigger[\'output\'].items}}', batchSize: 0 })
-        expect(badSize.structuredContent).toMatchObject({ valid: false })
-        expect(text(badSize)).toContain('batchSize')
-    })
-
-    it('ap_add_step — creates a batch step, rewriting loopItems and keeping batchSize', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Add Test')
-
-        const result = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Process in Batches',
-            loopItems: '{{trigger.items}}',
-            batchSize: 25,
-        })
-
-        expect(text(result)).not.toContain('❌')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction).toMatchObject({
-            type: FlowActionType.PROCESS_IN_BATCHES,
-            name: 'step_1',
-            settings: { items: '{{trigger[\'output\'].items}}', batchSize: 25 },
-        })
-    })
-
-    it('ap_add_step — batch step without batchSize falls back to the default', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Add Default Size Test')
-
-        await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Process in Batches',
-            loopItems: '{{trigger.items}}',
-        })
-
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings).toMatchObject({ batchSize: DEFAULT_BATCH_SIZE })
-    })
-
-    it('ap_add_step — rejects a batchSize below 1', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Add Invalid Size Test')
-
-        await expect(apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Process in Batches',
-            loopItems: '{{trigger.items}}',
-            batchSize: 0,
-        })).rejects.toThrow()
-    })
-
-    it('ap_update_step — edits a batch step\'s items and batchSize', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Update Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}', batchSize: 25 })
-
-        const result = await apUpdateStepTool({ mcp }, mockLog).execute({
-            flowId,
-            stepName: 'step_1',
-            loopItems: '{{trigger.other}}',
-            batchSize: 5,
-        })
-
-        expect(text(result)).not.toContain('❌')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings).toMatchObject({ items: '{{trigger[\'output\'].other}}', batchSize: 5 })
-    })
-
-    it('ap_add_step — a batch step takes continueOnFailure but refuses retryOnFailure', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Error Handling Add Test')
-
-        const rejected = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Process in Batches',
-            loopItems: '{{trigger.items}}',
-            retryOnFailure: true,
-        })
-        expect(text(rejected)).toContain('❌')
-        expect(text(rejected)).toContain('retryOnFailure is not supported')
-
-        const accepted = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Process in Batches',
-            loopItems: '{{trigger.items}}',
-            continueOnFailure: true,
-        })
-        expect(text(accepted)).not.toContain('❌')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings.errorHandlingOptions).toMatchObject({
-            continueOnFailure: { value: true },
-            retryOnFailure: { value: false },
-        })
-    })
-
-    it('ap_add_step — refuses continueOnFailure on a step type that cannot carry it', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Loop Error Handling Add Test')
-
-        const result = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.LOOP_ON_ITEMS,
-            displayName: 'My Loop',
-            loopItems: '{{trigger.items}}',
-            continueOnFailure: true,
-        })
-
-        expect(text(result)).toContain('❌')
-        expect(text(result)).toContain(FlowActionType.LOOP_ON_ITEMS)
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction).toBeUndefined()
-    })
-
-    it('ap_add_step — ignores a false error-handling flag on LOOP and ROUTER steps but refuses true on a ROUTER', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'False Error Handling Add Test')
-
-        const loop = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.LOOP_ON_ITEMS,
-            displayName: 'My Loop',
-            loopItems: '{{trigger.items}}',
-            continueOnFailure: false,
-            retryOnFailure: false,
-        })
-        expect(text(loop)).toContain('✅')
-
-        const router = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'step_1',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.ROUTER,
-            displayName: 'My Router',
-            continueOnFailure: false,
-        })
-        expect(text(router)).toContain('✅')
-
-        const rejected = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'step_2',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.ROUTER,
-            displayName: 'Other Router',
-            continueOnFailure: true,
-        })
-        expect(rejected.isError).toBe(true)
-        expect(text(rejected)).toContain(FlowActionType.ROUTER)
-    })
-
-    it('ap_build_flow — ignores a false error-handling flag on a loop step', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-
-        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
-            flowName: 'Loop False Flag Flow',
-            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
-            steps: [{ type: FlowActionType.LOOP_ON_ITEMS, displayName: 'My Loop', loopItems: '{{trigger.items}}', continueOnFailure: false, retryOnFailure: false }],
-        })
-
-        expect(text(result)).not.toContain('❌')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: result.structuredContent.flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.type).toBe(FlowActionType.LOOP_ON_ITEMS)
-    })
-
-    it('ap_add_step — a batch inside another batch reports the reason', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Nested Batch Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}' })
-
-        const result = await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'step_1',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.INSIDE_BATCH,
-            stepType: FlowActionType.PROCESS_IN_BATCHES,
-            displayName: 'Inner Batch',
-            loopItems: '{{trigger.items}}',
-        })
-
-        expect(result.isError).toBe(true)
-        expect(text(result)).toContain('cannot be placed inside another Process in Batches step')
-    })
-
-    it('ap_update_step — a batch step takes continueOnFailure but refuses retryOnFailure', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Error Handling Update Test')
-
-        await addBatchStep({ mcp, platformId: ctx.platform.id, flowId, items: '{{trigger.items}}' })
-
-        const rejected = await apUpdateStepTool({ mcp }, mockLog).execute({
-            flowId,
-            stepName: 'step_1',
-            retryOnFailure: true,
-        })
-        expect(text(rejected)).toContain('retryOnFailure is not supported')
-
-        const accepted = await apUpdateStepTool({ mcp }, mockLog).execute({
-            flowId,
-            stepName: 'step_1',
-            continueOnFailure: true,
-        })
-        expect(text(accepted)).not.toContain('❌')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings.errorHandlingOptions).toMatchObject({
-            continueOnFailure: { value: true },
-            retryOnFailure: { value: false },
-        })
-    })
-
-    it('ap_update_step — rejects batchSize on a non-batch step', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Batch Size On Loop Test')
-
-        await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.LOOP_ON_ITEMS,
-            displayName: 'My Loop',
-            loopItems: '{{trigger.items}}',
-        })
-
-        const result = await apUpdateStepTool({ mcp }, mockLog).execute({
-            flowId,
-            stepName: 'step_1',
-            batchSize: 5,
-        })
-
-        expect(result.isError).toBe(true)
-        expect(text(result)).toContain('❌')
-        expect(text(result)).toContain('PROCESS_IN_BATCHES')
-        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })
-        expect(flow.version.trigger.nextAction.settings.batchSize).toBeUndefined()
-    })
-
-    it('ap_update_step — rejects loopItems on a step that is not a loop or a batch', async () => {
-        const ctx = await createTestContext(app)
-        const mcp = makeMcp(ctx.project.id)
-        const flowId = await createFlowAndGetId(mcp, 'Loop Items On Code Test')
-
-        await apAddStepTool({ mcp }, mockLog).execute({
-            flowId,
-            parentStepName: 'trigger',
-            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
-            stepType: FlowActionType.CODE,
-            displayName: 'My Code Step',
-        })
-
-        const result = await apUpdateStepTool({ mcp }, mockLog).execute({
-            flowId,
-            stepName: 'step_1',
-            loopItems: '{{trigger.items}}',
-        })
-
-        expect(result.isError).toBe(true)
-        expect(text(result)).toContain('PROCESS_IN_BATCHES')
     })
 })

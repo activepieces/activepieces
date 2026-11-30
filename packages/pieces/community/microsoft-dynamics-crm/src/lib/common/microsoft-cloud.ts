@@ -22,6 +22,5 @@ function resolveCloudHost(cloudLoginHost: string | undefined | null): string {
 }
 
 export function getMicrosoftCloudFromAuth(auth: OAuth2PropertyValue): string {
-  const cloud = auth.props?.['cloud'];
-  return resolveCloudHost(typeof cloud === 'string' ? cloud : undefined);
+  return resolveCloudHost(auth.props?.['cloud'] as string | undefined);
 }

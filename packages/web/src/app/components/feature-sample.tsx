@@ -1,44 +1,115 @@
-import { UpgradeLocationInWebApp } from '@activepieces/shared';
+import {
+  ApEdition,
+  ApFlagId,
+  PlatformAdminSurface,
+} from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-} from 'react';
+import { ExternalLink, Lock } from 'lucide-react';
+import { createContext, ReactNode, useContext } from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
-  LockedFeatureCard,
   FeatureKey,
-  useLockedFeature,
+  FeatureTier,
+  RequestTrial,
+  TIER_LABELS,
+  useUpgradeClick,
 } from '@/features/billing';
+import { flagsHooks } from '@/hooks/flags-hooks';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 
-import { AdminPageLockContext } from './admin/admin-page';
+import { LockedCallout } from './admin/locked-callout';
 
 export function FeatureSample({
   locked,
   title,
+  description,
+  tier,
+  documentationUrl,
   featureKey,
+  showContactSales = true,
   children,
 }: FeatureSampleProps) {
-  const lockedFeature = useLockedFeature({ unlocked: !locked, featureKey });
-  if (!lockedFeature.locked) {
-    return <>{children}</>;
+  const upgradeClick = useUpgradeClick();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+
+  if (!locked) {
+    return children;
   }
+
+  const isCommunity = edition === ApEdition.COMMUNITY;
+
   return (
-    <LockedPreview
-      callout={
-        <LockedFeatureCard
-          featureKey={featureKey}
-          fallbackHeadline={t(title)}
-          locationInWebApp={UpgradeLocationInWebApp.SAMPLE}
-        />
-      }
-    >
-      {children}
-    </LockedPreview>
+    <div className="relative flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
+      <div
+        inert
+        aria-hidden
+        className="flex flex-1 min-h-0 min-w-0 flex-col pointer-events-none select-none opacity-25"
+      >
+        <InsideFeatureSampleContext.Provider value={true}>
+          {children}
+        </InsideFeatureSampleContext.Provider>
+      </div>
+
+      <div className="absolute inset-0 grid place-items-center overflow-auto p-6">
+        <LockedCallout
+          variant="overlay"
+          icon={<Lock />}
+          title={t(title)}
+          description={
+            description !== undefined && description !== ''
+              ? t(description)
+              : undefined
+          }
+        >
+          {isCommunity ? (
+            <div className="flex flex-col items-start gap-3">
+              {showContactSales && featureKey !== undefined && (
+                <RequestTrial
+                  featureKey={featureKey}
+                  surface={PlatformAdminSurface.SAMPLE}
+                />
+              )}
+              <a
+                {...adminControl(AdminControl.PLAN_SAMPLE_LINK)}
+                href={documentationUrl ?? ENTERPRISE_DOCUMENTATION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sm font-medium text-accent-11 hover:underline"
+              >
+                {t('Read the docs')}
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+          ) : (
+            <Button
+              className="w-full"
+              onClick={() =>
+                upgradeClick({
+                  feature: featureKey,
+                  tier,
+                  surface: PlatformAdminSurface.SAMPLE,
+                })
+              }
+            >
+              {tier === undefined
+                ? t('Upgrade to unlock')
+                : t('Upgrade to {tier}', { tier: TIER_LABELS[tier] })}
+            </Button>
+          )}
+          {tier !== undefined && !isCommunity && (
+            <>
+              <div className="h-px w-full bg-gray-6" />
+              <span className="text-xs text-gray-11">
+                {t('Included with the {tier} plan and above.', {
+                  tier: TIER_LABELS[tier],
+                })}
+              </span>
+            </>
+          )}
+        </LockedCallout>
+      </div>
+    </div>
   );
 }
 
@@ -46,50 +117,18 @@ export function useInsideFeatureSample(): boolean {
   return useContext(InsideFeatureSampleContext);
 }
 
-function LockedPreview({
-  callout,
-  children,
-}: {
-  callout: ReactNode;
-  children: ReactNode;
-}) {
-  const [claimed, setClaimed] = useState(false);
-  const claim = useCallback(() => setClaimed(true), []);
-  const lock = useMemo(() => ({ callout, claim }), [callout, claim]);
-
-  return (
-    <AdminPageLockContext.Provider value={lock}>
-      <InsideFeatureSampleContext.Provider value={true}>
-        <div
-          className={
-            claimed
-              ? 'contents'
-              : 'flex min-h-0 w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6'
-          }
-        >
-          {claimed ? null : callout}
-          <div
-            inert={!claimed}
-            aria-hidden={!claimed}
-            className={
-              claimed
-                ? 'contents'
-                : 'pointer-events-none flex min-h-0 flex-1 select-none flex-col opacity-50 grayscale mask-b-from-40%'
-            }
-          >
-            {children}
-          </div>
-        </div>
-      </InsideFeatureSampleContext.Provider>
-    </AdminPageLockContext.Provider>
-  );
-}
-
 const InsideFeatureSampleContext = createContext(false);
 
-type FeatureSampleProps = {
+const ENTERPRISE_DOCUMENTATION_URL =
+  'https://www.activepieces.com/docs/install/configuration/overview#enterprise-edition-optional';
+
+export type FeatureSampleProps = {
   locked: boolean;
-  featureKey: FeatureKey;
+  featureKey?: FeatureKey;
+  showContactSales?: boolean;
   title: string;
+  description?: string;
+  tier?: FeatureTier;
+  documentationUrl?: string;
   children: ReactNode;
 };

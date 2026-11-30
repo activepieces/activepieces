@@ -1,15 +1,13 @@
 import { SeekPage, tryCatch } from '@activepieces/core-utils'
-import { AdjustUnconsumableFeatureQuantityParams, CancelSubscriptionRequest, CheckoutPlanParamsSchema, CheckoutSessionResponse, ConsumableProductAutoTopupParams, isNil, PlatformBillingInformation, PrincipalType, ProjectCreditUsage, PurchasablePlan, SelfServeTrialInfo, SetupPaymentParams } from '@activepieces/shared'
+import { AdjustUnconsumableFeatureQuantityParams, CancelSubscriptionRequest, CheckoutPlanParamsSchema, CheckoutSessionResponse, ConsumableProductAutoTopupParams, isNil, PlatformBillingInformation, PrincipalType, ProjectCreditUsage, PurchasablePlan, SetupPaymentParams } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
-import { authnRateLimit } from '../../../core/security/rate-limit'
 import { getEntitlementsForceRefreshKey } from '../../../database/redis/keys'
 import { distributedStore } from '../../../database/redis-connections'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
-import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { billingProvider } from '../../../platform/billing-provider'
 import { platformService } from '../../../platform/platform.service'
 import { userService } from '../../../user/user-service'
@@ -20,7 +18,6 @@ const FORCE_REFRESH_DEDUP_SECONDS = 60
 const DEFAULT_USAGE_PAGE_SIZE = 10
 
 export const platformPlanController: FastifyPluginAsyncZod = async (app) => {
-    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/billing'))
 
     app.get('/info', InfoRequest, async (request) => {
         return getBillingInformation(request.log, request.principal.platform.id)
@@ -87,7 +84,7 @@ export const platformPlanController: FastifyPluginAsyncZod = async (app) => {
         await provider.refreshEntitlements(platformId)
     })
 
-    app.post('/portal', { config: BILLING_CHANGE_ONLY_BY_HAND }, async (request) => {
+    app.post('/portal', { config: PLATFORM_ADMIN_ONLY }, async (request) => {
         const { url } = await billingProvider.get(request.log).getBillingPortalUrl({ platformId: request.principal.platform.id })
         return url
     })
@@ -122,10 +119,6 @@ export const platformPlanController: FastifyPluginAsyncZod = async (app) => {
         return {}
     })
 
-    app.post('/self-serve-trial', StartSelfServeTrialRequest, async (request) => {
-        return billingProvider.get(request.log).startSelfServeTrial(request.principal.platform.id)
-    })
-
     app.post('/setup-payment', SetupPaymentRequest, async (request) => {
         return billingProvider.get(request.log).setupPayment({
             redirectUrl: request.body.redirectUrl,
@@ -136,15 +129,14 @@ export const platformPlanController: FastifyPluginAsyncZod = async (app) => {
 
 async function getBillingInformation(log: FastifyBaseLogger, platformId: string): Promise<PlatformBillingInformation> {
     const platform = await platformService(log).getOneOrThrow(platformId)
-    const [platformPlan, usage, overview, billingEnforced, selfServeTrial] = await Promise.all([
+    const [platformPlan, usage, overview, billingEnforced] = await Promise.all([
         platformPlanService(log).getOrCreateForPlatform(platform.id),
         platformPlanService(log).getUsage(platform.id),
         billingProvider.get(log).getBillingOverview(platform.id),
         billingProvider.get(log).isBillingEnforced(platform.id),
-        billingProvider.get(log).getSelfServeTrialInfo({ platformId: platform.id }),
     ])
 
-    const { startDate: billingPeriodStart, endDate: nextBillingDate, nextBillingAmount, cancelAt, trialEndsAt, planName: autumnPlanName, scheduledPlanName, hasPaymentMethod, creditsResetInterval, planInterval, creditsFeature, appSumoCreditsFeature, seatsFeature, includedSeats, additionalSeats, unavailable: billingUnavailable } = overview
+    const { startDate: billingPeriodStart, endDate: nextBillingDate, nextBillingAmount, cancelAt, trialEndsAt, planName: autumnPlanName, scheduledPlanName, billingPortalAvailable, creditsResetInterval, planInterval, creditsFeature, appSumoCreditsFeature, seatsFeature, includedSeats, additionalSeats, unavailable: billingUnavailable } = overview
 
     const usageWithCredits = usage.creditsRemaining === null
         ? { ...usage, creditsUsed: await fetchUnlimitedCreditsUsed({ log, platformId: platform.id, startDate: billingPeriodStart, endDate: nextBillingDate, fallback: usage.creditsUsed }) }
@@ -164,13 +156,11 @@ async function getBillingInformation(log: FastifyBaseLogger, platformId: string)
         creditsFeature,
         appSumoCreditsFeature,
         seatsFeature,
-        hasPaymentMethod,
+        billingPortalAvailable,
         billingEnforced,
         billingUnavailable,
         includedSeats,
         additionalSeats,
-        selfServeTrial,
-        rewardedInvitesLeft: overview.rewardedInvitesLeft ?? null,
     }
 }
 
@@ -203,18 +193,8 @@ const PLATFORM_ADMIN_ONLY = {
     security: securityAccess.platformAdminOnly([PrincipalType.USER]),
 }
 
-const BILLING_READ_WITHOUT_LICENSE_KEY = {
-    ...PLATFORM_ADMIN_ONLY,
-    mcp: { redact: ['plan.licenseKey'] },
-}
-
-const BILLING_CHANGE_ONLY_BY_HAND = {
-    ...PLATFORM_ADMIN_ONLY,
-    mcp: { deny: true },
-}
-
 const InfoRequest = {
-    config: BILLING_READ_WITHOUT_LICENSE_KEY,
+    config: PLATFORM_ADMIN_ONLY,
     schema: {
         response: {
             [StatusCodes.OK]: PlatformBillingInformation,
@@ -223,7 +203,7 @@ const InfoRequest = {
 }
 
 const RefreshRequest = {
-    config: BILLING_READ_WITHOUT_LICENSE_KEY,
+    config: PLATFORM_ADMIN_ONLY,
     schema: {
         response: {
             [StatusCodes.OK]: PlatformBillingInformation,
@@ -262,18 +242,18 @@ const CheckoutRequest = {
             [StatusCodes.OK]: CheckoutSessionResponse,
         },
     },
-    config: BILLING_CHANGE_ONLY_BY_HAND,
+    config: PLATFORM_ADMIN_ONLY,
 }
 
 const CancelRequest = {
-    config: BILLING_CHANGE_ONLY_BY_HAND,
+    config: PLATFORM_ADMIN_ONLY,
     schema: {
         body: CancelSubscriptionRequest,
     },
 }
 
 const ReactivateRequest = {
-    config: BILLING_CHANGE_ONLY_BY_HAND,
+    config: PLATFORM_ADMIN_ONLY,
 }
 
 
@@ -286,7 +266,7 @@ const AdjustUnconsumableFeatureQuantityRequest = {
             }),
         },
     },
-    config: BILLING_CHANGE_ONLY_BY_HAND,
+    config: PLATFORM_ADMIN_ONLY,
 }
 
 const ActivateLicenseRequest = {
@@ -305,7 +285,7 @@ const ConsumableProductAutoTopupRequest = {
             [StatusCodes.OK]: z.object({}),
         },
     },
-    config: BILLING_CHANGE_ONLY_BY_HAND,
+    config: PLATFORM_ADMIN_ONLY,
 }
 
 const SetupPaymentRequest = {
@@ -317,19 +297,7 @@ const SetupPaymentRequest = {
             }),
         },
     },
-    config: BILLING_CHANGE_ONLY_BY_HAND,
-}
-
-const StartSelfServeTrialRequest = {
-    schema: {
-        response: {
-            [StatusCodes.OK]: SelfServeTrialInfo,
-        },
-    },
-    config: {
-        ...BILLING_CHANGE_ONLY_BY_HAND,
-        rateLimit: authnRateLimit,
-    },
+    config: PLATFORM_ADMIN_ONLY,
 }
 
 type RefreshWhenAppliedImmediatelyParams = {

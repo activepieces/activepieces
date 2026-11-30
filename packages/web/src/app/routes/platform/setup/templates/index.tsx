@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
-import { useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -26,11 +27,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { PieceIconList } from '@/features/pieces';
-import {
-  templateKeys,
-  templatesApi,
-  templatesMutations,
-} from '@/features/templates';
+import { templatesApi, templatesMutations } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
@@ -40,20 +37,20 @@ import { CreateTemplateDialog } from './create-template-dialog';
 import { UpdateTemplateDialog } from './update-template-dialog';
 
 const PlatformTemplatesPage = () => {
+  const [searchParams] = useSearchParams();
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.manageTemplatesEnabled;
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: [...templateKeys.all, 'platform'],
+    queryKey: ['templates', searchParams.toString()],
     staleTime: 0,
-    queryFn: () => templatesApi.list({ type: TemplateType.CUSTOM }),
+    queryFn: () => {
+      return templatesApi.list({
+        type: TemplateType.CUSTOM,
+      });
+    },
   });
-  const templatesPage = isSample ? sampleData.templatesPage() : data;
-  const newestFirst = templatesPage && {
-    ...templatesPage,
-    data: [...templatesPage.data].sort(
-      (a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id),
-    ),
-  };
+
+  const [selectedRows, setSelectedRows] = useState<Template[]>([]);
 
   const bulkDeleteMutation = templatesMutations.useBulkDeleteTemplates({
     onSuccess: () => {
@@ -77,15 +74,41 @@ const PlatformTemplatesPage = () => {
             table.getRowModel().rows.length > 0 &&
             table.getRowModel().rows.every((row) => row.getIsSelected())
           }
-          onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
+          onCheckedChange={(value) => {
+            table.toggleAllRowsSelected(!!value);
+            const allRows = table.getRowModel().rows.map((row) => row.original);
+            setSelectedRows(value ? allRows : []);
+          }}
         />
       ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-        />
-      ),
+      cell: ({ row }) => {
+        const isChecked = selectedRows.some(
+          (selectedRow) => selectedRow.id === row.original.id,
+        );
+
+        return (
+          <Checkbox
+            checked={isChecked}
+            onCheckedChange={(value) => {
+              let newSelectedRows = [...selectedRows];
+              if (value) {
+                const exists = newSelectedRows.some(
+                  (selectedRow) => selectedRow.id === row.original.id,
+                );
+                if (!exists) {
+                  newSelectedRows.push(row.original);
+                }
+              } else {
+                newSelectedRows = newSelectedRows.filter(
+                  (selectedRow) => selectedRow.id !== row.original.id,
+                );
+              }
+              setSelectedRows(newSelectedRows);
+              row.toggleSelected(!!value);
+            }}
+          />
+        );
+      },
     },
     {
       accessorKey: 'name',
@@ -137,7 +160,7 @@ const PlatformTemplatesPage = () => {
     () => [
       {
         render: (
-          selectedRows: RowDataWithActions<Template>[],
+          _selectedRows: RowDataWithActions<Template>[],
           resetSelection: () => void,
         ) => (
           <div onClick={(e) => e.stopPropagation()}>
@@ -153,6 +176,7 @@ const PlatformTemplatesPage = () => {
                   selectedRows.map((row) => row.id),
                 );
                 resetSelection();
+                setSelectedRows([]);
               }}
             >
               {selectedRows.length > 0 && (
@@ -171,7 +195,7 @@ const PlatformTemplatesPage = () => {
         ),
       },
     ],
-    [bulkDeleteMutation],
+    [selectedRows, bulkDeleteMutation],
   );
 
   return (
@@ -200,10 +224,8 @@ const PlatformTemplatesPage = () => {
         )}
         emptyStateIcon={<FileText />}
         columns={columnsWithCheckbox}
-        getRowId={(template) => template.id}
-        page={newestFirst}
-        pageInBrowser
-        hideFooterUntilNeeded
+        page={isSample ? sampleData.templatesPage() : data}
+        hidePagination={true}
         isLoading={isLoading}
         isError={isError}
         errorStateEntity={t('templates')}

@@ -79,10 +79,6 @@ export const PlatformPlanEntity = new EntitySchema<PlatformPlanSchema>({
         managePiecesEnabled: {
             type: Boolean,
         },
-        customPiecesEnabled: {
-            type: Boolean,
-            default: false,
-        },
         manageTemplatesEnabled: {
             type: Boolean,
         },
@@ -118,10 +114,6 @@ export const PlatformPlanEntity = new EntitySchema<PlatformPlanSchema>({
         },
         scimEnabled: {
             type: Boolean,
-        },
-        multipleEmailDomainsEnabled: {
-            type: Boolean,
-            default: false,
         },
         licenseKey: {
             type: String,

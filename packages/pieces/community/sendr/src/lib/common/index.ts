@@ -1,4 +1,4 @@
-import { httpClient, HttpMethod, HttpMessageBody, HttpResponse } from '@activepieces/pieces-common';
+import { httpClient, HttpMethod, AuthenticationType, HttpMessageBody, HttpResponse } from '@activepieces/pieces-common';
 import { Property } from '@activepieces/pieces-framework';
 import { sendrAuth } from '../auth';
 
@@ -20,7 +20,10 @@ export async function sendrApiCall<T extends HttpMessageBody>({
   return await httpClient.sendRequest<T>({
     method,
     url: `${BASE_URL}${path}`,
-    headers: { 'X-API-Key': token },
+    authentication: {
+      type: AuthenticationType.BEARER_TOKEN,
+      token,
+    },
     queryParams,
     body,
   });

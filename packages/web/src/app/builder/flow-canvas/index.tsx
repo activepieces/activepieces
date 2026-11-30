@@ -1,7 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import {
   FlowActionType,
-  flowCanvasUtils as sharedFlowCanvasUtils,
   flowStructureUtil,
   FlowTriggerType,
   FlowVersion,
@@ -17,6 +16,7 @@ import {
   PanOnScrollMode,
   useKeyPress,
   BackgroundVariant,
+  getNodesBounds,
   CoordinateExtent,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -70,7 +70,6 @@ export const FlowCanvas = React.memo(
     const containerRef = useRef<HTMLDivElement>(null);
     useShowChevronNextToSelection();
     flowCanvasHooks.useFocusOnStep();
-    flowCanvasHooks.usePanToFlashedStep();
     useHandleKeyPressOnCanvas();
     flowCanvasHooks.useResizeCanvas(containerRef, setHasCanvasBeenInitialised);
     const reactFlowStore = useStoreApi();
@@ -160,7 +159,7 @@ export const FlowCanvas = React.memo(
         .filter((step) => !isNil(step));
       selectedSteps.forEach((step) => {
         if (
-          sharedFlowCanvasUtils.isLoopOrBatchStep(step) ||
+          step.type === FlowActionType.LOOP_ON_ITEMS ||
           flowStructureUtil.isBranchedAction(step) ||
           flowStructureUtil.hasContinueOnFailureBranches(step)
         ) {
@@ -185,12 +184,19 @@ export const FlowCanvas = React.memo(
     const translateExtent = useMemo(() => {
       const windowWidth = window.innerWidth;
       const windowHeight = window.innerHeight + 100;
-      const positions = graph.nodes.map((node) => node.position);
-      const xs = positions.map((position) => position.x);
-      const ys = positions.map((position) => position.y);
+      const nodes = graph.nodes;
+      const graphRectangle = getNodesBounds(nodes);
+      const start = {
+        x: graphRectangle.x - windowWidth,
+        y: graphRectangle.y - windowHeight,
+      };
+      const end = {
+        x: graphRectangle.x + graphRectangle.width + windowWidth,
+        y: graphRectangle.y + graphRectangle.height + windowHeight,
+      };
       const extent: CoordinateExtent = [
-        [Math.min(...xs) - windowWidth, Math.min(...ys) - windowHeight],
-        [Math.max(...xs) + windowWidth, Math.max(...ys) + windowHeight],
+        [start.x, start.y],
+        [end.x, end.y],
       ];
       return extent;
     }, [graphKey]);
@@ -261,7 +267,6 @@ FlowCanvas.displayName = 'FlowCanvas';
 const getChildrenKey = (step: Step) => {
   switch (step.type) {
     case FlowActionType.LOOP_ON_ITEMS:
-    case FlowActionType.PROCESS_IN_BATCHES:
       return step.firstLoopAction ? step.firstLoopAction.name : '';
     case FlowActionType.ROUTER:
     case FlowActionType.AI_ROUTER:

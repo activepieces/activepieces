@@ -1,11 +1,7 @@
-import {
-  PlatformAdminLimit,
-  ProjectWithLimits,
-  TelemetryEventName,
-} from '@activepieces/shared';
+import { ProjectWithLimits, TelemetryEventName } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { PlusIcon } from '@/components/icons/plus';
@@ -18,8 +14,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-  LockedGem,
-  useLockedFeature,
+  PLATFORM_FEATURES,
+  useFeatureGate,
   useTeamProjectLimitGuard,
 } from '@/features/billing';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -33,78 +29,54 @@ export function CreateProjectButton({
   onCreate,
   className,
 }: CreateProjectButtonProps) {
-  const { hasReachedLimit, used, limit } = useTeamProjectLimitGuard({
-    projects,
+  const { hasReachedLimit, teamProjectLimitContent } = useTeamProjectLimitGuard(
+    { projects },
+  );
+  const projectsGate = useFeatureGate({
+    locked: hasReachedLimit,
+    feature: PLATFORM_FEATURES.projects,
   });
-  const lockedFeature = useLockedFeature({
-    unlocked: !hasReachedLimit,
-    featureKey: 'PROJECTS',
-  });
-  const [createOpen, setCreateOpen] = useState(false);
   const { capture } = useTelemetry();
-  const reportBlocked = () => {
-    capture({
-      name: TelemetryEventName.PLATFORM_ADMIN_GATE_BLOCKED,
-      payload: {
-        feature: 'PROJECTS',
-        control: AdminControl.PROJECTS_NEW_OPEN,
-      },
-    });
-    capture({
-      name: TelemetryEventName.PLATFORM_ADMIN_LIMIT_REACHED,
-      payload: {
-        limit: PlatformAdminLimit.TEAM_PROJECTS,
-        used,
-        allowed: limit ?? 0,
-      },
-    });
-  };
 
   const trigger = triggerFor({
     variant,
     className,
-    locked: lockedFeature.locked,
-    expanded: createOpen,
-    onClick: () => {
-      if (!lockedFeature.locked) {
-        setCreateOpen(true);
-        return;
-      }
-      reportBlocked();
-      lockedFeature.showLockedDialog();
-    },
+    crown: projectsGate.crown,
+    locked: projectsGate.locked,
   });
 
-  const triggerNode =
-    variant === 'icon' ? (
-      <TooltipTrigger
-        asChild
-        aria-label={
-          lockedFeature.locked
-            ? `${t('Create Project')}, ${t('Requires a plan upgrade')}`
-            : t('Create Project')
-        }
-      >
-        {trigger}
-      </TooltipTrigger>
-    ) : (
-      trigger
-    );
-
   const dialog = (
-    <>
-      {triggerNode}
-      <NewProjectDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreate={onCreate}
-        limitReached={lockedFeature.locked}
-        onLimitReached={() => {
-          reportBlocked();
-          lockedFeature.showLockedDialog();
-        }}
-      />
-    </>
+    <NewProjectDialog
+      onCreate={onCreate}
+      onBlocked={() =>
+        capture({
+          name: TelemetryEventName.PLATFORM_ADMIN_GATE_BLOCKED,
+          payload: {
+            feature: PLATFORM_FEATURES.projects.featureKey,
+            control: AdminControl.PROJECTS_NEW_OPEN,
+          },
+        })
+      }
+      gate={{
+        locked: hasReachedLimit,
+        content: teamProjectLimitContent,
+      }}
+    >
+      {variant === 'icon' ? (
+        <TooltipTrigger
+          asChild
+          aria-label={
+            projectsGate.locked
+              ? `${t('Create Project')}, ${t('Requires a plan upgrade')}`
+              : t('Create Project')
+          }
+        >
+          {trigger}
+        </TooltipTrigger>
+      ) : (
+        trigger
+      )}
+    </NewProjectDialog>
   );
 
   if (variant !== 'icon') {
@@ -117,7 +89,7 @@ export function CreateProjectButton({
       <TooltipContent side="bottom">
         <span className="flex flex-col">
           <span>{t('Create Project')}</span>
-          {lockedFeature.locked && (
+          {projectsGate.locked && (
             <span className="opacity-70">{t('Requires a plan upgrade')}</span>
           )}
         </span>
@@ -126,20 +98,10 @@ export function CreateProjectButton({
   );
 }
 
-function triggerFor({
-  variant,
-  className,
-  locked,
-  expanded,
-  onClick,
-}: TriggerForParams) {
-  const control = {
-    ...adminControl(locked ? undefined : AdminControl.PROJECTS_NEW_OPEN),
-    'aria-haspopup': DIALOG_POPUP,
-    'aria-expanded': expanded,
-    'data-testid': 'create-project-button',
-    onClick,
-  };
+function triggerFor({ variant, className, crown, locked }: TriggerForParams) {
+  const control = adminControl(
+    locked ? undefined : AdminControl.PROJECTS_NEW_OPEN,
+  );
   switch (variant) {
     case 'icon':
       return (
@@ -153,13 +115,13 @@ function triggerFor({
         </Button>
       );
     case 'full':
-      return locked ? (
+      return crown ? (
         <Button
           size="sm"
           className={cn('has-[>svg]:px-2.5', className)}
           {...control}
         >
-          <LockedGem />
+          {crown}
           {t('New Project')}
         </Button>
       ) : (
@@ -186,16 +148,13 @@ function triggerFor({
   }
 }
 
-const DIALOG_POPUP: React.AriaAttributes['aria-haspopup'] = 'dialog';
-
 type CreateProjectButtonVariant = 'icon' | 'full' | 'sidebar-menu';
 
 type TriggerForParams = {
   variant: CreateProjectButtonVariant;
   className?: string;
+  crown: React.ReactNode;
   locked: boolean;
-  expanded: boolean;
-  onClick?: () => void;
 };
 
 type CreateProjectButtonProps = {

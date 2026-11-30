@@ -10,7 +10,8 @@ export const getMeetingRecordingAction = createAction({
 	name: 'microsoft_teams_get_meeting_recording',
 	classification: 'SEARCH',
 	displayName: 'Get Meeting Recording',
-	description: 'Gets one meeting recording, or lists all of them.',
+	description:
+		'Retrieves recordings for a Teams meeting. Provide a Recording to fetch its metadata; omit it to list all available recordings.',
 	audience: 'human',
 	outputSchema: microsoftTeamsGetMeetingRecordingOutputSchema,
 	aiMetadata: {
@@ -20,7 +21,7 @@ export const getMeetingRecordingAction = createAction({
 	props: {
 		meetingIdentifierType: microsoftTeamsProps.meetingIdentifierType({ required: true }),
 		meetingIdentifierValue: microsoftTeamsProps.meetingIdentifierValue({ required: true }),
-		recordingId: microsoftTeamsProps.recordingId({ required: false, description: 'Leave empty to list all recordings.' }),
+		recordingId: microsoftTeamsProps.recordingId({ required: false }),
 	},
 	async run(context) {
 		const { meetingIdentifierType, meetingIdentifierValue, recordingId } = context.propsValue;

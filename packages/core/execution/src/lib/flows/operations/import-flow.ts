@@ -40,16 +40,13 @@ function _getImportOperationsForSteps(step: FlowAction | FlowTrigger | undefined
             })
         }
         switch (step.type) {
-            case FlowActionType.LOOP_ON_ITEMS:
-            case FlowActionType.PROCESS_IN_BATCHES: {
+            case FlowActionType.LOOP_ON_ITEMS: {
                 if (step.firstLoopAction) {
                     steps.push({
                         type: FlowOperationType.ADD_ACTION,
                         request: {
                             parentStep: step.name,
-                            stepLocationRelativeToParent: step.type === FlowActionType.LOOP_ON_ITEMS
-                                ? StepLocationRelativeToParent.INSIDE_LOOP
-                                : StepLocationRelativeToParent.INSIDE_BATCH,
+                            stepLocationRelativeToParent: StepLocationRelativeToParent.INSIDE_LOOP,
                             action: removeAnySubsequentAction(step.firstLoopAction),
                         },
                     })
@@ -147,8 +144,7 @@ function removeAnySubsequentAction(action: FlowAction): FlowAction {
             })
             break
         }
-        case FlowActionType.LOOP_ON_ITEMS:
-        case FlowActionType.PROCESS_IN_BATCHES: {
+        case FlowActionType.LOOP_ON_ITEMS: {
             delete clonedAction.firstLoopAction
             break
         }

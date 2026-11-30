@@ -1,6 +1,6 @@
 import { PlatformWithoutSensitiveData } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ArrowUpRight, Lock, LockKeyhole, MailIcon } from 'lucide-react';
+import { ArrowUpRight, LockKeyhole, MailIcon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -20,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ssoMutations } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { SignInMethodStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import GoogleIcon from '../../../../../assets/img/custom/auth/google-icon.svg';
@@ -30,18 +29,10 @@ export const SignInMethodsSection = ({
   refetch,
 }: SignInMethodsSectionProps) => {
   const samlConnected = !!platform.federatedAuthProviders?.saml;
-  const samlActionLabel = samlConnected ? t('Manage') : t('Set up');
   const [googleChange, setGoogleChange] = useState<boolean | null>(null);
   const [emailChange, setEmailChange] = useState<boolean | null>(null);
-  const {
-    selfHosted,
-    cloud,
-    locked,
-    verifiedDomains,
-    working,
-    isOnlyWorkingMethod,
-  } = useSignInMethods(platform);
-  const googleIconOn = !locked && platform.googleAuthEnabled;
+  const { selfHosted, working, isOnlyWorkingMethod } =
+    useSignInMethods(platform);
   const googleNotSetUp =
     selfHosted && platform.googleAuthEnabled && !working.google;
   const emailIsLastMethod = isOnlyWorkingMethod('email');
@@ -70,23 +61,12 @@ export const SignInMethodsSection = ({
   return (
     <AdminSection
       title={t('Sign-in methods')}
-      description={describeWhoItAppliesTo({ cloud, verifiedDomains })}
-      aside={
-        locked && (
-          <span className="flex items-center gap-1.5 text-sm text-gray-11">
-            <Lock className="size-3.5" />
-            {t('Verify your domain to unlock')}
-          </span>
-        )
-      }
+      description={t('Choose how people at your verified domain sign in.')}
     >
-      <SettingsPanel
-        flush
-        className={cn(locked && '**:data-[slot=settings-row]:opacity-50')}
-      >
+      <SettingsPanel flush>
         <SettingsRow
           media={
-            <MethodIcon on={!locked && samlConnected}>
+            <MethodIcon on={samlConnected}>
               <LockKeyhole />
             </MethodIcon>
           }
@@ -95,37 +75,31 @@ export const SignInMethodsSection = ({
               {t('Single sign-on')}
               <Badge variant="outline">{t('SAML 2.0')}</Badge>
               {samlConnected && (
-                <StatusDot
-                  status={SignInMethodStatus.CONNECTED}
-                  className="text-xs text-gray-11"
-                >
+                <StatusDot tone="success" className="text-xs text-gray-11">
                   {t('Connected')}
                 </StatusDot>
               )}
             </>
           }
         >
-          {locked ? (
-            <Button size="sm" variant="outline" disabled>
-              {samlActionLabel}
-            </Button>
-          ) : (
-            <Button asChild size="sm" variant="outline">
-              <Link
-                {...adminControl(AdminControl.SSO_SAML_OPEN)}
-                to={ssoPaths.samlSetup}
-              >
-                {samlActionLabel}
-              </Link>
-            </Button>
-          )}
+          <Button asChild size="sm" variant="outline">
+            <Link
+              {...adminControl(AdminControl.SSO_SAML_OPEN)}
+              to={ssoPaths.samlSetup}
+            >
+              {samlConnected ? t('Manage') : t('Set up')}
+            </Link>
+          </Button>
         </SettingsRow>
 
         <SettingsRow
           media={
-            <MethodIcon on={googleIconOn}>
+            <MethodIcon on={platform.googleAuthEnabled}>
               <img
-                className={cn('size-4', !googleIconOn && 'grayscale')}
+                className={cn(
+                  'size-4',
+                  !platform.googleAuthEnabled && 'grayscale',
+                )}
                 src={GoogleIcon}
                 alt=""
               />
@@ -136,10 +110,7 @@ export const SignInMethodsSection = ({
               {t('Continue with Google')}
               <Badge variant="outline">{t('OAuth 2.0')}</Badge>
               {googleNotSetUp && (
-                <StatusDot
-                  status={SignInMethodStatus.NOT_SET_UP}
-                  className="text-xs text-gray-11"
-                >
+                <StatusDot tone="warning" className="text-xs text-gray-11">
                   {t('Not set up')}
                 </StatusDot>
               )}
@@ -159,13 +130,13 @@ export const SignInMethodsSection = ({
             aria-label={t('Continue with Google')}
             checked={platform.googleAuthEnabled}
             onCheckedChange={(checked) => setGoogleChange(checked)}
-            disabled={locked || isGoogleAuthPending}
+            disabled={isGoogleAuthPending}
           />
         </SettingsRow>
 
         <SettingsRow
           media={
-            <MethodIcon on={!locked && platform.emailAuthEnabled}>
+            <MethodIcon on={platform.emailAuthEnabled}>
               <MailIcon />
             </MethodIcon>
           }
@@ -176,7 +147,7 @@ export const SignInMethodsSection = ({
             aria-label={t('Email and password')}
             checked={platform.emailAuthEnabled}
             onCheckedChange={(checked) => setEmailChange(checked)}
-            disabled={locked || isEmailAuthPending}
+            disabled={isEmailAuthPending}
           />
         </SettingsRow>
       </SettingsPanel>
@@ -255,23 +226,6 @@ export const SignInMethodsSection = ({
   );
 };
 
-function describeWhoItAppliesTo({
-  cloud,
-  verifiedDomains,
-}: DescribeWhoItAppliesToParams): string {
-  if (!cloud) {
-    return t('Applies to everyone who signs in.');
-  }
-  if (verifiedDomains.length > 0) {
-    return t('Applies to people at {domain}. Guests can use any method.', {
-      domain: verifiedDomains.join(', '),
-    });
-  }
-  return t(
-    'Applies to people with your company email. Guests can use any method.',
-  );
-}
-
 const LastMethodWarning = () =>
   t(
     "You can't turn this off while it's the only way to sign in. Turn on another sign-in method first.",
@@ -299,11 +253,6 @@ const MethodIcon = ({ on, children }: { on: boolean; children: ReactNode }) => (
     {children}
   </div>
 );
-
-type DescribeWhoItAppliesToParams = {
-  cloud: boolean;
-  verifiedDomains: string[];
-};
 
 type SignInMethodsSectionProps = {
   platform: PlatformWithoutSensitiveData;

@@ -2,31 +2,16 @@ import { createAction, OAuth2PropertyValue, Property } from '@activepieces/piece
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
 import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { excelCommon } from '../common/common';
 
 export const lookupTableColumnAction = createAction({
   auth: excelAuth,
   name: 'lookup_table_column',
   classification: 'SEARCH',
-  description: 'Look up a value in a table column named by its header.',
+  description: 'Lookup a value in a table column in a worksheet',
   audience: 'both',
   aiMetadata: { description: 'Find rows in a defined Excel table where a named column exactly equals a given value, returning the first match by default or all matches when Return All Matches is enabled. Use to look up table records by a key; throws if the named column does not exist. Read-only and idempotent.', idempotent: true },
-  displayName: 'Look Up Table Column',
-  propertyGroups: [
-    {
-      key: 'workbook',
-      display: 'section',
-      label: 'Workbook',
-      icon: 'file',
-      props: ['storageSource', 'siteId', 'documentId', 'workbookId', 'worksheetId', 'tableId'],
-    },
-    {
-      key: 'search',
-      display: 'section',
-      label: 'Search',
-      icon: 'filter',
-      props: ['lookup_column', 'lookup_value', 'return_all_matches'],
-    },
-  ],
+  displayName: 'Lookup Table Column',
   props: {
     storageSource: commonProps.storageSource,
     siteId: commonProps.siteId,
@@ -35,22 +20,18 @@ export const lookupTableColumnAction = createAction({
     worksheetId: commonProps.worksheetId,
     tableId: commonProps.tableId,
     lookup_column: Property.ShortText({
-      displayName: 'Column Name',
-      description: 'Exact header text.',
-      placeholder: 'Email',
-      width: 'half',
+      displayName: 'Lookup Column',
+      description: 'The column name to lookup the value in',
       required: true,
     }),
     lookup_value: Property.ShortText({
-      displayName: 'Value',
-      description: 'Rows whose cell equals this are returned.',
-      placeholder: 'jane@example.com',
-      width: 'half',
+      displayName: 'Lookup Value',
+      description: 'The value to lookup',
       required: true,
     }),
     return_all_matches: Property.Checkbox({
       displayName: 'Return All Matches',
-      description: 'Off returns the first match only.',
+      description: 'If checked, all matching rows will be returned',
       required: false,
       defaultValue: false,
     }),
@@ -70,16 +51,16 @@ export const lookupTableColumnAction = createAction({
     const client = createMSGraphClient(auth['access_token'], cloud);
 
     const rowsResponse = await client
-      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/tables/${tableId}/rows`)
+      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/tables/${tableId}/rows`)
       .get();
 
     const columnsResponse = await client
-      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/tables/${tableId}/columns`)
+      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/tables/${tableId}/columns`)
       .get();
 
     const columns = columnsResponse.value;
     const columnIndex = columns.findIndex(
-      (column: { name: string }) => column.name === lookupColumn
+      (column: any) => column.name === lookupColumn
     );
 
     if (columnIndex === -1) {
@@ -87,13 +68,12 @@ export const lookupTableColumnAction = createAction({
     }
 
     const rows = rowsResponse.value;
-    const matchedRows = rows.filter((row: { values: unknown[][] }) => {
-      const cell = row.values[0][columnIndex];
-      return cell === lookupValue || String(cell) === lookupValue;
-    });
+    const matchedRows = rows.filter(
+      (row: any) => row.values[0][columnIndex] === lookupValue
+    );
 
     const matchedValues = matchedRows.map(
-      (row: { values: unknown[][] }) => row.values[0]
+      (row: { values: any[] }) => row.values[0]
     );
 
     if (returnAllMatches) {

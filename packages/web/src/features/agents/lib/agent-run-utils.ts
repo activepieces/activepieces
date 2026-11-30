@@ -5,14 +5,14 @@ import {
 import { t } from 'i18next';
 import { CircleAlert, CircleCheck, LucideIcon, Play } from 'lucide-react';
 
-function getStatusIcon(status: AgentConversationStatus): LucideIcon {
+function getStatusIcon(status: AgentConversationStatus): AgentRunStatusIcon {
   switch (status) {
     case AgentConversationStatus.STREAMING:
-      return Play;
+      return { Icon: Play, variant: 'default' };
     case AgentConversationStatus.ERROR:
-      return CircleAlert;
+      return { Icon: CircleAlert, variant: 'error' };
     case AgentConversationStatus.IDLE:
-      return CircleCheck;
+      return { Icon: CircleCheck, variant: 'default' };
   }
 }
 
@@ -39,4 +39,9 @@ export const agentRunUtils = {
   getStatusIcon,
   getStatusLabel,
   getDurationMs,
+};
+
+export type AgentRunStatusIcon = {
+  Icon: LucideIcon;
+  variant: 'default' | 'error' | 'success';
 };

@@ -13,15 +13,14 @@ import { newSubscriberCreatedTrigger } from './lib/triggers/new-subscriber-creat
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { beehiivAuth } from './lib/common/auth';
-import { apiKeyOf, BEEHIIV_API_URL } from './lib/common/client';
-import { beehiivAiActions } from './lib/actions/ai';
+import { BEEHIIV_API_URL } from './lib/common/client';
 
 export const beehiiv = createPiece({
 	displayName: 'Beehiiv',
 	auth: beehiivAuth,
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/beehiiv.png',
-	authors: ['onyedikachi-david', 'kishanprmr', 'tosh2308', 'OdaiAhmed99'],
+	authors: ['onyedikachi-david', 'kishanprmr', 'tosh2308'],
 	categories: [PieceCategory.MARKETING],
 	actions: [
 		createSubscriptionAction,
@@ -31,7 +30,6 @@ export const beehiiv = createPiece({
 		addSubscriptionToAutomationAction,
 		listAutomationsAction,
 		listPostsAction,
-		...beehiivAiActions,
 		createCustomApiCallAction({
 			auth: beehiivAuth,
 			baseUrl: () => BEEHIIV_API_URL,
@@ -43,7 +41,7 @@ export const beehiiv = createPiece({
 			},
 			authMapping: async (auth) => {
 				return {
-					Authorization: `Bearer ${apiKeyOf(auth)}`,
+					Authorization: `Bearer ${auth.secret_text}`,
 				};
 			},
 		}),

@@ -5,149 +5,115 @@ import {
 } from '@activepieces/pieces-common';
 import { SendyAuthType } from './auth';
 
-export const sendyApi = {
-  getBrands,
-  getLists,
-  subscribe,
-  unsubscribe,
-  deleteSubscriber,
-  status,
-  count,
-  createCampaign,
+type KeyValuePair = { [key: string]: string | boolean | undefined };
+
+const isSuccess = (text: string) => {
+  // The following terms are found in success messages from the Sendy API
+  const terms = [
+    'created',
+    'scheduled',
+    'subscribed',
+    'unconfirmed',
+    'bounced',
+    'complained',
+    'true',
+    '1',
+  ];
+  const lowercase = text.toLowerCase();
+  return terms.some((term) => lowercase.includes(term.toLowerCase()));
 };
 
-async function getBrands({ auth }: { auth: SendyAuthType }) {
-  return sendyPostAPI({ api: '/api/brands/get-brands.php', auth });
-}
-
-async function getLists({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({ api: '/api/lists/get-lists.php', auth, body: data });
-}
-
-async function subscribe({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({
-    api: '/subscribe',
-    auth,
-    body: { ...data, boolean: 'true' },
-  });
-}
-
-async function unsubscribe({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({
-    api: '/unsubscribe',
-    auth,
-    body: { ...data, boolean: 'true' },
-  });
-}
-
-async function deleteSubscriber({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({ api: '/api/subscribers/delete.php', auth, body: data });
-}
-
-async function status({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({
-    api: '/api/subscribers/subscription-status.php',
-    auth,
-    body: data,
-  });
-}
-
-async function count({ auth, data = {} }: SendyCallParams) {
-  const response = await sendyPostAPI({
-    api: '/api/subscribers/active-subscriber-count.php',
-    auth,
-    body: data,
-  });
-  return {
-    ...response,
-    success: response.success || typeof response.text === 'number',
-  };
-}
-
-async function createCampaign({ auth, data = {} }: SendyCallParams) {
-  return sendyPostAPI({ api: '/api/campaigns/create.php', auth, body: data });
-}
-
-async function sendyPostAPI({
-  api,
-  auth,
-  body = {},
-}: {
-  api: string;
-  auth: SendyAuthType;
-  body?: KeyValuePair;
-}): Promise<SendyResult> {
+const sendyPostAPI = async (
+  api: string,
+  auth: SendyAuthType,
+  body: KeyValuePair = {}
+) => {
   const { apiKey, domain, brandId } = auth.props;
+
+  body['api_key'] = apiKey;
+  body['brand_id'] = brandId;
 
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${domain.replace(/\/+$/, '')}${api}`,
+    url: `${domain}${api}`,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: {
-      ...withoutBlankValues(body),
-      api_key: apiKey,
-      brand_id: brandId,
-    },
-    redactBodyInErrors: true,
+    body: body,
   };
-  const response = await httpClient.sendRequest<unknown>(request);
-  return toSendyResult(response.body);
-}
+  const response = await httpClient.sendRequest(request);
 
-function toSendyResult(body: unknown): SendyResult {
-  if (typeof body === 'object' && body !== null) {
-    return { success: true, text: 'Success', data: Object.values(body) };
+  let data = [];
+  let success = false;
+  let text = 'Success';
+
+  // If the response is a JSON object, then we know that the request was successful
+  if (typeof response.body === 'object') {
+    data = Object.keys(response.body).map((key) => response.body[key]);
+    success = true;
+  } else {
+    text = response.body as string;
+    if (isSuccess(text.toString())) success = true;
   }
-  const text =
-    typeof body === 'string' ||
-    typeof body === 'number' ||
-    typeof body === 'boolean'
-      ? body
-      : String(body);
-  return { success: isSuccess(String(text)), text, data: [] };
-}
 
-function isSuccess(text: string) {
-  const lowercase = text.trim().toLowerCase();
-  return (
-    EXACT_SUCCESS_TERMS.includes(lowercase) ||
-    SUCCESS_TERMS.some((term) => lowercase.includes(term))
-  );
-}
-
-function isBlank(value: string | boolean | null | undefined) {
-  return (
-    value === undefined ||
-    value === null ||
-    (typeof value === 'string' && value.trim() === '')
-  );
-}
-
-function withoutBlankValues(body: KeyValuePair) {
-  return Object.fromEntries(
-    Object.entries(body).filter(([, value]) => !isBlank(value))
-  );
-}
-
-const SUCCESS_TERMS = [
-  'created',
-  'scheduled',
-  'subscribed',
-  'unconfirmed',
-  'bounced',
-  'complained',
-];
-
-const EXACT_SUCCESS_TERMS = ['true', '1'];
-
-type KeyValuePair = {
-  [key: string]: string | boolean | null | undefined;
+  return {
+    success: success,
+    text: text,
+    data: data,
+  };
 };
 
-type SendyCallParams = { auth: SendyAuthType; data?: KeyValuePair };
+export async function getBrands(auth: SendyAuthType) {
+  const api = '/api/brands/get-brands.php';
+  return sendyPostAPI(api, auth);
+}
 
-type SendyResult = {
-  success: boolean;
-  text: string | number | boolean;
-  data: unknown[];
-};
+export async function getLists(auth: SendyAuthType, data: KeyValuePair = {}) {
+  const api = '/api/lists/get-lists.php';
+  return sendyPostAPI(api, auth, data);
+}
+
+export async function subscribe(auth: SendyAuthType, data: KeyValuePair) {
+  const api = '/subscribe';
+  data['boolean'] = 'true'; // plain text response
+  return sendyPostAPI(api, auth, data);
+}
+
+export async function subscribeMultiple(
+  auth: SendyAuthType,
+  data: KeyValuePair
+) {
+  const api = '/subscribe';
+  data['boolean'] = 'true'; // plain text response
+  return sendyPostAPI(api, auth, data);
+}
+
+export async function unsubscribe(auth: SendyAuthType, data: KeyValuePair) {
+  const api = '/unsubscribe';
+  data['boolean'] = 'true'; // plain text response
+  return sendyPostAPI(api, auth, data);
+}
+
+// delete is a reserved word
+export async function deleteSubscriber(
+  auth: SendyAuthType,
+  data: KeyValuePair
+) {
+  const api = '/api/subscribers/delete.php';
+  return sendyPostAPI(api, auth, data);
+}
+
+export async function status(auth: SendyAuthType, data: KeyValuePair) {
+  const api = '/api/subscribers/subscription-status.php';
+  return sendyPostAPI(api, auth, data);
+}
+
+export async function count(auth: SendyAuthType, data: KeyValuePair) {
+  const api = '/api/subscribers/active-subscriber-count.php';
+  const response = await sendyPostAPI(api, auth, data);
+  if (typeof response.text === 'number') response.success = true;
+  return response;
+}
+
+export async function createCampaign(auth: SendyAuthType, data: KeyValuePair) {
+  const api = '/api/campaigns/create.php';
+  return sendyPostAPI(api, auth, data);
+}

@@ -1,15 +1,8 @@
 import { create } from 'zustand';
 
 import type { BillingCycle } from '../components/plan-selector-utils';
-import type { FeatureKey } from '../utils/platform-features';
 
 const useManagePlanDialogStore = create<ManagePlanDialogStore>((set) => ({
-  isOpen: false,
-  openDialog: () => set({ isOpen: true }),
-  closeDialog: () => set({ isOpen: false }),
-}));
-
-const useTrialSeatDialogStore = create<TrialSeatDialogStore>((set) => ({
   isOpen: false,
   openDialog: () => set({ isOpen: true }),
   closeDialog: () => set({ isOpen: false }),
@@ -31,33 +24,10 @@ const usePlanSwitchSuccessDialogStore = create<PlanSwitchSuccessDialogStore>(
   }),
 );
 
-const useSelfServeTrialDialogStore = create<SelfServeTrialDialogStore>(
-  (set) => ({
-    payload: null,
-    returnFocus: null,
-    openDialog: (payload) =>
-      set({
-        payload,
-        returnFocus:
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null,
-      }),
-    closeDialog: () => set({ payload: null }),
-  }),
-);
-
 export const billingDialogHooks = {
   useManagePlanDialogStore,
-  useTrialSeatDialogStore,
   useConfirmPurchaseDialogStore,
   usePlanSwitchSuccessDialogStore,
-  useSelfServeTrialDialogStore,
-};
-
-export type SelfServeTrialDialogPayload = {
-  featureKey?: FeatureKey;
-  postTrialActivationCallback?: () => Promise<unknown> | void;
 };
 
 type PlanPurchase = {
@@ -75,12 +45,6 @@ type ManagePlanDialogStore = {
   closeDialog: () => void;
 };
 
-type TrialSeatDialogStore = {
-  isOpen: boolean;
-  openDialog: () => void;
-  closeDialog: () => void;
-};
-
 type ConfirmPurchaseDialogStore = {
   purchase: PlanPurchase | null;
   openDialog: (purchase: PlanPurchase) => void;
@@ -90,12 +54,5 @@ type ConfirmPurchaseDialogStore = {
 type PlanSwitchSuccessDialogStore = {
   planId: string | null;
   openDialog: (planId: string) => void;
-  closeDialog: () => void;
-};
-
-type SelfServeTrialDialogStore = {
-  payload: SelfServeTrialDialogPayload | null;
-  returnFocus: HTMLElement | null;
-  openDialog: (payload: SelfServeTrialDialogPayload) => void;
   closeDialog: () => void;
 };

@@ -37,7 +37,6 @@ import { PieceIcon } from '@/features/pieces';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { SecretManagerStatus } from '@/lib/statuses';
 
 import { sampleData } from '../../sample-data';
 
@@ -60,16 +59,7 @@ const SecretManagersPage = () => {
 
   const isSample = !platform.plan.secretManagersEnabled;
   const rows = isSample ? sampleData.secretManagers() : connections;
-  const page = rows
-    ? {
-        data: [...rows].sort(
-          (a, b) =>
-            a.created.localeCompare(b.created) || a.id.localeCompare(b.id),
-        ),
-        next: null,
-        previous: null,
-      }
-    : undefined;
+  const page = rows ? { data: rows, next: null, previous: null } : undefined;
 
   const columns: ColumnDef<
     RowDataWithActions<SecretManagerConnectionWithStatus>,
@@ -134,24 +124,12 @@ const SecretManagersPage = () => {
       cell: ({ row }) => {
         const { configured, connected } = row.original.connection;
         if (!configured) {
-          return (
-            <StatusDot status={SecretManagerStatus.NOT_CONFIGURED}>
-              {t('Not configured')}
-            </StatusDot>
-          );
+          return <StatusDot tone="neutral">{t('Not configured')}</StatusDot>;
         }
         if (connected) {
-          return (
-            <StatusDot status={SecretManagerStatus.CONNECTED}>
-              {t('Connected')}
-            </StatusDot>
-          );
+          return <StatusDot tone="success">{t('Connected')}</StatusDot>;
         }
-        return (
-          <StatusDot status={SecretManagerStatus.DISCONNECTED}>
-            {t('Disconnected')}
-          </StatusDot>
-        );
+        return <StatusDot tone="danger">{t('Disconnected')}</StatusDot>;
       },
     },
     {
@@ -238,8 +216,7 @@ const SecretManagersPage = () => {
         isError={isSample ? false : isConnectionsError}
         errorStateEntity={t('secret managers')}
         onRetry={refetchConnections}
-        pageInBrowser
-        hideFooterUntilNeeded
+        hidePagination={true}
       />
     </AdminPage>
   );

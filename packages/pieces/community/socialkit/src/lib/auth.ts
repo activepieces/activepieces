@@ -1,6 +1,7 @@
 import { PieceAuth } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { socialkitCommon } from './common';
+
+const socialkitApiUrl = 'https://api.socialkit.dev';
 
 export const socialkitAuth = PieceAuth.SecretText({
   displayName: 'Access Key',
@@ -15,13 +16,7 @@ export const socialkitAuth = PieceAuth.SecretText({
     try {
       await httpClient.sendRequest({
         method: HttpMethod.GET,
-        url: `${socialkitCommon.baseUrl}/youtube/stats`,
-        headers: {
-          'x-access-key': auth,
-        },
-        queryParams: {
-          url: 'https://youtube.com/watch?v=dQw4w9WgXcQ',
-        },
+        url: `${socialkitApiUrl}/youtube/stats?access_key=${auth}&url=https://youtube.com/watch?v=dQw4w9WgXcQ`,
       });
       return {
         valid: true,

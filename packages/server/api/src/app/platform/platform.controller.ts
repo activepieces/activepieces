@@ -1,7 +1,6 @@
 import { ActivepiecesError, ApId, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { apDayjs } from '@activepieces/server-utils'
-import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PlatformWithoutSensitiveData, PrincipalType, SelfServeTrialState, SERVICE_KEY_SECURITY_OPENAPI, StartedSelfServeTrial, UpdatePlatformRequestBody } from '@activepieces/shared'
-import { FastifyBaseLogger } from 'fastify'
+import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdatePlatformRequestBody } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -18,14 +17,11 @@ import { system } from '../helper/system/system'
 import { SystemJobName } from '../helper/system-jobs/common'
 import { systemJobsSchedule } from '../helper/system-jobs/system-job'
 import { userIdentityHelper } from '../helper/user-identity-helper'
-import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { userService } from '../user/user-service'
-import { billingProvider } from './billing-provider'
 import { platformService } from './platform.service'
 
 const edition = system.getEdition()
 export const platformController: FastifyPluginAsyncZod = async (app) => {
-    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/general'))
     app.post('/', CreatePlatformEndpoint, async (req) => {
         const isOnboarding = req.principal.type === PrincipalType.ONBOARDING
         if (!isOnboarding && edition !== ApEdition.CLOUD) {
@@ -94,8 +90,7 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
                 ip: networkUtils.clientIp(req),
             }),
         })
-        const updated = await platformService(req.log).getOneWithPlanAndUsageOrThrow(platformId)
-        return addSelfServeTrialToPlatform({ platform: updated, log: req.log, includeSelfServeTrial: req.principal.type === PrincipalType.USER })
+        return platformService(req.log).getOneWithPlanAndUsageOrThrow(platformId)
     })
 
     app.get('/:id', GetPlatformRequest, async (req) => {
@@ -111,18 +106,14 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
         if (req.principal.type === PrincipalType.USER) {
             const isEmbedded = await userIdentityHelper(req.log).isUserEmbedded(req.principal.id)
             const chatEnabled = chatVisibilityHelper.resolveChatEnabledForUser({ platform, isEmbedded })
-            return addSelfServeTrialToPlatform({
-                log: req.log,
-                includeSelfServeTrial: !isEmbedded,
-                platform: {
-                    ...platform,
-                    plan: {
-                        ...platform.plan,
-                        chatEnabled,
-                        ...(isEmbedded ? { licenseKey: null } : {}),
-                    },
+            return {
+                ...platform,
+                plan: {
+                    ...platform.plan,
+                    chatEnabled,
+                    ...(isEmbedded ? { licenseKey: null } : {}),
                 },
-            })
+            }
         }
         return platform
     })
@@ -199,24 +190,9 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
     }
 }
 
-async function addSelfServeTrialToPlatform<T extends PlatformWithoutSensitiveData>({ platform, log, includeSelfServeTrial }: AddSelfServeTrialToPlatformParams<T>): Promise<T & { selfServeTrial?: StartedSelfServeTrial }> {
-    if (!includeSelfServeTrial) {
-        return platform
-    }
-    const selfServeTrial = await billingProvider.get(log).getSelfServeTrialInfo({ platformId: platform.id })
-    switch (selfServeTrial.state) {
-        case SelfServeTrialState.ACTIVE:
-        case SelfServeTrialState.ENDED:
-            return { ...platform, selfServeTrial }
-        default:
-            return platform
-    }
-}
-
 const CreatePlatformEndpoint = {
     config: {
         security: securityAccess.unscoped([PrincipalType.ONBOARDING, PrincipalType.USER]),
-        mcp: { deny: true },
     },
     schema: {
         body: CreatePlatformRequest,
@@ -229,7 +205,6 @@ const CreatePlatformEndpoint = {
 const UpdatePlatformRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { redact: ['plan.licenseKey'], writableFields: ['name', 'primaryColor', 'themeColors', 'pinnedPieces', 'pieceSelectorConfig', 'autoCreatePersonalProjects'] },
     },
     preValidation: attachMultipartFieldsToBody,
     schema: {
@@ -247,7 +222,6 @@ const UpdatePlatformRequest = {
 const GetPlatformRequest = {
     config: {
         security: securityAccess.publicPlatform([PrincipalType.USER, PrincipalType.SERVICE]),
-        mcp: { redact: ['plan.licenseKey'] },
     },
     schema: {
         tags: ['platforms'],
@@ -265,7 +239,6 @@ const GetPlatformRequest = {
 const DeletePlatformRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
-        mcp: { deny: true },
     },
     schema: {
         params: z.object({
@@ -285,8 +258,3 @@ const GetAssetRequest = {
     },
 }
 
-type AddSelfServeTrialToPlatformParams<T> = {
-    platform: T
-    log: FastifyBaseLogger
-    includeSelfServeTrial: boolean
-}

@@ -1,7 +1,8 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { socialkitAuth } from '../auth';
-import { socialkitCommon } from '../common';
+
+const socialkitApiUrl = 'https://api.socialkit.dev';
 
 export const getYoutubeComments = createAction({
   auth: socialkitAuth,
@@ -9,26 +10,26 @@ export const getYoutubeComments = createAction({
   classification: 'SEARCH',
   displayName: 'Get YouTube Comments',
   description:
-    "Get a video's comments, newest or top first.",
+    'Fetch comments from  YouTube video with options to sort and limit results.',
   audience: 'both',
   aiMetadata: { description: 'Fetches comments for a YouTube video given its watch URL, optionally capped by a limit (default 10, max 100) and ordered newest-first or by top engagement. Use to read audience reactions or feed comment text into analysis. Read-only and idempotent, though results may shift as new comments are posted.', idempotent: true },
   props: {
     url: Property.ShortText({
       displayName: 'YouTube Video URL',
-      description: "The video's watch URL; copy it from your browser's address bar.",
-      placeholder: 'https://www.youtube.com/watch?v=VIDEO_ID',
+      description:
+        'The URL of the YouTube video to fetch comments from. (e.g., https://www.youtube.com/watch?v=VIDEO_ID)',
       required: true,
     }),
     limit: Property.Number({
-      displayName: 'Max Comments',
-      description: 'How many comments to fetch, up to 100 (1 credit per 50).',
+      displayName: 'Limit',
+      description:
+        'The number of comments to retrieve (default is 10, maximum is 100).',
       required: false,
       defaultValue: 10,
-      advanced: true,
     }),
     sortBy: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'Top puts the most-engaged comments first.',
+      description: 'The sorting order for the comments.',
       required: false,
       options: {
         options: [
@@ -37,7 +38,6 @@ export const getYoutubeComments = createAction({
         ],
       },
       defaultValue: 'new',
-      advanced: true,
     }),
   },
   async run(context) {
@@ -45,6 +45,7 @@ export const getYoutubeComments = createAction({
     const accessKey = context.auth;
 
     const queryParams: Record<string, string> = {
+      access_key: accessKey.secret_text,
       url: url,
     };
 
@@ -60,10 +61,7 @@ export const getYoutubeComments = createAction({
       data: unknown;
     }>({
       method: HttpMethod.GET,
-      url: `${socialkitCommon.baseUrl}/youtube/comments`,
-      headers: {
-        'x-access-key': accessKey.secret_text,
-      },
+      url: `${socialkitApiUrl}/youtube/comments`,
       queryParams: queryParams,
     });
 

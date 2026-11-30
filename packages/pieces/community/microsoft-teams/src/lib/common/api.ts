@@ -12,11 +12,10 @@ async function resolveMeetingId({
   identifierValue: string;
 }): Promise<string> {
   if (identifierType === 'meetingId') return identifierValue;
-  const escapedValue = identifierValue.replace(/'/g, "''");
   const filter =
     identifierType === 'joinWebUrl'
-      ? `JoinWebUrl eq '${escapedValue}'`
-      : `joinMeetingIdSettings/joinMeetingId eq '${escapedValue}'`;
+      ? `JoinWebUrl eq '${identifierValue}'`
+      : `joinMeetingIdSettings/joinMeetingId eq '${identifierValue}'`;
   const response: MicrosoftTeamsPage<{ id: string }> = await client
     .api('/me/onlineMeetings')
     .filter(filter)

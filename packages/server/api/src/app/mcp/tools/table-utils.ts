@@ -77,9 +77,9 @@ export function formatPopulatedRecord(record: PopulatedRecord): string {
 export function formatFieldInfo(field: Field): string {
     if (field.type === FieldType.STATIC_DROPDOWN) {
         const options = field.data.options.map(o => o.value).join(', ')
-        return `${field.name} (id: ${field.id}, externalId: ${field.externalId}, type: ${field.type}, options: ${options})`
+        return `${field.name} (id: ${field.id}, type: ${field.type}, options: ${options})`
     }
-    return `${field.name} (id: ${field.id}, externalId: ${field.externalId}, type: ${field.type})`
+    return `${field.name} (id: ${field.id}, type: ${field.type})`
 }
 
 export const FIELD_TYPE_VALUES = [

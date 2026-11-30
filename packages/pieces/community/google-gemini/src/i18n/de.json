@@ -152,13 +152,13 @@
   "HEAD": "HEAD",
   "Message": "Nachricht",
   "Settings": "Settings",
-  "Search in": "Suchen in",
-  "History": "Verlauf",
-  "Script": "Skript",
-  "Speaker": "Sprecher",
+  "Search in": "Search in",
+  "History": "History",
+  "Script": "Script",
+  "Speaker": "Speaker",
   "Video": "Video",
   "Output": "Ausgabe",
   "Content": "Inhalt",
-  "Request": "Anfrage",
-  "Data to send": "Zu sendende Daten"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

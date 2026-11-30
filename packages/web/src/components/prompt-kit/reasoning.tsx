@@ -105,7 +105,7 @@ const ReasoningTrigger = React.forwardRef<
       <span className="text-accent-11">{children}</span>
       <div
         className={cn(
-          'transform transition-transform duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
+          'transform transition-transform',
           isOpen ? 'rotate-180' : '',
         )}
       >
@@ -160,7 +160,10 @@ function ReasoningContent({
   return (
     <div
       ref={contentRef}
-      className={cn('overflow-hidden', className)}
+      className={cn(
+        'overflow-hidden transition-[max-height] duration-150',
+        className,
+      )}
       style={{
         maxHeight: isOpen ? contentRef.current?.scrollHeight : '0px',
       }}

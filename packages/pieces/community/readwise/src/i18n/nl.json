@@ -68,8 +68,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden",
+  "Request": "Request",
+  "Data to send": "Data to send",
   "New Highlight": "New Highlight",
   "Fires when a new highlight is saved to Readwise.": "Fires when a new highlight is saved to Readwise."
 }

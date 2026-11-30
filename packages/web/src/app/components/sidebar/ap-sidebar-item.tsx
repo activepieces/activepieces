@@ -1,4 +1,3 @@
-import { isNil } from '@activepieces/core-utils';
 import { ApEdition, ApFlagId, TelemetryEventName } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
@@ -20,7 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { FeatureKey, platformFeatures } from '@/features/billing';
+import { FeatureTier, TIER_LABELS } from '@/features/billing';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { cn } from '@/lib/utils';
 
@@ -54,19 +53,12 @@ export const ApSidebarItem = (item: SidebarItemType) => {
   const isRowHighlighted = hasSubItems
     ? isLinkActive && !showSubItems
     : isLinkActive;
-  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const parentFeatureKey =
-    item.featureKey ?? subItems.find(isSubItemLocked)?.featureKey;
+  const parentTier = item.tier ?? subItems.find(isSubItemLocked)?.tier;
 
-  const captureLockedClick = ({ path, featureKey }: LockedClick) =>
+  const captureLockedClick = ({ path, tier }: LockedClick) =>
     capture({
       name: TelemetryEventName.ADMIN_NAV_LOCKED_CLICKED,
-      payload: {
-        path,
-        tier: isNil(featureKey)
-          ? undefined
-          : platformFeatures.planThatHasFeature({ featureKey, edition }),
-      },
+      payload: { path, tier },
     });
 
   const closeMobileSheet = () => {
@@ -92,10 +84,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
       isSubItemLocked(subItem) &&
       !isRouteActive({ pathname, to: subItem.to, end: true })
     ) {
-      captureLockedClick({
-        path: subItem.to,
-        featureKey: subItem.featureKey ?? item.featureKey,
-      });
+      captureLockedClick({ path: subItem.to, tier: subItem.tier ?? item.tier });
     }
   };
 
@@ -115,7 +104,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
           <span className="flex flex-col">
             <span>{item.label}</span>
             <span className="opacity-70">
-              <LockedText featureKey={parentFeatureKey} />
+              <LockedText tier={parentTier} />
             </span>
           </span>
         ),
@@ -131,10 +120,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
       setExpandOverride({ pathname: item.to, open: true });
     }
     if (isPremium && !isRouteActive({ pathname, to: item.to, end: true })) {
-      captureLockedClick({
-        path: item.to,
-        featureKey: parentFeatureKey,
-      });
+      captureLockedClick({ path: item.to, tier: parentTier });
     }
   };
 
@@ -180,7 +166,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
   return (
     <SidebarMenuItem>
       {isPremium ? (
-        <LockedTooltip featureKey={parentFeatureKey} disabled={isCollapsed}>
+        <LockedTooltip tier={parentTier} disabled={isCollapsed}>
           {button}
         </LockedTooltip>
       ) : (
@@ -234,9 +220,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
                 return (
                   <SidebarMenuSubItem key={subItem.to}>
                     {shut && !isPremium ? (
-                      <LockedTooltip
-                        featureKey={subItem.featureKey ?? item.featureKey}
-                      >
+                      <LockedTooltip tier={subItem.tier ?? item.tier}>
                         {subButton}
                       </LockedTooltip>
                     ) : (
@@ -253,22 +237,21 @@ export const ApSidebarItem = (item: SidebarItemType) => {
   );
 };
 
-function LockedText({ featureKey }: { featureKey?: FeatureKey }) {
+function LockedText({ tier }: { tier?: FeatureTier }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  if (featureKey === undefined) {
-    return t('Not included in your plan');
-  }
-  return platformFeatures.includedInPlanLabel(
-    platformFeatures.planThatHasFeature({ featureKey, edition }),
-  );
+  const namedTier = edition === ApEdition.COMMUNITY ? undefined : tier;
+
+  return namedTier === undefined
+    ? t('Not included in your plan')
+    : t('Included in the {tier} plan', { tier: TIER_LABELS[namedTier] });
 }
 
-function LockedTooltip({ featureKey, disabled, children }: LockedTooltipProps) {
+function LockedTooltip({ tier, disabled, children }: LockedTooltipProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side="right" align="center" hidden={disabled}>
-        <LockedText featureKey={featureKey} />
+        <LockedText tier={tier} />
       </TooltipContent>
     </Tooltip>
   );
@@ -333,7 +316,7 @@ export type SidebarSubItemType = {
   label: string;
   end?: boolean;
   locked?: boolean;
-  featureKey?: FeatureKey;
+  tier?: FeatureTier;
 };
 
 export type SidebarItemType = {
@@ -342,7 +325,7 @@ export type SidebarItemType = {
   type: 'link';
   icon?: ComponentType<{ className?: string }>;
   locked?: boolean;
-  featureKey?: FeatureKey;
+  tier?: FeatureTier;
   subItems?: SidebarSubItemType[];
   activeOn?: string;
   badge?: ReactNode;
@@ -355,14 +338,14 @@ type ExpandOverride = {
 };
 
 type LockedTooltipProps = {
-  featureKey?: FeatureKey;
+  tier?: FeatureTier;
   disabled?: boolean;
   children: React.ReactElement;
 };
 
 type LockedClick = {
   path: string;
-  featureKey?: FeatureKey;
+  tier?: FeatureTier;
 };
 
 type AnimatedIconHandle = {

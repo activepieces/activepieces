@@ -112,9 +112,7 @@ export const TeamProjectAlerts = () => {
                   <Bell />
                 </ItemMedia>
                 <ItemContent>
-                  <ItemTitle data-testid="alert-email-receiver">
-                    {alert.receiver}
-                  </ItemTitle>
+                  <ItemTitle>{alert.receiver}</ItemTitle>
                 </ItemContent>
                 <ItemActions>
                   <Tooltip>

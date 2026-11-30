@@ -191,11 +191,11 @@
   "HEAD": "CABEÇA",
   "Page": "Página",
   "Output": "Saída",
-  "Pages": "Páginas",
-  "What to extract": "O que extrair",
+  "Pages": "Pages",
+  "What to extract": "What to extract",
   "Site": "site",
-  "Limits": "Limites",
+  "Limits": "Limits",
   "Webhook": "Webhook",
-  "Request": "Solicitação",
-  "Data to send": "Dados para enviar"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

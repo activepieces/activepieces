@@ -17,11 +17,17 @@ import {
 } from '@/components/ui/tooltip';
 import { StepStatusIcon, flowRunUtils } from '@/features/flow-runs';
 import { pieceSelectorUtils } from '@/features/pieces';
-import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
 
 import { StepNodeBadgeContainer } from './step-node-badge-container';
+type DraftStepStatus =
+  | 'invalid'
+  | 'testing'
+  | 'failed'
+  | 'needs-test'
+  | 'tested'
+  | 'untested';
 
 const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
   const [
@@ -63,15 +69,18 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
   const draftStatusConfig: Record<
     DraftStepStatus,
     {
+      variant: 'default' | 'success' | 'error' | 'warning';
       text: string;
       icon: React.ReactNode;
     }
   > = {
-    [StepNodeBadgeStatus.INVALID]: {
+    invalid: {
+      variant: 'warning',
       text: t('Incomplete'),
       icon: <InvalidStepIcon className="size-3" />,
     },
-    [StepNodeBadgeStatus.TESTING]: {
+    testing: {
+      variant: 'default',
       text: t('Testing...'),
       icon: (
         <StepStatusIcon
@@ -81,7 +90,8 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         />
       ),
     },
-    [StepNodeBadgeStatus.FAILED]: {
+    failed: {
+      variant: 'error',
       text: t('Failed'),
       icon: (
         <StepStatusIcon
@@ -91,15 +101,18 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         />
       ),
     },
-    [StepNodeBadgeStatus.NEEDS_TEST]: {
+    'needs-test': {
+      variant: 'default',
       text: t('Test me'),
       icon: <TriangleAlert className="size-3" />,
     },
-    [StepNodeBadgeStatus.UNTESTED]: {
+    untested: {
+      variant: 'default',
       text: t('Test me'),
       icon: <TriangleAlert className="size-3" />,
     },
-    [StepNodeBadgeStatus.TESTED]: {
+    tested: {
+      variant: 'success',
       text: t('Tested'),
       icon: (
         <StepStatusIcon
@@ -111,18 +124,18 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
     },
   };
   const status: DraftStepStatus = useMemo(() => {
-    if (!isStepValid) return StepNodeBadgeStatus.INVALID;
-    if (isBeingTested) return StepNodeBadgeStatus.TESTING;
+    if (!isStepValid) return 'invalid';
+    if (isBeingTested) return 'testing';
 
     if (isNil(lastTestDate)) {
-      return StepNodeBadgeStatus.UNTESTED;
+      return 'untested';
     }
     if (lastUpdatedDate > lastTestDate) {
-      return StepNodeBadgeStatus.NEEDS_TEST;
+      return 'needs-test';
     }
-    if (hasError) return StepNodeBadgeStatus.FAILED;
+    if (hasError) return 'failed';
 
-    return StepNodeBadgeStatus.TESTED;
+    return 'tested';
   }, [isStepValid, isBeingTested, hasError, lastTestDate, lastUpdatedDate]);
 
   const hasRun = !isNil(run);
@@ -139,10 +152,7 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
 
   const config = draftStatusConfig[status];
   const badgeClassName = flowRunUtils.getStatusContainerClassName({
-    status:
-      status === StepNodeBadgeStatus.TESTING
-        ? StepOutputStatus.RUNNING
-        : status,
+    variant: config.variant,
     withPaddingAndAnimation: true,
   });
 
@@ -155,12 +165,12 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
             <div>{config.text}</div>
           </div>
         </TooltipTrigger>
-        {status === StepNodeBadgeStatus.UNTESTED && (
+        {status === 'untested' && (
           <TooltipContent>
             {t('This step has not been tested yet')}
           </TooltipContent>
         )}
-        {status === StepNodeBadgeStatus.NEEDS_TEST && (
+        {status === 'needs-test' && (
           <TooltipContent>
             {t('This step has been updated since the last test')}
           </TooltipContent>
@@ -172,8 +182,3 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
 
 ApStepNodeStatusInDraft.displayName = 'ApStepNodeStatusInDraft';
 export { ApStepNodeStatusInDraft };
-
-type DraftStepStatus = Exclude<
-  StepNodeBadgeStatus,
-  StepNodeBadgeStatus.SKIPPED
->;

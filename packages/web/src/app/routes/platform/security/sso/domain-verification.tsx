@@ -1,10 +1,10 @@
-import { ErrorCode, isNil } from '@activepieces/core-utils';
 import {
-  EmailDomain,
-  EmailDomainWithUsage,
+  PlatformWithoutSensitiveData,
+  SsoDomainVerificationRecord,
   SsoDomainVerificationStatus,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
@@ -25,42 +25,39 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { emailDomainMutations } from '@/features/platform-admin';
+import { samlSsoApi, ssoMutations } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
-import { DomainVerificationStatus } from '@/lib/statuses';
 
 export const DomainVerification = ({
-  emailDomain,
-  refetchPlatform,
-  onAdded,
+  platform,
+  refetch,
   onVerified,
-  onLocked,
   secondaryAction,
   nextAction,
   showIntro = true,
 }: DomainVerificationProps) => {
-  if (isNil(emailDomain)) {
+  const verification = platform.ssoDomainVerification;
+  if (!platform.ssoDomain || !verification) {
     return (
       <DomainEntry
-        onAdded={onAdded}
-        onLocked={onLocked}
+        refetch={refetch}
         secondaryAction={secondaryAction}
         nextAction={nextAction}
       />
     );
   }
-  if (emailDomain.verificationStatus === SsoDomainVerificationStatus.VERIFIED) {
+  if (verification.status === SsoDomainVerificationStatus.VERIFIED) {
     return (
-      <VerifiedDomain domain={emailDomain.domain} nextAction={nextAction} />
+      <VerifiedDomain domain={platform.ssoDomain} nextAction={nextAction} />
     );
   }
   return (
     <PendingDomain
-      emailDomain={emailDomain}
-      refetchPlatform={refetchPlatform}
+      domain={platform.ssoDomain}
+      record={verification.record}
+      refetch={refetch}
       onVerified={onVerified}
-      onLocked={onLocked}
       secondaryAction={secondaryAction}
       nextAction={nextAction}
       showIntro={showIntro}
@@ -69,13 +66,11 @@ export const DomainVerification = ({
 };
 
 const DomainEntry = ({
-  onAdded,
-  onLocked,
+  refetch,
   secondaryAction,
   nextAction,
 }: {
-  onAdded: (emailDomain: EmailDomain) => void;
-  onLocked: () => void;
+  refetch: () => Promise<void>;
   secondaryAction?: ReactNode;
   nextAction?: ReactNode;
 }) => {
@@ -85,29 +80,27 @@ const DomainEntry = ({
     mode: 'onChange',
   });
 
-  const { mutate: addDomain, isPending } =
-    emailDomainMutations.useAddEmailDomain({ onAdded, onLocked });
+  const { mutate: saveDomain, isPending } = useMutation({
+    mutationFn: async ({ domain }: DomainFormValues) => {
+      await samlSsoApi.updateSsoDomain(domain);
+      await refetch();
+    },
+    onError: (error) => {
+      form.setError('root.serverError', {
+        type: 'manual',
+        message: api.extractServerErrorMessage(
+          error,
+          t("Couldn't save domain"),
+        ),
+      });
+    },
+  });
 
   return (
     <Form {...form}>
       <form
         className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit((values) =>
-          addDomain(values.domain, {
-            onError: (error) => {
-              if (api.isApError(error, ErrorCode.FEATURE_DISABLED)) {
-                return;
-              }
-              form.setError('root.serverError', {
-                type: 'manual',
-                message: api.extractServerErrorMessage(
-                  error,
-                  t("Couldn't save domain"),
-                ),
-              });
-            },
-          }),
-        )}
+        onSubmit={form.handleSubmit((values) => saveDomain(values))}
       >
         <FormField
           control={form.control}
@@ -116,16 +109,7 @@ const DomainEntry = ({
             <FormItem className="grid space-y-2">
               <FormLabel>{t('Domain')}</FormLabel>
               <FormControl>
-                <Input
-                  {...field}
-                  data-testid="sso-domain-input"
-                  onChange={(event) => {
-                    form.clearErrors('root.serverError');
-                    field.onChange(event);
-                  }}
-                  placeholder="acme.com"
-                  autoFocus
-                />
+                <Input {...field} placeholder="acme.com" autoFocus />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -140,7 +124,6 @@ const DomainEntry = ({
           {secondaryAction}
           <Button
             {...adminControl(AdminControl.SSO_SAML_DOMAIN_SUBMIT)}
-            data-testid="sso-domain-submit"
             type="submit"
             loading={isPending}
             disabled={!form.formState.isValid}
@@ -154,35 +137,33 @@ const DomainEntry = ({
 };
 
 const PendingDomain = ({
-  emailDomain,
-  refetchPlatform,
+  domain,
+  record,
+  refetch,
   onVerified,
-  onLocked,
   secondaryAction,
   nextAction,
   showIntro,
 }: {
-  emailDomain: EmailDomainWithUsage;
-  refetchPlatform: () => Promise<void>;
+  domain: string;
+  record: SsoDomainVerificationRecord;
+  refetch: () => Promise<void>;
   onVerified?: () => void;
-  onLocked: () => void;
   secondaryAction?: ReactNode;
   nextAction?: ReactNode;
   showIntro: boolean;
 }) => {
-  const { mutate: verifyDomain, isPending } =
-    emailDomainMutations.useVerifyEmailDomain({
-      refetchPlatform,
-      onVerified,
-      onLocked,
-    });
+  const { mutate: verifyDomain, isPending } = ssoMutations.useVerifySsoDomain({
+    refetch,
+    onVerified,
+  });
 
   return (
     <div className="flex flex-col gap-4">
       {showIntro && (
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold text-gray-12">
-            {t('Verify {domain}', { domain: emailDomain.domain })}
+            {t('Verify {domain}', { domain })}
           </h3>
           <p className="text-sm text-gray-11">
             {t(
@@ -191,15 +172,14 @@ const PendingDomain = ({
           </p>
         </div>
       )}
-      <DomainDnsRecord emailDomain={emailDomain} />
+      <DomainDnsRecord record={record} />
       <FormActions trailing={nextAction}>
         {secondaryAction}
         <Button
           {...adminControl(AdminControl.SSO_DOMAIN_DNS_RUN)}
-          data-testid="sso-domain-verify"
           type="button"
           loading={isPending}
-          onClick={() => verifyDomain(emailDomain.id)}
+          onClick={() => verifyDomain()}
         >
           {t('Verify DNS')}
         </Button>
@@ -224,10 +204,7 @@ const VerifiedDomain = ({
         media={<DomainStatusIcon status="verified" />}
         title={domain}
       >
-        <StatusDot
-          status={DomainVerificationStatus.VERIFIED}
-          className="text-xs text-gray-11"
-        >
+        <StatusDot tone="success" className="text-xs text-gray-11">
           {t('Verified')}
         </StatusDot>
       </SettingsRow>
@@ -240,11 +217,9 @@ const DomainFormValues = z.object({ domain: domainSchema });
 type DomainFormValues = { domain: string };
 
 type DomainVerificationProps = {
-  emailDomain: EmailDomainWithUsage | null;
-  refetchPlatform: () => Promise<void>;
-  onAdded: (emailDomain: EmailDomain) => void;
+  platform: PlatformWithoutSensitiveData;
+  refetch: () => Promise<void>;
   onVerified?: () => void;
-  onLocked: () => void;
   secondaryAction?: ReactNode;
   nextAction?: ReactNode;
   showIntro?: boolean;

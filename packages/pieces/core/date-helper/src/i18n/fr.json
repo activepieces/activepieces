@@ -513,7 +513,7 @@
   "Output": "Sortie",
   "Start": "Début",
   "End": "Fin",
-  "Shift": "Décalage",
-  "When": "Quand",
+  "Shift": "Shift",
+  "When": "When",
   "Date Helper": "Date Helper"
 }

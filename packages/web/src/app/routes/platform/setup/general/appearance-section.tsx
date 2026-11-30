@@ -5,16 +5,17 @@ import {
   brandColors,
   formErrors,
   HEX_COLOR_PATTERN,
+  PlatformAdminSurface,
   ThemeHexColor,
   PlatformThemeColors,
   StatusColors,
   StatusScale,
-  SalesLinkLocationInWebApp,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Gem, ExternalLink } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -28,6 +29,7 @@ import {
   SettingsRow,
 } from '@/app/components/admin';
 import { ColorPicker } from '@/components/custom/color-picker';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -38,12 +40,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  SelfServeTrialSalesLink,
-  LockedGem,
-  PlanBadge,
-  useLockedFeature,
-} from '@/features/billing';
+import { TIER_LABELS, useUpgradeClick } from '@/features/billing';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -63,11 +60,8 @@ export const AppearanceSection = ({
   const { data: maxFileSizeMb } = flagsHooks.useFlag<number>(
     ApFlagId.MAX_FILE_SIZE_MB,
   );
+  const upgradeClick = useUpgradeClick();
   const brandingLocked = !platform.plan.customAppearanceEnabled;
-  const lockedFeature = useLockedFeature({
-    unlocked: !brandingLocked,
-    featureKey: 'BRANDING',
-  });
   const initialColor =
     !brandingLocked && HEX_COLOR_PATTERN.test(platform.primaryColor)
       ? platform.primaryColor
@@ -77,8 +71,6 @@ export const AppearanceSection = ({
     ? branding.statusColors
     : platform.themeColors?.status;
 
-  const brandingLockedRef = useRef(brandingLocked);
-  brandingLockedRef.current = brandingLocked;
   const form = useForm<PlatformAppearanceSchema>({
     defaultValues: {
       name: platform.name,
@@ -89,12 +81,11 @@ export const AppearanceSection = ({
         success: storedStatusColors?.success,
       },
     },
-    resolver: (values, context, options) =>
-      zodResolver(
-        brandingLockedRef.current
-          ? LOCKED_PREVIEW_SCHEMA
-          : PlatformAppearanceSchema,
-      )(values, context, options),
+    resolver: zodResolver(
+      brandingLocked
+        ? PlatformAppearanceSchema.extend({ color: z.string() })
+        : PlatformAppearanceSchema,
+    ),
     mode: 'onChange',
   });
 
@@ -137,24 +128,21 @@ export const AppearanceSection = ({
     dirtyFields.color === true ||
     Object.values(dirtyFields.statusColors ?? {}).some(Boolean);
   const previewingLockedBranding = brandingLocked && brandingDirty;
+  const tierLabel = TIER_LABELS[BRANDING_TIER];
   const [imageFieldsKey, setImageFieldsKey] = useState(0);
   const clearImages = () => {
     setImages(EMPTY_IMAGES);
     setImageFieldsKey((key) => key + 1);
   };
 
-  const {
-    mutate: updatePlatform,
-    mutateAsync: updatePlatformAsync,
-    isPending,
-  } = useMutation({
-    mutationFn: async ({ includeBranding }: { includeBranding: boolean }) => {
+  const { mutate: updatePlatform, isPending } = useMutation({
+    mutationFn: async () => {
       form.clearErrors('root.serverError');
       const { name, color, statusColors } = form.getValues();
 
       const formdata = new FormData();
       formdata.append('name', name);
-      if (includeBranding) {
+      if (!brandingLocked) {
         if (color !== initialColor) {
           formdata.append('primaryColor', color);
         }
@@ -179,9 +167,9 @@ export const AppearanceSection = ({
         queryClient.invalidateQueries({ queryKey: flagsHooks.queryKey }),
       ]);
     },
-    onSuccess: (_data, { includeBranding }) => {
+    onSuccess: () => {
       toast.success(t('Your changes have been saved.'), { duration: 3000 });
-      if (!includeBranding) {
+      if (brandingLocked) {
         form.resetField('name', { defaultValue: form.getValues('name') });
         return;
       }
@@ -196,58 +184,35 @@ export const AppearanceSection = ({
     },
   });
 
-  const brandingIsComplete = (): boolean => {
-    const check = PlatformAppearanceSchema.safeParse(form.getValues());
-    if (check.success) {
-      return true;
-    }
-    for (const issue of check.error.issues) {
-      const [field, status] = issue.path;
-      if (field === 'color') {
-        form.setError('color', { type: 'manual', message: issue.message });
-      }
-      if (
-        field === 'statusColors' &&
-        (status === 'danger' || status === 'warning' || status === 'success')
-      ) {
-        form.setError(`statusColors.${status}`, {
-          type: 'manual',
-          message: issue.message,
-        });
-      }
-    }
-    return false;
-  };
-
   const lockedSave: SaveBarLock | undefined = previewingLockedBranding
     ? {
-        message: t('Try it now. Saving needs the Enterprise plan.'),
+        message: t("Branding preview isn't saved"),
         canSaveRest: nameDirty,
         action:
           edition === ApEdition.COMMUNITY ? (
-            <SelfServeTrialSalesLink
-              locationInWebApp={SalesLinkLocationInWebApp.LOCKED_FEATURE}
-              variant="default"
-              featureKey="BRANDING"
-            />
+            <Button type="button" asChild>
+              <a
+                href={ENTERPRISE_DOCUMENTATION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('Read the docs')}
+                <ExternalLink />
+              </a>
+            </Button>
           ) : (
             <Button
-              {...adminControl(AdminControl.GENERAL_BRANDING_UPGRADE_OPEN)}
               type="button"
-              onClick={() => {
-                if (!brandingIsComplete()) {
-                  return;
-                }
-                lockedFeature.runOrShowLockedDialog(() =>
-                  form.handleSubmit(
-                    () => updatePlatformAsync({ includeBranding: true }),
-                    rejectInvalidBranding,
-                  )(),
-                );
-              }}
+              onClick={() =>
+                upgradeClick({
+                  feature: 'BRANDING',
+                  tier: BRANDING_TIER,
+                  surface: PlatformAdminSurface.SAMPLE,
+                })
+              }
             >
-              <LockedGem />
-              {t('Save branding')}
+              <Gem />
+              {t('Upgrade to save')}
             </Button>
           ),
       }
@@ -259,9 +224,7 @@ export const AppearanceSection = ({
         className="flex flex-1 flex-col"
         onSubmit={(event) => {
           if (!brandingLocked) {
-            form.handleSubmit(() => updatePlatform({ includeBranding: true }))(
-              event,
-            );
+            form.handleSubmit(() => updatePlatform())(event);
             return;
           }
           event.preventDefault();
@@ -269,7 +232,7 @@ export const AppearanceSection = ({
           form
             .trigger('name')
             .then((nameIsValid) => {
-              if (nameIsValid) updatePlatform({ includeBranding: false });
+              if (nameIsValid) updatePlatform();
             })
             .catch(() => undefined);
         }}
@@ -324,7 +287,6 @@ export const AppearanceSection = ({
                         {...field}
                         required
                         id="name"
-                        data-testid="general-platform-name"
                         placeholder={t('Platform Name')}
                         className="w-full sm:w-64"
                       />
@@ -337,29 +299,39 @@ export const AppearanceSection = ({
 
           <SettingsPanel
             title={t('Branding')}
-            meta={brandingLocked && <PlanBadge featureKey="BRANDING" />}
-            action={
-              brandingLocked ? (
-                <Button
-                  {...adminControl(AdminControl.TRIAL_START_OPEN)}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={lockedFeature.showLockedDialog}
-                >
-                  <LockedGem />
-                  {t('Unlock branding')}
-                </Button>
-              ) : undefined
-            }
             description={
               brandingLocked
                 ? t(
-                    'Try your logo and colors here. The preview is only for you until you save it with the Enterprise plan.',
+                    'Try your logo and colors here. The preview is only for you and is not saved until you upgrade.',
                   )
                 : t(
                     'Your logo and colors replace ours everywhere, including sign-in and emails.',
                   )
+            }
+            action={
+              !brandingLocked ? undefined : edition === ApEdition.COMMUNITY ? (
+                <Badge variant="info">
+                  <Gem />
+                  {t('{tier} plan', { tier: tierLabel })}
+                </Badge>
+              ) : (
+                <Button
+                  {...adminControl(AdminControl.GENERAL_BRANDING_UPGRADE_OPEN)}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    upgradeClick({
+                      feature: 'BRANDING',
+                      tier: BRANDING_TIER,
+                      surface: PlatformAdminSurface.SAMPLE,
+                    })
+                  }
+                >
+                  <Gem />
+                  {t('Upgrade to {tier}', { tier: tierLabel })}
+                </Button>
+              )
             }
           >
             {BRAND_IMAGES.map((image) => (
@@ -455,7 +427,6 @@ const ColorRow = ({
         <ColorPicker
           side="top"
           aria-label={label}
-          data-testid={`general-${tone}-color`}
           value={shownColor}
           onChange={onChange}
           className="shrink-0"
@@ -463,12 +434,7 @@ const ColorRow = ({
         <div className="flex min-w-0 flex-1 flex-col">
           <FormLabel className="font-normal">{label}</FormLabel>
           <span className="text-xs text-gray-11">
-            <span
-              data-testid={`general-${tone}-color-value`}
-              className="font-mono uppercase"
-            >
-              {shownColor}
-            </span>
+            <span className="font-mono uppercase">{shownColor}</span>
             {isDefault && ` · ${t('Default')}`}
           </span>
         </div>
@@ -484,7 +450,7 @@ const ColorRow = ({
           {t('Reset')}
         </Button>
       </div>
-      <FormMessage data-testid={`general-${tone}-color-error`} />
+      <FormMessage />
       <ColorPreview tone={tone} />
     </FormItem>
   );
@@ -506,10 +472,6 @@ function withStatusColors({
   };
 }
 
-function rejectInvalidBranding(): never {
-  throw new Error('Branding has fields to fix before it can be saved');
-}
-
 const PlatformAppearanceSchema = z.object({
   name: z.string().min(1, formErrors.required),
   color: ThemeHexColor,
@@ -518,11 +480,10 @@ const PlatformAppearanceSchema = z.object({
 
 type PlatformAppearanceSchema = z.infer<typeof PlatformAppearanceSchema>;
 
-const LOCKED_PREVIEW_SCHEMA = PlatformAppearanceSchema.extend({
-  color: z.string(),
-});
-
+const BRANDING_TIER = 'enterprise';
 const DEFAULT_MAX_FILE_SIZE_MB = 25;
+const ENTERPRISE_DOCUMENTATION_URL =
+  'https://www.activepieces.com/docs/install/configuration/overview#enterprise-edition-optional';
 const EMPTY_IMAGES: BrandImages = { logo: null, icon: null, favicon: null };
 
 const BRAND_IMAGES: BrandImageSpec[] = [

@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
-import { FlowRunStatusIcon } from '@/features/flow-runs/components/flow-run-status-icon';
+import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import { stepsHooks } from '@/features/pieces';
 import { PieceIcon } from '@/features/pieces/components/piece-icon';
@@ -70,6 +70,7 @@ export const FailedStepDialog = ({
     const internalError = populatedRun?.internalError;
     const flowName = run.flowVersion?.displayName ?? '';
     const failureTimestamp = run.finishTime ?? run.startTime ?? run.created;
+    const { Icon: RunStatusIcon } = flowRunUtils.getStatusIcon(run.status);
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
@@ -78,10 +79,7 @@ export const FailedStepDialog = ({
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              <FlowRunStatusIcon
-                status={run.status}
-                className="size-4 shrink-0"
-              />
+              <RunStatusIcon className="size-4 shrink-0 text-danger-11" />
               <span className="truncate">
                 {flowName || t('Internal error')}
               </span>
@@ -148,16 +146,14 @@ export const FailedStepDialog = ({
   const flowName =
     run.flowVersion?.displayName ?? flowVersion?.displayName ?? '';
   const failureTimestamp = run.finishTime ?? run.startTime ?? run.created;
+  const { Icon: RunStatusIcon } = flowRunUtils.getStatusIcon(run.status);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" onClick={(e) => e.stopPropagation()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <FlowRunStatusIcon
-              status={run.status}
-              className="size-4 shrink-0"
-            />
+            <RunStatusIcon className="size-4 shrink-0 text-danger-11" />
             <span className="truncate">{flowName || t('Run Failed')}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">

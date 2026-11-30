@@ -16,7 +16,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Download, Info, ShieldAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { StepOutputSkeleton } from '@/app/components/step-output-skeleton';
 import { SmartOutputViewer } from '@/components/custom/smart-output-viewer';
@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AgentTimeline } from '@/features/agents';
+import { flowRunUtils } from '@/features/flow-runs';
 import { piecesHooks } from '@/features/pieces';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { formatUtils } from '@/lib/format-utils';
@@ -40,53 +41,44 @@ import { StepDataPanelViewToggle } from '../step-data/step-data-panel-view-toggl
 import { isRunAgent } from '../test-step/agent-test-step';
 
 import { AiRouterRoutes } from './ai-router-routes';
-import { BatchBreadcrumb, BatchBrowser } from './batch-browser';
-import { BatchLogsPanel, EmptyStatePanel } from './batch-logs-panel';
-import { batchUtils } from './batch-utils';
-import { runStepHeaderStatus } from './run-step-header-status';
 import { truncatedInputUtils } from './truncated-input-utils';
-import { useStepOutputInRun } from './use-step-output-in-run';
 
-type RunActiveTab = 'input' | 'output' | 'timeline' | 'batches';
+type RunActiveTab = 'input' | 'output' | 'timeline';
 
 export const FlowStepInputOutput = () => {
-  const [run, selectedStep] = useBuilderStateContext((state) => [
-    state.run,
-    state.selectedStep
-      ? flowStructureUtil.getStepOrThrow(
-          state.selectedStep,
-          state.flowVersion.trigger,
-        )
-      : null,
-  ]);
+  const [run, loopsIndexes, flowVersion, selectedStep] = useBuilderStateContext(
+    (state) => [
+      state.run,
+      state.loopsIndexes,
+      state.flowVersion,
+      state.selectedStep
+        ? flowStructureUtil.getStepOrThrow(
+            state.selectedStep,
+            state.flowVersion.trigger,
+          )
+        : null,
+    ],
+  );
   const isAgent = isRunAgent(selectedStep);
   const isTrigger =
     !isNil(selectedStep) && flowStructureUtil.isTrigger(selectedStep.type);
-  const [tabChoice, setTabChoice] = useState<{
-    stepName: string;
-    tab: RunActiveTab;
-  } | null>(null);
-  const { stepOutput: selectedStepOutput, batchLogs } = useStepOutputInRun(
-    selectedStep?.name,
+  const [requestedTab, setActiveTab] = useState<RunActiveTab>(
+    isAgent ? 'timeline' : 'output',
   );
-  const hasBatchSummary =
-    selectedStep?.type === FlowActionType.PROCESS_IN_BATCHES &&
-    !isNil(batchUtils.parseStepOutput(selectedStepOutput?.output));
-  const defaultTab: RunActiveTab = isAgent
-    ? 'timeline'
-    : hasBatchSummary
-    ? 'batches'
-    : 'output';
-  const requestedTab =
-    !isNil(tabChoice) && tabChoice.stepName === selectedStep?.name
-      ? tabChoice.tab
-      : defaultTab;
   const activeTab: RunActiveTab =
     (requestedTab === 'timeline' && !isAgent) ||
-    (requestedTab === 'input' && isTrigger) ||
-    (requestedTab === 'batches' && !hasBatchSummary)
+    (requestedTab === 'input' && isTrigger)
       ? 'output'
       : requestedTab;
+  const selectedStepOutput = useMemo(() => {
+    return run && selectedStep && run.steps
+      ? flowRunUtils.extractStepOutput(
+          selectedStep.name,
+          loopsIndexes,
+          run.steps,
+        )
+      : null;
+  }, [run, selectedStep?.name, loopsIndexes, flowVersion.trigger]);
   const isStepRunning = selectedStepOutput?.status === StepOutputStatus.RUNNING;
   const isSlicedOutput =
     selectedStepOutput?.outputType === StepOutputType.SLICE;
@@ -106,9 +98,6 @@ export const FlowStepInputOutput = () => {
     selectedStep?.type === FlowTriggerType.PIECE
       ? selectedStep.settings.pieceVersion
       : undefined;
-  const { data: rententionDays } = flagsHooks.useFlag<number>(
-    ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
-  );
   const { pieceModel } = piecesHooks.usePiece({
     name: stepPieceName ?? '',
     version: stepPieceVersion,
@@ -124,17 +113,13 @@ export const FlowStepInputOutput = () => {
   if (!run) {
     return <></>;
   }
-
-  if (batchLogs.kind === 'loading') {
-    return <StepOutputSkeleton className="p-4" />;
-  }
-  if (batchLogs.kind !== 'notInABatch' && batchLogs.kind !== 'steps') {
-    return <BatchLogsPanel batchLogs={batchLogs} />;
-  }
   const isRunDone = isFlowRunStateTerminal({
     status: run.status,
     ignoreInternalError: true,
   });
+  const { data: rententionDays } = flagsHooks.useFlag<number>(
+    ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
+  );
 
   if (
     run.status === FlowRunStatus.INTERNAL_ERROR &&
@@ -170,17 +155,35 @@ export const FlowStepInputOutput = () => {
 
   if (!selectedStepOutput || !selectedStep) {
     return (
-      <EmptyStatePanel
-        title={t("This step didn't run")}
-        description={t(
-          'This step was skipped during this run, no input or output was captured.',
-        )}
-      />
+      <div className="flex flex-col h-full w-full">
+        <div className="flex items-center justify-end gap-1 px-3 py-2 shrink-0">
+          <StepDataPanelViewToggle />
+          <ClosePanelButton />
+        </div>
+        <div className="grow flex flex-col items-center justify-center w-full px-6 py-10 gap-4 text-center">
+          <div className="flex items-center justify-center size-12 rounded-full bg-gray-3 text-gray-11">
+            <Info className="size-6" />
+          </div>
+          <div className="flex flex-col gap-1.5 max-w-[280px]">
+            <span className="text-sm font-medium text-gray-12">
+              {t("This step didn't run")}
+            </span>
+            <span className="text-xs text-gray-11 leading-relaxed">
+              {t(
+                'This step was skipped during this run, no input or output was captured.',
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
     );
   }
-  const status = runStepHeaderStatus.fromStepOutputStatus(
-    selectedStepOutput.status,
-  );
+  const status: 'success' | 'failed' | 'testing' | 'idle' =
+    selectedStepOutput.status === StepOutputStatus.FAILED
+      ? 'failed'
+      : selectedStepOutput.status === StepOutputStatus.RUNNING
+      ? 'testing'
+      : 'success';
 
   const stepKind: 'action' | 'trigger' =
     selectedStep.type === FlowTriggerType.PIECE ? 'trigger' : 'action';
@@ -227,16 +230,10 @@ export const FlowStepInputOutput = () => {
         lastTestDate={run.created}
         viewMode="run"
       />
-      <BatchBreadcrumb stepName={selectedStep.name} />
       <ScrollArea className="flex-1 p-3">
         <Tabs
           value={activeTab}
-          onValueChange={(value) =>
-            setTabChoice({
-              stepName: selectedStep.name,
-              tab: value as RunActiveTab,
-            })
-          }
+          onValueChange={(value) => setActiveTab(value as RunActiveTab)}
           className="w-full"
         >
           <div className="flex items-center justify-between gap-2 shrink-0 mb-2">
@@ -248,9 +245,6 @@ export const FlowStepInputOutput = () => {
                 <TabsTrigger value="timeline">{t('Timeline')}</TabsTrigger>
               )}
               <TabsTrigger value="output">{t('Output')}</TabsTrigger>
-              {hasBatchSummary && (
-                <TabsTrigger value="batches">{t('Batches')}</TabsTrigger>
-              )}
             </TabsList>
             <div className="flex items-center gap-1 shrink-0">
               <StepDataPanelViewToggle />
@@ -277,11 +271,6 @@ export const FlowStepInputOutput = () => {
               />
             </TabsContent>
           )}
-          {hasBatchSummary && (
-            <TabsContent value="batches">
-              <BatchBrowser stepName={selectedStep.name} />
-            </TabsContent>
-          )}
           <TabsContent value="output" className="flex flex-col gap-3">
             {selectedStep.type === FlowActionType.AI_ROUTER &&
               !isStepRunning && (
@@ -300,7 +289,7 @@ export const FlowStepInputOutput = () => {
                 explanationContext={explanationContext}
                 pieceDisplayName={pieceModel?.displayName}
               />
-            ) : status !== 'failed' ? (
+            ) : status === 'success' ? (
               <SmartOutputViewer
                 json={parsedOutput}
                 title={t('Output')}

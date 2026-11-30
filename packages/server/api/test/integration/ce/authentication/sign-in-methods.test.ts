@@ -23,8 +23,7 @@ describe('Sign-in methods of a platform', () => {
         process.env.AP_GOOGLE_CLIENT_ID = 'test-google-client-id'
         process.env.AP_GOOGLE_CLIENT_SECRET = 'test-google-client-secret'
         const methods = authenticationUtils(mockLog).getSignInMethods({
-            platform: { emailAuthEnabled: false, googleAuthEnabled: true, federatedAuthProviders: { saml: {} } },
-            hasVerifiedDomain: false,
+            platform: { emailAuthEnabled: false, googleAuthEnabled: true, federatedAuthProviders: { saml: {} }, ssoDomainVerification: null },
         })
         expect(methods).toEqual({ email: true, google: false, sso: false })
     })

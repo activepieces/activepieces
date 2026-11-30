@@ -7,16 +7,19 @@ import {
 import { t } from 'i18next';
 import { ReactNode } from 'react';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
-import { billingQueries, enterpriseDocs } from '@/features/billing';
+import { billingQueries } from '@/features/billing';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 
 import { LockedFeatureGuard } from './locked-feature-guard';
 
+const LOCK_DOCUMENTATION_URL =
+  'https://www.activepieces.com/docs/install/configuration/overview#enterprise-edition-optional';
+
 export function BillingPageShell({
   lockTitle,
+  errorMessage,
   children,
 }: BillingPageShellProps) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
@@ -24,41 +27,44 @@ export function BillingPageShell({
   return (
     <LockedFeatureGuard
       featureKey="BILLING"
+      showContactSales={false}
       locked={edition === ApEdition.COMMUNITY}
       lockTitle={lockTitle}
       lockDescription={t(
         'Switch to the Enterprise edition to access billing and usage management.',
       )}
-      guide={{
-        url: enterpriseDocs.switchToEnterpriseUrl,
-        label: t('How to switch to the Enterprise edition'),
-      }}
-      showContactSales={false}
+      lockDocumentationUrl={LOCK_DOCUMENTATION_URL}
     >
-      <BillingPageContent>{children}</BillingPageContent>
+      <BillingPageContent errorMessage={errorMessage}>
+        {children}
+      </BillingPageContent>
     </LockedFeatureGuard>
   );
 }
 
-function BillingPageContent({ children }: BillingPageContentProps) {
+function BillingPageContent({
+  errorMessage,
+  children,
+}: BillingPageContentProps) {
   const { platform } = platformHooks.useCurrentPlatform();
   const {
     data: info,
+    isLoading,
     isError,
-    refetch,
   } = billingQueries.usePlatformSubscription(platform.id);
 
-  if (isNil(info)) {
+  if (isLoading || isNil(info)) {
     return (
       <div className="h-full flex items-center justify-center w-full">
-        {isError ? (
-          <DataFetchErrorState
-            entity={t('billing information')}
-            onRetry={refetch}
-          />
-        ) : (
-          <LoadingSpinner />
-        )}
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="h-full flex items-center justify-center w-full">
+        {errorMessage}
       </div>
     );
   }
@@ -76,6 +82,7 @@ type BillingPageShellRenderParams = {
 };
 
 type BillingPageContentProps = {
+  errorMessage: string;
   children: (params: BillingPageShellRenderParams) => ReactNode;
 };
 

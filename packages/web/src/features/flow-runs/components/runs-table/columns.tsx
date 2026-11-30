@@ -18,7 +18,7 @@ import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
-import { StatusBadge } from '@/components/custom/status-badge';
+import { StatusIconWithText } from '@/components/custom/status-icon-with-text';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -43,6 +43,11 @@ import {
 } from '@/features/flow-runs/components/timeline-bar';
 import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { formatUtils } from '@/lib/format-utils';
+
+type SelectedRow = {
+  id: string;
+  status: FlowRunStatus;
+};
 
 type RunsTableColumnsProps = {
   data: SeekPage<FlowRun> | undefined;
@@ -83,9 +88,10 @@ export const runsTableColumns = ({
             table.toggleAllPageRowsSelected(isChecked);
 
             if (isChecked) {
-              const currentPageRows = table
-                .getRowModel()
-                .rows.map((row) => toSelectedRow(row.original));
+              const currentPageRows = table.getRowModel().rows.map((row) => ({
+                id: row.original.id,
+                status: row.original.status,
+              }));
 
               setSelectedRows((prev) => {
                 const uniqueRows = new Map<string, SelectedRow>([
@@ -118,7 +124,10 @@ export const runsTableColumns = ({
                   onClick={() => {
                     const currentPageRows = table
                       .getRowModel()
-                      .rows.map((row) => toSelectedRow(row.original));
+                      .rows.map((row) => ({
+                        id: row.original.id,
+                        status: row.original.status,
+                      }));
                     setSelectedRows(currentPageRows);
                     setSelectedAll(false);
                     setExcludedRows(new Set());
@@ -131,7 +140,10 @@ export const runsTableColumns = ({
                   className="cursor-pointer"
                   onClick={() => {
                     if (data?.data) {
-                      const allRows = data.data.map(toSelectedRow);
+                      const allRows = data.data.map((row) => ({
+                        id: row.id,
+                        status: row.status,
+                      }));
                       setSelectedRows(allRows);
                       setSelectedAll(true);
                       setExcludedRows(new Set());
@@ -173,7 +185,10 @@ export const runsTableColumns = ({
                 if (isChecked) {
                   setSelectedRows((prev) => [
                     ...prev,
-                    toSelectedRow(row.original),
+                    {
+                      id: row.original.id,
+                      status: row.original.status,
+                    },
                   ]);
                 } else {
                   setSelectedRows((prev) =>
@@ -222,15 +237,16 @@ export const runsTableColumns = ({
     ),
     cell: ({ row }) => {
       const status = row.original.status;
+      const { variant, Icon } = flowRunUtils.getStatusIcon(status);
       return (
         <div className="text-left">
-          <StatusBadge
-            status={status}
-            icon={flowRunUtils.getStatusIcon(status)}
+          <StatusIconWithText
+            icon={Icon}
             text={
               flowRunUtils.getStatusLabelOverride(status) ??
               formatUtils.convertEnumToReadable(status)
             }
+            variant={variant}
           />
         </div>
       );
@@ -381,19 +397,3 @@ export const runsTableColumns = ({
     },
   },
 ];
-
-function toSelectedRow(run: FlowRun): SelectedRow {
-  return {
-    id: run.id,
-    status: run.status,
-    flowId: run.flowId,
-    flowVersionId: run.flowVersionId,
-  };
-}
-
-export type SelectedRow = {
-  id: string;
-  status: FlowRunStatus;
-  flowId: string;
-  flowVersionId: string;
-};

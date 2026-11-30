@@ -130,8 +130,8 @@
   "Opus Audio in Ogg Container": "Audio Opus en contenedor Ogg",
   "Output": "Salida",
   "Source": "Fuente",
-  "Match": "Coincidir",
-  "Archive": "Archivar",
+  "Match": "Match",
+  "Archive": "Archive",
   "Password": "Contraseña",
   "Files Helper": "Ayuda de archivos"
 }

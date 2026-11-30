@@ -3,11 +3,9 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { securityAccess } from '../core/security/authorization/fastify-security'
-import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiToolConfigService } from './ai-tool-config-service'
 
 export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
-    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/ai-capabilities'))
     app.get('/', ListAiToolConfigs, async (request) => {
         const platformId = request.principal.platform.id
         return aiToolConfigService(app.log).list(platformId)
@@ -43,7 +41,6 @@ const ListAiToolConfigs = {
 
 const UpsertAiToolConfig = {
     config: {
-        mcp: { deny: true },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -56,7 +53,6 @@ const UpsertAiToolConfig = {
 
 const UpdateAiToolConfig = {
     config: {
-        mcp: { writableFields: ['enabled'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -72,7 +68,6 @@ const UpdateAiToolConfig = {
 
 const DeleteAiToolConfig = {
     config: {
-        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

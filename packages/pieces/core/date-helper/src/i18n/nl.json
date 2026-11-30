@@ -511,9 +511,9 @@
   "December": "december",
   "Input": "Input",
   "Output": "Uitvoer",
-  "Start": "Begin",
+  "Start": "Start",
   "End": "Einde",
-  "Shift": "Verschuiving",
-  "When": "Wanneer",
+  "Shift": "Shift",
+  "When": "When",
   "Date Helper": "Datum Helper"
 }

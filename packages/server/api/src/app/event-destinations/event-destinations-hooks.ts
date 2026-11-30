@@ -2,23 +2,15 @@ import { PlatformId } from '@activepieces/core-utils'
 import { hooksFactory } from '../helper/hooks-factory'
 
 export const eventDestinationHooks = hooksFactory.create<EventDestinationHooks>(() => ({
-    async doesPlatformHaveEventStreamingEnabled(): Promise<boolean> {
+    async isDeliveryEntitled(): Promise<boolean> {
         return true
-    },
-    async fetchPlatformIdsWithEventStreamingEnabled({ platformIds }: FetchPlatformIdsWithEventStreamingEnabledParams): Promise<PlatformId[]> {
-        return platformIds
     },
 }))
 
 export type EventDestinationHooks = {
-    doesPlatformHaveEventStreamingEnabled(params: DoesPlatformHaveEventStreamingEnabledParams): Promise<boolean>
-    fetchPlatformIdsWithEventStreamingEnabled(params: FetchPlatformIdsWithEventStreamingEnabledParams): Promise<PlatformId[]>
+    isDeliveryEntitled(params: IsDeliveryEntitledParams): Promise<boolean>
 }
 
-export type DoesPlatformHaveEventStreamingEnabledParams = {
+export type IsDeliveryEntitledParams = {
     platformId: PlatformId
-}
-
-export type FetchPlatformIdsWithEventStreamingEnabledParams = {
-    platformIds: PlatformId[]
 }

@@ -156,29 +156,19 @@ function makeFlowVersionWithTwoApprovals(): FlowVersion {
     }
 }
 
-function makeFlowVersionWithBatchBody(): FlowVersion {
-    const loopAction = (name: string): FlowAction => ({
+function makeFlowVersionWithContainerBody(): FlowVersion {
+    const loopAction = (name: string, items: unknown): FlowAction => ({
         name,
         displayName: name,
         type: FlowActionType.LOOP_ON_ITEMS,
         skip: false,
         valid: true,
-        settings: {
-            items: '{{ step_1[\'output\'].items }}',
-        },
+        settings: { items },
     })
-    const batchStep: FlowAction = {
-        name: 'step_1',
-        displayName: 'Process in Batches',
-        type: FlowActionType.PROCESS_IN_BATCHES,
-        skip: false,
-        valid: true,
-        settings: {
-            items: '{{ step_1[\'output\'].items }}',
-            batchSize: 2,
-        },
-        firstLoopAction: loopAction('step_2'),
-        nextAction: loopAction('step_3'),
+    const container: FlowAction = {
+        ...loopAction('step_1', []),
+        firstLoopAction: loopAction('step_2', [1, 2]),
+        nextAction: loopAction('step_3', []),
     }
     return {
         ...makeFlowVersion(),
@@ -188,7 +178,7 @@ function makeFlowVersionWithBatchBody(): FlowVersion {
             displayName: 'Test Trigger',
             type: FlowTriggerType.EMPTY,
             settings: {},
-            nextAction: batchStep,
+            nextAction: container,
         },
     }
 }
@@ -513,29 +503,20 @@ describe('flow operation invariants', () => {
             mockSendUpdate.mockClear()
 
             await flowOperation.execute(makeBeginOperation({
-                flowVersion: makeFlowVersionWithBatchBody(),
+                flowVersion: makeFlowVersionWithContainerBody(),
                 entryStepName: 'step_2',
-                triggerPayload: {
-                    type: 'inline',
-                    value: {
-                        step_1: { type: FlowActionType.PROCESS_IN_BATCHES, status: StepOutputStatus.SUCCEEDED, input: {}, output: { items: [1, 2] } },
-                    },
-                },
             }))
 
             const started = mockSendUpdate.mock.calls.filter((call) => !isNil(call[0].startTime))
             expect(started).toHaveLength(1)
             expect(dayjs(started[0][0].startTime).isValid()).toBe(true)
-            const finalCtx = mockSendUpdate.mock.calls[mockSendUpdate.mock.calls.length - 1][0].flowExecutorContext
-            expect(finalCtx.verdict.status).toBe(FlowRunStatus.SUCCEEDED)
-            expect(finalCtx.steps.step_2.output.iterations).toHaveLength(2)
         })
 
         it('fails a run entered at a step with malformed seeded steps instead of throwing for a retry', async () => {
             mockSendUpdate.mockClear()
 
             const response = await flowOperation.execute(makeBeginOperation({
-                flowVersion: makeFlowVersionWithBatchBody(),
+                flowVersion: makeFlowVersionWithContainerBody(),
                 entryStepName: 'step_2',
                 triggerPayload: { type: 'inline', value: { step_1: 'not a step output' } },
             }))
@@ -559,10 +540,10 @@ describe('flow operation invariants', () => {
                     executionState: {
                         steps: {
                             step_1: {
-                                type: FlowActionType.PROCESS_IN_BATCHES,
+                                type: FlowActionType.LOOP_ON_ITEMS,
                                 status: StepOutputStatus.SUCCEEDED,
                                 input: {},
-                                output: { items: [1, 2] },
+                                output: { item: null, index: 0, iterations: [] },
                             },
                             step_2: {
                                 type: FlowActionType.LOOP_ON_ITEMS,
@@ -578,7 +559,7 @@ describe('flow operation invariants', () => {
             )
 
             await flowOperation.execute(makeResumeOperation({
-                flowVersion: makeFlowVersionWithBatchBody(),
+                flowVersion: makeFlowVersionWithContainerBody(),
                 resumePayload: {
                     type: 'inline',
                     value: { queryParams: { action: 'approve' }, body: {}, headers: {} },
@@ -588,7 +569,7 @@ describe('flow operation invariants', () => {
             expect(mockSendUpdate.mock.calls.filter((call) => !isNil(call[0].startTime))).toHaveLength(0)
         })
 
-        it('resumes a batch child run from its entry step instead of walking the flow from the trigger', async () => {
+        it('resumes a run entered mid-graph from its entry step instead of walking the flow from the trigger', async () => {
             mockDownload.mockReset()
             mockSendUpdate.mockClear()
             mockCreateWaitpoint.mockReset()
@@ -602,10 +583,10 @@ describe('flow operation invariants', () => {
                     executionState: {
                         steps: {
                             step_1: {
-                                type: FlowActionType.PROCESS_IN_BATCHES,
+                                type: FlowActionType.LOOP_ON_ITEMS,
                                 status: StepOutputStatus.SUCCEEDED,
                                 input: {},
-                                output: { items: [1, 2] },
+                                output: { item: null, index: 0, iterations: [] },
                             },
                             step_2: {
                                 type: FlowActionType.LOOP_ON_ITEMS,
@@ -622,7 +603,7 @@ describe('flow operation invariants', () => {
 
             const operation: ResumeExecuteFlowOperation = {
                 ...makeResumeOperation(),
-                flowVersion: makeFlowVersionWithBatchBody(),
+                flowVersion: makeFlowVersionWithContainerBody(),
                 resumePayload: {
                     type: 'inline',
                     value: { queryParams: { action: 'approve' }, body: {}, headers: {} },

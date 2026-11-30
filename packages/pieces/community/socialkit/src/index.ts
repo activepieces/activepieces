@@ -1,5 +1,5 @@
-import { createPiece } from "@activepieces/pieces-framework";
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
+import { createPiece, PieceAuth } from "@activepieces/pieces-framework";
+import { httpClient, HttpMethod, createCustomApiCallAction, HttpHeaders } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 
 import { getYoutubeDetails } from './lib/actions/get-youtube-details';
@@ -7,14 +7,15 @@ import { getYoutubeTranscript } from './lib/actions/get-youtube-transcript';
 import { getYoutubeSummary } from './lib/actions/get-youtube-summary';
 import { getYoutubeComments } from "./lib/actions/get-youtube-comment";
 import { socialkitAuth } from './lib/auth';
-import { socialkitCommon } from './lib/common';
+
+const socialkitApiUrl = 'https://api.socialkit.dev';
 
 export const socialkit = createPiece({
   displayName: "Socialkit",
   auth: socialkitAuth,
-  minimumSupportedRelease: '0.88.2',
+  minimumSupportedRelease: '0.36.1',
   logoUrl: "https://cdn.activepieces.com/pieces/socialkit.png",
-  authors: ['david-oluwaseun420', 'Talaljaber'],
+  authors: ['david-oluwaseun420'],
   categories: [PieceCategory.CONTENT_AND_FILES],
   actions: [
     getYoutubeDetails,
@@ -23,12 +24,12 @@ export const socialkit = createPiece({
     getYoutubeComments,
     createCustomApiCallAction({
       auth: socialkitAuth,
-      baseUrl: () => socialkitCommon.baseUrl,
+      baseUrl: () => socialkitApiUrl,
       authMapping: async (auth) => {
         return {
           'x-access-key': auth.secret_text
-        };
-      },
+        } as HttpHeaders;
+      }
     })
   ],
   triggers: [

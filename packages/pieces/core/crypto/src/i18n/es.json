@@ -52,9 +52,9 @@
   "Alphanumeric": "Alphanumeric",
   "With Symbols": "With Symbols",
   "Hash": "Hash",
-  "Signing key": "Clave de firma",
-  "Signature": "Firma",
+  "Signing key": "Signing key",
+  "Signature": "Signature",
   "Password": "Contraseña",
-  "Encrypt for recipient": "Cifrar para el destinatario",
+  "Encrypt for recipient": "Encrypt for recipient",
   "Crypto": "Crypto"
 }

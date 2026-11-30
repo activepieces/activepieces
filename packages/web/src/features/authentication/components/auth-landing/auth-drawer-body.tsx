@@ -44,7 +44,6 @@ import {
   InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { HorizontalSeparatorWithText } from '@/components/ui/separator';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { authMutations } from '@/features/authentication/hooks/auth-hooks';
 import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -67,7 +66,6 @@ import {
 } from '../third-party-logins';
 
 import { TurnstileWidget, useTurnstileSiteKey } from './turnstile-widget';
-import { useCaptcha } from './use-captcha';
 
 const CODE_LENGTH = 6;
 
@@ -125,9 +123,7 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
   const captchaRequired = !isNil(useTurnstileSiteKey()) && !captchaUnavailable;
   const passwordlessAvailable = usePasswordlessAvailable();
   const challengeApplies =
-    passwordlessAvailable &&
-    !samlOpen &&
-    (step === 'method' || step === 'code');
+    passwordlessAvailable && (step === 'method' || step === 'code');
 
   return (
     <AutoHeight>
@@ -616,7 +612,6 @@ function EmailStep({
 
 function ResetStep() {
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const captcha = useCaptcha({ surface: 'password-reset-request' });
   const form = useForm<EmailSchema>({
     resolver: zodResolver(EmailZodSchema),
     defaultValues: { email: '' },
@@ -630,15 +625,6 @@ function ResetStep() {
   >({
     mutationFn: authenticationApi.sendOtpEmail,
     onSuccess: () => setSentTo(form.getValues().email.trim().toLowerCase()),
-    onError: (error) => {
-      if (captchaUtils.isRejection(error)) {
-        form.setError('root.serverError', {
-          message: captchaUtils.rejectionMessage(),
-        });
-        return;
-      }
-      internalErrorToast();
-    },
   });
 
   if (sentTo) {
@@ -665,7 +651,6 @@ function ResetStep() {
             mutate({
               email: data.email.trim().toLowerCase(),
               type: OtpType.PASSWORD_RESET,
-              captchaToken: captcha.take(),
             }),
           )}
         >
@@ -688,18 +673,7 @@ function ResetStep() {
               </FormItem>
             )}
           />
-          {form.formState.errors.root?.serverError && (
-            <FormMessage>
-              {form.formState.errors.root.serverError.message}
-            </FormMessage>
-          )}
-          <TurnstileWidget {...captcha.widgetProps} />
-          <Button
-            type="submit"
-            loading={isPending}
-            disabled={captcha.blocked}
-            className="h-11 rounded-xl"
-          >
+          <Button type="submit" loading={isPending} className="h-11 rounded-xl">
             {t('Send reset link')}
           </Button>
         </form>
@@ -883,6 +857,7 @@ function CodeStep({
   const { mutate: resend, isPending: isResending } =
     authMutations.useRequestEmailCode({
       onSuccess: () => {
+        onCaptchaSpent();
         setCooldown(RESEND_COOLDOWN_SECONDS);
         capture({
           name: TelemetryEventName.EMAIL_CODE_RESEND_REQUESTED,
@@ -890,6 +865,7 @@ function CodeStep({
         });
       },
       onError: (error) => {
+        onCaptchaSpent();
         setErrorMessage(requestErrorMessage(error));
       },
     });
@@ -901,10 +877,8 @@ function CodeStep({
       verify({
         email,
         code: value,
-        captchaToken,
         attribution: acquisitionUtils.getAcquisitionParams(),
       });
-      onCaptchaSpent();
     }
   };
 
@@ -920,7 +894,7 @@ function CodeStep({
           maxLength={CODE_LENGTH}
           value={code}
           onChange={handleChange}
-          disabled={isVerifying || (captchaRequired && isNil(captchaToken))}
+          disabled={isVerifying}
           autoFocus
           data-testid="auth-code"
         >
@@ -940,10 +914,7 @@ function CodeStep({
             isResending ||
             (captchaRequired && isNil(captchaToken))
           }
-          onClick={() => {
-            resend({ email, captchaToken });
-            onCaptchaSpent();
-          }}
+          onClick={() => resend({ email, captchaToken })}
           className="text-xs text-gray-11 transition-colors hover:text-gray-12 disabled:opacity-50"
         >
           {cooldown > 0
@@ -1079,12 +1050,6 @@ function codeErrorMessage(error: HttpError): string {
     }
     if (errorCode === ErrorCode.EMAIL_AUTH_DISABLED) {
       return t('Email sign-in is disabled');
-    }
-    if (errorCode === ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED) {
-      return t("Your organization doesn't allow this sign-in method");
-    }
-    if (errorCode === ErrorCode.USER_IS_INACTIVE) {
-      return t('User has been deactivated');
     }
   }
   return t('Something went wrong, please try again later');

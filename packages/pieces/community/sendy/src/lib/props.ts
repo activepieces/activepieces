@@ -1,42 +1,36 @@
 import { SendyAuthType } from './auth';
-import { sendyApi } from './api';
+import { getBrands, getLists } from './api';
 
-export async function buildListDropdown(auth: SendyAuthType | undefined) {
+export async function buildBrandDropdown(auth: SendyAuthType) {
   if (!auth) {
     return {
       options: [],
       disabled: true,
-      placeholder: 'Please connect your account first',
+      placeholder: 'Please authenticate first',
     };
   }
-  const response = await sendyApi.getLists({
-    auth,
-    data: { include_hidden: 'yes' },
+  const response = await getBrands(auth);
+  const options = response.data.map((brand) => {
+    return { label: brand.name, value: brand.id };
   });
-  const options = response.data.filter(isListRecord).map((list) => ({
-    label: String(list.name),
-    value: String(list.id),
-  }));
-  if (options.length === 0 && !response.success) {
+  return {
+    options: options,
+  };
+}
+
+export async function buildListDropdown(auth: SendyAuthType) {
+  if (!auth) {
     return {
       options: [],
-      placeholder: toPlaceholder(String(response.text)),
+      disabled: true,
+      placeholder: 'Please authenticate first',
     };
   }
-  return { options };
+  const response = await getLists(auth);
+  const options = response.data.map((list) => {
+    return { label: list.name, value: list.id };
+  });
+  return {
+    options: options,
+  };
 }
-
-function toPlaceholder(text: string) {
-  return text.length > 100 ? 'Could not load lists. Check the connection.' : text;
-}
-
-function isListRecord(record: unknown): record is ListRecord {
-  return (
-    typeof record === 'object' &&
-    record !== null &&
-    'id' in record &&
-    'name' in record
-  );
-}
-
-type ListRecord = { id: unknown; name: unknown };

@@ -34,7 +34,7 @@ describe('useCopyToClipboard', () => {
     const { result } = renderHook(() => useCopyToClipboard());
 
     await act(async () => {
-      result.current.copy({ value: 'hello' });
+      result.current.copy('hello');
     });
 
     expect(writeText).toHaveBeenCalledWith('hello');
@@ -50,10 +50,12 @@ describe('useCopyToClipboard', () => {
     const { result } = renderHook(() => useCopyToClipboard());
 
     await act(async () => {
-      expect(() => result.current.copy({ value: 'hello' })).not.toThrow();
+      expect(() => result.current.copy('hello')).not.toThrow();
     });
 
-    expect(toastError).toHaveBeenCalledWith('Failed to copy to clipboard');
+    expect(toastError).toHaveBeenCalledWith('Failed to copy to clipboard', {
+      duration: 3000,
+    });
     expect(result.current.isCopied).toBe(false);
   });
 
@@ -62,7 +64,7 @@ describe('useCopyToClipboard', () => {
     const { result } = renderHook(() => useCopyToClipboard());
 
     await act(async () => {
-      result.current.copy({ value: 'hello' });
+      result.current.copy('hello');
     });
 
     expect(toastError).toHaveBeenCalledTimes(1);

@@ -27,7 +27,6 @@ const TestFlowWidget = () => {
     hideTestWidget,
     setRun,
     publishedVersionId,
-    startTestRunSubscription,
   ] = useBuilderStateContext((state) => [
     state.setChatDrawerOpenSource,
     state.flowVersion,
@@ -35,7 +34,6 @@ const TestFlowWidget = () => {
     state.hideTestWidget,
     state.setRun,
     state.flow.publishedVersionId,
-    state.startTestRunSubscription,
   ]);
   const builderStore = useBuilderStore();
 
@@ -117,7 +115,7 @@ const TestFlowWidget = () => {
   return (
     <AboveTriggerButton
       onClick={() => {
-        runFlow(startTestRunSubscription());
+        runFlow();
       }}
       text={isManualTrigger ? t('Run Flow') : t('Test Flow')}
       disable={!triggerHasSampleData && !isManualTrigger}

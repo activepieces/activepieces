@@ -8,9 +8,14 @@ import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
-import { Item, ItemContent, ItemTitle } from '@/components/ui/item';
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from '@/components/ui/item';
 import { internalErrorToast } from '@/components/ui/sonner';
-import { LockedGem, useLockedFeature } from '@/features/billing';
+import { PLATFORM_FEATURES, useFeatureGate } from '@/features/billing';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { platformHooks } from '@/hooks/platform-hooks';
 
@@ -25,9 +30,9 @@ export function DefaultProjectsSection() {
   });
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [showsAll, setShowsAll] = useState(false);
-  const lockedFeature = useLockedFeature({
-    unlocked: platform.plan.projectRolesEnabled,
-    featureKey: 'CUSTOM_ROLES',
+  const gate = useFeatureGate({
+    locked: !platform.plan.projectRolesEnabled,
+    feature: PLATFORM_FEATURES.projectRoles,
   });
 
   const { mutateAsync: setDefaultProjects, isPending } =
@@ -43,7 +48,7 @@ export function DefaultProjectsSection() {
     setIsDialogOpen(false);
   };
 
-  const defaultProjects: DefaultProject[] = lockedFeature.locked
+  const defaultProjects: DefaultProject[] = gate.locked
     ? sampleData.defaultProjects()
     : teamProjects
         .filter((project) => platform.defaultProjectIds.includes(project.id))
@@ -58,8 +63,8 @@ export function DefaultProjectsSection() {
   const hiddenCount = defaultProjects.length - visibleProjects.length;
 
   const openDialog = () => {
-    if (lockedFeature.locked) {
-      lockedFeature.showLockedDialog();
+    if (gate.locked) {
+      gate.open();
       return;
     }
     setIsDialogOpen(true);
@@ -75,7 +80,9 @@ export function DefaultProjectsSection() {
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-base font-medium">{t('Default projects')}</h2>
           <p className="max-w-2xl text-sm text-gray-11">
-            {t('New members join these as Editors.')}
+            {t(
+              'New Members join these as Editors, including anyone who signs up through open sign-up or SSO.',
+            )}
           </p>
         </div>
         <AnimatedIconButton
@@ -85,7 +92,7 @@ export function DefaultProjectsSection() {
           className="shrink-0"
           onClick={openDialog}
         >
-          {lockedFeature.locked && <LockedGem />}
+          {gate.crown}
           {t('Add project')}
         </AnimatedIconButton>
       </div>
@@ -93,6 +100,9 @@ export function DefaultProjectsSection() {
         <Item variant="outline" size="sm" className="bg-panel">
           <ItemContent>
             <ItemTitle>{t('No default projects yet')}</ItemTitle>
+            <ItemDescription>
+              {t('New Members will join it as an Editor.')}
+            </ItemDescription>
           </ItemContent>
         </Item>
       ) : (
@@ -112,10 +122,10 @@ export function DefaultProjectsSection() {
                   {t('projectMemberCount', { count: project.memberCount })}
                 </span>
                 <span className="flex w-8 shrink-0 justify-center">
-                  {lockedFeature.locked ? (
+                  {gate.locked ? (
                     removeIconButton({
                       projectName: project.displayName,
-                      onClick: lockedFeature.showLockedDialog,
+                      onClick: gate.open,
                     })
                   ) : (
                     <RemoveDefaultProjectButton
@@ -147,6 +157,7 @@ export function DefaultProjectsSection() {
         isSaving={isPending}
         onSave={saveDefaultProjects}
       />
+      {gate.dialog}
     </section>
   );
 }

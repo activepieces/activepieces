@@ -1,4 +1,16 @@
-import { apId, EDITOR_SESSION_ID_HEADER, FlowOperationRequest, FlowOperationType, FlowStatus, FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION, NoteColorVariant, PopulatedFlow, ResourceChangeOp, UncategorizedFolderId } from '@activepieces/shared'
+import {
+    apId,
+    EDITOR_SESSION_ID_HEADER,
+    FlowOperationRequest,
+    FlowOperationType,
+    FlowStatus,
+    FlowVersion,
+    FlowVersionState,
+    LATEST_FLOW_SCHEMA_VERSION,
+    NoteColorVariant,
+    PopulatedFlow,
+    UncategorizedFolderId,
+} from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { websocketService } from '../../../../../src/app/core/websockets.service'
@@ -40,7 +52,7 @@ describe('Draft Push', () => {
             expect(response.statusCode).toBe(StatusCodes.OK)
             expect(pushes).toEqual([{
                 room: ctx.project.id,
-                payload: { flowId: flow.id, editorSessionId: savingTabSessionId, op: ResourceChangeOp.UPDATE },
+                payload: { flowId: flow.id, editorSessionId: savingTabSessionId },
             }])
         })
 
@@ -58,7 +70,7 @@ describe('Draft Push', () => {
             expect(response.statusCode).toBe(StatusCodes.OK)
             expect(pushes).toEqual([{
                 room: ctx.project.id,
-                payload: { flowId: flow.id, editorSessionId: null, op: ResourceChangeOp.UPDATE },
+                payload: { flowId: flow.id, editorSessionId: null },
             }])
         })
 
@@ -77,11 +89,11 @@ describe('Draft Push', () => {
             expect(response.statusCode).toBe(StatusCodes.OK)
             expect(pushes).toEqual([{
                 room: ctx.project.id,
-                payload: { flowId: flow.id, editorSessionId: null, op: ResourceChangeOp.UPDATE },
+                payload: { flowId: flow.id, editorSessionId: null },
             }])
         })
 
-        it.each(nonDraftWrites)('sends an update push for $type so open lists refresh', async ({ build }) => {
+        it.each(nonDraftWrites)('sends no push for $type', async ({ build }) => {
             const ctx = await setup()
             const flow = await createFlow(ctx)
             const pushes = draftPushes.capture()
@@ -94,7 +106,7 @@ describe('Draft Push', () => {
             })
 
             expect(response.statusCode).toBe(StatusCodes.OK)
-            expect(pushes).toEqual([{ room: ctx.project.id, payload: { flowId: flow.id, editorSessionId: savingTabSessionId, op: ResourceChangeOp.UPDATE } }])
+            expect(pushes).toEqual([])
         })
 
         it('sends a push when an edit on a published flow makes a new draft', async () => {
@@ -119,7 +131,7 @@ describe('Draft Push', () => {
             expect(response.json().version.state).toBe(FlowVersionState.DRAFT)
             expect(pushes).toEqual([{
                 room: ctx.project.id,
-                payload: { flowId: flow.id, editorSessionId: savingTabSessionId, op: ResourceChangeOp.UPDATE },
+                payload: { flowId: flow.id, editorSessionId: savingTabSessionId },
             }])
         })
 
@@ -157,7 +169,7 @@ describe('Draft Push', () => {
 
             expect(pushes).toEqual([{
                 room: ctx.project.id,
-                payload: { flowId: flow.id, editorSessionId: null, op: ResourceChangeOp.UPDATE },
+                payload: { flowId: flow.id, editorSessionId: null },
             }])
         })
 
@@ -201,16 +213,16 @@ describe('Draft Push', () => {
             expect(pushes).toEqual([])
         })
 
-        it('sends a create push when a flow is created', async () => {
+        it('sends no push when a new flow gets its empty draft', async () => {
             const ctx = await createTestContext(app)
             const pushes = draftPushes.capture()
 
-            const flow = await createFlow(ctx)
+            await createFlow(ctx)
 
-            expect(pushes).toEqual([{ room: ctx.project.id, payload: { flowId: flow.id, editorSessionId: null, op: ResourceChangeOp.CREATE } }])
+            expect(pushes).toEqual([])
         })
 
-        it('sends a delete push when a flow is deleted', async () => {
+        it('sends no push when a flow is deleted', async () => {
             const ctx = await createTestContext(app)
             const flow = await createFlow(ctx)
             const pushes = draftPushes.capture()
@@ -218,7 +230,7 @@ describe('Draft Push', () => {
             const response = await ctx.delete(`/v1/flows/${flow.id}`)
 
             expect(response.statusCode).toBe(StatusCodes.NO_CONTENT)
-            expect(pushes).toEqual([{ room: ctx.project.id, payload: { flowId: flow.id, editorSessionId: null, op: ResourceChangeOp.DELETE } }])
+            expect(pushes).toEqual([])
         })
     })
 })

@@ -6,7 +6,6 @@ import {
   AgentHistoryMessage,
   FileProducedEvent,
   ImageGeneratedEvent,
-  LAZY_TOOL_NAME,
   ModelChoice,
   ModelOptions,
   PersistedAgentMessage,
@@ -14,7 +13,6 @@ import {
   PersistedAgentPartType,
   PersistedToolCallStatus,
 } from '@activepieces/shared';
-import { t } from 'i18next';
 
 import { formatUtils } from '@/lib/format-utils';
 
@@ -37,7 +35,6 @@ function humanizePieceName(raw: string): string {
 }
 
 const TOOL_LABELS: Record<string, { active: string; done: string }> = {
-  [LAZY_TOOL_NAME]: { active: 'Working on it', done: 'Finished a step' },
   ap_execute_action: { active: 'Running action', done: 'Ran action' },
   ap_discover_action_auth: {
     active: 'Checking connections',
@@ -70,7 +67,6 @@ const TOOL_LABELS: Record<string, { active: string; done: string }> = {
   ap_test_flow: { active: 'Testing automation', done: 'Tested automation' },
   ap_add_step: { active: 'Adding step', done: 'Added step' },
   ap_update_step: { active: 'Updating step', done: 'Updated step' },
-  ap_apply_flow_operations: { active: 'Editing flow', done: 'Edited flow' },
   ap_update_trigger: {
     active: 'Updating starting event',
     done: 'Updated starting event',
@@ -320,9 +316,6 @@ function mapPersistedToUIMessages(
     parts: msg.parts.map((p, i) => persistedPartToUIPart(p, i)),
     ...(msg.thinkingDurationMs !== undefined && {
       thinkingDurationMs: msg.thinkingDurationMs,
-    }),
-    ...(msg.toolDurationMs !== undefined && {
-      toolDurationMs: msg.toolDurationMs,
     }),
     ...(msg.feedback !== undefined && { feedback: msg.feedback }),
   }));
@@ -578,11 +571,6 @@ function sanitizeTitle(title: string): string {
   return title.replace(/[*_`~#]/g, '').trim();
 }
 
-function displayTitle(title: string | null | undefined): string {
-  const clean = isNil(title) ? '' : sanitizeTitle(title);
-  return clean.length > 0 ? clean : t('New chat');
-}
-
 function reopensSameConversation({
   current,
   next,
@@ -666,11 +654,11 @@ function pickOf({ choice }: { choice: ModelChoice }): ChatModelPick {
 }
 
 export const chatUtils = {
+  newChatEvent: 'ap:new-chat',
   choiceOf,
   pickOf,
   reopensSameConversation,
   sanitizeTitle,
-  displayTitle,
   formatToolLabel: ({ part }: { part: AnyToolPart }) =>
     formatToolName({ part }),
   formatToolActionName: formatToolActiveTitle,

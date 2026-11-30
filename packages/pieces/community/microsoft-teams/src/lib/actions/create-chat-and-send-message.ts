@@ -19,23 +19,22 @@ export const createChatAndSendMessageAction = createAction({
 		idempotent: false,
 	},
 	props: {
-		teamId: microsoftTeamsProps.teamId({ required: true, description: 'Only used to list the members you can add.' }),
+		teamId: microsoftTeamsProps.teamId({ required: true }),
 		members:microsoftTeamsProps.memberIds({ required: true }),
 		contentType: Property.StaticDropdown({
-			displayName: 'Format',
+			displayName: 'Message Content Type',
 			required: true,
 			defaultValue: 'text',
-			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Text', value: 'text', description: 'Plain text', icon: 'text' },
-					{ label: 'HTML', value: 'html', description: 'HTML tags', icon: 'code' },
+					{ label: 'Text', value: 'text' },
+					{ label: 'HTML', value: 'html' },
 				],
 			},
 		}),
 		content: Property.LongText({
-			displayName: 'First Message',
+			displayName: 'Initial Message',
 			required: true,
 		}),
 	},

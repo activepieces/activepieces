@@ -122,8 +122,10 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden",
+  "None": "geen",
+  "JSON": "JSON",
+  "Form Data": "Formulieren gegevens",
+  "Raw": "Onbewerkte",
   "New Submission": "Nieuwe inzending",
   "Triggers when someone submits the selected form": "Triggers when someone submits the selected form"
 }

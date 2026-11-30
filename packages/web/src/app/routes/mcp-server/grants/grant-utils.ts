@@ -20,15 +20,7 @@ function formatLastUsed(row: McpOAuthGrant): LastUsed {
   };
 }
 
-function connectedLabel(lastUsedAt: string | null): string {
-  return lastUsedAt
-    ? t('Used {ago}', {
-        ago: formatUtils.formatDateToAgo(new Date(lastUsedAt)),
-      })
-    : t('Connected');
-}
-
-export const grantUtils = { formatLastUsed, connectedLabel };
+export const grantUtils = { formatLastUsed };
 
 export type LastUsed = {
   label: string;

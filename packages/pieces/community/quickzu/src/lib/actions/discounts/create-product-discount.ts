@@ -4,8 +4,7 @@ import {
   createAction,
 } from '@activepieces/pieces-framework';
 import { quickzuAuth } from '../../auth';
-import { quickzuOutputSchemas } from '../../common/output-schemas';
-import { makeClient, toQuickzuDate } from '../../common';
+import { makeClient } from '../../common';
 import {
   DiscountFilterType,
   DiscountMethod,
@@ -16,11 +15,15 @@ import { ProductDiscountInput } from '../../common/types';
 export const createProductDiscountAction = createAction({
   auth: quickzuAuth,
   name: 'quickzu_create_product_discount',
-  outputSchema: quickzuOutputSchemas.discount,
   classification: 'WRITE',
   displayName: 'Create Product Discount',
   description: 'Creates a new discount for category or product level.',
-  audience: 'human',
+  audience: 'both',
+  aiMetadata: {
+    description:
+      'Creates a new item-level discount in a Quickzu store over a date range. The filter type selects scope: specific categories, specific products, or all products. Use to set up an automatic price reduction (not a coupon code). Not idempotent: each call creates a separate discount.',
+    idempotent: false,
+  },
   props: {
     title: Property.ShortText({
       displayName: 'Promotion / Discount Title',
@@ -60,10 +63,11 @@ export const createProductDiscountAction = createAction({
         if (!filter_type) return {};
 
         const fields: DynamicPropsValue = {};
-        
+        const discountFilterType = filter_type as unknown as DiscountFilterType;
+
         const client = makeClient(auth);
 
-        switch (filter_type) {
+        switch (discountFilterType) {
           case DiscountFilterType.CATEGORIES: {
             const res = await client.listCategories();
             fields['values'] = Property.StaticMultiSelectDropdown({
@@ -121,7 +125,7 @@ export const createProductDiscountAction = createAction({
         }),
       },
     }),
-    value: Property.Number({
+    value: Property.ShortText({
       displayName: 'Discount Value',
       required: true,
     }),
@@ -152,8 +156,8 @@ export const createProductDiscountAction = createAction({
     const input: ProductDiscountInput = {
       discount_method: DiscountMethod.ITEM_LEVEL,
       title,
-      start_date: toQuickzuDate(start_date),
-      end_date: toQuickzuDate(end_date),
+      start_date,
+      end_date,
       filter_type,
       type,
       value,
@@ -167,6 +171,6 @@ export const createProductDiscountAction = createAction({
     }
 
     const client = makeClient(context.auth);
-    return await client.createDiscount(input);
+    return await client.createProductDiscount(input);
   },
 });

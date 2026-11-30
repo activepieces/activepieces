@@ -1,13 +1,10 @@
 import { isNil, Permission } from '@activepieces/core-utils'
-import { Filter, FilterOperator, McpToolDefinition, ProjectScopedMcpServer } from '@activepieces/shared'
+import { FilterOperator, McpToolDefinition, ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
-import { fieldService } from '../../tables/field/field.service'
 import { recordService } from '../../tables/record/record.service'
 import { mcpUtils } from './mcp-utils'
-import { formatPopulatedRecord, resolveFieldNameToId, resolveInternalTableId, tableNotFoundError } from './table-utils'
-
-const DEFAULT_LIMIT = 50
+import { formatPopulatedRecord, resolveFieldNamesForTable, resolveInternalTableId, tableNotFoundError } from './table-utils'
 
 const OPERATOR_VALUES = [
     FilterOperator.EQ,
@@ -21,8 +18,6 @@ const OPERATOR_VALUES = [
     FilterOperator.NOT_EXISTS,
 ] as const
 
-const VALUELESS_OPERATORS = new Set<FilterOperator>([FilterOperator.EXISTS, FilterOperator.NOT_EXISTS])
-
 const operatorSchema = z.enum(OPERATOR_VALUES)
 
 const findRecordsInput = z.object({
@@ -32,82 +27,84 @@ const findRecordsInput = z.object({
         operator: operatorSchema.describe('Filter operator'),
         value: z.string().optional().describe('Filter value (required for all operators except exists/not_exists)'),
     })).optional().describe('Optional filters. All filters are combined with AND logic.'),
-    fields: z.array(z.string()).optional().describe('Field names to return. Omit for all fields.'),
-    limit: z.number().min(1).max(500).optional().describe(`Max records to return (default ${DEFAULT_LIMIT}, max 500)`),
+    limit: z.number().min(1).max(500).optional().describe('Max records to return (default 50, max 500)'),
 })
 
 export const apFindRecordsTool = (mcp: ProjectScopedMcpServer, log: FastifyBaseLogger): McpToolDefinition => {
     return {
         title: 'ap_find_records',
         permission: Permission.READ_TABLE,
-        description: 'Query records from a table with optional filtering. Pass fields to pick columns; the result says when more records match. Operators: eq, neq, gt, gte, lt, lte, co, exists, not_exists.',
+        description: 'Query records from a table with optional filtering. Operators: eq, neq, gt, gte, lt, lte, co, exists, not_exists.',
         inputSchema: findRecordsInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
             try {
-                const { tableId, filters, fields: requestedFields, limit } = findRecordsInput.parse(args)
-                const effectiveLimit = limit ?? DEFAULT_LIMIT
+                const { tableId, filters, limit } = findRecordsInput.parse(args)
+                const effectiveLimit = limit ?? 50
 
                 const resolvedTableId = await resolveInternalTableId({ projectId: mcp.projectId, tableId })
                 if (isNil(resolvedTableId)) {
                     return tableNotFoundError(tableId)
                 }
 
-                const tableFields = await fieldService.getAll({ projectId: mcp.projectId, tableId: resolvedTableId })
-                const filterList = filters ?? []
-                const { fieldMap, errors } = resolveFieldNameToId(tableFields, [...filterList.map(f => f.fieldName), ...(requestedFields ?? [])])
-                const valueErrors = filterList
-                    .filter(f => !VALUELESS_OPERATORS.has(f.operator) && f.value === undefined)
-                    .map(f => `Filter on "${f.fieldName}" with operator "${f.operator}" requires a value.`)
-                if (errors.length > 0 || valueErrors.length > 0) {
-                    return { content: [{ type: 'text', text: `❌ Filter error:\n${[...errors, ...valueErrors].join('\n')}` }] }
-                }
+                let resolvedFilters = null
+                let fields = undefined
+                if (filters && filters.length > 0) {
+                    const fieldNames = filters.map(f => f.fieldName)
+                    const resolved = await resolveFieldNamesForTable(mcp.projectId, resolvedTableId, fieldNames)
+                    fields = resolved.fields
 
-                const resolvedFilters = filterList.flatMap(f => {
-                    const fieldId = fieldMap.get(f.fieldName)
-                    if (isNil(fieldId)) {
-                        return []
+                    for (const filter of filters) {
+                        if (filter.operator !== FilterOperator.EXISTS && filter.operator !== FilterOperator.NOT_EXISTS && filter.value === undefined) {
+                            resolved.errors.push(`Filter on "${filter.fieldName}" with operator "${filter.operator}" requires a value.`)
+                        }
                     }
-                    return [Filter.parse({ fieldId, operator: f.operator, value: f.value })]
-                })
+
+                    if (resolved.errors.length > 0) {
+                        return { content: [{ type: 'text', text: `❌ Filter error:\n${resolved.errors.join('\n')}` }] }
+                    }
+
+                    resolvedFilters = filters.map(f => {
+                        const fieldId = resolved.fieldMap.get(f.fieldName)!
+                        if (f.operator === FilterOperator.EXISTS || f.operator === FilterOperator.NOT_EXISTS) {
+                            return { fieldId, operator: f.operator }
+                        }
+                        return { fieldId, operator: f.operator, value: f.value! }
+                    })
+                }
 
                 const result = await recordService.list({
                     tableId: resolvedTableId,
                     projectId: mcp.projectId,
-                    filters: resolvedFilters.length > 0 ? resolvedFilters : null,
-                    limit: effectiveLimit + 1,
+                    filters: resolvedFilters,
+                    limit: effectiveLimit,
                     cursorRequest: null,
-                    fields: tableFields,
+                    fields,
                 })
-                const hasMore = result.data.length > effectiveLimit
 
                 if (result.data.length === 0) {
                     return {
                         content: [{ type: 'text', text: 'No records found.' }],
-                        structuredContent: { records: [], count: 0, hasMore: false },
+                        structuredContent: { records: [], count: 0 },
                     }
                 }
 
-                const selectedFieldIds = isNil(requestedFields) || requestedFields.length === 0
-                    ? null
-                    : new Set(requestedFields.flatMap(k => fieldMap.get(k) ?? []))
-                const shown = result.data.slice(0, effectiveLimit).map(r => ({
-                    ...r,
-                    cells: Object.fromEntries(Object.entries(r.cells).filter(([fieldId]) => isNil(selectedFieldIds) || selectedFieldIds.has(fieldId))),
-                }))
-                const records = shown.map(r => ({
-                    id: r.id,
-                    cells: Object.fromEntries(Object.entries(r.cells).map(([fieldId, c]) => [c.fieldName ?? fieldId, c.value])),
-                }))
-
-                const formatted = shown.map(r => formatPopulatedRecord(r)).join('\n\n')
-                const moreNote = hasMore ? '\n\nMore records match. Raise limit or narrow with filters.' : ''
+                const formatted = result.data.map(r => formatPopulatedRecord(r)).join('\n\n')
+                const structured = {
+                    records: result.data.map(r => ({
+                        id: r.id,
+                        cells: Object.fromEntries(
+                            Object.entries(r.cells).map(([fieldId, c]) => [c.fieldName ?? fieldId, c.value]),
+                        ),
+                    })),
+                    count: result.data.length,
+                }
                 return {
                     content: [{
                         type: 'text',
-                        text: `Found ${records.length} record(s):\n\n${formatted}${moreNote}`,
+                        text: `Found ${result.data.length} record(s):\n\n${formatted}`,
                     }],
-                    structuredContent: { records, count: records.length, hasMore },
+                    structuredContent: structured,
                 }
             }
             catch (err) {

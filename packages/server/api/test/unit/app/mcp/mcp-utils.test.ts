@@ -77,13 +77,6 @@ describe('mcpUtils.flattenOutputSchemaFields — declared output schema → refe
         expect(mcpUtils.flattenOutputSchemaFields([])).toEqual([])
     })
 
-    it('carries a field description, so the model knows how a dynamic map is keyed', () => {
-        const paths = mcpUtils.flattenOutputSchemaFields([
-            { key: 'values', dynamicKey: true, description: 'Keyed by column letter (A, B, C, …)' },
-        ])
-        expect(paths).toEqual(['values (dynamic key) — Keyed by column letter (A, B, C, …)'])
-    })
-
     it('flattens arbitrarily deep schemas without dropping fields', () => {
         const paths = mcpUtils.flattenOutputSchemaFields([
             { key: 'l1', children: [{ key: 'l2', children: [{ key: 'l3', children: [{ key: 'l4', children: [{ key: 'l5', children: [{ key: 'l6', format: 'number' }] }] }] }] }] },
@@ -279,7 +272,7 @@ describe('mcpUtils.diagnosePieceProps — container coercion + hybrid teaching',
             componentType: 'action',
         })
         const text = diagnosis.parts.join('\n')
-        expect(text).toContain('ap_resolve_property_chain')
+        expect(text).toContain('ap_resolve_property_options')
         expect(text).not.toContain('Activepieces UI')
     })
 })
@@ -307,7 +300,7 @@ describe('mcpUtils.buildRequiredInputs / buildExampleInput — prepare-to-execut
         expect(example.headers).toEqual({})
         expect(example.queryParams).toEqual({})
         expect(example.method).toBe('GET')
-        expect(example.objectTypeId).toContain('resolve with ap_resolve_property_chain')
+        expect(example.objectTypeId).toContain('resolve with ap_resolve_property_options')
         expect(example).not.toHaveProperty('body')
     })
 
@@ -337,7 +330,7 @@ describe('mcpUtils.buildRequiredInputs / buildExampleInput — keep what the cal
     it('keeps the caller\'s values, including optional ones, in the example', () => {
         const example = mcpUtils.buildExampleInput({ props: sheetProps, providedInput })
         expect(example).toMatchObject({ spreadsheetId: 'sheet-123', sheetId: 7, first_row_headers: true })
-        expect(example.values).toContain('resolve with ap_resolve_property_chain')
+        expect(example.values).toContain('resolve with ap_resolve_property_options')
     })
 
     it('treats an empty string or null as not given, but keeps false and 0', () => {
@@ -466,72 +459,6 @@ describe('mcpUtils.rankActionsByIntent — cardinality bias', () => {
     it('does not apply the enumerate bias for a single-item intent', () => {
         const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'find the company record for Acme' })
         expect(ranked).toContain('find_record')
-    })
-})
-
-describe('mcpUtils.rankActionsByIntent — AI actions and their human twins', () => {
-    function action({ name, displayName, description, aiDescription, audience }: { name: string, displayName: string, description: string, aiDescription?: string, audience?: string }) {
-        return { name, displayName, description, cardinality: mcpUtils.classifyActionCardinality(name), aiDescription, audience }
-    }
-
-    it('ranks an AI action above its human twin when both match the intent equally', () => {
-        const actions = [
-            action({ name: 'searchMessages', displayName: 'Search Messages', description: 'Search messages in the workspace' }),
-            action({ name: 'slack_search_messages', displayName: 'Search Messages', description: 'Search messages in the workspace', audience: 'ai' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'search messages for a keyword' })
-        expect(ranked).toEqual(['slack_search_messages', 'searchMessages'])
-    })
-
-    it('keeps a matching AI action in the top 5 when its human twin and other ties come first in the piece', () => {
-        const actions = [
-            action({ name: 'searchFiles', displayName: 'Search', description: 'Search files' }),
-            ...['one', 'two', 'three', 'four'].map((n) => action({ name: `file_${n}`, displayName: `File ${n}`, description: 'Search files' })),
-            action({ name: 'drive_search_files', displayName: 'Search', description: 'Search files', audience: 'ai' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'search files' })
-        expect(ranked).toHaveLength(5)
-        expect(ranked[0]).toBe('drive_search_files')
-        expect(ranked[1]).toBe('searchFiles')
-    })
-
-    it('does not count an intent word that only appears inside another action\'s name', () => {
-        const actions = [
-            action({ name: 'drive_get_file', displayName: 'Get File', description: 'Get a file by ID', aiDescription: 'Resolve the ID via `drive_search_files` first.', audience: 'ai' }),
-            action({ name: 'drive_create_folder', displayName: 'Create Folder', description: 'Create a folder for files', aiDescription: 'Resolve the parent ID via `drive_search_files`.', audience: 'ai' }),
-            action({ name: 'drive_search_files', displayName: 'Search Files and Folders', description: 'Search a folder for files by name', audience: 'ai' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'search files by name prefix' })
-        expect(ranked).toEqual(['drive_search_files', 'drive_create_folder'])
-    })
-
-    it('does not count an intent word that only appears in another action\'s display name', () => {
-        const actions = [
-            action({ name: 'searchMessages', displayName: 'Search Messages', description: 'Search messages in the workspace' }),
-            action({ name: 'slack_update_message', displayName: 'Update Message', description: 'Edit a message', aiDescription: 'Take the ts from Search Messages or Get Channel History.', audience: 'ai' }),
-            action({ name: 'slack_search_messages', displayName: 'Search Messages', description: 'Search the workspace for messages', audience: 'ai' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'search messages for a keyword' })
-        expect(ranked).toEqual(['slack_search_messages', 'searchMessages'])
-    })
-
-    it('still counts the words in an action\'s own display name when it contains another action\'s display name', () => {
-        const actions = [
-            action({ name: 'send_message', displayName: 'Send Message', description: 'Send a message' }),
-            action({ name: 'send_message_to_user', displayName: 'Send Message To User', description: 'Direct message a user' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'send message to a user' })
-        expect(ranked).toEqual(['send_message_to_user', 'send_message'])
-    })
-
-    it('keeps the piece order for equal scores when the piece has no AI actions', () => {
-        const actions = [
-            action({ name: 'create_row', displayName: 'Create Row', description: 'Add a row to a sheet' }),
-            action({ name: 'update_row', displayName: 'Update Row', description: 'Change a row in a sheet' }),
-            action({ name: 'delete_row', displayName: 'Delete Row', description: 'Remove a row from a sheet' }),
-        ]
-        const ranked = mcpUtils.rankActionsByIntent({ actions, forIntent: 'row in a sheet' })
-        expect(ranked).toEqual(['create_row', 'update_row', 'delete_row'])
     })
 })
 

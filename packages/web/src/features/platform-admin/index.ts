@@ -7,7 +7,6 @@ export { auditEventsApi } from './api/audit-events-api';
 export { embedSubdomainApi } from './api/embed-subdomain-api';
 export { projectRoleApi } from './api/project-role-api';
 export { samlSsoApi } from './api/saml-sso-api';
-export { emailDomainApi } from './api/email-domain-api';
 export { signingKeyApi } from './api/signing-key-api';
 export { workersApi } from './api/workers-api';
 export {
@@ -18,7 +17,7 @@ export {
 export { AuditLogRetentionButton } from './components/audit-log-retention-dialog';
 export { auditLogRetentionUtils } from './lib/audit-log-retention-utils';
 export { workerGroupsLock } from './lib/worker-groups-lock';
-export { WorkerGroupsLockReason } from './lib/worker-groups-lock';
+export type { WorkerGroupsLockReason } from './lib/worker-groups-lock';
 export { NewSigningKeyDialog } from './components/new-signing-key-dialog';
 export { platformAnalyticsHooks } from './hooks/analytics-hooks';
 export {
@@ -33,11 +32,6 @@ export {
 } from './hooks/signing-key-hooks';
 export { auditLogQueries, auditLogKeys } from './hooks/audit-log-hooks';
 export { ssoMutations } from './hooks/sso-hooks';
-export {
-  emailDomainQueries,
-  emailDomainMutations,
-  emailDomainKeys,
-} from './hooks/email-domain-hooks';
 export {
   newMemberSettingsMutations,
   newMemberSettingsQueries,

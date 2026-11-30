@@ -8,7 +8,7 @@ export const findUserAction = createAction({
 	name: 'find-user',
 	classification: 'SEARCH',
 	displayName: 'Find User',
-	description: 'Finds users by username, name or email address.',
+	description: 'Finds an existing user.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -18,8 +18,6 @@ export const findUserAction = createAction({
 	props: {
 		keyword: Property.ShortText({
 			displayName: 'Keyword',
-			description: 'Matches part of a username, name or email address.',
-			placeholder: 'jane@example.com',
 			required: true,
 		}),
 	},

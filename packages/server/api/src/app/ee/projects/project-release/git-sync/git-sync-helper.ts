@@ -76,7 +76,7 @@ export const gitSyncHelper = (log: FastifyBaseLogger) => ({
             scope: AppConnectionScope.PROJECT,
             cursorRequest: null,
             limit: 10000,
-            pieceNames: undefined,
+            pieceName: undefined,
             displayName: undefined,
             status: undefined,
         })

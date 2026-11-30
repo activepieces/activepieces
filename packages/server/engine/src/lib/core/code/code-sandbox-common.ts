@@ -22,7 +22,6 @@ export type CodeSandbox = {
 export type ScriptSession = {
     run(script: string): Promise<unknown>
     setGlobal(key: string, value: unknown, noOverwrite?: boolean): Promise<void>
-    reset(): Promise<void>
     dispose(): void
 }
 
@@ -59,6 +58,4 @@ type RunScriptParams = {
 
 }
 
-export type CreateScriptSessionParams = Omit<RunScriptParams, 'script'> & {
-    flowVersionDir?: string
-}
+export type CreateScriptSessionParams = Omit<RunScriptParams, 'script'>

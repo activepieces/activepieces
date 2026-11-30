@@ -24,33 +24,10 @@ dayjs.extend(isSameOrBefore);
 		auth: excelAuth,
 		name: 'get_worksheet_rows',
 		classification: 'SEARCH',
-		description: 'Retrieve rows from a worksheet, optionally filtered.',
+		description: 'Retrieve rows from a worksheet',
 		audience: 'both',
 		aiMetadata: { description: 'Read rows from a worksheet — either a specific A1-notation range or the entire used range — with optional header-row keying and column filters (text/number/date comparisons, in-list, exists). Use for general worksheet reads; for a defined Excel table use Get Table Rows, or Get Cells in Range for a fixed block. Read-only and idempotent.', idempotent: true },
 		displayName: 'Get Worksheet Rows',
-		propertyGroups: [
-			{
-				key: 'workbook',
-				display: 'section',
-				label: 'Workbook',
-				icon: 'file',
-				props: ['storageSource', 'siteId', 'documentId', 'workbookId', 'worksheetId'],
-			},
-			{
-				key: 'rows',
-				display: 'section',
-				label: 'Rows',
-				icon: 'markdown',
-				props: ['range', 'headerRow', 'firstDataRow'],
-			},
-			{
-				key: 'filter',
-				display: 'section',
-				label: 'Filter',
-				icon: 'filter',
-				props: ['useFilter'],
-			},
-		],
 		props: {
 			storageSource: commonProps.storageSource,
 			siteId: commonProps.siteId,
@@ -59,31 +36,27 @@ dayjs.extend(isSameOrBefore);
 			worksheetId: commonProps.worksheetId,
 		range: Property.ShortText({
 			displayName: 'Range',
-			description: 'Cells in A1 notation. Empty reads every used cell.',
-			placeholder: 'A1:C10',
+			description: 'Range of the rows to retrieve (e.g., A2:B2)',
 			required: false,
 		}),
 		headerRow: Property.Number({
 			displayName: 'Header Row',
-			description: 'Counted from the first row read. Its values become keys.',
+			description: 'Row number of the header',
 			required: false,
-			width: 'half',
 		}),
 		firstDataRow: Property.Number({
 			displayName: 'First Data Row',
-			description: 'Counted from the first row read. Empty starts there.',
+			description: 'Row number of the first data row',
 			required: false,
-			width: 'half',
 		}),
 		useFilter: Property.Checkbox({
-			displayName: 'Filter Rows',
-			description: 'Return only rows that match every condition.',
+			displayName: 'Use Filters ?',
+			description: 'Enables the column wise filter.',
 			required: false,
 			defaultValue: false,
-			reveals: ['filterList'],
 		}),
 		filterList: Property.DynamicProperties({
-			displayName: 'Conditions',
+			displayName: 'Filter',
 			refreshers: ['workbookId', 'worksheetId', 'useFilter', 'storageSource', 'siteId', 'documentId'],
 			required: false,
 			auth: excelAuth,
@@ -163,7 +136,7 @@ dayjs.extend(isSameOrBefore);
 		}
 		const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-		let url = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/`;
+		let url = `${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/`;
 
 		if (!range) {
 			url += 'usedRange(valuesOnly=true)';

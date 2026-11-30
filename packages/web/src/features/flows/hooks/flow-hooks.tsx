@@ -406,15 +406,16 @@ export const flowHooks = {
     isForManualTrigger: boolean;
   }) => {
     const socket = useSocket();
-    return useMutation<void, Error, AbortSignal>({
-      mutationFn: (signal) =>
-        flowRunsApi.subscribeToTestFlowOrManualRun({
+    return useMutation<void>({
+      mutationFn: () =>
+        flowRunsApi.subscribeToTestFlowOrManualRun(
           socket,
-          request: { flowVersionId },
-          onUpdate: onUpdateRun,
+          {
+            flowVersionId,
+          },
+          onUpdateRun,
           isForManualTrigger,
-          signal,
-        }),
+        ),
     });
   },
 

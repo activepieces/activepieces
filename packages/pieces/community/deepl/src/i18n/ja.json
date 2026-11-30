@@ -99,6 +99,6 @@
   "PUT": "PUT",
   "DELETE": "削除",
   "HEAD": "頭",
-  "Request": "リクエスト",
-  "Data to send": "送信するデータ"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

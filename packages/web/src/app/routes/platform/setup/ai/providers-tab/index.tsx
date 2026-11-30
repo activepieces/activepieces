@@ -1,6 +1,7 @@
 import { AIProviderName, tryCatch } from '@activepieces/core-utils';
 import {
   AIProviderWithoutSensitiveData,
+  PlatformAdminSurface,
   PlatformModelTier,
   Project,
 } from '@activepieces/shared';
@@ -42,7 +43,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { AiProviderInfo, SUPPORTED_AI_PROVIDERS } from '@/features/agents';
-import { LockedFeatureRow } from '@/features/billing';
+import {
+  PLATFORM_FEATURES,
+  TIER_LABELS,
+  useUpgradeClick,
+} from '@/features/billing';
 import {
   aiProviderKeys,
   aiProviderMutations,
@@ -258,10 +263,11 @@ export function ProvidersTab() {
         }
         resources={adminPageResources.aiProviders}
       >
-        {!locked && (
+        {locked ? (
+          configs.length > 0 && <UpgradeButton />
+        ) : (
           <Button
             onClick={() => openConnect()}
-            data-testid="ai-provider-add-key"
             {...adminControl(AdminControl.AI_PROVIDER_KEY_OPEN)}
           >
             <Plus className="size-4" />
@@ -283,13 +289,6 @@ export function ProvidersTab() {
         <EmptyProviders onConnect={openConnect} />
       ) : (
         <>
-          {locked && (
-            <LockedFeatureRow
-              unlocked={false}
-              featureKey="UNIVERSAL_AI"
-              line={t('Adding or changing AI keys is locked.')}
-            />
-          )}
           {connectedProviders.map((provider) => (
             <ProviderGroup
               key={provider}
@@ -332,6 +331,24 @@ export function ProvidersTab() {
     );
   }
   return page;
+}
+
+function UpgradeButton() {
+  const upgradeClick = useUpgradeClick();
+  const { featureKey, tier } = PLATFORM_FEATURES.aiProviders;
+  return (
+    <Button
+      onClick={() =>
+        upgradeClick({
+          feature: featureKey,
+          tier,
+          surface: PlatformAdminSurface.SAMPLE,
+        })
+      }
+    >
+      {t('Upgrade to {tier}', { tier: TIER_LABELS[tier] })}
+    </Button>
+  );
 }
 
 function ProviderGroup({
@@ -648,6 +665,7 @@ function ProviderTileGrid({
         <ProviderTile
           key={info.provider}
           info={info}
+          recommended={RECOMMENDED_PROVIDERS.includes(info.provider)}
           onConnect={() => onConnect(info.provider)}
         />
       ))}
@@ -657,9 +675,11 @@ function ProviderTileGrid({
 
 function ProviderTile({
   info,
+  recommended,
   onConnect,
 }: {
   info: AiProviderInfo;
+  recommended: boolean;
   onConnect: () => void;
 }) {
   return (
@@ -669,6 +689,7 @@ function ProviderTile({
       className={cn(
         adminSurface.card,
         'group flex min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-8',
+        recommended && 'border-accent-8',
       )}
       {...adminControl(AdminControl.AI_PROVIDER_OPEN)}
     >
@@ -751,6 +772,11 @@ const CONFIG_TAB_PARAM = 'tab';
 
 const PROVIDER_FACES_SHOWN = 5;
 
+const RECOMMENDED_PROVIDERS: AIProviderName[] = [
+  AIProviderName.ANTHROPIC,
+  AIProviderName.OPENAI,
+];
+
 const PROVIDERS_BY_IMPORTANCE: AIProviderName[] = [
   AIProviderName.ANTHROPIC,
   AIProviderName.OPENAI,
@@ -770,6 +796,5 @@ const PROVIDERS_BY_IMPORTANCE: AIProviderName[] = [
   AIProviderName.MINIMAX,
   AIProviderName.ZAI,
   AIProviderName.CLOUDFLARE_GATEWAY,
-  AIProviderName.LITELLM,
   AIProviderName.CUSTOM,
 ];

@@ -83,8 +83,7 @@ export const googleDrive = createPiece({
     'AbdulTheActivePiecer',
     'khaledmashaly',
     'abuaboud',
-    'geekyme',
-    'OdaiAhmed99'
+    'geekyme'
   ],
   triggers: [newFile, newFolder, newOrUpdatedFile],
   actions: [

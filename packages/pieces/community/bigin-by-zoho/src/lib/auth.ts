@@ -1,5 +1,5 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
-import { biginApiService, getBiginConnection } from './common/request';
+import { biginApiService } from './common/request';
 import { DATA_CENTER_REGIONS } from './common/constants';
 import { getZohoBiginAccountAuthorizationUrl } from './common/helpers';
 
@@ -31,21 +31,26 @@ export const biginAuth = PieceAuth.OAuth2({
     }),
   },
   validate: async ({ auth }) => {
-    const domain = auth.props?.['domain'];
+    const { domain } = auth.props as any;
     if (!domain) {
       return {
         valid: false,
         error: 'Please select your data center region.',
       };
     }
-    const { accessToken, apiDomain } = getBiginConnection(auth);
+
     try {
-      await biginApiService.fetchModules(accessToken, apiDomain);
+      const region = DATA_CENTER_REGIONS.find(
+        (r) => r.ACCOUNTS_DOMAIN === domain || getZohoBiginAccountAuthorizationUrl(r.REGION) === domain
+      );
+      const apiDomain = region?.API_DOMAIN ?? 'https://www.zohoapis.com';
+      await biginApiService.fetchModules(auth.access_token, apiDomain);
       return { valid: true };
-    } catch (error) {
+    } catch {
       return {
         valid: false,
-        error: `Could not validate the Bigin connection against ${apiDomain}. ${error instanceof Error ? error.message : ''}`.trim(),
+        error:
+          'Could not validate OAuth credentials. please check your Client ID, Secret, and Region.',
       };
     }
   },

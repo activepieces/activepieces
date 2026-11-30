@@ -78,6 +78,6 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Aanvraag",
-  "Data to send": "Gegevens om te verzenden"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

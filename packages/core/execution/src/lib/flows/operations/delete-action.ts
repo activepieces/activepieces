@@ -15,8 +15,7 @@ function _deleteAction(
                 parentStep.nextAction = stepToUpdate.nextAction
             }
             switch (parentStep.type) {
-                case FlowActionType.LOOP_ON_ITEMS:
-                case FlowActionType.PROCESS_IN_BATCHES: {
+                case FlowActionType.LOOP_ON_ITEMS: {
                     if (
                         parentStep.firstLoopAction &&
                         parentStep.firstLoopAction.name === name

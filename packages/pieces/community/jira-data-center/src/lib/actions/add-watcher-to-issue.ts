@@ -18,23 +18,13 @@ export const addWatcherToIssueAction = createAction({
 		idempotent: true,
 	},
 	props: {
-		issueId: issueIdOrKeyProp('Issue', true),
+		issueId: issueIdOrKeyProp('Issue ID or Key', true),
 		userId: getUsersDropdown({
 			displayName: 'User',
-			description: 'Gets notified about changes to the issue.',
 			refreshers: [],
 			required: true,
 		}),
 	},
-	propertyGroups: [
-		{
-			key: 'watcher',
-			display: 'section',
-			label: 'Watcher',
-			icon: 'users',
-			props: ['issueId', 'userId'],
-		},
-	],
 	async run(context) {
 		const { issueId, userId } = context.propsValue;
 		if (isNil(issueId)) {

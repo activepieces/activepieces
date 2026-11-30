@@ -57,8 +57,7 @@ export const googleCalendar = createPiece({
     'ikus060',
     'Cloudieunnie',
     'sanket-a11y',
-    'geekyme',
-    'OdaiAhmed99',
+    'geekyme'
   ],
   auth: googleCalendarAuth,
   actions: [

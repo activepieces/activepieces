@@ -152,13 +152,13 @@
   "HEAD": "LIMPIO",
   "Message": "Mensaje",
   "Settings": "Ajustes",
-  "Search in": "Buscar en",
-  "History": "Historial",
+  "Search in": "Search in",
+  "History": "History",
   "Script": "Script",
-  "Speaker": "Locutor",
+  "Speaker": "Speaker",
   "Video": "Vídeo",
   "Output": "Salida",
   "Content": "Contenido",
-  "Request": "Solicitud",
-  "Data to send": "Datos a enviar"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

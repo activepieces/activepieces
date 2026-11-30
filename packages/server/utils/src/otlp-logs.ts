@@ -178,7 +178,15 @@ type WithDoubleValueParams = {
     value: unknown
 }
 
-type OtlpAttribute = OTLPLogRecord['attributes'][number]
+type OtlpAttribute = {
+    key: string
+    value: {
+        stringValue?: string
+        intValue?: string
+        boolValue?: boolean
+        doubleValue?: number
+    }
+}
 
 export type OtlpLogRecord = Omit<OTLPLogRecord, 'attributes'> & {
     attributes: OtlpAttribute[]
