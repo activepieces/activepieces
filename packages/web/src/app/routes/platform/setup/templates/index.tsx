@@ -4,7 +4,6 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
 import { useMemo } from 'react';
-import { toast } from 'sonner';
 
 import {
   AdminDataTable,
@@ -56,12 +55,7 @@ const PlatformTemplatesPage = () => {
   };
 
   const bulkDeleteMutation = templatesMutations.useBulkDeleteTemplates({
-    onSuccess: () => {
-      refetch();
-      toast.success(t('Templates deleted successfully'), {
-        duration: 3000,
-      });
-    },
+    onSuccess: () => refetch(),
   });
 
   const columnsWithCheckbox: ColumnDef<RowDataWithActions<Template>>[] = [

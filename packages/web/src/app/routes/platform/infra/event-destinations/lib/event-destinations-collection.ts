@@ -109,6 +109,12 @@ export const eventDestinationsCollectionUtils = {
         onSuccess(data);
       },
       onError,
+      meta: {
+        success: ({ destinationId }: SaveEventDestinationParams) => ({
+          verb: isNil(destinationId) ? 'created' : 'updated',
+          name: t('Destination'),
+        }),
+      },
     });
   },
 

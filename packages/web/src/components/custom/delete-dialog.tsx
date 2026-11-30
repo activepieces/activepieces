@@ -2,7 +2,6 @@ import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import { FailureAlert } from '@/components/custom/failure-alert';
 import { LoadingSpinner } from '@/components/custom/spinner';
@@ -24,6 +23,7 @@ import {
 import { internalErrorMessage } from '@/components/ui/sonner';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { apiErrors } from '@/lib/api-errors';
+import { SuccessMessage } from '@/lib/success-toast';
 import { cn } from '@/lib/utils';
 
 type ConfirmationDeleteDialogProps = {
@@ -50,9 +50,18 @@ type ConfirmationDeleteDialogProps = {
   onCloseAutoFocus?: (event: Event) => void;
 } & SuccessToastProps;
 
+type DeleteVerb = Extract<
+  SuccessMessage['verb'],
+  'deleted' | 'removed' | 'revoked' | 'reset' | 'disabled'
+>;
+
 type SuccessToastProps =
-  | { showToast: true; entityName: string }
-  | { showToast?: false; entityName?: string };
+  | {
+      showToast: true;
+      entityName: string;
+      successVerb?: DeleteVerb;
+    }
+  | { showToast?: false; entityName?: string; successVerb?: never };
 
 export const ConfirmationDeleteDialog = ({
   title,
@@ -61,6 +70,7 @@ export const ConfirmationDeleteDialog = ({
   showToast,
   isDanger,
   entityName,
+  successVerb = 'removed',
   buttonText,
   children,
   open,
@@ -88,14 +98,12 @@ export const ConfirmationDeleteDialog = ({
 
   const { mutate, isPending, error, reset } = useMutation({
     mutationFn,
-    onSuccess: () => {
-      handleClose();
-      if (showToast) {
-        toast.success(t('Removed {entityName}', { entityName }));
-      }
-    },
+    onSuccess: () => handleClose(),
     onError,
-    meta: { inlineError: true },
+    meta: {
+      inlineError: true,
+      success: showToast ? { verb: successVerb, name: entityName } : undefined,
+    },
   });
 
   const handleClose = () => {

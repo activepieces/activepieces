@@ -157,7 +157,7 @@ export const PieceSetsTab = () => {
               message={t(
                 'Projects assigned to this set will be reassigned to the default set.',
               )}
-              mutationFn={() => deleteSet(row.original.id)}
+              mutationFn={() => deleteSet(row.original)}
             >
               <Button
                 {...adminControl(AdminControl.PIECE_SETS_DELETE_OPEN)}

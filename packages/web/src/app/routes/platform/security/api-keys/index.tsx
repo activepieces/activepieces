@@ -110,8 +110,10 @@ const ApiKeysPage = () => {
                     message={t(
                       'Revoking this API key will immediately break any integrations using it. This action cannot be undone.',
                     )}
-                    entityName={t('API Key')}
+                    entityName={apiKey.displayName}
                     buttonText={t('Revoke')}
+                    successVerb="revoked"
+                    showToast
                     controlId={AdminControl.API_KEYS_API_KEY_REVOKE_CONFIRM}
                     mutationFn={async () => {
                       await apiKeyApi.delete(apiKey.id);

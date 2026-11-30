@@ -189,7 +189,12 @@ const SecretManagersPage = () => {
                 controlId={
                   AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_CONFIRM
                 }
-                mutationFn={() => deleteConnection(connection.id)}
+                mutationFn={() =>
+                  deleteConnection({
+                    id: connection.id,
+                    name: connection.name,
+                  })
+                }
               >
                 <div>
                   <Tooltip>

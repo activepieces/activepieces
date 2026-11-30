@@ -8,6 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { MutationSuccess } from '@/lib/success-toast';
 
 import { aiToolConfigApi } from '../api/ai-tool-config-api';
 
@@ -27,14 +28,15 @@ export const aiToolConfigQueries = {
 };
 
 export const aiToolConfigMutations = {
-  useUpsertAiToolConfig: ({ onSuccess, onError }: MutationOptions) =>
+  useUpsertAiToolConfig: ({ onSuccess, onError, success }: MutationOptions) =>
     useMutation({
       mutationFn: (request: CreateAiToolConfigRequest) =>
         aiToolConfigApi.upsert(request),
       onSuccess,
       onError,
+      meta: { success },
     }),
-  useUpdateAiToolConfig: ({ onSuccess, onError }: MutationOptions) =>
+  useUpdateAiToolConfig: ({ onSuccess, onError, success }: MutationOptions) =>
     useMutation({
       mutationFn: ({
         id,
@@ -45,6 +47,7 @@ export const aiToolConfigMutations = {
       }) => aiToolConfigApi.update(id, request),
       onSuccess,
       onError,
+      meta: { success },
     }),
   useDeleteAiToolConfig: ({ onSuccess }: { onSuccess: () => void }) =>
     useMutation({
@@ -56,6 +59,7 @@ export const aiToolConfigMutations = {
 
 type MutationOptions = {
   onSuccess: () => void;
+  success?: MutationSuccess;
   onError: (
     error: AxiosError<{ message?: string; params?: { message: string } }>,
   ) => void;

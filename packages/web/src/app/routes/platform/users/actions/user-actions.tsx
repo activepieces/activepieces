@@ -1,4 +1,8 @@
-import { PlatformRole, UserStatus } from '@activepieces/shared';
+import {
+  PlatformRole,
+  UserStatus,
+  UserWithMetaInformation,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   CircleMinus,
@@ -26,8 +30,8 @@ import { UpdateUserDialog } from './update-user-dialog';
 type UserActionsProps = {
   row: UserRowData;
   isUpdatingStatus: boolean;
-  onDelete: (id: string, isInvitation: boolean) => Promise<void>;
-  onToggleStatus: (userId: string, currentStatus: UserStatus) => void;
+  onDelete: (row: UserRowData) => Promise<void>;
+  onToggleStatus: (user: UserWithMetaInformation) => void;
   onUpdate: () => void;
 };
 
@@ -80,7 +84,7 @@ export const UserActions = ({
             <DropdownMenuItem
               disabled={isAdmin || isUpdatingStatus}
               onSelect={() => {
-                onToggleStatus(row.data.id, row.data.status);
+                onToggleStatus(row.data);
                 setOpen(false);
               }}
               {...adminControl(
@@ -113,9 +117,7 @@ export const UserActions = ({
             entityName={`${isInvitation ? t('Invitation') : t('User')} ${
               row.data.email
             }`}
-            mutationFn={() =>
-              onDelete(isInvitation ? row.id : row.data.id, isInvitation)
-            }
+            mutationFn={() => onDelete(row)}
             controlId={AdminControl.USERS_DELETE_CONFIRM}
           >
             <DropdownMenuItem

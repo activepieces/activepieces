@@ -18,7 +18,6 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { KeyRound, RefreshCw, Trash2 } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import {
@@ -116,10 +115,7 @@ export function ConfigDetail({
   const syncsModels = config.provider === AIProviderName.LITELLM;
   const { mutate: refreshModels, isPending: isRefreshing } =
     aiProviderMutations.useRefreshAiProviderModels({
-      onSuccess: async () => {
-        await refetchConfigs();
-        toast.success(t('Models refreshed'));
-      },
+      onSuccess: () => refetchConfigs(),
       onError: (error) => {
         internalErrorToast({ error, title: t("Couldn't refresh models") });
       },
@@ -456,6 +452,7 @@ export function ConfigDetail({
             <ConfirmationDeleteDialog
               errorTitle={t("Couldn't delete key")}
               buttonText={t('Delete')}
+              successVerb="deleted"
               open={deleteOpen}
               onOpenChange={setDeleteOpen}
               title={t('Delete {name}', { name: config.name })}
