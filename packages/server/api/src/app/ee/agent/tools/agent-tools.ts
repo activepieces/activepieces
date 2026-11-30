@@ -92,7 +92,7 @@ async function findConnectionsForPiece({ pieceName, projects, platformId, log }:
             const result = await appConnectionService(log).list({
                 projectId: project.id,
                 platformId,
-                pieceName: normalizedPiece,
+                pieceNames: [normalizedPiece],
                 cursorRequest: null,
                 displayName: undefined,
                 status: undefined,
@@ -168,7 +168,7 @@ async function listConnectionsAcrossProjects({ projects, platformId, log }: {
             const result = await appConnectionService(log).list({
                 projectId: project.id,
                 platformId,
-                pieceName: undefined,
+                pieceNames: undefined,
                 cursorRequest: null,
                 displayName: undefined,
                 status: undefined,
@@ -299,7 +299,7 @@ async function resolveConnectionToPin({ piece, pieceName, projectId, platformId,
     const { data } = await appConnectionService(log).list({
         projectId,
         platformId,
-        pieceName,
+        pieceNames: [pieceName],
         displayName: undefined,
         status: undefined,
         cursorRequest: null,
@@ -635,6 +635,11 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
             const target = await resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log })
             return 'error' in target ? null : target.declared.readOnly ?? null
         }
+        case '__action_requires_auth': {
+            const { pieceName, actionName } = runActionInput.pick({ pieceName: true, actionName: true }).parse(toolInput)
+            const target = await resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log })
+            return 'error' in target ? null : target.declared.requiresAuth ?? null
+        }
         case 'ap_explore_data': {
             return runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, readOnlyOnly: true, log })
         }
@@ -732,6 +737,9 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
             return { success: false, error: denial }
         }
     }
+    if (declared.requiresAuth === true && isNil(connectionExternalId) && !hasAuthInput(parsedInput)) {
+        return missingConnectionResult({ pieceName: normalizedPiece, pieceDisplayName: declared.pieceDisplayName })
+    }
 
     const result = await executePieceActionRun({
         projectId: resolvedProjectId,
@@ -776,6 +784,19 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
     return result
 }
 
+function hasAuthInput(input: Record<string, unknown> | undefined): boolean {
+    const auth = input?.auth
+    return !isNil(auth) && auth !== ''
+}
+
+function missingConnectionResult({ pieceName, pieceDisplayName }: { pieceName: string, pieceDisplayName?: string }): { success: false, missingConnection: true, error: string } {
+    return {
+        success: false,
+        missingConnection: true,
+        error: `❌ No ${pieceDisplayName ?? pieceName} account is selected in this conversation. Call ap_show_connection_picker for ${pieceName}, then re-send this call. Retrying before that fails the same way.`,
+    }
+}
+
 async function runAgentCode({ toolInput, projects, platformId, userId, conversationId, log }: {
     toolInput: Record<string, unknown>
     projects: Project[]
@@ -813,7 +834,7 @@ async function runAgentCode({ toolInput, projects, platformId, userId, conversat
     for (const fileId of inputFileIds) {
         const { data: fileData } = await tryCatch(() => isNil(conversationId)
             ? fileService(log).getDataOrThrow({ projectId, fileId, type: FileType.FLOW_STEP_FILE })
-            : readConversationFile({ platformId, conversationId, accessibleProjectIds: projects.map((project) => project.id), fileId, log }))
+            : readConversationFile({ platformId, conversationId, userId, accessibleProjectIds: projects.map((project) => project.id), fileId, log }))
         if (isNil(fileData)) {
             return { text: `❌ Couldn't load attachment ${fileId}. If this is an image you generated, pass its URL into the code and fetch() it instead of using inputFileIds.`, producedFiles: [] }
         }
@@ -1039,6 +1060,7 @@ async function declaredActionOf({ pieceName, actionName, projectId, platformId, 
         ...spreadIfDefined('actionDisplayName', action?.displayName),
         ...spreadIfDefined('classification', action?.classification),
         ...spreadIfDefined('readOnly', isNil(action?.classification) ? undefined : isReadOnlyClassification(action.classification)),
+        ...spreadIfDefined('requiresAuth', isNil(action) ? undefined : action.requireAuth && !isNil(metadata?.auth)),
     }
 }
 
@@ -1055,4 +1077,5 @@ type DeclaredAction = {
     actionDisplayName?: string
     classification?: ActionClassification
     readOnly?: boolean
+    requiresAuth?: boolean
 }
