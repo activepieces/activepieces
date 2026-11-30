@@ -1,5 +1,5 @@
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { createPiece, OAuth2PropertyValue } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { retrieveRedditPost } from './lib/actions/retrieve-reddit-post';
 import { getRedditPostDetails } from './lib/actions/get-reddit-post-details';
 import { createRedditPost } from './lib/actions/create-reddit-post';
@@ -127,12 +127,18 @@ export const reddit = createPiece({
     redditUnsubscribeSubreddit,
     createCustomApiCallAction({
       auth: redditAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to https://oauth.reddit.com',
+          placeholder: '/api/v1/me',
+        },
+      },
       baseUrl: () => {
         return 'https://oauth.reddit.com';
       },
       authMapping: async (auth) => {
         return {
-          Authorization: `Bearer ${(auth as OAuth2PropertyValue).access_token}`,
+          Authorization: `Bearer ${auth.access_token}`,
           'User-Agent': 'ActivePieces/1.0.0'
         };
       },
