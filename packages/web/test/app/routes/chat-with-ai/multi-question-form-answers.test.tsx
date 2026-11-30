@@ -37,6 +37,22 @@ describe('MultiQuestionForm answers', () => {
     );
   });
 
+  it('keeps the card when Enter is pressed twice during the step exit', async () => {
+    render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION, MULTI_QUESTION]}
+        onSubmit={vi.fn()}
+      />,
+    );
+    const gmail = screen.getByRole('radio', { name: 'Gmail' });
+
+    fireEvent.click(gmail);
+    fireEvent.keyDown(gmail, { key: 'Enter' });
+    fireEvent.keyDown(gmail, { key: 'Enter' });
+
+    expect(await screen.findByText('Which numbers?')).toBeTruthy();
+  });
+
   it('keeps the earlier answer when going back', async () => {
     render(
       <MultiQuestionForm

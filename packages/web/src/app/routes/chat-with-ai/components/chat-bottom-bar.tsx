@@ -119,10 +119,6 @@ export function ChatBottomBar({
           if (lastMessageId) dismissForm(lastMessageId);
           void onSend(text);
         }}
-        onDismiss={() => {
-          if (lastMessageId) dismissForm(lastMessageId);
-          void onSend(t('Skip these questions'));
-        }}
       />
     );
   }
@@ -247,7 +243,6 @@ function BlockingDisplayCard({
           key={toolCallId}
           questions={activeQuestions}
           onSubmit={(text) => approveGate(toolCallId, { answers: text })}
-          onDismiss={() => rejectGate(toolCallId)}
         />
       );
     case 'ap_show_connection_required':

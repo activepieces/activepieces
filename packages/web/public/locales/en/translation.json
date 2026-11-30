@@ -1179,7 +1179,7 @@
   "Answers submitted": "Answers submitted",
   "Question {current} of {total}": "Question {current} of {total}",
   "Pick any": "Pick any",
-  "Send {count}": "Send {count}",
+  "Send {n}": "Send {n}",
   "Something else…": "Something else…",
   "Type your answer...": "Type your answer...",
   "I'm a": "I'm a",

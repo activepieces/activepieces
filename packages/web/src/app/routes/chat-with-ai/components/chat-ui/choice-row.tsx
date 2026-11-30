@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { forwardRef, KeyboardEvent } from 'react';
+import { forwardRef, KeyboardEvent, ReactNode } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Input } from '@/components/ui/input';
@@ -103,10 +103,10 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
     selected,
     label,
     description,
+    leading,
     tabIndex,
     onSelect,
     onKeyDown,
-    onFocus,
   },
   ref,
 ) {
@@ -118,10 +118,10 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
       tabIndex={tabIndex}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      onFocus={onFocus}
       className={cn(ROW_CLASS, selected && SELECTED_CLASS)}
     >
       <ChoiceIndicator kind={kind} selected={selected} />
+      {leading}
       <div className="flex min-w-0 flex-1 flex-col">
         <TextWithTooltip tooltipMessage={label}>
           <div className="line-clamp-2">{label}</div>
@@ -138,60 +138,53 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
   );
 });
 
-const ChoiceCustomRow = forwardRef<HTMLDivElement, ChoiceCustomRowProps>(
-  function ChoiceCustomRow(
-    {
-      open,
-      value,
-      tabIndex,
-      onOpen,
-      onChange,
-      onKeyDown,
-      onFieldKeyDown,
-      fieldRef,
-      onFocus,
-    },
-    ref,
-  ) {
-    if (open) {
-      return (
-        <div
-          ref={ref}
-          role="radio"
-          aria-checked
-          tabIndex={-1}
-          className={cn(ROW_CLASS, SELECTED_CLASS, 'cursor-text')}
-        >
-          <ChoiceIndicator kind="radio" selected />
-          <Input
-            ref={fieldRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onFieldKeyDown}
-            placeholder={t('Something else…')}
-            aria-label={t('Something else…')}
-            className="h-5 flex-1 border-0 bg-transparent p-0 text-sm text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
-          />
-        </div>
-      );
-    }
+function ChoiceCustomRow({
+  open,
+  value,
+  tabIndex,
+  onOpen,
+  onChange,
+  onKeyDown,
+  onFieldKeyDown,
+  itemRef,
+}: ChoiceCustomRowProps) {
+  if (open) {
     return (
       <div
-        ref={ref}
-        role="radio"
-        aria-checked={false}
-        tabIndex={tabIndex}
-        onClick={onOpen}
-        onKeyDown={onKeyDown}
-        onFocus={onFocus}
-        className={cn(ROW_CLASS, 'text-gray-9')}
+        className={cn(
+          ROW_CLASS,
+          SELECTED_CLASS,
+          'cursor-text focus-within:ring-1 focus-within:ring-gray-8',
+        )}
       >
-        <ChoiceDashedCircle />
-        <span>{t('Something else…')}</span>
+        <ChoiceIndicator kind="radio" selected />
+        <Input
+          ref={itemRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onFieldKeyDown}
+          placeholder={t('Something else…')}
+          aria-label={t('Something else…')}
+          className="h-5 flex-1 border-0 bg-transparent p-0 text-sm text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+        />
       </div>
     );
-  },
-);
+  }
+  return (
+    <div
+      ref={itemRef}
+      role="radio"
+      aria-checked={false}
+      tabIndex={tabIndex}
+      onClick={onOpen}
+      onKeyDown={onKeyDown}
+      className={cn(ROW_CLASS, 'text-gray-9')}
+    >
+      <ChoiceDashedCircle />
+      <span>{t('Something else…')}</span>
+    </div>
+  );
+}
 
 type ChoiceIndicatorProps = {
   kind: ChoiceKind;
@@ -206,8 +199,7 @@ type ChoiceCustomRowProps = {
   onChange: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   onFieldKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
-  fieldRef: (el: HTMLInputElement | null) => void;
-  onFocus?: () => void;
+  itemRef: (el: HTMLElement | null) => void;
 };
 
 export { ChoiceCustomRow, ChoiceRow };
@@ -219,8 +211,8 @@ export type ChoiceRowProps = {
   selected: boolean;
   label: string;
   description?: string;
+  leading?: ReactNode;
   tabIndex?: number;
   onSelect: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
-  onFocus?: () => void;
 };

@@ -11,20 +11,27 @@ import { MultiQuestion } from '../lib/message-parsers';
 
 import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
 import { StatusCard } from './chat-ui/status-card';
-import { ChoiceCustomTile, ChoiceTile } from './question-inputs/question-icon';
+import {
+  ChoiceCustomTile,
+  ChoiceLead,
+  ChoiceTile,
+} from './question-inputs/question-icon';
 import { RichQuestionInput } from './question-inputs/rich-question-input';
 
 const MAX_ICON_GRID_LABEL = 24;
 
-const stepMotion = {
-  initial: { opacity: 0, x: 8 },
-  animate: { opacity: 1, x: 0 },
-  exit: {
-    opacity: 0,
-    x: -8,
-    transition: { duration: MOTION.fast, ease: MOTION.easeOut },
+const stepVariants = {
+  enter: (direction: number) => ({ opacity: 0, x: 8 * direction }),
+  center: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: MOTION.base, ease: MOTION.easeOut },
   },
-  transition: { duration: MOTION.base, ease: MOTION.easeOut },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: -8 * direction,
+    transition: { duration: MOTION.fast, ease: MOTION.easeOut },
+  }),
 };
 
 function isChoiceQuestion(
@@ -33,23 +40,19 @@ function isChoiceQuestion(
   return q.type === 'choice';
 }
 
-function focusOnMount(el: HTMLInputElement | null) {
-  el?.focus();
-}
-
 export function MultiQuestionForm({
   questions,
   onSubmit,
-  onDismiss,
 }: {
   questions: MultiQuestion[];
   onSubmit: (text: string) => void;
-  onDismiss?: () => void;
 }) {
   const [currentStep, setCurrentStep] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
   const [customOpen, setCustomOpen] = useState<Record<number, boolean>>({});
+  const [customDrafts, setCustomDrafts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const fieldId = useId();
   const titleId = useId();
@@ -69,8 +72,23 @@ export function MultiQuestionForm({
 
   function openCustom() {
     if (customOpen[currentStep]) return;
-    setAnswer('');
+    setAnswer(customDrafts[currentStep] ?? '');
     setCustomOpen((prev) => ({ ...prev, [currentStep]: true }));
+  }
+
+  function changeCustom(value: string) {
+    setCustomDrafts((prev) => ({ ...prev, [currentStep]: value }));
+    setAnswer(value);
+  }
+
+  function goNext() {
+    setDirection(1);
+    setCurrentStep((s) => Math.min(s + 1, questions.length - 1));
+  }
+
+  function goBack() {
+    setDirection(-1);
+    setCurrentStep((s) => Math.max(s - 1, 0));
   }
 
   const setRichAnswer = useCallback(
@@ -93,17 +111,12 @@ export function MultiQuestionForm({
   function handleNext() {
     if (!currentAnswer) return;
     if (!isLastStep) {
-      setCurrentStep((s) => s + 1);
+      goNext();
       return;
     }
     if (submitted) return;
     setSubmitted(true);
-    const lines = buildRecap(answers);
-    if (lines.length === 0) {
-      onDismiss?.();
-      return;
-    }
-    onSubmit(lines.join('\n'));
+    onSubmit(buildRecap(answers).join('\n'));
   }
 
   if (submitted) {
@@ -138,7 +151,7 @@ export function MultiQuestionForm({
   const primaryLabel = !isLastStep
     ? t('Next')
     : q.type === 'multi_choice' && selectedCount > 0
-    ? t('Send {count}', { count: selectedCount })
+    ? t('Send {n}', { n: selectedCount })
     : t('Send');
 
   return (
@@ -154,11 +167,15 @@ export function MultiQuestionForm({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={`step-${currentStep}`}
             className="flex flex-col gap-3"
-            {...stepMotion}
+            custom={direction}
+            variants={stepVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
           >
             <div className="flex flex-col">
               <div id={titleId} className="text-sm font-medium text-gray-12">
@@ -179,7 +196,7 @@ export function MultiQuestionForm({
                 customOpen={customOpen[currentStep] === true}
                 onSelect={selectOption}
                 onOpenCustom={openCustom}
-                onCustomChange={setAnswer}
+                onCustomChange={changeCustom}
                 onSubmit={handleNext}
               />
             ) : (
@@ -203,7 +220,7 @@ export function MultiQuestionForm({
               variant="ghost"
               size="sm"
               className="me-auto gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5"
-              onClick={() => setCurrentStep((s) => s - 1)}
+              onClick={goBack}
             >
               <ChevronLeft />
               {t('Back')}
@@ -247,6 +264,7 @@ function ChoiceBody({
 }) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const initialFocusDone = useRef(false);
+  const focusedField = useRef<HTMLElement | null>(null);
 
   const options = question.options;
   const allowCustom = question.allowCustom !== false;
@@ -277,6 +295,14 @@ function ChoiceBody({
     };
   }
 
+  function registerCustom(el: HTMLElement | null) {
+    itemRefs.current[customIndex] = el;
+    if (el && customOpen && el !== focusedField.current) {
+      focusedField.current = el;
+      el.focus({ preventScroll: true });
+    }
+  }
+
   function activate(index: number) {
     if (index === customIndex && allowCustom) {
       onOpenCustom();
@@ -287,7 +313,7 @@ function ChoiceBody({
 
   function moveFrom({ index, delta }: { index: number; delta: number }) {
     const next = (index + delta + itemCount) % itemCount;
-    activate(next);
+    if (next < options.length) onSelect(options[next].label);
     itemRefs.current[next]?.focus();
   }
 
@@ -307,7 +333,11 @@ function ChoiceBody({
         onOpenCustom();
         return;
       }
-      onSubmit();
+      if (index === selectedIndex) {
+        onSubmit();
+        return;
+      }
+      onSelect(options[index].label);
     }
   }
 
@@ -319,8 +349,7 @@ function ChoiceBody({
       e.preventDefault();
       moveFrom({ index: customIndex, delta: -1 });
     } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
+      chatDom.claimEscape(e.nativeEvent);
       itemRefs.current[0]?.focus();
     } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -334,7 +363,7 @@ function ChoiceBody({
     onOpen: onOpenCustom,
     onChange: onCustomChange,
     onFieldKeyDown: handleFieldKeyDown,
-    fieldRef: focusOnMount,
+    itemRef: registerCustom,
     tabIndex: tabStop === customIndex ? 0 : -1,
   };
 
@@ -354,6 +383,7 @@ function ChoiceBody({
             selected={selected}
             label={option.label}
             piece={option.piece}
+            icon={option.icon}
             tabIndex={i === tabStop ? 0 : -1}
             onSelect={() => onSelect(option.label)}
             onKeyDown={(e) => handleItemKeyDown(i, e)}
@@ -366,6 +396,11 @@ function ChoiceBody({
             selected={selected}
             label={option.label}
             description={option.description}
+            leading={
+              option.piece || option.icon ? (
+                <ChoiceLead piece={option.piece} icon={option.icon} />
+              ) : undefined
+            }
             tabIndex={i === tabStop ? 0 : -1}
             onSelect={() => onSelect(option.label)}
             onKeyDown={(e) => handleItemKeyDown(i, e)}
@@ -375,13 +410,11 @@ function ChoiceBody({
       {allowCustom &&
         (useIconGrid ? (
           <ChoiceCustomTile
-            ref={register(customIndex)}
             {...customProps}
             onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
           />
         ) : (
           <ChoiceCustomRow
-            ref={register(customIndex)}
             {...customProps}
             onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
           />

@@ -233,7 +233,7 @@ export function OptionIcon({
 
 export const ChoiceTile = forwardRef<HTMLButtonElement, ChoiceTileProps>(
   function ChoiceTile(
-    { selected, label, piece, tabIndex, onSelect, onKeyDown, onFocus },
+    { selected, label, piece, icon, tabIndex, onSelect, onKeyDown },
     ref,
   ) {
     return (
@@ -245,10 +245,9 @@ export const ChoiceTile = forwardRef<HTMLButtonElement, ChoiceTileProps>(
         tabIndex={tabIndex}
         onClick={onSelect}
         onKeyDown={onKeyDown}
-        onFocus={onFocus}
         className={cn(TILE_CLASS, selected && TILE_SELECTED_CLASS)}
       >
-        <ChoiceLogo piece={piece} />
+        <ChoiceLead piece={piece} icon={icon} />
         <TextWithTooltip tooltipMessage={label}>
           <span className="min-w-0 flex-1 truncate">{label}</span>
         </TextWithTooltip>
@@ -257,33 +256,28 @@ export const ChoiceTile = forwardRef<HTMLButtonElement, ChoiceTileProps>(
   },
 );
 
-export const ChoiceCustomTile = forwardRef<
-  HTMLButtonElement,
-  ChoiceCustomTileProps
->(function ChoiceCustomTile(
-  {
-    open,
-    value,
-    tabIndex,
-    onOpen,
-    onChange,
-    onKeyDown,
-    onFieldKeyDown,
-    fieldRef,
-    onFocus,
-  },
-  ref,
-) {
+export function ChoiceCustomTile({
+  open,
+  value,
+  tabIndex,
+  onOpen,
+  onChange,
+  onKeyDown,
+  onFieldKeyDown,
+  itemRef,
+}: ChoiceCustomTileProps) {
   if (open) {
     return (
       <div
-        role="radio"
-        aria-checked
-        className={cn(TILE_CLASS, TILE_SELECTED_CLASS, 'cursor-text')}
+        className={cn(
+          TILE_CLASS,
+          TILE_SELECTED_CLASS,
+          'cursor-text focus-within:ring-1 focus-within:ring-gray-8',
+        )}
       >
         <Plus aria-hidden className="size-4 shrink-0 text-gray-9" />
         <Input
-          ref={fieldRef}
+          ref={itemRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onFieldKeyDown}
@@ -296,25 +290,33 @@ export const ChoiceCustomTile = forwardRef<
   }
   return (
     <button
-      ref={ref}
+      ref={itemRef}
       type="button"
       role="radio"
       aria-checked={false}
       tabIndex={tabIndex}
       onClick={onOpen}
       onKeyDown={onKeyDown}
-      onFocus={onFocus}
       className={cn(TILE_CLASS, 'border-dashed border-gray-7 text-gray-9')}
     >
       <Plus aria-hidden className="size-4 shrink-0 text-gray-9" />
       <span>{t('Something else…')}</span>
     </button>
   );
-});
+}
 
-function ChoiceLogo({ piece }: { piece?: string }) {
-  if (!piece) return <span aria-hidden className="size-5.5 shrink-0" />;
-  return <PieceChoiceLogo piece={piece} />;
+export function ChoiceLead({ piece, icon }: { piece?: string; icon?: string }) {
+  if (piece) return <PieceChoiceLogo piece={piece} />;
+  return (
+    <span
+      aria-hidden
+      className="flex size-5.5 shrink-0 items-center justify-center"
+    >
+      {icon && (
+        <DynamicLucideIcon name={icon} className="size-4 text-gray-11" />
+      )}
+    </span>
+  );
 }
 
 function PieceChoiceLogo({ piece }: { piece: string }) {
@@ -324,7 +326,7 @@ function PieceChoiceLogo({ piece }: { piece: string }) {
   return (
     <LogoPlate
       src={summary?.logoUrl}
-      alt={summary?.displayName ?? ''}
+      alt=""
       size="xs"
       className="size-5.5 bg-transparent"
       innerClassName="p-0"
@@ -341,10 +343,10 @@ type ChoiceTileProps = {
   selected: boolean;
   label: string;
   piece?: string;
+  icon?: string;
   tabIndex?: number;
   onSelect: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
-  onFocus?: () => void;
 };
 
 type ChoiceCustomTileProps = {
@@ -355,6 +357,5 @@ type ChoiceCustomTileProps = {
   onChange: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
   onFieldKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
-  fieldRef: (el: HTMLInputElement | null) => void;
-  onFocus?: () => void;
+  itemRef: (el: HTMLElement | null) => void;
 };

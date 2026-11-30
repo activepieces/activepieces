@@ -29,6 +29,14 @@ describe('MultiQuestionForm icon grid', () => {
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Fastmail');
   });
 
+  it('draws the lucide icon of an option that has no piece', () => {
+    const { container } = render(
+      <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />,
+    );
+
+    expect(container.querySelectorAll('svg.lucide-mail')).toHaveLength(2);
+  });
+
   it('keeps Send disabled until a tile is picked, and picking does not send', () => {
     const onSubmit = vi.fn();
     render(
