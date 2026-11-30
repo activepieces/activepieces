@@ -4,7 +4,7 @@ import { workerSettings } from '../config/worker-settings'
 
 export const sandboxConfig = {
     getCacheBasePath(): string {
-        return system.get(WorkerSystemProp.CACHE_BASE_PATH) ?? 'cache'
+        return CACHE_BASE_PATH
     },
     // The worker's runtime settings mapped to what the pool reads. REUSE_SANDBOX is an env-only
     // override not present in WorkerSettings, so it is merged in here. Returns a fresh object each
@@ -17,3 +17,5 @@ export const sandboxConfig = {
         }
     },
 }
+
+const CACHE_BASE_PATH = 'cache'

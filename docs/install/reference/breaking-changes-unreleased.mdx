@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### `AP_CACHE_BASE_PATH` is removed
+
+Workers no longer read `AP_CACHE_BASE_PATH`. The piece and code cache is always the `cache` folder under the worker's working directory: `/usr/src/app/cache` in the main image, and `/app/cache` in the worker-only image built with `Dockerfile.worker`. The main image already used that path by default. The worker-only image used `/tmp/cache`.
+
+#### What you need to do
+
+If you set `AP_CACHE_BASE_PATH`, remove it. If you mount a volume for the cache, mount it at `/usr/src/app/cache` for the main image, or at `/app/cache` for the worker-only image.
+
 #### The queue UI turns on when its credentials are set
 
 `AP_QUEUE_UI_ENABLED` is no longer read. The queue UI at `/api/ui` is served whenever both `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` are set, and is off otherwise.
