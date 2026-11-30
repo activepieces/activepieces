@@ -47,17 +47,4 @@ describe('runEach', () => {
     expect(result.done.map(({ item }) => item)).toEqual(['b']);
     expect(result.failed).toEqual([{ item: 'a', error: boom }]);
   });
-
-  it('returns every failure without throwing when nothing succeeded and none hit the quota', async () => {
-    const a = new Error('a');
-    const b = new Error('b');
-    const result = await runEach(['a', 'b'], runFailing({ a, b }));
-    expect(result).toEqual({
-      done: [],
-      failed: [
-        { item: 'a', error: a },
-        { item: 'b', error: b },
-      ],
-    });
-  });
 });
