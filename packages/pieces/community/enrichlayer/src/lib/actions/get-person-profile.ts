@@ -272,6 +272,11 @@ const outputSchema: OutputSchema = {
         {
           "key": "twitter_profile_id",
           "label": "Twitter Profile ID"
+        },
+        {
+          "key": "website",
+          "label": "Website",
+          "format": "url"
         }
       ]
     },
