@@ -179,9 +179,13 @@ export function ProjectPickerCard({
     <AskCard>
       <StatusCardHeader
         title={title}
-        meta={t('{count, plural, =1 {1 project} other {# projects}}', {
-          count: projects.length,
-        })}
+        meta={
+          allProjects
+            ? t('{count, plural, =1 {1 project} other {# projects}}', {
+                count: projects.length,
+              })
+            : undefined
+        }
       />
 
       {searchable && (
@@ -217,7 +221,7 @@ export function ProjectPickerCard({
             <>
               {headWithPinned.map((row, index) => renderRow(row, index))}
               <Collapsible open={expanded}>
-                <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:animate-none">
+                <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
                   <div className="flex flex-col gap-1">
                     {tailRows.map((row, index) =>
                       renderRow(row, headWithPinned.length + index),
@@ -247,7 +251,7 @@ export function ProjectPickerCard({
               navigation.onKeyDown(customIndex, e);
             } else if (e.key === 'Escape') {
               chatDom.claimEscape(e.nativeEvent);
-              navigation.focusCurrent();
+              navigation.focusFirst();
             } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleSubmit();

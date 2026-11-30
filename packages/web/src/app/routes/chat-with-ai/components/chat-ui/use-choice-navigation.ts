@@ -30,7 +30,12 @@ export function useChoiceNavigation({
       itemRefs.current[index] = el;
     },
     tabIndexFor: (index) => (index === tabStop ? 0 : -1),
-    focusCurrent: () => itemRefs.current[tabStop]?.focus(),
+    focusCurrent: () => {
+      if (tabStop < 0) return;
+      if (tabStop !== selectedIndex) onActivate(tabStop);
+      itemRefs.current[tabStop]?.focus();
+    },
+    focusFirst: () => itemRefs.current[0]?.focus(),
     onKeyDown: (index, e) => {
       if (e.target !== e.currentTarget) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
@@ -62,5 +67,6 @@ type ChoiceNavigation = {
   register: (index: number) => (el: HTMLElement | null) => void;
   tabIndexFor: (index: number) => number;
   focusCurrent: () => void;
+  focusFirst: () => void;
   onKeyDown: (index: number, e: KeyboardEvent<HTMLElement>) => void;
 };

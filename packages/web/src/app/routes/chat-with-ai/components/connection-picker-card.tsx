@@ -42,6 +42,9 @@ type PickerConnection = NonNullable<
   ConnectionPickerData['connections']
 >[number];
 
+const NO_CONNECTIONS: PickerConnection[] = [];
+const NO_BREAK_SPACE = String.fromCharCode(160);
+
 function connectionDetail({
   connection,
   status,
@@ -52,7 +55,7 @@ function connectionDetail({
   const detail = connection.project || undefined;
   if (isConnectionHealthy(status)) return detail;
   const state = statusWord(status);
-  return detail ? `${detail} · ${state}` : state;
+  return detail ? [detail, '·', state].join(NO_BREAK_SPACE) : state;
 }
 
 function statusWord(status: AppConnectionStatus): string {
@@ -216,7 +219,7 @@ export function ConnectionPickerCard({
     isError || (errorUpdateCount > 0 && !fetchedConnections);
 
   const resolvedConnections =
-    picker.connections ?? fetchedConnections?.connections ?? [];
+    picker.connections ?? fetchedConnections?.connections ?? NO_CONNECTIONS;
   const reconnectOnly = fetchedConnections?.reconnectOnly ?? false;
   const filteredPicker = useMemo(() => {
     if (!selectedProjectId)
@@ -308,6 +311,7 @@ export function ConnectionPickerCard({
   };
 
   const handleContinue = () => {
+    if (isLoadingStatuses) return;
     const conn = filteredPicker.connections.find(
       (c) => c.externalId === selectedExternalId,
     );
@@ -413,12 +417,16 @@ export function ConnectionPickerCard({
     if (reconnectOnly) {
       return {
         title: t('Reconnect {name}', { name }),
-        meta: hasConnections
-          ? t('The connection needs a new sign-in')
-          : t(
-              'The {name} account this agent uses is gone. Update the agent tools with a working account.',
-              { name },
-            ),
+        meta: (
+          <span className="whitespace-normal">
+            {hasConnections
+              ? t('The connection needs a new sign-in')
+              : t(
+                  'The {name} account this agent uses is gone. Update the agent tools with a working account.',
+                  { name },
+                )}
+          </span>
+        ),
         trailing: singleReconnect && (
           <Button
             size="sm"
@@ -455,7 +463,11 @@ export function ConnectionPickerCard({
     if (!hasConnections) {
       return {
         title: t('Connect {name}', { name }),
-        meta: t('No account connected yet'),
+        meta: (
+          <span className="whitespace-normal">
+            {t('No account connected yet')}
+          </span>
+        ),
         trailing: (
           <Button
             size="sm"
@@ -575,7 +587,7 @@ export function ConnectionPickerCard({
               <>
                 {headWithPinned.map((conn, index) => renderRow(conn, index))}
                 <Collapsible open={expanded}>
-                  <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:animate-none">
+                  <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
                     <div className="flex flex-col gap-1">
                       {tailRows.map((conn, index) =>
                         renderRow(conn, headWithPinned.length + index),
@@ -615,7 +627,9 @@ export function ConnectionPickerCard({
             <Button
               size="sm"
               className="ms-auto px-3.5 font-medium"
-              disabled={!canContinue || !selectedExternalId}
+              disabled={
+                !canContinue || !selectedExternalId || isLoadingStatuses
+              }
               onClick={handleContinue}
             >
               {t('Use this account')}
