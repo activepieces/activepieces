@@ -1,9 +1,11 @@
 {
-  "actions.ask_chatbot.description": "Sends a message to an existing thread with a chatbot.",
+  "actions.ask_chatbot.description": "Send a message to a chatbot thread and get the bot's reply.",
   "actions.ask_chatbot.displayName": "Ask Chatbot",
-  "actions.ask_chatbot.props.message.description": "The message you want to send.",
+  "actions.ask_chatbot.propertyGroups[key=destination].label": "Send to",
+  "actions.ask_chatbot.propertyGroups[key=message].label": "Message",
+  "actions.ask_chatbot.props.message.description": "What to ask the chatbot.",
   "actions.ask_chatbot.props.message.displayName": "Message",
-  "actions.ask_chatbot.props.thread.description": "The thread you want to send the message to.",
+  "actions.ask_chatbot.props.thread.description": "The conversation in your chatbot to post the message to.",
   "actions.ask_chatbot.props.thread.displayName": "Thread",
   "actions.custom_api_call.description": "Make a custom API call to a specific endpoint",
   "actions.custom_api_call.displayName": "Custom API Call",
@@ -30,10 +32,10 @@
   "actions.custom_api_call.props.response_is_binary.displayName": "Response is Binary",
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
-  "auth.description": "\nFollow these instructions to get your re:tune chat ID and API Key:\n\n1. Visit the chatbots page: https://retune.so/chats\n2. Once on the website, locate and click on the chatbot you want to use\n3. From the URL, copy the chat ID you want to use;\ne.g from this: https://retune.so/chat/acewocwe-123123-123123-123123/ your chat ID is \"acewocwe-123123-123123-123123\"\n4. To get the API key, go to https://retune.so/settings\n5. Scroll to the bottom to find \"Re:tune API Keys\" and copy your key below\n",
-  "auth.props.apiKey.description": "Your re:tune API key.",
+  "auth.description": "\nTo connect re:tune:\n1. Open [your chatbots](https://retune.so/chats) and click the chatbot to use.\n2. Copy the **Chat ID** from the page address: in `https://retune.so/chat/abc-123/` it is `abc-123`.\n3. Go to [Settings](https://retune.so/settings), scroll to **re:tune API Keys** and copy your key.\n",
+  "auth.props.apiKey.description": "Under re:tune API Keys in your re:tune settings.",
   "auth.props.apiKey.displayName": "API Key",
-  "auth.props.chatId.description": "The ID of the chat you want to use.",
+  "auth.props.chatId.description": "In the chatbot's address: retune.so/chat/<Chat ID>/",
   "auth.props.chatId.displayName": "Chat ID",
   "description": "Everything you need to transform your business with AI, from custom chatbots to autonomous agents."
 }

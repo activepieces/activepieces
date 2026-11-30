@@ -1,9 +1,10 @@
 {
+  "actions.sendMessage.description": "Send a WhatsApp text message to a phone number.",
   "actions.sendMessage.displayName": "Send Message",
-  "actions.sendMessage.props.text.description": "The message to send",
+  "actions.sendMessage.props.text.description": "Delivers only if the recipient messaged you in the last 24 hours.",
   "actions.sendMessage.props.text.displayName": "Message",
-  "actions.sendMessage.props.to.description": "The recipient of the message",
+  "actions.sendMessage.props.to.description": "Phone number with country code, starting with +.",
   "actions.sendMessage.props.to.displayName": "To",
-  "auth.description": "The auth token for Whatsable",
-  "description": "Manage your WhatsApp business account"
+  "auth.description": "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.",
+  "description": "Send WhatsApp messages from your WhatsAble account"
 }

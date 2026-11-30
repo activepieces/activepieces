@@ -26,10 +26,10 @@
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "actions.web_search.description": "Search the web using Brave Search",
   "actions.web_search.displayName": "Web Search",
-  "actions.web_search.props.count.description": "Number of results (1-20)",
-  "actions.web_search.props.count.displayName": "Count",
-  "actions.web_search.props.query.description": "The search query",
+  "actions.web_search.props.count.description": "How many results to return, up to 20. Brave may return fewer.",
+  "actions.web_search.props.count.displayName": "Number of Results",
+  "actions.web_search.props.query.description": "What to search for, up to 400 characters.",
   "actions.web_search.props.query.displayName": "Query",
-  "auth.description": "Your Brave Search API Key (get it from https://brave.com/search/api/)",
+  "auth.description": "To get your API key:\n1. Sign in to the [Brave Search API dashboard](https://api-dashboard.search.brave.com).\n2. Open **API Keys** and copy your key.",
   "description": "Privacy-preserving search engine"
 }
