@@ -5,6 +5,7 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
 import { networkUtils } from '../../../helper/network-utils'
+import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { platformMustHaveFeatureEnabled } from '../ee-authorization'
 import { ssoProviderService } from './sso-provider.service'
 
@@ -14,6 +15,8 @@ export const ssoProviderModule: FastifyPluginAsyncZod = async (app) => {
 }
 
 const ssoProviderController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/sso'))
+
     app.get('/', ListRequest, async (req) => {
         return ssoProviderService(req.log).list({ platformId: req.principal.platform.id })
     })
@@ -64,6 +67,7 @@ const ListRequest = {
 const CreateRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         body: CreateSsoProviderRequest,
@@ -76,6 +80,7 @@ const CreateRequest = {
 const UpdateRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         params: z.object({
@@ -91,6 +96,7 @@ const UpdateRequest = {
 const RemoveRequest = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+        mcp: { deny: true },
     },
     schema: {
         params: z.object({
