@@ -136,6 +136,17 @@ describe('actions', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('converts a zoned timestamp to the site timezone and dedupes field grouping', async () => {
+    reply({ body: { id: 'S', timezone: 'Asia/Kolkata' } });
+    reply({ body: [] });
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], date_from: '2024-01-01T00:00:00Z', date_to: '2024-01-02', field_grouping: ['browser', 'browser'] } });
+    expect(sent({ index: 0 }).url.pathname).toBe('/v1/sites/S');
+    const query = sent({ index: 1 }).url.searchParams;
+    expect(query.get('date_from')).toBe('2024-01-01 05:30:00');
+    expect(query.get('date_to')).toBe('2024-01-02 23:59:59');
+    expect(query.get('field_grouping')).toBe('browser');
+  });
+
   it('rejects impossible dates and times before any request', async () => {
     await expect(run({ action: createMilestone, propsValue: { site_id: 'S', name: 'n', milestone_date: '2024-02-30' } })).rejects.toThrow(/Milestone Date/);
     await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2024-01-01 25:99', date_to: '2024-01-02', metrics: ['visits'] } })).rejects.toThrow(/does not exist/);
@@ -150,6 +161,7 @@ describe('actions', () => {
   });
 
   it('get_aggregation sends event aggregates, normalised dates, filters and multi grouping', async () => {
+    reply({ body: { id: 'S', timezone: 'UTC' } });
     reply({ body: [{ conversions: '3' }] });
     const rows = await run({
       action: getAggregation,
@@ -165,7 +177,7 @@ describe('actions', () => {
       },
     });
     expect(rows).toEqual([{ conversions: '3' }]);
-    const params = sent().url.searchParams;
+    const params = sent({ index: 1 }).url.searchParams;
     expect(params.get('entity')).toBe('event');
     expect(params.get('site_id')).toBe('S');
     expect(params.get('entity_name')).toBe('Signup');

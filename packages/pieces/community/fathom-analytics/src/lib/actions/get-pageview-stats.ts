@@ -12,7 +12,7 @@ export const getPageviewStats = createAction({
   classification: 'READ',
   aiMetadata: {
     description:
-      'Get traffic numbers for one Fathom Analytics site between two dates (YYYY-MM-DD, in the site\'s timezone, both inclusive; a time zone suffix on a date is ignored, so convert to the site\'s local date first). Choose metrics (pageviews, visits, uniques, avg_duration in seconds, bounce_rate as 0–1), optionally break them down by one field (e.g. pathname, referrer_hostname, country_code) or by hour/day/month/year, and optionally limit to one page path. Returns an array of rows; numbers are strings. Without grouping, one row holds the totals. Get the site ID from List Sites. Read-only and safe to repeat.',
+      'Get traffic numbers for one Fathom Analytics site between two dates (YYYY-MM-DD, in the site\'s timezone, both inclusive; a timestamp with a zone such as Z is converted to the site\'s timezone). Choose metrics (pageviews, visits, uniques, avg_duration in seconds, bounce_rate as 0–1), optionally break them down by one field (e.g. pathname, referrer_hostname, country_code) or by hour/day/month/year, and optionally limit to one page path. Returns an array of rows; numbers are strings. Without grouping, one row holds the totals. Get the site ID from List Sites. Read-only and safe to repeat.',
     idempotent: true,
   },
   auth: fathomAuth,

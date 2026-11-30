@@ -241,6 +241,22 @@ function normaliseDateTime({ value, label, endOfDay }: { value: string | undefin
   return `${day} ${hours}:${minutes}:${seconds ?? '00'}`;
 }
 
+function hasZone(value: unknown): boolean {
+  return typeof value === 'string' && /T?\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value.trim());
+}
+
+async function siteTimezone({ token, siteId }: { token: string; siteId: string }): Promise<string> {
+  const site = await request<FathomSite>({ token, method: HttpMethod.GET, path: ['sites', siteId], operation: 'read the site timezone' });
+  return site.timezone || 'UTC';
+}
+
+function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {
+  const instant = new Date(value);
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(instant);
+  const part = (type: string): string => parts.find((item) => item.type === type)?.value ?? '00';
+  return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}:${part('second')}`;
+}
+
 function isRealDay(day: string): boolean {
   const parsed = new Date(`${day}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
@@ -379,6 +395,11 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
     query['entity_name'] = requireText({ value: eventName, label: 'Event name' });
   } else {
     query['entity_id'] = requireText({ value: siteId, label: 'Site ID (for Pageviews)' });
+  }
+  if (hasZone(dateFrom) || hasZone(dateTo)) {
+    const zone = timezone || (await siteTimezone({ token, siteId: String(siteId).trim() }));
+    if (hasZone(dateFrom)) query['date_from'] = toZoneWallClock({ value: String(dateFrom).trim(), zone });
+    if (hasZone(dateTo)) query['date_to'] = toZoneWallClock({ value: String(dateTo).trim(), zone });
   }
   const rows = await request<unknown>({ token, method: HttpMethod.GET, path: ['aggregations'], query, operation: 'run the aggregation' });
   return Array.isArray(rows) ? rows.filter(isRecord) : [];

@@ -75,13 +75,13 @@ export const getAggregation = createAction({
     date_from: Property.ShortText({
       displayName: 'Date From',
       description:
-        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. ISO dates (2024-01-01T00:00:00Z) are accepted; the time zone part is ignored.',
+        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A time with a zone (2024-01-01T00:00:00Z) is converted to the site\'s timezone.',
       required: false,
     }),
     date_to: Property.ShortText({
       displayName: 'Date To',
       description:
-        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A date alone means the end of that day; a time zone part is ignored.',
+        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A date alone means the end of that day; a time with a zone (Z or +02:00) is converted to the site\'s timezone.',
       required: false,
     }),
     timezone: Property.ShortText({

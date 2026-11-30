@@ -9,7 +9,7 @@ import { fathomSchemas } from '../common/schemas';
 export const updateSite = createAction({
   name: 'update_site',
   displayName: 'Update Site',
-  description: 'Change a site\'s name, sharing or timezone. Only the fields you fill in are changed.',
+  description: 'Change a site\'s name, sharing, share password or timezone. Only the fields you fill in are changed.',
   audience: 'both',
   classification: 'WRITE',
   aiMetadata: {
@@ -58,7 +58,7 @@ export const updateSite = createAction({
     if (propsValue.share_password) body['share_password'] = propsValue.share_password;
     if (propsValue.timezone?.trim()) body['timezone'] = propsValue.timezone.trim();
     if (Object.keys(body).length === 0) {
-      throw new Error('Fill in at least one field to change: Name, Sharing or Timezone.');
+      throw new Error('Fill in at least one field to change: Name, Sharing, Share Password or Timezone.');
     }
     const site = await fathomClient.request<FathomSite>({
       token: auth.secret_text,

@@ -138,6 +138,17 @@ describe('new_event_name trigger', () => {
     await expect(newEventName.run(context)).resolves.toEqual([]);
   });
 
+  it('keeps its checkpoint across a republish', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'A' }] } });
+    await newEventName.onEnable(context);
+    await newEventName.onEnable(makeContext({ propsValue: { site_id: 'S' }, data, isRepublish: true }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([{ name: 'B' }]);
+  });
+
   it('keeps a separate checkpoint per site', async () => {
     const data = new Map();
     reply({ body: { has_more: false, data: [{ name: 'A' }] } });
