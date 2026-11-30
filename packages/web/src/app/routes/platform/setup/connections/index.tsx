@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import {
   AdminDataTable,
@@ -51,6 +52,7 @@ import { PieceIconWithPieceName } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { bulkDeleteFailureToast } from '@/lib/bulk-delete-failure-toast';
 import { formatUtils } from '@/lib/format-utils';
 
 import { sampleData } from '../../sample-data';
@@ -241,7 +243,7 @@ const GlobalConnectionsTable = () => {
       {
         render: (
           _selectedRows: RowDataWithActions<AppConnectionWithoutSensitiveData>[],
-          resetSelection: () => void,
+          resetSelection: (keepIds?: string[]) => void,
         ) => {
           return (
             <div onClick={(e) => e.stopPropagation()}>
@@ -254,12 +256,34 @@ const GlobalConnectionsTable = () => {
                 open={showDeleteDialog}
                 onOpenChange={setShowDeleteDialog}
                 controlId={AdminControl.CONNECTIONS_CONNECTION_DELETE_CONFIRM}
+                showToast={false}
+                errorTitle={t("Couldn't delete connections")}
                 mutationFn={async () => {
-                  await bulkDeleteGlobalConnections.mutateAsync(
-                    selectedRows.map((row) => row.id),
+                  const result = await bulkDeleteGlobalConnections.mutateAsync(
+                    selectedRows,
                   );
-                  resetSelection();
-                  setSelectedRows([]);
+                  if (result.done.length === 0 && result.failed.length > 0) {
+                    throw result.failed[0].error;
+                  }
+                  resetSelection(result.failed.map(({ item }) => item.id));
+                  if (result.failed.length === 0) {
+                    toast.success(
+                      t('Removed {entityName}', {
+                        entityName: t('connection'),
+                      }),
+                    );
+                    return;
+                  }
+                  bulkDeleteFailureToast({
+                    title: t(
+                      "Couldn't delete {failed} of {total} connections",
+                      {
+                        failed: result.failed.length,
+                        total: result.done.length + result.failed.length,
+                      },
+                    ),
+                    failed: result.failed,
+                  });
                 }}
               >
                 {selectedRows.length > 0 && (
@@ -322,6 +346,7 @@ const GlobalConnectionsTable = () => {
         onRetry={refetchGlobalConnections}
         filters={filters}
         selectColumn={true}
+        getRowId={(row) => row.id}
         onSelectedRowsChange={setSelectedRows}
         bulkActions={bulkActions}
       />

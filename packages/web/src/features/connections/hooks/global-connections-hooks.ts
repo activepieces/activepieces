@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { internalErrorToast } from '@/components/ui/sonner';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { runEach } from '@/lib/run-each';
 
 import { globalConnectionsApi } from '../api/global-connections';
 import {
@@ -52,9 +53,10 @@ export const globalConnectionsQueries = {
 export const globalConnectionsMutations = {
   useBulkDeleteGlobalConnections: (refetch: () => void) =>
     useMutation({
-      mutationFn: async (ids: string[]) => {
-        await Promise.all(ids.map((id) => globalConnectionsApi.delete(id)));
-      },
+      mutationFn: (connections: AppConnectionWithoutSensitiveData[]) =>
+        runEach(connections, (connection) =>
+          globalConnectionsApi.delete(connection.id),
+        ),
       onSuccess: () => {
         refetch();
       },

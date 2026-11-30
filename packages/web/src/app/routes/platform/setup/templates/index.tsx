@@ -33,6 +33,7 @@ import {
 } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { bulkDeleteFailureToast } from '@/lib/bulk-delete-failure-toast';
 
 import { sampleData } from '../../sample-data';
 
@@ -56,8 +57,21 @@ const PlatformTemplatesPage = () => {
   };
 
   const bulkDeleteMutation = templatesMutations.useBulkDeleteTemplates({
-    onSuccess: () => {
+    onSuccess: (result) => {
       refetch();
+      if (result.done.length === 0) {
+        return;
+      }
+      if (result.failed.length > 0) {
+        bulkDeleteFailureToast({
+          title: t("Couldn't delete {failed} of {total} templates", {
+            failed: result.failed.length,
+            total: result.done.length + result.failed.length,
+          }),
+          failed: result.failed,
+        });
+        return;
+      }
       toast.success(t('Templates deleted successfully'), {
         duration: 3000,
       });
@@ -138,7 +152,7 @@ const PlatformTemplatesPage = () => {
       {
         render: (
           selectedRows: RowDataWithActions<Template>[],
-          resetSelection: () => void,
+          resetSelection: (keepIds?: string[]) => void,
         ) => (
           <div onClick={(e) => e.stopPropagation()}>
             <ConfirmationDeleteDialog
@@ -151,10 +165,13 @@ const PlatformTemplatesPage = () => {
               entityName={t('Templates')}
               controlId={AdminControl.TEMPLATES_DELETE_CONFIRM}
               mutationFn={async () => {
-                await bulkDeleteMutation.mutateAsync(
-                  selectedRows.map((row) => row.id),
+                const result = await bulkDeleteMutation.mutateAsync(
+                  selectedRows,
                 );
-                resetSelection();
+                if (result.done.length === 0 && result.failed.length > 0) {
+                  throw result.failed[0].error;
+                }
+                resetSelection(result.failed.map(({ item }) => item.id));
               }}
             >
               {selectedRows.length > 0 && (
