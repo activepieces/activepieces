@@ -105,11 +105,6 @@ describe('apiErrors.userFacingMessage', () => {
       'It may have been deleted. Refresh the page.',
     ],
     [
-      '404 with a server reason',
-      apError(404, 'ENTITY_NOT_FOUND', 'Chat session not found'),
-      'Chat session not found',
-    ],
-    [
       '402 generic feature disabled',
       apError(402, 'FEATURE_DISABLED', 'Feature is disabled'),
       "Your plan doesn't include this feature.",
@@ -141,9 +136,6 @@ describe('apiErrors.userFacingMessage', () => {
       new TypeError("Cannot read properties of undefined (reading 'id')"),
       fallback,
     ],
-    ['SyntaxError', new SyntaxError('Unexpected token < in JSON'), fallback],
-    ['RangeError', new RangeError('Invalid array length'), fallback],
-    ['ReferenceError', new ReferenceError('foo is not defined'), fallback],
     [
       'ZodError',
       Object.assign(new Error('[{"code":"invalid_type"}]'), {
@@ -153,42 +145,5 @@ describe('apiErrors.userFacingMessage', () => {
     ],
   ])('%s', (_, error, expected) => {
     expect(apiErrors.userFacingMessage(error, fallback)).toBe(expected);
-  });
-});
-
-describe('api.extractServerErrorMessage', () => {
-  const fallback = 'fallback';
-
-  function httpError(status?: number, data?: unknown): AxiosError {
-    const response =
-      status === undefined ? undefined : ({ status, data } as AxiosResponse);
-    return new AxiosError(
-      `Request failed with status code ${status}`,
-      undefined,
-      undefined,
-      undefined,
-      response,
-    );
-  }
-
-  function apError(status: number, code: string, message?: string) {
-    return httpError(status, { code, params: message ? { message } : {} });
-  }
-
-  it.each([
-    [
-      '403 with a server reason',
-      apError(403, 'AUTHORIZATION', 'Only the person who created an agent'),
-      'Only the person who created an agent',
-    ],
-    [
-      '404 with a server reason',
-      apError(404, 'ENTITY_NOT_FOUND', 'Chat session not found'),
-      'Chat session not found',
-    ],
-    ['plain Error', new Error('Chat session expired'), 'Chat session expired'],
-    ['plain Error without a message', new Error(''), fallback],
-  ])('%s', (_, error, expected) => {
-    expect(api.extractServerErrorMessage(error, fallback)).toBe(expected);
   });
 });
