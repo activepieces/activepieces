@@ -15,12 +15,24 @@ const periodOf = (text: string): 'am' | 'pm' | null => {
   return null;
 };
 
+const toAsciiDigits = (text: string): string =>
+  text.replace(/\p{Nd}/gu, (char) => {
+    let start = char.codePointAt(0) ?? 0;
+    while (/^\p{Nd}$/u.test(String.fromCodePoint(start - 1))) start -= 1;
+    return String(((char.codePointAt(0) ?? 0) - start) % 10);
+  });
+
 export const parseTime = (text: string): string | null => {
-  const match = /^(\d{1,2})(?:[:.]?(\d{2}))?\s*([^\d\s].*)?$/.exec(text.trim());
+  const match =
+    /^(?:([^\d\s][^\d]*?)\s*)?(\d{1,2})(?:[:.]?(\d{2}))?\s*([^\d\s].*)?$/.exec(
+      toAsciiDigits(text.trim()),
+    );
   if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2] ?? 0);
-  const suffix = match[3];
+  const [, prefix, hourText, minuteText, trailing] = match;
+  if (prefix !== undefined && trailing !== undefined) return null;
+  const suffix = prefix ?? trailing;
+  const hours = Number(hourText);
+  const minutes = Number(minuteText ?? 0);
   if (minutes > 59) return null;
   let resolved = hours;
   if (suffix !== undefined) {
