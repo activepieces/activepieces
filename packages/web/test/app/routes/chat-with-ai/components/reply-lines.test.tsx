@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReplyFailedLine } from '@/app/routes/chat-with-ai/components/reply-lines';
@@ -18,5 +18,15 @@ describe('ReplyFailedLine', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(message);
     expect(alert.querySelector('.truncate')).toBeNull();
+  });
+
+  it('shows a fallback alert and keeps Retry working when message is null', () => {
+    const onRetry = vi.fn();
+    render(<ReplyFailedLine message={null} onRetry={onRetry} />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Something went wrong',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

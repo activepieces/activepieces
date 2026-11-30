@@ -27,13 +27,11 @@ export function ReplyFailedLine({
 }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
-      {message && (
-        <div role="alert" className="min-w-0 flex-1">
-          <ChatLine wrap icon={<ChatStatusIcon status={ChatStatus.FAILED} />}>
-            {message}
-          </ChatLine>
-        </div>
-      )}
+      <div role="alert" className="min-w-0 flex-1">
+        <ChatLine wrap icon={<ChatStatusIcon status={ChatStatus.FAILED} />}>
+          {message || t('Something went wrong')}
+        </ChatLine>
+      </div>
       <Button
         variant="outline"
         size="sm"
