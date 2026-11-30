@@ -104,12 +104,14 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
     label,
     description,
     leading,
+    trailing,
     tabIndex,
     onSelect,
     onKeyDown,
   },
   ref,
 ) {
+  const plain = kind === 'plain';
   return (
     <div
       ref={ref}
@@ -119,9 +121,13 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
       onClick={onSelect}
       onKeyDown={onKeyDown}
       onBlur={(e) => delete e.currentTarget.dataset.quiet}
-      className={cn(ROW_CLASS, selected && SELECTED_CLASS)}
+      className={cn(
+        ROW_CLASS,
+        plain && 'border-gray-6',
+        selected && SELECTED_CLASS,
+      )}
     >
-      <ChoiceIndicator kind={kind} selected={selected} />
+      {!plain && <ChoiceIndicator kind={kind} selected={selected} />}
       {leading}
       <div className="flex min-w-0 flex-1 flex-col">
         <TextWithTooltip tooltipMessage={label}>
@@ -135,6 +141,11 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
           </TextWithTooltip>
         )}
       </div>
+      {trailing && (
+        <span className="shrink-0 text-[13px] leading-5 text-accent-11">
+          {trailing}
+        </span>
+      )}
     </div>
   );
 });
@@ -208,11 +219,12 @@ export { ChoiceCustomRow, ChoiceRow };
 export type ChoiceKind = 'radio' | 'check';
 
 export type ChoiceRowProps = {
-  kind: ChoiceKind;
+  kind: ChoiceKind | 'plain';
   selected: boolean;
   label: string;
   description?: string;
   leading?: ReactNode;
+  trailing?: string;
   tabIndex?: number;
   onSelect: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;

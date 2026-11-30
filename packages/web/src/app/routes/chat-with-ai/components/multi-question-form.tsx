@@ -4,8 +4,14 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { KeyboardEvent, useCallback, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { cn } from '@/lib/utils';
 
 import { MultiQuestion } from '../lib/message-parsers';
 
@@ -40,6 +46,25 @@ function isChoiceQuestion(
   return q.type === 'choice';
 }
 
+function questionHint(q: MultiQuestion): string | null {
+  switch (q.type) {
+    case 'multi_choice':
+      return t('Pick any');
+    case 'date':
+      return t('Pick a date');
+    case 'date_range':
+      return t('Pick a date range');
+    case 'time':
+      return t('In your time zone');
+    case 'slider':
+      return t('Pick a number');
+    case 'color':
+      return t('Pick one or type a hex code');
+    default:
+      return null;
+  }
+}
+
 export function MultiQuestionForm({
   questions,
   onSubmit,
@@ -48,6 +73,7 @@ export function MultiQuestionForm({
   onSubmit: (text: string) => void;
 }) {
   const [currentStep, setCurrentStep] = useState(0);
+  const [shownStep, setShownStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
@@ -56,6 +82,8 @@ export function MultiQuestionForm({
   const [submitted, setSubmitted] = useState(false);
   const changingStep = useRef(false);
   const reduceMotion = useReducedMotion();
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [inputDrafts, setInputDrafts] = useState<Record<number, string>>({});
   const fieldId = useId();
   const titleId = useId();
   const metaId = useId();
@@ -107,6 +135,21 @@ export function MultiQuestionForm({
     [currentStep],
   );
 
+  const setInputDraft = useCallback(
+    (next: string | undefined) => {
+      setInputDrafts((prev) => {
+        const updated = { ...prev };
+        if (next === undefined) {
+          delete updated[currentStep];
+        } else {
+          updated[currentStep] = next;
+        }
+        return updated;
+      });
+    },
+    [currentStep],
+  );
+
   function buildRecap(finalAnswers: Record<number, string>): string[] {
     return questions
       .map((qq, i) => {
@@ -144,8 +187,6 @@ export function MultiQuestionForm({
   if (!q) return null;
   const stepDirection = reduceMotion ? 0 : direction;
 
-  const stepValue = answerValues[currentStep];
-  const selectedCount = Array.isArray(stepValue) ? stepValue.length : 0;
   const meta = [
     questions.length > 1
       ? t('Question {current} of {total}', {
@@ -153,15 +194,30 @@ export function MultiQuestionForm({
           total: questions.length,
         })
       : null,
-    q.type === 'multi_choice' ? t('Pick any') : null,
+    questionHint(q),
   ]
     .filter((part) => part !== null)
     .join(' · ');
-  const primaryLabel = !isLastStep
-    ? t('Next')
-    : q.type === 'multi_choice' && selectedCount > 0
-    ? t('Send {n}', { n: selectedCount })
-    : t('Send');
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const footerStep = Math.min(shownStep, questions.length - 1);
+  const footerQuestion = questions[footerStep] ?? q;
+  const footerValue = answerValues[footerStep];
+  const footerSelectedCount = Array.isArray(footerValue)
+    ? footerValue.length
+    : 0;
+  const primaryLabel =
+    footerStep < questions.length - 1
+      ? t('Next')
+      : footerQuestion.type === 'multi_choice' && footerSelectedCount > 0
+      ? t('Send {n}', { n: footerSelectedCount })
+      : t('Send');
+  const footerAnswer = answers[footerStep]?.trim() ?? '';
+  const hasSlot =
+    footerQuestion.type === 'time' ||
+    footerQuestion.type === 'slider' ||
+    footerQuestion.type === 'color';
+  const levelFooter = footerQuestion.type === 'date';
 
   return (
     <motion.div
@@ -176,83 +232,124 @@ export function MultiQuestionForm({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
-        <AnimatePresence
-          mode="wait"
-          custom={stepDirection}
-          onExitComplete={() => {
-            changingStep.current = false;
-          }}
-        >
-          <motion.div
-            key={`step-${currentStep}`}
-            className="flex flex-col gap-3"
+        <div className="grid gap-y-3">
+          <AnimatePresence
+            mode="wait"
             custom={stepDirection}
-            variants={stepVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-          >
-            <div className="flex flex-col">
-              <div id={titleId} className="text-sm font-medium text-gray-12">
-                {q.question}
-              </div>
-              {meta && (
-                <div id={metaId} className="text-[13px] leading-5 text-gray-11">
-                  {meta}
-                </div>
-              )}
-            </div>
-            {isChoiceQuestion(q) ? (
-              <ChoiceBody
-                question={q}
-                labelId={titleId}
-                describedBy={meta ? metaId : undefined}
-                answer={answers[currentStep]}
-                customOpen={customOpen[currentStep] === true}
-                onSelect={selectOption}
-                onOpenCustom={openCustom}
-                onCustomChange={changeCustom}
-                onSubmit={handleNext}
-              />
-            ) : (
-              <RichQuestionInput
-                question={q}
-                fieldId={fieldId}
-                labelId={titleId}
-                describedBy={meta ? metaId : undefined}
-                displayValue={answers[currentStep] ?? ''}
-                value={answerValues[currentStep]}
-                onChange={setRichAnswer}
-                onSubmit={handleNext}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-        <div className="flex items-center justify-end gap-2 pt-1">
-          {currentStep > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="me-auto gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5"
-              onClick={() => goBack(currentStep)}
-            >
-              <ChevronLeft />
-              {t('Back')}
-            </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            className="px-3.5 font-medium"
-            disabled={!currentAnswer}
-            onClick={(e) => {
-              if (e.detail > 1) return;
-              handleNext();
+            onExitComplete={() => {
+              changingStep.current = false;
+              setShownStep(currentStep);
             }}
           >
-            {primaryLabel}
-          </Button>
+            <motion.div
+              key={`step-${currentStep}`}
+              className="col-start-1 row-start-1 flex flex-col gap-3"
+              custom={stepDirection}
+              variants={stepVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+            >
+              <div className="flex flex-col">
+                <div id={titleId} className="text-sm font-medium text-gray-12">
+                  {q.question}
+                </div>
+                {meta &&
+                  (q.type === 'time' ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div
+                          id={metaId}
+                          tabIndex={0}
+                          className="w-fit rounded-sm text-[13px] leading-5 text-gray-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
+                        >
+                          {meta}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>{zone}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <div
+                      id={metaId}
+                      className="text-[13px] leading-5 text-gray-11"
+                    >
+                      {meta}
+                    </div>
+                  ))}
+              </div>
+              {isChoiceQuestion(q) ? (
+                <ChoiceBody
+                  question={q}
+                  labelId={titleId}
+                  describedBy={meta ? metaId : undefined}
+                  answer={answers[currentStep]}
+                  customOpen={customOpen[currentStep] === true}
+                  onSelect={selectOption}
+                  onOpenCustom={openCustom}
+                  onCustomChange={changeCustom}
+                  onSubmit={handleNext}
+                />
+              ) : (
+                <RichQuestionInput
+                  question={q}
+                  fieldId={fieldId}
+                  labelId={titleId}
+                  describedBy={meta ? metaId : undefined}
+                  displayValue={answers[currentStep] ?? ''}
+                  value={answerValues[currentStep]}
+                  draft={inputDrafts[currentStep]}
+                  slot={slot}
+                  onDraftChange={setInputDraft}
+                  onChange={setRichAnswer}
+                  onSubmit={handleNext}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+          <div
+            className={cn(
+              'col-start-1 flex flex-wrap items-center gap-x-4 gap-y-3 pt-1',
+              levelFooter
+                ? 'row-start-1 self-end justify-self-end'
+                : 'row-start-2',
+            )}
+          >
+            <div ref={setSlot} className="contents" />
+            <div
+              className={cn(
+                'ms-auto flex items-center justify-end gap-2',
+                !hasSlot && !levelFooter && 'w-full',
+              )}
+            >
+              {footerStep > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    'gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5',
+                    !hasSlot && 'me-auto',
+                  )}
+                  onClick={() => goBack(currentStep)}
+                >
+                  <ChevronLeft />
+                  {t('Back')}
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                className="px-3.5 font-medium"
+                disabled={!footerAnswer}
+                onClick={(e) => {
+                  if (e.detail > 1) return;
+                  handleNext();
+                }}
+              >
+                {primaryLabel}
+              </Button>
+            </div>
+          </div>
         </div>
       </StatusCard>
     </motion.div>
