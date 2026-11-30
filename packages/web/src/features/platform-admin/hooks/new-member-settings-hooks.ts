@@ -16,7 +16,7 @@ export const newMemberSettingsMutations = {
       onSuccess: (updatedPlatform) => {
         setCurrentPlatform(queryClient, updatedPlatform);
       },
-      onError: () => undefined,
+      meta: { inlineError: true },
     });
   },
   useCreateMissingPersonalProjects: () => {
@@ -28,7 +28,7 @@ export const newMemberSettingsMutations = {
           queryKey: PERSONAL_PROJECTS_SUMMARY_QUERY_KEY,
         });
       },
-      onError: () => undefined,
+      meta: { inlineError: true },
     });
   },
 };

@@ -5,7 +5,12 @@ import {
   EmbedSubdomainStatus,
   GenerateEmbedSubdomainRequest,
 } from '@activepieces/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -41,7 +46,13 @@ export const embedSubdomainQueries = {
 };
 
 export const embedSubdomainMutations = {
-  useUpsert: ({ onError }: { onError: (error: Error) => void }) => {
+  useUpsert: ({
+    onError,
+    meta,
+  }: {
+    onError?: (error: Error) => void;
+    meta?: MutationMeta;
+  }) => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (request: GenerateEmbedSubdomainRequest) =>
@@ -52,6 +63,7 @@ export const embedSubdomainMutations = {
         });
       },
       onError,
+      meta,
     });
   },
 };

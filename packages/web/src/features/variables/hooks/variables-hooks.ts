@@ -9,7 +9,6 @@ import {
   CURSOR_QUERY_PARAM,
   LIMIT_QUERY_PARAM,
 } from '@/components/custom/data-table';
-import { internalErrorToast } from '@/components/ui/sonner';
 
 import { variablesApi } from '../api/variables';
 
@@ -64,8 +63,6 @@ export const variablesMutations = {
         refetch();
         toast.success(t('Variables deleted'));
       },
-      onError: () => {
-        internalErrorToast();
-      },
+      meta: { inlineError: true },
     }),
 };

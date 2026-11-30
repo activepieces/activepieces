@@ -142,6 +142,8 @@ const PlatformTemplatesPage = () => {
         ) => (
           <div onClick={(e) => e.stopPropagation()}>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete templates")}
+              buttonText={t('Delete')}
               title={t('Delete Templates')}
               message={t(
                 'Are you sure you want to delete the selected templates?',

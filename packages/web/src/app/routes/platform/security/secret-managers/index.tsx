@@ -13,6 +13,7 @@ import {
   Globe,
   Activity,
 } from 'lucide-react';
+import { useMemo } from 'react';
 
 import {
   AdminDataTable,
@@ -53,7 +54,7 @@ const SecretManagersPage = () => {
   } = secretManagersHooks.useListSecretManagerConnections({
     listForPlatform: true,
   });
-  const { mutate: deleteConnection } =
+  const { mutateAsync: deleteConnection } =
     secretManagersHooks.useDeleteSecretManagerConnection();
 
   const isLoading = isLoadingConnections;
@@ -74,140 +75,147 @@ const SecretManagersPage = () => {
   const columns: ColumnDef<
     RowDataWithActions<SecretManagerConnectionWithStatus>,
     unknown
-  >[] = [
-    {
-      accessorKey: 'name',
-      size: 240,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Name')}
-          icon={KeyRound}
-        />
-      ),
-      cell: ({ row }) => {
-        const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
-          (p) => p.id === row.original.providerId,
-        );
-        return (
-          <div className="flex items-center gap-2 w-fit">
-            <PieceIcon
-              size="md"
-              border={true}
-              displayName={provider?.name}
-              logoUrl={provider?.logo}
-              showTooltip={true}
-            />
-            <span>{row.original.name}</span>
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: 'scope',
-      size: 100,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Scope')}
-          icon={Globe}
-        />
-      ),
-      cell: ({ row }) => {
-        const connection = row.original;
-        if (connection.scope === SecretManagerConnectionScope.PLATFORM) {
-          return <Badge variant="outline">{t('Platform')}</Badge>;
-        }
-        return <Badge variant="outline">{t('Project')}</Badge>;
-      },
-    },
-    {
-      accessorKey: 'connection',
-      size: 100,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Status')}
-          icon={Activity}
-        />
-      ),
-      cell: ({ row }) => {
-        const { configured, connected } = row.original.connection;
-        if (!configured) {
+  >[] = useMemo(
+    () => [
+      {
+        accessorKey: 'name',
+        size: 240,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Name')}
+            icon={KeyRound}
+          />
+        ),
+        cell: ({ row }) => {
+          const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
+            (p) => p.id === row.original.providerId,
+          );
           return (
-            <StatusDot status={SecretManagerStatus.NOT_CONFIGURED}>
-              {t('Not configured')}
+            <div className="flex items-center gap-2 w-fit">
+              <PieceIcon
+                size="md"
+                border={true}
+                displayName={provider?.name}
+                logoUrl={provider?.logo}
+                showTooltip={true}
+              />
+              <span>{row.original.name}</span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'scope',
+        size: 100,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Scope')}
+            icon={Globe}
+          />
+        ),
+        cell: ({ row }) => {
+          const connection = row.original;
+          if (connection.scope === SecretManagerConnectionScope.PLATFORM) {
+            return <Badge variant="outline">{t('Platform')}</Badge>;
+          }
+          return <Badge variant="outline">{t('Project')}</Badge>;
+        },
+      },
+      {
+        accessorKey: 'connection',
+        size: 100,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Status')}
+            icon={Activity}
+          />
+        ),
+        cell: ({ row }) => {
+          const { configured, connected } = row.original.connection;
+          if (!configured) {
+            return (
+              <StatusDot status={SecretManagerStatus.NOT_CONFIGURED}>
+                {t('Not configured')}
+              </StatusDot>
+            );
+          }
+          if (connected) {
+            return (
+              <StatusDot status={SecretManagerStatus.CONNECTED}>
+                {t('Connected')}
+              </StatusDot>
+            );
+          }
+          return (
+            <StatusDot status={SecretManagerStatus.DISCONNECTED}>
+              {t('Disconnected')}
             </StatusDot>
           );
-        }
-        if (connected) {
-          return (
-            <StatusDot status={SecretManagerStatus.CONNECTED}>
-              {t('Connected')}
-            </StatusDot>
-          );
-        }
-        return (
-          <StatusDot status={SecretManagerStatus.DISCONNECTED}>
-            {t('Disconnected')}
-          </StatusDot>
-        );
+        },
       },
-    },
-    {
-      id: 'actions',
-      cell: ({ row }) => {
-        const connection = row.original;
-        return (
-          <div className="flex items-center gap-1 justify-end">
-            <AddEditSecretManagerConnectionDialog connection={connection}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('Edit')}
-                {...adminControl(
-                  AdminControl.SECRET_MANAGERS_CONNECTION_EDIT_OPEN,
+      {
+        id: 'actions',
+        cell: ({ row }) => {
+          const connection = row.original;
+          return (
+            <div className="flex items-center gap-1 justify-end">
+              <AddEditSecretManagerConnectionDialog connection={connection}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('Edit')}
+                  {...adminControl(
+                    AdminControl.SECRET_MANAGERS_CONNECTION_EDIT_OPEN,
+                  )}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+              </AddEditSecretManagerConnectionDialog>
+              <SecretManagerClearCacheButton connection={connection} />
+              <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't delete connection")}
+                buttonText={t('Delete')}
+                title={t('Delete Connection')}
+                message={t(
+                  'Are you sure you want to delete this secret manager connection?',
                 )}
+                warning={t(
+                  'Deleting this secret manager connection will break all flows/app connections using it.',
+                )}
+                entityName={connection.name}
+                controlId={
+                  AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_CONFIRM
+                }
+                mutationFn={() => deleteConnection(connection.id)}
               >
-                <Pencil className="size-4" />
-              </Button>
-            </AddEditSecretManagerConnectionDialog>
-            <SecretManagerClearCacheButton connection={connection} />
-            <ConfirmationDeleteDialog
-              title={t('Delete Connection')}
-              message={t(
-                'Are you sure you want to delete this secret manager connection?',
-              )}
-              warning={t(
-                'Deleting this secret manager connection will break all flows/app connections using it.',
-              )}
-              entityName={connection.name}
-              controlId={AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_CONFIRM}
-              mutationFn={async () => deleteConnection(connection.id)}
-            >
-              <div>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('Delete')}
-                      {...adminControl(
-                        AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_OPEN,
-                      )}
-                    >
-                      <Trash className="size-4 text-danger-11" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('Delete')}</TooltipContent>
-                </Tooltip>
-              </div>
-            </ConfirmationDeleteDialog>
-          </div>
-        );
+                <div>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('Delete')}
+                        {...adminControl(
+                          AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_OPEN,
+                        )}
+                      >
+                        <Trash className="size-4 text-danger-11" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('Delete')}</TooltipContent>
+                  </Tooltip>
+                </div>
+              </ConfirmationDeleteDialog>
+            </div>
+          );
+        },
       },
-    },
-  ];
+    ],
+    [deleteConnection],
+  );
 
   return (
     <AdminPage>

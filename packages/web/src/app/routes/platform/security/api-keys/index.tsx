@@ -105,6 +105,7 @@ const ApiKeysPage = () => {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <ConfirmationDeleteDialog
+                    errorTitle={t("Couldn't revoke API key")}
                     title={t('Revoke API Key')}
                     message={t(
                       'Revoking this API key will immediately break any integrations using it. This action cannot be undone.',

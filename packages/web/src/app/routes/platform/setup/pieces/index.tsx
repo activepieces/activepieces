@@ -32,7 +32,6 @@ import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { LockedFeatureRow } from '@/features/billing';
 import { oauthAppsQueries } from '@/features/connections';
 import {
@@ -143,6 +142,8 @@ export const PiecesListTab = () => {
                 />
                 {row.original.pieceType === PieceType.CUSTOM && (
                   <ConfirmationDeleteDialog
+                    errorTitle={t("Couldn't delete piece")}
+                    buttonText={t('Delete')}
                     title={t('Delete {name}', { name: row.original.name })}
                     entityName={t('Piece')}
                     controlId={AdminControl.PIECES_DELETE_CONFIRM}
@@ -153,12 +154,6 @@ export const PiecesListTab = () => {
                       await piecesApi.delete(row.original.id!);
                       await refetchPieces();
                     }}
-                    onError={(error) =>
-                      internalErrorToast({
-                        error,
-                        title: t("Couldn't delete piece"),
-                      })
-                    }
                   >
                     <Button
                       {...adminControl(AdminControl.PIECES_DELETE_OPEN)}

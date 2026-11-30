@@ -512,7 +512,7 @@ describe('SSOPage', () => {
     ).toBeNull();
   });
 
-  it('shows the server error when removing the domain fails', async () => {
+  it('keeps the remove dialog open with the server error when removing the domain fails', async () => {
     setDomains([verifiedDomain]);
     setPlatform({
       federatedAuthProviders: { saml: samlConfig },
@@ -526,9 +526,8 @@ describe('SSOPage', () => {
       findButton('Remove domain and disable SAML', screen.getByRole('dialog')),
     );
 
-    await waitFor(() =>
-      expect(toastMock.error).toHaveBeenCalledWith('Request failed'),
-    );
+    await within(screen.getByRole('dialog')).findByText('Request failed');
+    expect(toastMock.error).not.toHaveBeenCalled();
   });
 
   it('removes a domain that has no SAML connection', async () => {

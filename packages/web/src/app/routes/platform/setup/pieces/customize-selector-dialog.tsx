@@ -157,6 +157,11 @@ const SelectorTabsEditor = ({
     platformId: platform.id,
     refetch,
   });
+  const resetMutation = platformPiecesMutations.useUpdatePieceSelectorConfig({
+    platformId: platform.id,
+    refetch,
+    meta: { inlineError: true },
+  });
 
   const updateTab = (id: string, patch: Partial<PieceSelectorTabConfig>) =>
     setTabs((prev) =>
@@ -267,6 +272,7 @@ const SelectorTabsEditor = ({
           </LockedReason>
         ) : (
           <ConfirmationDeleteDialog
+            errorTitle={t("Couldn't reset piece selector")}
             title={t('Reset to default?')}
             message={t('The piece selector will return to its default layout.')}
             warning={t(
@@ -276,7 +282,7 @@ const SelectorTabsEditor = ({
             entityName={t('customization')}
             controlId={AdminControl.PIECES_SELECTOR_RESET_CONFIRM}
             mutationFn={async () => {
-              await saveMutation.mutateAsync(null);
+              await resetMutation.mutateAsync(null);
               onClose();
             }}
           >

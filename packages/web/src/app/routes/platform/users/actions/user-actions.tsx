@@ -26,7 +26,7 @@ import { UpdateUserDialog } from './update-user-dialog';
 type UserActionsProps = {
   row: UserRowData;
   isUpdatingStatus: boolean;
-  onDelete: (id: string, isInvitation: boolean) => void;
+  onDelete: (id: string, isInvitation: boolean) => Promise<void>;
   onToggleStatus: (userId: string, currentStatus: UserStatus) => void;
   onUpdate: () => void;
 };
@@ -98,6 +98,12 @@ export const UserActions = ({
             </DropdownMenuItem>
           )}
           <ConfirmationDeleteDialog
+            buttonText={t('Delete')}
+            errorTitle={
+              isInvitation
+                ? t("Couldn't delete invitation")
+                : t("Couldn't delete user")
+            }
             title={isInvitation ? t('Delete Invitation') : t('Delete User')}
             message={
               isInvitation
@@ -107,9 +113,9 @@ export const UserActions = ({
             entityName={`${isInvitation ? t('Invitation') : t('User')} ${
               row.data.email
             }`}
-            mutationFn={async () => {
-              onDelete(isInvitation ? row.id : row.data.id, isInvitation);
-            }}
+            mutationFn={() =>
+              onDelete(isInvitation ? row.id : row.data.id, isInvitation)
+            }
             controlId={AdminControl.USERS_DELETE_CONFIRM}
           >
             <DropdownMenuItem

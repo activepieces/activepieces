@@ -46,11 +46,11 @@ export const aiToolConfigMutations = {
       onSuccess,
       onError,
     }),
-  useDeleteAiToolConfig: ({ onSuccess, onError }: MutationOptions) =>
+  useDeleteAiToolConfig: ({ onSuccess }: { onSuccess: () => void }) =>
     useMutation({
       mutationFn: (id: string) => aiToolConfigApi.delete(id),
       onSuccess,
-      onError,
+      meta: { inlineError: true },
     }),
 };
 

@@ -2,19 +2,22 @@
 
 import { apId, isNil, SeekPage } from '@activepieces/core-utils';
 import {
+  CellContext,
   ColumnDef as TanstackColumnDef,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  HeaderContext,
+  RowData,
   SortingState,
   useReactTable,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from 'i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDeepCompareEffect } from 'react-use';
 
@@ -155,65 +158,15 @@ export function DataTable<
   syncPagingWithPage = false,
   firstPageCursor,
 }: DataTableProps<TData, TValue, Keys>) {
-  const selectColumnDef: ColumnDef<RowDataWithActions<TData>, TValue> = {
-    id: 'select',
-    accessorKey: 'select',
-    notClickable: true,
-    size: 40,
-    minSize: 40,
-    maxSize: 40,
-    header: ({ table }) => (
-      <div className="flex items-center h-full">
-        <Checkbox
-          data-testid="data-table-select-all"
-          aria-label={t('Select all')}
-          checked={table.getIsAllPageRowsSelected()}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        />
-      </div>
-    ),
-    cell: ({ row }) => (
-      <div className="flex items-center h-full">
-        <Checkbox
-          checked={row.getIsSelected()}
-          disabled={!row.getCanSelect()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-        />
-      </div>
-    ),
-  };
-
-  const columnsWithSelect = selectColumn
-    ? [selectColumnDef, ...columnsInitial]
-    : columnsInitial;
-
-  const columns =
-    actions.length > 0
-      ? columnsWithSelect.concat([
-          {
-            accessorKey: '__actions',
-            size: 60,
-            minSize: 60,
-            maxSize: 60,
-            header: ({ column }) => (
-              <DataTableColumnHeader column={column} title="" />
-            ),
-            cell: ({ row }) => {
-              return (
-                <div className="flex justify-end gap-4">
-                  {actions.map((action, index) => {
-                    return (
-                      <React.Fragment key={index}>
-                        {action(row.original)}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              );
-            },
-          },
-        ])
+  const hasActions = actions.length > 0;
+  const columns = useMemo(() => {
+    const columnsWithSelect = selectColumn
+      ? [selectColumnDef<TData, TValue>(), ...columnsInitial]
+      : columnsInitial;
+    return hasActions
+      ? [...columnsWithSelect, actionsColumnDef<TData, TValue>()]
       : columnsWithSelect;
+  }, [columnsInitial, selectColumn, hasActions]);
 
   const columnVisibility = columnsInitial.reduce((acc, column) => {
     if (column.enableHiding && 'accessorKey' in column) {
@@ -281,6 +234,7 @@ export function DataTable<
   const table = useReactTable({
     data: tableData,
     columns,
+    meta: { rowActions: actions },
     enableRowSelection: isRowSelectionDisabled
       ? (row) => !isRowSelectionDisabled(row.original)
       : undefined,
@@ -801,3 +755,85 @@ const STICKY_HEADER_CLASS_NAME =
 export const PAGE_SIZE_OPTIONS = [10, 30, 50];
 
 export type { DataTableProps };
+
+function selectColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
+  RowDataWithActions<TData>,
+  TValue
+> {
+  return {
+    id: 'select',
+    accessorKey: 'select',
+    notClickable: true,
+    size: 40,
+    minSize: 40,
+    maxSize: 40,
+    header: SelectAllHeader,
+    cell: SelectRowCell,
+  };
+}
+
+function actionsColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
+  RowDataWithActions<TData>,
+  TValue
+> {
+  return {
+    accessorKey: '__actions',
+    size: 60,
+    minSize: 60,
+    maxSize: 60,
+    header: RowActionsHeader,
+    cell: RowActionsCell,
+  };
+}
+
+function SelectAllHeader<TData, TValue>({
+  table,
+}: HeaderContext<TData, TValue>) {
+  return (
+    <div className="flex items-center h-full">
+      <Checkbox
+        data-testid="data-table-select-all"
+        aria-label={t('Select all')}
+        checked={table.getIsAllPageRowsSelected()}
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+      />
+    </div>
+  );
+}
+
+function SelectRowCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
+  return (
+    <div className="flex items-center h-full">
+      <Checkbox
+        checked={row.getIsSelected()}
+        disabled={!row.getCanSelect()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+      />
+    </div>
+  );
+}
+
+function RowActionsHeader<TData, TValue>({
+  column,
+}: HeaderContext<TData, TValue>) {
+  return <DataTableColumnHeader column={column} title="" />;
+}
+
+function RowActionsCell<TData, TValue>({
+  row,
+  table,
+}: CellContext<TData, TValue>) {
+  return (
+    <div className="flex justify-end gap-4">
+      {table.options.meta?.rowActions?.map((action, index) => (
+        <React.Fragment key={index}>{action(row.original)}</React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+declare module '@tanstack/react-table' {
+  interface TableMeta<TData extends RowData> {
+    rowActions?: ((row: TData) => React.ReactNode)[];
+  }
+}

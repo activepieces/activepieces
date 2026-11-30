@@ -275,6 +275,7 @@ function RoleDialogBody({
                   {t('Edit permissions')}
                 </DropdownMenuItem>
                 <ConfirmationDeleteDialog
+                  errorTitle={t("Couldn't delete role")}
                   isDanger={true}
                   title={t('Delete role')}
                   message={t('deleteProjectRoleMessage', {

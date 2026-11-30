@@ -23,6 +23,7 @@ export const ssoMutations = {
           queryClient.invalidateQueries({ queryKey: flagsHooks.queryKey }),
         ]);
       },
+      meta: { inlineError: true },
       onSuccess: () => {
         if (onSuccess) {
           onSuccess();

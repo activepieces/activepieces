@@ -166,16 +166,14 @@ describe('EventDestinationActions delete', () => {
     click(findButton('Delete', dialogs()[0]));
   }
 
-  it('shows the server error instead of success when deleting fails', async () => {
+  it('keeps the confirmation open with the server error when deleting fails', async () => {
     collectionUtilsMock.delete.mockRejectedValue(serverError);
 
     confirmDelete();
-    await settle();
 
+    await screen.findByText(serverError.message);
     expect(collectionUtilsMock.delete).toHaveBeenCalledWith([destination.id]);
-    expect(toastMock.error).toHaveBeenCalledWith('Error', {
-      description: serverError.message,
-    });
+    expect(toastMock.error).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(dialogs()).toHaveLength(1);
   });

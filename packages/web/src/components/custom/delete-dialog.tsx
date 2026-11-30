@@ -4,6 +4,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { FailureAlert } from '@/components/custom/failure-alert';
+import { LoadingSpinner } from '@/components/custom/spinner';
 import {
   TypeToConfirm,
   useTypeToConfirm,
@@ -19,19 +21,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
+import { cn } from '@/lib/utils';
 
-interface ConfirmationDeleteDialogProps {
+type ConfirmationDeleteDialogProps = {
   title: string;
   message: React.ReactNode | string;
   mutationFn: () => Promise<void>;
-  entityName: string;
   children?: React.ReactNode;
   open?: boolean;
   isDanger?: boolean;
   buttonText?: string;
   onOpenChange?: (open: boolean) => void;
-  showToast?: boolean;
   onError?: (error: Error) => void;
   warning?: React.ReactNode | string;
   confirmDisabled?: boolean;
@@ -42,7 +45,14 @@ interface ConfirmationDeleteDialogProps {
   keepOpenOnOutsideClick?: boolean;
   confirmVariant?: 'destructive' | 'default';
   cancelButtonText?: string;
-}
+  errorTitle?: string;
+  body?: React.ReactNode;
+  onCloseAutoFocus?: (event: Event) => void;
+} & SuccessToastProps;
+
+type SuccessToastProps =
+  | { showToast: true; entityName: string }
+  | { showToast?: false; entityName?: string };
 
 export const ConfirmationDeleteDialog = ({
   title,
@@ -65,6 +75,9 @@ export const ConfirmationDeleteDialog = ({
   keepOpenOnOutsideClick = false,
   confirmVariant = 'destructive',
   cancelButtonText,
+  errorTitle,
+  body,
+  onCloseAutoFocus,
 }: ConfirmationDeleteDialogProps) => {
   const [isControlled] = useState(
     open !== undefined && onOpenChange !== undefined,
@@ -73,7 +86,7 @@ export const ConfirmationDeleteDialog = ({
   const isOpen = isControlled ? open : isUncontrolledOpen;
   const typed = useTypeToConfirm({ open: !!isOpen, text: confirmText });
 
-  const { mutate, isPending } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn,
     onSuccess: () => {
       handleClose();
@@ -82,9 +95,11 @@ export const ConfirmationDeleteDialog = ({
       }
     },
     onError,
+    meta: { inlineError: true },
   });
 
   const handleClose = () => {
+    reset();
     if (isControlled) {
       onOpenChange?.(false);
     } else {
@@ -92,15 +107,26 @@ export const ConfirmationDeleteDialog = ({
     }
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (isPending) {
+      return;
+    }
+    reset();
+    if (isControlled) {
+      onOpenChange?.(nextOpen);
+    } else {
+      setIsUncontrolledOpen(nextOpen);
+    }
+  };
+
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={isControlled ? onOpenChange : setIsUncontrolledOpen}
-    >
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
 
       <DialogContent
         className={contentClassName}
+        showCloseButton={!isPending}
+        onCloseAutoFocus={onCloseAutoFocus}
         onClick={(e) => e.stopPropagation()}
         onInteractOutside={(event) => {
           if (keepOpenOnOutsideClick) {
@@ -121,30 +147,62 @@ export const ConfirmationDeleteDialog = ({
           </Alert>
         )}
         {confirmText && !confirmDisabled && (
-          <TypeToConfirm
-            id="delete-confirm-text"
-            text={confirmText}
-            value={typed.value}
-            onChange={typed.setValue}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (isOpen && typed.confirmed && !isPending) {
+                mutate();
+              }
+            }}
+          >
+            <TypeToConfirm
+              id="delete-confirm-text"
+              text={confirmText}
+              value={typed.value}
+              onChange={typed.setValue}
+            />
+          </form>
+        )}
+        {body}
+        {error && !onError && (
+          <FailureAlert
+            title={errorTitle}
+            reason={apiErrors.userFacingMessage(error, internalErrorMessage())}
           />
         )}
         <DialogFooter className="mt-3">
           <Button
             variant="outline"
             disabled={isPending}
-            onClick={() => handleClose()}
+            onClick={() => handleOpenChange(false)}
           >
             {cancelButtonText || t('Cancel')}
           </Button>
           <Button
             variant={confirmVariant}
-            loading={isPending}
             disabled={confirmDisabled || !typed.confirmed}
-            onClick={() => mutate()}
+            aria-busy={isPending}
+            onClick={() => {
+              if (isOpen && !isPending) {
+                mutate();
+              }
+            }}
             data-testid={confirmTestId}
             {...adminControl(controlId)}
           >
-            {isDanger && <TriangleAlert className="size-4" />}
+            {isPending ? (
+              <LoadingSpinner
+                className={cn(
+                  'size-4',
+                  confirmVariant === 'destructive'
+                    ? 'stroke-on-danger'
+                    : 'stroke-on-accent',
+                )}
+              />
+            ) : (
+              isDanger && <TriangleAlert className="size-4" />
+            )}
             {buttonText || t('Remove')}
           </Button>
         </DialogFooter>
@@ -152,3 +210,5 @@ export const ConfirmationDeleteDialog = ({
     </Dialog>
   );
 };
+
+export type { ConfirmationDeleteDialogProps };

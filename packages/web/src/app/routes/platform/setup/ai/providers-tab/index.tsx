@@ -1,4 +1,4 @@
-import { AIProviderName, tryCatch } from '@activepieces/core-utils';
+import { AIProviderName } from '@activepieces/core-utils';
 import {
   AIProviderWithoutSensitiveData,
   PlatformModelTier,
@@ -94,9 +94,6 @@ export function ProvidersTab() {
   const { mutateAsync: deleteProvider } =
     aiProviderMutations.useDeleteAiProvider({
       onSuccess: () => refetch(),
-      onError: (error) => {
-        internalErrorToast({ error, title: t("Couldn't delete key") });
-      },
     });
   const { mutate: recheckProvider, isPending: isRechecking } =
     aiProviderMutations.useRecheckAiProvider({
@@ -113,16 +110,24 @@ export function ProvidersTab() {
         internalErrorToast({ error, title: t("Couldn't check key") });
       },
     });
-  const { mutateAsync: updateProvider, isPending: isSaving } =
+  const onProviderSaved = () => {
+    refetch();
+    toast.success(t('Saved'));
+  };
+  const { mutateAsync: updateProvider, isPending: isUpdating } =
     aiProviderMutations.useUpdateAiProvider({
-      onSuccess: () => {
-        refetch();
-        toast.success(t('Saved'));
-      },
+      onSuccess: onProviderSaved,
       onError: (error) => {
         internalErrorToast({ error, title: t("Couldn't save key") });
       },
     });
+  const {
+    mutateAsync: updateProviderFromConfirm,
+    isPending: isUpdatingFromConfirm,
+  } = aiProviderMutations.useUpdateAiProvider({
+    onSuccess: onProviderSaved,
+    meta: { inlineError: true },
+  });
 
   const openConfig = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -187,12 +192,13 @@ export function ProvidersTab() {
           config={activeConfig}
           info={activeInfo}
           projects={projects}
-          isSaving={isSaving}
-          onSave={(request) =>
-            tryCatch(() =>
-              updateProvider({ providerId: activeConfig.id, request }),
-            )
-          }
+          isSaving={isUpdating || isUpdatingFromConfirm}
+          onSave={async (request, { inlineError }) => {
+            const update = inlineError
+              ? updateProviderFromConfirm
+              : updateProvider;
+            await update({ providerId: activeConfig.id, request });
+          }}
           onDelete={() => deleteProvider(activeConfig.id)}
           onReplaceCredentials={() => openReplaceCredentials(activeConfig)}
           initialTab={
@@ -503,13 +509,14 @@ function ConfigRow({
           <ChevronRight className="size-4 text-gray-11 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-gray-12" />
         )}
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't delete key")}
+          buttonText={t('Delete')}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           title={t('Delete {name}', { name: config.name })}
           message={t('Flows and agents that use this key will fail.')}
           entityName={config.name}
           showToast={true}
-          onError={() => undefined}
           controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}
           mutationFn={async () => {
             await onDelete();

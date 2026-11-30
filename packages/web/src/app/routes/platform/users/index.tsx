@@ -8,7 +8,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Gem, User } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -120,11 +120,11 @@ export default function UsersPage() {
       .catch(() => undefined);
   };
 
-  const { mutate: deleteUser } = platformUserMutations.useDeleteUser({
+  const { mutateAsync: deleteUser } = platformUserMutations.useDeleteUser({
     onSuccess: refreshUsersAndSeats,
   });
 
-  const { mutate: deleteInvitation } =
+  const { mutateAsync: deleteInvitation } =
     platformUserMutations.useDeleteInvitation({
       onSuccess: refreshUsersAndSeats,
     });
@@ -139,13 +139,8 @@ export default function UsersPage() {
       },
     });
 
-  const handleDelete = (id: string, isInvitation: boolean) => {
-    if (isInvitation) {
-      deleteInvitation(id);
-    } else {
-      deleteUser(id);
-    }
-  };
+  const handleDelete = (id: string, isInvitation: boolean) =>
+    isInvitation ? deleteInvitation(id) : deleteUser(id);
 
   const handleToggleStatus = (userId: string, currentStatus: UserStatus) => {
     updateUserStatus({
@@ -157,7 +152,7 @@ export default function UsersPage() {
     });
   };
 
-  const columns = createUsersTableColumns();
+  const columns = useMemo(() => createUsersTableColumns(), []);
 
   return (
     <AdminPage>
