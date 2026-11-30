@@ -10,7 +10,7 @@ Flow Approvals adds a publish-time review gate for flows in projects marked as *
 
 ## When approval is required
 
-Approval is required only when the project is marked **Sensitive** and the person publishing doesn't have the project **Admin** role. Admins publish directly — the gate is skipped for them. Custom roles can't grant this right, so only Admins can approve.
+Approval is required only when the project is marked **Sensitive** and a user without the project **Admin** role publishes. Admins publish directly and approve requests — the gate is skipped for them. The role editor can't give this right to a custom role. A publish made with an API key skips the gate, and an API key can also approve or reject a request.
 
 ## Turning on sensitive mode
 
@@ -27,7 +27,7 @@ Once sensitive mode is on, the **Publish** button becomes **Request approval** f
 2. Click **Request approval**. A banner appears saying **Awaiting approval to publish this flow.**
 3. The previously published version keeps running while the request is being reviewed.
 
-Any editor of the project can click **Withdraw request** on the banner while the request is still pending — the changes go back to being a draft and can be edited again. A new request for the same flow replaces the pending one.
+Editors can click **Withdraw request** on the banner while the request is still pending — the changes go back to being a draft and can be edited again. The user who sent the request can withdraw it too. On a request from someone else, an Admin sees **Approve** and **Reject** instead. A new request for the same flow replaces the pending one.
 
 ## Reviewing approvals
 

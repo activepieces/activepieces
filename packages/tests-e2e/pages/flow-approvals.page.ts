@@ -19,7 +19,7 @@ export class FlowApprovalsPage extends BasePage {
   }
 
   pendingApprovalsTab(): Locator {
-    return this.page.getByRole('tab', { name: /^Pending approvals/ });
+    return this.page.getByRole('tab', { name: /^Pending approvals/, includeHidden: true });
   }
 
   row(flowName: string): Locator {

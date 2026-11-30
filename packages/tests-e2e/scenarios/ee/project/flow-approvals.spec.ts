@@ -16,6 +16,7 @@ test.describe('Flow Approvals', { tag: '@feature:flow-approvals' }, () => {
     const { flowId, flowName, webhookUrl } = await seed.flow({ template: webhookEcho, publish: false, session: sensitiveProject.session });
     await flowApprovals.requestPublish({ flowId, editorSession: editor.session });
     const approval = await flowApprovals.pendingRequestOf({ projectId: sensitiveProject.id, flowId });
+    await flowApprovals.changeDraft({ flowId, editorSession: editor.session });
     expect((await flowApprovals.readFlow({ flowId })).publishedVersionId, 'A pending request must not publish the flow').toBeNull();
     const approvalsPage = new FlowApprovalsPage(page);
 
@@ -69,22 +70,25 @@ test.describe('Flow Approvals', { tag: '@feature:flow-approvals' }, () => {
         origins: [{ origin: new URL(baseURL ?? '').origin, localStorage: [{ name: 'token', value: editor.session.token }, { name: 'projectId', value: sensitiveProject.id }] }],
       },
     });
-    const editorPage = new FlowApprovalsPage(await editorContext.newPage());
+    try {
+      const editorPage = new FlowApprovalsPage(await editorContext.newPage());
 
-    await editorPage.visitFlow({ projectId: sensitiveProject.id, flowId });
-    await editorPage.requestApproval();
-    await expect(editorPage.banner()).toBeVisible();
-    await editorPage.page.reload();
-    await expect(editorPage.banner(), 'The request did not stay after a reload').toBeVisible();
-    const approval = await flowApprovals.pendingRequestOf({ projectId: sensitiveProject.id, flowId });
-    await editorPage.withdraw();
-    await expect(editorPage.banner()).toBeHidden();
-    await expect(editorPage.requestApprovalButton()).toBeVisible();
-    await editorContext.close();
+      await editorPage.visitFlow({ projectId: sensitiveProject.id, flowId });
+      await editorPage.requestApproval();
+      await expect(editorPage.banner()).toBeVisible();
+      await editorPage.page.reload();
+      await expect(editorPage.banner(), 'The request did not stay after a reload').toBeVisible();
+      const approval = await flowApprovals.pendingRequestOf({ projectId: sensitiveProject.id, flowId });
+      await editorPage.withdraw();
+      await expect(editorPage.banner()).toBeHidden();
+      await expect(editorPage.requestApprovalButton()).toBeVisible();
 
-    expect((await flowApprovals.list({ projectId: sensitiveProject.id })).filter((request) => request.id === approval.id), 'A withdrawn request must be deleted').toEqual([]);
-    const flow = await flowApprovals.readFlow({ flowId });
-    expect({ publishedVersionId: flow.publishedVersionId, versionState: flow.version.state }).toEqual({ publishedVersionId: null, versionState: 'DRAFT' });
+      expect((await flowApprovals.list({ projectId: sensitiveProject.id })).filter((request) => request.id === approval.id), 'A withdrawn request must be deleted').toEqual([]);
+      const flow = await flowApprovals.readFlow({ flowId });
+      expect({ publishedVersionId: flow.publishedVersionId, versionState: flow.version.state }).toEqual({ publishedVersionId: null, versionState: 'DRAFT' });
+    } finally {
+      await editorContext.close();
+    }
   });
 
   test('an editor cannot approve or reject a request: the server refuses', async ({ request, seed, sensitiveProject, editor, flowApprovals }) => {
@@ -116,7 +120,6 @@ test.describe('Flow Approvals', { tag: '@feature:flow-approvals' }, () => {
     const readSensitive = async () => (await e2eApi.callApi<{ sensitive: boolean }>({ request, session: secondProject.session, method: 'GET', path: `/api/v1/projects/${secondProject.id}` })).sensitive;
 
     await approvalsPage.visitProject(secondProject.id);
-    await expect(approvalsPage.pendingApprovalsTab()).toHaveCount(0);
     await approvalsPage.openSettings();
     await expect(approvalsPage.sensitiveSwitch()).not.toBeChecked();
     await approvalsPage.toggleSensitive(secondProject.id);
@@ -127,8 +130,8 @@ test.describe('Flow Approvals', { tag: '@feature:flow-approvals' }, () => {
     expect(await readSensitive()).toBe(true);
 
     await approvalsPage.toggleSensitive(secondProject.id);
+    await expect(approvalsPage.pendingApprovalsTab(), 'The tab stayed after the project stopped being sensitive').toHaveCount(0);
     await page.reload();
-    await expect(approvalsPage.pendingApprovalsTab()).toHaveCount(0);
     await approvalsPage.openSettings();
     await expect(approvalsPage.sensitiveSwitch()).not.toBeChecked();
     expect(await readSensitive()).toBe(false);

@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
 import { test as accessTest } from './access';
 import { e2eApi, E2eSession } from './api';
+import webhookEcho from './templates/webhook-echo.json';
 
 export const test = accessTest.extend<FlowApprovalFixtures>({
   sensitiveProject: async ({ request, secondProject }, use) => {
@@ -43,7 +44,7 @@ export const test = accessTest.extend<FlowApprovalFixtures>({
         await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'LOCK_AND_PUBLISH', request: {} } });
       },
       changeDraft: async ({ flowId, editorSession }) => {
-        await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'CHANGE_NAME', request: { displayName: e2eApi.uniqueName('changed') } } });
+        await e2eApi.callApi({ request, session: editorSession, method: 'POST', path: `/api/v1/flows/${flowId}`, data: { type: 'UPDATE_ACTION', request: draftStep() } });
       },
       list: ({ projectId, state }) => listRequests({ request, session, projectId, state }),
       pendingRequestOf: async ({ projectId, flowId }) => {
@@ -77,18 +78,28 @@ async function listRequests({ request, session, projectId, state }: {
   projectId: string;
   state: ApprovalState | undefined;
 }): Promise<ApprovalRequest[]> {
-  const response = await request.get('/api/v1/flow-approval-requests', {
-    headers: { Authorization: `Bearer ${session.token}` },
+  const page = await e2eApi.callApi<{ data: ApprovalRequest[] }>({
+    request,
+    session,
+    method: 'GET',
+    path: '/api/v1/flow-approval-requests',
     params: { projectId, limit: '100', ...(state ? { state } : {}) },
-  });
-  if (response.status() === 402) {
-    throw new Error(`Listing approval requests failed with 402: ${await response.text()}\nThe plan has no environmentsEnabled. Flow Approvals needs it: check the plan of E2E_LICENSE_KEY.`);
-  }
-  if (!response.ok()) {
-    throw new Error(`Listing approval requests failed with ${response.status()}: ${await response.text()}`);
-  }
-  const page: { data: ApprovalRequest[] } = await response.json();
+  }).catch(explainPlanRefusal);
   return page.data;
+}
+
+function explainPlanRefusal(error: unknown): never {
+  if (!(error instanceof Error) || !error.message.includes(' failed with 402:')) {
+    throw error;
+  }
+  throw new Error(`${error.message}\nThe plan has no environmentsEnabled. Flow Approvals needs it: check the plan of E2E_LICENSE_KEY.`);
+}
+
+function draftStep() {
+  const [{ trigger }] = webhookEcho.flows;
+  const { lastUpdatedDate: _lastUpdatedDate, ...step } = trigger.nextAction;
+  const { fields } = step.settings.input;
+  return { ...step, settings: { ...step.settings, input: { ...step.settings.input, fields: { ...fields, body: fields.body.replace('"value"', '"draft"') } } } };
 }
 
 type ApprovalState = 'PENDING' | 'APPROVED' | 'REJECTED';
