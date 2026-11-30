@@ -62,6 +62,13 @@ describe('Tables v2 values', () => {
             expect(() => check({ type: FieldType.TEXT, value: true })).toThrow(reasonError(TableV2ValueErrorReason.NOT_TEXT))
         })
 
+        it('accepts text up to 10,000 characters, counting an emoji as one character', () => {
+            expect(check({ type: FieldType.TEXT, value: 'a'.repeat(10_000) })).toHaveLength(10_000)
+            expect(check({ type: FieldType.TEXT, value: '😀'.repeat(10_000) })).toHaveLength(20_000)
+            expect(() => check({ type: FieldType.TEXT, value: 'a'.repeat(10_001) })).toThrow(reasonError(TableV2ValueErrorReason.TEXT_TOO_LONG))
+            expect(() => check({ type: FieldType.TEXT, value: 'a'.repeat(10_001), typecast: true })).toThrow(reasonError(TableV2ValueErrorReason.TEXT_TOO_LONG))
+        })
+
         it('turns a number or a boolean into text with typecast, and still rejects objects and arrays', () => {
             expect(check({ type: FieldType.TEXT, value: 12.5, typecast: true })).toBe('12.5')
             expect(check({ type: FieldType.TEXT, value: 0, typecast: true })).toBe('0')
@@ -196,7 +203,7 @@ describe('Tables v2 values', () => {
         it('adds missing Dropdown options once, after the existing ones', async () => {
             const { project } = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Blocked' }, { [status.externalId]: ' Done ' }]
 
             const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true }))
@@ -215,6 +222,29 @@ describe('Tables v2 values', () => {
             expect(rows.map((row) => row[status.id])).toEqual([idOf('Done'), idOf('Blocked'), idOf('Done')])
         })
 
+        it('refuses a new option over 255 characters, naming its record', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
+            const records = [{ [status.externalId]: 'b'.repeat(255) }, { [status.externalId]: 'a'.repeat(256) }]
+
+            await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true })))
+                .rejects.toMatchObject(errorParams({ reason: TableV2ValueErrorReason.OPTION_TOO_LONG, recordIndex: 1 }))
+        })
+
+        it('refuses a new option once the Field has 1,000 options, naming the first record over the limit', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
+            const options = Array.from({ length: 999 }, (_, index) => `Option ${index}`)
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options } } })
+            const records = [{ [status.externalId]: 'Option 0' }, { [status.externalId]: 'New A' }, { [status.externalId]: 'New B' }]
+
+            await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true })))
+                .rejects.toMatchObject(errorParams({ reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: 2, value: 'New B' }))
+            const saved: unknown[] = await databaseConnection().query('SELECT 1 FROM "table_v2_field_option" WHERE "fieldId" = $1', [status.id])
+            expect(saved).toHaveLength(999)
+        })
+
         it('refuses to run outside a transaction', async () => {
             await expect(recordValues.validateAndCast({ manager: databaseConnection().manager, fields: [], records: [], typecast: true }))
                 .rejects.toThrow('must run inside the write transaction')
@@ -223,8 +253,8 @@ describe('Tables v2 values', () => {
         it('rolls back the added options when a later value in the same write fails', async () => {
             const { project } = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
-            const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Amount', type: FieldType.NUMBER })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
+            const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Amount', type: FieldType.NUMBER } })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Open', [amount.externalId]: 'N/A' }]
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status, amount], records, typecast: true })))
@@ -236,7 +266,7 @@ describe('Tables v2 values', () => {
         it('rejects a missing option without typecast and adds nothing', async () => {
             const { project } = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records: [{ [status.externalId]: 'Done' }], typecast: false })))
                 .rejects.toMatchObject(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
@@ -281,7 +311,7 @@ describe('Tables v2 values', () => {
                 END LOOP;
             END $$`)
 
-            await expect(tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'One more', type: FieldType.TEXT }))
+            await expect(tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'One more', type: FieldType.TEXT } }))
                 .rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
         })
     })
@@ -303,6 +333,10 @@ function option({ id, value }: { id: string, value: string }): TableV2FieldOptio
 
 function reasonError(reason: TableV2ValueErrorReason): { error: { params: { reason: TableV2ValueErrorReason } } } {
     return expect.objectContaining({ error: expect.objectContaining({ params: expect.objectContaining({ reason }) }) })
+}
+
+function errorParams(params: { reason: TableV2ValueErrorReason, recordIndex: number, value?: string }): { error: { params: typeof params } } {
+    return expect.objectContaining({ error: expect.objectContaining({ params: expect.objectContaining(params) }) })
 }
 
 async function dataTableExists(tableId: string): Promise<boolean> {

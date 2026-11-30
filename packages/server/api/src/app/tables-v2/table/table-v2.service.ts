@@ -1,17 +1,22 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, TableV2, tryCatch } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import { EntityManager } from 'typeorm'
+import { EntityManager, ILike, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
+import { flowFolderService } from '../../flows/folder/folder.service'
+import { buildPaginator } from '../../helper/pagination/build-paginator'
+import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { dataTableDdl } from '../store/data-table-ddl'
 import { tableV2Errors } from '../table-v2-errors'
 import { tableV2LimitsHooks } from './table-v2-limits-hooks'
 import { TableV2Entity } from './table-v2.entity'
 
 const tableRepo = repoFactory(TableV2Entity)
+const DEFAULT_PAGE_SIZE = 100
 
 export const tableV2Service = {
     async create({ projectId, platformId, name, externalId, folderId, log }: CreateParams): Promise<TableV2> {
+        await assertFolderInProject({ projectId, folderId, log })
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             await tableV2LimitsHooks.get(log).checkTablesExceededLimit({ platformId, manager })
             const table = await tableRepo(manager).save({
@@ -32,6 +37,37 @@ export const tableV2Service = {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Table with this external id already exists in this project.' })
         }
         return data
+    },
+
+    async list({ projectId, cursor, limit, name, externalIds }: ListParams): Promise<SeekPage<TableV2>> {
+        assertNotEmpty({ projectId })
+        const decodedCursor = paginationHelper.decodeCursor(cursor ?? null)
+        const paginator = buildPaginator({
+            entity: TableV2Entity,
+            query: {
+                limit: limit ?? DEFAULT_PAGE_SIZE,
+                order: 'DESC',
+                afterCursor: decodedCursor.nextCursor,
+                beforeCursor: decodedCursor.previousCursor,
+            },
+        })
+        const query = tableRepo().createQueryBuilder('table_v2').where({
+            projectId,
+            ...spreadIfDefined('name', isNil(name) ? undefined : ILike(`%${escapeLikePattern(name)}%`)),
+            ...spreadIfDefined('externalId', isNil(externalIds) ? undefined : In(externalIds)),
+        })
+        const { data, cursor: nextCursor } = await paginator.paginate(query)
+        return paginationHelper.createPage(data, nextCursor)
+    },
+
+    async update({ projectId, externalId, name, folderId, log }: UpdateParams): Promise<TableV2> {
+        await assertFolderInProject({ projectId, folderId, log })
+        const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
+        await tableRepo().update({ id: table.id, projectId }, {
+            ...spreadIfDefined('name', name),
+            ...spreadIfDefined('folderId', folderId),
+        })
+        return tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
     },
 
     async countByPlatform({ platformId, manager }: CountByPlatformParams): Promise<number> {
@@ -71,6 +107,16 @@ export const tableV2Service = {
     },
 }
 
+async function assertFolderInProject({ projectId, folderId, log }: AssertFolderParams): Promise<void> {
+    if (!isNil(folderId)) {
+        await flowFolderService(log).getOneOrThrow({ projectId, folderId })
+    }
+}
+
+function escapeLikePattern(text: string): string {
+    return text.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
 function assertNotEmpty(values: Record<string, string | null | undefined>): void {
     const empty = Object.entries(values).filter(([, value]) => isNil(value) || value.length === 0)
     if (empty.length > 0) {
@@ -90,6 +136,28 @@ type CreateParams = {
     platformId: string
     name: string
     externalId?: string
+    folderId?: string | null
+    log: FastifyBaseLogger
+}
+
+type ListParams = {
+    projectId: string
+    cursor?: string
+    limit?: number
+    name?: string
+    externalIds?: string[]
+}
+
+type UpdateParams = {
+    projectId: string
+    externalId: string
+    name?: string
+    folderId?: string | null
+    log: FastifyBaseLogger
+}
+
+type AssertFolderParams = {
+    projectId: string
     folderId?: string | null
     log: FastifyBaseLogger
 }

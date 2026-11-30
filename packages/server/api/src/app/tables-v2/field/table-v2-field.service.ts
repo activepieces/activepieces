@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, tryCatch } from '@activepieces/shared'
+import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, tryCatch } from '@activepieces/shared'
 import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
@@ -14,7 +14,8 @@ const fieldRepo = repoFactory(TableV2FieldEntity)
 const optionRepo = repoFactory(TableV2FieldOptionEntity)
 
 export const tableV2FieldService = {
-    async create({ projectId, tableExternalId, name, type, description, externalId, options }: CreateParams): Promise<TableV2Field> {
+    async create({ projectId, tableExternalId, field: definition }: CreateParams): Promise<TableV2Field> {
+        const options = definition.type === FieldType.STATIC_DROPDOWN ? definition.settings?.options ?? [] : []
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
             const { fieldCount, nextPosition } = await countFields({ manager, tableId: table.id })
@@ -28,13 +29,13 @@ export const tableV2FieldService = {
             const field = await fieldRepo(manager).save({
                 id: apId(),
                 tableId: table.id,
-                externalId: externalId ?? apId(),
-                name,
-                type,
-                description: description ?? null,
+                externalId: definition.externalId ?? apId(),
+                name: definition.name,
+                type: definition.type,
+                description: definition.description ?? null,
                 position: nextPosition,
             })
-            if (type === FieldType.STATIC_DROPDOWN && !isNil(options) && options.length > 0) {
+            if (options.length > 0) {
                 await optionRepo(manager).insert(options.map((value, position) => ({
                     id: apId(),
                     fieldId: field.id,
@@ -43,13 +44,53 @@ export const tableV2FieldService = {
                     position,
                 })))
             }
-            await dataTableDdl.addColumn({ manager, tableId: table.id, fieldId: field.id, type })
+            await dataTableDdl.addColumn({ manager, tableId: table.id, fieldId: field.id, type: definition.type })
             return field
         }))
         if (error !== null) {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id or option value already exists in this Table.' })
         }
         return data
+    },
+
+    async list({ projectId, tableExternalId }: ListParams): Promise<TableV2Field[]> {
+        const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId })
+        return tableV2FieldService.getAll({ tableId: table.id })
+    },
+
+    async update({ projectId, tableExternalId, fieldExternalId, name, position }: UpdateParams): Promise<TableV2Field> {
+        const { data, error } = await tryCatch(() => transaction(async (manager) => {
+            const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
+            const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
+            const field = fields.find((candidate) => candidate.externalId === fieldExternalId)
+            if (isNil(field)) {
+                throw fieldNotFound(fieldExternalId)
+            }
+            if (!isNil(name)) {
+                await fieldRepo(manager).update({ id: field.id, tableId: table.id }, { name })
+            }
+            if (!isNil(position)) {
+                const others = fields.filter((candidate) => candidate.id !== field.id)
+                const target = Math.min(position, others.length)
+                const ordered = [...others.slice(0, target), field, ...others.slice(target)]
+                await fieldRepo(manager).query(
+                    `
+                    UPDATE "table_v2_field" AS f
+                    SET "position" = ordering.ord - 1
+                    FROM unnest($1::text[]) WITH ORDINALITY AS ordering(id, ord)
+                    WHERE f."id" = ordering.id
+                      AND f."tableId" = $2
+                      AND f."position" IS DISTINCT FROM ordering.ord - 1
+                    `,
+                    [ordered.map((candidate) => candidate.id), table.id],
+                )
+            }
+            return field
+        }))
+        if (error !== null) {
+            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id already exists in this Table.' })
+        }
+        return fieldRepo().findOneByOrFail({ id: data.id, tableId: data.tableId })
     },
 
     async listOptions({ manager, fieldIds }: ListOptionsParams): Promise<TableV2FieldOption[]> {
@@ -87,10 +128,7 @@ export const tableV2FieldService = {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
             const field = await fieldRepo(manager).findOneBy({ tableId: table.id, externalId: fieldExternalId })
             if (isNil(field)) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: { entityType: 'field', entityId: fieldExternalId },
-                })
+                throw fieldNotFound(fieldExternalId)
             }
             await fieldRepo(manager).delete({ id: field.id, tableId: table.id })
             await dataTableDdl.dropColumn({ manager, tableId: table.id, fieldId: field.id })
@@ -99,6 +137,13 @@ export const tableV2FieldService = {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id already exists in this Table.' })
         }
     },
+}
+
+function fieldNotFound(fieldExternalId: string): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.ENTITY_NOT_FOUND,
+        params: { entityType: 'field', entityId: fieldExternalId },
+    })
 }
 
 async function countFields({ manager, tableId }: { manager: EntityManager, tableId: string }): Promise<{ fieldCount: number, nextPosition: number }> {
@@ -113,11 +158,20 @@ async function countFields({ manager, tableId }: { manager: EntityManager, table
 type CreateParams = {
     projectId: string
     tableExternalId: string
-    name: string
-    type: FieldType
-    description?: string | null
-    externalId?: string
-    options?: string[]
+    field: CreateTableV2FieldRequest
+}
+
+type ListParams = {
+    projectId: string
+    tableExternalId: string
+}
+
+type UpdateParams = {
+    projectId: string
+    tableExternalId: string
+    fieldExternalId: string
+    name?: string
+    position?: number
 }
 
 type ListOptionsParams = {

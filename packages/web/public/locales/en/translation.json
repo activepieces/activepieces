@@ -33,6 +33,8 @@
   "invalidEmbedHostname": "Must be a valid lowercase domain (e.g. flows.example.com)",
   "invalidEmbedOrigin": "Must be a valid origin (e.g. https://app.acme.com)",
   "invalidVariableName": "Variable name may only contain letters, numbers, and underscores",
+  "optionTooLong": "An option must be 255 characters or fewer",
+  "tooManyOptions": "A Field can have at most 1,000 options",
   "Actions": "Actions",
   "Support": "Support",
   "Runs": "Runs",

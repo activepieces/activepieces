@@ -39,9 +39,9 @@ describe('Tables v2 schema', () => {
     it('adds a typed column for each Field and drops it when the Field is deleted', async () => {
         const { project } = await createTestContext(app!)
         const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Orders' })
-        const name = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Name', type: FieldType.TEXT })
-        const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Amount', type: FieldType.NUMBER })
-        const due = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Due', type: FieldType.DATE })
+        const name = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Name', type: FieldType.TEXT } })
+        const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Amount', type: FieldType.NUMBER } })
+        const due = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Due', type: FieldType.DATE } })
 
         expect(await dataTableColumnTypes(table.id)).toMatchObject({
             [`c_${name.id}`]: 'text',
@@ -63,9 +63,7 @@ describe('Tables v2 schema', () => {
         const status = await tableV2FieldService.create({
             projectId: project.id,
             tableExternalId: table.externalId,
-            name: 'Status',
-            type: FieldType.STATIC_DROPDOWN,
-            options: ['Open', 'In progress', 'Done'],
+            field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'In progress', 'Done'] } },
         })
 
         const rows: { value: string, position: number }[] = await databaseConnection().query(
@@ -91,7 +89,7 @@ describe('Tables v2 schema', () => {
         const { project } = await createTestContext(app!)
         const hostile = '"; DROP TABLE "project"; --'
         const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: hostile, externalId: hostile })
-        await tableV2FieldService.create({ projectId: project.id, tableExternalId: hostile, name: hostile, type: FieldType.TEXT, externalId: hostile })
+        await tableV2FieldService.create({ projectId: project.id, tableExternalId: hostile, field: { name: hostile, type: FieldType.TEXT, externalId: hostile } })
 
         const found = await tableV2Service.getOneByExternalIdOrThrow({ projectId: project.id, externalId: hostile })
         expect(found.id).toBe(table.id)
@@ -103,7 +101,7 @@ describe('Tables v2 schema', () => {
     it('removes the Table entry on delete and keeps the data table for the cleanup job', async () => {
         const { project } = await createTestContext(app!)
         const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Orders' })
-        await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Name', type: FieldType.TEXT })
+        await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Name', type: FieldType.TEXT } })
 
         await tableV2Service.delete({ projectId: project.id, externalId: table.externalId })
 
@@ -118,12 +116,12 @@ describe('Tables v2 schema', () => {
             const owner = await createTestContext(app!)
             const other = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: owner.project.id, platformId: owner.project.platformId, log: app!.log, name: 'Private' })
-            const field = await tableV2FieldService.create({ projectId: owner.project.id, tableExternalId: table.externalId, name: 'Name', type: FieldType.TEXT })
+            const field = await tableV2FieldService.create({ projectId: owner.project.id, tableExternalId: table.externalId, field: { name: 'Name', type: FieldType.TEXT } })
             const notFound = { error: { code: ErrorCode.ENTITY_NOT_FOUND } }
 
             await expect(tableV2Service.getOneByExternalIdOrThrow({ projectId: other.project.id, externalId: table.externalId })).rejects.toMatchObject(notFound)
             await expect(tableV2Service.delete({ projectId: other.project.id, externalId: table.externalId })).rejects.toMatchObject(notFound)
-            await expect(tableV2FieldService.create({ projectId: other.project.id, tableExternalId: table.externalId, name: 'X', type: FieldType.TEXT })).rejects.toMatchObject(notFound)
+            await expect(tableV2FieldService.create({ projectId: other.project.id, tableExternalId: table.externalId, field: { name: 'X', type: FieldType.TEXT } })).rejects.toMatchObject(notFound)
             await expect(tableV2FieldService.delete({ projectId: other.project.id, tableExternalId: table.externalId, fieldExternalId: field.externalId })).rejects.toMatchObject(notFound)
 
             expect(await tableV2FieldService.getAll({ tableId: table.id })).toHaveLength(1)

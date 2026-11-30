@@ -39,6 +39,8 @@ export const formErrors = {
     invalidEmbedHostname: translationKey('invalidEmbedHostname'),
     invalidEmbedOrigin: translationKey('invalidEmbedOrigin'),
     invalidVariableName: translationKey('invalidVariableName'),
+    optionTooLong: translationKey('optionTooLong'),
+    tooManyOptions: translationKey('tooManyOptions'),
 } as const
 
 export const SAFE_EXTERNAL_ID_PATTERN = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/

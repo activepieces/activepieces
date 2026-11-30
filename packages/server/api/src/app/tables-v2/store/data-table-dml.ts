@@ -56,20 +56,21 @@ async function updateRow({ manager, tableId, fieldIds, recordId, values }: Updat
     return rows[0] ?? null
 }
 
-async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
-    const rows: { id: string }[] = await manager.query(
+async function deleteRows({ manager, tableId, fieldIds, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
+    return manager.query(
         `WITH deleted AS (
-            DELETE FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY($1::varchar[]) RETURNING "id"
-        ) SELECT "id" FROM deleted`,
+            DELETE FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY($1::varchar[]) RETURNING ${selectList(fieldIds)}
+        ) SELECT * FROM deleted`,
         [recordIds],
     )
-    return rows.map((row) => row.id)
 }
 
-async function clearRows({ manager, tableId }: { manager: EntityManager, tableId: string }): Promise<void> {
+async function clearRows({ manager, tableId }: { manager: EntityManager, tableId: string }): Promise<number> {
     await manager.query(`SET LOCAL lock_timeout = '${TRUNCATE_LOCK_TIMEOUT}'`)
+    const counts: { recordCount: number }[] = await manager.query('SELECT "recordCount" FROM "table_v2" WHERE "id" = $1 FOR UPDATE', [tableId])
     await manager.query(`TRUNCATE ${sqlNames.dataTable(tableId)}`)
     await manager.query('UPDATE "table_v2" SET "recordCount" = 0 WHERE "id" = $1', [tableId])
+    return counts[0]?.recordCount ?? 0
 }
 
 async function recountRecords({ manager, tableId }: { manager: EntityManager, tableId: string }): Promise<RecountResult | null> {
@@ -159,6 +160,7 @@ type UpdateRowParams = {
 type DeleteRowsParams = {
     manager: EntityManager
     tableId: string
+    fieldIds: string[]
     recordIds: string[]
 }
 

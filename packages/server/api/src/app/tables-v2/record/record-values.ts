@@ -1,4 +1,4 @@
-import { ActivepiecesError, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode, FieldType, isNil, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import { EntityManager } from 'typeorm'
@@ -21,8 +21,9 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
     if (missing.length === 0) {
         return validateAndCastWithOptions({ fields, options, records, typecast })
     }
-    for (const { fieldId, values } of missing) {
-        await tableV2FieldService.addOptions({ manager, fieldId, values })
+    for (const missingOptions of missing) {
+        assertOptionsFit(missingOptions)
+        await tableV2FieldService.addOptions({ manager, fieldId: missingOptions.field.id, values: missingOptions.values.map(({ value }) => value) })
     }
     const allOptions = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds })
     return validateAndCastWithOptions({ fields, options: allOptions, records, typecast })
@@ -38,33 +39,53 @@ function validateAndCastWithOptions({ fields, options, records, typecast }: Vali
                 if (result.ok) {
                     return [field.id, result.value]
                 }
-                throw new ActivepiecesError({
-                    code: ErrorCode.TABLES_VALIDATION,
-                    params: {
-                        message: `Record ${recordIndex}, Field "${field.name}": ${reasonMessage(result.reason)}`,
-                        fieldId: field.externalId,
-                        value,
-                        reason: result.reason,
-                        recordIndex,
-                    },
-                })
+                throw valueError({ field, value, reason: result.reason, recordIndex })
             }),
     ))
+}
+
+function valueError({ field, value, reason, recordIndex }: ValueErrorParams): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.TABLES_VALIDATION,
+        params: {
+            message: `Record ${recordIndex}, Field "${field.name}": ${reasonMessage(reason)}`,
+            fieldId: field.externalId,
+            value,
+            reason,
+            recordIndex,
+        },
+    })
 }
 
 function findMissingOptions({ fields, options, records }: FindMissingOptionsParams): MissingOptions[] {
     return fields
         .filter((field) => field.type === FieldType.STATIC_DROPDOWN)
         .map((field) => {
-            const known = new Set(options.filter((option) => option.fieldId === field.id).map((option) => option.value))
-            const values = records
-                .map((record) => record[field.externalId])
-                .filter((value): value is string => typeof value === 'string')
-                .map((value) => value.trim())
-                .filter((value) => value.length > 0 && !known.has(value))
-            return { fieldId: field.id, values: [...new Set(values)] }
+            const fieldOptions = options.filter((option) => option.fieldId === field.id)
+            const known = new Set(fieldOptions.map((option) => option.value))
+            const firstRecordIndex = new Map<string, number>()
+            records.forEach((record, recordIndex) => {
+                const value = record[field.externalId]
+                const text = typeof value === 'string' ? value.trim() : ''
+                if (text.length > 0 && !known.has(text) && !firstRecordIndex.has(text)) {
+                    firstRecordIndex.set(text, recordIndex)
+                }
+            })
+            const values = [...firstRecordIndex].map(([value, recordIndex]) => ({ value, recordIndex }))
+            return { field, existingCount: fieldOptions.length, values }
         })
         .filter((missing) => missing.values.length > 0)
+}
+
+function assertOptionsFit({ field, existingCount, values }: MissingOptions): void {
+    const tooLong = values.find(({ value }) => !fitsLength({ text: value, max: TABLE_V2_OPTION_LIMITS.maxLength }))
+    if (!isNil(tooLong)) {
+        throw valueError({ field, value: tooLong.value, reason: TableV2ValueErrorReason.OPTION_TOO_LONG, recordIndex: tooLong.recordIndex })
+    }
+    const firstOverLimit = values[TABLE_V2_OPTION_LIMITS.maxPerField - existingCount]
+    if (!isNil(firstOverLimit)) {
+        throw valueError({ field, value: firstOverLimit.value, reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: firstOverLimit.recordIndex })
+    }
 }
 
 function toColumnValue({ field, options, value, typecast }: ToColumnValueParams): ColumnValueResult {
@@ -87,12 +108,20 @@ function toColumnValue({ field, options, value, typecast }: ToColumnValueParams)
 
 function toText({ value, typecast }: { value: unknown, typecast: boolean }): ColumnValueResult {
     if (typeof value === 'string') {
-        return { ok: true, value }
+        return withinTextLimit(value)
     }
     if (typecast && (typeof value === 'number' || typeof value === 'boolean')) {
         return { ok: true, value: String(value) }
     }
     return { ok: false, reason: TableV2ValueErrorReason.NOT_TEXT }
+}
+
+function withinTextLimit(text: string): ColumnValueResult {
+    return fitsLength({ text, max: MAX_TEXT_LENGTH }) ? { ok: true, value: text } : { ok: false, reason: TableV2ValueErrorReason.TEXT_TOO_LONG }
+}
+
+function fitsLength({ text, max }: { text: string, max: number }): boolean {
+    return text.length <= max || [...text].length <= max
 }
 
 function toNumber(value: unknown): ColumnValueResult {
@@ -193,6 +222,8 @@ function reasonMessage(reason: TableV2ValueErrorReason): string {
     switch (reason) {
         case TableV2ValueErrorReason.NOT_TEXT:
             return 'the value must be text.'
+        case TableV2ValueErrorReason.TEXT_TOO_LONG:
+            return `the text is too long. A Text Field holds up to ${MAX_TEXT_LENGTH.toLocaleString('en-US')} characters.`
         case TableV2ValueErrorReason.NOT_A_NUMBER:
             return 'the value must be a number.'
         case TableV2ValueErrorReason.NUMBER_TOO_LARGE:
@@ -201,9 +232,14 @@ function reasonMessage(reason: TableV2ValueErrorReason): string {
             return 'the date must be ISO 8601 text, such as 2026-03-04 or 2026-03-04T10:00:00Z. With typecast: true, other date text such as 03/04/2026 or Mar 4 2026 also works, read as UTC.'
         case TableV2ValueErrorReason.NOT_AN_OPTION:
             return 'the value is not one of the Field\'s options. Send typecast: true to add it as a new option.'
+        case TableV2ValueErrorReason.OPTION_TOO_LONG:
+            return `the new option is too long. An option holds up to ${TABLE_V2_OPTION_LIMITS.maxLength} characters.`
+        case TableV2ValueErrorReason.TOO_MANY_OPTIONS:
+            return `the Field already has the most options it can have (${TABLE_V2_OPTION_LIMITS.maxPerField.toLocaleString('en-US')}), so typecast cannot add a new one.`
     }
 }
 
+const MAX_TEXT_LENGTH = 10_000
 const NUMBER_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 const ISO_DATE = z.union([
     z.iso.date(),
@@ -222,10 +258,13 @@ export const recordValues = {
 
 export enum TableV2ValueErrorReason {
     NOT_TEXT = 'NOT_TEXT',
+    TEXT_TOO_LONG = 'TEXT_TOO_LONG',
     NOT_A_NUMBER = 'NOT_A_NUMBER',
     NUMBER_TOO_LARGE = 'NUMBER_TOO_LARGE',
     NOT_A_DATE = 'NOT_A_DATE',
     NOT_AN_OPTION = 'NOT_AN_OPTION',
+    OPTION_TOO_LONG = 'OPTION_TOO_LONG',
+    TOO_MANY_OPTIONS = 'TOO_MANY_OPTIONS',
 }
 
 export type ColumnValues = Record<string, string | null>
@@ -262,8 +301,16 @@ type ToDateParams = {
 }
 
 type MissingOptions = {
-    fieldId: string
-    values: string[]
+    field: TableV2Field
+    existingCount: number
+    values: { value: string, recordIndex: number }[]
+}
+
+type ValueErrorParams = {
+    field: TableV2Field
+    value: unknown
+    reason: TableV2ValueErrorReason
+    recordIndex: number
 }
 
 type ToRecordsParams = {

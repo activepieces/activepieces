@@ -57,3 +57,8 @@ export const TableV2Webhook = z.object({
 })
 
 export type TableV2Webhook = z.infer<typeof TableV2Webhook>
+
+export const TABLE_V2_OPTION_LIMITS = {
+    maxLength: 255,
+    maxPerField: 1000,
+} as const
