@@ -1,0 +1,211 @@
+import {
+  ActionContext,
+  AppConnectionType,
+  AuthValidationServerContext,
+  createMockActionContext,
+  InputPropertyMap,
+  SecretTextProperty,
+  StaticPropsValue,
+} from '@activepieces/pieces-framework';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEvent } from '../src/lib/actions/create-event';
+import { createMilestone } from '../src/lib/actions/create-milestone';
+import { createSite } from '../src/lib/actions/create-site';
+import { deleteSite } from '../src/lib/actions/delete-site';
+import { getAggregation } from '../src/lib/actions/get-aggregation';
+import { getCurrentVisitors } from '../src/lib/actions/get-current-visitors';
+import { getEventStats } from '../src/lib/actions/get-event-stats';
+import { getPageviewStats } from '../src/lib/actions/get-pageview-stats';
+import { getSite } from '../src/lib/actions/get-site';
+import { listEvents } from '../src/lib/actions/list-events';
+import { deleteEvent } from '../src/lib/actions/delete-event';
+import { updateMilestone } from '../src/lib/actions/update-milestone';
+import { updateSite } from '../src/lib/actions/update-site';
+import { fathomAuth } from '../src/lib/auth';
+
+const fetchMock = vi.fn();
+
+function reply({ body, status = 200 }: { body: unknown; status?: number }) {
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+}
+
+function sent({ index = 0 }: { index?: number } = {}) {
+  const [url, init] = fetchMock.mock.calls[index];
+  return { url: new URL(String(url)), init };
+}
+
+function run({ action, propsValue }: RunParams): Promise<unknown> {
+  const base = createMockActionContext<InputPropertyMap>({ propsValue });
+  const context: FathomActionContext = { ...base, auth: { type: AppConnectionType.SECRET_TEXT, secret_text: 'tok' } };
+  return action.run(context);
+}
+
+function validationServer(): AuthValidationServerContext {
+  return { apiUrl: 'http://localhost:3000', publicUrl: 'http://localhost:4200', mintOidcToken: async () => 'oidc' };
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('auth', () => {
+  it('validates against /token so read-only tokens pass', async () => {
+    reply({ body: { name: 'ro', abilities: ['all-sites-readonly'] } });
+    await expect(fathomAuth.validate?.({ auth: 'tok', server: validationServer() })).resolves.toEqual({ valid: true });
+    expect(sent().url.pathname).toBe('/v1/token');
+  });
+
+  it('reports an invalid token on 401', async () => {
+    reply({ status: 401, body: { error: 'Unauthenticated' } });
+    await expect(fathomAuth.validate?.({ auth: 'bad', server: validationServer() })).resolves.toMatchObject({ valid: false, error: 'Invalid API token. Please check your Fathom API credentials.' });
+  });
+});
+
+describe('actions', () => {
+  it('get_site encodes the site id', async () => {
+    reply({ body: { id: 'A B' } });
+    await run({ action: getSite, propsValue: { site_id: 'A B/..' } });
+    expect(sent().url.pathname).toBe('/v1/sites/A%20B%2F..');
+  });
+
+  it('create_event posts to the currency endpoint with currency none by default', async () => {
+    reply({ body: { object: 'event', name: 'Signup', currency: 'none' } });
+    await run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup' } });
+    const { url, init } = sent();
+    expect(url.pathname).toBe('/v1/sites/SITE/events/currency');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ name: 'Signup', currency: 'none' });
+  });
+
+  it('list_events refuses ending_before and does not send limit', async () => {
+    await expect(run({ action: listEvents, propsValue: { site_id: 'S', ending_before: 'x' } })).rejects.toThrow(/does not support/);
+    reply({ body: { has_more: false, data: [] } });
+    await run({ action: listEvents, propsValue: { site_id: 'S', limit: 5, starting_after: 'Signup' } });
+    expect(sent().url.search).toBe('?starting_after=Signup');
+  });
+
+  it('get_aggregation sends event aggregates, normalised dates, filters and multi grouping', async () => {
+    reply({ body: [{ conversions: '3' }] });
+    const rows = await run({
+      action: getAggregation,
+      propsValue: {
+        entity: 'event',
+        site_id: 'S',
+        entity_name: 'Signup',
+        aggregates: ['conversions', 'value'],
+        field_grouping: ['pathname', 'browser'],
+        date_from: '2024-01-01T00:00:00.000000Z',
+        date_to: '2024-01-31',
+        filters: [{ property: 'pathname', operator: 'is', value: '/' }],
+      },
+    });
+    expect(rows).toEqual([{ conversions: '3' }]);
+    const params = sent().url.searchParams;
+    expect(params.get('entity')).toBe('event');
+    expect(params.get('site_id')).toBe('S');
+    expect(params.get('entity_name')).toBe('Signup');
+    expect(params.get('aggregates')).toBe('conversions,value');
+    expect(params.get('field_grouping')).toBe('pathname,browser');
+    expect(params.get('date_from')).toBe('2024-01-01 00:00:00');
+    expect(params.get('date_to')).toBe('2024-01-31 23:59:59');
+    expect(params.get('filters')).toBe('[{"property":"pathname","operator":"is","value":"/"}]');
+    expect(params.has('limit')).toBe(false);
+  });
+
+  it('get_aggregation accepts a legacy string field grouping and rejects browser_version before calling', async () => {
+    reply({ body: [] });
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['pageviews'], field_grouping: 'pathname' } });
+    expect(sent().url.searchParams.get('field_grouping')).toBe('pathname');
+    expect(sent().url.searchParams.get('entity_id')).toBe('S');
+    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['pageviews'], field_grouping: 'browser_version' } })).rejects.toThrow(/no longer supported/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('get_aggregation rejects aggregates of the wrong entity and limits over 1000', async () => {
+    await expect(run({ action: getAggregation, propsValue: { entity: 'event', site_id: 'S', entity_name: 'E', aggregates: ['pageviews'] } })).rejects.toThrow(/do not apply/);
+    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['pageviews'], limit: 5000 } })).rejects.toThrow(/between 1 and 1000/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('get_pageview_stats builds a pathname filter', async () => {
+    reply({ body: [] });
+    await run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2024-01-01', date_to: '2024-01-07', metrics: ['visits'], pathname: '/pricing', date_grouping: 'day' } });
+    const params = sent().url.searchParams;
+    expect(params.get('entity_id')).toBe('S');
+    expect(params.get('filters')).toBe('[{"property":"pathname","operator":"is","value":"/pricing"}]');
+    expect(params.get('sort_by')).toBe('timestamp:asc');
+    expect(params.get('limit')).toBe('100');
+  });
+
+  it('get_event_stats queries one event', async () => {
+    reply({ body: [] });
+    await run({ action: getEventStats, propsValue: { site_id: 'S', event_name: 'Buy', date_from: '2024-01-01', date_to: '2024-01-07', metrics: ['conversions'] } });
+    const params = sent().url.searchParams;
+    expect(params.get('entity')).toBe('event');
+    expect(params.get('entity_name')).toBe('Buy');
+  });
+
+  it('get_current_visitors sends site_id and detailed', async () => {
+    reply({ body: { total: 2 } });
+    await run({ action: getCurrentVisitors, propsValue: { site_id: 'S', detailed: true } });
+    expect(sent().url.search).toBe('?site_id=S&detailed=true');
+  });
+
+  it('create_site requires a password for private sharing and strips unknown fields from output', async () => {
+    await expect(run({ action: createSite, propsValue: { name: 'n', sharing: 'private' } })).rejects.toThrow(/Share Password is required/);
+    reply({ body: { id: 'N', object: 'site', name: 'n', sharing: 'private', share_password: 'pw', timezone: 'Etc/UTC', created_at: 'x' } });
+    const site = await run({ action: createSite, propsValue: { name: 'n', sharing: 'private', share_password: 'pw' } });
+    expect(site).not.toHaveProperty('share_password');
+    expect(JSON.parse(sent().init.body)).toEqual({ name: 'n', sharing: 'private', share_password: 'pw' });
+  });
+
+  it('update_site sends only the fields given and refuses an empty update', async () => {
+    await expect(run({ action: updateSite, propsValue: { site_id: 'S' } })).rejects.toThrow(/at least one field/);
+    reply({ body: { id: 'S', name: 'new' } });
+    await run({ action: updateSite, propsValue: { site_id: 'S', name: 'new' } });
+    expect(sent().url.pathname).toBe('/v1/sites/S');
+    expect(JSON.parse(sent().init.body)).toEqual({ name: 'new' });
+  });
+
+  it('delete_site sends DELETE', async () => {
+    reply({ body: { id: 'S', object: 'site', deleted: true } });
+    await run({ action: deleteSite, propsValue: { site_id: 'S' } });
+    expect(sent().init.method).toBe('DELETE');
+  });
+
+  it('delete_event sends DELETE with the name and passes the vendor body through', async () => {
+    reply({ body: { object: 'event', name: 'Sign up', deleted: true } });
+    const result = await run({ action: deleteEvent, propsValue: { site_id: 'S', name: 'Sign up' } });
+    expect(sent().url.toString()).toBe('https://api.usefathom.com/v1/sites/S/events?name=Sign+up');
+    expect(sent().init.method).toBe('DELETE');
+    expect(result).toEqual({ object: 'event', name: 'Sign up', deleted: true });
+  });
+
+  it('get_aggregation pageview falls back to site_id when entity_id is empty', async () => {
+    reply({ body: [] });
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', site_id: 'S2', aggregates: ['visits'] } });
+    expect(sent().url.searchParams.get('entity_id')).toBe('S2');
+    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', aggregates: ['visits'] } })).rejects.toThrow(/Site ID \(for Pageviews\) is required/);
+  });
+
+  it('milestones validate name length and date', async () => {
+    await expect(run({ action: createMilestone, propsValue: { site_id: 'S', name: 'x'.repeat(31), milestone_date: '2024-01-01' } })).rejects.toThrow(/30 characters/);
+    await expect(run({ action: createMilestone, propsValue: { site_id: 'S', name: 'Launch', milestone_date: '01/02/2024' } })).rejects.toThrow(/Milestone Date/);
+    reply({ body: { id: 'm1' } });
+    await run({ action: updateMilestone, propsValue: { site_id: 'S', milestone_id: 'm/1', name: 'Launch', milestone_date: '2024-01-01' } });
+    expect(sent().url.pathname).toBe('/v1/sites/S/milestones/m%2F1');
+    expect(JSON.parse(sent().init.body)).toEqual({ name: 'Launch', milestone_date: '2024-01-01' });
+  });
+});
+
+type FathomActionContext = ActionContext<SecretTextProperty<true>, InputPropertyMap>;
+
+type RunParams = {
+  action: { run(context: FathomActionContext): Promise<unknown> };
+  propsValue: StaticPropsValue<InputPropertyMap>;
+};

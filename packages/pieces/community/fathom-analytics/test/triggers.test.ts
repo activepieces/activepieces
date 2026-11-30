@@ -1,0 +1,101 @@
+import {
+  AppConnectionType,
+  createMockPollingTriggerContext,
+  InputPropertyMap,
+  StaticPropsValue,
+  TriggerHookContext,
+  TriggerStrategy,
+} from '@activepieces/pieces-framework';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newEventName } from '../src/lib/triggers/new-event-name';
+import { newSite } from '../src/lib/triggers/new-site';
+import { fathomAuth } from '../src/lib/auth';
+
+const fetchMock = vi.fn();
+
+function reply({ body }: { body: unknown }) {
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status: 200 }));
+}
+
+function makeContext<Props extends InputPropertyMap>({ propsValue, data }: MakeContextParams<Props>): TriggerHookContext<typeof fathomAuth, Props, TriggerStrategy.POLLING> {
+  return {
+    ...createMockPollingTriggerContext<Props>({ propsValue }),
+    auth: { type: AppConnectionType.SECRET_TEXT, secret_text: 'tok' },
+    store: {
+      put: async <T>(key: string, value: T) => {
+        data.set(key, value);
+        return value;
+      },
+      get: async <T>(key: string) => {
+        const value: T | null = data.has(key) ? JSON.parse(JSON.stringify(data.get(key))) : null;
+        return value;
+      },
+      delete: async (key: string) => {
+        data.delete(key);
+      },
+    },
+  };
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('new_site trigger', () => {
+  it('emits only sites not seen before, across pages', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await newSite.onEnable(context);
+    reply({ body: { has_more: true, data: [{ id: 'A' }, { id: 'B' }] } });
+    reply({ body: { has_more: false, data: [{ id: 'C' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'C' }]);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('starting_after=B');
+    reply({ body: { has_more: false, data: [{ id: 'B' }, { id: 'C' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([]);
+  });
+
+  it('still detects a new site after the newest one was deleted', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    await newSite.onEnable(context);
+    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'D' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'D' }]);
+  });
+});
+
+describe('new_event_name trigger', () => {
+  it('dedupes by name even when new names sort before old ones', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'Purchase' }] } });
+    await newEventName.onEnable(context);
+    reply({ body: { has_more: false, data: [{ name: 'Add to cart' }, { name: 'Purchase' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([{ name: 'Add to cart' }]);
+    expect(new URL(String(fetchMock.mock.calls[1][0])).pathname).toBe('/v1/sites/S/events');
+    reply({ body: { has_more: false, data: [{ name: 'Add to cart' }, { name: 'Purchase' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([]);
+  });
+
+  it('does not move the checkpoint when a page fails', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'A' }] } });
+    await newEventName.onEnable(context);
+    reply({ body: { has_more: true, data: [{ name: 'A' }, { name: 'B' }] } });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'busy' }), { status: 503 }));
+    await expect(newEventName.run(context)).rejects.toThrow(/503/);
+    expect(data.get('fathom_new_event_name_seen')).toEqual(['A']);
+  });
+});
+
+type MakeContextParams<Props extends InputPropertyMap> = {
+  propsValue: StaticPropsValue<Props>;
+  data: Map<string, unknown>;
+};

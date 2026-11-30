@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Fathom Analytics 0.2.0: Get Aggregation is no longer an AI agent tool, and Field Grouping takes several values
+
+- **Get Aggregation** is now available only in the flow builder. AI agents and MCP clients use the new **Get Pageview Stats** and **Get Event Stats** actions instead.
+- **Field Grouping** in Get Aggregation is now a multi-select. Steps saved with one value keep working. The `browser_version` option is removed because Fathom rejects it; a step that still uses it now fails with a clear error.
+
+#### What you need to do
+
+- If an AI agent or MCP setup called Get Aggregation as a tool, switch it to Get Pageview Stats or Get Event Stats.
+- If a step groups by `browser_version`, pick another grouping such as `browser`.
+
 #### Spotify 0.8.0: Custom API Call only sends to Spotify
 
 The **Custom API Call** action now accepts only `https://api.spotify.com` URLs, or a path relative to it. Before, any full URL was accepted and the Spotify access token was sent to it.
