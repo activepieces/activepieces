@@ -37,7 +37,7 @@ export function SidebarUser() {
   const { data: user } = userHooks.useCurrentUser();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const isCollapsed = state === 'collapsed' && !isMobile;
 
   if (!user || embedState.isEmbedded) {
@@ -50,6 +50,11 @@ export function SidebarUser() {
     userHooks.invalidateCurrentUser(queryClient);
     authenticationSession.logOut();
     navigate('/sign-in');
+  };
+
+  const openAccountSettings = () => {
+    setOpenMobile(false);
+    navigate('/account-settings');
   };
 
   return (
@@ -134,7 +139,7 @@ export function SidebarUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => navigate('/account-settings')}>
+              <DropdownMenuItem onClick={openAccountSettings}>
                 <UserCogIcon className="size-4" />
                 {t('Account Settings')}
               </DropdownMenuItem>

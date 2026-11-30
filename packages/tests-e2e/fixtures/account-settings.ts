@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { AccountSettingsPage } from '../pages/account-settings.page';
 import { e2eApi, E2eSession } from './api';
+import type { Cleanup } from './index';
 import { test as base } from './platform-users';
 
 export const test = base.extend<{ memberAccount: MemberAccount }>({
@@ -38,15 +39,24 @@ async function signInAs({ request, email, password }: { request: APIRequestConte
   return { token: body.token, projectId: body.projectId };
 }
 
-async function markManagedByScim({ request, session, userId, email }: {
+async function markManagedByScim({ request, session, cleanup, userId, email }: {
   request: APIRequestContext;
   session: E2eSession;
+  cleanup: Cleanup;
   userId: string;
   email: string;
 }): Promise<void> {
+  const apiKey = await e2eApi.callApi<{ id: string; value: string }>({
+    request,
+    session,
+    method: 'POST',
+    path: '/api/v1/api-keys',
+    data: { displayName: e2eApi.uniqueName('account settings scim key') },
+  });
+  cleanup.track({ resource: 'api-keys', id: apiKey.id });
   const response = await request.fetch(`/api/v1/scim/v2/Users/${userId}`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${session.token}` },
+    headers: { Authorization: `Bearer ${apiKey.value}` },
     data: {
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
       externalId: `e2e-${randomUUID()}`,

@@ -30,11 +30,11 @@ test.describe('Account settings', { tag: '@feature:account-settings' }, () => {
     expect((await memberAccount.readUser()).imageUrl).not.toBeNull();
   });
 
-  test('scim user cannot edit their name', async ({ request, session, member, memberAccount }) => {
+  test('scim user cannot edit their name', async ({ request, session, cleanup, member, memberAccount }) => {
     const { accountPage } = memberAccount;
 
     await test.step('The admin marks the member as managed by SCIM', async () => {
-      await accountSettings.markManagedByScim({ request, session, userId: member.userId, email: member.email });
+      await accountSettings.markManagedByScim({ request, session, cleanup, userId: member.userId, email: member.email });
     });
 
     await test.step('The member sees no Edit for their name', async () => {
