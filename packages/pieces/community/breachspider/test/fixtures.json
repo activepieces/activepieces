@@ -1,0 +1,275 @@
+{
+ "resolved": {
+  "asset_id": "opencti-software",
+  "resolution": {
+   "status": "resolved",
+   "confidence_band": "HIGH",
+   "vendor": {
+    "id": 11418,
+    "name": "Moxa",
+    "slug": "moxa"
+   },
+   "product": {
+    "id": 178012,
+    "name": "EDS-518A",
+    "slug": "eds-518a"
+   }
+  },
+  "needs_review": false,
+  "cves": [
+   {
+    "cve_id": "CVE-2024-9137",
+    "description": "The affected product lacks an authentication check when sending commands to the server via the Moxa service. This vulnerability allows an attacker to execute specified commands, potentially leading to unauthorized downloads or uploads of configuration files and system compromise.",
+    "scoring": {
+     "cvss": {
+      "score": 9.4,
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:H",
+      "severity": "CRITICAL"
+     },
+     "epss": {
+      "score": 0.0085,
+      "percentile": 0.55653
+     }
+    },
+    "exploitation": {
+     "kev_flagged": false
+    },
+    "fix": {
+     "available": true,
+     "action": "upgrade to security patch 3.11.2 (from Moxa Technical Support)",
+     "source": "manual_curation",
+     "derived": false,
+     "document": "MPSA-241156"
+    },
+    "references": {
+     "nvd_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-9137",
+     "breachspider_url": "https://breachspider.com/ics-cve/CVE-2024-9137",
+     "vendor_advisories": [
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-241154-missing-authentication-and-os-command-injection-vulnerabilities-in-routers-and-network-security-appliances",
+       "title": null,
+       "source": "vendor_cna"
+      },
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-241156-cve-2024-9137-missing-authentication-vulnerability-in-ethernet-switches",
+       "title": null,
+       "source": "vendor_cna"
+      }
+     ]
+    },
+    "applicability": "CONFIRMED_AFFECTED",
+    "applicability_reason": "confirmed (affected 1.0 to 3.11)",
+    "match_tier": "RANGE",
+    "affected_range": {
+     "cpe_version": "*",
+     "is_range": true,
+     "version_start": "1.0",
+     "version_start_inclusive": true,
+     "version_end": "3.11",
+     "version_end_inclusive": true,
+     "source": null
+    }
+   },
+   {
+    "cve_id": "CVE-2024-7695",
+    "description": "Multiple switches are affected by an out-of-bounds write vulnerability. This vulnerability is caused by insufficient input validation, which allows data to be written to memory outside the bounds of the buffer. Successful exploitation of this vulnerability could result in a denial-of-service attack.",
+    "scoring": {
+     "cvss": {
+      "score": 7.5,
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": "HIGH"
+     },
+     "epss": {
+      "score": 0.01082,
+      "percentile": 0.64778
+     }
+    },
+    "exploitation": {
+     "kev_flagged": false
+    },
+    "fix": {
+     "available": true,
+     "action": "upgrade to security patch 3.11.2 (from Moxa Technical Support)",
+     "source": "manual_curation",
+     "derived": false,
+     "document": "MPSA-241156"
+    },
+    "references": {
+     "nvd_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-7695",
+     "breachspider_url": "https://breachspider.com/ics-cve/CVE-2024-7695",
+     "vendor_advisories": [
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240162-cve-2024-7695-out-of-bounds-write-vulnerability-identified-in-multiple-pt-switches",
+       "title": null,
+       "source": "vendor_cna"
+      },
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240163-cve-2024-7695-out-of-bounds-write-vulnerability-in-multiple-eds,-ics,-iks,-and-sds-switches",
+       "title": null,
+       "source": "vendor_cna"
+      },
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240164-cve-2024-7695-out-of-bounds-write-vulnerability-identified-in-en-50155-switches",
+       "title": null,
+       "source": "vendor_cna"
+      }
+     ]
+    },
+    "applicability": "CONFIRMED_AFFECTED",
+    "applicability_reason": "confirmed (affected 1.0 to 3.11)",
+    "match_tier": "RANGE",
+    "affected_range": {
+     "cpe_version": "*",
+     "is_range": true,
+     "version_start": "1.0",
+     "version_start_inclusive": true,
+     "version_end": "3.11",
+     "version_end_inclusive": true,
+     "source": null
+    }
+   },
+   {
+    "cve_id": "CVE-2024-9404",
+    "description": "This vulnerability could lead to denial-of-service or service crashes. Exploitation of the moxa_cmd service, because of insufficient input validation, allows attackers to disrupt operations. If exposed to public networks, the vulnerability poses a significant remote threat, potentially allowing attackers to shut down affected systems.",
+    "scoring": {
+     "cvss": {
+      "score": 7.5,
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": "HIGH"
+     },
+     "epss": {
+      "score": 0.01082,
+      "percentile": 0.64778
+     }
+    },
+    "exploitation": {
+     "kev_flagged": false
+    },
+    "fix": {
+     "available": true,
+     "action": "upgrade to security patch 3.11.2 (from Moxa Technical Support)",
+     "source": "manual_curation",
+     "derived": false,
+     "document": "MPSA-241156"
+    },
+    "references": {
+     "nvd_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-9404",
+     "breachspider_url": "https://breachspider.com/ics-cve/CVE-2024-9404",
+     "vendor_advisories": [
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240930-cve-2024-9404-denial-of-service-vulnerability-identified-in-the-vport-07-3-series",
+       "title": null,
+       "source": "vendor_cna"
+      },
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240931-cve-2024-9404-denial-of-service-vulnerability-identified-in-multiple-eds,-ics,-iks,-and-sds-switches",
+       "title": null,
+       "source": "vendor_cna"
+      },
+      {
+       "url": "https://www.moxa.com/en/support/product-support/security-advisory/mpsa-240933-cve-2024-9404-denial-of-service-vulnerability-identified-in-multiple-pt-switches",
+       "title": null,
+       "source": "vendor_cna"
+      }
+     ]
+    },
+    "applicability": "CONFIRMED_AFFECTED",
+    "applicability_reason": "confirmed (affected 1.0 to 3.11)",
+    "match_tier": "RANGE",
+    "affected_range": {
+     "cpe_version": "*",
+     "is_range": true,
+     "version_start": "1.0",
+     "version_start_inclusive": true,
+     "version_end": "3.11",
+     "version_end_inclusive": true,
+     "source": null
+    }
+   }
+  ],
+  "cves_page": {
+   "page": 1,
+   "page_size": 250,
+   "total": 3,
+   "total_unfiltered": 3,
+   "has_more": false
+  },
+  "warnings": [],
+  "result_hash": "sha256:36ff3b6a1d694aa2b466876567948d986a0ba2630f3478f334a3995912365b0d",
+  "status_hash": "sha256:b4493370748f548481f91aab3a111c2f3d75f44da9e7f89362c877d2c3efa3e1"
+ },
+ "family_only": {
+  "asset_id": "opencti-software",
+  "resolution": {
+   "status": "resolved",
+   "confidence_band": "MEDIUM",
+   "vendor": {
+    "id": 110,
+    "name": "Siemens",
+    "slug": "siemens"
+   },
+   "product": {
+    "id": 62909,
+    "name": "SIPROTEC 5",
+    "slug": "siemens_siprotec_5"
+   }
+  },
+  "needs_review": true,
+  "cves": [],
+  "cves_page": {
+   "page": 1,
+   "page_size": 250,
+   "total": 0,
+   "total_unfiltered": 3,
+   "has_more": false
+  },
+  "warnings": [
+   {
+    "code": "CANONICAL_SELECTED",
+    "message": "38 candidates within 12 points, but all are catalog variants of the exact-name product 'SIPROTEC 5'; resolved to it."
+   },
+   {
+    "code": "FAMILY_ONLY_MATCH",
+    "message": "'SIPROTEC 5' is a product family with 38 model variants in the catalog. The vendor may publish advisories per model, so this result can miss CVEs. Send the exact model or order number to check the dev"
+   },
+   {
+    "code": "MODEL_FOUND_IN_NAME",
+    "message": "'SIPROTEC 5 6MD84 (CP300)' did not resolve as written; the vendor's model 'siprotec 5' was found inside it and it matched as 'SIPROTEC 5' -> 'SIPROTEC 5'."
+   },
+   {
+    "code": "LIKELY_NOT_AFFECTED",
+    "message": "1 CVE with no version limit in the CVE record is listed as likely not affected: the vendor states a fixed version at or below the device version. Confirm against the vendor advisory."
+   },
+   {
+    "code": "NEEDS_REVIEW",
+    "message": "Needs review: the product was matched at MEDIUM confidence."
+   },
+   {
+    "code": "PRODUCT_WIDE_MATCH",
+    "message": "One or more CVEs apply to the product with no version bound (product-wide)."
+   }
+  ],
+  "result_hash": "sha256:35084469580d52ef59767291da632c94349ccd8396fc566a54536b40fa1926fe",
+  "status_hash": "sha256:0fba2550d0f6931b8063579da0c530d9889d3d78d7f1132fc09ce51565ce4f88"
+ },
+ "unresolved": {
+  "asset_id": "opencti-software",
+  "resolution": {
+   "status": "unresolved",
+   "confidence_band": "LOW",
+   "vendor": null,
+   "product": null
+  },
+  "needs_review": true,
+  "cves": [],
+  "cves_page": null,
+  "warnings": [
+   {
+    "code": "PRODUCT_UNRESOLVED",
+    "message": "The product could not be identified in the catalog, so no CVE correlation was run. An empty result here is undetermined, not clean. Check the vendor and model text."
+   }
+  ],
+  "result_hash": "sha256:6ec2012e8fbfea06b9c55c719e7ff51dc7cbeb5be6c5a429f0dfeee050009189",
+  "status_hash": "sha256:c466359111e8428a2043b463ff52195e64ccfd969e8c33382790435d4db29ba4"
+ }
+}
