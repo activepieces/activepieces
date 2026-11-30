@@ -159,7 +159,7 @@ function rowMatchesLiveSaml({ provider, live }: RowMatchesLiveSamlParams): boole
     if (isNil(live)) {
         return provider?.status !== SsoProviderStatus.ENABLED
     }
-    return provider?.status === SsoProviderStatus.ENABLED && deepEqual(toLiveSaml(provider.config), live)
+    return provider?.status === SsoProviderStatus.ENABLED && deepEqual(toLiveSaml(provider.config), toLiveSaml(live))
 }
 
 async function assertInUseExists({ platformId, id }: GetWithConfigParams): Promise<void> {

@@ -6,6 +6,7 @@ import { StatusCodes } from 'http-status-codes'
 import { Not } from 'typeorm'
 import { auditLogRepo } from '../../../../src/app/ee/audit-logs/audit-event-service'
 import { emailDomainRepo } from '../../../../src/app/ee/authentication/email-domain/email-domain.service'
+import { invalidateSamlClientCache } from '../../../../src/app/ee/authentication/saml-authn/saml-client'
 import { ssoProviderRepo } from '../../../../src/app/ee/authentication/sso-provider/sso-provider.service'
 import { platformRepo } from '../../../../src/app/platform/platform.service'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
@@ -17,7 +18,7 @@ vi.mock('dns/promises', () => ({
 
 vi.mock('../../../../src/app/ee/authentication/saml-authn/saml-client', () => ({
     SAML_SP_ENTITY_ID: 'Activepieces',
-    invalidateSamlClientCache: () => undefined,
+    invalidateSamlClientCache: vi.fn(),
     createSamlClient: async () => ({
         getLoginUrl: () => 'https://idp.example.com/sso',
         parseAndValidateLoginResponse: async () => ({
@@ -256,6 +257,92 @@ describe('SSO providers API', () => {
 
             expect(await readLiveSaml(ctx.platform.id)).toEqual(ROTATED_SAML)
         })
+
+        it('leaves the provider alone when both stores hold a null mapping and an unknown key', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-stray-keys.example.com' }) })
+            await addStrayKeysToBothStores(ctx.platform.id)
+            const before = await findProviderWithConfig(ctx.platform.id)
+            vi.mocked(invalidateSamlClientCache).mockClear()
+
+            const first = await ctx.get(SSO_PROVIDERS)
+            const second = await ctx.get(SSO_PROVIDERS)
+
+            expect(first.json()).toEqual([expect.objectContaining({ status: SsoProviderStatus.ENABLED })])
+            expect(second.json()).toEqual([expect.objectContaining({ status: SsoProviderStatus.ENABLED })])
+            expect(await findProviderWithConfig(ctx.platform.id)).toEqual(before)
+            expect(invalidateSamlClientCache).not.toHaveBeenCalled()
+        })
+
+        it('leaves the provider alone when only the platform holds a null mapping and an unknown key', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-stray-live.example.com' }) })
+            await addStrayKeysToPlatform(ctx.platform.id)
+            const before = await findProviderWithConfig(ctx.platform.id)
+            vi.mocked(invalidateSamlClientCache).mockClear()
+
+            await ctx.get(SSO_PROVIDERS)
+
+            expect(await findProviderWithConfig(ctx.platform.id)).toEqual(before)
+            expect(invalidateSamlClientCache).not.toHaveBeenCalled()
+        })
+
+        it('leaves the provider alone when both stores hold the same attribute mapping', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-mapping-same.example.com' }) })
+            await ctx.post(`/v1/platforms/${ctx.platform.id}`, { federatedAuthProviders: { saml: MAPPED_SAML } })
+            const before = await findProviderWithConfig(ctx.platform.id)
+            vi.mocked(invalidateSamlClientCache).mockClear()
+
+            await ctx.get(SSO_PROVIDERS)
+            await ctx.get(SSO_PROVIDERS)
+
+            expect(before.config).toEqual({ ...MAPPED_SAML, spEntityId: 'Activepieces' })
+            expect(await findProviderWithConfig(ctx.platform.id)).toEqual(before)
+            expect(invalidateSamlClientCache).not.toHaveBeenCalled()
+        })
+
+        it('takes the platform\'s attribute mapping when only the platform has one', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-mapping-added.example.com' }) })
+            await platformRepo().update({ id: ctx.platform.id }, { federatedAuthProviders: { saml: MAPPED_SAML } })
+            vi.mocked(invalidateSamlClientCache).mockClear()
+
+            await ctx.get(SSO_PROVIDERS)
+
+            expect((await findProviderWithConfig(ctx.platform.id)).config).toEqual({ ...MAPPED_SAML, spEntityId: 'Activepieces' })
+            expect(invalidateSamlClientCache).toHaveBeenCalledTimes(1)
+        })
+
+        it('drops the attribute mapping when the platform removed it', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-mapping-removed.example.com' }) })
+            await ctx.post(`/v1/platforms/${ctx.platform.id}`, { federatedAuthProviders: { saml: MAPPED_SAML } })
+            await platformRepo().update({ id: ctx.platform.id }, { federatedAuthProviders: { saml: SAML } })
+
+            await ctx.get(SSO_PROVIDERS)
+
+            expect((await findProviderWithConfig(ctx.platform.id)).config).toEqual({ ...SAML, spEntityId: 'Activepieces' })
+        })
+
+        it('takes the platform\'s changed attribute mapping', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-mapping-changed.example.com' }) })
+            await ctx.post(`/v1/platforms/${ctx.platform.id}`, { federatedAuthProviders: { saml: MAPPED_SAML } })
+            const remapped = { ...SAML, attributeMapping: { ...MAPPED_SAML.attributeMapping, email: 'mail' } }
+            await platformRepo().update({ id: ctx.platform.id }, { federatedAuthProviders: { saml: remapped } })
+
+            await ctx.get(SSO_PROVIDERS)
+
+            expect((await findProviderWithConfig(ctx.platform.id)).config).toEqual({ ...remapped, spEntityId: 'Activepieces' })
+        })
+
+        it('still takes a rotated certificate when both stores hold an unknown key', async () => {
+            const ctx = await createTestContext(app, { plan: { ssoEnabled: true }, platform: samlPlatform({ domain: 'ssop-stray-rotated.example.com' }) })
+            await addStrayKeysToBothStores(ctx.platform.id)
+            await platformRepo().query(
+                'UPDATE "platform" SET "federatedAuthProviders" = jsonb_set("federatedAuthProviders", \'{saml,idpCertificate}\', to_jsonb($2::text)) WHERE "id" = $1',
+                [ctx.platform.id, ROTATED_SAML.idpCertificate],
+            )
+
+            await ctx.get(SSO_PROVIDERS)
+
+            expect((await findProviderWithConfig(ctx.platform.id)).config).toEqual(expect.objectContaining({ idpCertificate: ROTATED_SAML.idpCertificate }))
+        })
     })
 
     describe('SAML sign-in while SAML is off', () => {
@@ -354,6 +441,21 @@ async function turnSamlOff(ctx: TestContext): Promise<void> {
     await ctx.post(`${SSO_PROVIDERS}/${provider.id}`, { status: SsoProviderStatus.DISABLED })
 }
 
+async function addStrayKeysToBothStores(platformId: string): Promise<void> {
+    await addStrayKeysToPlatform(platformId)
+    await ssoProviderRepo().query(
+        'UPDATE "sso_provider" SET "config" = "config" || $2::jsonb WHERE "platformId" = $1 AND "status" <> \'DRAFT\'',
+        [platformId, STRAY_KEYS],
+    )
+}
+
+async function addStrayKeysToPlatform(platformId: string): Promise<void> {
+    await platformRepo().query(
+        'UPDATE "platform" SET "federatedAuthProviders" = jsonb_set("federatedAuthProviders", \'{saml}\', ("federatedAuthProviders"->\'saml\') || $2::jsonb) WHERE "id" = $1',
+        [platformId, STRAY_KEYS],
+    )
+}
+
 async function findProviderWithConfig(platformId: string): Promise<SsoProvider> {
     return ssoProviderRepo()
         .createQueryBuilder('sso_provider')
@@ -404,6 +506,8 @@ const SAML = {
     idpCertificate: 'test-cert',
 }
 const ROTATED_SAML = { ...SAML, idpCertificate: 'rotated-cert' }
+const MAPPED_SAML = { ...SAML, attributeMapping: { email: 'emailAddress', firstName: 'givenName', lastName: 'surname' } }
+const STRAY_KEYS = JSON.stringify({ attributeMapping: null, legacyKey: 'kept' })
 
 type SamlPlatformParams = {
     domain: string

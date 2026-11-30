@@ -16,7 +16,7 @@ afterAll(async () => {
 describe('BackfillSsoProviderFromPlatform migration', () => {
     it('turns each platform\'s SAML setup into an enabled provider', async () => {
         const { mockPlatform: withSaml } = await mockAndSaveBasicSetup({ platform: { federatedAuthProviders: { saml: SAML } } })
-        const { mockPlatform: withMapping } = await mockAndSaveBasicSetup({ platform: { federatedAuthProviders: { saml: { ...SAML, attributeMapping: { email: 'mail' } } } } })
+        const { mockPlatform: withMapping } = await mockAndSaveBasicSetup({ platform: { federatedAuthProviders: { saml: { ...SAML, attributeMapping: { email: 'mail', firstName: 'givenName', lastName: 'surname' } } } } })
         const { mockPlatform: withoutSaml } = await mockAndSaveBasicSetup({ platform: { federatedAuthProviders: { saml: null } } })
         await databaseConnection().getRepository('sso_provider').delete({ platformId: In([withSaml.id, withMapping.id, withoutSaml.id]) })
 
@@ -27,7 +27,7 @@ describe('BackfillSsoProviderFromPlatform migration', () => {
             status: SsoProviderStatus.ENABLED,
             config: { ...SAML, spEntityId: 'Activepieces' },
         })])
-        expect((await findProviders(withMapping.id))[0].config).toEqual({ ...SAML, attributeMapping: { email: 'mail' }, spEntityId: 'Activepieces' })
+        expect((await findProviders(withMapping.id))[0].config).toEqual({ ...SAML, attributeMapping: { email: 'mail', firstName: 'givenName', lastName: 'surname' }, spEntityId: 'Activepieces' })
         expect(await findProviders(withoutSaml.id)).toHaveLength(0)
     })
 
