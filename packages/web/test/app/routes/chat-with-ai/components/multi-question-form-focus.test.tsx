@@ -2,13 +2,7 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable jest-dom/prefer-focus, testing-library/no-node-access -- @testing-library/jest-dom is not a dependency of packages/web */
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MultiQuestionForm } from '@/app/routes/chat-with-ai/components/multi-question-form';
@@ -17,7 +11,6 @@ import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 afterEach(() => {
-  cleanup();
   document.body.innerHTML = '';
 });
 

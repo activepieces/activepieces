@@ -1,11 +1,12 @@
 import { format } from 'date-fns';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HexColorPicker } from 'react-colorful';
 import { DateRange } from 'react-day-picker';
 
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
+import { chatDom } from '@/features/chat/lib/chat-dom';
 import {
   MultiQuestion,
   RichOption,
@@ -31,6 +32,15 @@ function MultiChoiceInput({
   onChange: (next: string[]) => void;
   onSubmit: () => void;
 }) {
+  const initialFocusDone = useRef(false);
+
+  function registerFirst(el: HTMLDivElement | null) {
+    if (el && !initialFocusDone.current && !chatDom.composerFocused()) {
+      initialFocusDone.current = true;
+      el.focus({ preventScroll: true });
+    }
+  }
+
   function toggle(label: string) {
     onChange(
       value.includes(label)
@@ -45,9 +55,10 @@ function MultiChoiceInput({
       aria-describedby={describedBy}
       className="flex flex-col gap-1"
     >
-      {options.map((option) => (
+      {options.map((option, index) => (
         <ChoiceRow
           key={option.label}
+          ref={index === 0 ? registerFirst : undefined}
           kind="check"
           selected={value.includes(option.label)}
           label={option.label}

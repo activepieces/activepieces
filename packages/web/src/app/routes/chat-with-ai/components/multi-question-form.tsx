@@ -233,7 +233,10 @@ export function MultiQuestionForm({
             size="sm"
             className="px-3.5 font-medium"
             disabled={!currentAnswer}
-            onClick={handleNext}
+            onClick={(e) => {
+              if (e.detail > 1) return;
+              handleNext();
+            }}
           >
             {primaryLabel}
           </Button>

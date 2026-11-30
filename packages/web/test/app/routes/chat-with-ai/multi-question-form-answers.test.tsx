@@ -77,6 +77,50 @@ describe('MultiQuestionForm answers', () => {
     );
   });
 
+  it('does not skip a middle question when Next is double-clicked', async () => {
+    render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION, FOLDER_QUESTION, MULTI_QUESTION]}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Gmail'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByText('Archive'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByText('Which inbox?');
+    const next = screen.getByRole('button', { name: 'Next' });
+    fireEvent.click(next, { detail: 1 });
+    fireEvent.click(next, { detail: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(screen.getByText('Which folder?')).toBeTruthy();
+    expect(screen.queryByText('Which numbers?')).toBeNull();
+  });
+
+  it('does not send early when Next is double-clicked after Back', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION, FOLDER_QUESTION]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Gmail'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByText('Archive'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByText('Which inbox?');
+    const next = screen.getByRole('button', { name: 'Next' });
+    fireEvent.click(next, { detail: 1 });
+    fireEvent.click(next, { detail: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('keeps the earlier answer when going back', async () => {
     render(
       <MultiQuestionForm

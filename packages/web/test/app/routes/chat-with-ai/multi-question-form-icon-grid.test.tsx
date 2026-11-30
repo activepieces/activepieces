@@ -1,17 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MultiQuestionForm } from '@/app/routes/chat-with-ai/components/multi-question-form';
 import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
-
-afterEach(() => {
-  cleanup();
-});
 
 describe('MultiQuestionForm icon grid', () => {
   it('lets you type your own answer under the icon grid', () => {
