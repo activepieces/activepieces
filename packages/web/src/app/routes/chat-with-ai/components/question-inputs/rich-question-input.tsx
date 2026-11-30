@@ -44,6 +44,7 @@ const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
   const hours = String(Math.floor(i / 2)).padStart(2, '0');
   return `${hours}:${i % 2 === 0 ? '00' : '30'}`;
 });
+const WORKDAY_START = '09:00';
 const TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   hour: 'numeric',
   minute: '2-digit',
@@ -62,7 +63,7 @@ const SATURDAY_REGIONS = new Set(
 );
 
 const CALENDAR_CLASS_NAMES = {
-  root: 'w-[312px] max-w-full',
+  root: 'w-full @[520px]:w-[312px]',
   months: 'relative flex w-full flex-col',
   month: 'flex w-full flex-col gap-1',
   nav: 'absolute top-0 right-1 flex h-8 items-center gap-2',
@@ -74,17 +75,17 @@ const CALENDAR_CLASS_NAMES = {
   caption_label: 'text-sm font-medium text-gray-12 select-none',
   weekdays: 'flex',
   weekday:
-    'flex h-7 w-[41px] min-w-9 shrink items-center justify-center text-[13px] leading-5 font-normal text-gray-9 select-none',
+    'flex h-7 w-[41px] min-w-9 flex-1 items-center @[520px]:flex-none justify-center text-[13px] leading-5 font-normal text-gray-9 select-none',
   week: 'flex',
-  day: 'flex h-9 w-[41px] min-w-9 shrink items-center justify-center p-0 text-center select-none',
+  day: 'flex h-9 w-[41px] min-w-9 flex-1 items-center @[520px]:flex-none justify-center p-0 text-center select-none',
   day_button:
     'size-8 min-w-0 rounded-lg p-0 text-sm font-normal text-inherit transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 data-quiet:focus-visible:border-transparent data-quiet:focus-visible:ring-0 data-[selected-single=true]:font-medium data-[selected-single=true]:text-on-accent data-[selected-single=true]:hover:bg-accent-9 data-[range-start=true]:rounded-lg data-[range-end=true]:rounded-lg data-[range-start=true]:font-medium data-[range-end=true]:font-medium data-[range-start=true]:hover:bg-accent-9 data-[range-end=true]:hover:bg-accent-9 data-[range-middle=true]:bg-transparent data-[range-middle=true]:hover:bg-accent-3',
   today: 'text-gray-12',
   outside: 'text-gray-8 aria-selected:text-gray-8',
   disabled: 'pointer-events-none text-gray-8 opacity-100',
-  range_start: 'rounded-l-lg bg-accent-2',
-  range_middle: 'bg-accent-2',
-  range_end: 'rounded-r-lg bg-accent-2',
+  range_start: 'bg-linear-to-r from-transparent from-50% to-accent-2 to-50%',
+  range_middle: 'bg-accent-2 first:rounded-l-lg last:rounded-r-lg',
+  range_end: 'bg-linear-to-l from-transparent from-50% to-accent-2 to-50%',
 };
 const CALENDAR_CLASS =
   'bg-transparent p-0 text-gray-12 [--cell-size:--spacing(9)]';
@@ -286,87 +287,91 @@ function DateInput({
   }
 
   return (
-    <div
-      ref={focusOnMount}
-      role="group"
-      aria-labelledby={labelId}
-      aria-describedby={describedBy}
-      className="flex flex-wrap gap-4"
-    >
-      {mode === 'single' ? (
-        <Calendar
-          mode="single"
-          month={month}
-          onMonthChange={setMonth}
-          weekStartsOn={firstDayOfWeek()}
-          selected={selected}
-          className={CALENDAR_CLASS}
-          classNames={CALENDAR_CLASS_NAMES}
-          onSelect={(date) =>
-            onChange({
-              display: date ? format(date, 'MMM d, yyyy') : '',
-              value: date,
-            })
-          }
-        />
-      ) : (
-        <Calendar
-          mode="range"
-          month={month}
-          onMonthChange={setMonth}
-          weekStartsOn={firstDayOfWeek()}
-          selected={range}
-          className={CALENDAR_CLASS}
-          classNames={CALENDAR_CLASS_NAMES}
-          onSelect={(next) =>
-            onChange({
-              display: formatRange(next),
-              value: next,
-            })
-          }
-        />
-      )}
-      {mode === 'single' && (
-        <div
-          role="radiogroup"
-          aria-labelledby={labelId}
-          className="flex min-w-48 flex-1 flex-col gap-1"
-        >
-          {quickPicks.map((quick, index) => {
-            const isSelected = index === selectedPick;
-            return (
-              <ChoiceRow
-                key={quick.label}
-                ref={(el) => {
-                  pickRefs.current[index] = el;
-                }}
-                kind="plain"
-                selected={isSelected}
-                label={quick.label}
-                trailing={
-                  isSelected
-                    ? SHORT_DATE_FORMATTER.format(quick.date)
-                    : undefined
-                }
-                tabIndex={index === tabStop ? 0 : -1}
-                onSelect={() => pick(quick.date)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-                    e.preventDefault();
-                    movePick(index, 1);
-                  } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-                    e.preventDefault();
-                    movePick(index, -1);
-                  } else if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    pick(quick.date);
+    <div className="@container">
+      <div
+        ref={focusOnMount}
+        role="group"
+        aria-labelledby={labelId}
+        aria-describedby={describedBy}
+        className="flex flex-wrap gap-4"
+      >
+        {mode === 'single' ? (
+          <Calendar
+            mode="single"
+            fixedWeeks
+            month={month}
+            onMonthChange={setMonth}
+            weekStartsOn={firstDayOfWeek()}
+            selected={selected}
+            className={CALENDAR_CLASS}
+            classNames={CALENDAR_CLASS_NAMES}
+            onSelect={(date) =>
+              onChange({
+                display: date ? format(date, 'MMM d, yyyy') : '',
+                value: date,
+              })
+            }
+          />
+        ) : (
+          <Calendar
+            mode="range"
+            fixedWeeks
+            month={month}
+            onMonthChange={setMonth}
+            weekStartsOn={firstDayOfWeek()}
+            selected={range}
+            className={CALENDAR_CLASS}
+            classNames={CALENDAR_CLASS_NAMES}
+            onSelect={(next) =>
+              onChange({
+                display: formatRange(next),
+                value: next,
+              })
+            }
+          />
+        )}
+        {mode === 'single' && (
+          <div
+            role="radiogroup"
+            aria-labelledby={labelId}
+            className="flex min-w-48 flex-1 flex-col gap-1 pb-10"
+          >
+            {quickPicks.map((quick, index) => {
+              const isSelected = index === selectedPick;
+              return (
+                <ChoiceRow
+                  key={quick.label}
+                  ref={(el) => {
+                    pickRefs.current[index] = el;
+                  }}
+                  kind="plain"
+                  selected={isSelected}
+                  label={quick.label}
+                  trailing={
+                    isSelected
+                      ? SHORT_DATE_FORMATTER.format(quick.date)
+                      : undefined
                   }
-                }}
-              />
-            );
-          })}
-        </div>
-      )}
+                  tabIndex={index === tabStop ? 0 : -1}
+                  onSelect={() => pick(quick.date)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      movePick(index, 1);
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      movePick(index, -1);
+                    } else if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      pick(quick.date);
+                    }
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -398,6 +403,9 @@ function TimeInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const centerRef = useCallback((el: HTMLElement | null) => {
     el?.scrollIntoView({ block: 'center' });
+  }, []);
+  const workdayRef = useCallback((el: HTMLElement | null) => {
+    el?.scrollIntoView({ block: 'start' });
   }, []);
   const nearestRef = useCallback((el: HTMLElement | null) => {
     el?.scrollIntoView({ block: 'nearest' });
@@ -566,6 +574,8 @@ function TimeInput({
                     ? nearestRef
                     : isSelected && active === null
                     ? centerRef
+                    : !filled && active === null && slotValue === WORKDAY_START
+                    ? workdayRef
                     : undefined
                 }
                 onMouseDown={(e) => e.preventDefault()}
@@ -738,8 +748,6 @@ function ColorInput({
             );
           })}
         </div>
-      </StepSlot>
-      <StepSlot slot={slot}>
         <div
           className={cn(
             'flex h-11 w-[136px] items-center gap-2 rounded-lg border px-3 transition-colors duration-(--dur-micro) ease-[ease] focus-within:ring-1 focus-within:ring-gray-8',
@@ -775,7 +783,7 @@ function ColorInput({
             onBlur={() => {
               if (normalized) onDraftChange(undefined);
             }}
-            className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-5 text-gray-12 uppercase shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+            className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] md:text-[13px] leading-5 text-gray-12 uppercase shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
           />
         </div>
       </StepSlot>

@@ -217,6 +217,7 @@ export function MultiQuestionForm({
     footerQuestion.type === 'time' ||
     footerQuestion.type === 'slider' ||
     footerQuestion.type === 'color';
+  const levelFooter = footerQuestion.type === 'date';
 
   return (
     <motion.div
@@ -231,114 +232,123 @@ export function MultiQuestionForm({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
-        <AnimatePresence
-          mode="wait"
-          custom={stepDirection}
-          onExitComplete={() => {
-            changingStep.current = false;
-            setShownStep(currentStep);
-          }}
-        >
-          <motion.div
-            key={`step-${currentStep}`}
-            className="flex flex-col gap-3"
+        <div className="grid gap-y-3">
+          <AnimatePresence
+            mode="wait"
             custom={stepDirection}
-            variants={stepVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
+            onExitComplete={() => {
+              changingStep.current = false;
+              setShownStep(currentStep);
+            }}
           >
-            <div className="flex flex-col">
-              <div id={titleId} className="text-sm font-medium text-gray-12">
-                {q.question}
+            <motion.div
+              key={`step-${currentStep}`}
+              className="col-start-1 row-start-1 flex flex-col gap-3"
+              custom={stepDirection}
+              variants={stepVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+            >
+              <div className="flex flex-col">
+                <div id={titleId} className="text-sm font-medium text-gray-12">
+                  {q.question}
+                </div>
+                {meta &&
+                  (q.type === 'time' ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div
+                          id={metaId}
+                          tabIndex={0}
+                          className="w-fit rounded-sm text-[13px] leading-5 text-gray-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
+                        >
+                          {meta}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>{zone}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <div
+                      id={metaId}
+                      className="text-[13px] leading-5 text-gray-11"
+                    >
+                      {meta}
+                    </div>
+                  ))}
               </div>
-              {meta &&
-                (q.type === 'time' ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div
-                        id={metaId}
-                        tabIndex={0}
-                        className="w-fit rounded-sm text-[13px] leading-5 text-gray-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
-                      >
-                        {meta}
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>{zone}</TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <div
-                    id={metaId}
-                    className="text-[13px] leading-5 text-gray-11"
-                  >
-                    {meta}
-                  </div>
-                ))}
-            </div>
-            {isChoiceQuestion(q) ? (
-              <ChoiceBody
-                question={q}
-                labelId={titleId}
-                describedBy={meta ? metaId : undefined}
-                answer={answers[currentStep]}
-                customOpen={customOpen[currentStep] === true}
-                onSelect={selectOption}
-                onOpenCustom={openCustom}
-                onCustomChange={changeCustom}
-                onSubmit={handleNext}
-              />
-            ) : (
-              <RichQuestionInput
-                question={q}
-                fieldId={fieldId}
-                labelId={titleId}
-                describedBy={meta ? metaId : undefined}
-                displayValue={answers[currentStep] ?? ''}
-                value={answerValues[currentStep]}
-                draft={inputDrafts[currentStep]}
-                slot={slot}
-                onDraftChange={setInputDraft}
-                onChange={setRichAnswer}
-                onSubmit={handleNext}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-1">
-          <div ref={setSlot} className="contents" />
+              {isChoiceQuestion(q) ? (
+                <ChoiceBody
+                  question={q}
+                  labelId={titleId}
+                  describedBy={meta ? metaId : undefined}
+                  answer={answers[currentStep]}
+                  customOpen={customOpen[currentStep] === true}
+                  onSelect={selectOption}
+                  onOpenCustom={openCustom}
+                  onCustomChange={changeCustom}
+                  onSubmit={handleNext}
+                />
+              ) : (
+                <RichQuestionInput
+                  question={q}
+                  fieldId={fieldId}
+                  labelId={titleId}
+                  describedBy={meta ? metaId : undefined}
+                  displayValue={answers[currentStep] ?? ''}
+                  value={answerValues[currentStep]}
+                  draft={inputDrafts[currentStep]}
+                  slot={slot}
+                  onDraftChange={setInputDraft}
+                  onChange={setRichAnswer}
+                  onSubmit={handleNext}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
           <div
             className={cn(
-              'ms-auto flex items-center justify-end gap-2',
-              !hasSlot && 'w-full',
+              'col-start-1 flex flex-wrap items-center gap-x-4 gap-y-3 pt-1',
+              levelFooter
+                ? 'row-start-1 self-end justify-self-end'
+                : 'row-start-2',
             )}
           >
-            {footerStep > 0 && (
+            <div ref={setSlot} className="contents" />
+            <div
+              className={cn(
+                'ms-auto flex items-center justify-end gap-2',
+                !hasSlot && !levelFooter && 'w-full',
+              )}
+            >
+              {footerStep > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    'gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5',
+                    !hasSlot && 'me-auto',
+                  )}
+                  onClick={() => goBack(currentStep)}
+                >
+                  <ChevronLeft />
+                  {t('Back')}
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="ghost"
                 size="sm"
-                className={cn(
-                  'gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5',
-                  !hasSlot && 'me-auto',
-                )}
-                onClick={() => goBack(currentStep)}
+                className="px-3.5 font-medium"
+                disabled={!footerAnswer}
+                onClick={(e) => {
+                  if (e.detail > 1) return;
+                  handleNext();
+                }}
               >
-                <ChevronLeft />
-                {t('Back')}
+                {primaryLabel}
               </Button>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              className="px-3.5 font-medium"
-              disabled={!footerAnswer}
-              onClick={(e) => {
-                if (e.detail > 1) return;
-                handleNext();
-              }}
-            >
-              {primaryLabel}
-            </Button>
+            </div>
           </div>
         </div>
       </StatusCard>
