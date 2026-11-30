@@ -1,7 +1,12 @@
-import { environmentMigrations } from '@activepieces/server-utils'
+import { isNil } from '@activepieces/core-utils'
+import { ExecutionMode } from '@activepieces/shared'
 
 function env(prop: string) {
-    return environmentMigrations.migrate(prop)
+    const value = process.env[prop]
+    if (prop === WorkerSystemProp.EXECUTION_MODE && !isNil(value) && !EXECUTION_MODES.includes(value)) {
+        return undefined
+    }
+    return value
 }
 
 function getApiUrl(): string {
@@ -92,3 +97,5 @@ export const system = {
 }
 
 export { getApiUrl, getSocketUrl }
+
+const EXECUTION_MODES: string[] = Object.values(ExecutionMode)

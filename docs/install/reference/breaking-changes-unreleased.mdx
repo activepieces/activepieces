@@ -8,6 +8,22 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Three retired environment values are no longer accepted
+
+Activepieces used to rewrite three old values at startup. It no longer does, and the app now refuses to start when `AP_EXECUTION_MODE`, `AP_DB_TYPE` or `AP_REDIS_TYPE` holds a value it does not recognise:
+
+- `AP_QUEUE_MODE` is no longer read. `AP_QUEUE_MODE=MEMORY` used to select the in-memory Redis.
+- `AP_EXECUTION_MODE=SANDBOXED` is refused. It used to mean `SANDBOX_PROCESS`.
+- `AP_DB_TYPE=SQLITE3` is refused. It used to mean `PGLITE`.
+
+#### What you need to do
+
+Before you upgrade, check your environment for these values and replace them:
+
+- `AP_QUEUE_MODE=MEMORY` → `AP_REDIS_TYPE=MEMORY`. Remove `AP_QUEUE_MODE` in every case; `AP_QUEUE_MODE=REDIS` never had an effect.
+- `AP_EXECUTION_MODE=SANDBOXED` → `AP_EXECUTION_MODE=SANDBOX_PROCESS`.
+- `AP_DB_TYPE=SQLITE3` → `AP_DB_TYPE=PGLITE`. Your data is still moved from SQLite to PGLite on first start.
+
 #### `AP_CACHE_BASE_PATH` is removed
 
 Workers no longer read `AP_CACHE_BASE_PATH`. The piece and code cache is always the `cache` folder under the worker's working directory: `/usr/src/app/cache` in the main image, and `/app/cache` in the worker-only image built with `Dockerfile.worker`. The main image already used that path by default. The worker-only image used `/tmp/cache`.

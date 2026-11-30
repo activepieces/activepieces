@@ -1,5 +1,4 @@
 import { assertNotNullOrUndefined } from '@activepieces/core-utils'
-import { environmentMigrations } from '@activepieces/server-utils'
 
 export type SystemProp = AppSystemProp
 
@@ -165,7 +164,7 @@ export const environmentVariables = {
         return value ? value === 'true' : undefined
     },
     getEnvironment: (prop: AppSystemProp): string | undefined => {
-        return environmentMigrations.migrate('AP_' + prop)
+        return process.env['AP_' + prop]
     },
     getEnvironmentOrThrow: (prop: AppSystemProp): string => {
         const value = environmentVariables.getEnvironment(prop)
@@ -173,4 +172,3 @@ export const environmentVariables = {
         return value
     },
 }
-
