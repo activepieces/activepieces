@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
 import { ticktickAuth } from '../auth';
 import { tickTickApiCall } from '../common/client';
@@ -112,7 +112,7 @@ export const updateTaskAction = createAction({
 		if (startDate)
 			updateTaskParams['startDate'] = dayjs(startDate).format('YYYY-MM-DDTHH:mm:ssZZ');
 		if (dueDate) updateTaskParams['dueDate'] = dayjs(dueDate).format('YYYY-MM-DDTHH:mm:ssZZ');
-		if (priority !== undefined && priority !== null) updateTaskParams['priority'] = priority;
+		if (!isNil(priority) && String(priority) !== '') updateTaskParams['priority'] = priority;
 
 		const response = await tickTickApiCall({
 			accessToken: context.auth.access_token,
