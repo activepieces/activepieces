@@ -12,7 +12,6 @@ import { exceptionHandler } from '../helper/exception-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { fileRepo } from './file.service'
-import { s3Credentials } from './s3-credentials'
 
 export const s3Helper = (log: FastifyBaseLogger) => ({
     async constructS3Key(platformId: string | undefined, projectId: ProjectId | undefined, type: FileType, fileId: string): Promise<string> {
@@ -211,18 +210,14 @@ const getS3Client = (): S3 => {
         options.requestChecksumCalculation = 'WHEN_REQUIRED'
         options.responseChecksumValidation = 'WHEN_REQUIRED'
     }
-    const credentials = s3Credentials.resolve({
-        useIrsa: useIRSA ?? false,
-        accessKeyId: system.get<string>(AppSystemProp.S3_ACCESS_KEY_ID),
-        secretAccessKey: system.get<string>(AppSystemProp.S3_SECRET_ACCESS_KEY),
-    })
-    if (credentials.type === 'incomplete') {
-        system.getOrThrow<string>(AppSystemProp[credentials.missing])
-    }
-    if (credentials.type === 'static') {
+    const hasNoStaticKeys = isNil(system.get(AppSystemProp.S3_ACCESS_KEY_ID)) && isNil(system.get(AppSystemProp.S3_SECRET_ACCESS_KEY))
+    const useDefaultCredentials = useIRSA || hasNoStaticKeys
+    if (!useDefaultCredentials) {
+        const accessKeyId = system.getOrThrow<string>(AppSystemProp.S3_ACCESS_KEY_ID)
+        const secretAccessKey = system.getOrThrow<string>(AppSystemProp.S3_SECRET_ACCESS_KEY)
         options.credentials = {
-            accessKeyId: credentials.accessKeyId,
-            secretAccessKey: credentials.secretAccessKey,
+            accessKeyId,
+            secretAccessKey,
         }
     }
     cachedS3Client = new S3(options)
