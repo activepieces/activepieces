@@ -42,18 +42,24 @@ export function FeedbackDialog({
         comment: comment.trim() || undefined,
       }),
     onSuccess: () => {
-      handleOpenChange(false);
+      close();
       toast.success(t('Thanks for your feedback'));
     },
   });
 
+  const close = () => {
+    setReasons(new Set());
+    setComment('');
+    mutation.reset();
+    onOpenChange(false);
+  };
+
   const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      setReasons(new Set());
-      setComment('');
-      mutation.reset();
+    if (next) {
+      onOpenChange(true);
+    } else if (!mutation.isPending) {
+      close();
     }
-    onOpenChange(next);
   };
 
   const toggleReason = (reason: AgentFeedbackReason) => {
