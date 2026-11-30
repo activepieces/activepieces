@@ -6,7 +6,7 @@ export class PlatformUsersPage extends BasePage {
 
   async open(): Promise<void> {
     const listed = this.page.waitForResponse(isUsersList);
-    await this.visit();
+    await this.page.goto(`${this.url}?limit=${MAX_PAGE_SIZE}`);
     expect((await listed).status(), 'The users request failed').toBe(200);
   }
 
@@ -18,6 +18,7 @@ export class PlatformUsersPage extends BasePage {
     expect(response.status(), `Deactivating ${email} failed: ${await response.text()}`).toBe(200);
     const user: { status: string } = await response.json();
     expect(user.status).toBe('INACTIVE');
+    await this.page.goto(`${this.url}?status=INACTIVE&limit=${MAX_PAGE_SIZE}`);
     await expect(this.row(email)).toContainText('Deactivated');
   }
 
@@ -108,8 +109,12 @@ export class ProjectRolesPage extends BasePage {
 }
 
 function isUsersList(response: Response): boolean {
-  return response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/users';
+  return response.request().method() === 'GET' && new URL(response.url()).pathname === USERS_TABLE_PATH;
 }
+
+const USERS_TABLE_PATH = '/api/v1/users/with-invitations';
+
+const MAX_PAGE_SIZE = 50;
 
 function isRolesList(response: Response): boolean {
   return response.request().method() === 'GET' && new URL(response.url()).pathname === ROLES_PATH;
