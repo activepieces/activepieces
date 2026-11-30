@@ -62,7 +62,8 @@ export const getEmployeeListing = createAction({
     }),
     page_size: Property.ShortText({
       displayName: 'Page Size',
-      description: 'Maximum results per call (1-9999, default: 10)',
+      description:
+        'Maximum results per call (1-9999, default: 10; at most 10 when Enrich Profiles is Enrich)',
       required: false,
     }),
     employment_status: Property.StaticDropdown({
@@ -157,7 +158,7 @@ export const getEmployeeListing = createAction({
     }),
   },
   async run(context) {
-    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    const pageSize = parsePageSize({ value: context.propsValue.page_size, min: 1, max: 9999, enrichProfiles: context.propsValue.enrich_profiles });
     return await enrichlayerApiCall({
       apiKey: context.auth.secret_text,
       path: ENDPOINTS.EMPLOYEE_LISTING,

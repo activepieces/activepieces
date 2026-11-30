@@ -8,6 +8,7 @@ import { isNil } from '@activepieces/pieces-framework';
 
 const MAX_VENDOR_TEXT = 500;
 const REQUEST_TIMEOUT_MS = 120_000;
+const ENRICHED_PAGE_SIZE_MAX = 10;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,7 +39,7 @@ function statusHint(status: number): string {
     case 401:
       return 'the API key is invalid; check the connection';
     case 403:
-      return 'the account is out of credits; top up credits in the Enrich Layer dashboard';
+      return 'the account is out of credits or the API key is disabled; check credits and the key in the Enrich Layer dashboard';
     case 404:
       return 'no matching record was found (not charged)';
     case 410:
@@ -88,13 +89,25 @@ function toEnrichlayerError({
     error instanceof Error
       ? error.name === 'TimeoutError' || error.name === 'AbortError'
         ? 'the request timed out'
-        : error.message.slice(0, 200)
+        : `${error.message.slice(0, 200)}${causeText(error.cause)}`
       : String(error).slice(0, 200);
   return new EnrichlayerApiError({
     message: `Enrich Layer request to ${path} could not be completed: ${reason}`,
     httpStatus: undefined,
     responseBody: undefined,
   });
+}
+
+function causeText(cause: unknown): string {
+  if (!isRecord(cause) && !(cause instanceof Error)) {
+    return '';
+  }
+  const code = Reflect.get(cause, 'code');
+  const message = Reflect.get(cause, 'message');
+  const parts = [code, message].filter(
+    (part): part is string => typeof part === 'string' && part.trim() !== '',
+  );
+  return parts.length === 0 ? '' : ` (${parts.join(' ').slice(0, 200)})`;
 }
 
 function filterQueryParams(
@@ -164,17 +177,28 @@ export function requireAtLeastOne({
 
 export function parsePageSize({
   value,
+  min,
+  max,
+  enrichProfiles,
 }: {
   value: string | undefined;
+  min: number;
+  max: number;
+  enrichProfiles?: string;
 }): string | undefined {
   if (isNil(value) || value.trim() === '') {
     return undefined;
   }
   const text = value.trim();
   const size = Number(text);
-  if (!/^\d+$/.test(text) || !Number.isInteger(size) || size < 1 || size > 9999) {
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(size) || size < min || size > max) {
     throw new Error(
-      `Page Size must be a whole number from 1 to 9999 (got "${text.slice(0, 50)}").`,
+      `Page Size must be a whole number from ${min} to ${max} (got "${text.slice(0, 50)}").`,
+    );
+  }
+  if (enrichProfiles === 'enrich' && size > ENRICHED_PAGE_SIZE_MAX) {
+    throw new Error(
+      `Page Size must be ${ENRICHED_PAGE_SIZE_MAX} or less when Enrich Profiles is set to Enrich (got ${size}).`,
     );
   }
   return String(size);

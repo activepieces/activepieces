@@ -185,6 +185,10 @@ const outputSchema: OutputSchema = {
           "format": "boolean"
         }
       ]
+    },
+    {
+      "key": "updates",
+      "label": "Recent Updates"
     }
   ]
 };
@@ -268,11 +272,12 @@ export const getCompanyProfile = createAction({
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description:
+        'Control how cached data is used. When left empty, Enrich Layer uses its default (If Recent).',
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },

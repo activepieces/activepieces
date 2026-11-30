@@ -10,6 +10,9 @@ import { getCreditBalance } from '../src/lib/actions/get-credit-balance';
 import { getEmployeeCount } from '../src/lib/actions/get-employee-count';
 import { getCompanySearch } from '../src/lib/actions/get-company-search';
 import { getPersonalEmail } from '../src/lib/actions/get-personal-email';
+import { getPersonalContact } from '../src/lib/actions/get-personal-contact';
+import { getEmployeeListing } from '../src/lib/actions/get-employee-listing';
+import { getStudentListing } from '../src/lib/actions/get-student-listing';
 
 function mockSuccess({ body }: { body: unknown }) {
   return vi
@@ -64,7 +67,7 @@ describe('enrichlayerApiCall', () => {
 
   it.each([
     [401, 'API key is invalid'],
-    [403, 'out of credits'],
+    [403, 'out of credits or the API key is disabled'],
     [404, 'no matching record'],
     [429, 'rate limit'],
     [503, 'not charged'],
@@ -165,15 +168,64 @@ describe('input validation', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['abc', '0', '10000', '1.5', '-3'])('rejects page size %s before any request', async (pageSize) => {
+  it.each(['abc', '0', '101', '1.5', '-3'])('Company Search rejects page size %s before any request', async (pageSize) => {
     const spy = mockSuccess({ body: {} });
     await expect(runAction({ action: getCompanySearch, propsValue: { page_size: pageSize } })).rejects.toThrow(
-      'Page Size must be a whole number from 1 to 9999',
+      'Page Size must be a whole number from 1 to 100',
+    );
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('Personal Email and Personal Contact accept 0 (no limit) and reject non-numbers', async () => {
+    const spy = mockSuccess({ body: {} });
+    await runAction({ action: getPersonalEmail, propsValue: { profile_url: 'https://x', page_size: '0' } });
+    await runAction({ action: getPersonalContact, propsValue: { profile_url: 'https://x', page_size: '0' } });
+    expect(spy.mock.calls[0][0].queryParams).toEqual({ profile_url: 'https://x', page_size: '0' });
+    expect(spy.mock.calls[1][0].queryParams).toEqual({ profile_url: 'https://x', page_size: '0' });
+    await expect(
+      runAction({ action: getPersonalEmail, propsValue: { profile_url: 'https://x', page_size: 'abc' } }),
+    ).rejects.toThrow('Page Size');
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('Personal Email and Personal Contact require exactly one URL', async () => {
+    const spy = mockSuccess({ body: {} });
+    await expect(runAction({ action: getPersonalEmail, propsValue: {} })).rejects.toThrow('exactly one');
+    await expect(
+      runAction({ action: getPersonalContact, propsValue: { profile_url: 'a', facebook_profile_url: 'b' } }),
+    ).rejects.toThrow('exactly one');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('Employee Listing allows 9999 but caps enriched pages at 10', async () => {
+    const spy = mockSuccess({ body: {} });
+    await runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '9999' } });
+    expect(spy).toHaveBeenCalledTimes(1);
+    await expect(
+      runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '10000' } }),
+    ).rejects.toThrow('from 1 to 9999');
+    await expect(
+      runAction({ action: getEmployeeListing, propsValue: { url: 'https://x', page_size: '11', enrich_profiles: 'enrich' } }),
+    ).rejects.toThrow('10 or less when Enrich Profiles');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Student Listing accepts up to 200000', async () => {
+    const spy = mockSuccess({ body: {} });
+    await runAction({ action: getStudentListing, propsValue: { page_size: '200000' } });
+    expect(spy).toHaveBeenCalledTimes(1);
+    await expect(runAction({ action: getStudentListing, propsValue: { page_size: '200001' } })).rejects.toThrow(
+      'from 1 to 200000',
+    );
+  });
+
+  it('includes the network error cause', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
+      new Error('fetch failed', { cause: { code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND enrichlayer.com' } }),
     );
     await expect(
-      runAction({ action: getPersonalEmail, propsValue: { profile_url: 'https://x', page_size: pageSize } }),
-    ).rejects.toThrow('Page Size');
-    expect(spy).not.toHaveBeenCalled();
+      enrichlayerApiCall({ apiKey: 'k', path: '/api/v2/x', queryParams: {} }),
+    ).rejects.toThrow('fetch failed (ENOTFOUND getaddrinfo ENOTFOUND enrichlayer.com)');
   });
 
   it('sends a valid page size trimmed', async () => {

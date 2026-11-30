@@ -141,6 +141,11 @@ const outputSchema: OutputSchema = {
               "format": "number"
             }
           ]
+        },
+        {
+          "key": "company_facebook_profile_url",
+          "label": "Company Facebook URL",
+          "format": "url"
         }
       ]
     },
@@ -207,6 +212,28 @@ const outputSchema: OutputSchema = {
               "format": "number"
             }
           ]
+        },
+        {
+          "key": "description",
+          "label": "Description"
+        },
+        {
+          "key": "grade",
+          "label": "Grade"
+        },
+        {
+          "key": "activities_and_societies",
+          "label": "Activities and Societies"
+        },
+        {
+          "key": "logo_url",
+          "label": "School Logo",
+          "format": "image"
+        },
+        {
+          "key": "school_facebook_profile_url",
+          "label": "School Facebook URL",
+          "format": "url"
         }
       ]
     },
@@ -302,6 +329,66 @@ const outputSchema: OutputSchema = {
           "format": "boolean"
         }
       ]
+    },
+    {
+      "key": "accomplishment_organisations",
+      "label": "Organisations"
+    },
+    {
+      "key": "accomplishment_publications",
+      "label": "Publications"
+    },
+    {
+      "key": "accomplishment_honors_awards",
+      "label": "Honors and Awards"
+    },
+    {
+      "key": "accomplishment_patents",
+      "label": "Patents"
+    },
+    {
+      "key": "accomplishment_courses",
+      "label": "Courses"
+    },
+    {
+      "key": "accomplishment_projects",
+      "label": "Projects"
+    },
+    {
+      "key": "accomplishment_test_scores",
+      "label": "Test Scores"
+    },
+    {
+      "key": "languages_and_proficiencies",
+      "label": "Languages and Proficiencies"
+    },
+    {
+      "key": "volunteer_work",
+      "label": "Volunteer Work"
+    },
+    {
+      "key": "recommendations",
+      "label": "Recommendations"
+    },
+    {
+      "key": "activities",
+      "label": "Activities"
+    },
+    {
+      "key": "articles",
+      "label": "Articles"
+    },
+    {
+      "key": "groups",
+      "label": "Groups"
+    },
+    {
+      "key": "people_also_viewed",
+      "label": "People Also Viewed"
+    },
+    {
+      "key": "similarly_named_profiles",
+      "label": "Similarly Named Profiles"
     }
   ]
 };
@@ -430,11 +517,12 @@ export const getPersonProfile = createAction({
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description:
+        'Control how cached data is used. When left empty, Enrich Layer uses its default (If Recent).',
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },

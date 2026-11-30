@@ -202,7 +202,8 @@ export const getCompanySearch = createAction({
     }),
     page_size: Property.ShortText({
       displayName: 'Page Size',
-      description: 'Maximum results per call (1-100, default: 100)',
+      description:
+        'Maximum results per call (1-100, default: 100; at most 10 when Enrich Profiles is Enrich)',
       required: false,
     }),
     enrich_profiles: Property.StaticDropdown({
@@ -229,7 +230,7 @@ export const getCompanySearch = createAction({
     }),
   },
   async run(context) {
-    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    const pageSize = parsePageSize({ value: context.propsValue.page_size, min: 1, max: 100, enrichProfiles: context.propsValue.enrich_profiles });
     return await enrichlayerApiCall({
       apiKey: context.auth.secret_text,
       path: ENDPOINTS.COMPANY_SEARCH,

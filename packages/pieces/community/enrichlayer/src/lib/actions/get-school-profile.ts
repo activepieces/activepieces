@@ -145,6 +145,26 @@ const outputSchema: OutputSchema = {
     {
       "key": "affiliated_companies",
       "label": "Affiliated Organizations"
+    },
+    {
+      "key": "updates",
+      "label": "Recent Updates"
+    },
+    {
+      "key": "meta",
+      "label": "Metadata",
+      "children": [
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "thin_profile",
+          "label": "Thin Profile",
+          "format": "boolean"
+        }
+      ]
     }
   ]
 };

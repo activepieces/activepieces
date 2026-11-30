@@ -24,7 +24,7 @@ export const getWorkEmailLookup = createAction({
   description:
     'Queue a work email lookup for a professional network profile (3 credits). The email is not returned in this step: it is delivered later to the Callback URL, or shown in the Work Email Lookup log in the Enrich Layer dashboard. The step output only has the queue count and a note.',
   audience: 'both',
-  classification: 'READ',
+  classification: 'WRITE',
   outputSchema,
   aiMetadata: {
     description:

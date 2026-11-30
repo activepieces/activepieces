@@ -27,13 +27,13 @@ export const getRoleLookup = createAction({
   auth: enrichlayerAuth,
   displayName: 'Look Up Role at Company',
   description:
-    'Find the person who most closely matches a specified role at a company (3 credits)',
+    'Find the person who most closely matches a specified role at a company (3 credits, charged even when no person is found)',
   audience: 'both',
   classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:
-      'Find the single person who best matches a given role (e.g. "ceo", "vp of engineering") at a named company. Read-only and safe to retry. Use when you need the one person holding a role; to get many people by job-title keyword use Search Company Employees. Profile enrichment adds a credit.',
+      'Find the single person who best matches a given role (e.g. "ceo", "vp of engineering") at a named company. Read-only and safe to retry; credits are charged even when the result is null. Use when you need the one person holding a role; to get many people by job-title keyword use Search Company Employees. Profile enrichment adds a credit.',
     idempotent: true,
   },
   props: {

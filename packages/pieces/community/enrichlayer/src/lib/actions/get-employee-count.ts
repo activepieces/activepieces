@@ -11,6 +11,11 @@ const outputSchema: OutputSchema = {
       "format": "number"
     },
     {
+      "key": "estimated_employee_count",
+      "label": "Estimated Employee Count",
+      "format": "number"
+    },
+    {
       "key": "total_employee",
       "label": "Total Employees",
       "format": "number"
