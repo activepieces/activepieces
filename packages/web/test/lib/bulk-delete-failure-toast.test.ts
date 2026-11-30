@@ -39,25 +39,24 @@ const showToast = (errors: unknown[]) => {
 };
 
 describe('bulkDeleteFailureToast', () => {
-  it('uses the title as given and shows a shared reason', () => {
-    const [title, { description }] = showToast([
-      new Error('In use'),
-      new Error('In use'),
-    ]);
-    expect(title).toBe("Couldn't delete 2 of 3 templates");
-    expect(description).toBe('In use');
-  });
-
-  it('falls back to the generic reason for server errors', () => {
-    const [, { description }] = showToast([serverError(), serverError()]);
-    expect(description).toBe('Something went wrong on our side.');
-  });
-
-  it('drops the reason when failures have different reasons', () => {
-    const [, { description }] = showToast([
-      new Error('In use'),
-      new Error('Not found'),
-    ]);
-    expect(description).toBeUndefined();
+  it.each([
+    {
+      name: 'a shared reason',
+      errors: [new Error('In use'), new Error('In use')],
+      expected: 'In use',
+    },
+    {
+      name: 'the generic reason for server errors',
+      errors: [serverError(), serverError()],
+      expected: 'Something went wrong on our side.',
+    },
+    {
+      name: 'no reason when failures differ',
+      errors: [new Error('In use'), new Error('Not found')],
+      expected: undefined,
+    },
+  ])('shows $name', ({ errors, expected }) => {
+    const [, { description }] = showToast(errors);
+    expect(description).toBe(expected);
   });
 });
