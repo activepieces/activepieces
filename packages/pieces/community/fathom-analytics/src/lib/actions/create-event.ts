@@ -1,47 +1,54 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { fathomAuth, FATHOM_API_BASE } from '../auth';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { fathomAuth } from '../auth';
+import { fathomClient, fathomInput, FathomEvent } from '../common/client';
+import { CURRENCY_OPTIONS } from '../common/constants';
+import { fathomProps } from '../common/props';
+import { fathomSchemas } from '../common/schemas';
 
 export const createEvent = createAction({
   name: 'create_event',
   displayName: 'Create Event',
-  description: 'Create a custom event (goal) for a specific site.',
+  description:
+    'Register a custom event name on a site and set the currency used for its value. Fathom now creates events automatically the first time they are tracked, so this sets (or updates) the event currency.',
   audience: 'both',
-  aiMetadata: { description: 'Create a new custom event (conversion goal) under a Fathom Analytics site, identified by site ID and a goal name. Use it to set up a goal before tracking conversions against it. Not idempotent — each call creates another event, so repeated calls with the same name can produce duplicates.', idempotent: false },
+  classification: 'WRITE',
+  aiMetadata: {
+    description:
+      'Register a custom event on a Fathom Analytics site by name and set the currency of its value (dollar, euro, …, integer or none). Fathom creates events automatically when they are first tracked; this call can run before that and works as an upsert keyed on the event name, so repeating it with the same inputs leaves the event unchanged. Currency is required: running it again with another currency, "none" included, replaces the event\'s currency.',
+    idempotent: true,
+  },
   auth: fathomAuth,
+  outputSchema: fathomSchemas.eventCurrency,
   props: {
-    site_id: Property.ShortText({
-      displayName: 'Site ID',
-      description: 'The unique identifier for the Fathom site.',
-      required: true,
-    }),
+    site_id: fathomProps.site(),
     name: Property.ShortText({
       displayName: 'Event Name',
-      description: 'The name of the event/goal (e.g., "Signup", "Purchase").',
+      description: 'The name of the event, exactly as tracked on your site (e.g. "Signup", "Purchase").',
       required: true,
     }),
+    currency: Property.StaticDropdown({
+      displayName: 'Currency',
+      description: 'The currency of the event\'s value. Pick "None" when it carries no value.',
+      required: true,
+      defaultValue: 'none',
+      options: { options: CURRENCY_OPTIONS },
+    }),
   },
-  async run(context) {
-    const { auth, propsValue } = context;
-
-    const response = await httpClient.sendRequest<{
-      id: string;
-      object: string;
-      name: string;
-      site_id: string;
-      created_at: string;
-    }>({
+  async run({ auth, propsValue }) {
+    const currency = fathomInput.requireText({ value: propsValue.currency, label: 'Currency' });
+    if (!CURRENCY_OPTIONS.some((option) => option.value === currency)) {
+      throw new Error(`Currency "${currency}" is not valid. Use one of: ${CURRENCY_OPTIONS.map((option) => option.value).join(', ')}.`);
+    }
+    return fathomClient.request<FathomEvent>({
+      token: auth.secret_text,
       method: HttpMethod.POST,
-      url: `${FATHOM_API_BASE}/sites/${propsValue.site_id}/events`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-        'Content-Type': 'application/json',
-      },
+      path: ['sites', fathomInput.requireText({ value: propsValue.site_id, label: 'Site ID' }), 'events', 'currency'],
       body: {
-        name: propsValue.name,
+        name: fathomInput.requireText({ value: propsValue.name, label: 'Event Name' }),
+        currency,
       },
+      operation: 'set the event currency',
     });
-
-    return response.body;
   },
 });
