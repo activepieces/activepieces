@@ -12,7 +12,7 @@ export const updateExtraction = createAction({
   audience: 'ai',
   classification: 'WRITE',
   aiMetadata: {
-    description: 'Updates an existing Extracta.ai extraction (extractionId from Create Extraction or the user). Only the parameters you pass are sent; omitted ones stay unchanged. fields, when given, uses the same JSON format as Create Extraction and replaces the whole field list, so read the current fields with Get Extraction first and send the full list. Option flags are "yes"/"no". Affects only files uploaded afterwards. Idempotent: repeating the same update leaves the same configuration.',
+    description: 'Updates an existing Extracta.ai extraction (extractionId from Create Extraction or the user). Only the parameters you pass are sent; omitted ones stay unchanged. fields, when given, uses the same JSON format as Create Extraction (string fields need "example") and replaces the whole field list, so read the current fields with Get Extraction first and send the full list. Option flags are "yes"/"no". Affects only files uploaded afterwards. Idempotent: repeating the same update leaves the same configuration.',
     idempotent: true,
   },
   outputSchema: {

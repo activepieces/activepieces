@@ -202,6 +202,9 @@ function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly }: BuildOptionsP
   const hasRange = pageFrom !== undefined || pageTo !== undefined;
   const wantsRange = options.specificPageProcessing === true || (allowRangeOnly === true && hasRange && options.specificPageProcessing !== false);
   if (wantsRange) {
+    if (options.specificPageProcessing !== true && (pageFrom === undefined || pageTo === undefined)) {
+      throw new Error('Set both Page From and Page To to change the page range.');
+    }
     options.specificPageProcessingOptions = validatePageRange({ pageFrom, pageTo });
   }
   return options;
@@ -304,7 +307,9 @@ function parseOptionalFields(value: unknown): ExtractaField[] | undefined {
   if (Array.isArray(value) && value.length === 0) {
     return undefined;
   }
-  return validateFieldList({ value, path: 'fields', depth: 1 });
+  const fields = validateFieldList({ value, path: 'fields', depth: 1 });
+  assertStringExamples({ fields, path: 'fields' });
+  return fields;
 }
 
 function buildUpdateDetails({ name, description, language, fields, options }: UpdateDetailsInput): Record<string, unknown> {
@@ -329,6 +334,9 @@ function buildDeleteBody({ scope, extractionId, batchId, fileId }: DeleteBodyInp
   const batch = readText(batchId);
   const file = readText(fileId);
   if (scope === 'extraction') {
+    if (batch || file) {
+      throw new Error('Batch ID / File ID are set but What to Delete is Whole extraction — pick Batch or File, or clear them; nothing was deleted.');
+    }
     return { extractionId: id };
   }
   if (scope === 'batch') {

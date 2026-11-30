@@ -173,6 +173,9 @@ describe('toFieldDefinition', () => {
     expect(extractaHelpers.toFieldDefinition({ key: 'tags', description: 'Tags', type: 'array_string', example: 'red' })).toEqual({
       key: 'tags', description: 'Tags', example: 'red', type: 'array', items: { type: 'string', example: 'red' },
     });
+    expect(extractaHelpers.toFieldDefinition({ key: 'tags', description: 'Tags', type: 'array_string' })).toEqual({
+      key: 'tags', description: 'Tags', example: undefined, type: 'array', items: { type: 'string', example: 'example' },
+    });
     const props = [{ key: 'sku', description: 'SKU', type: 'string' }];
     expect(extractaHelpers.toFieldDefinition({ key: 'items', description: 'Items', type: 'array_object', arrayItemProperties: props })).toEqual({
       key: 'items', description: 'Items', example: undefined, type: 'array', items: { type: 'object', properties: props },
@@ -210,6 +213,8 @@ describe('page range', () => {
   it('sends a range alone on update when the flag is not set', () => {
     expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, pageTo: 4, allowRangeOnly: true })).toEqual({ specificPageProcessingOptions: { from: 2, to: 4 } });
     expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, pageTo: 4 })).toEqual({});
+    expect(() => extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, allowRangeOnly: true })).toThrow('Set both Page From and Page To to change the page range.');
+    expect(() => extractaHelpers.buildOptions({ flags: {}, pageTo: 4, allowRangeOnly: true })).toThrow('Set both Page From and Page To');
   });
 });
 
@@ -219,7 +224,11 @@ describe('buildUpdateDetails', () => {
     expect(extractaHelpers.buildUpdateDetails({ fields: '', options: { hasTable: true } })).toEqual({ options: { hasTable: true } });
     expect(extractaHelpers.buildUpdateDetails({ fields: '[]', options: {} })).toEqual({});
     expect(extractaHelpers.buildUpdateDetails({ fields: [], options: {} })).toEqual({});
-    expect(extractaHelpers.buildUpdateDetails({ fields: '[{"key":"a","description":"b"}]', options: {} })).toEqual({ fields: [{ key: 'a', description: 'b', type: 'string' }] });
+    expect(extractaHelpers.buildUpdateDetails({ fields: '[{"key":"a","description":"b","example":"c"}]', options: {} })).toEqual({ fields: [{ key: 'a', description: 'b', type: 'string', example: 'c' }] });
+  });
+
+  it('requires examples on string fields like Create Extraction', () => {
+    expect(() => extractaHelpers.buildUpdateDetails({ fields: '[{"key":"a","description":"b"}]', options: {} })).toThrow('fields[0] ("a") needs an "example"');
   });
 
   it('fails on invalid JSON fields instead of skipping them', () => {
@@ -229,7 +238,9 @@ describe('buildUpdateDetails', () => {
 
 describe('buildDeleteBody', () => {
   it('never widens scope from an empty field', () => {
-    expect(extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1' });
+    expect(extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: ' ', fileId: '' })).toEqual({ extractionId: 'e1' });
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: 'b1' })).toThrow('What to Delete is Whole extraction');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', fileId: 'f1' })).toThrow('What to Delete is Whole extraction');
     expect(extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1' });
     expect(extractaHelpers.buildDeleteBody({ scope: 'file', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1', fileId: 'f1' });
     expect(() => extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: ' ' })).toThrow('Batch ID is required');
