@@ -10,8 +10,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { DateRange } from 'react-day-picker';
+import { createPortal } from 'react-dom';
 
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
@@ -29,9 +29,9 @@ import {
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
-import { ChoiceRow } from '../chat-ui/choice-row';
 import { normalizeHex } from '../../lib/normalize-hex';
 import { parseTime } from '../../lib/parse-time';
+import { ChoiceRow } from '../chat-ui/choice-row';
 
 import { ChoiceLead } from './question-icon';
 
@@ -501,7 +501,10 @@ function TimeInput({
           role="listbox"
           aria-labelledby={labelId}
           onOpenAutoFocus={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => chatDom.claimEscape(e)}
+          onEscapeKeyDown={(e) => {
+            chatDom.claimEscape(e);
+            changeOpen(false);
+          }}
           onInteractOutside={(e) => {
             if (
               e.target instanceof Node &&
@@ -510,7 +513,7 @@ function TimeInput({
               e.preventDefault();
             }
           }}
-          className="max-h-60 w-[200px] overflow-y-auto rounded-lg p-1"
+          className="max-h-60 w-[200px] overflow-y-auto rounded-lg p-1 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
         >
           {TIME_SLOTS.map((slotValue, index) => {
             const isSelected = slotValue === value;
