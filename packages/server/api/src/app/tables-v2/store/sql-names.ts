@@ -24,6 +24,14 @@ function fieldName(fieldId: string): string {
     return `${FIELD_NAME_PREFIX}${assertServerId(fieldId)}`
 }
 
+function optionJoinAlias(fieldId: string): string {
+    return quoteIdentifier(optionJoinAliasName(fieldId))
+}
+
+function optionJoinAliasName(fieldId: string): string {
+    return `${OPTION_JOIN_ALIAS_PREFIX}${assertServerId(fieldId)}`
+}
+
 function isDataTableName(name: string): boolean {
     return DATA_TABLE_NAME_PATTERN.test(name)
 }
@@ -47,6 +55,8 @@ const DATA_TABLE_SCHEMA = 'public' as const
 const DATA_ROW_ALIAS = 'r' as const
 const DATA_TABLE_PREFIX = 'ut_' as const
 const FIELD_NAME_PREFIX = 'c_' as const
+const OPTION_JOIN_ALIAS_PREFIX = 'o_' as const
+const OPTION_TABLE = 'table_v2_field_option' as const
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
 
 export const sqlNames = {
@@ -55,9 +65,13 @@ export const sqlNames = {
     dataTablePath,
     dataTableCreatedSeqIndex,
     field,
+    fieldName,
+    optionJoinAlias,
+    optionJoinAliasName,
     isDataTableName,
     tableIdOfDataTableName,
     DATA_TABLE_SCHEMA,
     DATA_TABLE_PREFIX,
     DATA_ROW_ALIAS,
+    OPTION_TABLE,
 }
