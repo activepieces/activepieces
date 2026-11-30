@@ -200,6 +200,9 @@ function buildOptions({ flags, pageFrom, pageTo, allowRangeOnly }: BuildOptionsP
     }
   }
   const hasRange = pageFrom !== undefined || pageTo !== undefined;
+  if (allowRangeOnly === true && hasRange && options.specificPageProcessing === false) {
+    throw new Error('Page From/To are set but Specific Page Processing is No — set it to Yes, or clear Page From and Page To.');
+  }
   const wantsRange = options.specificPageProcessing === true || (allowRangeOnly === true && hasRange && options.specificPageProcessing !== false);
   if (wantsRange) {
     if (options.specificPageProcessing !== true && (pageFrom === undefined || pageTo === undefined)) {
@@ -281,6 +284,9 @@ function assertStringExamples({ fields, path }: { fields: ExtractaField[]; path:
     if (field.properties) {
       assertStringExamples({ fields: field.properties, path: `${fieldPath}.properties` });
     }
+    if (field.items?.type === 'string' && !field.items.example) {
+      throw new Error(`${fieldPath}.items ("${field.key}") needs an "example": Extracta.ai requires an example for arrays of strings.`);
+    }
     if (field.items?.properties) {
       assertStringExamples({ fields: field.items.properties, path: `${fieldPath}.items.properties` });
     }
@@ -340,6 +346,9 @@ function buildDeleteBody({ scope, extractionId, batchId, fileId }: DeleteBodyInp
     return { extractionId: id };
   }
   if (scope === 'batch') {
+    if (file) {
+      throw new Error('File ID is set but What to Delete is One batch — pick One file, or clear File ID; nothing was deleted.');
+    }
     if (!batch) {
       throw new Error('Batch ID is required to delete a batch; nothing was deleted.');
     }

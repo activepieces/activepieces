@@ -215,6 +215,8 @@ describe('page range', () => {
     expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, pageTo: 4 })).toEqual({});
     expect(() => extractaHelpers.buildOptions({ flags: {}, pageFrom: 2, allowRangeOnly: true })).toThrow('Set both Page From and Page To to change the page range.');
     expect(() => extractaHelpers.buildOptions({ flags: {}, pageTo: 4, allowRangeOnly: true })).toThrow('Set both Page From and Page To');
+    expect(() => extractaHelpers.buildOptions({ flags: { specificPageProcessing: false }, pageFrom: 1, pageTo: 2, allowRangeOnly: true })).toThrow('Page From/To are set but Specific Page Processing is No');
+    expect(extractaHelpers.buildOptions({ flags: { specificPageProcessing: false }, allowRangeOnly: true })).toEqual({ specificPageProcessing: false });
   });
 });
 
@@ -241,9 +243,12 @@ describe('buildDeleteBody', () => {
     expect(extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: ' ', fileId: '' })).toEqual({ extractionId: 'e1' });
     expect(() => extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: 'b1' })).toThrow('What to Delete is Whole extraction');
     expect(() => extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', fileId: 'f1' })).toThrow('What to Delete is Whole extraction');
-    expect(extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1' });
+    expect(extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: 'b1', fileId: ' ' })).toEqual({ extractionId: 'e1', batchId: 'b1' });
     expect(extractaHelpers.buildDeleteBody({ scope: 'file', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toEqual({ extractionId: 'e1', batchId: 'b1', fileId: 'f1' });
     expect(() => extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: ' ' })).toThrow('Batch ID is required');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toThrow('File ID is set but What to Delete is One batch');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'batch', extractionId: 'e1', fileId: 'f1' })).toThrow('File ID is set but What to Delete is One batch');
+    expect(() => extractaHelpers.buildDeleteBody({ scope: 'extraction', extractionId: 'e1', batchId: 'b1', fileId: 'f1' })).toThrow('What to Delete is Whole extraction');
     expect(() => extractaHelpers.buildDeleteBody({ scope: 'file', extractionId: 'e1', batchId: 'b1', fileId: '' })).toThrow('File ID are required');
     expect(() => extractaHelpers.buildDeleteBody({ scope: '', extractionId: 'e1' })).toThrow('What to Delete');
   });
@@ -259,6 +264,11 @@ describe('assertStringExamples', () => {
       depth: 1,
     });
     expect(() => extractaHelpers.assertStringExamples({ fields: nested, path: 'fields' })).toThrow('fields[0].properties[0] ("x") needs an "example"');
+    const stringArray = extractaHelpers.validateFieldList({ value: [{ key: 't', description: 'd', type: 'array', items: { type: 'string' } }], path: 'fields', depth: 1 });
+    expect(() => extractaHelpers.assertStringExamples({ fields: stringArray, path: 'fields' })).toThrow('fields[0].items ("t") needs an "example"');
+    const stringArrayOk = extractaHelpers.validateFieldList({ value: [{ key: 't', description: 'd', type: 'array', items: { type: 'string', example: 'x' } }], path: 'fields', depth: 1 });
+    expect(() => extractaHelpers.assertStringExamples({ fields: stringArrayOk, path: 'fields' })).not.toThrow();
+    expect(() => extractaHelpers.buildUpdateDetails({ fields: [{ key: 't', description: 'd', type: 'array', items: { type: 'string' } }], options: {} })).toThrow('needs an "example"');
   });
 });
 
