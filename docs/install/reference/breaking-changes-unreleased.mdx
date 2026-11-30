@@ -14,9 +14,9 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - **Field Grouping** in Get Aggregation is now a multi-select. Steps saved with one value keep working. The `browser_version` option is removed because Fathom rejects it; a step that still uses it now fails with a clear error.
 - **Limit** in Get Aggregation no longer defaults to 20. When it is empty, Fathom returns up to 500 grouped rows.
 - A pageview report in Get Aggregation with no site ID now fails before the request with "Site ID (for Pageviews) is required." instead of Fathom's 400.
-- **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the site's timezone, and a date alone in Date To means the end of that day.
+- **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the report's timezone (the site's, or the Timezone field when it is set), and a date alone in Date To means the end of that day.
 - **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. It needs a **Currency** (pick "None" for no value), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
-- **List Events** no longer sends **Limit** (Fathom ignores it), and a step with **Ending Before** set now fails, because Fathom does not support it for events.
+- **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint.
 
 #### What you need to do
 
@@ -24,7 +24,6 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - If a step groups by `browser_version`, pick another grouping such as `browser`.
 - If a Get Aggregation step relied on the 20-row default, set Limit to 20.
 - Open each Create Event step, pick a Currency, and remap any later step that used its `id`, `site_id` or `created_at`.
-- Clear Ending Before in List Events steps and page with Starting After instead.
 
 #### Spotify 0.8.0: Custom API Call only sends to Spotify
 

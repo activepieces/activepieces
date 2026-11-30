@@ -75,19 +75,19 @@ export const getAggregation = createAction({
     date_from: Property.ShortText({
       displayName: 'Date From',
       description:
-        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A time with a zone (2024-01-01T00:00:00Z) is converted to the site\'s timezone.',
+        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A time with a zone (2024-01-01T00:00:00Z) is converted to it.',
       required: false,
     }),
     date_to: Property.ShortText({
       displayName: 'Date To',
       description:
-        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the site\'s timezone. A date alone means the end of that day; a time with a zone (Z or +02:00) is converted to the site\'s timezone.',
+        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A date alone means the end of that day; a zoned time is converted.',
       required: false,
     }),
     timezone: Property.ShortText({
       displayName: 'Timezone',
       description:
-        'Deprecated by Fathom: reports now use the site\'s timezone. Leave empty.',
+        'Deprecated by Fathom: overrides the site\'s timezone for this report. Leave empty to use the site\'s timezone.',
       required: false,
     }),
     sort_by: Property.ShortText({
@@ -104,7 +104,7 @@ export const getAggregation = createAction({
     filters: Property.Json({
       displayName: 'Filters',
       description:
-        'Optional array of filter objects. Operators: is, is not, is like, is not like, matching, not matching. Example: [{"property": "pathname", "operator": "is", "value": "/blog"}]',
+        'Optional array of filter objects. Operators: is, is not, is like, is not like, matching, not matching (fields like browser or country_code take only is and is not). Example: [{"property": "pathname", "operator": "is", "value": "/blog"}]',
       required: false,
     }),
   },

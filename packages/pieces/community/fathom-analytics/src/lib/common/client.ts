@@ -259,7 +259,7 @@ function toZoneWallClock({ value, zone }: { value: string; zone: string }): stri
   try {
     format = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   } catch {
-    throw new Error(`Fathom returned the site timezone "${zone}", which could not be used to convert the date.`);
+    throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
   }
   const parts = format.formatToParts(instant);
   const part = (type: string): string => parts.find((item) => item.type === type)?.value ?? '00';
@@ -394,7 +394,7 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
     field_grouping: parseFieldGrouping(fieldGrouping),
     date_from: normaliseDateTime({ value: dateFrom, label: 'Date From', endOfDay: false }),
     date_to: normaliseDateTime({ value: dateTo, label: 'Date To', endOfDay: true }),
-    timezone: timezone || undefined,
+    timezone: timezone?.trim() || undefined,
     sort_by: sortBy || undefined,
     limit: parseLimit({ value: limit, max: AGGREGATION_MAX_LIMIT, label: 'Limit' }),
     filters: parseFilters(filters),
@@ -406,7 +406,7 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
     query['entity_id'] = requireText({ value: siteId, label: 'Site ID (for Pageviews)' });
   }
   if (hasZone(dateFrom) || hasZone(dateTo)) {
-    const zone = await siteTimezone({ token, siteId: String(siteId).trim() });
+    const zone = timezone?.trim() || (await siteTimezone({ token, siteId: String(siteId).trim() }));
     if (hasZone(dateFrom)) query['date_from'] = toZoneWallClock({ value: String(dateFrom).trim(), zone });
     if (hasZone(dateTo)) query['date_to'] = toZoneWallClock({ value: String(dateTo).trim(), zone });
   }

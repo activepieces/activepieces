@@ -153,13 +153,14 @@ describe('actions', () => {
     expect(query.get('field_grouping')).toBe('browser');
   });
 
-  it('converts offsets in the site timezone even when the Timezone prop is set', async () => {
-    reply({ body: { id: 'S', timezone: 'America/New_York' } });
+  it('converts offsets to the Timezone prop when set, since Fathom then reports in it', async () => {
     reply({ body: [] });
-    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: 'Asia/Tokyo', date_from: '2024-01-01T10:00:00+05:30', date_to: '2024-01-01 10:00:00+0530' } });
-    const query = sent({ index: 1 }).url.searchParams;
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: ' America/New_York ', date_from: '2024-01-01T10:00:00+05:30', date_to: '2024-01-01 10:00:00+0530' } });
+    const query = sent({ index: 0 }).url.searchParams;
+    expect(query.get('timezone')).toBe('America/New_York');
     expect(query.get('date_from')).toBe('2023-12-31 23:30:00');
     expect(query.get('date_to')).toBe('2023-12-31 23:30:00');
+    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: 'Europe/Londn', date_from: '2024-01-01T10:00:00Z' } })).rejects.toThrow(/not a valid time zone/);
   });
 
   it('rejects impossible dates and times before any request', async () => {
@@ -168,11 +169,14 @@ describe('actions', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('list_events refuses ending_before and does not send limit', async () => {
-    await expect(run({ action: listEvents, propsValue: { site_id: 'S', ending_before: 'x' } })).rejects.toThrow(/does not support/);
+  it('list_events sends either cursor, never limit, and refuses both cursors', async () => {
+    await expect(run({ action: listEvents, propsValue: { site_id: 'S', starting_after: 'a', ending_before: 'x' } })).rejects.toThrow(/not both/);
     reply({ body: { has_more: false, data: [] } });
     await run({ action: listEvents, propsValue: { site_id: 'S', limit: 5, starting_after: 'Signup' } });
     expect(sent().url.search).toBe('?starting_after=Signup');
+    reply({ body: { has_more: false, data: [] } });
+    await run({ action: listEvents, propsValue: { site_id: 'S', ending_before: 'Signup' } });
+    expect(sent({ index: 1 }).url.search).toBe('?ending_before=Signup');
   });
 
   it('get_aggregation sends event aggregates, normalised dates, filters and multi grouping', async () => {

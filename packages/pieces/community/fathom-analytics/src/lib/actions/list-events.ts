@@ -32,19 +32,21 @@ export const listEvents = createAction({
     }),
     ending_before: Property.ShortText({
       displayName: 'Ending Before (Cursor)',
-      description: 'Not supported by Fathom for events. Leave it empty.',
+      description: 'Cursor for the previous page — the first event name of the current page.',
       required: false,
     }),
   },
   async run({ auth, propsValue }) {
-    if (propsValue.ending_before && propsValue.ending_before.trim() !== '') {
-      throw new Error('Fathom does not support "Ending Before" for events. Clear it and use "Starting After" with the last event name instead.');
+    const startingAfter = propsValue.starting_after?.trim();
+    const endingBefore = propsValue.ending_before?.trim();
+    if (startingAfter && endingBefore) {
+      throw new Error('Fill in either Starting After or Ending Before, not both.');
     }
     return fathomClient.request<FathomList<FathomEvent>>({
       token: auth.secret_text,
       method: HttpMethod.GET,
       path: ['sites', fathomInput.requireText({ value: propsValue.site_id, label: 'Site ID' }), 'events'],
-      query: { starting_after: propsValue.starting_after?.trim() },
+      query: { starting_after: startingAfter, ending_before: endingBefore },
       operation: 'list events',
     });
   },
