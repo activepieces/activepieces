@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppConnectionType } from '@activepieces/pieces-framework';
+import {
+  ActionContext,
+  AppConnectionType,
+  createMockActionContext,
+  InputPropertyMap,
+} from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { ZendeskAuthValue } from '../src/lib/common/client';
+import type { zendeskAuth } from '../src/lib/auth';
 import { updateTicketAction } from '../src/lib/actions/update-ticket';
 import { updateUserAction } from '../src/lib/actions/update-user';
 import { updateOrganizationAction } from '../src/lib/actions/update-organization';
@@ -14,20 +20,14 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   };
 });
 
-type RecordedRequest = {
-  url: string;
-  method: string;
-  body?: Record<string, Record<string, unknown>>;
-};
-
-const customAuth = {
+const customAuth: ZendeskAuthValue = {
   type: AppConnectionType.CUSTOM_AUTH,
   props: {
     email: 'agent@example.com',
     token: 'my-api-token',
     subdomain: 'activepieceshelp',
   },
-} as unknown as ZendeskAuthValue;
+};
 
 const sendRequestMock = vi.mocked(httpClient.sendRequest);
 
@@ -72,21 +72,32 @@ function installResponses({ knownEmails }: { knownEmails: Record<string, number>
 
 function putBody(): Record<string, unknown> {
   const calls = sendRequestMock.mock.calls
-    .map(([request]) => request as unknown as RecordedRequest)
+    .map(([request]) => request)
     .filter((request) => request.method === HttpMethod.PUT);
   expect(calls).toHaveLength(1);
-  const body = calls[0].body ?? {};
-  return Object.values(body)[0];
+  const body = calls[0].body;
+  if (!isRecord(body)) {
+    return {};
+  }
+  const inner = Object.values(body)[0];
+  return isRecord(inner) ? inner : {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 function runAction({
   action,
   propsValue,
 }: {
-  action: { run: (context: never) => Promise<unknown> };
+  action: TestAction;
   propsValue: Record<string, unknown>;
 }) {
-  const context = { propsValue, auth: customAuth } as unknown as never;
+  const context: ZendeskActionContext = {
+    ...createMockActionContext<InputPropertyMap>({ propsValue }),
+    auth: customAuth,
+  };
   return action.run(context);
 }
 
@@ -257,3 +268,9 @@ describe('updateOrganizationAction', () => {
     expect(putBody().shared_tickets).toBe(false);
   });
 });
+
+type ZendeskActionContext = ActionContext<typeof zendeskAuth, InputPropertyMap>;
+
+type TestAction = {
+  run(context: ZendeskActionContext): Promise<unknown>;
+};
