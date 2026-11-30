@@ -78,7 +78,7 @@ const CALENDAR_CLASS_NAMES = {
   week: 'flex',
   day: 'flex h-9 w-[41px] min-w-9 shrink items-center justify-center p-0 text-center select-none',
   day_button:
-    'size-8 min-w-0 rounded-lg p-0 text-sm font-normal text-inherit transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 data-[selected-single=true]:font-medium data-[selected-single=true]:text-on-accent data-[selected-single=true]:hover:bg-accent-9 data-[range-start=true]:rounded-lg data-[range-end=true]:rounded-lg data-[range-start=true]:font-medium data-[range-end=true]:font-medium data-[range-start=true]:hover:bg-accent-9 data-[range-end=true]:hover:bg-accent-9 data-[range-middle=true]:bg-transparent data-[range-middle=true]:hover:bg-accent-3',
+    'size-8 min-w-0 rounded-lg p-0 text-sm font-normal text-inherit transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 data-quiet:focus-visible:border-transparent data-quiet:focus-visible:ring-0 data-[selected-single=true]:font-medium data-[selected-single=true]:text-on-accent data-[selected-single=true]:hover:bg-accent-9 data-[range-start=true]:rounded-lg data-[range-end=true]:rounded-lg data-[range-start=true]:font-medium data-[range-end=true]:font-medium data-[range-start=true]:hover:bg-accent-9 data-[range-end=true]:hover:bg-accent-9 data-[range-middle=true]:bg-transparent data-[range-middle=true]:hover:bg-accent-3',
   today: 'text-gray-12',
   outside: 'text-gray-8 aria-selected:text-gray-8',
   disabled: 'pointer-events-none text-gray-8 opacity-100',
@@ -113,6 +113,34 @@ function resolveSwatches(presets?: string[]): string[] {
     .filter((hex): hex is string => hex !== null);
   const unique = Array.from(new Set(valid)).slice(0, MAX_SWATCHES);
   return unique.length > 0 ? unique : BOARD_SWATCHES;
+}
+
+function useFocusOnMount(selector?: string) {
+  const done = useRef(false);
+  return useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || done.current) return;
+      done.current = true;
+      if (chatDom.composerFocused()) return;
+      const target = selector
+        ? node.querySelector<HTMLElement>(selector)
+        : node;
+      if (!target) return;
+      target.dataset.quiet = '';
+      const clear = () => {
+        delete target.dataset.quiet;
+      };
+      target.addEventListener('keydown', clear, { once: true });
+      target.addEventListener('blur', clear, { once: true });
+      target.focus({ preventScroll: true });
+      if (document.activeElement !== target) {
+        requestAnimationFrame(() => {
+          if (!chatDom.composerFocused()) target.focus({ preventScroll: true });
+        });
+      }
+    },
+    [selector],
+  );
 }
 
 function StepSlot({
@@ -234,6 +262,7 @@ function DateInput({
     selected ?? range?.from ?? new Date(),
   );
   const pickRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const focusOnMount = useFocusOnMount('[data-day][tabindex="0"]');
   const today = startOfDay(new Date());
   const quickPicks = [
     { label: t('Today'), date: today },
@@ -258,6 +287,7 @@ function DateInput({
 
   return (
     <div
+      ref={focusOnMount}
       role="group"
       aria-labelledby={labelId}
       aria-describedby={describedBy}
@@ -372,6 +402,7 @@ function TimeInput({
   const nearestRef = useCallback((el: HTMLElement | null) => {
     el?.scrollIntoView({ block: 'nearest' });
   }, []);
+  const focusOnMount = useFocusOnMount();
   const filled = value !== '';
   const text = draft ?? (filled ? formatTime(value) : '');
   const invalid =
@@ -420,6 +451,9 @@ function TimeInput({
           : count - 1;
       setOpen(true);
       setActive(next);
+    } else if (e.key === 'Escape' && chatDom.escapeFree(e.nativeEvent)) {
+      chatDom.claimEscape(e.nativeEvent);
+      if (describedBy) document.getElementById(describedBy)?.focus();
     } else if (e.key === 'Enter') {
       if (open && active !== null) {
         e.preventDefault();
@@ -429,11 +463,9 @@ function TimeInput({
       const parsed = draft === undefined ? value : parseTime(draft);
       if (!parsed) return;
       e.preventDefault();
-      if (open) {
-        choose(parsed);
-      } else {
-        onSubmit();
-      }
+      onDraftChange(undefined);
+      changeOpen(false);
+      onSubmit();
     }
   }
 
@@ -452,7 +484,10 @@ function TimeInput({
           >
             <Clock aria-hidden className="size-4 shrink-0 text-accent-11" />
             <Input
-              ref={inputRef}
+              ref={(el) => {
+                inputRef.current = el;
+                focusOnMount(el);
+              }}
               id={fieldId}
               role="combobox"
               aria-labelledby={labelId}
@@ -572,9 +607,10 @@ function SliderInput({
   slot: HTMLElement | null;
   onChange: (next: number) => void;
 }) {
+  const focusOnMount = useFocusOnMount('[role="slider"]');
   return (
     <>
-      <div className="flex flex-col gap-2">
+      <div ref={focusOnMount} className="flex flex-col gap-2">
         <Slider
           aria-labelledby={labelId}
           aria-describedby={describedBy}
@@ -584,7 +620,7 @@ function SliderInput({
           step={step ?? 1}
           value={[value]}
           onValueChange={(v) => onChange(v[0])}
-          className="h-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-xs [&_[data-slot=slider-track]]:bg-gray-6"
+          className="h-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb][data-quiet]]:ring-0[&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-xs [&_[data-slot=slider-track]]:bg-gray-6"
         />
         <div className="flex justify-between text-[13px] leading-5 tabular-nums text-gray-9">
           <span>{min}</span>
@@ -628,6 +664,8 @@ function ColorInput({
   const normalized = normalizeHex(text);
   const invalid = text.trim() !== '' && normalized === null;
   const tabStop = swatches.find((hex) => hex === normalized) ?? swatches[0];
+  const groupRef = useRef<HTMLDivElement | null>(null);
+  const focusOnMount = useFocusOnMount('[role="radio"][tabindex="0"]');
 
   function pickSwatch(hex: string) {
     onDraftChange(undefined);
@@ -662,72 +700,86 @@ function ColorInput({
   }
 
   return (
-    <StepSlot slot={slot}>
-      <div
-        role="radiogroup"
-        aria-labelledby={labelId}
-        aria-describedby={describedBy}
-        className="flex flex-wrap gap-2"
-      >
-        {swatches.map((hex) => {
-          const selected = hex === normalized;
-          return (
-            <button
-              key={hex}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={swatchName(hex)}
-              tabIndex={hex === tabStop ? 0 : -1}
-              onClick={() => pickSwatch(hex)}
-              onKeyDown={handleSwatchKeyDown}
-              className={cn(
-                'flex size-11 items-center justify-center rounded-lg border border-gray-6 outline-none transition-colors duration-(--dur-micro) ease-[ease] focus-visible:ring-1 focus-visible:ring-gray-8',
-                selected && 'border-2 border-accent-9',
-              )}
-            >
-              <span
-                aria-hidden
-                className="size-8 rounded-md"
-                style={{ backgroundColor: hex }}
-              />
-            </button>
-          );
-        })}
-      </div>
-      <div
-        className={cn(
-          'flex h-11 w-[136px] items-center gap-2 rounded-lg border px-3 transition-colors duration-(--dur-micro) ease-[ease] focus-within:ring-1 focus-within:ring-gray-8',
-          invalid ? 'border-danger-9' : 'border-gray-6',
-        )}
-      >
-        <span
-          aria-hidden
-          className="size-4 shrink-0 rounded-sm border border-gray-6"
-          style={{ backgroundColor: normalized ?? 'transparent' }}
-        />
-        <Input
-          value={text}
-          maxLength={7}
-          aria-label={t('Hex colour')}
+    <>
+      <StepSlot slot={slot}>
+        <div
+          ref={(el) => {
+            groupRef.current = el;
+            focusOnMount(el);
+          }}
+          role="radiogroup"
+          aria-labelledby={labelId}
           aria-describedby={describedBy}
-          aria-invalid={invalid}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => handleType(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && normalized && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-          onBlur={() => {
-            if (normalized) onDraftChange(undefined);
-          }}
-          className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-5 text-gray-12 uppercase shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
-        />
-      </div>
-    </StepSlot>
+          className="flex flex-wrap gap-2"
+        >
+          {swatches.map((hex) => {
+            const selected = hex === normalized;
+            return (
+              <button
+                key={hex}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={swatchName(hex)}
+                tabIndex={hex === tabStop ? 0 : -1}
+                onClick={() => pickSwatch(hex)}
+                onKeyDown={handleSwatchKeyDown}
+                className={cn(
+                  'flex size-11 items-center justify-center rounded-lg border border-gray-6 outline-none transition-colors duration-(--dur-micro) ease-[ease] focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0',
+                  selected && 'border-2 border-accent-9',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="size-8 rounded-md"
+                  style={{ backgroundColor: hex }}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </StepSlot>
+      <StepSlot slot={slot}>
+        <div
+          className={cn(
+            'flex h-11 w-[136px] items-center gap-2 rounded-lg border px-3 transition-colors duration-(--dur-micro) ease-[ease] focus-within:ring-1 focus-within:ring-gray-8',
+            invalid ? 'border-danger-9' : 'border-gray-6',
+          )}
+        >
+          <span
+            aria-hidden
+            className="size-4 shrink-0 rounded-sm border border-gray-6"
+            style={{ backgroundColor: normalized ?? 'transparent' }}
+          />
+          <Input
+            value={text}
+            maxLength={7}
+            aria-label={t('Hex colour')}
+            aria-describedby={describedBy}
+            aria-invalid={invalid}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => handleType(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Escape') {
+                chatDom.claimEscape(e.nativeEvent);
+                groupRef.current
+                  ?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')
+                  ?.focus();
+              } else if (e.key === 'Enter' && normalized) {
+                e.preventDefault();
+                onSubmit();
+              }
+            }}
+            onBlur={() => {
+              if (normalized) onDraftChange(undefined);
+            }}
+            className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-5 text-gray-12 uppercase shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+          />
+        </div>
+      </StepSlot>
+    </>
   );
 }
 

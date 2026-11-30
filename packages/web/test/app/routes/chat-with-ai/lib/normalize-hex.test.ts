@@ -10,6 +10,13 @@ describe('normalizeHex', () => {
 
   it('rejects partial and non-hex input', () => {
     expect(normalizeHex('#12')).toBeNull();
+    expect(normalizeHex('#1234')).toBeNull();
     expect(normalizeHex('#GGGGGG')).toBeNull();
+    expect(normalizeHex('x#abc')).toBeNull();
+  });
+
+  it('accepts a missing hash and surrounding spaces', () => {
+    expect(normalizeHex('ABC')).toBe('#AABBCC');
+    expect(normalizeHex(' #abc ')).toBe('#AABBCC');
   });
 });

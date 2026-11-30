@@ -73,6 +73,7 @@ export function MultiQuestionForm({
   onSubmit: (text: string) => void;
 }) {
   const [currentStep, setCurrentStep] = useState(0);
+  const [shownStep, setShownStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
@@ -186,8 +187,6 @@ export function MultiQuestionForm({
   if (!q) return null;
   const stepDirection = reduceMotion ? 0 : direction;
 
-  const stepValue = answerValues[currentStep];
-  const selectedCount = Array.isArray(stepValue) ? stepValue.length : 0;
   const meta = [
     questions.length > 1
       ? t('Question {current} of {total}', {
@@ -200,14 +199,24 @@ export function MultiQuestionForm({
     .filter((part) => part !== null)
     .join(' · ');
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const primaryLabel = !isLastStep
-    ? t('Next')
-    : q.type === 'multi_choice' && selectedCount > 0
-    ? t('Send {n}', { n: selectedCount })
-    : t('Send');
 
+  const footerStep = Math.min(shownStep, questions.length - 1);
+  const footerQuestion = questions[footerStep] ?? q;
+  const footerValue = answerValues[footerStep];
+  const footerSelectedCount = Array.isArray(footerValue)
+    ? footerValue.length
+    : 0;
+  const primaryLabel =
+    footerStep < questions.length - 1
+      ? t('Next')
+      : footerQuestion.type === 'multi_choice' && footerSelectedCount > 0
+      ? t('Send {n}', { n: footerSelectedCount })
+      : t('Send');
+  const footerAnswer = answers[footerStep]?.trim() ?? '';
   const hasSlot =
-    q.type === 'time' || q.type === 'slider' || q.type === 'color';
+    footerQuestion.type === 'time' ||
+    footerQuestion.type === 'slider' ||
+    footerQuestion.type === 'color';
 
   return (
     <motion.div
@@ -227,6 +236,7 @@ export function MultiQuestionForm({
           custom={stepDirection}
           onExitComplete={() => {
             changingStep.current = false;
+            setShownStep(currentStep);
           }}
         >
           <motion.div
@@ -302,7 +312,7 @@ export function MultiQuestionForm({
               !hasSlot && 'w-full',
             )}
           >
-            {currentStep > 0 && (
+            {footerStep > 0 && (
               <Button
                 type="button"
                 variant="ghost"
@@ -321,7 +331,7 @@ export function MultiQuestionForm({
               type="button"
               size="sm"
               className="px-3.5 font-medium"
-              disabled={!currentAnswer}
+              disabled={!footerAnswer}
               onClick={(e) => {
                 if (e.detail > 1) return;
                 handleNext();
