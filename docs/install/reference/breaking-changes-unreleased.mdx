@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Impact moved to platform admin as Analytics, for platform admins only
+
+The Impact page is now **Analytics** under Platform in platform admin, at `/platform/analytics`. Only platform admins can open it. Platform operators and members no longer have an Impact link, and an old `/impact` link sends them to the home page.
+
+#### What you need to do
+
+If operators or members relied on Impact, a platform admin can share the numbers with them, or make them platform admins.
+
 #### `ap_get_piece_props` no longer returns the project's connections
 
 External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).

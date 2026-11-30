@@ -2,7 +2,7 @@ import { ApEdition } from '@activepieces/shared';
 import { type ComponentType } from 'react';
 
 import { BotIcon } from '@/components/icons/bot';
-import { ChartLineIcon } from '@/components/icons/chart-line';
+import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { CompassIcon } from '@/components/icons/compass';
 import { ConnectIcon } from '@/components/icons/connect';
 import { FileHeartIcon } from '@/components/icons/file-heart';
@@ -45,12 +45,6 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Explore Templates',
     href: '/templates',
     icon: CompassIcon,
-  },
-  {
-    id: 'page-impact',
-    label: 'Impact',
-    href: '/impact',
-    icon: ChartLineIcon,
   },
   {
     id: 'page-mcp',
@@ -150,6 +144,13 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Platform Admin — Templates',
     href: '/platform/templates',
     icon: LayoutGridIcon,
+    requiresPlatformAdmin: true,
+  },
+  {
+    id: 'page-platform-analytics',
+    label: 'Platform Admin — Analytics',
+    href: '/platform/analytics',
+    icon: ChartColumnBigIcon,
     requiresPlatformAdmin: true,
   },
   {
