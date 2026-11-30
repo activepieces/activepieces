@@ -66,7 +66,7 @@ export const reddit = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/reddit.png',
   minimumSupportedRelease: '0.88.2',
   categories: [PieceCategory.COMMUNICATION],
-  authors: ['bhaviksingla1403'],
+  authors: ['bhaviksingla1403', 'Talaljaber'],
   auth: redditAuth,
   actions: [
     retrieveRedditPost,
