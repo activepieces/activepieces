@@ -245,6 +245,7 @@ export const ChoiceTile = forwardRef<HTMLButtonElement, ChoiceTileProps>(
         tabIndex={tabIndex}
         onClick={onSelect}
         onKeyDown={onKeyDown}
+        onBlur={(e) => delete e.currentTarget.dataset.quiet}
         className={cn(TILE_CLASS, selected && TILE_SELECTED_CLASS)}
       >
         <ChoiceLead piece={piece} icon={icon} />
@@ -335,7 +336,7 @@ function PieceChoiceLogo({ piece }: { piece: string }) {
 }
 
 const TILE_CLASS =
-  'flex h-14 min-w-0 grow basis-50 cursor-pointer items-center gap-3 rounded-lg border border-gray-6 px-3.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8';
+  'flex h-14 min-w-0 grow basis-50 cursor-pointer items-center gap-3 rounded-lg border border-gray-6 px-3.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0';
 
 const TILE_SELECTED_CLASS = 'border-accent-5 bg-accent-2 hover:bg-accent-2';
 

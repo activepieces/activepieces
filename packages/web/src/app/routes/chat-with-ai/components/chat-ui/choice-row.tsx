@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 const ROW_CLASS =
-  'group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8';
+  'group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0';
 
 const SELECTED_CLASS = 'border-accent-5 bg-accent-2 hover:bg-accent-2';
 
@@ -118,6 +118,7 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
       tabIndex={tabIndex}
       onClick={onSelect}
       onKeyDown={onKeyDown}
+      onBlur={(e) => delete e.currentTarget.dataset.quiet}
       className={cn(ROW_CLASS, selected && SELECTED_CLASS)}
     >
       <ChoiceIndicator kind={kind} selected={selected} />

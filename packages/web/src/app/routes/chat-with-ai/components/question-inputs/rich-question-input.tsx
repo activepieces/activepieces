@@ -35,9 +35,12 @@ function MultiChoiceInput({
   const initialFocusDone = useRef(false);
 
   function registerFirst(el: HTMLDivElement | null) {
-    if (el && !initialFocusDone.current && !chatDom.composerFocused()) {
+    if (el && !initialFocusDone.current) {
       initialFocusDone.current = true;
-      el.focus({ preventScroll: true });
+      if (!chatDom.composerFocused()) {
+        el.dataset.quiet = '';
+        el.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -71,6 +74,7 @@ function MultiChoiceInput({
           tabIndex={0}
           onSelect={() => toggle(option.label)}
           onKeyDown={(e) => {
+            delete e.currentTarget.dataset.quiet;
             if (e.key === ' ') {
               e.preventDefault();
               toggle(option.label);

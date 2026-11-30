@@ -1,6 +1,6 @@
 import { t } from 'i18next';
 import { Check, ChevronLeft } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { KeyboardEvent, useCallback, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,7 @@ export function MultiQuestionForm({
   const [customOpen, setCustomOpen] = useState<Record<number, boolean>>({});
   const [customDrafts, setCustomDrafts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const reduceMotion = useReducedMotion();
   const fieldId = useId();
   const titleId = useId();
   const metaId = useId();
@@ -136,6 +137,7 @@ export function MultiQuestionForm({
 
   const q = questions[currentStep];
   if (!q) return null;
+  const stepDirection = reduceMotion ? 0 : direction;
 
   const stepValue = answerValues[currentStep];
   const selectedCount = Array.isArray(stepValue) ? stepValue.length : 0;
@@ -169,11 +171,11 @@ export function MultiQuestionForm({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
-        <AnimatePresence mode="wait" custom={direction}>
+        <AnimatePresence mode="wait" custom={stepDirection}>
           <motion.div
             key={`step-${currentStep}`}
             className="flex flex-col gap-3"
-            custom={direction}
+            custom={stepDirection}
             variants={stepVariants}
             initial="enter"
             animate="center"
@@ -288,14 +290,12 @@ function ChoiceBody({
   function register(index: number) {
     return (el: HTMLElement | null) => {
       itemRefs.current[index] = el;
-      if (
-        el &&
-        index === tabStop &&
-        !initialFocusDone.current &&
-        !chatDom.composerFocused()
-      ) {
+      if (el && index === tabStop && !initialFocusDone.current) {
         initialFocusDone.current = true;
-        el.focus({ preventScroll: true });
+        if (!chatDom.composerFocused()) {
+          el.dataset.quiet = '';
+          el.focus({ preventScroll: true });
+        }
       }
     };
   }
@@ -323,6 +323,7 @@ function ChoiceBody({
   }
 
   function handleItemKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
+    delete e.currentTarget.dataset.quiet;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
       moveFrom({ index, delta: 1 });
