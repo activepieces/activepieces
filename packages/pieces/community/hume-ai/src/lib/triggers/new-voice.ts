@@ -29,8 +29,8 @@ export const newVoiceTrigger = createTrigger({
     const voices = await listCustomVoices({ auth: context.auth });
     await context.store.put(KNOWN_VOICE_IDS_KEY, voices.map((voice) => voice.id));
   },
-  async onDisable(context) {
-    await context.store.delete(KNOWN_VOICE_IDS_KEY);
+  async onDisable() {
+    return;
   },
   async test(context) {
     const voices = await listCustomVoices({ auth: context.auth });
