@@ -10,7 +10,26 @@ const ROW_CLASS =
 
 const SELECTED_CLASS = 'border-accent-5 bg-accent-2 hover:bg-accent-2';
 
-function ChoiceIndicator({ kind, selected }: ChoiceIndicatorProps) {
+function ChoiceIndicator({ kind, selected, disabled }: ChoiceIndicatorProps) {
+  if (disabled) {
+    return (
+      <svg
+        aria-hidden
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        className="shrink-0"
+      >
+        <circle
+          cx="8"
+          cy="8"
+          r="7"
+          strokeWidth="1.5"
+          className="fill-gray-3 stroke-gray-7"
+        />
+      </svg>
+    );
+  }
   if (kind === 'check') {
     return (
       <svg
@@ -105,6 +124,9 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
     description,
     leading,
     tabIndex,
+    disabled,
+    ariaLabel,
+    trailing,
     onSelect,
     onKeyDown,
   },
@@ -115,13 +137,19 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
       ref={ref}
       role={kind === 'check' ? 'checkbox' : 'radio'}
       aria-checked={selected}
-      tabIndex={tabIndex}
-      onClick={onSelect}
+      aria-disabled={disabled || undefined}
+      aria-label={ariaLabel}
+      tabIndex={disabled ? undefined : tabIndex}
+      onClick={disabled ? undefined : onSelect}
       onKeyDown={onKeyDown}
       onBlur={(e) => delete e.currentTarget.dataset.quiet}
-      className={cn(ROW_CLASS, selected && SELECTED_CLASS)}
+      className={cn(
+        ROW_CLASS,
+        selected && SELECTED_CLASS,
+        disabled && 'cursor-default hover:bg-transparent',
+      )}
     >
-      <ChoiceIndicator kind={kind} selected={selected} />
+      <ChoiceIndicator kind={kind} selected={selected} disabled={disabled} />
       {leading}
       <div className="flex min-w-0 flex-1 flex-col">
         <TextWithTooltip tooltipMessage={label}>
@@ -135,6 +163,7 @@ const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(function ChoiceRow(
           </TextWithTooltip>
         )}
       </div>
+      {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
 });
@@ -190,6 +219,7 @@ function ChoiceCustomRow({
 type ChoiceIndicatorProps = {
   kind: ChoiceKind;
   selected: boolean;
+  disabled?: boolean;
 };
 
 type ChoiceCustomRowProps = {
@@ -214,6 +244,9 @@ export type ChoiceRowProps = {
   description?: string;
   leading?: ReactNode;
   tabIndex?: number;
-  onSelect: () => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+  trailing?: ReactNode;
+  onSelect?: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
 };

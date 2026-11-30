@@ -1,0 +1,63 @@
+import { Search } from 'lucide-react';
+import { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react';
+
+import { chatDom } from '@/features/chat/lib/chat-dom';
+import { cn } from '@/lib/utils';
+
+function focusOnMount(el: HTMLInputElement | null) {
+  if (el && !chatDom.composerFocused()) el.focus({ preventScroll: true });
+}
+
+export function PickerSearch({
+  value,
+  placeholder,
+  onChange,
+  onKeyDown,
+}: PickerSearchProps) {
+  return (
+    <label className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-6 bg-panel px-3 focus-within:ring-1 focus-within:ring-gray-8">
+      <Search aria-hidden className="size-4 shrink-0 text-gray-9" />
+      <input
+        ref={focusOnMount}
+        value={value}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        className="min-w-0 flex-1 bg-transparent text-sm leading-5 text-gray-12 outline-none placeholder:text-gray-9"
+      />
+    </label>
+  );
+}
+
+export function PickerLink({
+  icon,
+  className,
+  children,
+  ...props
+}: PickerLinkProps) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'inline-flex h-9 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-accent-11 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 disabled:pointer-events-none disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+type PickerSearchProps = {
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+};
+
+type PickerLinkProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon?: ReactNode;
+};

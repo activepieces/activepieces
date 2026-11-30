@@ -1,46 +1,29 @@
 import { ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { AlignJustify } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
-import { SearchInput } from '@/components/custom/search-input';
-import {
-  ApProjectDisplay,
-  getProjectName,
-  projectCollectionUtils,
-} from '@/features/projects';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import { chatDom } from '@/features/chat/lib/chat-dom';
+import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { userHooks } from '@/hooks/user-hooks';
+import { cn } from '@/lib/utils';
 
 import { ProjectPickerData } from '../lib/message-parsers';
 
-import {
-  AnsweredQuestionsCard,
-  ChatAnswerInputRow,
-  ChatCard,
-  ChatCardHeader,
-  ChatOptionBadge,
-  ChatOptionRow,
-} from './chat-card-primitives';
+import { AnsweredQuestionsCard } from './chat-card-primitives';
+import { AskCard } from './chat-ui/ask-card';
+import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
+import { PickerLink, PickerSearch } from './chat-ui/picker-parts';
+import { StatusCardHeader } from './chat-ui/status-card';
+import { useChoiceNavigation } from './chat-ui/use-choice-navigation';
 
-const MAX_COLLAPSED = 3;
-
-const VIEW_TRANSITION = {
-  initial: { opacity: 0, x: 8 },
-  animate: { opacity: 1, x: 0 },
-  exit: {
-    opacity: 0,
-    x: -8,
-    transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-  },
-  transition: { duration: MOTION.base, ease: MOTION.easeOut },
-};
+const SEARCH_THRESHOLD = 5;
+const COLLAPSED_COUNT = 3;
 
 export function ProjectPickerCard({
   picker,
   onResolve,
-  onDismiss,
   isInteractive = true,
   selectedProjectId,
   selectedProjectName,
@@ -57,36 +40,86 @@ export function ProjectPickerCard({
 
   const [selected, setSelected] = useState<string | null>(null);
   const [typedAnswer, setTypedAnswer] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'all'>('list');
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
   const [answer, setAnswer] = useState('');
-  const fieldId = useId();
+  const focusedField = useRef<HTMLElement | null>(null);
 
   const suggestedProjects = picker.suggestedProjects ?? [];
   const title = picker.question ?? t('Which project should I work in?');
 
-  const accessibleSuggested = useMemo(
+  const ordered = useMemo(() => {
+    const hints = picker.suggestedProjects ?? [];
+    const hintIds = new Set(hints.map((s) => s.id));
+    const suggested = hints
+      .map((s) => projects.find((p) => p.id === s.id))
+      .filter((p): p is ProjectItem => p !== undefined);
+    return [...suggested, ...projects.filter((p) => !hintIds.has(p.id))];
+  }, [picker.suggestedProjects, projects]);
+
+  const named = useMemo(
     () =>
-      (picker.suggestedProjects ?? [])
-        .map((s) => projects.find((p) => p.id === s.id))
-        .filter((p): p is ProjectItem => p !== undefined),
-    [picker.suggestedProjects, projects],
+      ordered.map((project) => ({ project, name: getProjectName(project) })),
+    [ordered],
   );
-  const collapsedSuggested = accessibleSuggested.slice(0, MAX_COLLAPSED);
-  const hasMore = projects.length > collapsedSuggested.length;
-  const showAll = view === 'all' || accessibleSuggested.length === 0;
 
-  function handleSelect(projectId: string, name: string) {
-    setSelected(projectId);
-    onResolve({ projectId, projectName: name });
+  const query = search.trim().toLowerCase();
+  const searchable = projects.length > SEARCH_THRESHOLD;
+  const collapsible = query === '';
+  const matches = collapsible
+    ? named
+    : named.filter(({ name }) => name.toLowerCase().includes(query));
+  const headRows = collapsible ? matches.slice(0, COLLAPSED_COUNT) : matches;
+  const tailRows = collapsible ? matches.slice(COLLAPSED_COUNT) : [];
+  const shownRows = expanded ? [...headRows, ...tailRows] : headRows;
+  const customIndex = shownRows.length;
+
+  const effectiveId = customOpen
+    ? null
+    : pickedId && named.some(({ project }) => project.id === pickedId)
+    ? pickedId
+    : headRows[0]?.project.id ?? null;
+
+  function handleSubmit() {
+    if (customOpen) {
+      const value = answer.trim();
+      if (!value) return;
+      setTypedAnswer(value);
+      onResolve({ projectName: value });
+      return;
+    }
+    const row = named.find(({ project }) => project.id === effectiveId);
+    if (!row) return;
+    setSelected(row.project.id);
+    onResolve({ projectId: row.project.id, projectName: row.name });
   }
 
-  function handleTyped() {
-    const value = answer.trim();
-    if (!value) return;
-    setTypedAnswer(value);
-    onResolve({ projectName: value });
+  function activate(index: number) {
+    if (index === customIndex) {
+      setCustomOpen(true);
+      return;
+    }
+    setCustomOpen(false);
+    setPickedId(shownRows[index].project.id);
   }
+
+  const navigation = useChoiceNavigation({
+    count: shownRows.length + 1,
+    selectedIndex: customOpen
+      ? customIndex
+      : shownRows.findIndex(({ project }) => project.id === effectiveId),
+    isDisabled: () => false,
+    onActivate: activate,
+    onSubmit: (index) => {
+      if (index === customIndex) {
+        activate(index);
+        return;
+      }
+      handleSubmit();
+    },
+  });
 
   if (selected || typedAnswer || !isInteractive) {
     const projectId = selected ?? selectedProjectId ?? null;
@@ -109,163 +142,122 @@ export function ProjectPickerCard({
     );
   }
 
-  const titleNode = (
-    <span className="block text-base font-semibold leading-snug text-gray-12">
-      {title}
-    </span>
-  );
-
-  const answerRow = (
-    <div className="mt-4 border-t border-gray-6/60 pt-3">
-      <ChatAnswerInputRow
-        fieldId={fieldId}
-        value={answer}
-        placeholder={t('Type your answer...')}
-        onChange={setAnswer}
-        onSubmit={handleTyped}
-        onSkip={() => onDismiss?.()}
-      />
-    </div>
+  const renderRow = (
+    { project, name }: { project: ProjectItem; name: string },
+    index: number,
+  ) => (
+    <ChoiceRow
+      key={project.id}
+      ref={navigation.register(index)}
+      kind="radio"
+      selected={project.id === effectiveId}
+      label={name}
+      tabIndex={navigation.tabIndexFor(index)}
+      onSelect={() => activate(index)}
+      onKeyDown={(e) => navigation.onKeyDown(index, e)}
+    />
   );
 
   return (
-    <ChatCard>
-      <ChatCardHeader
-        title={titleNode}
-        onBack={
-          showAll && accessibleSuggested.length > 0
-            ? () => setView('list')
-            : undefined
-        }
-        onClose={onDismiss}
+    <AskCard>
+      <StatusCardHeader
+        title={title}
+        meta={t('{count} projects', { count: projects.length })}
+        metaClassName="text-[13px]"
       />
 
-      <AnimatePresence mode="wait">
-        {showAll ? (
-          <motion.div key="all" {...VIEW_TRANSITION}>
-            <div className="mt-2.5">
-              <SearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder={t('Search projects...')}
-              />
+      {searchable && (
+        <PickerSearch
+          value={search}
+          placeholder={t('Search projects')}
+          onChange={setSearch}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              navigation.focusCurrent();
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              handleSubmit();
+            }
+          }}
+        />
+      )}
+
+      <div role="radiogroup" aria-label={title} className="flex flex-col gap-1">
+        <div
+          className={cn(
+            'flex flex-col gap-1',
+            expanded && 'max-h-80 overflow-y-auto [&>*]:shrink-0',
+          )}
+        >
+          {matches.length === 0 ? (
+            <div className="flex min-h-24 items-center justify-center text-sm text-gray-11">
+              {t('No projects match "{query}"', { query: search.trim() })}
             </div>
-
-            <ProjectGrid
-              projects={projects}
-              search={search}
-              onSelect={handleSelect}
-            />
-
-            {answerRow}
-          </motion.div>
-        ) : (
-          <motion.div key="list" {...VIEW_TRANSITION}>
-            <div className="mt-2.5 space-y-0.5">
-              {collapsedSuggested.map((project) => {
-                const name = getProjectName(project);
-                return (
-                  <ChatOptionRow
-                    key={project.id}
-                    tabIndex={0}
-                    ariaLabel={name}
-                    onClick={() => handleSelect(project.id, name)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelect(project.id, name);
-                      }
-                    }}
-                  >
-                    <ApProjectDisplay
-                      title={name}
-                      icon={project.icon}
-                      projectType={project.type}
-                      iconClassName="size-7 rounded-md"
-                      titleClassName="flex-1 text-sm"
-                      framePersonalIcon
-                    />
-                  </ChatOptionRow>
-                );
-              })}
-
-              {hasMore && (
-                <ChatOptionRow
-                  role="button"
-                  tabIndex={0}
-                  ariaLabel={t('Show all {num} projects', {
-                    num: projects.length,
-                  })}
-                  onClick={() => setView('all')}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setView('all');
-                    }
-                  }}
-                >
-                  <ChatOptionBadge>
-                    <AlignJustify className="size-4" />
-                  </ChatOptionBadge>
-                  <span className="flex-1 leading-snug">
-                    {t('Show all {num} projects', { num: projects.length })}
-                  </span>
-                </ChatOptionRow>
-              )}
-            </div>
-
-            {answerRow}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </ChatCard>
-  );
-}
-
-function ProjectGrid({ projects, search, onSelect }: ProjectGridProps) {
-  const named = useMemo(
-    () =>
-      projects.map((project) => ({ project, name: getProjectName(project) })),
-    [projects],
-  );
-  const query = search.trim().toLowerCase();
-  const filtered = query
-    ? named.filter(({ name }) => name.toLowerCase().includes(query))
-    : named;
-
-  if (filtered.length === 0) {
-    return (
-      <div className="mt-3 py-8 text-center text-sm text-gray-11">
-        {t('No project found.')}
+          ) : (
+            <>
+              {headRows.map((row, index) => renderRow(row, index))}
+              <Collapsible open={expanded}>
+                <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:animate-none">
+                  <div className="flex flex-col gap-1">
+                    {tailRows.map((row, index) =>
+                      renderRow(row, headRows.length + index),
+                    )}
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+            </>
+          )}
+        </div>
+        <ChoiceCustomRow
+          itemRef={(el) => {
+            navigation.register(customIndex)(el);
+            if (el && customOpen && el !== focusedField.current) {
+              focusedField.current = el;
+              el.focus({ preventScroll: true });
+            }
+          }}
+          open={customOpen}
+          value={answer}
+          tabIndex={navigation.tabIndexFor(customIndex)}
+          onOpen={() => activate(customIndex)}
+          onChange={setAnswer}
+          onKeyDown={(e) => navigation.onKeyDown(customIndex, e)}
+          onFieldKeyDown={(e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              navigation.onKeyDown(customIndex, e);
+            } else if (e.key === 'Escape') {
+              chatDom.claimEscape(e.nativeEvent);
+              navigation.focusCurrent();
+            } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              handleSubmit();
+            }
+          }}
+        />
       </div>
-    );
-  }
 
-  return (
-    <div className="mt-4 grid max-h-72 grid-cols-1 gap-3 overflow-auto pr-1 @chat-sm/chat:grid-cols-2">
-      {filtered.map(({ project, name }) => {
-        return (
-          <button
-            key={project.id}
-            type="button"
-            onClick={() => onSelect(project.id, name)}
-            className="group flex items-center justify-between gap-3 rounded-xl border bg-gray-1 px-5 py-4 text-left transition-colors duration-(--dur-micro) ease-[ease] hover:border-gray-7"
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        {collapsible && tailRows.length > 0 && (
+          <PickerLink
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
           >
-            <ApProjectDisplay
-              title={name}
-              icon={project.icon}
-              projectType={project.type}
-              iconClassName="size-7 rounded-md"
-              titleClassName="text-sm"
-              framePersonalIcon
-            />
-            <span className="inline-flex h-7 min-w-12 shrink-0 items-center justify-center rounded-xl bg-gray-3 px-3 text-sm font-medium text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] group-hover:bg-gray-4">
-              {t('Use')}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+            {expanded
+              ? t('Show less')
+              : t('Show all {count}', { count: projects.length })}
+          </PickerLink>
+        )}
+        <Button
+          size="sm"
+          className="ms-auto px-3.5 font-medium"
+          disabled={customOpen ? !answer.trim() : !effectiveId}
+          onClick={handleSubmit}
+        >
+          {t('Use this project')}
+        </Button>
+      </div>
+    </AskCard>
   );
 }
 
@@ -295,16 +287,9 @@ type ProjectItem = NonNullable<
   ReturnType<typeof projectCollectionUtils.useAll>['data']
 >[number];
 
-type ProjectGridProps = {
-  projects: ProjectItem[];
-  search: string;
-  onSelect: (projectId: string, name: string) => void;
-};
-
 type ProjectPickerCardProps = {
   picker: ProjectPickerData;
   onResolve: (payload: Record<string, unknown>) => void;
-  onDismiss?: () => void;
   isInteractive?: boolean;
   selectedProjectId?: string | null;
   selectedProjectName?: string | null;
