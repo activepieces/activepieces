@@ -8,9 +8,13 @@ export const test = base.extend<{ runApprovals: RunApprovals }>({
       startPausedRun: async ({ flowId, webhookUrl }) => {
         const started = await request.get(webhookUrl);
         expect(started.ok(), `The webhook call failed with ${started.status()}`).toBe(true);
-        await expect.poll(async () => (await listRuns({ request, session, flowId })).map((run) => run.status), { timeout: 90000 }).toEqual(['PAUSED']);
-        const [paused] = await listRuns({ request, session, flowId });
-        const run = await e2eApi.callApi<PausedRun>({ request, session, method: 'GET', path: `/api/v1/flow-runs/${paused.id}` });
+        await expect.poll(async () => (await listRuns({ request, session, flowId })).some((run) => !UNSETTLED.includes(run.status)), {
+          message: `No run of flow ${flowId} paused or finished`,
+          timeout: 90000,
+        }).toBe(true);
+        const runs = await listRuns({ request, session, flowId });
+        expect(runs.map((run) => run.status), await e2eApi.describeRun({ request, session, runId: runs[0].id })).toEqual(['PAUSED']);
+        const run = await e2eApi.callApi<PausedRun>({ request, session, method: 'GET', path: `/api/v1/flow-runs/${runs[0].id}` });
         return { approvalLink: run.steps.step_1.output.approvalLink };
       },
     });
@@ -29,6 +33,8 @@ async function listRuns({ request, session, flowId }: { request: APIRequestConte
 }
 
 export { expect } from '@playwright/test';
+
+const UNSETTLED = ['QUEUED', 'RUNNING'];
 
 type PausedRun = { steps: { step_1: { output: { approvalLink: string } } } };
 type RunApprovals = {

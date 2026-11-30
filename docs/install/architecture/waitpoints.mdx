@@ -11,7 +11,8 @@ stateDiagram-v2
     PENDING --> COMPLETED: resume signal while the run is RUNNING or QUEUED
     PENDING --> [*]: resume signal while the run is PAUSED (row deleted, run resumes)
     COMPLETED --> [*]: run writes PAUSED (row deleted, run resumes)
-    PENDING --> CONSUMED: barrier released
+    PENDING --> COMPLETED: barrier released (summary saved)
+    COMPLETED --> CONSUMED: barrier resume delivered
     CONSUMED --> [*]: run ends
 ```
 
@@ -21,7 +22,7 @@ stateDiagram-v2
 | --- | --- |
 | `flowRunId`, `stepName` | Which run/step is paused. Unique together. `stepName` is **path-qualified** for a step inside a loop (`loop_1:3/approval`), so each iteration gets its own row. |
 | `type` | `DELAY`, `WEBHOOK` or `BARRIER`. |
-| `status` | `PENDING` until the resume signal arrives. `COMPLETED` when the signal arrived before the run finished pausing; the row then waits for the `PAUSED` write. `CONSUMED` only for a released barrier, which stays as a tombstone until the run ends. Any other row is deleted once its resume is enqueued. |
+| `status` | `PENDING` until the resume signal arrives. `COMPLETED` when the signal arrived before the run finished pausing; the row then waits for the `PAUSED` write. A barrier is also `COMPLETED` from its release until its resume is delivered; the deadline sweep redelivers a barrier that stays there. `CONSUMED` only for a delivered barrier, which stays as a tombstone until the run ends. Any other row is deleted once its resume is enqueued. |
 | `version` | `V0` for rows of the legacy `pause` hook, `V1` for rows of `createWaitpoint`. |
 | `resumeDateTime` | The deadline. For `DELAY`: when to resume. For `WEBHOOK`: the run's start plus `AP_PAUSED_FLOW_TIMEOUT_DAYS`; at that time the run fails instead of resuming. For `BARRIER`: its deadline (see below). |
 | `deadLetteredAt` | Set when the job for `resumeDateTime` used up its attempts. The deadline sweep then skips the row, and the run stays paused. |

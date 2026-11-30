@@ -14,10 +14,8 @@ A **waitpoint** is the row that records what a paused run waits for: a time (`DE
 
 ## Gotchas
 
-- An approval link resumes the run, not the step that minted it. Create Approval Links and Wait for Approval hold two waitpoints, and the first one's link resumes the pause of the second. See the flow-runs gotchas in [Flow Runs](flow-runs.md).
-- The approval link and the disapproval link of Create Approval Links are the same URL. The button that the person clicks decides the answer.
+- The approval link gotchas are on [Flow Runs](flow-runs.md): the link resumes the run and not the step that minted it, both links of Create Approval Links are the same URL, and a `POST /confirm` with an empty JSON body gets a 400.
 - A run that holds an approval link and also pauses on a Delay can resume twice and lose the approval (ENG-1499). Keep test flows to one pause.
-- `POST /confirm` with `Content-Type: application/json` and no body gets a 400 from Fastify, and the run stays paused. A browser form post is fine.
 - E2E: `scenarios/public/run-approvals.spec.ts` covers approve, disapprove, and a scanner `GET` that does not resume.
 
 ## Key files
