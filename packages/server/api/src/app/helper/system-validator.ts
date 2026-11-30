@@ -282,6 +282,23 @@ const validateSystemPropTypes = () => {
     return errors
 }
 
+export const validateEnumPropsOnStartup = (): void => {
+    const invalid = ENUM_PROPS_REQUIRED_VALID.flatMap((prop) => {
+        const value = system.get(prop)
+        if (isNil(value)) {
+            return []
+        }
+        const validationResult = systemPropValidators[prop](value)
+        return validationResult === true ? [] : [`AP_${prop}=${value}. ${validationResult}`]
+    })
+    if (invalid.length > 0) {
+        throw new Error(JSON.stringify({
+            message: `Invalid environment values: ${invalid.join('; ')}`,
+            docUrl: 'https://www.activepieces.com/docs/install/reference/environment-variables',
+        }))
+    }
+}
+
 export const validateEnvPropsOnStartup = async (log: FastifyBaseLogger): Promise<void> => {
 
     const environment = system.get(AppSystemProp.ENVIRONMENT)
@@ -354,3 +371,5 @@ export const validateEnvPropsOnStartup = async (log: FastifyBaseLogger): Promise
 
     assertMcpUrlHasDistinctHost()
 }
+
+const ENUM_PROPS_REQUIRED_VALID: AppSystemProp[] = [AppSystemProp.EXECUTION_MODE, AppSystemProp.DB_TYPE, AppSystemProp.REDIS_TYPE]

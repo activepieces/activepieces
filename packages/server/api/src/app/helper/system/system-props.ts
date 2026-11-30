@@ -1,6 +1,4 @@
-import { assertNotNullOrUndefined, isNil } from '@activepieces/core-utils'
-import { DatabaseType, RedisType } from '@activepieces/server-utils'
-import { ExecutionMode } from '@activepieces/shared'
+import { assertNotNullOrUndefined } from '@activepieces/core-utils'
 
 export type SystemProp = AppSystemProp
 
@@ -166,22 +164,11 @@ export const environmentVariables = {
         return value ? value === 'true' : undefined
     },
     getEnvironment: (prop: AppSystemProp): string | undefined => {
-        const value = process.env['AP_' + prop]
-        const allowedValues = ENUM_PROP_VALUES[prop]
-        if (!isNil(value) && !isNil(allowedValues) && !allowedValues.includes(value)) {
-            return undefined
-        }
-        return value
+        return process.env['AP_' + prop]
     },
     getEnvironmentOrThrow: (prop: AppSystemProp): string => {
         const value = environmentVariables.getEnvironment(prop)
         assertNotNullOrUndefined(value, `Environment variable ${prop} is not set`)
         return value
     },
-}
-
-const ENUM_PROP_VALUES: Partial<Record<AppSystemProp, string[]>> = {
-    [AppSystemProp.EXECUTION_MODE]: Object.values(ExecutionMode),
-    [AppSystemProp.DB_TYPE]: Object.values(DatabaseType),
-    [AppSystemProp.REDIS_TYPE]: Object.values(RedisType),
 }
