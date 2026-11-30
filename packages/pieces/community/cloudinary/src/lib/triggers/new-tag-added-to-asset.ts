@@ -1,7 +1,6 @@
 
 import {
     DedupeStrategy,
-    HttpMethod,
     Polling,
     pollingHelper,
 } from '@activepieces/pieces-common';
@@ -14,7 +13,7 @@ import {
     createTrigger,
 } from '@activepieces/pieces-framework';
 import { cloudinaryAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { listResourcePages } from '../common/client';
 import dayjs from 'dayjs';
 import { newTagAddedToAssetOutputSchema } from '../output-schemas';
 
@@ -46,13 +45,12 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
         const resourceType = propsValue.resource_type || 'image';
         const endpoint = `/resources/${resourceType}`;
         
-        const queryParams: Record<string, string | number> = { max_results: 500 };
+        const queryParams: Record<string, string | number> = {};
         if (propsValue.asset_folder && propsValue.asset_folder.trim()) {
             queryParams['prefix'] = propsValue.asset_folder.trim();
         }
-        
-        const response = await makeRequest(auth, HttpMethod.GET, endpoint, undefined, queryParams);
-        const items = response.resources || [];
+
+        const items = await listResourcePages({ auth, path: endpoint, queryParams, stopAtOrBefore: undefined });
         
         return items
             .filter((item: any) => {

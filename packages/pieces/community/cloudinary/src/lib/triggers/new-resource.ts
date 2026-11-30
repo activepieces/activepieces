@@ -1,7 +1,6 @@
 
 import {
   DedupeStrategy,
-  HttpMethod,
   Polling,
   pollingHelper,
 } from '@activepieces/pieces-common';
@@ -14,7 +13,7 @@ import {
   createTrigger,
 } from '@activepieces/pieces-framework';
 import { cloudinaryAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { listResourcePages } from '../common/client';
 import dayjs from 'dayjs';
 import { newResourceOutputSchema } from '../output-schemas';
 
@@ -29,13 +28,16 @@ const props = {
 
 const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>, StaticPropsValue<typeof props>> = {
   strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue }) => {
+  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
     const assetFolder = propsValue.asset_folder?.trim();
-    const resources = assetFolder
-      ? await makeRequest(auth, HttpMethod.GET, '/resources/by_asset_folder', undefined, { asset_folder: assetFolder, max_results: 500 })
-      : await makeRequest(auth, HttpMethod.GET, '/resources/image', undefined, { max_results: 500 });
-    
-    return (resources.resources || []).map((item: any) => ({
+    const resources = await listResourcePages({
+      auth,
+      path: assetFolder ? '/resources/by_asset_folder' : '/resources/image',
+      queryParams: assetFolder ? { asset_folder: assetFolder } : {},
+      stopAtOrBefore: lastFetchEpochMS,
+    });
+
+    return resources.map((item: any) => ({
       epochMilliSeconds: dayjs(item.created_at).valueOf(),
       data: item,
     }));
