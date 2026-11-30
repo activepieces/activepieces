@@ -620,7 +620,7 @@ function SliderInput({
           step={step ?? 1}
           value={[value]}
           onValueChange={(v) => onChange(v[0])}
-          className="h-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb][data-quiet]]:ring-0[&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-xs [&_[data-slot=slider-track]]:bg-gray-6"
+          className="h-5 [&_[data-slot=slider-thumb]]:border-2 [&_[data-slot=slider-thumb][data-quiet]]:ring-0 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-xs [&_[data-slot=slider-track]]:bg-gray-6"
         />
         <div className="flex justify-between text-[13px] leading-5 tabular-nums text-gray-9">
           <span>{min}</span>
