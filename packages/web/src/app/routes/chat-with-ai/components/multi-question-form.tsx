@@ -54,6 +54,7 @@ export function MultiQuestionForm({
   const [customOpen, setCustomOpen] = useState<Record<number, boolean>>({});
   const [customDrafts, setCustomDrafts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const changingStep = useRef(false);
   const reduceMotion = useReducedMotion();
   const fieldId = useId();
   const titleId = useId();
@@ -83,6 +84,8 @@ export function MultiQuestionForm({
   }
 
   function goNext(from: number) {
+    if (changingStep.current) return;
+    changingStep.current = true;
     setDirection(1);
     setCurrentStep((s) =>
       s === from ? Math.min(s + 1, questions.length - 1) : s,
@@ -90,6 +93,8 @@ export function MultiQuestionForm({
   }
 
   function goBack(from: number) {
+    if (changingStep.current) return;
+    changingStep.current = true;
     setDirection(-1);
     setCurrentStep((s) => (s === from ? Math.max(s - 1, 0) : s));
   }
@@ -112,7 +117,7 @@ export function MultiQuestionForm({
   }
 
   function handleNext() {
-    if (!currentAnswer) return;
+    if (!currentAnswer || changingStep.current) return;
     if (!isLastStep) {
       goNext(currentStep);
       return;
@@ -171,7 +176,13 @@ export function MultiQuestionForm({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
-        <AnimatePresence mode="wait" custom={stepDirection}>
+        <AnimatePresence
+          mode="wait"
+          custom={stepDirection}
+          onExitComplete={() => {
+            changingStep.current = false;
+          }}
+        >
           <motion.div
             key={`step-${currentStep}`}
             className="flex flex-col gap-3"
