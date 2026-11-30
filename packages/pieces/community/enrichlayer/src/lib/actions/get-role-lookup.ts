@@ -29,6 +29,7 @@ export const getRoleLookup = createAction({
   description:
     'Find the person who most closely matches a specified role at a company (3 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

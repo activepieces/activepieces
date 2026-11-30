@@ -39,6 +39,7 @@ export const getEmployeeCount = createAction({
   description:
     'Get the total number of employees of a company (1 credit)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

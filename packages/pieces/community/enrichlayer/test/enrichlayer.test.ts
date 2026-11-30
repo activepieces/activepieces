@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError, httpClient } from '@activepieces/pieces-common';
+import { createMockActionContext, InputPropertyMap } from '@activepieces/pieces-framework';
 import { EnrichlayerApiError, enrichlayerApiCall } from '../src/lib/common/client';
 import { enrichlayerAuth } from '../src/lib/auth';
 import { getPersonProfile } from '../src/lib/actions/get-person-profile';
@@ -22,22 +23,23 @@ function mockFailure({ status, body }: { status: number; body: unknown }) {
     .mockRejectedValue(new HttpError({}, { status, responseBody: body }));
 }
 
-function runContext({ propsValue }: { propsValue: Record<string, unknown> }) {
-  return {
-    auth: { type: 'SECRET_TEXT', secret_text: 'key-123' },
-    propsValue,
-  };
-}
-
-async function runAction({
+function runAction({
   action,
   propsValue,
 }: {
-  action: { run: (ctx: never) => Promise<unknown> };
+  action: { run: unknown };
   propsValue: Record<string, unknown>;
-}) {
-  const ctx: unknown = runContext({ propsValue });
-  return action.run(ctx as never);
+}): Promise<unknown> {
+  const base = createMockActionContext<InputPropertyMap>({ propsValue: {} });
+  const runFn = action.run;
+  if (typeof runFn !== 'function') {
+    throw new Error('action has no run');
+  }
+  return Promise.resolve(
+    Reflect.apply(runFn, action, [
+      { ...base, propsValue, auth: { type: 'SECRET_TEXT', secret_text: 'key-123' } },
+    ]),
+  );
 }
 
 afterEach(() => {
@@ -92,7 +94,8 @@ describe('auth validate', () => {
   if (!validate) {
     throw new Error('validate missing');
   }
-  const call = (auth: string) => validate({ auth, server: { apiUrl: '', publicUrl: '' } } as never);
+  const call = (auth: string): Promise<unknown> =>
+    Promise.resolve(Reflect.apply(validate, undefined, [{ auth, server: { apiUrl: '', publicUrl: '' } }]));
 
   it('accepts a working key', async () => {
     mockSuccess({ body: { credit_balance: 1 } });

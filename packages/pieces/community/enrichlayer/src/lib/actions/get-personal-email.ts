@@ -23,6 +23,7 @@ export const getPersonalEmail = createAction({
   description:
     'Find personal email addresses from a social media profile (1 credit per email returned)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

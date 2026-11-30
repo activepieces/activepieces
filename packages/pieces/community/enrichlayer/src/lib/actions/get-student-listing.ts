@@ -41,6 +41,7 @@ export const getStudentListing = createAction({
   description:
     'Get a list of students at a school (3 credits per student returned)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

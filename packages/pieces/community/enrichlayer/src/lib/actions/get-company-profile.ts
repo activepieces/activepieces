@@ -196,6 +196,7 @@ export const getCompanyProfile = createAction({
   description:
     'Get structured data of a Company Profile from a professional network URL (1 credit)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

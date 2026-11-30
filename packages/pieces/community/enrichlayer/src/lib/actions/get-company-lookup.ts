@@ -29,6 +29,7 @@ export const getCompanyLookup = createAction({
   description:
     'Resolve a Company Profile from company name, domain, or location (2 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

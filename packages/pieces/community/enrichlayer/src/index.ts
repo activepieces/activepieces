@@ -37,7 +37,7 @@ export const enrichlayer = createPiece({
   minimumSupportedRelease: '0.30.0',
   logoUrl: 'https://cdn.activepieces.com/pieces/enrichlayer.png',
   categories: [PieceCategory.SALES_AND_CRM],
-  authors: ['enrichlayer'],
+  authors: ['enrichlayer', 'OdaiAhmed99'],
   auth: enrichlayerAuth,
   actions: [
     getCompanyProfile,

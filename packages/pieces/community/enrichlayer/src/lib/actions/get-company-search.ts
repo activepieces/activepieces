@@ -46,6 +46,7 @@ export const getCompanySearch = createAction({
   description:
     'Search for companies matching a set of criteria across an exhaustive dataset (3 credits per company URL returned)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

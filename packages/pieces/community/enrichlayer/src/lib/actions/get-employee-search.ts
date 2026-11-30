@@ -46,6 +46,7 @@ export const getEmployeeSearch = createAction({
   description:
     'Search employees of a company by job title using boolean or regex keywords (10 credits base + 3 per match)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

@@ -49,6 +49,7 @@ export const getPersonLookup = createAction({
   description:
     'Look up a person by name and company information (2 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

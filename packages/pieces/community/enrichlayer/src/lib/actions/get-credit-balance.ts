@@ -20,6 +20,7 @@ export const getCreditBalance = createAction({
   description:
     'View your Enrich Layer API credit balance (0 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

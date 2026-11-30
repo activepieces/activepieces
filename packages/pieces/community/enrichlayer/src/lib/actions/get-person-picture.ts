@@ -20,6 +20,7 @@ export const getPersonPicture = createAction({
   description:
     'Get the profile picture URL of a person from cached profiles (0 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

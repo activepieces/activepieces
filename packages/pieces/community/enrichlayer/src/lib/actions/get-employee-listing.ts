@@ -46,6 +46,7 @@ export const getEmployeeListing = createAction({
   description:
     'Get a list of employees of a company (3 credits per employee returned)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

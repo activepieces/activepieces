@@ -20,6 +20,7 @@ export const getJobCount = createAction({
   description:
     'Count the number of jobs posted by a company (2 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

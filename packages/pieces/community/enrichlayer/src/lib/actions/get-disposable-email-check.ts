@@ -25,6 +25,7 @@ export const getDisposableEmailCheck = createAction({
   description:
     'Check if an email address belongs to a disposable email service (0 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

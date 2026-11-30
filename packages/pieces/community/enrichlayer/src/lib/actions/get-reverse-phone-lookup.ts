@@ -30,6 +30,7 @@ export const getReversePhoneLookup = createAction({
   description:
     'Find social media profiles from a phone number (3 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

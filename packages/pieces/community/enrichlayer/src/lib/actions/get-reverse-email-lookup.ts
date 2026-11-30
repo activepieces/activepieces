@@ -53,6 +53,7 @@ export const getReverseEmailLookup = createAction({
   description:
     'Find social media profiles from an email address. Works with both personal and work emails (3 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

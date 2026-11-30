@@ -313,6 +313,7 @@ export const getPersonProfile = createAction({
   description:
     'Get structured data of a Person Profile from a professional network URL (1 credit)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

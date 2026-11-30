@@ -109,6 +109,7 @@ export const getJobProfile = createAction({
   description:
     'Get structured data of a job posting (2 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

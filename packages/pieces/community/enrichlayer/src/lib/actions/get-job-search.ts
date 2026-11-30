@@ -69,6 +69,7 @@ export const getJobSearch = createAction({
   description:
     'List jobs posted by a company with optional filters (2 credits)',
   audience: 'both',
+  classification: 'SEARCH',
   outputSchema,
   aiMetadata: {
     description:

@@ -19,6 +19,7 @@ export const getCompanyIdLookup = createAction({
   description:
     'Resolve the vanity ID of a company from its numeric ID (0 credits)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:

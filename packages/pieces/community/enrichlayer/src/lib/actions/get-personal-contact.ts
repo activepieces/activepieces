@@ -19,6 +19,7 @@ export const getPersonalContact = createAction({
   description:
     'Find personal phone numbers from a social media profile (1 credit per number returned)',
   audience: 'both',
+  classification: 'READ',
   outputSchema,
   aiMetadata: {
     description:
