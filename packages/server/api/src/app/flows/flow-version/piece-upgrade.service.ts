@@ -26,6 +26,10 @@ export const pieceUpgradeService = (log: FastifyBaseLogger) => ({
     },
 })
 
+export const pieceUpgradeStepGuards = {
+    sendsGetRequestWithBody,
+}
+
 const auditEventRepo = repoFactory(AuditEventEntity)
 const flowVersionRepo = repoFactory(FlowVersionEntity)
 
