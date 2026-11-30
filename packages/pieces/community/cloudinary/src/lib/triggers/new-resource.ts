@@ -38,8 +38,8 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
       maxPages: (lastFetchEpochMS ?? 0) > 0 ? undefined : 1,
     });
 
-    return resources.map((item: any) => ({
-      epochMilliSeconds: dayjs(item.created_at).valueOf(),
+    return resources.map((item) => ({
+      epochMilliSeconds: dayjs(String(item['created_at'])).valueOf(),
       data: item,
     }));
   },
