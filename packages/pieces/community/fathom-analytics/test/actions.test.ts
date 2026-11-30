@@ -130,6 +130,12 @@ describe('actions', () => {
     expect(sent({ index: 3 }).url.pathname + sent({ index: 3 }).url.search).toBe('/v1/sites?limit=3');
   });
 
+  it('refuses dot-segment IDs that would retarget the request', async () => {
+    await expect(run({ action: deleteMilestone, propsValue: { site_id: 'S', milestone_id: '..' } })).rejects.toThrow('".." is not a valid ID.');
+    await expect(run({ action: getSite, propsValue: { site_id: '.' } })).rejects.toThrow('"." is not a valid ID.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('rejects impossible dates and times before any request', async () => {
     await expect(run({ action: createMilestone, propsValue: { site_id: 'S', name: 'n', milestone_date: '2024-02-30' } })).rejects.toThrow(/Milestone Date/);
     await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2024-01-01 25:99', date_to: '2024-01-02', metrics: ['visits'] } })).rejects.toThrow(/does not exist/);

@@ -27,6 +27,10 @@ class FathomApiError extends Error {
 }
 
 function buildUrl({ path, query }: { path: string[]; query?: Record<string, string | undefined> }): string {
+  const badSegment = path.find((segment) => segment === '.' || segment === '..');
+  if (badSegment !== undefined) {
+    throw new Error(`"${badSegment}" is not a valid ID.`);
+  }
   const url = new URL(`${FATHOM_API_BASE}/${path.map((segment) => encodeURIComponent(segment)).join('/')}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -148,9 +152,10 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
+  const url = buildUrl({ path, query });
   let response: Response;
   try {
-    response = await fetch(buildUrl({ path, query }), {
+    response = await fetch(url, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
