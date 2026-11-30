@@ -16,7 +16,7 @@ export const extractaAi = createPiece({
   displayName: 'Extracta.ai',
   description: 'An AI document extraction & content analysis platform that transforms unstructured files (PDFs, images, URLs, etc.) into structured data.',
   auth: extractaAiAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.86.4',
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE],
   logoUrl: 'https://cdn.activepieces.com/pieces/extracta-ai.png',
   authors: ['fortunamide', 'onyedikachi-david', 'OdaiAhmed99'],
