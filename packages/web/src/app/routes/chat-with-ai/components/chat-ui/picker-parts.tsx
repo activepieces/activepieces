@@ -18,6 +18,10 @@ function focusOnMount(el: HTMLInputElement | null) {
   }
 }
 
+function noop() {
+  return undefined;
+}
+
 export function PickerSearch({
   value,
   placeholder,
@@ -98,10 +102,6 @@ export const ChoiceActionRow = forwardRef<HTMLDivElement, ChoiceActionRowProps>(
     );
   },
 );
-
-function noop() {
-  return undefined;
-}
 
 type ChoiceActionRowProps = ChoiceRowProps & {
   action?: ReactNode;
