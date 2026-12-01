@@ -14,7 +14,7 @@ import { FilterOperator, filterOperatorLabels } from '../common/constants';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { Client } from '@microsoft/microsoft-graph-client';
 import { WorkbookRange } from '@microsoft/microsoft-graph-types';
-import dayjs from 'dayjs';
+import dayjs, { Dayjs } from 'dayjs';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 
@@ -142,6 +142,7 @@ dayjs.extend(isSameOrBefore);
 						}),
 						filterValue: Property.ShortText({
 							displayName: 'Filter Value',
+							description: 'For In List, separate values with commas. For dates, use YYYY-MM-DD.',
 							required: false,
 						}),
 					},
@@ -185,6 +186,7 @@ dayjs.extend(isSameOrBefore);
 
 		const rows = response.text as any[][];
 		if (!rows || rows.length === 0) return [];
+		const valueRows = (response.values ?? []) as unknown[][];
 
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
@@ -208,7 +210,7 @@ dayjs.extend(isSameOrBefore);
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters(rowFilters, row)) {
+			if (hasFilters && !evaluateFilters({ filters: rowFilters, textRow: row, valueRow: valueRows[i] ?? [] })) {
 				continue;
 			}
 			if (headerKeys) {
@@ -243,7 +245,7 @@ async function getHeaderStartColumn({ client, worksheetPath }: { client: Client;
 	return getStartCell(headerRange.address).column;
 }
 
-function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
+function evaluateFilters({ filters, textRow, valueRow }: { filters: ColumnFilter[]; textRow: unknown[]; valueRow: unknown[] }): boolean {
 	return filters.every((filter) => {
 		const { filterColumn: columnIndex, filterOperator: operator, filterValue: value } = filter;
 
@@ -251,7 +253,8 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			return true;
 		}
 
-		const cellValue = row[columnIndex];
+		const cellValue = textRow[columnIndex];
+		const rawValue = valueRow[columnIndex];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';
@@ -278,99 +281,109 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			case FilterOperator.TEXT_DOES_NOT_EXACTLY_MATCH:
 				return !equalsText(cellValue, value);
 
-			case FilterOperator.TEXT_IN_LIST: {
-				const list = parseAndCoerceListAsArray(value)
-				return list.some((item) =>
-					toLowercaseIfCaseInsensitive(item, false) === toLowercaseIfCaseInsensitive(cellValue, false))
-			}
+			case FilterOperator.TEXT_IN_LIST:
+				return isInList({ cell: cellValue, value });
 
-			case FilterOperator.TEXT_NOT_IN_LIST: {
-				const list = parseAndCoerceListAsArray(value)
-				return !list.some((item) =>
-					toLowercaseIfCaseInsensitive(item, false) === toLowercaseIfCaseInsensitive(cellValue, false),
-				)
-			}
+			case FilterOperator.TEXT_NOT_IN_LIST:
+				return !isInList({ cell: cellValue, value });
 
 			case FilterOperator.NUMBER_IS_GREATER_THAN:
-				return toNumber(cellValue) > toNumber(value);
+				return matchNumber({ cell: rawValue, value, test: (cell, target) => cell > target });
 
 			case FilterOperator.NUMBER_IS_LESS_THAN:
-				return toNumber(cellValue) < toNumber(value);
+				return matchNumber({ cell: rawValue, value, test: (cell, target) => cell < target });
 
 			case FilterOperator.NUMBER_IS_EQUAL_TO:
-				return toNumber(cellValue) === toNumber(value);
+				return matchNumber({ cell: rawValue, value, test: (cell, target) => cell === target });
 
 			case FilterOperator.DATE_IS_AFTER:
-				return isAfterDate(cellValue, value);
+				return matchDate({ cell: rawValue, value, test: (cell, target) => cell.isAfter(target) });
 
 			case FilterOperator.DATE_IS_EQUAL:
-				return isSameDate(cellValue, value);
+				return matchDate({ cell: rawValue, value, test: (cell, target) => cell.isSame(target) });
 
 			case FilterOperator.DATE_IS_BEFORE:
-				return isBeforeDate(cellValue, value);
+				return matchDate({ cell: rawValue, value, test: (cell, target) => cell.isBefore(target) });
 
 			case FilterOperator.DATE_IS_ON_OR_AFTER:
-				return isSameOrAfterDate(cellValue, value);
+				return matchDate({ cell: rawValue, value, test: (cell, target) => cell.isSameOrAfter(target) });
 
 			case FilterOperator.DATE_IS_ON_OR_BEFORE:
-				return isSameOrBeforeDate(cellValue, value);
+				return matchDate({ cell: rawValue, value, test: (cell, target) => cell.isSameOrBefore(target) });
 
 			default:
 				return true;
 		}
 	});
 }
-function containsText(value: any, search: string): boolean {
+
+function containsText(value: unknown, search: string): boolean {
 	return String(value).toLowerCase().includes(search.toLowerCase());
 }
 
-function equalsText(value: any, search: string): boolean {
+function equalsText(value: unknown, search: string): boolean {
 	return String(value).toLowerCase() === search.toLowerCase();
 }
 
-function toNumber(value: string): number | string {
-	const num = Number(value);
-	return isNaN(num) ? value : num;
+function isInList({ cell, value }: { cell: unknown; value: string }): boolean {
+	const cellText = toLowercaseIfCaseInsensitive(cell, false);
+	return parseList(value).some((item) => toLowercaseIfCaseInsensitive(item, false) === cellText);
 }
 
-function isValidDate(date: unknown): boolean {
-	if (typeof date === 'string' || typeof date === 'number' || date instanceof Date) {
-		return dayjs(date).isValid();
+function parseList(input: string): unknown[] {
+	try {
+		const parsed: unknown = JSON.parse(input);
+		return Array.isArray(parsed) ? parsed : [parsed];
+	} catch {
+		return input.split(',').map((item) => item.trim()).filter((item) => item !== '');
 	}
-	return false;
 }
 
-function isAfterDate(a: any, b: any): boolean {
-	return isValidDate(a) && isValidDate(b) && dayjs(a).isAfter(dayjs(b));
+function matchNumber({ cell, value, test }: { cell: unknown; value: string; test: (cell: number, target: number) => boolean }): boolean {
+	const cellNumber = toNumber(cell);
+	const target = toNumber(value);
+	return cellNumber !== null && target !== null && test(cellNumber, target);
 }
 
-function isSameDate(a: any, b: any): boolean {
-	return isValidDate(a) && isValidDate(b) && dayjs(a).isSame(dayjs(b));
-}
-
-function isBeforeDate(a: any, b: any): boolean {
-	return isValidDate(a) && isValidDate(b) && dayjs(a).isBefore(dayjs(b));
-}
-
-function isSameOrAfterDate(a: any, b: any): boolean {
-	return isValidDate(a) && isValidDate(b) && dayjs(a).isSameOrAfter(dayjs(b));
-}
-
-function isSameOrBeforeDate(a: any, b: any): boolean {
-	return isValidDate(a) && isValidDate(b) && dayjs(a).isSameOrBefore(dayjs(b));
-}
-
-function parseAndCoerceListAsArray(input: unknown): unknown[] {
-	if (typeof input === 'string') {
-		try {
-			const parsed = JSON.parse(input)
-			return Array.isArray(parsed) ? parsed : [parsed]
-		}
-		catch (e) {
-			return [input]
-		}
+function toNumber(value: unknown): number | null {
+	if (typeof value === 'number') {
+		return Number.isFinite(value) ? value : null;
 	}
-	return Array.isArray(input) ? input : [input]
+	if (typeof value !== 'string') {
+		return null;
+	}
+	const trimmed = value.replace(/,/g, '').trim();
+	if (trimmed === '') {
+		return null;
+	}
+	const parsed = Number(trimmed);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+function matchDate({ cell, value, test }: { cell: unknown; value: string; test: (cell: Dayjs, target: Dayjs) => boolean }): boolean {
+	const cellDate = toDate(cell);
+	const target = toDate(value);
+	return cellDate !== null && target !== null && test(cellDate, target);
+}
+
+function toDate(value: unknown): Dayjs | null {
+	if (typeof value === 'number') {
+		return excelSerialToDate(value);
+	}
+	if (typeof value !== 'string' || value.trim() === '') {
+		return null;
+	}
+	const dayFirst = value.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+	if (dayFirst && Number(dayFirst[1]) > 12) {
+		return dayjs(new Date(Number(dayFirst[3]), Number(dayFirst[2]) - 1, Number(dayFirst[1])));
+	}
+	const parsed = dayjs(value);
+	return parsed.isValid() ? parsed : null;
+}
+
+function excelSerialToDate(serial: number): Dayjs {
+	const utc = new Date(Math.round((serial - EXCEL_EPOCH_OFFSET_DAYS) * 86400) * 1000);
+	return dayjs(new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds()));
 }
 
 function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | undefined): string {
@@ -380,3 +393,5 @@ function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | un
 	const textAsString = JSON.stringify(text)
 	return caseSensitive ? textAsString : textAsString.toLowerCase()
 }
+
+const EXCEL_EPOCH_OFFSET_DAYS = 25569;
