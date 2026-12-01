@@ -18,7 +18,7 @@ export const doNotDisturbAction = createAction({
         dnd: Property.Checkbox({
             displayName: 'Do Not Disturb',
             description: 'On turns Do Not Disturb on; off turns it off.',
-            required: false,
+            required: true,
             defaultValue: false,
         }),
     },
