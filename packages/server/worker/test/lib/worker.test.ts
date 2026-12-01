@@ -158,6 +158,35 @@ describe('worker integration', () => {
         })
     })
 
+    describe('prewarm at startup', () => {
+        afterEach(() => {
+            delete process.env.AP_ENABLE_PREWARM_PIECES
+            delete process.env.AP_PREWARM_CACHE_ON_STARTUP
+        })
+
+        it('warms the piece cache when AP_ENABLE_PREWARM_PIECES is true', async () => {
+            process.env.AP_ENABLE_PREWARM_PIECES = 'true'
+
+            await connectWorkerWithPoll([null])
+
+            expect(createdRuntimes[0].prewarm).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not warm the cache by default', async () => {
+            await connectWorkerWithPoll([null])
+
+            expect(createdRuntimes[0].prewarm).not.toHaveBeenCalled()
+        })
+
+        it('ignores the removed AP_PREWARM_CACHE_ON_STARTUP', async () => {
+            process.env.AP_PREWARM_CACHE_ON_STARTUP = 'true'
+
+            await connectWorkerWithPoll([null])
+
+            expect(createdRuntimes[0].prewarm).not.toHaveBeenCalled()
+        })
+    })
+
     async function connectWorkerWithPoll(pollResponses: (ConsumeJobRequest | null)[]): Promise<{
         completeJobCalls: CompleteJobCall[]
     }> {
