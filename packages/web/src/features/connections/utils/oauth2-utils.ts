@@ -88,7 +88,21 @@ function getCode({ redirectUrl, oauth2Type }: GetCodeParams): Promise<string> {
     () => new URL(redirectUrl).origin,
   );
   return new Promise<string>((resolve) => {
-    window.addEventListener('message', function handler(event) {
+    const channel =
+      typeof BroadcastChannel === 'undefined'
+        ? null
+        : new BroadcastChannel(OAUTH2_BROADCAST_CHANNEL);
+    const finish = (code: string) => {
+      resolve(
+        oauth2Type === AppConnectionType.CLOUD_OAUTH2
+          ? decodePostedCode(code)
+          : code,
+      );
+      closeOAuth2Popup();
+      window.removeEventListener('message', handler);
+      channel?.close();
+    };
+    function handler(event: MessageEvent) {
       if (
         isNil(expectedOrigin) ||
         event.origin !== expectedOrigin ||
@@ -97,14 +111,16 @@ function getCode({ redirectUrl, oauth2Type }: GetCodeParams): Promise<string> {
       ) {
         return;
       }
-      resolve(
-        oauth2Type === AppConnectionType.CLOUD_OAUTH2
-          ? decodePostedCode(event.data.code)
-          : event.data.code,
-      );
-      closeOAuth2Popup();
-      window.removeEventListener('message', handler);
-    });
+      finish(event.data.code);
+    }
+    window.addEventListener('message', handler);
+    if (channel && expectedOrigin === window.location.origin) {
+      channel.onmessage = (event: MessageEvent) => {
+        if (!isNil(event.data) && event.data['code']) {
+          finish(event.data.code);
+        }
+      };
+    }
   });
 }
 
@@ -193,3 +209,5 @@ type OAuth2PopupResponse = {
   code: string;
   codeVerifier: string | undefined;
 };
+
+export const OAUTH2_BROADCAST_CHANNEL = 'ap-oauth2-code';

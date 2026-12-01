@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { authenticationApi } from '@/api/authentication-api';
 import { LoadingScreen } from '@/components/custom/loading-screen';
 import { internalErrorToast } from '@/components/ui/sonner';
+import { OAUTH2_BROADCAST_CHANNEL } from '@/features/connections/utils/oauth2-utils';
 import { acquisitionUtils } from '@/lib/acquisition-utils';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -78,6 +79,15 @@ const RedirectPage: React.FC = React.memo(() => {
         },
         '*',
       );
+    } else if (
+      code &&
+      !state?.[LOGIN_QUERY_PARAM] &&
+      typeof BroadcastChannel !== 'undefined'
+    ) {
+      const channel = new BroadcastChannel(OAUTH2_BROADCAST_CHANNEL);
+      channel.postMessage({ code });
+      channel.close();
+      window.close();
     }
     if (!window.opener && !code) {
       navigate('/');
