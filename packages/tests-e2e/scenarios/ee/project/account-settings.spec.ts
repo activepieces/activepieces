@@ -54,4 +54,25 @@ test.describe('Account settings', { tag: '@feature:account-settings' }, () => {
       expect(status).toBe(403);
     });
   });
+
+  test('email cannot be changed on self-hosted', async ({ request, member, memberAccount }) => {
+    const { accountPage } = memberAccount;
+
+    await test.step('The member sees their email with no Change', async () => {
+      await accountPage.visit();
+      await accountPage.expectEmail({ email: member.email });
+      await expect(accountPage.changeEmailButton()).toHaveCount(0);
+    });
+
+    await test.step('The server does not serve the email change', async () => {
+      const status = await e2eApi.callApiStatus({
+        request,
+        session: memberAccount.session,
+        method: 'POST',
+        path: '/api/v1/users/me/email-change/check',
+        data: {},
+      });
+      expect(status).toBe(404);
+    });
+  });
 });

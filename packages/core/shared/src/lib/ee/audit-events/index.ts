@@ -52,6 +52,7 @@ export enum ApplicationEventName {
     USER_SIGNED_IN = 'user.signed.in',
     USER_PASSWORD_RESET = 'user.password.reset',
     USER_EMAIL_VERIFIED = 'user.email.verified',
+    USER_EMAIL_CHANGED = 'user.email.changed',
     USER_INVITATION_SENT = 'user.invitation.sent',
     USER_INVITATION_ACCEPTED = 'user.invitation.accepted',
     USER_INVITATION_DELETED = 'user.invitation.deleted',
@@ -517,6 +518,16 @@ export const UserEmailVerifiedEvent = z.object({
 })
 export type UserEmailVerifiedEvent = z.infer<typeof UserEmailVerifiedEvent>
 
+export const UserEmailChangedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.USER_EMAIL_CHANGED),
+    data: AuthenticationEventData.extend({
+        previousEmail: z.string(),
+        newEmail: z.string(),
+    }),
+})
+export type UserEmailChangedEvent = z.infer<typeof UserEmailChangedEvent>
+
 export const SignUpEvent = z.object({
     ...BaseAuditEventProps,
     action: z.literal(ApplicationEventName.USER_SIGNED_UP),
@@ -774,6 +785,7 @@ export const ApplicationEvent = z.union([
     FlowRunEvent,
     AuthenticationEvent,
     UserSignedInEvent,
+    UserEmailChangedEvent,
     FolderEvent,
     SignUpEvent,
     SigningKeyEvent,
@@ -866,6 +878,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `User ${event.userEmail} reset password`
         case ApplicationEventName.USER_EMAIL_VERIFIED:
             return `User ${event.userEmail} verified email`
+        case ApplicationEventName.USER_EMAIL_CHANGED:
+            return `User changed their email from ${event.data.previousEmail} to ${event.data.newEmail}`
         case ApplicationEventName.USER_SIGNED_UP:
             return summarizeSignUp(event)
         case ApplicationEventName.SIGNING_KEY_CREATED:

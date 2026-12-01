@@ -2,10 +2,12 @@ import { apId, isNil, PlatformId } from '@activepieces/core-utils'
 import { OtpModel, OtpState, OtpType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
+import { EntityManager } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { distributedLock, distributedStore } from '../../database/redis-connections'
 import { emailService } from '../../ee/helper/email/email-service'
 import { encryptUtils } from '../../helper/encryption'
+import { emailChangeLock } from '../lib/email-change-lock'
 import { userIdentityService } from '../user-identity/user-identity-service'
 import { otpGenerator } from './lib/otp-generator'
 import { OtpEntity } from './otp-entity'
@@ -14,8 +16,10 @@ const OTP_EXPIRATION_MS: Record<OtpType, number> = {
     [OtpType.EMAIL_VERIFICATION]: 24 * 60 * 60 * 1000,
     [OtpType.PASSWORD_RESET]: 10 * 60 * 1000,
     [OtpType.EMAIL_LOGIN]: 10 * 60 * 1000,
+    [OtpType.EMAIL_CHANGE]: 10 * 60 * 1000,
 }
 const HASHED_OTP_VERSION = 1
+const ADDRESS_BOUND_OTP_VERSION = 2
 const MAX_ATTEMPTS = 5
 const MAX_ATTEMPTS_PER_IDENTITY = 10
 const IDENTITY_BUDGET_WINDOW_SECONDS = 60 * 60
@@ -33,41 +37,54 @@ export const otpService = (log: FastifyBaseLogger) => ({
             return
         }
         const identityId = userIdentity.id
-        const code = await distributedLock(log).runExclusive({
+        await distributedLock(log).runExclusive({
+            key: emailChangeLock.key({ identityId }),
+            timeoutInSeconds: emailChangeLock.timeoutInSeconds,
+            fn: async () => {
+                const currentIdentity = await userIdentityService(log).getIdentityByEmail(email)
+                if (isNil(currentIdentity) || currentIdentity.id !== identityId) {
+                    return
+                }
+                const code = await createCodeInFlightOrFresh({ identityId, type, log })
+                await emailService(log).sendOtp({
+                    platformId,
+                    userIdentity: currentIdentity,
+                    otp: code,
+                    type,
+                })
+            },
+        })
+    },
+
+    async issue({ identityId, address }: IssueParams): Promise<string> {
+        const type = OtpType.EMAIL_CHANGE
+        return distributedLock(log).runExclusive({
             key: confirmLockKey({ identityId, type }),
             timeoutInSeconds: 15,
             fn: async () => {
-                const existingOtp = await repo().findOneBy({ identityId, type })
-                const otpIsInFlight = !isNil(existingOtp) && existingOtp.state === OtpState.PENDING && !otpIsExpired(existingOtp)
-                const codeInFlight = otpIsInFlight ? await cachedCode({ identityId, type }) : null
-                if (!isNil(codeInFlight)) {
-                    return codeInFlight
-                }
-                const freshCode = otpGenerator.generate({ type })
+                const code = otpGenerator.generate({ type })
                 const newOtp: Omit<OtpModel, 'created'> = {
                     id: apId(),
                     updated: dayjs().toISOString(),
                     type,
                     identityId,
-                    value: await encryptUtils.hmacString(freshCode),
+                    value: await encryptUtils.hmacString(addressBoundValue({ code, address })),
                     state: OtpState.PENDING,
                     attempts: 0,
-                    version: HASHED_OTP_VERSION,
+                    version: ADDRESS_BOUND_OTP_VERSION,
                 }
                 await repo().upsert(newOtp, ['identityId', 'type'])
-                await cacheCode({ identityId, type, code: freshCode })
-                return freshCode
+                return code
             },
-        })
-        await emailService(log).sendOtp({
-            platformId,
-            userIdentity,
-            otp: code,
-            type,
         })
     },
 
-    async confirm({ identityId, type, value }: ConfirmParams): Promise<boolean> {
+    async invalidateAllForIdentity({ identityId, entityManager }: InvalidateAllForIdentityParams): Promise<void> {
+        await repo(entityManager).delete({ identityId })
+        await Promise.all(Object.values(OtpType).map((type) => forgetCachedCode({ identityId, type })))
+    },
+
+    async confirm({ identityId, type, value, address }: ConfirmParams): Promise<boolean> {
         return distributedLock(log).runExclusive({
             key: confirmLockKey({ identityId, type }),
             timeoutInSeconds: 15,
@@ -90,7 +107,8 @@ export const otpService = (log: FastifyBaseLogger) => ({
                     return false
                 }
                 const otpIsPending = otp.state === OtpState.PENDING
-                const otpMatches = encryptUtils.digestsMatch(otp.value, await comparableValue({ otp, value }))
+                const candidate = await comparableValue({ otp, value, address })
+                const otpMatches = !isNil(candidate) && encryptUtils.digestsMatch(otp.value, candidate)
                 if (otpMatches && otpIsPending) {
                     await repo().delete({ id: otp.id })
                     await forgetCachedCode({ identityId, type })
@@ -108,7 +126,43 @@ export const otpService = (log: FastifyBaseLogger) => ({
     },
 })
 
-async function comparableValue({ otp, value }: ComparableValueParams): Promise<string> {
+async function createCodeInFlightOrFresh({ identityId, type, log }: CreateCodeParams): Promise<string> {
+    return distributedLock(log).runExclusive({
+        key: confirmLockKey({ identityId, type }),
+        timeoutInSeconds: 15,
+        fn: async () => {
+            const existingOtp = await repo().findOneBy({ identityId, type })
+            const otpIsInFlight = !isNil(existingOtp) && existingOtp.state === OtpState.PENDING && !otpIsExpired(existingOtp)
+            const codeInFlight = otpIsInFlight ? await cachedCode({ identityId, type }) : null
+            if (!isNil(codeInFlight)) {
+                return codeInFlight
+            }
+            const freshCode = otpGenerator.generate({ type })
+            const newOtp: Omit<OtpModel, 'created'> = {
+                id: apId(),
+                updated: dayjs().toISOString(),
+                type,
+                identityId,
+                value: await encryptUtils.hmacString(freshCode),
+                state: OtpState.PENDING,
+                attempts: 0,
+                version: HASHED_OTP_VERSION,
+            }
+            await repo().upsert(newOtp, ['identityId', 'type'])
+            await cacheCode({ identityId, type, code: freshCode })
+            return freshCode
+        },
+    })
+}
+
+function addressBoundValue({ code, address }: AddressBoundValueParams): string {
+    return `${code}:${address}`
+}
+
+async function comparableValue({ otp, value, address }: ComparableValueParams): Promise<string | null> {
+    if (otp.version === ADDRESS_BOUND_OTP_VERSION) {
+        return isNil(address) ? null : encryptUtils.hmacString(addressBoundValue({ code: value, address }))
+    }
     const writtenBeforeHashing = otp.version < HASHED_OTP_VERSION
     return writtenBeforeHashing ? value : encryptUtils.hmacString(value)
 }
@@ -192,6 +246,26 @@ type CacheCodeParams = IdentityBudgetParams & {
 type ComparableValueParams = {
     otp: OtpModel
     value: string
+    address?: string
+}
+
+type CreateCodeParams = IdentityBudgetParams & {
+    log: FastifyBaseLogger
+}
+
+type AddressBoundValueParams = {
+    code: string
+    address: string
+}
+
+type IssueParams = {
+    identityId: string
+    address: string
+}
+
+type InvalidateAllForIdentityParams = {
+    identityId: string
+    entityManager?: EntityManager
 }
 
 type IdentityGuessBudget = {
@@ -210,4 +284,5 @@ type ConfirmParams = {
     identityId: string
     type: OtpType
     value: string
+    address?: string
 }
