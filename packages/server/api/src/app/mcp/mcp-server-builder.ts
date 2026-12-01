@@ -4,9 +4,8 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import { FastifyBaseLogger } from 'fastify'
 import { flowService } from '../flows/flow/flow.service'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
 import { instrumentMcpServer, telemetry } from '../helper/telemetry.utils'
+import { platformSettings } from '../platform/platform-settings'
 import { userService } from '../user/user-service'
 import { WebhookFlowVersionToRun, webhookService } from '../webhooks/webhook.service'
 import { McpActivityContext, withActivityRecording } from './activity/mcp-activity-recorder'
@@ -308,7 +307,7 @@ export async function runFlowAsTool({ flow, properties, payload, returnsResponse
         payload: mcpToolInput.toFlowPayload({ properties, modelArgs: payload }),
         execute: true,
         failParentOnFailure: false,
-        timeoutMs: system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS) * 1000,
+        timeoutMs: platformSettings.getNumberOrThrow('flowTimeoutSeconds') * 1000,
     })
     const isOkay = Math.floor(response.status / 100) === 2
 

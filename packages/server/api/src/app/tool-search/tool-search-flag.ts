@@ -1,5 +1,4 @@
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 
 /**
  * Master rollout switch for the tool-search engine (default off). Read live per call — `getBoolean`
@@ -8,5 +7,5 @@ import { AppSystemProp } from '../helper/system/system-props'
  * reverse. When off: the search tools don't register and the cold-start backfill no-ops.
  */
 export function isToolSearchEnabled(): boolean {
-    return system.getBoolean(AppSystemProp.TOOL_SEARCH_ENABLED) ?? false
+    return platformSettings.getBoolean('toolSearchEnabled') ?? false
 }

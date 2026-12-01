@@ -25,7 +25,12 @@ restart: `AP_SMTP_*`, `AP_ALLOW_OPEN_SIGN_UP`, `AP_SCIM_DEFAULT_PROJECT_ROLE`,
 `AP_MAX_RECORDS_PER_TABLE`, `AP_MAX_FIELDS_PER_TABLE`,
 `AP_TRIGGER_DEFAULT_POLL_INTERVAL`, `AP_ENABLE_FLOW_ON_PUBLISH`,
 `AP_DEFAULT_CONCURRENT_JOBS_LIMIT`, `AP_PROJECT_RATE_LIMITER_ENABLED`,
-`AP_WEBHOOK_TIMEOUT_SECONDS` and `AP_MAX_WEBHOOK_PAYLOAD_SIZE_MB`. A value saved there replaces the
+`AP_WEBHOOK_TIMEOUT_SECONDS`, `AP_MAX_WEBHOOK_PAYLOAD_SIZE_MB`,
+`AP_WEBHOOK_PAYLOAD_INLINE_THRESHOLD_KB`, `AP_FLOW_TIMEOUT_SECONDS`,
+`AP_TRIGGER_TIMEOUT_SECONDS`, `AP_FLOW_RUN_LOG_SLICE_THRESHOLD_KB`,
+`AP_FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB`, `AP_PIECES_SYNC_MODE`,
+`AP_ENFORCE_CONNECTION_PIECE_BINDING`, `AP_APP_WEBHOOK_SECRETS` and
+`AP_TOOL_SEARCH_ENABLED`. A value saved there replaces the
 environment variable. The environment variable is used only while nothing is
 saved, and it will stop being read in a later release, so save your values in
 Platform Admin.
@@ -377,7 +382,6 @@ flow-authoring defaults.
 | Variable | Description | Default |
 |---|---|---|
 | `AP_PIECES_SYNC_MODE` | `OFFICIAL_AUTO` syncs piece metadata automatically from the cloud; `NONE` disables syncing. | `OFFICIAL_AUTO` |
-| `AP_USE_CDN_FOR_BUNDLES` | Download official piece bundles from the Activepieces CDN, falling back to the npm registry when a bundle is not there. When `false`, bundles always come from the npm registry. | `false` |
 | `AP_TRIGGER_DEFAULT_POLL_INTERVAL` | Minutes between checks for new data on pieces with scheduled triggers (e.g. new Google Contacts). | `5` |
 | `AP_ENABLE_FLOW_ON_PUBLISH` | Automatically enable a flow when a new version is published. | `true` |
 | `AP_ENFORCE_CONNECTION_PIECE_BINDING` | Reject a step's connection at runtime unless the connection was created for the same piece as the step. | `false` |

@@ -31,6 +31,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { api } from '@/lib/api';
 
+import { LimitsSection } from './limits-section';
 import { settingsFormUtils, SettingsFormValues } from './settings-form';
 import { SettingsSections } from './settings-sections';
 import { TelemetrySection } from './telemetry-section';
@@ -186,6 +187,7 @@ const ConfigurationsContent = ({
         >
           <ConfigurationsHeader />
           <TelemetrySection control={form.control} disabled={isPending} />
+          <LimitsSection control={form.control} disabled={isPending} />
           {settingsError ? (
             <DataFetchErrorState
               entity={t('settings')}

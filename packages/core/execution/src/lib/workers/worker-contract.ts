@@ -433,6 +433,7 @@ export type GetPrewarmScopeFileResponse =
 
 export type ApiToWorkerContract = {
     flowPublished(input: { flowId: string, flowVersionId: string, projectId: string }): void
+    settingsChanged(): void
 }
 
 export type GetPersonalizationConfigRequest = {

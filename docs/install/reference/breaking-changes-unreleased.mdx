@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Official piece bundles always come from the Activepieces CDN first
+
+`AP_USE_CDN_FOR_BUNDLES` is removed. Activepieces now always tries `cdn.activepieces.com` first for official piece bundles, and falls back to the npm registry when the CDN cannot be reached or does not have the bundle. Before, the CDN was only used when the variable was `true`.
+
+#### What you need to do
+
+Remove `AP_USE_CDN_FOR_BUNDLES`. If your network blocks `cdn.activepieces.com`, nothing breaks: bundles keep coming from the npm registry. A failed CDN check takes at most 5 seconds and is not repeated for 5 minutes.
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.

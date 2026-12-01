@@ -114,7 +114,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.PIECES_SYNC_MODE,
-                value: system.get(AppSystemProp.PIECES_SYNC_MODE),
+                value: platformSettings.getString('piecesSyncMode'),
                 created,
                 updated,
             },
@@ -138,7 +138,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.AUDIT_LOG_RETENTION_PAUSED,
-                value: system.getBoolean(AppSystemProp.AUDIT_LOG_RETENTION_PAUSED) === true,
+                value: platformSettings.getBoolean('auditLogRetentionPaused') === true,
                 created,
                 updated,
             },
@@ -230,13 +230,13 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.FLOW_RUN_TIME_SECONDS,
-                value: system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS),
+                value: platformSettings.getNumberOrThrow('flowTimeoutSeconds'),
                 created,
                 updated,
             },
             {
                 id: ApFlagId.TRIGGER_TIMEOUT_SECONDS,
-                value: system.getNumberOrThrow(AppSystemProp.TRIGGER_TIMEOUT_SECONDS),
+                value: platformSettings.getNumberOrThrow('triggerTimeoutSeconds'),
                 created,
                 updated,
             },
@@ -355,7 +355,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
 
 
 function getSupportedAppWebhooks(): string[] {
-    const webhookSecrets = system.get(AppSystemProp.APP_WEBHOOK_SECRETS)
+    const webhookSecrets = platformSettings.getString('appWebhookSecrets')
     if (isNil(webhookSecrets)) {
         return []
     }

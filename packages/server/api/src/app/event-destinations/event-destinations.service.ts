@@ -16,6 +16,7 @@ import { paginationHelper } from '../helper/pagination/pagination-utils'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { PieceMetadataSchema } from '../pieces/metadata/piece-metadata-entity'
+import { platformSettings } from '../platform/platform-settings'
 import { projectService } from '../project/project-service'
 import { triggerSourceService } from '../trigger/trigger-source/trigger-source-service'
 import { WebhookFlowVersionToRun, webhookService } from '../webhooks/webhook.service'
@@ -580,7 +581,7 @@ const dispatchEventToDestination = async ({
 }
 
 const postToDestination = async ({ log, url, body, headers, format }: PostToDestinationParams): Promise<DeliveryOutcome> => {
-    const timeoutInSeconds = system.getNumberOrThrow(AppSystemProp.EVENT_DESTINATION_TIMEOUT_SECONDS)
+    const timeoutInSeconds = platformSettings.getNumberOrThrow('eventDestinationTimeoutSeconds')
     const isProtobuf = format === EventDestinationFormat.OTLP_PROTOBUF
     const result = await safeHttp.postForStatus({
         url,

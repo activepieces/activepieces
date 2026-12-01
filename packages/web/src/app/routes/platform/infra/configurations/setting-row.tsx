@@ -1,4 +1,8 @@
-import { DefaultProjectRole, PlatformSettingView } from '@activepieces/shared';
+import {
+  DefaultProjectRole,
+  PieceSyncMode,
+  PlatformSettingView,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { Info } from 'lucide-react';
 import { Control, useWatch } from 'react-hook-form';
@@ -64,7 +68,8 @@ export const SettingRow = ({
                 onCheckedChange={field.onChange}
                 disabled={disabled}
               />
-            ) : view.kind === 'PROJECT_ROLE' ? (
+            ) : view.kind === 'PROJECT_ROLE' ||
+              view.kind === 'PIECES_SYNC_MODE' ? (
               <Select
                 value={typeof field.value === 'string' ? field.value : ''}
                 onValueChange={field.onChange}
@@ -75,12 +80,12 @@ export const SettingRow = ({
                   data-testid={`setting-${view.key}`}
                   className="w-40"
                 >
-                  <SelectValue placeholder={t('Select a role')} />
+                  <SelectValue placeholder={t('Select')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.values(DefaultProjectRole).map((role) => (
-                    <SelectItem key={role} value={role}>
-                      {role}
+                  {selectOptions(view.kind).map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -121,6 +126,21 @@ export const SettingRow = ({
     </SettingsRow>
   );
 };
+
+function selectOptions(
+  kind: PlatformSettingView['kind'],
+): { value: string; label: string }[] {
+  if (kind === 'PIECES_SYNC_MODE') {
+    return [
+      { value: PieceSyncMode.OFFICIAL_AUTO, label: t('Automatic') },
+      { value: PieceSyncMode.NONE, label: t('Off') },
+    ];
+  }
+  return Object.values(DefaultProjectRole).map((role) => ({
+    value: role,
+    label: role,
+  }));
+}
 
 const SourceHint = ({
   view,

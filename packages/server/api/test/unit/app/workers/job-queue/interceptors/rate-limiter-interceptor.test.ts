@@ -7,7 +7,6 @@ import { getConcurrencyPoolLimitKey, getConcurrencyPoolParkedKey, getConcurrency
 import { distributedStore, redisConnections } from '../../../../../../src/app/database/redis-connections'
 import { system } from '../../../../../../src/app/helper/system/system'
 import { AppSystemProp } from '../../../../../../src/app/helper/system/system-props'
-import { PLATFORM_SETTING_SPECS, platformSettings } from '../../../../../../src/app/platform/platform-settings'
 import { rateLimiterInterceptor } from '../../../../../../src/app/workers/job-queue/interceptors/rate-limiter-interceptor'
 import { InterceptorVerdict } from '../../../../../../src/app/workers/job-queue/job-interceptor'
 import { jobQueue } from '../../../../../../src/app/workers/job-queue/job-queue'
@@ -94,8 +93,6 @@ describe('rateLimiterInterceptor', () => {
             return 0
         })
         vi.spyOn(system, 'getEdition').mockReturnValue(ApEdition.COMMUNITY)
-        vi.spyOn(platformSettings, 'getNumberOrThrow').mockImplementation((key) => system.getNumberOrThrow(PLATFORM_SETTING_SPECS[key].prop))
-        vi.spyOn(platformSettings, 'getBoolean').mockImplementation((key) => system.getBoolean(PLATFORM_SETTING_SPECS[key].prop))
 
         const redis = await redisConnections.useExisting()
         await deleteKeysByPattern(redis, 'active_jobs_set:*')

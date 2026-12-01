@@ -5,8 +5,7 @@ import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { distributedStore } from '../database/redis-connections'
 import { flowRunRepo } from '../flows/flow-run/flow-run-service'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 import { projectService } from '../project/project-service'
 
 type ReportWindow = {
@@ -113,7 +112,7 @@ async function queueStatusCounts(projectIds: string[], window: ReportWindow): Pr
 }
 
 function stuckBeforeIso(): string {
-    const flowTimeoutSeconds = system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS)
+    const flowTimeoutSeconds = platformSettings.getNumberOrThrow('flowTimeoutSeconds')
     return dayjs().subtract(flowTimeoutSeconds, 'second').toISOString()
 }
 

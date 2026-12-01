@@ -225,7 +225,7 @@ function assertEngineResponseIsOk(engineHelperResponse: EngineResponse<ExecuteTr
             flowId,
             flowVersionId,
             standardError: engineHelperResponse?.error ?? (engineHelperResponse?.status === EngineResponseStatus.TIMEOUT
-                ? `The trigger timed out after ${system.getNumberOrThrow(AppSystemProp.TRIGGER_HOOKS_TIMEOUT_SECONDS)} seconds without responding`
+                ? `The trigger timed out after ${platformSettings.getNumberOrThrow('triggerHooksTimeoutSeconds')} seconds without responding`
                 : 'Engine response is undefined'),
         })
     }

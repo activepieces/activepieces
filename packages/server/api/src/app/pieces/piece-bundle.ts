@@ -4,8 +4,6 @@ import { FileType, PackageType, PieceType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { IsNull } from 'typeorm'
 import { fileRepo } from '../file/file.service'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
 import { pieceMetadataService, pieceRepos } from './metadata/piece-metadata-service'
 
 // Resolves a piece to a single downloadable link (see ADR 0002 — "Pieces are distributed as links").
@@ -41,7 +39,7 @@ export const pieceBundle = (log: FastifyBaseLogger) => ({
             return { type: 'stream', archiveId: metadata.archiveId }
         }
         // CDN only mirrors official pieces — dev/custom/private registry pieces may 404 there, so fall back to npm.
-        if (metadata.pieceType === PieceType.OFFICIAL && system.getBoolean(AppSystemProp.USE_CDN_FOR_BUNDLES)) {
+        if (metadata.pieceType === PieceType.OFFICIAL) {
             const cdnUrl = cdnTarballUrl({ name, version })
             if (await cdnBundleExists({ url: cdnUrl, log })) {
                 return { type: 'redirect', url: cdnUrl }
@@ -60,10 +58,14 @@ async function cdnBundleExists({ url, log }: CdnBundleExistsParams): Promise<boo
     if (cdnVerifiedUrls.has(url)) {
         return true
     }
+    if (Date.now() < cdnUnreachableUntil) {
+        return false
+    }
     const { data: response, error } = await tryCatch(() =>
-        safeHttp.axios.head(url, { validateStatus: (status) => status < 500 }),
+        safeHttp.axios.head(url, { validateStatus: (status) => status < 500, timeout: CDN_CHECK_TIMEOUT_MS }),
     )
     if (error !== null) {
+        cdnUnreachableUntil = Date.now() + CDN_UNREACHABLE_BACKOFF_MS
         log.warn({ error, url }, '[pieceBundle] CDN bundle HEAD check failed, falling back to npm')
         return false
     }
@@ -82,6 +84,10 @@ function npmTarballUrl({ name, version }: PieceRef): string {
 }
 
 const cdnVerifiedUrls = new Set<string>()
+let cdnUnreachableUntil = 0
+
+const CDN_CHECK_TIMEOUT_MS = 5_000
+const CDN_UNREACHABLE_BACKOFF_MS = 5 * 60 * 1000
 
 const NPM_REGISTRY_URL = 'https://registry.npmjs.org'
 const CDN_PIECES_URL = 'https://cdn.activepieces.com/pieces/bundled/'

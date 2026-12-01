@@ -1,4 +1,4 @@
-import { DefaultProjectRole, Platform, PlatformConfiguration } from '@activepieces/shared'
+import { DefaultProjectRole, PieceSyncMode, Platform, PlatformConfiguration } from '@activepieces/shared'
 import { EntitySchema } from 'typeorm'
 import {
     ApIdSchema,
@@ -107,6 +107,54 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
             type: Number,
             nullable: true,
         },
+        flowTimeoutSeconds: {
+            type: Number,
+            nullable: true,
+        },
+        triggerTimeoutSeconds: {
+            type: Number,
+            nullable: true,
+        },
+        triggerHooksTimeoutSeconds: {
+            type: Number,
+            nullable: true,
+        },
+        eventDestinationTimeoutSeconds: {
+            type: Number,
+            nullable: true,
+        },
+        flowRunLogInputTruncateThresholdKb: {
+            type: Number,
+            nullable: true,
+        },
+        flowRunLogSliceThresholdKb: {
+            type: Number,
+            nullable: true,
+        },
+        webhookPayloadInlineThresholdKb: {
+            type: Number,
+            nullable: true,
+        },
+        enforceConnectionPieceBinding: {
+            type: Boolean,
+            nullable: true,
+        },
+        auditLogRetentionPaused: {
+            type: Boolean,
+            nullable: true,
+        },
+        toolSearchEnabled: {
+            type: Boolean,
+            nullable: true,
+        },
+        piecesSyncMode: {
+            type: String,
+            nullable: true,
+        },
+        appWebhookSecrets: {
+            type: 'jsonb',
+            nullable: true,
+        },
     },
     indices: [
         {
@@ -147,4 +195,16 @@ export type PlatformSettingsColumns = {
     projectRateLimiterEnabled: boolean | null
     webhookTimeoutSeconds: number | null
     maxWebhookPayloadSizeMb: number | null
+    flowTimeoutSeconds: number | null
+    triggerTimeoutSeconds: number | null
+    triggerHooksTimeoutSeconds: number | null
+    eventDestinationTimeoutSeconds: number | null
+    flowRunLogInputTruncateThresholdKb: number | null
+    flowRunLogSliceThresholdKb: number | null
+    webhookPayloadInlineThresholdKb: number | null
+    enforceConnectionPieceBinding: boolean | null
+    auditLogRetentionPaused: boolean | null
+    toolSearchEnabled: boolean | null
+    piecesSyncMode: PieceSyncMode | null
+    appWebhookSecrets: EncryptedObject | null
 }

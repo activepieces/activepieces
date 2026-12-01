@@ -1,4 +1,4 @@
-import { ActivepiecesError, AIProviderName, apId, chunk, ErrorCode, isEmpty, isNil, spreadIfNotUndefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesError, AIProviderName, apId, chunk, ErrorCode, isEmpty, isNil, spreadIfNotUndefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { ApEdition, maxBarrierSignalsBounds, ModelChoice, PlatformConfiguration, PlatformSettingsUpdate, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
@@ -9,11 +9,11 @@ import { platformModelTierService } from '../ai/platform-model-tier-service'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { distributedLock } from '../database/redis-connections'
-import { encryptUtils } from '../helper/encryption'
+import { EncryptedObject, encryptUtils } from '../helper/encryption'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { PlatformConfigurationEntity, PlatformSettingsColumns } from './platform-configuration.entity'
-import { platformSettings } from './platform-settings'
+import { platformSettingsStore } from './platform-settings-store'
 
 const platformConfigurationRepo = repoFactory(PlatformConfigurationEntity)
 
@@ -21,6 +21,7 @@ const CREATE_LOCK_TIMEOUT_SECONDS = 60
 const CONFIGURATION_FILTER_BATCH_SIZE = 1_000
 const DEFAULT_CHAT_MODEL_UNAVAILABLE = 'This model is not available for chat on this platform'
 const SETTINGS_NOT_EDITABLE_ON_CLOUD = 'These settings can not be changed on Activepieces Cloud'
+const APP_WEBHOOK_SECRETS_NOT_JSON = 'App webhook secrets must be a JSON object'
 
 export const platformConfigurationService = (log: FastifyBaseLogger) => ({
     async getOrCreateForPlatform({ platformId }: GetOrCreateParams): Promise<PlatformConfiguration> {
@@ -129,7 +130,7 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
             })
         }
         if (!isEmpty(settingsPatch)) {
-            await platformSettings.invalidate({ log })
+            await platformSettingsStore.invalidate({ log })
         }
         return platformConfigurationRepo().findOneByOrFail({ platformId })
     },
@@ -156,14 +157,30 @@ async function defaultKeyIdOf({ manager, platformId, choice }: { manager: Entity
 }
 
 async function buildSettingsPatch({ settings }: { settings: Partial<PlatformSettingsUpdate> }): Promise<Partial<PlatformSettingsColumns>> {
-    if (!platformSettings.isEditable()) {
+    if (!platformSettingsStore.isEditable()) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: SETTINGS_NOT_EDITABLE_ON_CLOUD } })
     }
-    const { smtpPassword, ...plainSettings } = settings
-    const encryptedPassword = isNil(smtpPassword) ? smtpPassword : await encryptUtils.encryptString(smtpPassword)
+    assertAppWebhookSecretsAreJson({ appWebhookSecrets: settings.appWebhookSecrets })
+    const { smtpPassword, appWebhookSecrets, ...plainSettings } = settings
     return {
         ...plainSettings,
-        ...spreadIfNotUndefined('smtpPassword', encryptedPassword),
+        ...spreadIfNotUndefined('smtpPassword', await encryptIfSet(smtpPassword)),
+        ...spreadIfNotUndefined('appWebhookSecrets', await encryptIfSet(appWebhookSecrets)),
+    }
+}
+
+async function encryptIfSet(value: string | null | undefined): Promise<EncryptedObject | null | undefined> {
+    return isNil(value) ? value : encryptUtils.encryptString(value)
+}
+
+function assertAppWebhookSecretsAreJson({ appWebhookSecrets }: { appWebhookSecrets: string | null | undefined }): void {
+    if (isNil(appWebhookSecrets)) {
+        return
+    }
+    const { data: parsed, error } = tryCatchSync(() => JSON.parse(appWebhookSecrets))
+    const isObject = error === null && typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    if (!isObject) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: APP_WEBHOOK_SECRETS_NOT_JSON } })
     }
 }
 

@@ -6,10 +6,10 @@ import semver from 'semver'
 import { AddedPiece, eventDestinationService } from '../event-destinations/event-destinations.service'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
 import { SystemJobName } from '../helper/system-jobs/common'
 import { systemJobHandlers } from '../helper/system-jobs/job-handlers'
 import { systemJobsSchedule } from '../helper/system-jobs/system-job'
+import { platformSettings } from '../platform/platform-settings'
 import { isToolSearchEnabled } from '../tool-search/tool-search-flag'
 import { toolSearchReindexJob } from '../tool-search/tool-search-reindex.job'
 import { pieceCache } from './metadata/piece-cache'
@@ -17,7 +17,6 @@ import { PieceMetadataSchema } from './metadata/piece-metadata-entity'
 import { pieceMetadataService, pieceRepos } from './metadata/piece-metadata-service'
 
 const CLOUD_API_URL = 'https://cloud.activepieces.com/api/v1/pieces'
-const syncMode = system.get<PieceSyncMode>(AppSystemProp.PIECES_SYNC_MODE)
 const CACHE_INVALIDATION_INTERVAL_MS = 15_000
 
 export const pieceSyncService = (log: FastifyBaseLogger) => ({
@@ -39,7 +38,7 @@ export const pieceSyncService = (log: FastifyBaseLogger) => ({
         })
     },
     async sync({ publishCacheRefresh }: { publishCacheRefresh: boolean }): Promise<void> {
-        if (syncMode !== PieceSyncMode.OFFICIAL_AUTO) {
+        if (platformSettings.getString('piecesSyncMode') !== PieceSyncMode.OFFICIAL_AUTO) {
             log.info('Piece sync service is disabled')
             return
         }

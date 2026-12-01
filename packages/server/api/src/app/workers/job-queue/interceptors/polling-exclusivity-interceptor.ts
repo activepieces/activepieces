@@ -2,8 +2,7 @@ import { JobData, PollingJobData, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { getPollingExclusivityKey } from '../../../database/redis/keys'
 import { redisConnections } from '../../../database/redis-connections'
-import { system } from '../../../helper/system/system'
-import { AppSystemProp } from '../../../helper/system/system-props'
+import { platformSettings } from '../../../platform/platform-settings'
 import { InterceptorResult, InterceptorVerdict, JobInterceptor } from '../job-interceptor'
 
 const RETRY_DELAY_MS = 10_000
@@ -14,7 +13,7 @@ function isPollingJob(jobData: JobData): jobData is PollingJobData {
 }
 
 function getLockTtlSeconds(): number {
-    return system.getNumberOrThrow(AppSystemProp.TRIGGER_TIMEOUT_SECONDS) + LOCK_SAFETY_MARGIN_SECONDS
+    return platformSettings.getNumberOrThrow('triggerTimeoutSeconds') + LOCK_SAFETY_MARGIN_SECONDS
 }
 
 async function tryAcquireLock({ flowVersionId, jobId }: { flowVersionId: string, jobId: string }): Promise<boolean> {

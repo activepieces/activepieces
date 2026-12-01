@@ -6,8 +6,7 @@ import { EntityManager } from 'typeorm'
 import { z } from 'zod'
 import { auditLogRetentionCeiling } from '../../helper/retention/audit-log-retention-ceiling'
 import { sleep } from '../../helper/sleep'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { auditLogRepo } from './audit-event-service'
 
 export const auditLogRetention = (log: FastifyBaseLogger) => ({
@@ -18,7 +17,7 @@ export const auditLogRetention = (log: FastifyBaseLogger) => ({
         runBudgetMs = RUN_BUDGET_MS,
     }: SweepParams = {}): Promise<SweepSummary> {
         const startedAt = Date.now()
-        if (system.getBoolean(AppSystemProp.AUDIT_LOG_RETENTION_PAUSED) === true) {
+        if (platformSettings.getBoolean('auditLogRetentionPaused') === true) {
             log.info('[auditLogRetention#sweep] Paused by AP_AUDIT_LOG_RETENTION_PAUSED')
             return summarize({ progress: [], deletedCount: 0, maxRowsPerRun, startedAt, paused: true })
         }

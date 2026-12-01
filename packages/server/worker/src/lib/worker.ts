@@ -129,6 +129,11 @@ export const worker = {
             getRuntime: () => runtime,
             apiClient,
             getInternalApiUrl: getApiUrl,
+            refreshSettings: async () => {
+                if (!isNil(socket)) {
+                    await fetchAndStoreSettings(socket)
+                }
+            },
             log: logger,
         }), logger)
 

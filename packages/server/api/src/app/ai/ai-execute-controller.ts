@@ -8,6 +8,7 @@ import { securityAccess } from '../core/security/authorization/fastify-security'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { assertCreditsAndAppSumoNotExceeded } from '../platform/billing-provider'
+import { platformSettings } from '../platform/platform-settings'
 import { aiExecution } from './ai-execution'
 import { aiModelCandidates } from './ai-model-candidates'
 import { aiModelResolution } from './ai-model-resolution'
@@ -34,7 +35,7 @@ export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
         const model = await pickModel({ body, platformId: platform.id, projectId, log })
         const callContext = await aiCallContext.forFlowRun({ flowRunId: body.flowRunId, projectId })
         const answerInThisRequest = isNil(body.waitpointId)
-        const timeoutMs = system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS) * 1000
+        const timeoutMs = platformSettings.getNumberOrThrow('flowTimeoutSeconds') * 1000
         const answer = answerInThisRequest ? execution.waitForAnswer({ requestId, timeoutMs }) : undefined
 
         await execution.enqueue(aiJobFor({

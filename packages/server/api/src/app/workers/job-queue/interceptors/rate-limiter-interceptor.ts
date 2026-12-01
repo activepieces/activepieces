@@ -8,7 +8,6 @@ import { getConcurrencyPoolParkedKey, getConcurrencyPoolSetKey, getPlatformPlanN
 import { distributedStore, redisConnections } from '../../../database/redis-connections'
 import { concurrencyPoolService } from '../../../ee/platform/concurrency-pool/concurrency-pool.service'
 import { system } from '../../../helper/system/system'
-import { AppSystemProp } from '../../../helper/system/system-props'
 import { platformSettings } from '../../../platform/platform-settings'
 import { platformService } from '../../../platform/platform.service'
 import { workerCapacity } from '../../machine/worker-capacity'
@@ -122,7 +121,7 @@ async function resolveEffectivePoolId({ jobData, flowGroupId, log }: { jobData: 
 }
 
 async function tryAcquireSlot({ jobId, jobData, job, flowGroupId, log }: { jobId: string, jobData: ExecuteFlowJobData, job: Job, flowGroupId: string | null, log: FastifyBaseLogger }): Promise<boolean> {
-    const flowTimeoutInMilliseconds = apDayjsDuration(system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS), 'seconds').add(1, 'minute').asMilliseconds()
+    const flowTimeoutInMilliseconds = apDayjsDuration(platformSettings.getNumberOrThrow('flowTimeoutSeconds'), 'seconds').add(1, 'minute').asMilliseconds()
     const { effectivePoolId, poolId } = await resolveEffectivePoolId({ jobData, flowGroupId, log })
     const maxConcurrentJobs = !isNil(flowGroupId)
         ? await getMaxConcurrentJobsForPlatformPlan({ platformId: jobData.platformId, log })

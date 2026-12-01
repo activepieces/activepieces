@@ -6,34 +6,28 @@ import { FastifyBaseLogger } from 'fastify'
 import { domainHelper } from '../../helper/domain-helper'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
+import { platformSettings } from '../../platform/platform-settings'
 import { platformWorkerGroupService } from '../worker-groups/platform-worker-group.service'
 import { WorkerGroupAssignment } from '../worker-groups/worker-group-queues'
 import { workerMachineCache } from './machine-cache'
 import { parseWorkerConcurrency, workerCapacity } from './worker-capacity'
 import { workerLiveness } from './worker-liveness'
 
-const settingsCache = new Map<string, WorkerSettingsResponse>()
-
 async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSettingsResponse> {
-    const cacheKey = '__shared__'
-    const cached = settingsCache.get(cacheKey)
-    if (cached) {
-        return cached
-    }
     const executionMode = system.getOrThrow<ExecutionMode>(AppSystemProp.EXECUTION_MODE)
     const settings = {
-        TRIGGER_TIMEOUT_SECONDS: system.getNumberOrThrow(AppSystemProp.TRIGGER_TIMEOUT_SECONDS),
+        TRIGGER_TIMEOUT_SECONDS: platformSettings.getNumberOrThrow('triggerTimeoutSeconds'),
         PAUSED_FLOW_TIMEOUT_DAYS: system.getNumberOrThrow(AppSystemProp.PAUSED_FLOW_TIMEOUT_DAYS),
         EXECUTION_MODE: executionMode,
-        TRIGGER_HOOKS_TIMEOUT_SECONDS: system.getNumberOrThrow(AppSystemProp.TRIGGER_HOOKS_TIMEOUT_SECONDS),
-        FLOW_TIMEOUT_SECONDS: system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS),
+        TRIGGER_HOOKS_TIMEOUT_SECONDS: platformSettings.getNumberOrThrow('triggerHooksTimeoutSeconds'),
+        FLOW_TIMEOUT_SECONDS: platformSettings.getNumberOrThrow('flowTimeoutSeconds'),
         LOG_LEVEL: system.getOrThrow(AppSystemProp.LOG_LEVEL),
         LOG_PRETTY: system.getOrThrow(AppSystemProp.LOG_PRETTY),
         ENVIRONMENT: system.getOrThrow(AppSystemProp.ENVIRONMENT),
-        APP_WEBHOOK_SECRETS: system.getOrThrow(AppSystemProp.APP_WEBHOOK_SECRETS),
+        APP_WEBHOOK_SECRETS: platformSettings.getString('appWebhookSecrets') ?? '{}',
         MAX_FLOW_RUN_LOG_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FLOW_RUN_LOG_SIZE_MB),
-        FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB),
-        FLOW_RUN_LOG_SLICE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB),
+        FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB: platformSettings.getNumberOrThrow('flowRunLogInputTruncateThresholdKb'),
+        FLOW_RUN_LOG_SLICE_THRESHOLD_KB: platformSettings.getNumberOrThrow('flowRunLogSliceThresholdKb'),
         MAX_FILE_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FILE_SIZE_MB),
         SANDBOX_MEMORY_LIMIT: system.getOrThrow(AppSystemProp.SANDBOX_MEMORY_LIMIT),
         SANDBOX_PROPAGATED_ENV_VARS: system.get(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS)?.split(',').map(f => f.trim()) ?? [],
@@ -49,16 +43,15 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         }),
         FILE_STORAGE_LOCATION: system.getOrThrow(AppSystemProp.FILE_STORAGE_LOCATION),
         S3_USE_SIGNED_URLS: system.getOrThrow(AppSystemProp.S3_USE_SIGNED_URLS),
-        EVENT_DESTINATION_TIMEOUT_SECONDS: system.getNumberOrThrow(AppSystemProp.EVENT_DESTINATION_TIMEOUT_SECONDS),
+        EVENT_DESTINATION_TIMEOUT_SECONDS: platformSettings.getNumberOrThrow('eventDestinationTimeoutSeconds'),
         EDITION: system.getOrThrow(AppSystemProp.EDITION),
         SSRF_ALLOW_LIST: system.get(AppSystemProp.SSRF_ALLOW_LIST)?.split(',').map(f => f.trim()) ?? [],
-        ENFORCE_CONNECTION_PIECE_BINDING: system.getBoolean(AppSystemProp.ENFORCE_CONNECTION_PIECE_BINDING) ?? false,
+        ENFORCE_CONNECTION_PIECE_BINDING: platformSettings.getBoolean('enforceConnectionPieceBinding') ?? false,
         NETWORK_MODE: system.getOrThrow<NetworkMode>(AppSystemProp.NETWORK_MODE),
         PAGE_ONCALL_WEBHOOK: system.get(AppSystemProp.PAGE_ONCALL_WEBHOOK),
         POSTHOG_PROJECT_TOKEN: posthogConfig.projectToken(),
         APP_VERSION: apVersionUtil.getCurrentRelease(),
     }
-    settingsCache.set(cacheKey, settings)
     return settings
 }
 

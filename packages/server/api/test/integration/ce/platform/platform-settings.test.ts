@@ -20,7 +20,7 @@ afterAll(async () => {
 
 afterEach(async () => {
     await ctx.post('/v1/platform-configurations', {
-        settings: { webhookTimeoutSeconds: null, maxRecordsPerTable: null, allowOpenSignUp: null, smtpPassword: null },
+        settings: { webhookTimeoutSeconds: null, maxRecordsPerTable: null, allowOpenSignUp: null, smtpPassword: null, appWebhookSecrets: null },
     })
 })
 
@@ -30,7 +30,7 @@ describe('platform settings saved in Platform Admin', () => {
 
         expect(response?.statusCode).toBe(StatusCodes.OK)
         const settings: SettingView[] = response!.json().settings
-        expect(settings).toHaveLength(17)
+        expect(settings).toHaveLength(29)
         const maxRecords = settingOf({ settings, key: 'maxRecordsPerTable' })
         expect(maxRecords.envVar).toBe('AP_MAX_RECORDS_PER_TABLE')
         expect(maxRecords.source).not.toBe('SAVED')
@@ -68,6 +68,16 @@ describe('platform settings saved in Platform Admin', () => {
         expect(password).toMatchObject({ source: 'SAVED', value: null, isSet: true })
         expect(settingsResponse!.body).not.toContain('super secret')
         expect(configurationResponse!.json().smtpPassword).toBeUndefined()
+    })
+
+    it('refuses app webhook secrets that are not a JSON object, and never returns saved ones', async () => {
+        const refused = await ctx.post('/v1/platform-configurations', { settings: { appWebhookSecrets: 'not json' } })
+        await ctx.post('/v1/platform-configurations', { settings: { appWebhookSecrets: '{"slack":{"webhookSecret":"shh-secret"}}' } })
+
+        const settingsResponse = await ctx.get('/v1/platform-configurations/settings')
+        expect(refused?.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(settingOf({ settings: settingsResponse!.json().settings, key: 'appWebhookSecrets' })).toMatchObject({ source: 'SAVED', value: null, isSet: true })
+        expect(settingsResponse!.body).not.toContain('shh-secret')
     })
 
     it('refuses a setting of the wrong shape', async () => {

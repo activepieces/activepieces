@@ -10,11 +10,10 @@ import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import Paginator, { CURSOR_SELECT_PREFIX, Order } from '../../helper/pagination/paginator'
 import { rejectedPromiseHandler } from '../../helper/promise-handler'
-import { system } from '../../helper/system/system'
-import { AppSystemProp } from '../../helper/system/system-props'
 import { SystemJobName } from '../../helper/system-jobs/common'
 import { systemJobsSchedule } from '../../helper/system-jobs/system-job'
 import { telemetry } from '../../helper/telemetry.utils'
+import { platformSettings } from '../../platform/platform-settings'
 import { projectService } from '../../project/project-service'
 import { triggerSourceService } from '../../trigger/trigger-source/trigger-source-service'
 import { triggerUtils } from '../../trigger/trigger-source/trigger-utils'
@@ -946,7 +945,7 @@ async function applyStatusChange(params: ChangeStatusParams, log: FastifyBaseLog
 }
 
 async function withStatusLock<T>({ id, log, fn }: WithStatusLockParams<T>): Promise<T> {
-    const triggerTimeout = system.getNumberOrThrow(AppSystemProp.TRIGGER_TIMEOUT_SECONDS)
+    const triggerTimeout = platformSettings.getNumberOrThrow('triggerTimeoutSeconds')
     return distributedLock(log).runExclusive({
         key: `flow-status-change-${id}`,
         timeoutInSeconds: triggerTimeout * 2 + 30,

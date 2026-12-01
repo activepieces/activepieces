@@ -1,10 +1,13 @@
+import { isNil, tryCatchSync } from '@activepieces/core-utils'
 import { ListPlatformSettingsResponse, PlatformConfiguration, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { websocketService } from '../core/websockets.service'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { platformConfigurationService } from './platform-configuration.service'
 import { platformSettings } from './platform-settings'
+import { platformSettingsStore } from './platform-settings-store'
 
 export const platformConfigurationController: FastifyPluginAsyncZod = async (app) => {
     app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/configurations'))
@@ -15,12 +18,12 @@ export const platformConfigurationController: FastifyPluginAsyncZod = async (app
     })
 
     app.get('/settings', ListPlatformSettingsEndpoint, async (request) => {
-        await platformSettings.refresh({ log: request.log })
+        await platformSettingsStore.refresh({ log: request.log })
         return { settings: platformSettings.list() }
     })
 
     app.post('/', UpdatePlatformConfigurationEndpoint, async (request) => {
-        return platformConfigurationService(request.log).update({
+        const configuration = await platformConfigurationService(request.log).update({
             platformId: request.principal.platform.id,
             isProductTelemetryEnabled: request.body.isProductTelemetryEnabled,
             isInfraSetupTelemetryEnabled: request.body.isInfraSetupTelemetryEnabled,
@@ -29,6 +32,10 @@ export const platformConfigurationController: FastifyPluginAsyncZod = async (app
             defaultChatModel: request.body.defaultChatModel,
             settings: request.body.settings,
         })
+        if (!isNil(request.body.settings)) {
+            tryCatchSync(() => websocketService.notifyWorkers().settingsChanged())
+        }
+        return configuration
     })
 }
 

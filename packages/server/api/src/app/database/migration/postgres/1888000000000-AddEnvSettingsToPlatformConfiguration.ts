@@ -26,7 +26,19 @@ export class AddEnvSettingsToPlatformConfiguration1888000000000 implements Migra
             ADD COLUMN "defaultConcurrentJobsLimit" integer,
             ADD COLUMN "projectRateLimiterEnabled" boolean,
             ADD COLUMN "webhookTimeoutSeconds" integer,
-            ADD COLUMN "maxWebhookPayloadSizeMb" integer
+            ADD COLUMN "maxWebhookPayloadSizeMb" integer,
+            ADD COLUMN "flowTimeoutSeconds" integer,
+            ADD COLUMN "triggerTimeoutSeconds" integer,
+            ADD COLUMN "triggerHooksTimeoutSeconds" integer,
+            ADD COLUMN "eventDestinationTimeoutSeconds" integer,
+            ADD COLUMN "flowRunLogInputTruncateThresholdKb" integer,
+            ADD COLUMN "flowRunLogSliceThresholdKb" integer,
+            ADD COLUMN "webhookPayloadInlineThresholdKb" integer,
+            ADD COLUMN "enforceConnectionPieceBinding" boolean,
+            ADD COLUMN "auditLogRetentionPaused" boolean,
+            ADD COLUMN "toolSearchEnabled" boolean,
+            ADD COLUMN "piecesSyncMode" character varying,
+            ADD COLUMN "appWebhookSecrets" jsonb
         `)
     }
 
@@ -49,7 +61,19 @@ export class AddEnvSettingsToPlatformConfiguration1888000000000 implements Migra
             DROP COLUMN "defaultConcurrentJobsLimit",
             DROP COLUMN "projectRateLimiterEnabled",
             DROP COLUMN "webhookTimeoutSeconds",
-            DROP COLUMN "maxWebhookPayloadSizeMb"
+            DROP COLUMN "maxWebhookPayloadSizeMb",
+            DROP COLUMN "flowTimeoutSeconds",
+            DROP COLUMN "triggerTimeoutSeconds",
+            DROP COLUMN "triggerHooksTimeoutSeconds",
+            DROP COLUMN "eventDestinationTimeoutSeconds",
+            DROP COLUMN "flowRunLogInputTruncateThresholdKb",
+            DROP COLUMN "flowRunLogSliceThresholdKb",
+            DROP COLUMN "webhookPayloadInlineThresholdKb",
+            DROP COLUMN "enforceConnectionPieceBinding",
+            DROP COLUMN "auditLogRetentionPaused",
+            DROP COLUMN "toolSearchEnabled",
+            DROP COLUMN "piecesSyncMode",
+            DROP COLUMN "appWebhookSecrets"
         `)
     }
 }

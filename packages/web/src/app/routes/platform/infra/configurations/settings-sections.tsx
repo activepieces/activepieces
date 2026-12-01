@@ -120,6 +120,11 @@ function getSections(): SectionDefinition[] {
             'The project role given to users created through SCIM.',
           ),
         },
+        {
+          key: 'auditLogRetentionPaused',
+          title: t('Pause audit log cleanup'),
+          description: t('Stop old audit log entries from being deleted.'),
+        },
       ],
     },
     {
@@ -171,6 +176,128 @@ function getSections(): SectionDefinition[] {
           key: 'enableFlowOnPublish',
           title: t('Turn flows on when published'),
           description: t('Publishing a flow also switches it on.'),
+        },
+      ],
+    },
+    {
+      id: 'timeouts',
+      title: t('Timeouts'),
+      description: t('How long flows, triggers and event deliveries may run.'),
+      rows: [
+        {
+          key: 'flowTimeoutSeconds',
+          placeholder: '600',
+          title: t('Flow run timeout (seconds)'),
+          description: t('The longest a single flow run may take.'),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'triggerTimeoutSeconds',
+          placeholder: '60',
+          title: t('Trigger timeout (seconds)'),
+          description: t('The longest a polling trigger check may take.'),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'triggerHooksTimeoutSeconds',
+          placeholder: '180',
+          title: t('Trigger setup timeout (seconds)'),
+          description: t(
+            'The longest turning a trigger on or off, or renewing it, may take.',
+          ),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'eventDestinationTimeoutSeconds',
+          placeholder: '10',
+          title: t('Event destination timeout (seconds)'),
+          description: t(
+            'How long to wait for an event destination to accept an event.',
+          ),
+        },
+      ],
+    },
+    {
+      id: 'run-logs',
+      title: t('Run logs and payloads'),
+      description: t('When large step data is moved out of the run log.'),
+      rows: [
+        {
+          key: 'flowRunLogSliceThresholdKb',
+          placeholder: '32',
+          title: t('Step output offload size (KB)'),
+          description: t(
+            'Step outputs larger than this are kept in file storage, not in the run log.',
+          ),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'flowRunLogInputTruncateThresholdKb',
+          placeholder: '2',
+          title: t('Step input shortening size (KB)'),
+          description: t(
+            'Step inputs larger than this are shortened in the run log. The step still receives the full value.',
+          ),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'webhookPayloadInlineThresholdKb',
+          placeholder: '512',
+          title: t('Webhook payload offload size (KB)'),
+          description: t(
+            'Webhook payloads larger than this are kept in file storage until the flow runs.',
+          ),
+        },
+      ],
+    },
+    {
+      id: 'pieces',
+      title: t('Pieces and connections'),
+      description: t('How pieces are synced and how connections are checked.'),
+      rows: [
+        {
+          key: 'piecesSyncMode',
+          title: t('Piece sync'),
+          description: t(
+            'Keep the list of official pieces up to date automatically.',
+          ),
+        },
+        {
+          key: 'enforceConnectionPieceBinding',
+          title: t('Match connections to their piece'),
+          description: t(
+            'A step can only use a connection created for the same piece.',
+          ),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'appWebhookSecrets',
+          title: t('App webhook secrets'),
+          description: t(
+            'Signing secrets for app triggers such as Slack, as a JSON object.',
+          ),
+          tip: t(
+            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
+          ),
+        },
+        {
+          key: 'toolSearchEnabled',
+          title: t('Tool search for AI agents'),
+          description: t(
+            'Let agents connected through MCP search piece actions and triggers.',
+          ),
         },
       ],
     },

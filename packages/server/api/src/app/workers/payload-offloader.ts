@@ -2,8 +2,7 @@ import { apId } from '@activepieces/core-utils'
 import { FileCompression, FileType, JobPayload } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService } from '../file/file.service'
-import { system } from '../helper/system/system'
-import { AppSystemProp } from '../helper/system/system-props'
+import { platformSettings } from '../platform/platform-settings'
 
 function getPayloadSizeInBytes(payload: unknown): number {
     let bufferBytes = 0
@@ -45,7 +44,7 @@ async function maybeOffloadPayload(
     projectId: string,
     platformId: string,
 ): Promise<JobPayload> {
-    const thresholdKb = system.getNumberOrThrow(AppSystemProp.WEBHOOK_PAYLOAD_INLINE_THRESHOLD_KB)
+    const thresholdKb = platformSettings.getNumberOrThrow('webhookPayloadInlineThresholdKb')
     const thresholdBytes = thresholdKb * 1024
     const payloadSize = getPayloadSizeInBytes(payload)
     if (payloadSize <= thresholdBytes) {
