@@ -40,7 +40,7 @@ describe('MultiQuestionForm Skip', () => {
       <MultiQuestionForm
         questions={[CHOICE_QUESTION]}
         onSubmit={onSubmit}
-        disabled
+        blockedReason="Loading…"
       />,
     );
 
@@ -53,7 +53,6 @@ describe('MultiQuestionForm Skip', () => {
       <MultiQuestionForm
         questions={[CHOICE_QUESTION]}
         onSubmit={onSubmit}
-        disabled={false}
       />,
     );
     fireEvent.click(screen.getByText('Gmail'));

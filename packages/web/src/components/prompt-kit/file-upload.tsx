@@ -62,11 +62,14 @@ function FileUpload({
     };
 
     const handleDragOver = (e: DragEvent) => {
+      if (e.defaultPrevented || !isOverScope(e)) {
+        setIsDragging(false);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
-      const over = isOverScope(e);
-      if (e.dataTransfer) e.dataTransfer.dropEffect = over ? 'copy' : 'none';
-      setIsDragging(over && carriesFiles(e));
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      setIsDragging(carriesFiles(e));
     };
 
     const handleDragLeave = (e: DragEvent) => {
@@ -74,12 +77,11 @@ function FileUpload({
     };
 
     const handleDrop = (e: DragEvent) => {
+      setIsDragging(false);
+      if (e.defaultPrevented || !isOverScope(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      setIsDragging(false);
-      if (isOverScope(e) && e.dataTransfer?.files.length) {
-        handleFiles(e.dataTransfer.files);
-      }
+      if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files);
     };
 
     window.addEventListener('dragover', handleDragOver);
