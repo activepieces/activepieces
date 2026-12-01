@@ -18,12 +18,11 @@ export const formIdDropdown = Property.Dropdown({
     }
 
     try {
-      const forms: FormSummary[] = await makeRequest<FormSummary[]>(
-        auth.secret_text,
-        HttpMethod.GET,
-        '/forms',
-        undefined,
-      );
+      const forms: FormSummary[] = await makeRequest<FormSummary[]>({
+        apiKey: auth.secret_text,
+        method: HttpMethod.GET,
+        path: '/forms',
+      });
 
       const options: DropdownOption<string>[] = forms.map((form) => ({
         label: form.name,
@@ -69,12 +68,12 @@ export const submissionIdDropdown = Property.Dropdown({
     }
 
     try {
-      const response: SubmissionsPage = await makeRequest<SubmissionsPage>(
-        auth.secret_text,
-        HttpMethod.GET,
-        `/forms/${formId}/submissions`,
-        { limit: 50 },
-      );
+      const response: SubmissionsPage = await makeRequest<SubmissionsPage>({
+        apiKey: auth.secret_text,
+        method: HttpMethod.GET,
+        path: `/forms/${formId}/submissions`,
+        queryParams: { limit: '50' },
+      });
 
       const submissions = response.responses ?? [];
 

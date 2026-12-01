@@ -92,12 +92,12 @@ export const getFormResponses = createAction({
         .map(([key, value]) => [key, String(value)])
     );
 
-    const response = await makeRequest(
+    const response = await makeRequest({
       apiKey,
-      HttpMethod.GET,
-      `/forms/${formId}/submissions`,
-      queryParams
-    );
+      method: HttpMethod.GET,
+      path: `/forms/${formId}/submissions`,
+      queryParams,
+    });
 
     return response;
   },

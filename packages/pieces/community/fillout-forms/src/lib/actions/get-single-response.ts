@@ -37,12 +37,12 @@ export const getSingleResponse = createAction({
 			? {}
 			: { includeEditLink: String(includeEditLink) };
 
-		const response = await makeRequest(
+		const response = await makeRequest({
 			apiKey,
-			HttpMethod.GET,
-			`/forms/${formId}/submissions/${submissionId}`,
+			method: HttpMethod.GET,
+			path: `/forms/${formId}/submissions/${submissionId}`,
 			queryParams,
-		);
+		});
 		return response;
 	},
 });

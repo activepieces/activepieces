@@ -35,16 +35,15 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = (await makeRequest(
+    const response = (await makeRequest({
       apiKey,
-      HttpMethod.POST,
-      '/webhook/create',
-      undefined,
-      {
+      method: HttpMethod.POST,
+      path: '/webhook/create',
+      body: {
         formId,
         url: context.webhookUrl,
-      }
-    )) as { id: number };
+      },
+    })) as { id: number };
 
     await context.store.put<number>(TRIGGER_KEY, response.id);
   },
@@ -53,8 +52,11 @@ export const newFormResponse = createTrigger({
 
     const webhookId = await context.store.get<number>(TRIGGER_KEY);
     if (!isNil(webhookId)) {
-      await makeRequest(apiKey, HttpMethod.POST, '/webhook/delete', undefined, {
-        webhookId,
+      await makeRequest({
+        apiKey,
+        method: HttpMethod.POST,
+        path: '/webhook/delete',
+        body: { webhookId },
       });
     }
   },
@@ -62,15 +64,15 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = await makeRequest(
+    const response = await makeRequest({
       apiKey,
-      HttpMethod.GET,
-      `/forms/${formId}/submissions`,
-      {
+      method: HttpMethod.GET,
+      path: `/forms/${formId}/submissions`,
+      queryParams: {
         limit: '10',
         sort: 'desc',
-      }
-    );
+      },
+    });
 
     const submissions = response as { responses: Record<string, any>[] };
 

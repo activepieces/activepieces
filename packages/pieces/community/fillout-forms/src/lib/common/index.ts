@@ -2,13 +2,19 @@ import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 
 export const BASE_URL = 'https://api.fillout.com/v1/api';
 
-export async function makeRequest<T = unknown>(
-  apiKey: string,
-  method: HttpMethod,
-  path: string,
-  queryParams?: Record<string, any>,
-  body?: unknown
-): Promise<T> {
+export async function makeRequest<T = unknown>({
+  apiKey,
+  method,
+  path,
+  queryParams,
+  body,
+}: {
+  apiKey: string;
+  method: HttpMethod;
+  path: string;
+  queryParams?: Record<string, string>;
+  body?: unknown;
+}): Promise<T> {
   try {
     const response = await httpClient.sendRequest<T>({
       method,

@@ -23,12 +23,11 @@ export const findFormByTitle = createAction({
   },
   async run(context) {
     const apiKey = context.auth.secret_text;
-    const forms = await makeRequest<Array<{ name: string; formId: string }>>(
+    const forms = await makeRequest<Array<{ name: string; formId: string }>>({
       apiKey,
-      HttpMethod.GET,
-      `/forms`,
-      undefined
-    );
+      method: HttpMethod.GET,
+      path: `/forms`,
+    });
     const searchTitle = context.propsValue['title'].toLowerCase();
     const matches = forms.filter((f) =>
       f.name.toLowerCase().includes(searchTitle)
