@@ -33,10 +33,8 @@ export const searchRecordsAction = createAction({
       required: true,
       defaultValue: 10,
       description: 'NocoDB returns at most 1000 records per search.',
-      display: 'stepper',
       min: 1,
       max: 1000,
-      step: 1,
     }),
     sort: Property.LongText({
       displayName: 'Sort',
