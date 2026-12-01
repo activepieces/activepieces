@@ -398,6 +398,21 @@ describe('Email change on Cloud', () => {
             expect(sendSpy.mock.calls.find(([args]) => args.templateData.name === 'email-changed')?.[0]).toMatchObject({ emails: [oldEmail], platformId: ctx.platform.id })
         })
 
+        it('switches the email for a member with no project', async () => {
+            const owner = await createContextOnPlan({ plan: PlanName.FREE })
+            const member = await createMemberContext(app, owner, { projectRole: DefaultProjectRole.VIEWER })
+            const memberships = await db.findBy<{ id: string }>('project_member', { userId: member.user.id })
+            await db.delete('project_member', memberships.map((membership) => membership.id))
+            const address = freshAddress()
+            await member.post(REQUEST_CODE_URL, { email: address })
+
+            const response = await member.post(CONFIRM_URL, { email: address, code: codeSentTo(address) })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().projectId).toBeNull()
+            expect(await emailOf(member)).toBe(address)
+        })
+
         it('still switches and notifies the old address when the billing email update fails', async () => {
             const ctx = await createContextOnPlan({ plan: PlanName.FREE })
             const oldEmail = ctx.userIdentity.email

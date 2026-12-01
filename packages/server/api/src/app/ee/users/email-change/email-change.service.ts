@@ -72,7 +72,7 @@ export const emailChangeService = (log: FastifyBaseLogger) => ({
         return authenticationUtils(log).getProjectAndToken({
             userId,
             platformId,
-            projectId: body.projectId,
+            projectId: body.projectId ?? null,
         })
     },
 })

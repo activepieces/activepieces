@@ -58,6 +58,6 @@ export type RequestEmailChangeCodeRequestBody = z.infer<typeof RequestEmailChang
 export const ConfirmEmailChangeRequestBody = z.object({
     email: z.string(),
     code: z.string(),
-    projectId: ApId,
+    projectId: z.optional(ApId),
 })
 export type ConfirmEmailChangeRequestBody = z.infer<typeof ConfirmEmailChangeRequestBody>

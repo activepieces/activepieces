@@ -300,11 +300,11 @@ function CodeStep({ email, onBack, onBlocked, onDone }: CodeStepProps) {
   }, [cooldown]);
 
   const submit = () => {
-    if (code.length !== CODE_LENGTH || isNil(projectId) || confirm.isPending) {
+    if (code.length !== CODE_LENGTH || confirm.isPending) {
       return;
     }
     confirm.mutate(
-      { email, code, projectId },
+      { email, code, projectId: projectId ?? undefined },
       {
         onSuccess: async (response) => {
           authenticationSession.saveResponse(response, false);
@@ -425,7 +425,7 @@ function CodeStep({ email, onBack, onBlocked, onDone }: CodeStepProps) {
         <Button
           type="submit"
           loading={confirm.isPending}
-          disabled={code.length !== CODE_LENGTH || isNil(projectId)}
+          disabled={code.length !== CODE_LENGTH}
         >
           {t('Change email')}
         </Button>
