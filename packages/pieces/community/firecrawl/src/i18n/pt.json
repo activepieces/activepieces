@@ -188,5 +188,14 @@
   "PATCH": "COMPRAR",
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
-  "HEAD": "CABEÇA"
+  "HEAD": "CABEÇA",
+  "Page": "Página",
+  "Output": "Saída",
+  "Pages": "Páginas",
+  "What to extract": "O que extrair",
+  "Site": "site",
+  "Limits": "Limites",
+  "Webhook": "Webhook",
+  "Request": "Solicitação",
+  "Data to send": "Dados para enviar"
 }
