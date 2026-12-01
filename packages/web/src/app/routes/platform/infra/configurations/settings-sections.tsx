@@ -37,6 +37,7 @@ export const SettingsSections = ({
                 title={row.title}
                 description={row.description}
                 tip={row.tip}
+                placeholder={row.placeholder}
                 control={control}
                 onReset={onReset}
                 disabled={disabled}
@@ -58,16 +59,19 @@ function getSections(): SectionDefinition[] {
       rows: [
         {
           key: 'smtpHost',
+          placeholder: 'smtp.example.com',
           title: t('SMTP host'),
           description: t('Address of your mail server.'),
         },
         {
           key: 'smtpPort',
+          placeholder: '587',
           title: t('SMTP port'),
           description: t('Port your mail server listens on.'),
         },
         {
           key: 'smtpUsername',
+          placeholder: 'user@example.com',
           title: t('SMTP username'),
           description: t('Account used to sign in to the mail server.'),
         },
@@ -80,11 +84,13 @@ function getSections(): SectionDefinition[] {
         },
         {
           key: 'smtpSenderEmail',
+          placeholder: 'no-reply@example.com',
           title: t('Sender email'),
           description: t('The address emails are sent from.'),
         },
         {
           key: 'smtpSenderName',
+          placeholder: 'Acme Automations',
           title: t('Sender name'),
           description: t('The name people see on emails you send.'),
         },
@@ -123,21 +129,25 @@ function getSections(): SectionDefinition[] {
       rows: [
         {
           key: 'maxRecordsPerTable',
+          placeholder: '10000',
           title: t('Max records per table'),
           description: t('The most rows a single table can hold.'),
         },
         {
           key: 'maxFieldsPerTable',
+          placeholder: '100',
           title: t('Max fields per table'),
           description: t('The most columns a single table can have.'),
         },
         {
           key: 'webhookTimeoutSeconds',
+          placeholder: '30',
           title: t('Webhook timeout (seconds)'),
           description: t('How long a webhook waits for a flow to respond.'),
         },
         {
           key: 'maxWebhookPayloadSizeMb',
+          placeholder: '25',
           title: t('Max webhook payload (MB)'),
           description: t('The largest request body a webhook accepts.'),
         },
@@ -150,6 +160,7 @@ function getSections(): SectionDefinition[] {
       rows: [
         {
           key: 'triggerDefaultPollInterval',
+          placeholder: '5',
           title: t('Default polling interval (minutes)'),
           description: t('How often polling triggers check for new data.'),
           tip: t(
@@ -170,6 +181,7 @@ function getSections(): SectionDefinition[] {
       rows: [
         {
           key: 'defaultConcurrentJobsLimit',
+          placeholder: '5',
           title: t('Default runs per project'),
           description: t(
             'The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.',
@@ -196,5 +208,6 @@ type SectionDefinition = {
     title: string;
     description: string;
     tip?: string;
+    placeholder?: string;
   }[];
 };

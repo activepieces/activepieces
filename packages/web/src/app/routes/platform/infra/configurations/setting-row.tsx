@@ -23,6 +23,7 @@ export const SettingRow = ({
   title,
   description,
   tip,
+  placeholder,
   control,
   onReset,
   disabled,
@@ -106,7 +107,7 @@ export const SettingRow = ({
                     ? view.isSet
                       ? t('Set')
                       : t('Not set')
-                    : undefined
+                    : placeholder
                 }
                 value={typeof field.value === 'string' ? field.value : ''}
                 onChange={(e) => field.onChange(e.target.value)}
@@ -168,6 +169,7 @@ type SettingRowProps = {
   title: string;
   description: string;
   tip?: string;
+  placeholder?: string;
   control: Control<SettingsFormValues>;
   onReset: (view: PlatformSettingView) => void;
   disabled: boolean;
