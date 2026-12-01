@@ -88,4 +88,15 @@ describe('ModelPillPicker', () => {
     click('heavy');
     expect(onPick).toHaveBeenCalledExactlyOnceWith('heavy');
   });
+
+  it('shows only the highlighted row in the details box and hides the sizers', () => {
+    renderPicker(vi.fn());
+    const box = document.querySelector('[aria-live="polite"]');
+    expect(box?.querySelector('[data-active]')?.textContent).toBe('fast');
+    expect(
+      Array.from(box?.children ?? []).filter(
+        (child) => child.getAttribute('aria-hidden') !== 'true',
+      ),
+    ).toHaveLength(1);
+  });
 });
