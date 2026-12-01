@@ -38,7 +38,23 @@ async function findAndUpdateDocuments({
   ).map((document) => document._id);
 
   if (matchedIds.length === 0) {
-    const upsertResult = await collection.updateOne(filter, update, { upsert });
+    if (!upsert) {
+      return {
+        matchedCount: 0,
+        modifiedCount: 0,
+        upsertedCount: 0,
+        upsertedId: null,
+        documents: [],
+      };
+    }
+    const upsertAttempt = await tryCatch(() => collection.updateOne(filter, update, { upsert }));
+    if (upsertAttempt.error) {
+      if (kind === 'unknown' && isTimeSeriesRejection({ error: upsertAttempt.error })) {
+        return updateTimeSeries({ collection, filter, update, upsert });
+      }
+      throw upsertAttempt.error;
+    }
+    const upsertResult = upsertAttempt.data;
     const upsertedId = upsertResult.upsertedId;
     const upsertedDocument =
       upsertedId === null || upsertedId === undefined

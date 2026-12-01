@@ -7,10 +7,12 @@ function buildFixtures({
   collectionType,
   listCollectionsFails,
   updateOneError,
+  noMatches,
 }: {
   collectionType: string;
   listCollectionsFails?: boolean;
   updateOneError?: Error;
+  noMatches?: boolean;
 }) {
   const filter = { meta: 'sensor-1' };
   const update = { $set: { meta: 'sensor-2' } };
@@ -29,7 +31,9 @@ function buildFixtures({
         upsertedCount: 0,
         upsertedId: null,
       });
-  const find = vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(docs) });
+  const find = vi
+    .fn()
+    .mockReturnValue({ toArray: vi.fn().mockResolvedValue(noMatches ? [] : docs) });
   const findOne = vi.fn().mockResolvedValue(docs[0]);
   const collection = {
     dbName: 'db',
@@ -112,6 +116,49 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
     });
     expect(fixtures.find).toHaveBeenCalledWith(fixtures.filter);
     expect(result.documents).toEqual(fixtures.docs);
+  });
+
+  it('returns nothing without writing when no document matches and upsert is off', async () => {
+    const fixtures = buildFixtures({
+      collectionType: 'collection',
+      listCollectionsFails: true,
+      noMatches: true,
+    });
+    const result = await mongodbApi.findAndUpdateDocuments({
+      client: fixtures.client as unknown as MongoClient,
+      collection: fixtures.collection as unknown as Collection<Document>,
+      filter: fixtures.filter,
+      update: fixtures.update,
+      upsert: false,
+      returnUpdated: true,
+    });
+    expect(fixtures.updateOne).not.toHaveBeenCalled();
+    expect(fixtures.updateMany).not.toHaveBeenCalled();
+    expect(result.matchedCount).toBe(0);
+    expect(result.documents).toEqual([]);
+  });
+
+  it('falls back to updateMany when an upsert is rejected as time-series and the collection cannot be listed', async () => {
+    const fixtures = buildFixtures({
+      collectionType: 'collection',
+      listCollectionsFails: true,
+      noMatches: true,
+      updateOneError: new MongoServerError({
+        message: 'Cannot perform a non-multi update on a time-series collection',
+        code: 72,
+      }),
+    });
+    await mongodbApi.findAndUpdateDocuments({
+      client: fixtures.client as unknown as MongoClient,
+      collection: fixtures.collection as unknown as Collection<Document>,
+      filter: fixtures.filter,
+      update: fixtures.update,
+      upsert: true,
+      returnUpdated: true,
+    });
+    expect(fixtures.updateMany).toHaveBeenCalledWith(fixtures.filter, fixtures.update, {
+      upsert: true,
+    });
   });
 
   it('updates per document when the collection cannot be listed and the update succeeds', async () => {
