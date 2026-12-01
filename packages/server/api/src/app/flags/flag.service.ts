@@ -296,7 +296,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
-                value: system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED) ?? false,
+                value: platformSettings.getBoolean('projectRateLimiterEnabled') ?? false,
                 created,
                 updated,
             },

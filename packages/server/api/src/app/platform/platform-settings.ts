@@ -171,6 +171,7 @@ async function toSavedValues(row: PlatformConfigurationSchema): Promise<SavedVal
         triggerDefaultPollInterval: row.triggerDefaultPollInterval ?? undefined,
         enableFlowOnPublish: row.enableFlowOnPublish ?? undefined,
         defaultConcurrentJobsLimit: row.defaultConcurrentJobsLimit ?? undefined,
+        projectRateLimiterEnabled: row.projectRateLimiterEnabled ?? undefined,
         webhookTimeoutSeconds: row.webhookTimeoutSeconds ?? undefined,
         maxWebhookPayloadSizeMb: row.maxWebhookPayloadSizeMb ?? undefined,
     }
@@ -199,6 +200,7 @@ export const PLATFORM_SETTING_SPECS: Record<PlatformSettingKey, PlatformSettingS
     triggerDefaultPollInterval: { prop: AppSystemProp.TRIGGER_DEFAULT_POLL_INTERVAL, kind: 'NUMBER' },
     enableFlowOnPublish: { prop: AppSystemProp.ENABLE_FLOW_ON_PUBLISH, kind: 'BOOLEAN' },
     defaultConcurrentJobsLimit: { prop: AppSystemProp.DEFAULT_CONCURRENT_JOBS_LIMIT, kind: 'NUMBER' },
+    projectRateLimiterEnabled: { prop: AppSystemProp.PROJECT_RATE_LIMITER_ENABLED, kind: 'BOOLEAN' },
     webhookTimeoutSeconds: { prop: AppSystemProp.WEBHOOK_TIMEOUT_SECONDS, kind: 'NUMBER' },
     maxWebhookPayloadSizeMb: { prop: AppSystemProp.MAX_WEBHOOK_PAYLOAD_SIZE_MB, kind: 'NUMBER' },
 }

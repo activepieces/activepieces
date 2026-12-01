@@ -95,6 +95,10 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
             type: Number,
             nullable: true,
         },
+        projectRateLimiterEnabled: {
+            type: Boolean,
+            nullable: true,
+        },
         webhookTimeoutSeconds: {
             type: Number,
             nullable: true,
@@ -140,6 +144,7 @@ export type PlatformSettingsColumns = {
     triggerDefaultPollInterval: number | null
     enableFlowOnPublish: boolean | null
     defaultConcurrentJobsLimit: number | null
+    projectRateLimiterEnabled: boolean | null
     webhookTimeoutSeconds: number | null
     maxWebhookPayloadSizeMb: number | null
 }

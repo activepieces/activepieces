@@ -180,11 +180,16 @@ function getSections(): SectionDefinition[] {
       description: t('How many flow runs can happen at the same time.'),
       rows: [
         {
+          key: 'projectRateLimiterEnabled',
+          title: t('Limit runs per project'),
+          description: t('Cap how many runs each project can run at once.'),
+        },
+        {
           key: 'defaultConcurrentJobsLimit',
           placeholder: '5',
           title: t('Default runs per project'),
           description: t(
-            'The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.',
+            'The cap applied to projects without their own. It only applies while the limit above is on.',
           ),
         },
       ],

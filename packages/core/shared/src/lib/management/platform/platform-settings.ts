@@ -18,6 +18,7 @@ export const PlatformSettingsUpdate = z.object({
     triggerDefaultPollInterval: Nullable(wholeNumberAtLeastOne()),
     enableFlowOnPublish: Nullable(z.boolean()),
     defaultConcurrentJobsLimit: Nullable(wholeNumberAtLeastOne()),
+    projectRateLimiterEnabled: Nullable(z.boolean()),
     webhookTimeoutSeconds: Nullable(wholeNumberAtLeastOne()),
     maxWebhookPayloadSizeMb: Nullable(wholeNumberAtLeastOne()),
 })

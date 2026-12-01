@@ -30,10 +30,11 @@ async function resolveFlowGroupId(jobData: ExecuteFlowJobData, log: FastifyBaseL
     return flowGroupId ?? null
 }
 
-function shouldContinue(jobData: JobData): jobData is ExecuteFlowJobData {
-    if (!system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED)) {
-        return false
-    }
+function isLimiterEnabled(): boolean {
+    return platformSettings.getBoolean('projectRateLimiterEnabled') === true
+}
+
+function isRateLimitedJob(jobData: JobData): jobData is ExecuteFlowJobData {
     if (!RATE_LIMIT_WORKER_JOB_TYPES.includes(jobData.jobType)) {
         return false
     }
@@ -238,7 +239,7 @@ async function promoteNextParkedJob({ effectivePoolId, log }: { effectivePoolId:
 
 export const rateLimiterInterceptor: JobInterceptor = {
     async preDispatch({ jobId, jobData, job, log }): Promise<InterceptorResult> {
-        if (!shouldContinue(jobData)) {
+        if (!isLimiterEnabled() || !isRateLimitedJob(jobData)) {
             return { verdict: InterceptorVerdict.ALLOW }
         }
 
@@ -259,12 +260,15 @@ export const rateLimiterInterceptor: JobInterceptor = {
     },
 
     async onJobFinished({ jobId, jobData, log }): Promise<void> {
-        if (!shouldContinue(jobData)) {
+        if (!isRateLimitedJob(jobData)) {
             return
         }
         const flowGroupId = await resolveFlowGroupId(jobData, log)
         const effectivePoolId = await releaseSlot({ jobId, jobData, flowGroupId, log })
         log.debug({ job: { id: jobId }, project: { id: jobData.projectId } }, '[rateLimiterInterceptor] Slot released')
+        if (!isLimiterEnabled()) {
+            return
+        }
         const { error } = await tryCatch(() => promoteNextParkedJob({ effectivePoolId, log }))
         if (error) {
             log.warn({ pool: { id: effectivePoolId }, error: String(error) }, '[rateLimiterInterceptor] Failed to promote parked job')

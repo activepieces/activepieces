@@ -4174,7 +4174,9 @@
   "Concurrency": "Concurrency",
   "How many flow runs can happen at the same time.": "How many flow runs can happen at the same time.",
   "Default runs per project": "Default runs per project",
-  "The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.": "The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.",
+  "The cap applied to projects without their own. It only applies while the limit above is on.": "The cap applied to projects without their own. It only applies while the limit above is on.",
+  "Limit runs per project": "Limit runs per project",
+  "Cap how many runs each project can run at once.": "Cap how many runs each project can run at once.",
   "Select a role": "Select a role",
   "Set": "Set",
   "Will fall back to the environment variable or default after you save.": "Will fall back to the environment variable or default after you save."

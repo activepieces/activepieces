@@ -30,7 +30,7 @@ describe('platform settings saved in Platform Admin', () => {
 
         expect(response?.statusCode).toBe(StatusCodes.OK)
         const settings: SettingView[] = response!.json().settings
-        expect(settings).toHaveLength(16)
+        expect(settings).toHaveLength(17)
         const maxRecords = settingOf({ settings, key: 'maxRecordsPerTable' })
         expect(maxRecords.envVar).toBe('AP_MAX_RECORDS_PER_TABLE')
         expect(maxRecords.source).not.toBe('SAVED')
@@ -76,11 +76,11 @@ describe('platform settings saved in Platform Admin', () => {
         expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
     })
 
-    it('does not list the settings that stay environment variables', async () => {
+    it('lists the rate-limiter switch but not execution data retention, which stays an environment variable', async () => {
         const keys = settingsKeys(await listSettings())
 
         expect(keys).not.toContain('executionDataRetentionDays')
-        expect(keys).not.toContain('projectRateLimiterEnabled')
+        expect(keys).toContain('projectRateLimiterEnabled')
     })
 
     it('lets only an admin list the env-backed settings', async () => {

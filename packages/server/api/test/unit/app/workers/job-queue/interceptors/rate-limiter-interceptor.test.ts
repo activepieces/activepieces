@@ -95,6 +95,7 @@ describe('rateLimiterInterceptor', () => {
         })
         vi.spyOn(system, 'getEdition').mockReturnValue(ApEdition.COMMUNITY)
         vi.spyOn(platformSettings, 'getNumberOrThrow').mockImplementation((key) => system.getNumberOrThrow(PLATFORM_SETTING_SPECS[key].prop))
+        vi.spyOn(platformSettings, 'getBoolean').mockImplementation((key) => system.getBoolean(PLATFORM_SETTING_SPECS[key].prop))
 
         const redis = await redisConnections.useExisting()
         await deleteKeysByPattern(redis, 'active_jobs_set:*')
@@ -623,6 +624,30 @@ describe('rateLimiterInterceptor', () => {
             const jobData = createFlowJobData()
             // Should not throw
             await rateLimiterInterceptor.onJobFinished({ jobId: 'job-1', jobData, log: mockLog })
+        })
+
+        it('should release a slot taken while the limiter was on, after the limiter is turned off', async () => {
+            const jobData = createFlowJobData()
+            const jobId = 'release_after_disable_1'
+            await rateLimiterInterceptor.preDispatch({ jobId, jobData, job: createMockJob(), log: mockLog })
+            const redis = await redisConnections.useExisting()
+            expect(await redis.zrange(getConcurrencyPoolSetKey(jobData.projectId), 0, -1)).toHaveLength(1)
+
+            disableRateLimiter()
+            await rateLimiterInterceptor.onJobFinished({ jobId, jobData, log: mockLog })
+
+            expect(await redis.zrange(getConcurrencyPoolSetKey(jobData.projectId), 0, -1)).toHaveLength(0)
+        })
+
+        it('should not take a slot while the limiter is off', async () => {
+            disableRateLimiter()
+            const jobData = createFlowJobData()
+
+            const result = await rateLimiterInterceptor.preDispatch({ jobId: 'no_slot_when_off_1', jobData, job: createMockJob(), log: mockLog })
+
+            const redis = await redisConnections.useExisting()
+            expect(result.verdict).toBe(InterceptorVerdict.ALLOW)
+            expect(await redis.zrange(getConcurrencyPoolSetKey(jobData.projectId), 0, -1)).toHaveLength(0)
         })
 
         it('should be idempotent', async () => {
