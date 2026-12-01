@@ -51,6 +51,9 @@
       "@activepieces/piece-agent": [
         "packages/pieces/community/agent/src/index.ts"
       ],
+      "@activepieces/piece-agentapigate": [
+        "packages/pieces/community/agentapigate/src/index.ts"
+      ],
       "@activepieces/piece-agentx": [
         "packages/pieces/community/agentx/src/index.ts"
       ],
