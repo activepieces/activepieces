@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { createHash, generateKeyPairSync, verify } from 'crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -9,10 +10,13 @@ const PUBLISH_SCRIPT = join(import.meta.dir, '../../.github/actions/publish-rele
 const FEED_SCRIPT = join(import.meta.dir, 'release-feed.ts')
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const SECRET = 'test-secret-access-key'
+const SIGNING_KEY = generateKeyPairSync('ed25519')
+const SIGNING_KEY_PEM = SIGNING_KEY.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+const SIGNING_KEY_ID = 'test-current'
+const FEED_URL = 'https://fra1.digitaloceanspaces.com/cdn/releases/releases.json'
 
 const FAKE_CURL = `#!/usr/bin/env bash
 set -euo pipefail
-STORE="$FAKE_S3_DIR/object.json"
 CONFIG="$(cat)"
 echo "$*" >> "$FAKE_S3_DIR/calls.log"
 echo "$CONFIG" >> "$FAKE_S3_DIR/config.log"
@@ -43,16 +47,32 @@ error() {
   printf '<?xml version="1.0" encoding="UTF-8"?><Error><Code>%s</Code><Message></Message></Error>' "$2" > "$OUT"
   respond "$1"
 }
-if [ "$URL" != "https://fra1.digitaloceanspaces.com/cdn/releases/releases.json" ]; then
-  error 400 WrongUrl
-  exit 0
-fi
+case "$URL" in
+  "${FEED_URL}") STORE="$FAKE_S3_DIR/object.json" ;;
+  "${FEED_URL}.sig") STORE="$FAKE_S3_DIR/object.json.sig" ;;
+  *) error 400 WrongUrl; exit 0 ;;
+esac
 if [ "$METHOD" = "GET" ]; then
   if [ ! -f "$STORE" ]; then
     error 404 NoSuchKey
     exit 0
   fi
   cp "$STORE" "$OUT"
+  respond 200 "ETag: $(etag)"
+  exit 0
+fi
+if [ "$STORE" = "$FAKE_S3_DIR/object.json.sig" ]; then
+  if [ -f "$FAKE_S3_DIR/sig-put-error" ]; then
+    error 403 "$(cat "$FAKE_S3_DIR/sig-put-error")"
+    exit 0
+  fi
+  cp "$BODY" "$STORE"
+  SIG_RACES=$(cat "$FAKE_S3_DIR/sig-races" 2>/dev/null || echo 0)
+  if [ "$SIG_RACES" -gt 0 ]; then
+    echo $(( SIG_RACES - 1 )) > "$FAKE_S3_DIR/sig-races"
+    jq --arg n "$SIG_RACES" '.[0].tag = "0.98.\\($n)"' "$FAKE_S3_DIR/concurrent.json" > "$FAKE_S3_DIR/object.json"
+  fi
+  : > "$OUT"
   respond 200 "ETag: $(etag)"
   exit 0
 fi
@@ -90,7 +110,7 @@ function entry({ tag }: { tag: string }): ReleaseFeedEntry {
     return releaseFeed.buildEntry({ tag, releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [] })
 }
 
-function publish({ races, maxAttempts = 5, endpoint = 'https://fra1.digitaloceanspaces.com' }: { races: number, maxAttempts?: number, endpoint?: string }): { exitCode: number, output: string } {
+function publish({ races, maxAttempts = 5, endpoint = 'https://fra1.digitaloceanspaces.com', signingKey = SIGNING_KEY_PEM, signingKeyId = SIGNING_KEY_ID }: { races: number, maxAttempts?: number, endpoint?: string, signingKey?: string, signingKeyId?: string }): { exitCode: number, output: string } {
     const result = Bun.spawnSync(['bash', PUBLISH_SCRIPT], {
         cwd: workDir,
         stdout: 'pipe',
@@ -108,6 +128,8 @@ function publish({ races, maxAttempts = 5, endpoint = 'https://fra1.digitalocean
             MAX_ATTEMPTS: String(maxAttempts),
             FAKE_S3_DIR: s3Dir,
             FAKE_RACES: String(races),
+            RELEASE_FEED_SIGNING_KEY: signingKey,
+            RELEASE_FEED_SIGNING_KEY_ID: signingKeyId,
         },
     })
     return { exitCode: result.exitCode, output: result.stdout.toString() + result.stderr.toString() }
@@ -117,8 +139,32 @@ function storedTags(): string[] {
     return releaseFeed.parseFeed({ text: readFileSync(join(s3Dir, 'object.json'), 'utf-8'), source: 'store' }).map((stored) => stored.tag)
 }
 
+function calls(): string[] {
+    return readFileSync(join(s3Dir, 'calls.log'), 'utf-8').split('\n').filter((line) => line.length > 0)
+}
+
 function puts(): string[] {
-    return readFileSync(join(s3Dir, 'calls.log'), 'utf-8').split('\n').filter((line) => line.includes('--request PUT'))
+    return calls().filter((line) => line.includes('--request PUT') && line.endsWith(FEED_URL))
+}
+
+function signaturePuts(): string[] {
+    return calls().filter((line) => line.includes('--request PUT') && line.endsWith(`${FEED_URL}.sig`))
+}
+
+function expectStoredFeedSigned(): void {
+    const feed = readFileSync(join(s3Dir, 'object.json'))
+    const signature = JSON.parse(readFileSync(join(s3Dir, 'object.json.sig'), 'utf-8'))
+    expect(signature.keyId).toBe(SIGNING_KEY_ID)
+    expect(signature.sha256).toBe(createHash('sha256').update(feed).digest('hex'))
+    expect(verify(null, feed, SIGNING_KEY.publicKey, Buffer.from(signature.signature, 'base64'))).toBe(true)
+}
+
+function expectSignatureAfterLastFeedPut(): void {
+    const log = calls()
+    const lastFeedPut = log.findLastIndex((line) => line.includes('--request PUT') && line.endsWith(FEED_URL))
+    const lastSignaturePut = log.findLastIndex((line) => line.includes('--request PUT') && line.endsWith(`${FEED_URL}.sig`))
+    expect(lastFeedPut).toBeGreaterThanOrEqual(0)
+    expect(lastSignaturePut).toBeGreaterThan(lastFeedPut)
 }
 
 beforeEach(() => {
@@ -149,7 +195,7 @@ describe('publish.sh', () => {
     it('creates the object with If-None-Match when there is none', () => {
         rmSync(join(s3Dir, 'concurrent.json'))
         const { exitCode, output } = publish({ races: 0 })
-        expect(output).toContain('Attempt 1: published.')
+        expect(output).toContain(`Attempt 1: published, signed with key ${SIGNING_KEY_ID}.`)
         expect(exitCode).toBe(0)
         expect(storedTags()).toEqual(['0.94.0'])
         expect(puts()).toHaveLength(1)
@@ -157,19 +203,25 @@ describe('publish.sh', () => {
         const stored = releaseFeed.parseFeed({ text: readFileSync(join(s3Dir, 'object.json'), 'utf-8'), source: 'store' })
         expect(stored[0].avoid).toEqual({ reason: 'Wait for 0.94.1.' })
         expect(stored[0].releaseNotes).toBe('Notes for 0.94.0.')
+        expect(signaturePuts()).toHaveLength(1)
+        expectSignatureAfterLastFeedPut()
+        expectStoredFeedSigned()
     })
 
     it('re-reads and retries after a 412, keeping the tag the concurrent publish wrote', () => {
         writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
         const { exitCode, output } = publish({ races: 1 })
         expect(output).toContain('Attempt 1: another publish changed the feed after it was read (412)')
-        expect(output).toContain('Attempt 2: published.')
+        expect(output).toContain(`Attempt 2: published, signed with key ${SIGNING_KEY_ID}.`)
         expect(exitCode).toBe(0)
         expect(storedTags()).toEqual(['0.99.1', '0.94.0'])
         expect(puts()).toHaveLength(2)
         expect(puts()[0]).toContain('If-Match: "')
         expect(puts()[1]).toContain('If-Match: "')
         expect(puts()[0]).not.toBe(puts()[1])
+        expect(signaturePuts()).toHaveLength(1)
+        expectSignatureAfterLastFeedPut()
+        expectStoredFeedSigned()
     })
 
     it('retries with If-Match when a concurrent publish created the object first', () => {
@@ -180,6 +232,52 @@ describe('publish.sh', () => {
         expect(storedTags()).toEqual(['0.99.1', '0.94.0'])
         expect(puts()[0]).toContain('If-None-Match: *')
         expect(puts()[1]).toContain('If-Match: "')
+        expect(signaturePuts()).toHaveLength(1)
+        expectSignatureAfterLastFeedPut()
+        expectStoredFeedSigned()
+    })
+
+    it('merges and signs again when another publish replaced the feed while the signature was uploaded', () => {
+        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
+        writeFileSync(join(s3Dir, 'sig-races'), '1')
+        const { exitCode, output } = publish({ races: 0 })
+        expect(output).toContain('Attempt 1: another publish wrote the feed while this one uploaded its signature')
+        expect(output).toContain(`Attempt 2: published, signed with key ${SIGNING_KEY_ID}.`)
+        expect(exitCode).toBe(0)
+        expect(storedTags()).toEqual(['0.98.1', '0.94.0'])
+        expect(puts()).toHaveLength(2)
+        expect(signaturePuts()).toHaveLength(2)
+        expectSignatureAfterLastFeedPut()
+        expectStoredFeedSigned()
+    })
+
+    it('fails without uploading anything when the signing key is missing', () => {
+        rmSync(join(s3Dir, 'concurrent.json'))
+        for (const missing of [{ signingKey: '' }, { signingKeyId: '' }]) {
+            const { exitCode, output } = publish({ races: 0, ...missing })
+            expect(exitCode).toBe(1)
+            expect(output).toContain('RELEASE_FEED_SIGNING_KEY and RELEASE_FEED_SIGNING_KEY_ID must both be set')
+            expect(existsSync(join(s3Dir, 'calls.log'))).toBe(false)
+        }
+    })
+
+    it('fails before the feed PUT when the signing key is not an Ed25519 key', () => {
+        rmSync(join(s3Dir, 'concurrent.json'))
+        const { exitCode, output } = publish({ races: 0, signingKey: 'not a key' })
+        expect(exitCode).toBe(1)
+        expect(output).toContain('RELEASE_FEED_SIGNING_KEY is not an Ed25519 private key')
+        expect(output).not.toContain('not a key\n')
+        expect(puts()).toHaveLength(0)
+        expect(existsSync(join(s3Dir, 'object.json'))).toBe(false)
+    })
+
+    it('stops with an error when the signature upload fails after the feed was written', () => {
+        rmSync(join(s3Dir, 'concurrent.json'))
+        writeFileSync(join(s3Dir, 'sig-put-error'), 'AccessDenied')
+        const { exitCode, output } = publish({ races: 0 })
+        expect(exitCode).toBe(1)
+        expect(output).toContain('Writing releases/releases.json.sig returned HTTP 403.')
+        expect(existsSync(join(s3Dir, 'object.json.sig'))).toBe(false)
     })
 
     it('gives up after the last attempt without overwriting the feed', () => {
@@ -188,6 +286,7 @@ describe('publish.sh', () => {
         expect(exitCode).toBe(1)
         expect(output).toContain('changed under every one of 3 attempts')
         expect(storedTags()).toEqual(['0.99.3'])
+        expect(signaturePuts()).toHaveLength(0)
     })
 
     it('stops on an error that is not a 412', () => {
@@ -197,6 +296,7 @@ describe('publish.sh', () => {
         expect(output).toContain('Writing releases/releases.json returned HTTP 403.')
         expect(output).toContain('<Code>AccessDenied</Code>')
         expect(puts()).toHaveLength(1)
+        expect(signaturePuts()).toHaveLength(0)
         expect(existsSync(join(s3Dir, 'object.json'))).toBe(false)
     })
 
@@ -211,10 +311,15 @@ describe('publish.sh', () => {
     it('signs every request and keeps the credentials out of the command line', () => {
         rmSync(join(s3Dir, 'concurrent.json'))
         publish({ races: 0 })
-        const calls = readFileSync(join(s3Dir, 'calls.log'), 'utf-8')
-        expect(calls).not.toContain(SECRET)
-        expect(calls.trim().split('\n').every((line) => line.includes('--aws-sigv4 aws:amz:us-east-1:s3'))).toBe(true)
+        const log = readFileSync(join(s3Dir, 'calls.log'), 'utf-8')
+        const signingKeyBody = SIGNING_KEY_PEM.split('\n')[1]
+        expect(log).not.toContain(SECRET)
+        expect(log).not.toContain(signingKeyBody)
+        expect(readFileSync(join(s3Dir, 'config.log'), 'utf-8')).not.toContain(signingKeyBody)
+        expect(calls().every((line) => line.includes('--aws-sigv4 aws:amz:us-east-1:s3'))).toBe(true)
         expect(readFileSync(join(s3Dir, 'config.log'), 'utf-8')).toContain(`user = "test-key-id:${SECRET}"`)
         expect(puts()[0]).toContain('-H Content-Type: application/json -H Cache-Control: max-age=300 -H x-amz-acl: public-read')
+        expect(signaturePuts()[0]).toContain('-H Content-Type: application/json -H Cache-Control: max-age=300 -H x-amz-acl: public-read')
+        expect(signaturePuts()[0]).not.toContain('If-Match')
     })
 })
