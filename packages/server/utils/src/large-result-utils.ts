@@ -48,7 +48,7 @@ function cutBodyOf(result: unknown): unknown {
 }
 
 function savedFileNoteOf(output: unknown): string {
-    const fileId = SAVED_FILE_PATTERN.exec(render(output))?.[1]
+    const fileId = [...render(output).matchAll(SAVED_FILE_PATTERN)].at(-1)?.[1]
     return fileId === undefined ? '' : ` Full output: file ${fileId} via ${RUN_CODE_TOOL_NAME}.`
 }
 
@@ -291,7 +291,7 @@ const KEPT_FIELDS_CHARS = 1_000
 const SHAPE_FIELD_LIMIT = 8
 const SHAPE_KEY_CHARS = 40
 const SAVED_FILE_PREFIX = 'Full output is saved as file'
-const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`)
+const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`, 'g')
 const ENVELOPE_KEYS = ['content', 'structuredContent']
 const SMALLEST_LIMITS: ShrinkLimits = { maxStringLength: 40, maxArrayItems: 10 }
 
