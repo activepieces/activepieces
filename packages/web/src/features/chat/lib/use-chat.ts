@@ -12,11 +12,11 @@ import {
   PersistedAgentMessage,
   ToolProgressEvent,
   AgentMessageSource,
+  AgentPageContext,
   SubagentActivity,
   subagentProgressId,
   SubagentProgressEvent,
 } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -34,6 +34,7 @@ import {
 import { useChatStoreApi, useChatStoreContext } from './chat-store-context';
 import { ChatUIMessage, QuickRepliesData, chatPartUtils } from './chat-types';
 import { ChatModelPick, chatUtils } from './chat-utils';
+import { pageContextUtils } from './page-context';
 import { useStreamingReducer } from './use-streaming-reducer';
 
 function applyQuickRepliesToStore({
@@ -91,7 +92,6 @@ function restoreReceiptsIntoStore({
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const AGENT_POLL_INTERVAL_MS = 5_000;
 const TOOL_GATES_WITHOUT_A_PIECE = new Set([
   'ap_send_email',
   'ap_test_flow',
@@ -190,16 +190,6 @@ function buildRunningTaskPart({
     state: 'input-available' as const,
     input: { title },
   };
-}
-
-function appendGatePart({
-  messages,
-  gate,
-}: {
-  messages: ChatUIMessage[];
-  gate: PendingGate;
-}): ChatUIMessage[] {
-  return appendTrailingPart({ messages, part: buildGatePart(gate) });
 }
 
 function appendRunningTaskParts({
@@ -337,7 +327,7 @@ type SendStatus =
   | { type: 'idle' }
   | { type: 'submitting' }
   | { type: 'cancelled' }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string | null };
 
 export function useAgentChat({
   agentId,
@@ -347,6 +337,7 @@ export function useAgentChat({
   onConversationCreated,
   onCreditsExhausted,
   onTurnEnd,
+  onConversationMissing,
 }: {
   agentId?: string;
   builder?: boolean;
@@ -355,6 +346,7 @@ export function useAgentChat({
   onConversationCreated?: (conversationId: string) => void;
   onCreditsExhausted?: () => void;
   onTurnEnd?: () => void;
+  onConversationMissing?: () => void;
 } = {}) {
   const store = useChatStoreApi();
   const toolCallMeta = useChatStoreContext((state) => state.toolCallMeta);
@@ -367,7 +359,7 @@ export function useAgentChat({
     string | null
   >(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [isPollingForAgentReply, setIsPollingForAgentReply] = useState(false);
+  const [historyFailedId, setHistoryFailedId] = useState<string | null>(null);
   const [sendStatus, setSendStatus] = useState<SendStatus>({ type: 'idle' });
   const sendStatusRef = useRef<SendStatus>({ type: 'idle' });
   const onCreditsExhaustedRef = useRef(onCreditsExhausted);
@@ -387,7 +379,11 @@ export function useAgentChat({
     { name: string; mimeType: AgentAllowedMimeType; data: string }[] | undefined
   >(undefined);
   const lastSentFileNamesRef = useRef<string[]>([]);
-  const lastSentRef = useRef<{ content: string; files?: File[] } | null>(null);
+  const lastSentRef = useRef<{
+    content: string;
+    files?: File[];
+    pageContext: AgentPageContext | null;
+  } | null>(null);
   const conversationIdRef = useRef<string | null>(null);
   const modelPickRef = useRef<ChatModelPick | null>(null);
   const savedPickRef = useRef<ChatModelPick | null>(null);
@@ -398,6 +394,11 @@ export function useAgentChat({
   onTitleUpdateRef.current = onTitleUpdate;
   const onConversationCreatedRef = useRef(onConversationCreated);
   onConversationCreatedRef.current = onConversationCreated;
+  const onConversationMissingRef = useRef(onConversationMissing);
+  onConversationMissingRef.current = onConversationMissing;
+  const sessionGenRef = useRef(0);
+  const [session, setSession] = useState(0);
+  const createAbortRef = useRef<AbortController | null>(null);
 
   const handleTitleUpdate = useCallback((title: string) => {
     onTitleUpdateRef.current?.(title);
@@ -643,9 +644,7 @@ export function useAgentChat({
           );
         updateSendStatus({
           type: 'error',
-          message: failureIsInTranscript
-            ? t('The last reply did not finish. Please try again.')
-            : opts.errorMessage,
+          message: failureIsInTranscript ? null : opts.errorMessage,
         });
       } else if (!hasReply && !opts?.suppressNoReply) {
         updateSendStatus({
@@ -681,9 +680,7 @@ export function useAgentChat({
   }, [isStreamActive]);
 
   const isStreaming =
-    isStreamActive ||
-    sendStatusRef.current.type === 'submitting' ||
-    isPollingForAgentReply;
+    isStreamActive || sendStatusRef.current.type === 'submitting';
 
   const isAwaitingResponse =
     streamPhase === 'awaiting-stream' ||
@@ -709,11 +706,8 @@ export function useAgentChat({
   ]);
 
   const error =
-    sendStatus.type === 'error'
-      ? sendStatus.message
-      : streamError
-      ? streamError
-      : null;
+    sendStatus.type === 'error' ? sendStatus.message : streamError ?? null;
+  const failed = sendStatus.type === 'error' || !isNil(streamError);
 
   const wasCancelled = sendStatus.type === 'cancelled';
 
@@ -753,7 +747,6 @@ export function useAgentChat({
     commitInFlightTurn();
     stopStream();
     setOptimisticUserMessage(null);
-    setIsPollingForAgentReply(false);
     updateSendStatus({ type: 'cancelled' });
     const convId = conversationIdRef.current;
     if (convId) {
@@ -765,18 +758,29 @@ export function useAgentChat({
     async ({
       title,
       pick,
-    }: { title?: string | null; pick?: ChatModelPick | null } = {}) => {
+      gen,
+    }: {
+      title?: string | null;
+      pick?: ChatModelPick | null;
+      gen: number;
+    }) => {
       const chatProjectId = projectIdRef.current;
+      const abort = new AbortController();
+      createAbortRef.current = abort;
       const conv = await chatApi.createConversation({
-        title: title ?? null,
-        ...(agentId === undefined
-          ? {
-              ...(pick ?? {}),
-              ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
-            }
-          : { agentId }),
-        ...(builder === undefined ? {} : { builder }),
+        request: {
+          title: title ?? null,
+          ...(agentId === undefined
+            ? {
+                ...(pick ?? {}),
+                ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
+              }
+            : { agentId }),
+          ...(builder === undefined ? {} : { builder }),
+        },
+        signal: abort.signal,
       });
+      if (createAbortRef.current === abort) createAbortRef.current = null;
       setConversationProjectId(conv.projectId ?? null);
       savedPickRef.current = pick ?? null;
       conversationIdRef.current = conv.id;
@@ -787,7 +791,7 @@ export function useAgentChat({
           const { error } = await tryCatch(() =>
             chatApi.updateConversation(conv.id, latestPick),
           );
-          if (isNil(error)) {
+          if (isNil(error) && gen === sessionGenRef.current) {
             savedPickRef.current = latestPick;
           }
         });
@@ -801,17 +805,26 @@ export function useAgentChat({
     async (
       content: string,
       files?: File[],
-      options?: { messageSource?: AgentMessageSource },
+      options?: {
+        messageSource?: AgentMessageSource;
+        pageContext?: AgentPageContext | null;
+      },
     ) => {
+      const pageContext =
+        options?.pageContext !== undefined
+          ? options.pageContext
+          : pageContextUtils.current();
+      const gen = sessionGenRef.current;
+      const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
       await pickSaveQueueRef.current;
-      if (isSendCancelled({ statusRef: sendStatusRef })) {
+      if (isStale() || isSendCancelled({ statusRef: sendStatusRef })) {
         return;
       }
 
       const fileNames = files?.map((f) => f.name) ?? [];
       lastSentFileNamesRef.current = fileNames;
-      lastSentRef.current = { content, files };
+      lastSentRef.current = { content, files, pageContext };
 
       const optimisticUser: ChatUIMessage = {
         id: `optimistic-${Date.now()}`,
@@ -843,6 +856,7 @@ export function useAgentChat({
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
+        if (isStale()) return;
         if (fileError) {
           setOptimisticUserMessage(null);
           updateSendStatus({
@@ -857,13 +871,14 @@ export function useAgentChat({
       }
 
       if (!conversationIdRef.current) {
-        const { error: convError } = await tryCatch(async () => {
-          const conv = await createConversation({
+        const { data: conv, error: convError } = await tryCatch(async () =>
+          createConversation({
             title: content.slice(0, 100),
             pick: modelPickRef.current,
-          });
-          onConversationCreatedRef.current?.(conv.id);
-        });
+            gen,
+          }),
+        );
+        if (isStale()) return;
         if (convError) {
           setOptimisticUserMessage(null);
           updateSendStatus({
@@ -875,6 +890,7 @@ export function useAgentChat({
           });
           return;
         }
+        onConversationCreatedRef.current?.(conv.id);
         if (isSendCancelled({ statusRef: sendStatusRef })) {
           setOptimisticUserMessage(null);
           return;
@@ -914,9 +930,10 @@ export function useAgentChat({
           ...(options?.messageSource
             ? { messageSource: options.messageSource }
             : {}),
+          ...(pageContext ? { pageContext } : {}),
         }),
       );
-      if (sendError) {
+      if (sendError && !isStale()) {
         chatDebug.error(
           {
             conversation: { id: convId },
@@ -957,46 +974,79 @@ export function useAgentChat({
       const lastSent = lastSentRef.current;
       return isNil(lastSent)
         ? sendMessage(fallbackContent)
-        : sendMessage(lastSent.content, lastSent.files);
+        : sendMessage(lastSent.content, lastSent.files, {
+            pageContext: lastSent.pageContext,
+          });
     },
     [sendMessage],
   );
 
-  const setConversationId = useCallback(
-    async (id: string) => {
-      if (
-        chatUtils.reopensSameConversation({
-          current: conversationIdRef.current,
-          next: id,
-        })
-      )
-        return;
+  const resetSession = useCallback(
+    (id: string | null) => {
+      sessionGenRef.current += 1;
+      setSession(sessionGenRef.current);
+      createAbortRef.current?.abort();
+      createAbortRef.current = null;
       stopStream();
-      setIsPollingForAgentReply(false);
       updateSendStatus({ type: 'idle' });
       conversationIdRef.current = id;
       setConversationIdState(id);
-      store.getState().resetInteractions();
-      store.getState().resetBuilds();
-
+      setPersistedMessages([]);
+      setOptimisticUserMessage(null);
+      setIsLoadingHistory(false);
+      setHistoryFailedId(null);
       pendingFilesRef.current = undefined;
       lastSentFileNamesRef.current = [];
       lastSentRef.current = null;
-      setOptimisticUserMessage(null);
+      pickSaveQueueRef.current = Promise.resolve();
+      modelPickRef.current = null;
+      savedPickRef.current = null;
+      setModelPickState(null);
+      setConversationProjectId(null);
+      store.getState().resetInteractions();
+      store.getState().resetBuilds();
+      return sessionGenRef.current;
+    },
+    [stopStream, updateSendStatus, store],
+  );
 
+  useEffect(
+    () => () => {
+      sessionGenRef.current += 1;
+      conversationIdRef.current = null;
+      createAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const loadConversation = useCallback(
+    async (id: string) => {
+      const gen = resetSession(id);
       setIsLoadingHistory(true);
       const [historyResult, convResult] = await Promise.all([
         tryCatch(async () => chatApi.getMessages(id)),
         tryCatch(async () => chatApi.getConversation(id)),
       ]);
-      if (conversationIdRef.current !== id) return;
+      if (gen !== sessionGenRef.current) return;
       if (historyResult.error || convResult.error) {
+        setIsLoadingHistory(false);
+        const missing = [historyResult.error, convResult.error].some((e) =>
+          api.isApError(e, ErrorCode.ENTITY_NOT_FOUND),
+        );
+        if (!missing) {
+          setHistoryFailedId(id);
+          return;
+        }
         conversationIdRef.current = null;
         setConversationIdState(null);
-        setIsLoadingHistory(false);
+        const onMissing = onConversationMissingRef.current;
+        if (onMissing) {
+          onMissing();
+          return;
+        }
         updateSendStatus({
           type: 'error',
-          message: 'Conversation not found',
+          message: t('Conversation not found'),
         });
         return;
       }
@@ -1029,7 +1079,7 @@ export function useAgentChat({
           setPersistedMessages(mapped);
         }
         const { data: gate } = await tryCatch(() => chatApi.getPendingGate(id));
-        if (conversationIdRef.current !== id) return;
+        if (gen !== sessionGenRef.current) return;
         const baseParts = isCurrentStreamingResponse
           ? mapped[lastAssistantIdx].parts
           : undefined;
@@ -1048,71 +1098,37 @@ export function useAgentChat({
       } else {
         setPersistedMessages(mapped);
         if (convResult.data.status === AgentConversationStatus.ERROR) {
+          const failureIsInTranscript = mapped.at(-1)?.role === 'assistant';
           updateSendStatus({
             type: 'error',
-            message: t('The last reply did not finish. Please try again.'),
+            message: failureIsInTranscript
+              ? null
+              : t('The last reply did not finish. Please try again.'),
           });
         }
       }
       setIsLoadingHistory(false);
     },
-    [stopStream, startStream, updateSendStatus, store, t],
+    [resetSession, startStream, updateSendStatus, store],
   );
 
-  useQuery({
-    queryKey: ['chat-agent-poll', conversationId],
-    queryFn: async () => {
-      if (!conversationId || conversationIdRef.current !== conversationId)
-        return null;
-      const [messagesResult, convResult] = await Promise.all([
-        chatApi.getMessages(conversationId),
-        chatApi.getConversation(conversationId),
-      ]);
-      if (conversationIdRef.current !== conversationId) return null;
-      const mapped = chatUtils.mapHistoryToUIMessages(messagesResult.data);
-      const current = persistedMessagesRef.current;
-      // Never let a poll shrink the visible history — only apply growth or
-      // in-place part updates, never a truncation.
-      const hasChanged =
-        mapped.length >= current.length &&
-        (mapped.length !== current.length ||
-          mapped.some((m, i) => m.parts.length !== current[i]?.parts.length));
-      if (hasChanged) {
-        setPersistedMessages(mapped);
-        const restored = chatUtils.extractQuickRepliesFromHistory(mapped);
-        applyQuickRepliesToStore({ setState: store.setState, data: restored });
+  const setConversationId = useCallback(
+    async (id: string) => {
+      if (
+        chatUtils.reopensSameConversation({
+          current: conversationIdRef.current,
+          next: id,
+        })
+      ) {
+        return;
       }
-      if (convResult.status !== AgentConversationStatus.STREAMING) {
-        setIsPollingForAgentReply(false);
-      } else {
-        const hasBlockingCard = chatStoreSelectors.hasBlockingCard({
-          state: store.getState(),
-          lastAssistantMessage: mapped[mapped.length - 1],
-        });
-        if (!hasBlockingCard) {
-          const { data: gate } = await tryCatch(() =>
-            chatApi.getPendingGate(conversationId),
-          );
-          if (gate && conversationIdRef.current === conversationId) {
-            store.setState((prev) => ({
-              toolCallMeta: {
-                ...prev.toolCallMeta,
-                ...buildToolCallMetaFromGate(gate),
-              },
-            }));
-            setPersistedMessages((prev) =>
-              appendGatePart({ messages: prev, gate }),
-            );
-          }
-        }
-      }
-      return mapped;
+      await loadConversation(id);
     },
-    enabled: isPollingForAgentReply && !isStreamActive,
-    refetchInterval: AGENT_POLL_INTERVAL_MS,
-  });
+    [loadConversation],
+  );
 
   const setModelPick = useCallback(async (newPick: ChatModelPick) => {
+    const gen = sessionGenRef.current;
     modelPickRef.current = newPick;
     setModelPickState(newPick);
     const convId = conversationIdRef.current;
@@ -1124,6 +1140,9 @@ export function useAgentChat({
     );
     pickSaveQueueRef.current = save;
     const { error } = await save;
+    if (gen !== sessionGenRef.current) {
+      return;
+    }
     if (isNil(error)) {
       savedPickRef.current = newPick;
       return;
@@ -1138,6 +1157,7 @@ export function useAgentChat({
   }, []);
 
   return {
+    session,
     conversationId,
     conversationProjectId,
     modelPick,
@@ -1148,6 +1168,11 @@ export function useAgentChat({
     wasCancelled,
     isLoadingHistory,
     error,
+    failed,
+    historyFailed: historyFailedId !== null,
+    reloadHistory: async () => {
+      if (historyFailedId !== null) await loadConversation(historyFailedId);
+    },
     sendMessage,
     retryLastMessage,
     cancelStream,

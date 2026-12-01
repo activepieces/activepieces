@@ -42,6 +42,7 @@ import { DataFetchErrorState } from '../data-fetch-error-state';
 import { DataTableBulkActions } from './data-table-bulk-actions';
 import { DataTableColumnHeader } from './data-table-column-header';
 import { DataTableFilter, DataTableFilterProps } from './data-table-filter';
+import { dataTableFilterUtils } from './data-table-filter-utils';
 import { DataTableSkeleton } from './data-table-skeleton';
 import { DataTableToolbar } from './data-table-toolbar';
 
@@ -102,6 +103,8 @@ interface DataTableProps<
   bordered?: boolean;
   frameClassName?: string;
   toolbarClassName?: string;
+  syncPagingWithPage?: boolean;
+  firstPageCursor?: string;
 }
 
 export type DataTableFilters<Keys extends string> = DataTableFilterProps & {
@@ -149,6 +152,8 @@ export function DataTable<
   getRowClassName,
   isRowSelectionDisabled,
   virtualizeRows = false,
+  syncPagingWithPage = false,
+  firstPageCursor,
 }: DataTableProps<TData, TValue, Keys>) {
   const selectColumnDef: ColumnDef<RowDataWithActions<TData>, TValue> = {
     id: 'select',
@@ -160,6 +165,8 @@ export function DataTable<
     header: ({ table }) => (
       <div className="flex items-center h-full">
         <Checkbox
+          data-testid="data-table-select-all"
+          aria-label={t('Select all')}
           checked={table.getIsAllPageRowsSelected()}
           onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
         />
@@ -216,8 +223,13 @@ export function DataTable<
   }, {} as Record<string, boolean>);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const startingCursor = searchParams.get('cursor') || undefined;
-  const startingLimit = searchParams.get('limit') || '10';
+  const urlCursor = searchParams.get('cursor') || undefined;
+  const startingCursor = urlCursor === firstPageCursor ? undefined : urlCursor;
+  const urlLimit = searchParams.get('limit') || '10';
+  const startingLimit =
+    syncPagingWithPage && !PAGE_SIZE_OPTIONS.includes(Number(urlLimit))
+      ? '10'
+      : urlLimit;
   const [currentCursor, setCurrentCursor] = useState<string | undefined>(
     startingCursor,
   );
@@ -226,12 +238,18 @@ export function DataTable<
     setLastUrlCursor(startingCursor);
     setCurrentCursor(startingCursor);
   }
-  const [nextPageCursor, setNextPageCursor] = useState<string | undefined>(
-    page?.next ?? undefined,
-  );
-  const [previousPageCursor, setPreviousPageCursor] = useState<
+  const [storedNextPageCursor, setNextPageCursor] = useState<
+    string | undefined
+  >(page?.next ?? undefined);
+  const [storedPreviousPageCursor, setPreviousPageCursor] = useState<
     string | undefined
   >(page?.previous ?? undefined);
+  const nextPageCursor = syncPagingWithPage
+    ? page?.next ?? undefined
+    : storedNextPageCursor;
+  const previousPageCursor = syncPagingWithPage
+    ? page?.previous ?? undefined
+    : storedPreviousPageCursor;
 
   const enrichPageData = (data: TData[]) => {
     return data.map((row, index) => ({
@@ -294,7 +312,15 @@ export function DataTable<
         const value = searchParams.get(filter.accessorKey);
         if (value) column.setFilterValue(value);
       } else {
-        const values = searchParams.getAll(filter.accessorKey);
+        const values =
+          filter.type === 'select'
+            ? dataTableFilterUtils.getSelectedValues({
+                searchParams,
+                key: filter.accessorKey,
+                allowedValues: filter.options.map((option) => option.value),
+                defaultValues: filter.defaultValues,
+              })
+            : searchParams.getAll(filter.accessorKey);
         if (values.length) column.setFilterValue(values);
       }
     });
@@ -303,8 +329,13 @@ export function DataTable<
   const rowSelection = table.getState().rowSelection;
   const selectedRowOriginals = React.useMemo(
     () => table.getSelectedRowModel().rows.map((row) => row.original),
-    [rowSelection],
+    [rowSelection, syncPagingWithPage ? tableData : undefined],
   );
+  useEffect(() => {
+    if (syncPagingWithPage) {
+      table.resetRowSelection();
+    }
+  }, [startingCursor]);
   useEffect(() => {
     onSelectedRowsChange?.(selectedRowOriginals);
   }, [selectedRowOriginals]);
@@ -317,7 +348,11 @@ export function DataTable<
       (prev) => {
         const newParams = new URLSearchParams(prev);
 
-        if (!isNil(currentCursor) && currentCursor !== '') {
+        if (
+          !isNil(currentCursor) &&
+          currentCursor !== '' &&
+          currentCursor !== firstPageCursor
+        ) {
           newParams.set('cursor', currentCursor);
         } else {
           newParams.delete('cursor');
@@ -367,8 +402,8 @@ export function DataTable<
         <DataTableToolbar
           className={toolbarClassName ?? (bordered ? 'px-0' : undefined)}
         >
-          <div className="w-full flex items-center justify-between">
-            <div className="flex items-center space-x-2">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {filters &&
                 filters.map((filter) => (
                   <DataTableFilter
@@ -383,7 +418,7 @@ export function DataTable<
                 ))}
             </div>
             {toolbarButtons && toolbarButtons.length > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 {toolbarButtons.map((button, idx) => (
                   <React.Fragment key={idx}>{button}</React.Fragment>
                 ))}
@@ -657,7 +692,10 @@ export function DataTable<
                   colSpan={visibleColumnCount}
                   className="h-[350px] text-center"
                 >
-                  <div className="flex flex-col items-center justify-center gap-2">
+                  <div
+                    className="flex flex-col items-center justify-center gap-2"
+                    data-testid="data-table-empty-state"
+                  >
                     {emptyStateIcon ? emptyStateIcon : <></>}
                     <p className="text-lg font-semibold">
                       {emptyStateTextTitle}
@@ -676,9 +714,11 @@ export function DataTable<
         </Table>
       </div>
       {!hidePagination && !virtualizeRows && (
-        <div className="flex items-center justify-end gap-4 px-2 py-4 text-sm">
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-2 py-4 text-sm">
           <div className="flex items-center gap-2">
-            <span className="text-gray-11">{t('Rows per page')}</span>
+            <span className="text-gray-11 whitespace-nowrap">
+              {t('Rows per page')}
+            </span>
             <Select
               value={`${table.getState().pagination.pageSize}`}
               onValueChange={(value) => {
@@ -694,7 +734,7 @@ export function DataTable<
                 />
               </SelectTrigger>
               <SelectContent side="top">
-                {[10, 30, 50].map((pageSize) => (
+                {PAGE_SIZE_OPTIONS.map((pageSize) => (
                   <SelectItem key={pageSize} value={`${pageSize}`}>
                     {pageSize}
                   </SelectItem>
@@ -702,44 +742,46 @@ export function DataTable<
               </SelectContent>
             </Select>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1"
-            onClick={() => {
-              if (clientPagination) {
-                table.previousPage();
-              } else {
-                setCurrentCursor(previousPageCursor);
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1"
+              onClick={() => {
+                if (clientPagination) {
+                  table.previousPage();
+                } else {
+                  setCurrentCursor(previousPageCursor);
+                }
+              }}
+              disabled={
+                clientPagination
+                  ? !table.getCanPreviousPage()
+                  : !previousPageCursor
               }
-            }}
-            disabled={
-              clientPagination
-                ? !table.getCanPreviousPage()
-                : !previousPageCursor
-            }
-          >
-            <ChevronLeft className="h-4 w-4" />
-            {t('Previous')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1"
-            onClick={() => {
-              if (clientPagination) {
-                table.nextPage();
-              } else {
-                setCurrentCursor(nextPageCursor);
+            >
+              <ChevronLeft className="h-4 w-4" />
+              {t('Previous')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1"
+              onClick={() => {
+                if (clientPagination) {
+                  table.nextPage();
+                } else {
+                  setCurrentCursor(nextPageCursor);
+                }
+              }}
+              disabled={
+                clientPagination ? !table.getCanNextPage() : !nextPageCursor
               }
-            }}
-            disabled={
-              clientPagination ? !table.getCanNextPage() : !nextPageCursor
-            }
-          >
-            {t('Next')}
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+            >
+              {t('Next')}
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
       {bulkActions.length > 0 && (
@@ -755,5 +797,7 @@ export function DataTable<
 
 const STICKY_HEADER_CLASS_NAME =
   'sticky top-0 z-10 border-t-0 bg-[color-mix(in_srgb,var(--gray-3)_70%,var(--gray-1))] shadow-[inset_0_1px_0_var(--gray-6),inset_0_-1px_0_var(--gray-6)] [&>tr]:border-b-0';
+
+export const PAGE_SIZE_OPTIONS = [10, 30, 50];
 
 export type { DataTableProps };
