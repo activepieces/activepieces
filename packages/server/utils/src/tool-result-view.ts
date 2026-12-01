@@ -18,8 +18,13 @@ function read({ stored, fileId, path, fields, where, offset = 0, limit, search }
     return readJson({ payload: json, fileId, path: path || undefined, fields, where, offset, limit, search: search || undefined, budget: READ_BYTES })
 }
 
+function envelopeTextOf(stored: unknown): string | null {
+    const parts = largeResultUtils.textPartsOf(stored)
+    return isNil(parts) || parts.length === 0 ? null : parts.join('\n')
+}
+
 function payloadOf(stored: unknown): { text: string | null, json: unknown, textIsJson: boolean } {
-    const text = typeof stored === 'string' ? stored : textOf(stored)
+    const text = typeof stored === 'string' ? stored : envelopeTextOf(stored)
     if (text === null) {
         return { text, json: stored, textIsJson: false }
     }
@@ -72,7 +77,7 @@ function framedLines({ lines, offset, limit, budget, header, footer }: { lines: 
 }
 
 function readJson({ payload, fileId, path, fields, where, offset, limit, search, budget }: { payload: unknown, fileId: string, path?: string, fields?: string[], where?: WhereFilter, offset: number, limit?: number, search?: string, budget: number }): string {
-    const target = isNil(path) ? payload : valueAt({ value: payload, path })
+    const target = asJson(isNil(path) ? payload : valueAt({ value: payload, path }))
     if (target === undefined) {
         return `Nothing at "${path}". ${describeKeys(payload)}`
     }
@@ -159,7 +164,8 @@ function more({ fileId, path, fields, where, search, offset, total, limit }: { f
     return `\n\n[More: ${READ_RESULT_TOOL_NAME}(${JSON.stringify(args)})]`
 }
 
-function valueAt({ value, path }: { value: unknown, path: string }): unknown {
+function valueAt({ value: raw, path }: { value: unknown, path: string }): unknown {
+    const value = asJson(raw)
     if (isObject(value) && Object.hasOwn(value, path)) {
         return value[path]
     }
@@ -223,6 +229,14 @@ function linesOf(text: string): string[] {
         : Array.from({ length: Math.ceil(line.length / MAX_LINE_CHARS) }, (_, index) => line.slice(index * MAX_LINE_CHARS, (index + 1) * MAX_LINE_CHARS)))
 }
 
+function asJson(value: unknown): unknown {
+    if (typeof value !== 'string' || !JSON_START.test(value)) {
+        return value
+    }
+    const parsed = parseJson(value)
+    return Array.isArray(parsed) || isObject(parsed) ? parsed : value
+}
+
 function parseJson(text: string): unknown {
     const { data, error } = tryCatchSync((): unknown => JSON.parse(text))
     return isNil(error) ? data : null
@@ -230,6 +244,7 @@ function parseJson(text: string): unknown {
 
 const PATH_TOKEN = /[^.[\]]+/g
 const LEADING_SEPARATORS = /^[.[\]]+/
+const JSON_START = /^\s*[[{]/
 const DEFAULT_LINE_LIMIT = 200
 const DEFAULT_ITEM_LIMIT = 20
 const MAX_LINE_CHARS = 2_000

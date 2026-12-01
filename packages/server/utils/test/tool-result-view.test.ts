@@ -155,4 +155,12 @@ describe('toolResultView', () => {
             expect(Buffer.byteLength(read, 'utf8')).toBeGreaterThan(23 * 1024)
         }
     })
+
+    it('reads a JSON string leaf as the list it holds', () => {
+        const rows = [{ id: 1, tag: 'a' }, { id: 2, tag: 'b' }, { id: 3, tag: 'a' }]
+        const stored = { response: { body: JSON.stringify(rows) } }
+
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body', where: { tag: 'a' }, fields: ['id'] })).toContain('Items 1–2 of 2 matching {"tag":"a"} at "response.body":\n[{"id":1},{"id":3}]')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body[1].tag' })).toContain('b')
+    })
 })

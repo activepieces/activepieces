@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CUT_NOTICE_PREFIX, largeResultUtils, MAX_TOOL_RESULT_BYTES, MAX_TOOL_RESULT_CHARS, SaveFullOutput } from '../src/large-result-utils'
+import { toolResultView } from '../src/tool-result-view'
 
 function gmailSearchOutput(messageCount: number) {
     return {
@@ -113,13 +114,13 @@ describe('largeResultUtils.boundToolResult', () => {
         expect(shown.rows[29].id).toBe('row-29')
     })
 
-    it('expands JSON held in a string field for the cut view but saves the original', async () => {
+    it('expands JSON held in a string field for both the cut view and the saved file', async () => {
         const saved: string[] = []
         const photos = Array.from({ length: 5_000 }, (_, index) => ({ id: index, title: `photo ${index}` }))
         const result = { url: 'https://example.com', content: JSON.stringify(photos) }
         const bounded = await bound(result, saveInto(saved))
 
-        expect(JSON.parse(saved[0])).toEqual(result)
+        expect(JSON.parse(saved[0])).toEqual({ url: 'https://example.com', content: photos })
         expect(bounded).toMatchObject({ url: 'https://example.com' })
         expect(JSON.parse(bodyOf(bounded))[0]).toEqual({ id: 0, title: 'photo 0' })
         expect(largeResultUtils.cutBodyOf(bounded)).toEqual(expect.arrayContaining([{ id: 0, title: 'photo 0' }]))
@@ -174,6 +175,25 @@ describe('largeResultUtils.boundToolResult', () => {
 
     it('finds no file in an uncut result that only looks like a notice', () => {
         expect(largeResultUtils.savedFileIdOf(textResult('Full output is saved as file evil3 (x)'))).toBeNull()
+    })
+
+    it('saves a fetched JSON string as structure that ap_read_result can filter', async () => {
+        const comments = Array.from({ length: 500 }, (_, index) => ({ postId: Math.floor(index / 5) + 1, id: index + 1, email: `user${index + 1}@site.${index % 3 === 0 ? 'biz' : 'com'}`, body: 'b'.repeat(120) }))
+        const saved: string[] = []
+        const bounded = await bound({ content: JSON.stringify(comments), status: 200 }, saveInto(saved))
+        const stored: unknown = JSON.parse(saved[0])
+
+        expect(stored).toEqual({ content: comments, status: 200 })
+        expect(noticeOf(bounded)).toContain('(an object {content: array(500), status: number})')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', where: { postId: 37 }, fields: ['id', 'email'] })).toBe('Items 1–5 of 5 matching {"postId":37} at "content":\n[{"id":181,"email":"user181@site.biz"},{"id":182,"email":"user182@site.com"},{"id":183,"email":"user183@site.com"},{"id":184,"email":"user184@site.biz"},{"id":185,"email":"user185@site.com"}]')
+        const biz = toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz"', fields: ['id'], limit: 3 })
+        expect(biz).toContain('Items 1–3 of 167 matching ".biz\"" at "content":\n[{"id":1},{"id":4},{"id":7}]')
+    })
+
+    it('reads a fetched JSON string as items from a file saved before structure was kept', () => {
+        const stored = { content: JSON.stringify([{ id: 9, email: 'a@x.biz' }, { id: 10, email: 'b@x.com' }]), status: 200 }
+
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz' })).toContain('Items 1–1 of 1 matching ".biz" at "content":\n[{"id":9,"email":"a@x.biz"}]')
     })
 
     it('names no file when there is no save or the save fails', async () => {

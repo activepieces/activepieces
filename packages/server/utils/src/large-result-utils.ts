@@ -6,7 +6,7 @@ async function boundToolResult({ result, toolName, saveFullOutput, maxChars = MA
         return result
     }
     const { parts, kept } = splitResult(result)
-    const fullData = fullDataOf({ result, parts })
+    const fullData = expandJson({ value: fullDataOf({ result, parts }) })
     const fileId = await saveFullData({ fullData, fileName: `${toolName}-result.json`, saveFullOutput })
     const saved = fileId === null ? null : { fileId, shape: describeShape(fullData) }
     return fitOutput({
