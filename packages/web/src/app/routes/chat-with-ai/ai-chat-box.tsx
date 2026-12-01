@@ -212,7 +212,7 @@ function ChatBoxContent({
   const pickUnavailable =
     showsPicker &&
     !isNil(modelOptions) &&
-    modelPickerUtils.isUnavailable({
+    modelPickerUtils.blocksSend({
       options: modelOptions,
       value: shownChoice,
     });
@@ -577,7 +577,7 @@ function ChatBoxContent({
             recede={showOnboardingCard}
             modelPicker={
               showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
                 <ModelPicker
                   variant="pill"
