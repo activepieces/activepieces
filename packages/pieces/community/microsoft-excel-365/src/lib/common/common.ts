@@ -415,11 +415,41 @@ export const excelCommon = {
 	},
 };
 
-export function objectToArray(obj: { [x: string]: any }) {
-	const maxIndex = Math.max(...Object.keys(obj).map(Number));
-	const arr = new Array(maxIndex + 1).fill(null);
-	for (const key in obj) {
-		arr[Number(key)] = obj[key];
+export function valueFieldKeys({ headers, startColumn }: { headers: unknown[]; startColumn: number }): string[] {
+	return excelCommon
+		.uniqueHeaderKeys({ headers, startColumn })
+		.map((key, index) => (key === '' ? excelCommon.numberToColumnName(startColumn + index + 1) : key));
+}
+
+export function valuesToRow({
+	values,
+	headers,
+	startColumn,
+}: {
+	values: Record<string, unknown>;
+	headers: unknown[];
+	startColumn: number;
+}): unknown[] {
+	const entries = Object.entries(values ?? {});
+	if (entries.length === 0) {
+		throw new Error('Values is empty. Fill in at least one column.');
 	}
-	return arr;
+	const keys = valueFieldKeys({ headers, startColumn });
+	const cells = entries.map(([key, value]) => ({ index: columnIndexForKey({ key, keys }), value }));
+	const row: unknown[] = new Array(Math.max(...cells.map((cell) => cell.index)) + 1).fill(null);
+	cells.forEach((cell) => {
+		row[cell.index] = cell.value;
+	});
+	return row;
+}
+
+function columnIndexForKey({ key, keys }: { key: string; keys: string[] }): number {
+	const headerIndex = keys.indexOf(key);
+	if (headerIndex !== -1) {
+		return headerIndex;
+	}
+	if (/^\d+$/.test(key)) {
+		return Number(key);
+	}
+	throw new Error(`Column "${key}" not found. Headers: ${keys.join(', ')}`);
 }

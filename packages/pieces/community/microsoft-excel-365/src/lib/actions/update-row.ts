@@ -2,7 +2,7 @@ import { createAction, MarkdownVariant, OAuth2PropertyValue, Property } from '@a
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
 import { getDrivePath, createMSGraphClient, getHeaderRow } from '../common/helpers';
-import { excelCommon, objectToArray } from '../common/common';
+import { excelCommon, valuesToRow } from '../common/common';
 
 export const updateRowAction = createAction({
 	auth: excelAuth,
@@ -56,9 +56,6 @@ export const updateRowAction = createAction({
 	async run({ propsValue, auth }) {
 		const { storageSource, siteId, documentId, workbookId, worksheetId } = propsValue;
 		const rowNumber = propsValue['row_number'];
-		const values = propsValue.isFirstRowHeaders
-			? objectToArray(propsValue['values'])
-			: Object.values(propsValue['values'])[0];
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -66,15 +63,17 @@ export const updateRowAction = createAction({
 		}
 		const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
+		const client = createMSGraphClient(auth['access_token'], cloud);
+		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
+		const { headers, startColumn } = propsValue.isFirstRowHeaders
+			? await getHeaderRow({ client, worksheetPath })
+			: { headers: [], startColumn: 0 };
+		const values = propsValue.isFirstRowHeaders
+			? valuesToRow({ values: propsValue['values'], headers, startColumn })
+			: Object.values(propsValue['values'])[0];
 		const requestBody = {
 			values: [values],
 		};
-
-		const client = createMSGraphClient(auth['access_token'], cloud);
-		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
-		const startColumn = propsValue.isFirstRowHeaders
-			? (await getHeaderRow({ client, worksheetPath })).startColumn
-			: 0;
 
 		const rangeFrom = `${excelCommon.numberToColumnName(startColumn + 1)}${rowNumber}`;
 		const rangeTo = `${excelCommon.numberToColumnName(startColumn + Object.values(values).length)}${rowNumber}`;

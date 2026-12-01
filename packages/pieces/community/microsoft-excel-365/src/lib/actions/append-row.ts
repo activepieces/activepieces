@@ -1,6 +1,6 @@
 import { createAction, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
-import { objectToArray } from '../common/common';
+import { valuesToRow } from '../common/common';
 import { commonProps } from '../common/props';
 import { createMSGraphClient, getHeaderRow, getLastUsedRow, numberToColumnName } from '../common/helpers';
 import { WorkbookRange } from '@microsoft/microsoft-graph-types';
@@ -40,9 +40,6 @@ export const appendRowAction = createAction({
 	},
 	async run({ propsValue, auth }) {
 		const { workbookId, worksheetId, storageSource, siteId, documentId } = propsValue;
-		const values = propsValue.isFirstRowHeaders
-			? objectToArray(propsValue['values'])
-			: Object.values(propsValue['values'])[0];
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -62,9 +59,12 @@ export const appendRowAction = createAction({
 
 		const client = createMSGraphClient(auth.access_token, cloud);
 		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
-		const startColumn = propsValue.isFirstRowHeaders
-			? (await getHeaderRow({ client, worksheetPath })).startColumn
-			: 0;
+		const { headers, startColumn } = propsValue.isFirstRowHeaders
+			? await getHeaderRow({ client, worksheetPath })
+			: { headers: [], startColumn: 0 };
+		const values = propsValue.isFirstRowHeaders
+			? valuesToRow({ values: propsValue['values'], headers, startColumn })
+			: Object.values(propsValue['values'])[0];
 
 		const insertedRowNumber = lastUsedRow + 1;
 		const rangeFrom = `${numberToColumnName(startColumn + 1)}${insertedRowNumber}`;

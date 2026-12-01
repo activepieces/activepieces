@@ -1,5 +1,6 @@
 import { DropdownOption, DynamicPropsValue, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
-import { createMSGraphClient, getHeaders } from './helpers';
+import { createMSGraphClient, getHeaderRow, getHeaders } from './helpers';
+import { valueFieldKeys } from './common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { Drive, DriveItem, Site } from '@microsoft/microsoft-graph-types';
 import { isEmpty } from '@activepieces/pieces-framework';
@@ -387,25 +388,21 @@ export const commonProps = {
 
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth.access_token,
-					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+				const { headers, startColumn } = await getHeaderRow({
+					client: createMSGraphClient(auth.access_token, cloud),
+					worksheetPath: `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(String(worksheetId))}`,
+				});
 
-				const columns: {
-					[key: string]: any;
-				} = {};
-				for (const key in firstRow) {
-					columns[key] = Property.ShortText({
-						displayName: firstRow[key].toString(),
-						required: false,
-						defaultValue: '',
-					});
-				}
-				return columns;
+				return Object.fromEntries(
+					valueFieldKeys({ headers, startColumn }).map((key, index) => [
+						key,
+						Property.ShortText({
+							displayName: String(headers[index] ?? '') || key,
+							required: false,
+							defaultValue: '',
+						}),
+					])
+				);
 			},
 		}),
 
