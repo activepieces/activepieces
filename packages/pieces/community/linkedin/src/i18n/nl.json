@@ -81,5 +81,10 @@
   "PATCH": "BEKIJK",
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
-  "HEAD": "HOOFD"
+  "HEAD": "HOOFD",
+  "Post": "Plaatsen",
+  "Link Preview": "Voorbeeld van link",
+  "Post As": "Plaatsen als",
+  "Request": "Aanvraag",
+  "Data to send": "Gegevens om te verzenden"
 }
