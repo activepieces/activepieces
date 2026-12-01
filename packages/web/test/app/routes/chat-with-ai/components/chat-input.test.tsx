@@ -9,9 +9,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { Info } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatInput } from '@/app/routes/chat-with-ai/components/chat-input';
+import { NoteStrip } from '@/features/chat/components/note-strip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
@@ -44,6 +46,14 @@ describe('ChatInput queue', () => {
         addListener: vi.fn(),
         removeListener: vi.fn(),
       })),
+    );
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
     );
     voice.isRecording = false;
     voice.cancelRecording.mockReset();
@@ -88,7 +98,9 @@ describe('ChatInput queue', () => {
     renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Never mind');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel queued message' }),
+    );
 
     expect(composer().value).toBe('Never mind');
     expect(onSend).not.toHaveBeenCalled();
@@ -137,17 +149,40 @@ describe('ChatInput queue', () => {
       onSend,
     });
 
+    const strip = () => screen.getByRole('status');
+
     view.rerender(held);
-    await waitFor(() =>
-      expect(screen.queryAllByRole('status')).toHaveLength(1),
-    );
+    await waitFor(() => expect(strip().textContent).not.toBe(''));
     view.rerender(free);
-    await waitFor(() =>
-      expect(screen.queryAllByRole('status')).toHaveLength(0),
-    );
+    await waitFor(() => expect(strip().textContent).toBe(''));
     view.rerender(held);
 
-    expect(screen.queryAllByRole('status')).toHaveLength(0);
+    expect(strip().textContent).toBe('');
+  });
+
+  it('shows the moved-back note over the ask strip until the user types', async () => {
+    const onSend = vi.fn();
+    const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
+    queueMessage('Use the sales sheet');
+
+    view.rerender(
+      input({
+        isStreaming: false,
+        replying: true,
+        holdQueued: true,
+        chatSession: 1,
+        onSend,
+        note: <NoteStrip icon={Info}>Answer above, or reply</NoteStrip>,
+      }),
+    );
+
+    const strip = screen.getByRole('status');
+    await waitFor(() => expect(strip.textContent).toContain('Moved back'));
+    expect(strip.textContent).not.toContain('Answer above');
+
+    fireEvent.change(composer(), { target: { value: 'Use the sales sheet!' } });
+
+    await waitFor(() => expect(strip.textContent).toContain('Answer above'));
   });
 
   it('keeps the blocked Send focusable and does not send', () => {
@@ -163,8 +198,8 @@ describe('ChatInput queue', () => {
 
     fireEvent.click(send);
 
-    expect(send.getAttribute('aria-disabled')).toBe('true');
-    expect(send.hasAttribute('disabled')).toBe(false);
+    expect(send.matches('[aria-disabled="true"]')).toBe(true);
+    expect(send).toHaveProperty('disabled', false);
     expect(onSend).not.toHaveBeenCalled();
   });
 
@@ -271,6 +306,7 @@ function input({
   chatSession,
   onSend,
   sendBlockedReason,
+  note,
 }: {
   isStreaming: boolean;
   replying?: boolean;
@@ -278,6 +314,7 @@ function input({
   chatSession: number;
   onSend: (text: string, files?: File[]) => void;
   sendBlockedReason?: string;
+  note?: React.ReactNode;
 }) {
   return (
     <div id={chatLayoutUtils.PANEL_ID}>
@@ -290,6 +327,7 @@ function input({
         onStop={vi.fn()}
         placeholder="Reply…"
         sendBlockedReason={sendBlockedReason}
+        note={note}
       />
     </div>
   );

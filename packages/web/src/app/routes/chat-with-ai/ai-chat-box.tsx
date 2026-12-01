@@ -17,7 +17,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottomContext } from 'use-stick-to-bottom';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   ChatContainerContent,
   ChatContainerRoot,
@@ -459,13 +458,6 @@ function ChatBoxContent({
                 className="max-w-3xl mx-auto pt-8 pb-4 gap-0 min-h-full"
               >
                 {showHistorySkeleton && <MessageSkeletons />}
-
-                {historyFailed && (
-                  <DataFetchErrorState
-                    entity={t('this chat')}
-                    onRetry={reloadHistory}
-                  />
-                )}
 
                 {messages.map((msg, idx) => {
                   if (msg.role === 'user') {
