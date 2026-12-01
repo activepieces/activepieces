@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, FieldType, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -29,14 +29,13 @@ export const tableV2RecordService = {
                     manager,
                     tableId: table.id,
                     fieldIds: [...new Set(columnValues.flatMap((values) => Object.keys(values)))],
-                    returnFieldIds: fields.map((field) => field.id),
+                    returnColumns: fields,
                     rows: columnValues.map((values, index) => ({ id: ids[index], values })),
                 })
                 const rowsById = new Map(rows.map((row) => [row.id, row]))
-                const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds(fields) })
                 const ordered = ids.flatMap((id) => {
                     const row = rowsById.get(id)
-                    return isNil(row) ? [] : recordValues.toRecords({ rows: [row], fields, options })
+                    return isNil(row) ? [] : recordValues.toRecords({ rows: [row], fields })
                 })
                 return { tableId: table.id, added: ordered }
             },
@@ -50,12 +49,11 @@ export const tableV2RecordService = {
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const row = await dataTableDml.getRow({ manager, tableId: table.id, fieldIds: fields.map((field) => field.id), recordId })
+                const row = await dataTableDml.getRow({ manager, tableId: table.id, columns: fields, recordId })
                 if (isNil(row)) {
                     throw recordNotFound(recordId)
                 }
-                const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds(fields) })
-                const [record] = recordValues.toRecords({ rows: [row], fields, options })
+                const [record] = recordValues.toRecords({ rows: [row], fields })
                 return record
             },
         })
@@ -67,9 +65,8 @@ export const tableV2RecordService = {
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.listRows({ manager, tableId: table.id, fieldIds: fields.map((field) => field.id), limit })
-                const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds(fields) })
-                return { data: recordValues.toRecords({ rows, fields, options }), next: null, previous: null }
+                const rows = await dataTableDml.listRows({ manager, tableId: table.id, columns: fields, limit })
+                return { data: recordValues.toRecords({ rows, fields }), next: null, previous: null }
             },
         })
     },
@@ -80,16 +77,14 @@ export const tableV2RecordService = {
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const [columnValues] = await recordValues.validateAndCast({ manager, fields, records: [values], typecast })
-                const fieldIds = fields.map((field) => field.id)
                 const changedRow = Object.keys(columnValues).length === 0
                     ? null
-                    : await dataTableDml.updateRow({ manager, tableId: table.id, fieldIds, recordId, values: columnValues })
-                const row = changedRow ?? await dataTableDml.getRow({ manager, tableId: table.id, fieldIds, recordId })
+                    : await dataTableDml.updateRow({ manager, tableId: table.id, columns: fields, recordId, values: columnValues })
+                const row = changedRow ?? await dataTableDml.getRow({ manager, tableId: table.id, columns: fields, recordId })
                 if (isNil(row)) {
                     throw recordNotFound(recordId)
                 }
-                const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds(fields) })
-                const [record] = recordValues.toRecords({ rows: [row], fields, options })
+                const [record] = recordValues.toRecords({ rows: [row], fields })
                 return { tableId: table.id, result: { record, changed: !isNil(changedRow) } }
             },
         })
@@ -105,12 +100,11 @@ export const tableV2RecordService = {
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fieldIds: fields.map((field) => field.id), recordIds })
+                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, columns: fields, recordIds })
                 if (rows.length > 0) {
                     await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
                 }
-                const options = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds(fields) })
-                return { tableId: table.id, deleted: recordValues.toRecords({ rows, fields, options }) }
+                return { tableId: table.id, deleted: recordValues.toRecords({ rows, fields }) }
             },
         })
         await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, log })
@@ -132,10 +126,6 @@ async function loadTable({ manager, projectId, tableExternalId }: LoadTableParam
     const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
     const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
     return { table, fields }
-}
-
-function dropdownFieldIds(fields: TableV2Field[]): string[] {
-    return fields.filter((field) => field.type === FieldType.STATIC_DROPDOWN).map((field) => field.id)
 }
 
 function assertCountWithinRange({ count, max }: { count: number, max: number }): void {

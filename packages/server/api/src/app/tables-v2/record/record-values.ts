@@ -182,22 +182,22 @@ function isOptionIdRef(value: unknown): value is { id: string } {
     return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
 }
 
-function toRecords({ rows, fields, options }: ToRecordsParams): TableV2Record[] {
-    const optionValues = new Map(options.map((option) => [option.id, option.value]))
+function toRecords({ rows, fields }: ToRecordsParams): TableV2Record[] {
     return rows.map((row) => ({
         id: row.id,
         created: toIsoDate(row.created),
         updated: toIsoDate(row.updated),
-        fields: Object.fromEntries(fields.map((field) => [field.externalId, toReadValue({ field, value: row[field.id], optionValues })])),
+        fields: Object.fromEntries(fields.map((field) => [field.externalId, toReadValue({ field, value: row[field.id] })])),
     }))
 }
 
-function toReadValue({ field, value, optionValues }: ToReadValueParams): unknown {
+function toReadValue({ field, value }: ToReadValueParams): unknown {
     if (isNil(value)) {
         return null
     }
     switch (field.type) {
         case FieldType.TEXT:
+        case FieldType.STATIC_DROPDOWN:
             return value
         case FieldType.NUMBER:
             return Number(value)
@@ -205,8 +205,6 @@ function toReadValue({ field, value, optionValues }: ToReadValueParams): unknown
             return toIsoDay(value)
         case FieldType.DATETIME:
             return toIsoDate(value)
-        case FieldType.STATIC_DROPDOWN:
-            return optionValues.get(String(value)) ?? null
     }
 }
 
@@ -316,11 +314,9 @@ type ValueErrorParams = {
 type ToRecordsParams = {
     rows: DataRow[]
     fields: TableV2Field[]
-    options: TableV2FieldOption[]
 }
 
 type ToReadValueParams = {
     field: TableV2Field
     value: unknown
-    optionValues: Map<string, string>
 }

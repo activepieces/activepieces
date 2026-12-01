@@ -1,3 +1,4 @@
+import { FieldType } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { sqlNames } from './sql-names'
 
@@ -19,48 +20,62 @@ async function decreaseRecordCount({ manager, tableId, count }: DecreaseRecordCo
     await manager.query('UPDATE "table_v2" SET "recordCount" = GREATEST("recordCount" - $2, 0) WHERE "id" = $1', [tableId, count])
 }
 
-async function insertRows({ manager, tableId, fieldIds, returnFieldIds, rows }: InsertRowsParams): Promise<DataRow[]> {
-    const width = fieldIds.length + 1
-    const tuples = rows.map((_, rowIndex) => `(${Array.from({ length: width }, (_, column) => `$${rowIndex * width + column + 1}`).join(', ')})`)
+async function insertRows({ manager, tableId, fieldIds, returnColumns, rows }: InsertRowsParams): Promise<DataRow[]> {
+    const columnCount = fieldIds.length + 1
     const params = rows.flatMap((row) => [row.id, ...fieldIds.map((fieldId) => row.values[fieldId] ?? null)])
+    const { selectList, optionJoins } = buildSelectSql(returnColumns)
     return manager.query(
-        `INSERT INTO ${sqlNames.dataTable(tableId)} ("id"${fieldIds.map((fieldId) => `, ${sqlNames.fieldColumn(fieldId)}`).join('')})
-        VALUES ${tuples.join(', ')}
-        RETURNING ${selectList(returnFieldIds)}`,
+        `WITH inserted AS (
+            INSERT INTO ${sqlNames.dataTable(tableId)} ("id"${fieldIds.map((fieldId) => `, ${sqlNames.fieldColumn(fieldId)}`).join('')})
+            VALUES ${buildSqlValueSlotRows({ rows, columnCount })}
+            RETURNING *
+        ) SELECT ${selectList} FROM inserted AS ${ROW} ${optionJoins}`,
         params,
     )
 }
 
-async function getRow({ manager, tableId, fieldIds, recordId }: GetRowParams): Promise<DataRow | null> {
-    const rows: DataRow[] = await manager.query(`SELECT ${selectList(fieldIds)} FROM ${sqlNames.dataTable(tableId)} WHERE "id" = $1`, [recordId])
+async function getRow({ manager, tableId, columns, recordId }: GetRowParams): Promise<DataRow | null> {
+    const { selectList, optionJoins } = buildSelectSql(columns)
+    const rows: DataRow[] = await manager.query(
+        `SELECT ${selectList} FROM ${sqlNames.dataTable(tableId)} AS ${ROW} ${optionJoins} WHERE ${ROW}."id" = $1`,
+        [recordId],
+    )
     return rows[0] ?? null
 }
 
-async function listRows({ manager, tableId, fieldIds, limit }: ListRowsParams): Promise<DataRow[]> {
-    return manager.query(`SELECT ${selectList(fieldIds)} FROM ${sqlNames.dataTable(tableId)} ORDER BY "created", "seq" LIMIT $1`, [limit])
+async function listRows({ manager, tableId, columns, limit }: ListRowsParams): Promise<DataRow[]> {
+    const { selectList, optionJoins } = buildSelectSql(columns)
+    return manager.query(
+        `SELECT ${selectList} FROM ${sqlNames.dataTable(tableId)} AS ${ROW} ${optionJoins}
+        ORDER BY ${ROW}."created", ${ROW}."seq"
+        LIMIT $1`,
+        [limit],
+    )
 }
 
-async function updateRow({ manager, tableId, fieldIds, recordId, values }: UpdateRowParams): Promise<DataRow | null> {
+async function updateRow({ manager, tableId, columns, recordId, values }: UpdateRowParams): Promise<DataRow | null> {
     const changedIds = Object.keys(values)
-    const columns = changedIds.map((fieldId) => sqlNames.fieldColumn(fieldId))
-    const slots = changedIds.map((_, index) => `$${index + 2}`)
+    const changedColumns = changedIds.map((fieldId) => sqlNames.fieldColumn(fieldId))
+    const sqlValueSlots = changedIds.map((_, index) => `$${index + 2}`)
+    const { selectList, optionJoins } = buildSelectSql(columns)
     const rows: DataRow[] = await manager.query(
         `WITH changed AS (
             UPDATE ${sqlNames.dataTable(tableId)}
-            SET ${columns.map((column, index) => `${column} = ${slots[index]}`).join(', ')}, "updated" = now()
-            WHERE "id" = $1 AND (${columns.join(', ')}, NULL) IS DISTINCT FROM (${slots.join(', ')}, NULL)
-            RETURNING ${selectList(fieldIds)}
-        ) SELECT * FROM changed`,
+            SET ${changedColumns.map((column, index) => `${column} = ${sqlValueSlots[index]}`).join(', ')}, "updated" = now()
+            WHERE "id" = $1 AND (${changedColumns.join(', ')}, NULL) IS DISTINCT FROM (${sqlValueSlots.join(', ')}, NULL)
+            RETURNING *
+        ) SELECT ${selectList} FROM changed AS ${ROW} ${optionJoins}`,
         [recordId, ...changedIds.map((fieldId) => values[fieldId])],
     )
     return rows[0] ?? null
 }
 
-async function deleteRows({ manager, tableId, fieldIds, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
+async function deleteRows({ manager, tableId, columns, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
+    const { selectList, optionJoins } = buildSelectSql(columns)
     return manager.query(
         `WITH deleted AS (
-            DELETE FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY($1::varchar[]) RETURNING ${selectList(fieldIds)}
-        ) SELECT * FROM deleted`,
+            DELETE FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY($1::varchar[]) RETURNING *
+        ) SELECT ${selectList} FROM deleted AS ${ROW} ${optionJoins}`,
         [recordIds],
     )
 }
@@ -88,10 +103,35 @@ async function recountRecords({ manager, tableId }: { manager: EntityManager, ta
     return { before, after }
 }
 
-function selectList(fieldIds: string[]): string {
-    return ['"id"', '"created"', '"updated"', ...fieldIds.map((fieldId) => `${sqlNames.fieldColumn(fieldId)} AS ${sqlNames.quoteIdentifier(fieldId)}`)].join(', ')
+function buildSqlValueSlotRows({ rows, columnCount }: { rows: InsertRowsParams['rows'], columnCount: number }): string {
+    return rows
+        .map((_, rowIndex) => {
+            const firstSlot = rowIndex * columnCount + 1
+            const sqlValueSlots = Array.from({ length: columnCount }, (_, index) => `$${firstSlot + index}`)
+            return `(${sqlValueSlots.join(', ')})`
+        })
+        .join(', ')
 }
 
+function buildSelectSql(columns: DataColumn[]): SelectSql {
+    const parts = columns.map((column, index) => {
+        const alias = sqlNames.quoteIdentifier(column.id)
+        if (column.type !== FieldType.STATIC_DROPDOWN) {
+            return { select: `${ROW}.${sqlNames.fieldColumn(column.id)} AS ${alias}`, join: null }
+        }
+        const option = `o${index}`
+        return {
+            select: `${option}."value" AS ${alias}`,
+            join: `LEFT JOIN "table_v2_field_option" AS ${option} ON ${option}."id" = ${ROW}.${sqlNames.fieldColumn(column.id)}`,
+        }
+    })
+    return {
+        selectList: [`${ROW}."id"`, `${ROW}."created"`, `${ROW}."updated"`, ...parts.map((part) => part.select)].join(', '),
+        optionJoins: parts.flatMap((part) => part.join === null ? [] : [part.join]).join(' '),
+    }
+}
+
+const ROW = 'r'
 const RECOUNT_LOCK_TIMEOUT = '2s'
 const COUNTER_LOCK_TIMEOUT = '5s'
 const TRUNCATE_LOCK_TIMEOUT = '2s'
@@ -114,6 +154,16 @@ export type DataRow = Record<string, unknown> & {
     updated: Date | string
 }
 
+type DataColumn = {
+    id: string
+    type: FieldType
+}
+
+type SelectSql = {
+    selectList: string
+    optionJoins: string
+}
+
 type IncreaseRecordCountParams = {
     manager: EntityManager
     tableId: string
@@ -131,28 +181,28 @@ type InsertRowsParams = {
     manager: EntityManager
     tableId: string
     fieldIds: string[]
-    returnFieldIds: string[]
+    returnColumns: DataColumn[]
     rows: { id: string, values: Record<string, string | null> }[]
 }
 
 type GetRowParams = {
     manager: EntityManager
     tableId: string
-    fieldIds: string[]
+    columns: DataColumn[]
     recordId: string
 }
 
 type ListRowsParams = {
     manager: EntityManager
     tableId: string
-    fieldIds: string[]
+    columns: DataColumn[]
     limit: number
 }
 
 type UpdateRowParams = {
     manager: EntityManager
     tableId: string
-    fieldIds: string[]
+    columns: DataColumn[]
     recordId: string
     values: Record<string, string | null>
 }
@@ -160,7 +210,7 @@ type UpdateRowParams = {
 type DeleteRowsParams = {
     manager: EntityManager
     tableId: string
-    fieldIds: string[]
+    columns: DataColumn[]
     recordIds: string[]
 }
 
