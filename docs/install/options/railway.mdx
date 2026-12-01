@@ -81,7 +81,7 @@ Railway provides built-in observability features for Activepieces. You can view 
 To upgrade to a new version of Activepieces on Railway:
 
 1. Back up PostgreSQL from the **Backups** tab of the Postgres service
-2. In the Activepieces service, open **Settings → Source** and change the image tag to the [new version](https://github.com/activepieces/activepieces/releases/latest)
+2. In the Activepieces service, open **Settings → Source** and change the image tag to the [new version](https://github.com/activepieces/activepieces/releases/latest), or to `latest` for the newest release
 3. Deploy. Activepieces runs the new database migrations on start
 
 <Warning>
@@ -89,7 +89,7 @@ Before upgrading, review the [Breaking Changes](/install/reference/breaking-chan
 </Warning>
 
 <Note>
-**Redeploy** does not upgrade a version tag such as `0.91.0`, because that tag never changes. If your image ends in `:latest`, change it to a version tag as in step 2, so that you choose when to upgrade.
+**Redeploy** does not upgrade a version tag such as `0.91.0`, because that tag never changes. Change the tag as in step 2.
 </Note>
 
 ## Next Steps
