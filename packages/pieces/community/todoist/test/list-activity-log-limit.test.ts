@@ -61,6 +61,14 @@ describe('list activity log limit', () => {
     expect(urls).toHaveLength(1);
   });
 
+  test('flags events trimmed from the last page when the history ends there', async () => {
+    const urls = stubActivities({ total: 300 });
+    const out = await run({ limit: 250 });
+    expect(out.count).toBe(250);
+    expect(out.has_more).toBe(true);
+    expect(urls).toHaveLength(2);
+  });
+
   test('without limit returns one page and flags the rest', async () => {
     const urls = stubActivities({ total: 120 });
     const out = await run({});
