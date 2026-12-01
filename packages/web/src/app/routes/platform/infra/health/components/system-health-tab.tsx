@@ -1,4 +1,9 @@
-import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
+import {
+  ApEdition,
+  ApFlagId,
+  isNil,
+  ReleaseFeedStatus,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   Boxes,
@@ -48,8 +53,13 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
   const runningTag = systemHealth?.runningTag;
   const release = systemHealth?.release;
   const currentVersion = release?.current;
+  const feedSignatureInvalid =
+    systemHealth?.releaseFeedStatus === ReleaseFeedStatus.SIGNATURE_INVALID;
 
   const versionStatus = React.useMemo(() => {
+    if (feedSignatureInvalid) {
+      return HealthCheckStatus.FAILED;
+    }
     if (
       !currentVersion ||
       !latestVersion ||
@@ -61,7 +71,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
     return semver.gte(currentVersion, latestVersion)
       ? HealthCheckStatus.PASSED
       : HealthCheckStatus.FAILED;
-  }, [currentVersion, latestVersion]);
+  }, [currentVersion, latestVersion, feedSignatureInvalid]);
 
   const releaseIntegrityOk =
     !!release &&
@@ -108,6 +118,14 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
           <span>
             {t('Latest')} {latestVersion || t('Unknown')}
           </span>
+          {feedSignatureInvalid && (
+            <>
+              <span className="size-1 rounded-full bg-gray-6" />
+              <span className="text-danger-11">
+                {t('Feed signature invalid')}
+              </span>
+            </>
+          )}
           {hotfixOnYourLine && (
             <>
               <span className="size-1 rounded-full bg-gray-6" />

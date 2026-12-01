@@ -20,6 +20,7 @@ jobs:
   publish:
     if: github.repository == 'activepieces/activepieces'
     runs-on: ubuntu-latest
+    environment: release-feed
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -44,6 +45,8 @@ jobs:
           secret-access-key: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
           bucket: ${{ secrets.CDN_S3_BUCKET }}
           endpoint: ${{ secrets.CDN_S3_ENDPOINT }}
+          signing-key: ${{ secrets.RELEASE_FEED_SIGNING_KEY }}
+          signing-key-id: ${{ secrets.RELEASE_FEED_SIGNING_KEY_ID }}
 
       - name: Notify Discord on failure
         if: failure()

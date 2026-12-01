@@ -1,5 +1,5 @@
 name: Publish release feed
-description: Merges releases.json with the published copy in the CDN bucket (DigitalOcean Spaces behind Cloudflare) by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Requests go through curl --aws-sigv4 (s3-request.sh), because the AWS CLI crashes on Spaces error responses. Then fetches https://cdn.activepieces.com/releases/releases.json once to check it is served. Needs bun and the repo dependencies installed, curl 8.5 or newer (as on ubuntu-24.04), and a checkout that can fetch origin.
+description: Merges releases.json with the published copy in the CDN bucket (DigitalOcean Spaces behind Cloudflare) by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Each attempt signs the exact bytes it writes with Ed25519 (release-feed.ts sign) and, once the feed PUT returns 200, uploads releases.json.sig next to it; if another publish replaced the feed meanwhile, it merges and signs again. It fails without uploading anything when the signing key is missing. Requests go through curl --aws-sigv4 (s3-request.sh), because the AWS CLI crashes on Spaces error responses. Then fetches https://cdn.activepieces.com/releases/releases.json once to check it is served. Needs bun and the repo dependencies installed, curl 8.5 or newer (as on ubuntu-24.04), and a checkout that can fetch origin.
 
 inputs:
   access-key-id:
@@ -13,6 +13,12 @@ inputs:
     required: true
   endpoint:
     description: CDN_S3_ENDPOINT
+    required: true
+  signing-key:
+    description: RELEASE_FEED_SIGNING_KEY, the Ed25519 private key in PEM (PKCS8), from the release-feed environment
+    required: true
+  signing-key-id:
+    description: RELEASE_FEED_SIGNING_KEY_ID, the keyId of the signing key, as embedded in the image
     required: true
   expect-tag:
     description: A tag the served feed must contain after the upload. Empty skips the check.
@@ -29,6 +35,8 @@ runs:
         AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
         BUCKET: ${{ inputs.bucket }}
         ENDPOINT: ${{ inputs.endpoint }}
+        RELEASE_FEED_SIGNING_KEY: ${{ inputs.signing-key }}
+        RELEASE_FEED_SIGNING_KEY_ID: ${{ inputs.signing-key-id }}
       run: bash "$GITHUB_ACTION_PATH/publish.sh"
 
     - name: Verify publish
@@ -39,6 +47,8 @@ runs:
         URL="https://cdn.activepieces.com/releases/releases.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
         STATUS=$(curl -s -o "$RUNNER_TEMP/releases.served.json" -w "%{http_code}" "$URL" || true)
         [ "$STATUS" = "200" ] || { echo "Publish verification failed: HTTP $STATUS"; exit 1; }
+        STATUS=$(curl -s -o "$RUNNER_TEMP/releases.served.json.sig" -w "%{http_code}" "https://cdn.activepieces.com/releases/releases.json.sig?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true)
+        [ "$STATUS" = "200" ] || { echo "Publish verification failed: releases.json.sig returned HTTP $STATUS"; exit 1; }
         if [ -n "$EXPECT_TAG" ]; then
           jq -e --arg tag "$EXPECT_TAG" 'any(.[]; .tag == $tag)' "$RUNNER_TEMP/releases.served.json" > /dev/null \
             || { echo "Publish verification failed: $EXPECT_TAG is not in the served feed"; exit 1; }
