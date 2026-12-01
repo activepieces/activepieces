@@ -4177,6 +4177,5 @@
   "The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.": "The cap applied to projects without their own. It only applies when AP_PROJECT_RATE_LIMITER_ENABLED is on.",
   "Select a role": "Select a role",
   "Set": "Set",
-  "Will fall back to the environment variable or default after you save.": "Will fall back to the environment variable or default after you save.",
-  "Set by the environment variable {envVar}. Save a value here to replace it.": "Set by the environment variable {envVar}. Save a value here to replace it."
+  "Will fall back to the environment variable or default after you save.": "Will fall back to the environment variable or default after you save."
 }

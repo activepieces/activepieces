@@ -138,14 +138,7 @@ const SourceHint = ({
     );
   }
   if (view.source === 'ENV') {
-    return (
-      <span className="text-xs text-gray-11">
-        {t(
-          'Set by the environment variable {envVar}. Save a value here to replace it.',
-          { envVar: view.envVar },
-        )}
-      </span>
-    );
+    return null;
   }
   if (view.source === 'SAVED') {
     return (
