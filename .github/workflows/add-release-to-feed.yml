@@ -21,6 +21,7 @@ jobs:
   add-release:
     if: github.repository == 'activepieces/activepieces'
     runs-on: ubuntu-24.04
+    environment: release-feed
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -112,6 +113,8 @@ jobs:
           secret-access-key: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
           bucket: ${{ secrets.CDN_S3_BUCKET }}
           endpoint: ${{ secrets.CDN_S3_ENDPOINT }}
+          signing-key: ${{ secrets.RELEASE_FEED_SIGNING_KEY }}
+          signing-key-id: ${{ secrets.RELEASE_FEED_SIGNING_KEY_ID }}
           expect-tag: ${{ env.TAG }}
 
       - name: Push the releases.json branch

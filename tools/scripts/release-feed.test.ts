@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createHash, generateKeyPairSync, verify } from 'crypto'
 import { readFileSync } from 'fs'
 import { ReleaseFeedEntry, ReleaseKind, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender } from './breaking-changes-render'
@@ -203,5 +204,27 @@ describe('parseFeed', () => {
     it('rejects an entry missing a required field', () => {
         const { imageDigest: _imageDigest, ...rest } = feedEntry({ tag: '0.93.0' })
         expect(() => releaseFeed.parseFeed({ text: JSON.stringify([rest]), source: 'test' })).toThrow('imageDigest')
+    })
+})
+
+describe('releaseFeed.sign', () => {
+    const key = generateKeyPairSync('ed25519')
+    const privateKeyPem = key.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+    const bytes = Buffer.from(releaseFeed.serialize({ feed: [feedEntry({ tag: '0.94.0' })] }))
+
+    it('signs the exact bytes with Ed25519 and records their sha256 and the key id', () => {
+        const signature = releaseFeed.sign({ bytes, privateKeyPem, keyId: 'current' })
+
+        expect(signature.keyId).toBe('current')
+        expect(signature.sha256).toBe(createHash('sha256').update(bytes).digest('hex'))
+        expect(verify(null, bytes, key.publicKey, Buffer.from(signature.signature, 'base64'))).toBe(true)
+        expect(verify(null, Buffer.concat([bytes, Buffer.from(' ')]), key.publicKey, Buffer.from(signature.signature, 'base64'))).toBe(false)
+    })
+
+    it('refuses a key that is not an Ed25519 private key', () => {
+        const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+
+        expect(() => releaseFeed.sign({ bytes, privateKeyPem: rsa, keyId: 'current' })).toThrow('RELEASE_FEED_SIGNING_KEY is not an Ed25519 private key')
+        expect(() => releaseFeed.sign({ bytes, privateKeyPem: 'not a key', keyId: 'current' })).toThrow('RELEASE_FEED_SIGNING_KEY is not an Ed25519 private key')
     })
 })
