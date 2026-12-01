@@ -363,6 +363,13 @@ export const excelCommon = {
 
 		return response.body['values'] ?? [];
 	},
+	uniqueHeaderKeys: function ({ headers, startColumn }: { headers: unknown[]; startColumn: number }): string[] {
+		return headers.reduce<string[]>((keys, header, index) => {
+			const text = String(header ?? '');
+			const key = keys.includes(text) || text === '__proto__' ? excelCommon.numberToColumnName(startColumn + index + 1) : text;
+			return [...keys, key];
+		}, []);
+	},
 	numberToColumnName: function (num: number): string {
 		let columnName = '';
 		while (num > 0) {

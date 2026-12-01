@@ -44,6 +44,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
 
     const headers = (propsValue.has_headers && allRows.length > 0) ? allRows[0] : [];
     const dataRows = (propsValue.has_headers && allRows.length > 0) ? allRows.slice(1) : allRows;
+    const headerKeys = excelCommon.uniqueHeaderKeys({ headers, startColumn: 0 });
 
     const currentHashes: Record<number, string> = {};
     const changedItems: Array<{ epochMilliSeconds: number; data: unknown }> = [];
@@ -57,17 +58,9 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
         const oldHash = oldHashes[rowIndex];
 
         if (oldHash !== newHash) {
-            const formattedRow: Record<string, unknown> = {};
-
-            if (propsValue.has_headers && headers.length > 0) {
-                headers.forEach((header, colIndex) => {
-                    formattedRow[String(header)] = row[colIndex] ?? null;
-                });
-            } else {
-                row.forEach((cell, colIndex) => {
-                    formattedRow[excelCommon.numberToColumnName(colIndex + 1)] = cell;
-                });
-            }
+            const formattedRow: Record<string, unknown> = propsValue.has_headers && headerKeys.length > 0
+                ? Object.fromEntries(headerKeys.map((key, colIndex) => [key, row[colIndex] ?? null]))
+                : Object.fromEntries(row.map((cell, colIndex) => [excelCommon.numberToColumnName(colIndex + 1), cell]));
 
             changedItems.push({
                 epochMilliSeconds: currentTime,

@@ -9,6 +9,7 @@ import { commonProps } from '../common/props';
 import { getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
+import { excelCommon } from '../common/common';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { Client } from '@microsoft/microsoft-graph-client';
@@ -200,6 +201,7 @@ dayjs.extend(isSameOrBefore);
 				: filter,
 		);
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
+		const headerKeys = headers ? excelCommon.uniqueHeaderKeys({ headers, startColumn: start.column }) : null;
 
 		const result = [];
 
@@ -209,12 +211,8 @@ dayjs.extend(isSameOrBefore);
 			if (hasFilters && !evaluateFilters(rowFilters, row)) {
 				continue;
 			}
-			if (headers) {
-				const obj: { [key: string]: any } = {};
-				for (let j = 0; j < headers.length; j++) {
-					obj[String(headers[j])] = row[j];
-				}
-				result.push(obj);
+			if (headerKeys) {
+				result.push(Object.fromEntries(headerKeys.map((key, j) => [key, row[j]])));
 			} else {
 				result.push(row);
 			}
