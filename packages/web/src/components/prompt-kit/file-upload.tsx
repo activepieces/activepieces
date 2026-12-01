@@ -40,7 +40,6 @@ function FileUpload({
 }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const dragCounter = useRef(0);
 
   const handleFiles = useCallback(
     (files: FileList) => {
@@ -55,55 +54,44 @@ function FileUpload({
   );
 
   useEffect(() => {
-    const handleDrag = (e: DragEvent) => {
+    const isOverScope = (e: DragEvent) => {
+      const scope = dropScope?.current;
+      return (
+        isNil(scope) || (e.target instanceof Node && scope.contains(e.target))
+      );
+    };
+
+    const handleDragOver = (e: DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      const over = isOverScope(e);
+      if (e.dataTransfer) e.dataTransfer.dropEffect = over ? 'copy' : 'none';
+      setIsDragging(over && carriesFiles(e));
     };
 
-    const handleDragIn = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current++;
-      if (carriesFiles(e)) setIsDragging(true);
-    };
-
-    const handleDragOut = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current = Math.max(0, dragCounter.current - 1);
-      if (dragCounter.current === 0) setIsDragging(false);
+    const handleDragLeave = (e: DragEvent) => {
+      if (isNil(e.relatedTarget)) setIsDragging(false);
     };
 
     const handleDrop = (e: DragEvent) => {
-      handleDrag(e);
+      e.preventDefault();
+      e.stopPropagation();
       setIsDragging(false);
-      dragCounter.current = 0;
-      const scope = dropScope?.current;
-      const overScope =
-        isNil(scope) || (e.target instanceof Node && scope.contains(e.target));
-      if (overScope && e.dataTransfer?.files.length) {
+      if (isOverScope(e) && e.dataTransfer?.files.length) {
         handleFiles(e.dataTransfer.files);
       }
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      dragCounter.current = 0;
-      setIsDragging(false);
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('dragenter', handleDragIn);
-    window.addEventListener('dragleave', handleDragOut);
-    window.addEventListener('dragover', handleDrag);
+    window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('dragleave', handleDragLeave);
     window.addEventListener('drop', handleDrop);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('dragenter', handleDragIn);
-      window.removeEventListener('dragleave', handleDragOut);
-      window.removeEventListener('dragover', handleDrag);
+      window.removeEventListener('dragover', handleDragOver);
+      window.removeEventListener('dragleave', handleDragLeave);
       window.removeEventListener('drop', handleDrop);
     };
-  }, [handleFiles, onFilesAdded, multiple, dropScope]);
+  }, [handleFiles, dropScope]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {

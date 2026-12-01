@@ -42,10 +42,12 @@ export function MultiQuestionForm({
   questions,
   onSubmit,
   onDismiss,
+  disabled = false,
 }: {
   questions: MultiQuestion[];
   onSubmit: (text: string) => void;
   onDismiss?: () => void;
+  disabled?: boolean;
 }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -111,7 +113,7 @@ export function MultiQuestionForm({
       setAnswers((prev) => ({ ...prev, [currentStep]: overrideValue }));
     }
     if (isLastStep) {
-      if (submitted) return;
+      if (submitted || disabled) return;
       const finalAnswers =
         overrideValue !== undefined
           ? { ...answers, [currentStep]: overrideValue }
@@ -136,7 +138,7 @@ export function MultiQuestionForm({
     setAnswers(answersWithoutSkipped);
     setAnswerValues((prev) => withoutStep({ record: prev, step: currentStep }));
     if (isLastStep) {
-      if (submitted) return;
+      if (submitted || disabled) return;
       const lines = buildRecap(answersWithoutSkipped);
       if (lines.length === 0) {
         onDismiss?.();

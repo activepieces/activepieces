@@ -112,6 +112,7 @@ export function ChatInput({
   const handleValueChange = useCallback(
     (v: string) => {
       setValue(v);
+      setNotice((current) => (current === 'heldForCard' ? null : current));
       const hasInput = v.trim().length > 0;
       if (hasInput !== lastHasInputRef.current) {
         lastHasInputRef.current = hasInput;
@@ -177,22 +178,23 @@ export function ChatInput({
     startRecording();
   };
 
-  const endListening = useCallback((end: () => void) => {
-    setReturnToTextarea(true);
-    end();
-  }, []);
+  const [wasRecording, setWasRecording] = useState(isRecording);
+  if (wasRecording !== isRecording) {
+    setWasRecording(isRecording);
+    if (!isRecording) setReturnToTextarea(true);
+  }
 
   useEffect(() => {
     if (!isRecording) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !chatDom.escapeFree(event)) return;
       chatDom.claimEscape(event);
-      endListening(cancelRecording);
+      cancelRecording();
       setInterimText('');
     };
     document.addEventListener('keydown', handleKeyDown, true);
     return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isRecording, cancelRecording, endListening]);
+  }, [isRecording, cancelRecording]);
 
   useEffect(() => {
     if (isNil(activeQueued) || !chatDom.inChat(shellRef.current)) return;
@@ -327,31 +329,39 @@ export function ChatInput({
     <NoteStrip
       key="queued"
       icon={Clock}
-      truncate
       secondary={
         notice === 'alreadyQueued' ? undefined : t('Sends when the reply ends')
       }
-      dismissLabel={t('Cancel')}
+      dismissLabel={t('Cancel queued message')}
       onDismiss={cancelQueued}
     >
       {notice === 'alreadyQueued'
         ? t('One message is already waiting. Cancel it to change it.')
         : queuedLabelOf({ queued: activeQueued })}
     </NoteStrip>
+  ) : holdQueued && notice === 'heldForCard' ? (
+    <NoteStrip key="held" icon={Info}>
+      {t('Moved back because the AI is waiting for your answer.')}
+    </NoteStrip>
   ) : (
-    note ??
-    (holdQueued && notice === 'heldForCard' ? (
-      <NoteStrip key="held" icon={Info}>
-        {t('Moved back because the AI is waiting for your answer.')}
-      </NoteStrip>
-    ) : null) ??
-    banner ??
-    null
+    note ?? banner ?? null
   );
+
+  const sendReason =
+    sendBlockedReason ??
+    (isRecording
+      ? t('Stop listening to send')
+      : !isNil(activeQueued)
+      ? t('One message is already waiting. Cancel it to change it.')
+      : undefined);
 
   return (
     <div ref={shellRef} className="contents">
-      <div className="grid *:col-start-1 *:row-start-1 empty:hidden">
+      <div
+        role="status"
+        aria-live="polite"
+        className="grid *:col-start-1 *:row-start-1 empty:absolute"
+      >
         <AnimatePresence initial={false}>{strip}</AnimatePresence>
       </div>
       <FileUpload onFilesAdded={handleFilesAdded} dropScope={boxRef} multiple>
@@ -439,7 +449,9 @@ export function ChatInput({
                   <Button
                     variant="outline"
                     className="h-8 shrink-0 gap-1.5 rounded-full px-3"
-                    onClick={() => endListening(stopRecording)}
+                    aria-label={t('Stop recording')}
+                    autoFocus
+                    onClick={stopRecording}
                   >
                     <VoiceWaveformBars />
                     <span className="text-xs font-medium">{t('Stop')}</span>
@@ -469,7 +481,7 @@ export function ChatInput({
                       <Shortcut variant="compact" shortcutKey="Esc" />
                     </span>
                   ) : (
-                    sendBlockedReason ?? t('Send message')
+                    sendReason ?? t('Send message')
                   )
                 }
               >
@@ -528,7 +540,7 @@ function ComposerSurface({
         minimal &&
           'border-transparent bg-transparent shadow-none hover:border-transparent hover:bg-gray-3/30',
         dragging &&
-          'border-2 border-accent-8 bg-accent-2 p-[11px] hover:border-accent-8 focus-within:border-accent-8',
+          'border-2 border-accent-8 bg-accent-2 p-2.75 hover:border-accent-8 focus-within:border-accent-8',
       )}
     >
       {children}
@@ -551,7 +563,7 @@ function ComposerTextarea({
       placeholder={dragging ? t('Drop files here') : placeholder}
       className={cn(
         INPUT_AREA_CLASS,
-        'resize-none rounded-none border-none px-[7px] py-0 pt-1.5 placeholder:text-gray-9',
+        'resize-none rounded-none border-none px-1.75 py-0 pt-1.5 placeholder:text-gray-9',
         compact && 'min-h-6',
       )}
       {...props}
@@ -559,8 +571,7 @@ function ComposerTextarea({
   );
 }
 
-const INPUT_AREA_CLASS =
-  'min-h-11 px-[7px] pt-1.5 text-base leading-5.5 sm:text-[15px]';
+const INPUT_AREA_CLASS = 'min-h-11 px-1.75 pt-1.5 text-base leading-5.5';
 const ICON_BUTTON_CLASS = cn(
   'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
   focusRing,

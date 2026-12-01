@@ -99,5 +99,3 @@ const NOTE_CLASS =
   'pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center gap-1.5 bg-gray-1 px-1 text-xs text-gray-11';
 
 type FinishedEdit = { ref: ResourceRef; id: number; until: number };
-
-export const chatNote = { motion: noteStripMotion };

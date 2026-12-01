@@ -24,6 +24,7 @@ import {
   isConnectionPickerData,
   ProjectPickerData,
 } from '../lib/message-parsers';
+import { skippedLabelOf } from '../lib/skipped-label';
 
 import { ActionPreviewCard } from './action-preview-card';
 import { ChatCardSkeleton } from './chat-card-primitives';
@@ -85,81 +86,90 @@ export function ChatBottomBar({
   const dismissForm = useChatStoreContext((s) => s.dismissForm);
 
   let activeCard: ReactNode = null;
-  let dismissActiveCard: (() => void) | null = null;
-  let skipActiveCard: (() => void) | null = null;
-  let skippedLabel = t('Skipped');
+  let skip: { label: string; run: () => void; blocked: boolean } | null = null;
+  let showAskStrip = false;
 
   if (pendingActionPreview) {
     const toolCallId = pendingActionPreview.toolCallId;
-    dismissActiveCard = () => rejectGate(toolCallId);
+    skip = {
+      label: t('Skipped running {name}', {
+        name: pendingActionPreview.actionDisplayName,
+      }),
+      run: () => rejectGate(toolCallId),
+      blocked: false,
+    };
     activeCard = (
       <ActionPreviewCard
         key={toolCallId}
         preview={pendingActionPreview}
         onRun={() => approveGate(toolCallId)}
         onCancel={() => rejectGate(toolCallId)}
-        onDismiss={() => rejectGate(toolCallId)}
+        onDismiss={() => skipCard(skip)}
       />
     );
   } else if (activeDisplayTool) {
     const toolCallId = chatPartUtils.getToolCallId(activeDisplayTool);
-    skippedLabel = skippedLabelOf(activeDisplayTool);
-    const label = skippedLabel;
-    dismissActiveCard = () => rejectGate(toolCallId);
-    if (rendersCard(activeDisplayTool)) {
-      skipActiveCard = () => {
-        rejectGate(toolCallId);
-        setSkipped(label);
-      };
-    }
+    skip = {
+      label: skippedLabelOf(activeDisplayTool),
+      run: () => rejectGate(toolCallId),
+      blocked: false,
+    };
+    showAskStrip =
+      rendersCard(activeDisplayTool) &&
+      !(
+        chatPartUtils.getToolPartName(activeDisplayTool) ===
+          'ap_show_questions' && activeQuestions.length === 0
+      );
     activeCard = (
       <BlockingDisplayCard
         toolPart={activeDisplayTool}
         toolCallId={toolCallId}
         activeQuestions={activeQuestions}
-        approveGate={approveGate}
-        rejectGate={rejectGate}
+        onResolve={(payload) => approveGate(toolCallId, payload)}
+        onSkip={() => skipCard(skip)}
       />
     );
   } else if (hasActiveForm && !isStreaming) {
-    skippedLabel = t('Skipped the questions');
-    const label = skippedLabel;
-    dismissActiveCard = () => {
-      if (lastMessageId) dismissForm(lastMessageId);
+    skip = {
+      label: t('Skipped the questions'),
+      run: () => {
+        if (lastMessageId) dismissForm(lastMessageId);
+        void onSend(t('Skip these questions'));
+      },
+      blocked: sendBlocked,
     };
-    const skipQuestions = () => {
-      if (sendBlocked) return;
-      if (lastMessageId) dismissForm(lastMessageId);
-      void onSend(t('Skip these questions'));
-      setSkipped(label);
-    };
-    skipActiveCard = skipQuestions;
+    showAskStrip = true;
     activeCard = (
       <MultiQuestionForm
         key={lastMessageId}
         questions={activeQuestions}
+        disabled={sendBlocked}
         onSubmit={(text) => {
-          if (sendBlocked) return;
           if (lastMessageId) dismissForm(lastMessageId);
           void onSend(text);
         }}
-        onDismiss={skipQuestions}
+        onDismiss={() => skipCard(skip)}
       />
     );
   }
 
-  // Typing a free-text reply abandons the active card. onSend resets interaction
-  // state (clearing dismissals); dismissing afterwards re-marks the gate as
-  // dismissed/rejected so the card doesn't flash back before the worker unblocks.
+  function skipCard(current: typeof skip) {
+    if (isNil(current) || current.blocked) return;
+    current.run();
+    setSkipped(current.label);
+    rootRef.current?.querySelector('textarea')?.focus();
+  }
+
   const handleSend = (
     text: string,
     files?: File[],
     options?: { pageContext?: AgentPageContext | null },
   ) => {
     void onSend(text, files, options);
-    if (dismissActiveCard) {
-      dismissActiveCard();
-      setSkipped(skippedLabel);
+    if (skip && !skip.blocked) {
+      if (activeDisplayTool || pendingActionPreview) skip.run();
+      else if (lastMessageId) dismissForm(lastMessageId);
+      setSkipped(skip.label);
     }
   };
 
@@ -189,18 +199,22 @@ export function ChatBottomBar({
     return () => followHold.report({ drafting: false });
   }, [drafting]);
 
-  const skipCard = skipActiveCard;
   const note =
     !isNil(skipped) && !activeCard ? (
       <NoteStrip key="skipped" icon={CircleSlash}>
         {skipped}
       </NoteStrip>
-    ) : skipCard !== null ? (
+    ) : showAskStrip ? (
       <NoteStrip
         key="ask"
         icon={Info}
         trailing={
-          <NoteStripButton onClick={skipCard} disabled={sendBlocked}>
+          <NoteStripButton
+            onClick={() => skipCard(skip)}
+            disabledReason={
+              skip?.blocked === true ? sendBlockedReason : undefined
+            }
+          >
             {t('Skip')}
           </NoteStripButton>
         }
@@ -238,24 +252,6 @@ export function ChatBottomBar({
   );
 }
 
-function skippedLabelOf(toolPart: AnyToolPart): string {
-  switch (chatPartUtils.getToolPartName(toolPart)) {
-    case 'ap_show_questions':
-      return t('Skipped the questions');
-    case 'ap_show_mcp_reconnect':
-      return t('Skipped reconnecting {name}', {
-        name: (toolPart.input as unknown as McpReconnectData).displayName,
-      });
-    case 'ap_show_project_picker':
-      return t('Skipped picking a project');
-    case 'ap_show_connection_required':
-    case 'ap_show_connection_picker':
-      return t('Skipped picking an account');
-    default:
-      return t('Skipped');
-  }
-}
-
 function rendersCard(toolPart: AnyToolPart): boolean {
   if (toolPart.state === 'input-streaming') return false;
   switch (chatPartUtils.getToolPartName(toolPart)) {
@@ -275,14 +271,14 @@ function BlockingDisplayCard({
   toolPart,
   toolCallId,
   activeQuestions,
-  approveGate,
-  rejectGate,
+  onResolve,
+  onSkip,
 }: {
   toolPart: AnyToolPart;
   toolCallId: string;
   activeQuestions: MultiQuestion[];
-  approveGate: (gateId: string, payload?: Record<string, unknown>) => void;
-  rejectGate: (gateId: string) => void;
+  onResolve: (payload?: Record<string, unknown>) => void;
+  onSkip: () => void;
 }) {
   const toolName = chatPartUtils.getToolPartName(toolPart);
   const data = toolPart.input as Record<string, unknown>;
@@ -297,8 +293,8 @@ function BlockingDisplayCard({
         <MultiQuestionForm
           key={toolCallId}
           questions={activeQuestions}
-          onSubmit={(text) => approveGate(toolCallId, { answers: text })}
-          onDismiss={() => rejectGate(toolCallId)}
+          onSubmit={(text) => onResolve({ answers: text })}
+          onDismiss={onSkip}
         />
       );
     case 'ap_show_connection_required':
@@ -307,24 +303,24 @@ function BlockingDisplayCard({
       return (
         <ConnectionPickerCard
           picker={data}
-          onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
+          onResolve={onResolve}
+          onDismiss={onSkip}
         />
       );
     case 'ap_show_mcp_reconnect':
       return (
         <McpReconnectCard
           reconnect={data as unknown as McpReconnectData}
-          onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
+          onResolve={onResolve}
+          onDismiss={onSkip}
         />
       );
     case 'ap_show_project_picker':
       return (
         <ProjectPickerCard
           picker={data as unknown as ProjectPickerData}
-          onResolve={(payload) => approveGate(toolCallId, payload)}
-          onDismiss={() => rejectGate(toolCallId)}
+          onResolve={onResolve}
+          onDismiss={onSkip}
         />
       );
     default:
