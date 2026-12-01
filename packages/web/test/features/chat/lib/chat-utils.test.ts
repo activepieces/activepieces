@@ -94,6 +94,58 @@ describe('chatUtils.extractFilesFromHistory', () => {
   });
 });
 
+describe('chatUtils — files the user attached', () => {
+  const data: PersistedAgentMessage[] = [
+    {
+      role: PersistedAgentRole.USER,
+      parts: [
+        { type: PersistedAgentPartType.TEXT, text: 'see this' },
+        {
+          type: PersistedAgentPartType.FILE,
+          toolCallId: '',
+          fileId: 'file_1',
+          url: 'https://example.com/file_1',
+          mediaType: 'image/png',
+          fileName: 'shot.png',
+          byteSize: 10,
+          timestamp: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    },
+  ];
+
+  it('keeps them as file parts on the user message', () => {
+    const [message] = chatUtils.mapHistoryToUIMessages(data);
+    expect(message.parts[1]).toEqual({
+      type: 'file',
+      mediaType: 'image/png',
+      url: 'https://example.com/file_1',
+      filename: 'shot.png',
+    });
+  });
+
+  it('keeps the blob URL of a message that is still on screen', () => {
+    const parts = [
+      {
+        type: 'file' as const,
+        mediaType: 'image/png',
+        url: 'blob:a',
+        filename: 'a.png',
+      },
+    ];
+    expect(
+      chatUtils.unusedObjectUrls({
+        tracked: new Set(['blob:a', 'blob:b']),
+        keep: parts,
+      }),
+    ).toEqual(['blob:b']);
+  });
+
+  it('does not treat them as files produced by a tool', () => {
+    expect(chatUtils.extractFilesFromHistory(data)).toEqual({});
+  });
+});
+
 describe('chatUtils.extractBuildsFromHistory', () => {
   it('keeps the last build-plan part per buildId', () => {
     const data = [
