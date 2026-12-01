@@ -311,5 +311,7 @@
   "GET": "RECOGER",
   "PATCH": "PATCH",
   "DELETE": "BORRAR",
-  "HEAD": "LIMPIO"
+  "HEAD": "LIMPIO",
+  "Request": "Solicitud",
+  "Data to send": "Datos a enviar"
 }

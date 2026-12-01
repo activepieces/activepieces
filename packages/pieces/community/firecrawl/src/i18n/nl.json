@@ -188,5 +188,14 @@
   "PATCH": "BEKIJK",
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
-  "HEAD": "HOOFD"
+  "HEAD": "HOOFD",
+  "Page": "Pagina",
+  "Output": "Uitvoer",
+  "Pages": "Pagina",
+  "What to extract": "Wat extraheren",
+  "Site": "Website",
+  "Limits": "Limieten",
+  "Webhook": "Webhook",
+  "Request": "Aanvraag",
+  "Data to send": "Gegevens om te verzenden"
 }
