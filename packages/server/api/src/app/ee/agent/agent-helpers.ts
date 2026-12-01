@@ -6,7 +6,7 @@ import { aiUtils, modelTierCatalog, ModelTierSurface } from '@activepieces/serve
 import { AGENT_RUN_USAGE_ORIGIN, AgentConfig, AgentConversation, AgentConversationStatus, AgentFlowTool, AgentRunSource, AgentTool, AgentToolType, AI_PROVIDER_CAPABILITIES, AI_PROVIDER_ENTITY_TYPES, AIProviderModelType, FlowVersionState, GetAgentMemoryResponse, GetProviderConfigResponse, Project, ProjectType, ResolvedAgentFlowTool, UserMemory } from '@activepieces/shared'
 import { LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
-import { Repository } from 'typeorm'
+import { IsNull, Repository } from 'typeorm'
 import { z } from 'zod'
 import { aiProviderService, ProviderScope } from '../../ai/ai-provider-service'
 import { platformModelTierService, TierForRun } from '../../ai/platform-model-tier-service'
@@ -28,6 +28,7 @@ import { UserMemoryEntity } from './user-memory-entity'
 
 const STREAMING_STALENESS_TIMEOUT_MS = 90 * 1_000
 const STARTED_RUN_MARKER_TTL_SECONDS = 24 * 60 * 60
+const HANDED_OFF_RUN_TTL_SECONDS = 60
 
 // Interactive-eval conversations carry this id prefix (within the 21-char id column) so both the
 // eval endpoints and the regular chat path can tell them apart from real user conversations.
@@ -355,6 +356,36 @@ async function getUserMemory({ platformId, userId }: { platformId: string, userI
     return { instructions: row?.instructions ?? null, memories: row?.memories ?? [] }
 }
 
+async function memoryImportNudgeEligible({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
+    const [row, chats] = await Promise.all([
+        userMemoryRepo().findOneBy({ platformId, userId }),
+        conversationRepo().find({ select: { id: true }, where: { platformId, userId, source: AgentRunSource.CHAT }, take: 2 }),
+    ])
+    const memoryIsEmpty = isNil(row?.instructions) && (row?.memories.length ?? 0) === 0
+    const neverShown = isNil(row?.importNudgeShownAt)
+    const onFirstChat = chats.length === 1
+    return memoryIsEmpty && neverShown && onFirstChat
+}
+
+async function claimMemoryImportNudge({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
+    if (!await memoryImportNudgeEligible({ platformId, userId })) {
+        return false
+    }
+    const repo = userMemoryRepo()
+    await repo.createQueryBuilder()
+        .insert()
+        .values({ id: apId(), platformId, userId, memories: [] })
+        .orIgnore()
+        .execute()
+    const claimed = await repo.createQueryBuilder()
+        .update()
+        .set({ importNudgeShownAt: new Date().toISOString() })
+        .where({ platformId, userId, importNudgeShownAt: IsNull() })
+        .returning(['id'])
+        .execute()
+    return claimed.raw.length === 1
+}
+
 function capMemories({ instructions, memories }: { instructions: string | null, memories: string[] }): GetAgentMemoryResponse {
     const trimmedInstructions = instructions?.trim()
     return {
@@ -433,7 +464,8 @@ async function acquireStreamingLock({ conversationId, runId }: { conversationId:
     if (!isNil(runId)) {
         const firstDelivery = await distributedStore.putIfAbsent(`agent-run-started:${conversationId}:${runId}`, true, STARTED_RUN_MARKER_TTL_SECONDS)
         if (!firstDelivery) {
-            return 'duplicate'
+            const handedToThisDelivery = await distributedStore.delete(handedOffRunKey({ conversationId, runId })) > 0
+            return handedToThisDelivery ? 'handed-off' : 'duplicate'
         }
     }
     const builder = conversationRepo()
@@ -455,6 +487,14 @@ async function acquireStreamingLock({ conversationId, runId }: { conversationId:
         return 'busy'
     }
     return current.activeRunId === runId ? 'duplicate' : 'superseded'
+}
+
+async function handLockToRedelivery({ conversationId, runId }: { conversationId: string, runId: string }): Promise<void> {
+    await distributedStore.put(handedOffRunKey({ conversationId, runId }), true, HANDED_OFF_RUN_TTL_SECONDS)
+}
+
+function handedOffRunKey({ conversationId, runId }: { conversationId: string, runId: string }): string {
+    return `agent-run-handed-off:${conversationId}:${runId}`
 }
 
 async function resolveFlowTools({ projectId, tools, log }: { projectId: string, tools: AgentTool[], log: FastifyBaseLogger }): Promise<ResolvedAgentFlowTool[]> {
@@ -519,6 +559,7 @@ export const agentHelpers = {
     jobFieldsFromConfig,
     claimConversationForRun,
     acquireStreamingLock,
+    handLockToRedelivery,
     resolveFlowTools,
     agentsSurfaceAvailable,
     assertAgentsSurfaceAvailable,
@@ -545,6 +586,8 @@ export const agentHelpers = {
     incrementAndCheckLimit,
     conversationRepo,
     getUserMemory,
+    memoryImportNudgeEligible,
+    claimMemoryImportNudge,
     capMemories,
     mergeMemories,
     saveUserMemory,
@@ -557,7 +600,7 @@ type SweptConversation = z.infer<typeof SweptConversation>
 
 type AgentJobConfigFields = Pick<ExecuteAgentRunJobData, 'tools' | 'structuredOutput' | 'maxSteps' | 'modelName' | 'provider' | 'providerConfigId' | 'modelTierId' | 'promptOverride'>
 
-export type StreamingLockResult = 'acquired' | 'busy' | 'superseded' | 'duplicate'
+export type StreamingLockResult = 'acquired' | 'handed-off' | 'busy' | 'superseded' | 'duplicate'
 
 export type PlatformWorkModel = {
     config: GetProviderConfigResponse

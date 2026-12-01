@@ -508,5 +508,12 @@
   "September": "setembro",
   "October": "outubro",
   "November": "novembro",
-  "December": "dezembro"
+  "December": "dezembro",
+  "Input": "Entrada",
+  "Output": "Saída",
+  "Start": "Iniciar",
+  "End": "Finalizar",
+  "Shift": "Turno",
+  "When": "Quando",
+  "Date Helper": "Ajudante de data"
 }
