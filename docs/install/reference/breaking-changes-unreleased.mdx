@@ -12,6 +12,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 Before, **Update a Record** sent every field of the table, so each field left empty in the step was cleared on the record. Now only the fields that have a value are sent, and empty fields keep their current value. Checkboxes are still always sent as shown.
 
+#### VBOUT 0.2.0: Update Contact no longer clears the fields you leave empty
+
+Before, **Update Contact** sent every field in the step, so an IP address or custom field left empty was sent as an empty value. Now only the fields that have a value are sent, and empty fields keep their current value. The contact is also looked up in the email list you pick, instead of in whichever list VBOUT returned first for that email.
+
+#### What you need to do
+
+- If a step relied on an empty field to clear a value in VBOUT, clear it in VBOUT directly or with a separate step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Spotify 0.8.0: Custom API Call only sends to Spotify
 
 The **Custom API Call** action now accepts only `https://api.spotify.com` URLs, or a path relative to it. Before, any full URL was accepted and the Spotify access token was sent to it.
