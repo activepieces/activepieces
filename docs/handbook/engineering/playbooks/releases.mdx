@@ -7,7 +7,7 @@ All changes flow through a staging environment before reaching production. There
 
 ## How It Works
 
-1. **Merge to `main`** — `continuous-delivery-stg.yml` builds a `version.sha.beta` image, and deploys it to **staging** (`stg.activepieces.com`).
+1. **Merge to `main`** — `continuous-delivery-stg.yml` builds a `version.sha.beta` image, and deploys it to **staging** (`stg.activepieces.com`) and to **stg-cloud** (`stg-cloud.activepieces.com`). Only the staging deploy decides which commit the Cloud gate can pick.
 2. **Sunday to Wednesday at 8 AM UTC, or by hand** — `continuous-delivery-cloud.yml` (the Cloud gate) picks a candidate. A scheduled run takes the newest `main` commit that staging deployed; a manual run takes the tip of `main` (the run stops if staging has not deployed it). The gate runs the E2E matrix and the upgrade test on the image staging built from the candidate, and waits for one approval. A scheduled run skips the approval when its candidate contains the commit Cloud runs and adds no migration that cannot roll back.
 3. **On approval, or at once for a scheduled run that needs none** — the gate deploys that same image to the canary, then to the whole production fleet.
 4. **Every other Tuesday at 6 AM UTC, or by hand** — `release-self-hosted.yml` publishes the newest image the Cloud gate deployed 7 or more days ago as the self-hosted release, with the same digest, after the smoke test, the E2E matrix and one approval. The weekly `continuous-delivery-release.yml` is disabled.
@@ -18,6 +18,7 @@ All changes flow through a staging environment before reaching production. There
 |---|---|---|
 | Preview | `branch-name.activepieces.com` | Per-PR ephemeral environment for review. *Requires the `preview` label on the PR.* |
 | Staging | `stg.activepieces.com` | Internal testing |
+| stg-cloud | `stg-cloud.activepieces.com` | Internal testing of the Cloud edition (`AP_EDITION=cloud`) |
 | Canary | `canary.activepieces.com` | Gets each Cloud deploy a few minutes before the rest of production |
 | Production | `cloud.activepieces.com` | Live customers |
 
@@ -35,11 +36,18 @@ In an emergency, run the gate with `skip_tests`: it skips the E2E matrix, the up
 
 ## Pause the Scheduled Releases
 
-For a freeze or an incident, set the `RELEASES_PAUSED` repository variable to `true`:
+For a freeze or an incident, run `pause-releases.yml` from the **Actions** tab and pick `pause`. Pick `resume` to end the pause. The workflow sets the `RELEASES_PAUSED` repository variable to `true` or `false`, and needs only write access to the repository. From a terminal:
 
 ```bash
-gh variable set RELEASES_PAUSED --body true   # pause
-gh variable delete RELEASES_PAUSED            # resume
+gh workflow run pause-releases.yml -f action=pause    # pause
+gh workflow run pause-releases.yml -f action=resume   # resume
+```
+
+If the workflow cannot run, for example when it fails with a 403 because the release GitHub App lacks the Variables permission, a repository admin can set the variable directly:
+
+```bash
+gh variable set RELEASES_PAUSED --body true    # pause
+gh variable set RELEASES_PAUSED --body false   # resume
 ```
 
 A scheduled gate run then stops in `cut` and says so in its summary. Manual runs, `hotfix_prs` runs and `emergency-cloud-deploy.yml` still run. The flag is read only in `cut`, so it does not stop a run that has passed `cut`: cancel that run before its `deploy` job starts. A scheduled `release-self-hosted.yml` run reads the same flag in `cut`, before the smoke test, and again in its `release` job after the approval.
@@ -56,12 +64,12 @@ To run any workflow manually, go to the repo's **Actions** tab, select the workf
 
 | Trigger | What happens |
 |---|---|
-| **Push to `main`** | Builds a `version.sha.beta` image and deploys to staging. |
+| **Push to `main`** | Builds a `version.sha.beta` image and deploys to staging and stg-cloud. |
 | **Manual dispatch** | Presents a dropdown with one choice (see below). |
 
 #### Manual dispatch choices
 
-- **`deploy-staging`** — Re-deploy the latest `main` to staging. Use this after an infra change.
+- **`deploy-staging`** — Re-deploy the latest `main` to staging and stg-cloud. Use this after an infra change.
 
 ### `continuous-delivery-cloud.yml` — Cloud Gate
 
@@ -96,7 +104,7 @@ Then, for the release:
 2. `smoke-test.yml` and `e2e-matrix.yml` (CE and EE, on docker compose) run on the Cloud image, pulled by digest. In build mode, both build the branch. The smoke test cannot be skipped.
 3. The run summary lists the tickets between the previous release and this one.
 4. The `release` job waits for the release captain's approval in the `release` environment (reviewers: ship-guardians). A scheduled run fails here when `RELEASES_PAUSED` became `true` while it waited. A run that picked its image reads the history again and fails when Cloud dropped the image while the run waited; run the release again to pick another one.
-5. The job adds one commit on top of the Cloud commit that pins `docker-compose.yml` and the Helm chart to the release, and pushes the tag on it. Then `docker buildx imagetools create` copies the Cloud image to `activepieces/activepieces:<tag>` and `ghcr.io/activepieces/activepieces:<tag>`. The copy keeps the digest, and the job fails if a published digest differs. Then release-drafter, the SBOM and the on-call message.
+5. The job adds one commit on top of the Cloud commit that pins `docker-compose.yml` and the Helm chart to the release, and pushes the tag on it. Then `docker buildx imagetools create` copies the Cloud image to `activepieces/activepieces:<tag>` and `ghcr.io/activepieces/activepieces:<tag>`. The copy keeps the digest, and the job fails if a published digest differs. When the release is the newest non-RC release, the job also moves the `latest` image tag to it, which the Docker install guide and the AWS template run. Then release-drafter, the SBOM and the on-call message.
 6. `linear-release` creates the release in the Linear "Self-hosted" pipeline, and `sync-version-to-main` opens the sync PR.
 
 In build mode `tag` is free text. Because `package.json` is the single runtime source of truth (`apVersionUtil.getCurrentRelease` reads it, and it's baked into the image from source), a mistyped tag would publish an image whose real version disagrees with its tag — invisible until it's mixed with a correctly-built peer and the worker↔app version gate silently withholds jobs. The **`Verify tag matches package.json`** step fails the release when the tag's base `X.Y.Z` (suffix stripped) doesn't equal `package.json` or the Helm chart's `appVersion`, so bump both on the branch before releasing. A Cloud image needs no such check: its tag is built from the same `package.json`.

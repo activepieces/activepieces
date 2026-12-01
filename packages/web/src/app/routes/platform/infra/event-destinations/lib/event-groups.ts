@@ -110,6 +110,8 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.SAML_CONNECTED,
         ApplicationEventName.SAML_CONNECTION_REPLACED,
         ApplicationEventName.SSO_DISABLED,
+        ApplicationEventName.SAML_ENABLED,
+        ApplicationEventName.SAML_SETUP_REMOVED,
       ],
     },
     {

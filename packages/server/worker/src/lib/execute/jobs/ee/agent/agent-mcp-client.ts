@@ -1,5 +1,5 @@
-import { isNil, tryCatch } from '@activepieces/core-utils'
-import { agentAiUtils, mcpTransport } from '@activepieces/server-utils'
+import { isNil, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { agentAiUtils, MAX_TOOL_RESULT_BYTES, mcpTransport, MODEL_RESULT_OFFLOAD_BYTES, toolResultView } from '@activepieces/server-utils'
 import { AgentMcpTool, agentToolPhases, McpAuthConfig, McpAuthType, mcpToolNameUtils } from '@activepieces/shared'
 import { createMCPClient } from '@ai-sdk/mcp'
 import { asSchema, jsonSchema, Tool, ToolExecutionOptions, ToolSet } from 'ai'
@@ -9,7 +9,6 @@ import { agentWorkerTools } from './agent-worker-tools'
 import { cardTitleFields, plainJsonSchema, TaintState } from './tools/tool-primitives'
 
 const CONVERSATION_ID_HEADER = 'x-ap-conversation-id'
-const MCP_OFFLOAD_BYTES = 64 * 1024
 const CARD_TITLE_SCHEMA = asSchema(z.object(cardTitleFields))
 
 const MCP_CONNECTOR_NAME_PATTERN = /^mcp__([^_]+)__/
@@ -240,7 +239,8 @@ function classifyMcpAuthError({ error, result, toolName }: {
         const isAuthError = status === 401 || status === 403 || MCP_AUTH_ERROR_PATTERN.test(message)
         return { isAuthError, connectorUuid }
     }
-    if (isObject(result) && result['isError'] === true) {
+    const isConnectorErrorResult = !isNil(connectorUuid) && isObject(result) && result['isError'] === true
+    if (isConnectorErrorResult) {
         const text = agentWorkerTools.extractResultText(result)
         return { isAuthError: MCP_AUTH_ERROR_PATTERN.test(text), connectorUuid }
     }
@@ -275,6 +275,9 @@ function injectSelectedAuth({ name, args, getSelectedAuth }: {
     if (getSelectedAuth === undefined || !AUTH_INJECTABLE_TOOLS.has(name) || !isObject(args)) {
         return args
     }
+    if (Array.isArray(args['items'])) {
+        return { ...args, items: args['items'].map((item) => injectSelectedAuth({ name, args: item, getSelectedAuth })) }
+    }
     const pieceName = args['pieceName']
     if (typeof pieceName !== 'string') {
         return args
@@ -284,6 +287,13 @@ function injectSelectedAuth({ name, args, getSelectedAuth }: {
         return args
     }
     return { ...args, auth: externalId }
+}
+
+function withAppendedText({ result, text }: { result: unknown, text: string }): unknown {
+    if (!isObject(result) || !Array.isArray(result['content'])) {
+        return result
+    }
+    return { ...result, content: [...result['content'], { type: 'text', text }] }
 }
 
 // A large mcp__ tool result is persisted to a file and replaced with a compact preview + fileId,
@@ -297,30 +307,32 @@ async function maybeOffloadMcpResult({ result, toolName, saveLargeResult }: {
     if (saveLargeResult === undefined) {
         return null
     }
-    let serialized: string
-    try {
-        serialized = JSON.stringify(result)
-    }
-    catch {
+    const byteSize = toolResultView.modelVisibleBytes(result)
+    if (isNil(byteSize) || byteSize <= MODEL_RESULT_OFFLOAD_BYTES) {
         return null
     }
-    const byteSize = Buffer.byteLength(serialized, 'utf8')
-    if (byteSize <= MCP_OFFLOAD_BYTES) {
+    const { data: serialized } = tryCatchSync(() => JSON.stringify(result))
+    if (isNil(serialized)) {
         return null
     }
+    const visibleText = toolResultView.textOf(result)
     const fileId = await saveLargeResult({ json: serialized, fileName: `${toolName}-result.json` })
     if (fileId === null) {
         return null
     }
-    return { content: [{ type: 'text', text: agentAiUtils.buildLargeResultPreview({ payload: result, byteSize, fileId, label: toolName }) }] }
+    const text = visibleText === null
+        ? agentAiUtils.buildLargeResultPreview({ payload: result, byteSize, fileId, label: toolName })
+        : toolResultView.textPreview({ text: visibleText, fileId, byteSize, label: toolName })
+    return { content: [{ type: 'text', text }] }
 }
 
-function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelectedAuth, saveLargeResult }: {
+function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelectedAuth, saveLargeResult, onToolResult }: {
     mcpToolSet: Record<string, unknown>
     brokenConnectors: Set<string>
     taintState: TaintState
     getSelectedAuth?: (params: { pieceName: string }) => string | undefined
     saveLargeResult?: (args: { json: string, fileName: string }) => Promise<string | null>
+    onToolResult?: (params: { toolName: string, result: unknown }) => string | undefined
 }): Record<string, unknown> {
     const result: Record<string, unknown> = {}
 
@@ -364,11 +376,16 @@ function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelecte
                     }
                     return buildReconnectGuidance({ connectorUuid })
                 }
-                const offloaded = await maybeOffloadMcpResult({ result: toolResult, toolName: name, saveLargeResult })
+                const note = onToolResult?.({ toolName: name, result: toolResult })
+                const notedResult = isNil(note) ? toolResult : withAppendedText({ result: toolResult, text: note })
+                const offloaded = await maybeOffloadMcpResult({ result: notedResult, toolName: name, saveLargeResult })
                 if (offloaded !== null) {
                     return offloaded
                 }
-                return agentWorkerTools.truncateLargeResult(toolResult)
+                if ((toolResultView.modelVisibleBytes(notedResult) ?? Infinity) <= MAX_TOOL_RESULT_BYTES) {
+                    return notedResult
+                }
+                return agentWorkerTools.truncateLargeResult(notedResult)
             },
         })
     }
