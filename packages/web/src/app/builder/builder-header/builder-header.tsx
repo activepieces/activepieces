@@ -1,7 +1,8 @@
-import { Permission } from '@activepieces/core-utils';
+import { ApResourceKind, Permission } from '@activepieces/core-utils';
 import {
   ApFlagId,
   FlowOperationType,
+  FlowVersionState,
   supportUrl,
   UncategorizedFolderId,
 } from '@activepieces/shared';
@@ -11,6 +12,7 @@ import { ChevronDown, CircleHelp, HistoryIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   createSearchParams,
+  useLocation,
   useNavigate,
   useSearchParams,
 } from 'react-router-dom';
@@ -31,6 +33,8 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
+import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { flowHooks } from '@/features/flows';
 import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { foldersHooks } from '@/features/folders';
@@ -45,11 +49,13 @@ import { cn } from '@/lib/utils';
 import FlowActionMenu from '../../components/flow-actions-menu';
 import { flowCanvasConsts } from '../flow-canvas/utils/consts';
 
+import { FlowConnectionsPopover } from './flow-connections-popover';
 import { BuilderFlowStatusSection } from './flow-status';
 
-export const BuilderHeader = () => {
+export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
   const [queryParams] = useSearchParams();
   const navigate = useNavigate();
+  const isRunsPage = useLocation().pathname.includes('/runs');
   const queryClient = useQueryClient();
   const openNewWindow = useNewWindow();
   const { data: showSupport } = flagsHooks.useFlag<boolean>(
@@ -77,6 +83,15 @@ export const BuilderHeader = () => {
     state.readonly,
   ]);
 
+  useAiHighlight({
+    resource: { kind: ApResourceKind.FLOW, id: flow.id },
+    key: aiHighlightKey.flowName(flow.id),
+  });
+  useAiHighlight({
+    resource: { kind: ApResourceKind.FLOW, id: flow.id },
+    key: aiHighlightKey.flowStatus(flow.id),
+  });
+
   const { embedState } = useEmbedding();
   const { project } = projectCollectionUtils.useCurrentProject();
 
@@ -84,6 +99,9 @@ export const BuilderHeader = () => {
     flow.folderId ?? UncategorizedFolderId,
   );
 
+  const isLatestVersion =
+    flowVersion.state === FlowVersionState.DRAFT ||
+    flowVersion.id === flow.publishedVersionId;
   const [isEditingFlowName, setIsEditingFlowName] = useState(false);
   useEffect(() => {
     setIsEditingFlowName(queryParams.get(NEW_FLOW_QUERY_PARAM) === 'true');
@@ -99,29 +117,38 @@ export const BuilderHeader = () => {
   };
 
   const titleContent = (
-    <div className="flex items-center gap-2 px-4">
-      <Breadcrumb>
-        <BreadcrumbList>
+    <div className="flex min-w-0 items-center gap-2 px-4">
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
           {!embedState.disableNavigationInBuilder && (
             <>
-              <BreadcrumbItem>
+              <BreadcrumbItem className="min-w-0 @max-xl:hidden">
                 <BreadcrumbLink
                   onClick={goToFlowsPage}
-                  className="cursor-pointer text-sm"
+                  className="cursor-pointer truncate text-sm"
                 >
                   {getProjectName(project)}
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
+              <BreadcrumbSeparator className="@max-xl:hidden" />
             </>
           )}
           {!embedState.hideFlowNameInBuilder && (
-            <BreadcrumbItem>
-              <BreadcrumbPage>
+            <BreadcrumbItem className="min-w-16">
+              <BreadcrumbPage
+                className="min-w-0"
+                role={undefined}
+                aria-disabled={undefined}
+              >
                 <div
-                  className={cn('flex items-center gap-1 text-sm', {
-                    'max-w-[500px]': !isEditingFlowName || readonly,
-                  })}
+                  data-ai-field={aiHighlightKey.flowName(flow.id)}
+                  className={cn(
+                    'relative flex min-w-0 items-center gap-1 rounded-md px-1 text-sm',
+                    {
+                      'max-w-[500px]': !isEditingFlowName || readonly,
+                    },
+                  )}
+                  data-testid="builder-flow-name"
                 >
                   <EditableText
                     className="hover:cursor-text"
@@ -160,7 +187,12 @@ export const BuilderHeader = () => {
                     onMoveTo={(folderId) => moveToFolderClientSide(folderId)}
                     onDuplicate={() => {}}
                   >
-                    <Button variant="ghost" size="icon-xs">
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      data-testid="builder-flow-menu"
+                      aria-label={t('Actions')}
+                    >
                       <ChevronDown className="h-4 w-4 text-gray-11" />
                     </Button>
                   </FlowActionMenu>
@@ -174,11 +206,20 @@ export const BuilderHeader = () => {
   );
 
   const rightContent = (
-    <div className="flex items-center justify-center gap-4">
+    <div className="flex shrink-0 items-center justify-center gap-4 @max-2xl:gap-2">
+      {isLatestVersion &&
+        !isRunsPage &&
+        !embedState.hideConnectionsInBuilder && (
+          <FlowConnectionsPopover isFlowLocked={isFlowLocked} />
+        )}
       {showSupport && (
-        <Button variant="ghost" onClick={() => openNewWindow(supportUrl)}>
+        <Button
+          variant="ghost"
+          aria-label={t('Support')}
+          onClick={() => openNewWindow(supportUrl)}
+        >
           <CircleHelp className="w-4 h-4"></CircleHelp>
-          {t('Support')}
+          <span className="@max-2xl:hidden">{t('Support')}</span>
         </Button>
       )}
       {!embedState.hideActiveUsers && (
@@ -187,14 +228,20 @@ export const BuilderHeader = () => {
       {hasPermissionToReadRuns && (
         <Button
           variant="ghost"
+          aria-label={t('Runs')}
           onClick={() => setRightSidebar(RightSideBarType.RUNS)}
         >
           <HistoryIcon className="w-4 h-4" />
-          {t('Runs')}
+          <span className="@max-2xl:hidden">{t('Runs')}</span>
         </Button>
       )}
 
-      <BuilderFlowStatusSection></BuilderFlowStatusSection>
+      <div
+        data-ai-field={aiHighlightKey.flowStatus(flow.id)}
+        className="relative rounded-md"
+      >
+        <BuilderFlowStatusSection></BuilderFlowStatusSection>
+      </div>
       <FlowCreatedByBadge createdBy={flow.createdBy} />
     </div>
   );
@@ -203,6 +250,7 @@ export const BuilderHeader = () => {
 
   return (
     <div
+      className="@container"
       style={{
         height: `$${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
       }}
