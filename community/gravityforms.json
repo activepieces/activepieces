@@ -205,8 +205,8 @@
   "auth.props.siteUrl.description": "Your WordPress site address, e.g. https://example.com",
   "auth.props.siteUrl.displayName": "Site URL",
   "description": "Build and publish your WordPress forms",
-  "triggers.new-submission.description": "Triggers when form receives a new submission",
+  "triggers.new-submission.description": "Triggers when a form receives a new submission",
   "triggers.new-submission.displayName": "New Submission",
-  "triggers.new-submission.props.md.description": "\n- Go to the \"Plugins\" section.\n- Find and click on the \"Webhook\" plugin to activate it.\n- Now, locate the form where you want the trigger to occur.\n- Add a webhook to that form.\n- In the webhook settings, paste this URL: \n  ```text\n  {{webhookUrl}}\n  ```\n\n- Keep the other settings unchanged (default).\n",
+  "triggers.new-submission.props.md.description": "Gravity Forms sends submissions here through its Webhooks Add-On (Elite license):\n\n1. In WordPress, go to **Forms > Add-Ons**, then install and activate **Webhooks**.\n2. Open your form, go to **Settings > Webhooks > Add New** and give it a **Name**.\n3. Paste this URL into **Request URL**:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Set **Request Method** to **POST**, **Request Format** to **JSON** and **Request Body** to **All Fields**, then save.\n5. Back here, click **Test Trigger**, then submit the form once.\n",
   "triggers.new-submission.props.md.displayName": "Markdown"
 }
