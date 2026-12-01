@@ -81,5 +81,10 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "BORRAR",
-  "HEAD": "LIMPIO"
+  "HEAD": "LIMPIO",
+  "Post": "Publicar",
+  "Link Preview": "Vista previa del enlace",
+  "Post As": "Publicar como",
+  "Request": "Solicitud",
+  "Data to send": "Datos para enviar"
 }

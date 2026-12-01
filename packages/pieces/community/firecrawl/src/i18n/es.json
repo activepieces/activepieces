@@ -188,5 +188,14 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "BORRAR",
-  "HEAD": "LIMPIO"
+  "HEAD": "LIMPIO",
+  "Page": "Pgina",
+  "Output": "Salida",
+  "Pages": "Páginas",
+  "What to extract": "Qué extraer",
+  "Site": "Sitio",
+  "Limits": "Límites",
+  "Webhook": "Webhook",
+  "Request": "Solicitud",
+  "Data to send": "Datos a enviar"
 }
