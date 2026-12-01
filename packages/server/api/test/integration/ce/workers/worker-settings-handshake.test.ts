@@ -51,6 +51,16 @@ describe('worker settings handshake', () => {
 
         expect(settings).toMatchObject({ PUBLIC_URL: expect.any(String) })
     })
+
+    it('sends the settings while registering the worker waits on Redis', async () => {
+        const worker = await connectWorker()
+        const redis = await redisConnections.useExisting()
+        vi.spyOn(redis, 'hget').mockReturnValueOnce(new Promise<string | null>(() => undefined))
+
+        const settings = await worker.fetchSettings()
+
+        expect(settings).toMatchObject({ PUBLIC_URL: expect.any(String) })
+    }, 5000)
 })
 
 async function queueFlowJob(): Promise<void> {
