@@ -55,7 +55,7 @@ runs:
         RUNS=$(gh run list -R "$GITHUB_REPOSITORY" --workflow continuous-delivery-rollback.yml --status completed --created ">=$SINCE" -L 100 --json databaseId --jq '.[].databaseId')
         for RUN in $RUNS; do
           JOBS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
-            --jq '.jobs[] | select(.name == "rollback" and any(.steps[]?; .name == "Get current tag" and .conclusion == "success")) | "\(.completed_at) \(.id)"')
+            --jq '.jobs[] | select(.name == "rollback" and any(.steps[]?; (.name == "Redeploy workers to target image" or .name == "Redeploy app to target image") and .conclusion != "skipped")) | "\(.completed_at) \(.id)"')
           read -r AT JOB <<< "$JOBS"
           if [ -n "${JOB:-}" ]; then
             LOG=$(job_log "$JOB")
@@ -74,7 +74,7 @@ runs:
             if ($2 == "rollback") {
               replaced[$4] = 1
               for (j = NR - 1; j > 0 && tag[j] != $3; j--) ;
-              if (j > 0) for (k = j + 1; k < NR; k++) if (kind[k] == "deploy") replaced[tag[k]] = 1
+              for (k = j + 1; k < NR; k++) if (kind[k] == "deploy") replaced[tag[k]] = 1
             } else if ($2 == "emergency" || $3 ~ /\.pick$/) {
               replaced[prod] = 1
             }
