@@ -16,7 +16,7 @@ import { todoistAuth } from '../..';
 import { listActivityLogActionOutputSchema } from '../output-schemas';
 
 const API = 'https://api.todoist.com/api/v1';
-const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 200;
 
 type ActivityPage = {
   results: unknown[];
@@ -32,7 +32,7 @@ export const todoistListActivityLogAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Retrieves the Todoist activity log — the history of events (added, updated, completed, deleted) across projects, tasks, and comments. Use for audit or reporting; narrow with object_type, event_type, a project/task scope, or a date range. Read-only and idempotent.',
+      'Retrieves the Todoist activity log — the history of events (added, updated, completed, deleted) across projects, tasks, and comments. Use for audit or reporting; narrow with object_type, event_type, a project/task scope, or a date range. Returns at most `limit` events (one page of 50 when omitted); `has_more` is true when older events were left out, so raise `limit` or narrow the range. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: listActivityLogActionOutputSchema,
@@ -86,7 +86,7 @@ export const todoistListActivityLogAction = createAction({
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of events to return in total. Without it, one page (Todoist default size) is returned.',
+      description: 'Max events to return in total. Blank returns one page (50).',
       required: false,
     }),
   },
@@ -147,6 +147,10 @@ export const todoistListActivityLogAction = createAction({
     }
 
     const limited = isNil(limit) ? events : events.slice(0, limit);
-    return { events: limited, count: limited.length };
+    return {
+      events: limited,
+      count: limited.length,
+      has_more: !isNil(cursor) || limited.length < events.length,
+    };
   },
 });
