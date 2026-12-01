@@ -7,6 +7,7 @@ import { flowFolderService } from '../../flows/folder/folder.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { dataTableDdl } from '../store/data-table-ddl'
+import { sqlNames } from '../store/sql-names'
 import { tableV2Errors } from '../table-v2-errors'
 import { tableV2LimitsHooks } from './table-v2-limits-hooks'
 import { TableV2Entity } from './table-v2.entity'
@@ -53,7 +54,7 @@ export const tableV2Service = {
         })
         const query = tableRepo().createQueryBuilder('table_v2').where({
             projectId,
-            ...spreadIfDefined('name', isNil(name) ? undefined : ILike(`%${escapeLikePattern(name)}%`)),
+            ...spreadIfDefined('name', isNil(name) ? undefined : ILike(`%${sqlNames.escapeLikePattern(name)}%`)),
             ...spreadIfDefined('externalId', isNil(externalIds) ? undefined : In(externalIds)),
         })
         const { data, cursor: nextCursor } = await paginator.paginate(query)
@@ -111,10 +112,6 @@ async function assertFolderInProject({ projectId, folderId, log }: AssertFolderP
     if (!isNil(folderId)) {
         await flowFolderService(log).getOneOrThrow({ projectId, folderId })
     }
-}
-
-function escapeLikePattern(text: string): string {
-    return text.replace(/[\\%_]/g, (character) => `\\${character}`)
 }
 
 function assertNotEmpty(values: Record<string, string | null | undefined>): void {

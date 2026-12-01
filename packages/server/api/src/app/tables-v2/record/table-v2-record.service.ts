@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterCondition, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -6,6 +6,7 @@ import { dataTableDml } from '../store/data-table-dml'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
+import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
 import { tableV2RecordEvents } from './table-v2-record-events'
 
@@ -59,13 +60,14 @@ export const tableV2RecordService = {
         })
     },
 
-    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE }: ListParams): Promise<SeekPage<TableV2Record>> {
+    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters }: ListParams): Promise<SeekPage<TableV2Record>> {
         assertCountWithinRange({ count: limit, max: MAX_PAGE_SIZE })
         return tablesDatabase.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.listRows({ manager, tableId: table.id, columns: fields, limit })
+                const filter = recordFilters.toColumnFilter({ filters: filters ?? [], fields })
+                const rows = await dataTableDml.listRows({ manager, tableId: table.id, columns: fields, limit, filter })
                 return { data: recordValues.toRecords({ rows, fields }), next: null, previous: null }
             },
         })
@@ -169,6 +171,7 @@ type ListParams = {
     projectId: string
     tableExternalId: string
     limit?: number
+    filters?: TableV2FilterCondition[][]
 }
 
 type UpdateParams = {

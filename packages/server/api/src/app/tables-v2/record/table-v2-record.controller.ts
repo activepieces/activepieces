@@ -7,8 +7,13 @@ import { tableV2Security } from '../table-v2-security'
 import { tableV2RecordService } from './table-v2-record.service'
 
 export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
-    app.get('/', ListRequest, async (request) => {
-        return tableV2RecordService.list({ projectId: request.projectId, tableExternalId: request.params.tableExternalId, limit: request.query.limit })
+    app.post('/list', ListRequest, async (request) => {
+        return tableV2RecordService.list({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            limit: request.body.limit,
+            filters: request.body.filters,
+        })
     })
 
     app.post('/', InsertRequest, async (request, reply) => {
@@ -62,9 +67,10 @@ const ListRequest = {
     schema: {
         tags: ['tables-v2'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'List the records of a v2 Table, oldest first',
+        description: 'List the records of a v2 Table, oldest first. Optional filters: a list of OR groups, each a list of AND conditions { fieldId, operator, value }, as in router branches, at most 300 conditions. Empty groups are skipped.',
         params: TableParams,
-        querystring: ListTableV2RecordsRequest,
+        querystring: TableV2ProjectQuery,
+        body: ListTableV2RecordsRequest,
         response: { [StatusCodes.OK]: SeekPage(TableV2Record) },
     },
 }

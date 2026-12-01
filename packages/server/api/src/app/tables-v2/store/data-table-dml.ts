@@ -1,5 +1,6 @@
-import { FieldType } from '@activepieces/shared'
+import { FieldType, TableV2FilterCondition } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
+import { DataColumn, dataTableFilter } from './data-table-filter'
 import { sqlNames } from './sql-names'
 
 async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<boolean> {
@@ -43,13 +44,15 @@ async function getRow({ manager, tableId, columns, recordId }: GetRowParams): Pr
     return rows[0] ?? null
 }
 
-async function listRows({ manager, tableId, columns, limit }: ListRowsParams): Promise<DataRow[]> {
+async function listRows({ manager, tableId, columns, limit, filter }: ListRowsParams): Promise<DataRow[]> {
     const { selectList, optionJoins } = buildSelectSql(columns)
+    const where = dataTableFilter.toWhere({ filter, columns })
     return manager.query(
         `SELECT ${selectList} FROM ${sqlNames.dataTable(tableId)} AS ${ROW} ${optionJoins}
+        WHERE ${where.text}
         ORDER BY ${ROW}."created", ${ROW}."seq"
-        LIMIT $1`,
-        [limit],
+        LIMIT $${where.params.length + 1}`,
+        [...where.params, limit],
     )
 }
 
@@ -154,11 +157,6 @@ export type DataRow = Record<string, unknown> & {
     updated: Date | string
 }
 
-type DataColumn = {
-    id: string
-    type: FieldType
-}
-
 type SelectSql = {
     selectList: string
     optionJoins: string
@@ -197,6 +195,7 @@ type ListRowsParams = {
     tableId: string
     columns: DataColumn[]
     limit: number
+    filter: TableV2FilterCondition[][]
 }
 
 type UpdateRowParams = {

@@ -3,15 +3,37 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_OPTION_LIMITS, TableV2Record } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TableV2FilterOperator, TableV2Record } from './table-v2'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
 const RecordFields = z.record(z.string(), z.unknown())
 const OptionValue = z.string()
+    .trim()
     .min(1, formErrors.required)
     .refine((value) => [...value].length <= TABLE_V2_OPTION_LIMITS.maxLength, formErrors.optionTooLong)
 const DropdownSettings = z.object({
     options: z.array(OptionValue).max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions).optional(),
+})
+const FilterValue = z.union([z.string(), z.number()])
+const ValueCondition = z.object({
+    fieldId: z.string(),
+    operator: z.enum([
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.GT,
+        TableV2FilterOperator.GTE,
+        TableV2FilterOperator.LT,
+        TableV2FilterOperator.LTE,
+        TableV2FilterOperator.CO,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.CO_MATCH_CASE,
+    ]),
+    value: FilterValue,
+})
+const PresenceCondition = z.object({
+    fieldId: z.string(),
+    operator: z.enum([TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]),
 })
 const CreateFieldBase = z.object({
     name: z.string().min(1, formErrors.required),
@@ -75,8 +97,15 @@ export const UpdateTableV2FieldRequest = z.object({
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 
-export const ListTableV2RecordsRequest = TableV2ProjectQuery.extend({
-    limit: z.coerce.number().optional(),
+export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, PresenceCondition])
+
+export type TableV2FilterCondition = z.infer<typeof TableV2FilterCondition>
+
+export const ListTableV2RecordsRequest = z.object({
+    limit: z.number().optional(),
+    filters: z.array(z.array(TableV2FilterCondition))
+        .refine((groups) => groups.flat().length <= TABLE_V2_FILTER_LIMITS.maxConditions, formErrors.tooManyFilterConditions)
+        .optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>

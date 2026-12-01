@@ -20,6 +20,10 @@ function fieldColumn(fieldId: string): string {
     return quoteIdentifier(`${FIELD_COLUMN_PREFIX}${assertServerId(fieldId)}`)
 }
 
+function escapeLikePattern(text: string): string {
+    return text.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
 function isDataTableName(name: string): boolean {
     return DATA_TABLE_NAME_PATTERN.test(name)
 }
@@ -45,6 +49,7 @@ const FIELD_COLUMN_PREFIX = 'c_'
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
 
 export const sqlNames = {
+    escapeLikePattern,
     quoteIdentifier,
     dataTable,
     dataTablePath,

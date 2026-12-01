@@ -1,4 +1,4 @@
-import { ActivepiecesError, ErrorCode, FieldType, isNil, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode, FieldType, isNil, Result, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import { EntityManager } from 'typeorm'
@@ -36,10 +36,10 @@ function validateAndCastWithOptions({ fields, options, records, typecast }: Vali
             .map((field) => {
                 const value = record[field.externalId]
                 const result = toColumnValue({ field, options, value, typecast })
-                if (result.ok) {
-                    return [field.id, result.value]
+                if (isNil(result.error)) {
+                    return [field.id, result.data]
                 }
-                throw valueError({ field, value, reason: result.reason, recordIndex })
+                throw valueError({ field, value, reason: result.error, recordIndex })
             }),
     ))
 }
@@ -48,7 +48,7 @@ function valueError({ field, value, reason, recordIndex }: ValueErrorParams): Ac
     return new ActivepiecesError({
         code: ErrorCode.TABLES_VALIDATION,
         params: {
-            message: `Record ${recordIndex}, Field "${field.name}": ${reasonMessage(reason)}`,
+            message: `Record ${recordIndex}, Field "${field.name}": ${valueErrorMessage(reason)}`,
             fieldId: field.externalId,
             value,
             reason,
@@ -90,7 +90,7 @@ function assertOptionsFit({ field, existingCount, values }: MissingOptions): voi
 
 function toColumnValue({ field, options, value, typecast }: ToColumnValueParams): ColumnValueResult {
     if (isNil(value)) {
-        return { ok: true, value: null }
+        return { data: null, error: null }
     }
     switch (field.type) {
         case FieldType.TEXT:
@@ -111,13 +111,13 @@ function toText({ value, typecast }: { value: unknown, typecast: boolean }): Col
         return withinTextLimit(value)
     }
     if (typecast && (typeof value === 'number' || typeof value === 'boolean')) {
-        return { ok: true, value: String(value) }
+        return { data: String(value), error: null }
     }
-    return { ok: false, reason: TableV2ValueErrorReason.NOT_TEXT }
+    return { data: null, error: TableV2ValueErrorReason.NOT_TEXT }
 }
 
 function withinTextLimit(text: string): ColumnValueResult {
-    return fitsLength({ text, max: MAX_TEXT_LENGTH }) ? { ok: true, value: text } : { ok: false, reason: TableV2ValueErrorReason.TEXT_TOO_LONG }
+    return fitsLength({ text, max: MAX_TEXT_LENGTH }) ? { data: text, error: null } : { data: null, error: TableV2ValueErrorReason.TEXT_TOO_LONG }
 }
 
 function fitsLength({ text, max }: { text: string, max: number }): boolean {
@@ -126,41 +126,41 @@ function fitsLength({ text, max }: { text: string, max: number }): boolean {
 
 function toNumber(value: unknown): ColumnValueResult {
     if (value === '') {
-        return { ok: true, value: null }
+        return { data: null, error: null }
     }
     if (typeof value === 'number') {
-        return Number.isFinite(value) ? { ok: true, value: String(value) } : { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
+        return Number.isFinite(value) ? { data: String(value), error: null } : { data: null, error: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
     }
     if (typeof value !== 'string') {
-        return { ok: false, reason: TableV2ValueErrorReason.NOT_A_NUMBER }
+        return { data: null, error: TableV2ValueErrorReason.NOT_A_NUMBER }
     }
     const text = value.trim()
     if (!NUMBER_PATTERN.test(text)) {
-        return { ok: false, reason: TableV2ValueErrorReason.NOT_A_NUMBER }
+        return { data: null, error: TableV2ValueErrorReason.NOT_A_NUMBER }
     }
     const number = Number(text)
     if (!Number.isFinite(number)) {
-        return { ok: false, reason: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
+        return { data: null, error: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
     }
-    return { ok: true, value: String(number) }
+    return { data: String(number), error: null }
 }
 
 function toDate({ value, typecast, dateOnly }: ToDateParams): ColumnValueResult {
     if (value === '') {
-        return { ok: true, value: null }
+        return { data: null, error: null }
     }
     if (typeof value !== 'string' || YEAR_ZERO.test(value.trim())) {
-        return { ok: false, reason: TableV2ValueErrorReason.NOT_A_DATE }
+        return { data: null, error: TableV2ValueErrorReason.NOT_A_DATE }
     }
     const text = value.trim()
     if (ISO_DATE.safeParse(text).success) {
-        return { ok: true, value: dateOnly ? text.slice(0, ISO_DAY_LENGTH) : new Date(ISO_LOCAL_TIME.test(text) ? `${text}Z` : text).toISOString() }
+        return { data: dateOnly ? text.slice(0, ISO_DAY_LENGTH) : new Date(ISO_LOCAL_TIME.test(text) ? `${text}Z` : text).toISOString(), error: null }
     }
     const parsed = typecast ? parseTypecastDate(text) : null
     if (isNil(parsed)) {
-        return { ok: false, reason: TableV2ValueErrorReason.NOT_A_DATE }
+        return { data: null, error: TableV2ValueErrorReason.NOT_A_DATE }
     }
-    return { ok: true, value: dateOnly ? parsed.slice(0, ISO_DAY_LENGTH) : parsed }
+    return { data: dateOnly ? parsed.slice(0, ISO_DAY_LENGTH) : parsed, error: null }
 }
 
 function parseTypecastDate(text: string): string | null {
@@ -170,12 +170,12 @@ function parseTypecastDate(text: string): string | null {
 
 function toOptionId({ value, options }: { value: unknown, options: TableV2FieldOption[] }): ColumnValueResult {
     if (value === '') {
-        return { ok: true, value: null }
+        return { data: null, error: null }
     }
     const option = typeof value === 'string'
         ? options.find((candidate) => candidate.value === value.trim())
         : options.find((candidate) => isOptionIdRef(value) && candidate.id === value.id)
-    return isNil(option) ? { ok: false, reason: TableV2ValueErrorReason.NOT_AN_OPTION } : { ok: true, value: option.id }
+    return isNil(option) ? { data: null, error: TableV2ValueErrorReason.NOT_AN_OPTION } : { data: option.id, error: null }
 }
 
 function isOptionIdRef(value: unknown): value is { id: string } {
@@ -216,7 +216,7 @@ function toIsoDay(value: unknown): string {
     return value instanceof Date ? value.toISOString().slice(0, ISO_DAY_LENGTH) : String(value).slice(0, ISO_DAY_LENGTH)
 }
 
-function reasonMessage(reason: TableV2ValueErrorReason): string {
+function valueErrorMessage(reason: TableV2ValueErrorReason): string {
     switch (reason) {
         case TableV2ValueErrorReason.NOT_TEXT:
             return 'the value must be text.'
@@ -252,6 +252,8 @@ export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
     toRecords,
+    toColumnValue,
+    valueErrorMessage,
 }
 
 export enum TableV2ValueErrorReason {
@@ -267,7 +269,7 @@ export enum TableV2ValueErrorReason {
 
 export type ColumnValues = Record<string, string | null>
 
-type ColumnValueResult = { ok: true, value: string | null } | { ok: false, reason: TableV2ValueErrorReason }
+type ColumnValueResult = Result<string | null, TableV2ValueErrorReason>
 
 type ValidateAndCastParams = {
     manager: EntityManager

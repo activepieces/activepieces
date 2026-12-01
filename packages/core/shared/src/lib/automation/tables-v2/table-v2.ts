@@ -58,6 +58,25 @@ export const TableV2Webhook = z.object({
 
 export type TableV2Webhook = z.infer<typeof TableV2Webhook>
 
+export enum TableV2FilterOperator {
+    EQ = 'eq',
+    NEQ = 'neq',
+    GT = 'gt',
+    GTE = 'gte',
+    LT = 'lt',
+    LTE = 'lte',
+    CO = 'co',
+    EXISTS = 'exists',
+    NOT_EXISTS = 'not_exists',
+    EQ_MATCH_CASE = 'eq_cs',
+    NEQ_MATCH_CASE = 'neq_cs',
+    CO_MATCH_CASE = 'co_cs',
+}
+
+export const TABLE_V2_FILTER_LIMITS = {
+    maxConditions: 300,
+} as const
+
 export const TABLE_V2_OPTION_LIMITS = {
     maxLength: 255,
     maxPerField: 1000,
