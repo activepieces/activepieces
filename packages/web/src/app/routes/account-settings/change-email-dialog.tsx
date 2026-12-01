@@ -5,7 +5,6 @@ import {
   EmailChangeBlockedPlatform,
   EmailChangeBlockedReason,
 } from '@activepieces/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   Bell,
@@ -287,7 +286,6 @@ function EmailStep({
 }
 
 function CodeStep({ email, onBack, onBlocked, onDone }: CodeStepProps) {
-  const queryClient = useQueryClient();
   const { data: user } = userHooks.useCurrentUser();
   const [code, setCode] = useState('');
   const requestCode = emailChangeMutations.useRequestCode();
@@ -310,11 +308,7 @@ function CodeStep({ email, onBack, onBlocked, onDone }: CodeStepProps) {
     confirm.mutate(
       { email, code, projectId: projectId ?? undefined },
       {
-        onSuccess: async (response) => {
-          authenticationSession.saveResponse(response, false);
-          await userHooks.invalidateCurrentUser(queryClient);
-          onDone();
-        },
+        onSuccess: onDone,
         onError: (error) => reportBlocked({ error, onBlocked }),
       },
     );

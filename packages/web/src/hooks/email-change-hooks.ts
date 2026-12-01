@@ -2,9 +2,11 @@ import {
   ConfirmEmailChangeRequestBody,
   RequestEmailChangeCodeRequestBody,
 } from '@activepieces/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { emailChangeApi } from '@/api/email-change-api';
+import { userHooks } from '@/hooks/user-hooks';
+import { authenticationSession } from '@/lib/authentication-session';
 
 export const emailChangeHooks = {
   useCheck: ({ enabled }: { enabled: boolean }) => {
@@ -46,9 +48,14 @@ export const emailChangeMutations = {
     });
   },
   useConfirm: () => {
+    const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (request: ConfirmEmailChangeRequestBody) =>
         emailChangeApi.confirm(request),
+      onSuccess: async (response) => {
+        authenticationSession.saveResponse(response, false);
+        await userHooks.invalidateCurrentUser(queryClient);
+      },
       onError: () => undefined,
     });
   },
