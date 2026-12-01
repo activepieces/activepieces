@@ -2,7 +2,7 @@ import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Check, ChevronDown, LucideIcon, TriangleAlert } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { memo, ReactNode, useMemo, useRef, useState } from 'react';
+import { memo, ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -32,6 +32,15 @@ export function ModelPillPicker<T>({
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const pickRow = useCallback(
+    (row: PillRow<T>) => {
+      if (!row.selected) {
+        onPick(row.value);
+      }
+      setOpen(false);
+    },
+    [onPick],
+  );
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -112,15 +121,7 @@ export function ModelPillPicker<T>({
             </span>
           </PanelMessage>
         ) : (
-          <PillPanel
-            groups={groups}
-            onPick={(row) => {
-              if (!row.selected) {
-                onPick(row.value);
-              }
-              setOpen(false);
-            }}
-          />
+          <PillPanel groups={groups} onPick={pickRow} />
         )}
       </PopoverContent>
     </Popover>
@@ -254,7 +255,7 @@ function PillPanel<T>({
         aria-live="polite"
         aria-hidden={noMatch}
         className={cn(
-          'h-[110px] overflow-hidden border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
+          'h-[111px] overflow-hidden border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
           noMatch && 'invisible',
         )}
       >
