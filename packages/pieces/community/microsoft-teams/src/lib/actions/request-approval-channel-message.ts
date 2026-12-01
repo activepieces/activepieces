@@ -16,7 +16,7 @@ export const requestApprovalInChannel = createAction({
   description: 'Posts an approval request to a channel and waits for the answer.',
   audience: 'both',
   aiMetadata: {
-    description: 'Posts an adaptive card with a single button linking to a confirmation page (where the recipient chooses Approve or Disapprove) into a Microsoft Teams channel (by team ID and channel ID) and pauses the flow until they respond, then resumes reporting whether it was approved. Use as a human-in-the-loop gate where channel members decide; for a direct-message gate use Request Approval from a User instead. Not idempotent — each call posts another approval message and creates a new wait.',
+    description: 'Posts an adaptive card with a single button linking to a confirmation page (where the recipient chooses Approve or Disapprove) into a Microsoft Teams channel (by team ID and channel ID) and pauses the flow until they respond, then resumes reporting whether it was approved. Use as a human-in-the-loop gate where channel members decide; for a chat gate use Request Approval in Chat instead. Not idempotent — each call posts another approval message and creates a new wait.',
     idempotent: false,
   },
   props: {

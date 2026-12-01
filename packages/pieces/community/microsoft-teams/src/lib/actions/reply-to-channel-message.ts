@@ -18,7 +18,6 @@ export const replyToChannelMessageAction = createAction({
 	},
 	propertyGroups: [
 		{ key: 'destination', display: 'section', label: 'Reply To', icon: 'reply', props: ['teamId', 'channelId', 'messageId'] },
-		{ key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['contentType', 'content'] },
 	],
 	props: {
 		teamId: microsoftTeamsProps.teamId({ required: true }),
