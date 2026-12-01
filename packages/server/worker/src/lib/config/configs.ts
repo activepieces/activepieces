@@ -53,7 +53,7 @@ export enum WorkerSystemProp {
     SANDBOX_MEMORY_LIMIT = 'AP_SANDBOX_MEMORY_LIMIT',
     REUSE_SANDBOX = 'AP_REUSE_SANDBOX',
     RECYCLE_SANDBOX_AT = 'AP_RECYCLE_SANDBOX_AT',
-    PREWARM_CACHE_ON_STARTUP = 'AP_PREWARM_CACHE_ON_STARTUP',
+    ENABLE_PREWARM_PIECES = 'AP_ENABLE_PREWARM_PIECES',
 }
 
 const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
@@ -65,9 +65,7 @@ const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
     // Transitional default (ADR 0004): N boxes per worker preserves main's historical behavior.
     // The destination is concurrency 1 + horizontal replicas (ADR 0003).
     [WorkerSystemProp.WORKER_CONCURRENCY]: '5',
-    // Off by default: prewarm resolves and compiles every enabled flow on the platform, so its
-    // startup memory/CPU cost grows with flow count and can OOM small workers on large instances.
-    [WorkerSystemProp.PREWARM_CACHE_ON_STARTUP]: 'false',
+    [WorkerSystemProp.ENABLE_PREWARM_PIECES]: 'false',
 }
 
 export const system = {

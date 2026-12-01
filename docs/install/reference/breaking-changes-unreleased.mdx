@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Prewarm is one variable and no longer compiles code steps
+
+`AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
+
+#### What you need to do
+
+- If you set `AP_PREWARM_CACHE_ON_STARTUP=true`, set `AP_ENABLE_PREWARM_PIECES=true` on your workers instead. Without it, workers start with a cold cache.
+- Remove `AP_PREWARM_CACHE_ON_STARTUP` and `AP_SKIP_PREWARM_CODES`.
+
 #### Zoho CRM 0.5.0: Custom API Call verifies TLS and hides request bodies in errors
 
 The **Custom API Call** action now checks the TLS certificate of the Zoho CRM API and no longer includes the request body in error messages. Before, certificates were not verified and a failed request could show the body you sent.

@@ -210,11 +210,7 @@ async function startPollingWorkers(apiClient: WorkerToApiContract): Promise<void
     })
     runtime = createdRuntime
 
-    // Opt-in via AP_PREWARM_CACHE_ON_STARTUP: the warm-up resolves and compiles every enabled flow,
-    // so its startup memory/CPU spike grows with flow count and can OOM small workers on large instances.
-    // When enabled it is awaited so the health server only comes up once the cache is warm and
-    // orchestrators don't route/keep traffic on a cold worker; when disabled it is skipped entirely.
-    if (system.getBoolean(WorkerSystemProp.PREWARM_CACHE_ON_STARTUP) ?? false) {
+    if (system.getBoolean(WorkerSystemProp.ENABLE_PREWARM_PIECES) ?? false) {
         while (polling && connectionGeneration === generation && !versionChecker.connectedAppVersionIsCompatible(logger)) {
             await sleep(VERSION_MISMATCH_POLL_PAUSE_MS)
         }
