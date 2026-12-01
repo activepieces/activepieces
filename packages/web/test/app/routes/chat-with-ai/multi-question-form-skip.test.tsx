@@ -33,6 +33,33 @@ describe('MultiQuestionForm Skip', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Gmail');
   });
+
+  it('keeps the card and the answer while sending is blocked', async () => {
+    const onSubmit = vi.fn();
+    const view = render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION]}
+        onSubmit={onSubmit}
+        disabled
+      />,
+    );
+
+    fireEvent.click(screen.getByText('Gmail'));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByText('Answers submitted')).toBeNull();
+
+    view.rerender(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION]}
+        onSubmit={onSubmit}
+        disabled={false}
+      />,
+    );
+    fireEvent.click(screen.getByText('Gmail'));
+
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Gmail');
+  });
 });
 
 function renderForm(questions: MultiQuestion[]) {
