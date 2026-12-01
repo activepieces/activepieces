@@ -73,6 +73,8 @@ export enum ApplicationEventName {
     SAML_CONNECTED = 'sso.saml.connected',
     SAML_CONNECTION_REPLACED = 'sso.saml.replaced',
     SSO_DISABLED = 'sso.saml.disabled',
+    SAML_ENABLED = 'sso.saml.enabled',
+    SAML_SETUP_REMOVED = 'sso.saml.removed',
     PROJECT_ROLE_CREATED = 'project.role.created',
     PROJECT_ROLE_DELETED = 'project.role.deleted',
     PROJECT_ROLE_UPDATED = 'project.role.updated',
@@ -82,6 +84,9 @@ export enum ApplicationEventName {
     FLOW_APPROVAL_GRANTED = 'flow.approval.granted',
     FLOW_APPROVAL_REJECTED = 'flow.approval.rejected',
     FLOW_APPROVAL_WITHDRAWN = 'flow.approval.withdrawn',
+    OFFICIAL_PIECE_ADDED = 'official_piece.added',
+    OFFICIAL_PIECE_MINOR_VERSION_ADDED = 'official_piece.minor_version.added',
+    OFFICIAL_PIECE_PATCH_VERSION_ADDED = 'official_piece.patch_version.added',
 }
 
 const BaseAuditEventProps = {
@@ -568,6 +573,8 @@ export const AuthenticationSettingEvent = z.object({
         z.literal(ApplicationEventName.SAML_CONNECTED),
         z.literal(ApplicationEventName.SAML_CONNECTION_REPLACED),
         z.literal(ApplicationEventName.SSO_DISABLED),
+        z.literal(ApplicationEventName.SAML_ENABLED),
+        z.literal(ApplicationEventName.SAML_SETUP_REMOVED),
     ]),
     data: z.object({}),
 })
@@ -714,6 +721,47 @@ export const FlowApprovalEvent = z.object({
 })
 export type FlowApprovalEvent = z.infer<typeof FlowApprovalEvent>
 
+export const PieceChangeType = z.enum(['new', 'minor', 'patch'])
+export type PieceChangeType = z.infer<typeof PieceChangeType>
+
+export const OfficialPieceEventData = z.object({
+    piece: z.object({
+        name: z.string(),
+        displayName: z.string(),
+        version: z.string(),
+        previousVersion: Nullable(z.string()),
+        changeType: PieceChangeType,
+        pieceType: z.enum(['OFFICIAL', 'CUSTOM']),
+        minimumSupportedRelease: Nullable(z.string()),
+        maximumSupportedRelease: Nullable(z.string()),
+        deprecated: z.boolean(),
+    }),
+})
+export type OfficialPieceEventData = z.infer<typeof OfficialPieceEventData>
+
+export const OfficialPieceAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPieceAddedEvent = z.infer<typeof OfficialPieceAddedEvent>
+
+export const OfficialPieceMinorVersionAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPieceMinorVersionAddedEvent = z.infer<typeof OfficialPieceMinorVersionAddedEvent>
+
+export const OfficialPiecePatchVersionAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPiecePatchVersionAddedEvent = z.infer<typeof OfficialPiecePatchVersionAddedEvent>
+
+export type OfficialPieceEvent = OfficialPieceAddedEvent | OfficialPieceMinorVersionAddedEvent | OfficialPiecePatchVersionAddedEvent
+
 export const ApplicationEvent = z.union([
     AgentAuditEvent,
     AgentActionExecutedEvent,
@@ -741,6 +789,9 @@ export const ApplicationEvent = z.union([
     ProjectReleaseEvent,
     ProjectReplacedEvent,
     FlowApprovalEvent,
+    OfficialPieceAddedEvent,
+    OfficialPieceMinorVersionAddedEvent,
+    OfficialPiecePatchVersionAddedEvent,
 ])
 
 export type ApplicationEvent = z.infer<typeof ApplicationEvent>
@@ -860,7 +911,11 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
             return 'SAML identity provider connection replaced'
         case ApplicationEventName.SSO_DISABLED:
-            return 'Single sign-on disabled'
+            return 'Single sign-on turned off'
+        case ApplicationEventName.SAML_ENABLED:
+            return 'Single sign-on turned on'
+        case ApplicationEventName.SAML_SETUP_REMOVED:
+            return 'SAML setup deleted'
         case ApplicationEventName.USER_INVITATION_SENT:
             return `Invited ${event.data.invitation.email}`
         case ApplicationEventName.USER_INVITATION_ACCEPTED:
@@ -890,6 +945,11 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `Approval rejected for flow ${event.data.flowDisplayName ?? event.data.flowId}${event.data['rejectionReason'] ? ` (${event.data['rejectionReason']})` : ''}`
         case ApplicationEventName.FLOW_APPROVAL_WITHDRAWN:
             return `Approval request withdrawn for flow ${event.data.flowDisplayName ?? event.data.flowId}`
+        case ApplicationEventName.OFFICIAL_PIECE_ADDED:
+            return `Piece ${event.data.piece.displayName} added`
+        case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED:
+        case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED:
+            return `Piece ${event.data.piece.displayName} updated ${event.data.piece.previousVersion} → ${event.data.piece.version}`
     }
 }
 
