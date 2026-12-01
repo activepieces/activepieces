@@ -63,7 +63,7 @@
   "Give an existing worksheet a new title.": "既存のワークシートの名前を変更します。",
   "Apply colour and text styling to one or more rows.": "1行以上に、色と文字の書式を設定します。",
   "Retrieve one row by its row number.": "行番号を指定して、1行を取得します。",
-  "Read the next batch of rows from a worksheet, continuing where the last run left off. A batch of only blank rows returns an empty list mid-sheet, so do not stop at the first empty result.": "前回の実行の続きから、ワークシートの行をまとめて読み取ります。",
+  "Read the next batch of rows from a worksheet, continuing where the last run left off. A batch of only blank rows returns an empty list mid-sheet, so do not stop at the first empty result.": "前回の実行の続きから、ワークシートの行をまとめて読み取ります。空白の行だけのまとまりは、シートの途中でも空の一覧で返ります。最初に空の結果が返っても、そこで終わりと判断しないでください。",
   "Read every row from a worksheet.": "ワークシートのすべての行を読み取ります。",
   "Read cells from a range using A1 notation (e.g. A1:D10). Returns rows and the resolved range.": "A1形式で指定した範囲（例：A1:D10）のセルを読み取ります。行のデータと、実際に読み取った範囲を返します。",
   "Find spreadsheet(s) by name.": "名前でスプレッドシートを検索します。",

@@ -10,7 +10,6 @@ import {
 import { t } from 'i18next';
 import {
   Bot,
-  ChartLine,
   Compass,
   Lock,
   Shield,
@@ -90,12 +89,6 @@ export function AppNav() {
                 userId: currentUser?.id,
               })
             }
-          />
-          <ApSidebarItem
-            type="link"
-            to="/impact"
-            icon={ChartLine}
-            label={t('Impact')}
           />
         </SidebarMenu>
       </SidebarGroup>
