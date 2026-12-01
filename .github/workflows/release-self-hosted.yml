@@ -32,6 +32,10 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+    # One release at a time, so a slower, older release cannot move `latest` back after a newer one.
+    concurrency:
+      group: release-self-hosted
+      cancel-in-progress: false
     environment:
       name: release
     steps:
