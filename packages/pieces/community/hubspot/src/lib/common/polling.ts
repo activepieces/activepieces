@@ -56,17 +56,29 @@ async function mapInBatches<I, O>({
 	const batches = chunk(items, batchSize);
 	const responses: O[] = [];
 	let started = 0;
+	let failed = false;
 	const worker = async (): Promise<void> => {
-		while (started < batches.length) {
+		while (started < batches.length && !failed) {
 			if (started > 0 && deadline?.reached()) {
 				return;
 			}
 			const index = started;
 			started += 1;
-			responses[index] = await read(batches[index]);
+			try {
+				responses[index] = await read(batches[index]);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
 		}
 	};
-	await Promise.all(Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()));
+	const outcomes = await Promise.allSettled(
+		Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()),
+	);
+	const rejection = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+	if (rejection) {
+		throw rejection.reason;
+	}
 	const results = responses.slice(0, started);
 	const processed = batches.slice(0, started).reduce((total, batch) => total + batch.length, 0);
 	return { results, processed };
