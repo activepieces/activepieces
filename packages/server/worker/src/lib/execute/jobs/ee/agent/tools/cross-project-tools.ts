@@ -1,4 +1,4 @@
-import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { isNil, isObject, omit, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { largeResultUtils } from '@activepieces/server-utils'
 import { ActionPreviewEvent, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
@@ -64,7 +64,7 @@ export function createProgressGuard() {
     }
 }
 
-export function createCrossProjectTools({ executeTool, eventEmitter, waitForApproval, onGateOpened, isDeclaredReadOnly, actionRequiresAuth, taintState, progressGuard = createProgressGuard() }: {
+export function createCrossProjectTools({ executeTool, eventEmitter, waitForApproval, onGateOpened, isDeclaredReadOnly, actionRequiresAuth, taintState, progressGuard = createProgressGuard(), runCodeAvailable = true }: {
     executeTool: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
     eventEmitter: AgentEventEmitter
     waitForApproval: (params: { gateId: string, timeoutMs?: number }) => Promise<GateDecision>
@@ -73,6 +73,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
     actionRequiresAuth?: (params: { pieceName: string, actionName: string }) => Promise<boolean | undefined>
     taintState: TaintState
     progressGuard?: ProgressGuard
+    runCodeAvailable?: boolean
 }): ToolSet {
     const requiresAuthByAction = new Map<string, Promise<RequiresAuthAnswer>>()
     const requiresAuth = async ({ pieceName, actionName }: { pieceName: string, actionName: string }): Promise<boolean> => {
@@ -92,7 +93,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
         }
         return await requiresAuth({ pieceName, actionName }) ? blocked : null
     }
-    return {
+    const tools: ToolSet = {
         ap_discover_action_auth: tool({
             description: 'Check what authentication a piece needs and find available connections. In chat you rarely need it: ap_show_connection_picker runs this check itself, so call the card directly. Use this only when you need the auth details without showing a card.',
             inputSchema: z.object({
@@ -328,6 +329,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             },
         }),
     }
+    return runCodeAvailable ? tools : omit(tools, ['ap_run_code'])
 }
 
 async function lookUpRequiresAuth({ actionRequiresAuth, pieceName, actionName }: {

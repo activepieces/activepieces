@@ -1,4 +1,4 @@
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, Permission, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
 import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
@@ -19,6 +19,7 @@ import { aiToolConfigService } from '../../../ai/ai-tool-config-service'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
 import { system } from '../../../helper/system/system'
 import { AppSystemProp } from '../../../helper/system/system-props'
+import { resolvePermissionChecker } from '../../../mcp/mcp-permissions'
 import { platformService } from '../../../platform/platform.service'
 import { userService } from '../../../user/user-service'
 import { smtpEmailSender } from '../../helper/email/email-sender/smtp-email-sender'
@@ -118,6 +119,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const actingRun = !dryRun && !discoveryOnly
         const emailEnabled = actingRun && carriesChatContext && smtpEmailSender(log).isSmtpConfigured()
         const agentsAvailable = actingRun && agentsSurfaceOn
+        const runCodeAvailable = await canRunCode({ userId, projectId: runScope.projectId, log })
         const fetchAvailable = !dryRun
         // Tavily takes precedence over native LLM search; native is only the no-Tavily fallback.
         const tavilySearchAvailable = !isNil(aiTools.webSearch)
@@ -381,6 +383,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             aiTools,
             emailEnabled,
             agentsAvailable,
+            runCodeAvailable,
             userEmail: runUserEmail,
             source: conversation.source,
             ...tierFieldsOf({ tierRun }),
@@ -388,6 +391,11 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
     },
 
 })
+
+async function canRunCode({ userId, projectId, log }: { userId: string, projectId: string, log: FastifyBaseLogger }): Promise<boolean> {
+    const checker = await resolvePermissionChecker({ userId, projectId, log })
+    return isNil(checker.check(Permission.WRITE_RUN, 'ap_run_code'))
+}
 
 function withLeadingNote({ content, note }: { content: UserContent, note: TextPart }): UserContent {
     return [note, ...(typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content)]

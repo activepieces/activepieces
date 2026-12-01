@@ -2,6 +2,7 @@ import { MAX_TOOL_RESULT_CHARS } from '@activepieces/server-utils'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { agentWorkerTools } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-worker-tools'
 import { boundToolOutputs } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
 
 describe('boundToolOutputs', () => {
@@ -19,6 +20,22 @@ describe('boundToolOutputs', () => {
         const saveFullOutput = vi.fn().mockResolvedValue('file_1')
         const bounded = boundToolOutputs({ tools: toolSet, saveFullOutput, onCut: () => undefined })
 
+        expect(await bounded['ap_fetch'].execute?.({}, OPTIONS)).toEqual(BIG_RESULT)
+        expect(saveFullOutput).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing for a user who cannot run code, since ap_run_code is not offered to read the file back', async () => {
+        const saveFullOutput = vi.fn().mockResolvedValue('file_1')
+        const viewerTools = agentWorkerTools.createCrossProjectTools({
+            executeTool: async () => ({ text: 'ok' }),
+            eventEmitter: agentWorkerTools.createEventEmitter({ sendEvent: async () => undefined, userId: 'user-1', conversationId: 'conversation-1' }),
+            waitForApproval: async () => ({ outcome: 'approved' }),
+            taintState: { tainted: false },
+            runCodeAvailable: false,
+        })
+        const bounded = boundToolOutputs({ tools: { ...viewerTools, ...toolSet }, saveFullOutput, onCut: () => undefined })
+
+        expect(Object.hasOwn(bounded, 'ap_run_code')).toBe(false)
         expect(await bounded['ap_fetch'].execute?.({}, OPTIONS)).toEqual(BIG_RESULT)
         expect(saveFullOutput).not.toHaveBeenCalled()
     })
