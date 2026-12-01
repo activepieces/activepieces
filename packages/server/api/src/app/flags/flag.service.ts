@@ -126,7 +126,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
-                value: (platformSettings.getNumber('executionDataRetentionDays') ?? null),
+                value: system.getNumber(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS),
                 created,
                 updated,
             },
@@ -296,7 +296,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
-                value: platformSettings.getBoolean('projectRateLimiterEnabled') ?? false,
+                value: system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED) ?? false,
                 created,
                 updated,
             },

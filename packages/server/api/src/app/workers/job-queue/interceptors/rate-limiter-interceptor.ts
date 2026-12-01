@@ -31,7 +31,7 @@ async function resolveFlowGroupId(jobData: ExecuteFlowJobData, log: FastifyBaseL
 }
 
 function shouldContinue(jobData: JobData): jobData is ExecuteFlowJobData {
-    if (!platformSettings.getBoolean('projectRateLimiterEnabled')) {
+    if (!system.getBoolean(AppSystemProp.PROJECT_RATE_LIMITER_ENABLED)) {
         return false
     }
     if (!RATE_LIMIT_WORKER_JOB_TYPES.includes(jobData.jobType)) {

@@ -159,22 +159,11 @@ async function buildSettingsPatch({ settings }: { settings: Partial<PlatformSett
     if (!platformSettings.isEditable()) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: SETTINGS_NOT_EDITABLE_ON_CLOUD } })
     }
-    assertRetentionCoversPausedFlows({ executionDataRetentionDays: settings.executionDataRetentionDays })
     const { smtpPassword, ...plainSettings } = settings
     const encryptedPassword = isNil(smtpPassword) ? smtpPassword : await encryptUtils.encryptString(smtpPassword)
     return {
         ...plainSettings,
         ...spreadIfNotUndefined('smtpPassword', encryptedPassword),
-    }
-}
-
-function assertRetentionCoversPausedFlows({ executionDataRetentionDays }: { executionDataRetentionDays: number | null | undefined }): void {
-    if (isNil(executionDataRetentionDays)) {
-        return
-    }
-    const pausedFlowTimeoutDays = system.getNumberOrThrow(AppSystemProp.PAUSED_FLOW_TIMEOUT_DAYS)
-    if (executionDataRetentionDays < pausedFlowTimeoutDays) {
-        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `Execution data retention can not be lower than AP_PAUSED_FLOW_TIMEOUT_DAYS (${pausedFlowTimeoutDays})` } })
     }
 }
 

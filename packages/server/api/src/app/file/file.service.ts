@@ -11,7 +11,6 @@ import { exceptionHandler } from '../helper/exception-handler'
 import { jwtUtils } from '../helper/jwt-utils'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
-import { platformSettings } from '../platform/platform-settings'
 import { projectRepo } from '../project/project-repo'
 import { fileCompressor } from './file-compressor'
 import { FileEntity } from './file.entity'
@@ -22,6 +21,7 @@ const ALLOWED_SIGNED_FILE_TYPES: FileType[] = [FileType.FLOW_STEP_FILE, FileType
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml', 'image/tiff', 'image/bmp', 'image/ico', 'image/avif', 'image/apng']
 
 export const fileRepo = repoFactory<File>(FileEntity)
+const EXECUTION_DATA_RETENTION_DAYS = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
 const FILE_CLEANUP_STATEMENT_TIMEOUT_MS = 5 * 60 * 1000
 const FILE_CLEANUP_PAUSE_BETWEEN_ITERATIONS_MS = 1000
 
@@ -169,7 +169,7 @@ export const fileService = (log: FastifyBaseLogger) => ({
         const customRetentionProjects = await projectRepo().find({
             select: ['id', 'executionDataRetentionDays'],
             where: {
-                executionDataRetentionDays: LessThan(platformSettings.getNumberOrThrow('executionDataRetentionDays')),
+                executionDataRetentionDays: LessThan(EXECUTION_DATA_RETENTION_DAYS),
             },
         })
         const cleanupPasses: CleanupPass[] = [
@@ -178,7 +178,7 @@ export const fileService = (log: FastifyBaseLogger) => ({
                 projectIds,
             })),
             {
-                retentionDateBoundary: dayjs().subtract(platformSettings.getNumberOrThrow('executionDataRetentionDays'), 'days').toISOString(),
+                retentionDateBoundary: dayjs().subtract(EXECUTION_DATA_RETENTION_DAYS, 'days').toISOString(),
                 projectIds: undefined,
             },
         ]
@@ -343,7 +343,7 @@ function groupProjectIdsByRetentionDays(projects: Pick<Project, 'id' | 'executio
     const retentionDaysToProjectIds = new Map<number, ProjectId[]>()
     for (const project of projects) {
         const effectiveRetentionDays = getEffectiveExecutionDataRetentionDays(project.executionDataRetentionDays)
-        if (effectiveRetentionDays >= platformSettings.getNumberOrThrow('executionDataRetentionDays')) {
+        if (effectiveRetentionDays >= EXECUTION_DATA_RETENTION_DAYS) {
             continue
         }
         const projectIds = retentionDaysToProjectIds.get(effectiveRetentionDays) ?? []
@@ -367,10 +367,10 @@ export function getDownloadName(file: Pick<File, 'id' | 'fileName' | 'type'>): s
 
 export function getEffectiveExecutionDataRetentionDays(executionDataRetentionDays: number | null | undefined): number {
     if (isNil(executionDataRetentionDays)) {
-        return platformSettings.getNumberOrThrow('executionDataRetentionDays')
+        return EXECUTION_DATA_RETENTION_DAYS
     }
     const pausedFlowTimeoutDays = system.getNumberOrThrow(AppSystemProp.PAUSED_FLOW_TIMEOUT_DAYS)
-    return Math.min(platformSettings.getNumberOrThrow('executionDataRetentionDays'), Math.max(executionDataRetentionDays, pausedFlowTimeoutDays))
+    return Math.min(EXECUTION_DATA_RETENTION_DAYS, Math.max(executionDataRetentionDays, pausedFlowTimeoutDays))
 }
 
 function isExecutionDataFileThatExpires(type: FileType) {

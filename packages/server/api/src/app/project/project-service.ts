@@ -4,7 +4,6 @@ import { FastifyBaseLogger } from 'fastify'
 import { Brackets, EntityManager, IsNull, Not, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
-import { platformSettings } from '../platform/platform-settings'
 import { userService } from '../user/user-service'
 import { projectHooks, ProjectPostCreateContext } from './project-hooks'
 import { projectRepo } from './project-repo'
@@ -296,7 +295,7 @@ function assertRetentionDaysWithinInstanceBounds(executionDataRetentionDays: num
     if (isNil(executionDataRetentionDays)) {
         return
     }
-    const instanceRetentionDays = platformSettings.getNumberOrThrow('executionDataRetentionDays')
+    const instanceRetentionDays = system.getNumberOrThrow(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS)
     const pausedFlowTimeoutDays = system.getNumberOrThrow(AppSystemProp.PAUSED_FLOW_TIMEOUT_DAYS)
     if (executionDataRetentionDays < pausedFlowTimeoutDays || executionDataRetentionDays > instanceRetentionDays) {
         throw new ActivepiecesError({

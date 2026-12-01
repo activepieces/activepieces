@@ -7,7 +7,7 @@ export const PlatformSettingsUpdate = z.object({
     smtpHost: Nullable(nonEmptyText()),
     smtpPort: Nullable(wholeNumberAtLeastOne()),
     smtpUsername: Nullable(nonEmptyText()),
-    smtpPassword: Nullable(nonEmptyText()),
+    smtpPassword: Nullable(z.string().min(1, formErrors.required)),
     smtpSenderEmail: Nullable(nonEmptyText()),
     smtpSenderName: Nullable(nonEmptyText()),
     smtpTlsRejectUnauthorized: Nullable(z.boolean()),
@@ -18,10 +18,8 @@ export const PlatformSettingsUpdate = z.object({
     triggerDefaultPollInterval: Nullable(wholeNumberAtLeastOne()),
     enableFlowOnPublish: Nullable(z.boolean()),
     defaultConcurrentJobsLimit: Nullable(wholeNumberAtLeastOne()),
-    projectRateLimiterEnabled: Nullable(z.boolean()),
     webhookTimeoutSeconds: Nullable(wholeNumberAtLeastOne()),
     maxWebhookPayloadSizeMb: Nullable(wholeNumberAtLeastOne()),
-    executionDataRetentionDays: Nullable(wholeNumberAtLeastOne()),
 })
 export type PlatformSettingsUpdate = z.infer<typeof PlatformSettingsUpdate>
 

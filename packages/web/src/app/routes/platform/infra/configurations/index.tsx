@@ -47,8 +47,12 @@ export const ConfigurationsPage = () => {
     meta: { loadSubsetOptions: {} },
   });
 
-  const { data: settingsResponse, isLoading: isSettingsLoading } =
-    platformConfigurationHooks.useSettings();
+  const {
+    data: settingsResponse,
+    isLoading: isSettingsLoading,
+    isError: isSettingsError,
+    refetch: refetchSettings,
+  } = platformConfigurationHooks.useSettings();
 
   if (edition === ApEdition.CLOUD) {
     return <Navigate to="/platform/workers" replace />;
@@ -71,6 +75,8 @@ export const ConfigurationsPage = () => {
     <ConfigurationsContent
       configuration={configuration}
       settings={settingsResponse?.settings ?? []}
+      settingsError={isSettingsError && isNil(settingsResponse)}
+      onRetrySettings={refetchSettings}
     />
   );
 };
@@ -78,6 +84,8 @@ export const ConfigurationsPage = () => {
 const ConfigurationsContent = ({
   configuration,
   settings,
+  settingsError,
+  onRetrySettings,
 }: ConfigurationsContentProps) => {
   const queryClient = useQueryClient();
 
@@ -178,14 +186,21 @@ const ConfigurationsContent = ({
         >
           <ConfigurationsHeader />
           <TelemetrySection control={form.control} disabled={isPending} />
-          <Form {...settingsForm}>
-            <SettingsSections
-              views={settings}
-              control={settingsForm.control}
-              onReset={handleReset}
-              disabled={isPending}
+          {settingsError ? (
+            <DataFetchErrorState
+              entity={t('settings')}
+              onRetry={onRetrySettings}
             />
-          </Form>
+          ) : (
+            <Form {...settingsForm}>
+              <SettingsSections
+                views={settings}
+                control={settingsForm.control}
+                onReset={handleReset}
+                disabled={isPending}
+              />
+            </Form>
+          )}
         </AdminPage>
       </form>
     </Form>
@@ -238,6 +253,8 @@ const toFormValues = (
 type ConfigurationsContentProps = {
   configuration: PlatformConfiguration;
   settings: PlatformSettingView[];
+  settingsError: boolean;
+  onRetrySettings: () => unknown;
 };
 
 type SaveParams = {

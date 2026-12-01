@@ -24,10 +24,8 @@ export class AddEnvSettingsToPlatformConfiguration1887000000000 implements Migra
             ADD COLUMN "triggerDefaultPollInterval" integer,
             ADD COLUMN "enableFlowOnPublish" boolean,
             ADD COLUMN "defaultConcurrentJobsLimit" integer,
-            ADD COLUMN "projectRateLimiterEnabled" boolean,
             ADD COLUMN "webhookTimeoutSeconds" integer,
-            ADD COLUMN "maxWebhookPayloadSizeMb" integer,
-            ADD COLUMN "executionDataRetentionDays" integer
+            ADD COLUMN "maxWebhookPayloadSizeMb" integer
         `)
     }
 
@@ -48,10 +46,8 @@ export class AddEnvSettingsToPlatformConfiguration1887000000000 implements Migra
             DROP COLUMN "triggerDefaultPollInterval",
             DROP COLUMN "enableFlowOnPublish",
             DROP COLUMN "defaultConcurrentJobsLimit",
-            DROP COLUMN "projectRateLimiterEnabled",
             DROP COLUMN "webhookTimeoutSeconds",
-            DROP COLUMN "maxWebhookPayloadSizeMb",
-            DROP COLUMN "executionDataRetentionDays"
+            DROP COLUMN "maxWebhookPayloadSizeMb"
         `)
     }
 }
