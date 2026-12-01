@@ -1,7 +1,9 @@
+import { createHash, createPrivateKey, sign as signBytes } from 'crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { parseArgs } from 'util'
-import { ReleaseFeed, ReleaseFeedEntry, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
+import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
+import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 
 function kindOf({ tag }: { tag: string }): ReleaseKind {
@@ -117,6 +119,18 @@ function serialize({ feed }: { feed: ReleaseFeed }): string {
     return JSON.stringify(feed, null, 2) + '\n'
 }
 
+function sign({ bytes, privateKeyPem, keyId }: { bytes: Buffer, privateKeyPem: string, keyId: string }): ReleaseFeedSignature {
+    const { data: privateKey } = tryCatchSync(() => createPrivateKey(privateKeyPem))
+    if (privateKey === null || privateKey.asymmetricKeyType !== 'ed25519') {
+        throw new Error(`${SIGNING_KEY_ENV} is not an Ed25519 private key in PEM (PKCS8)`)
+    }
+    return ReleaseFeedSignature.parse({
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        keyId,
+        signature: signBytes(null, bytes, privateKey).toString('base64'),
+    })
+}
+
 function readFeed({ file }: { file: string }): ReleaseFeed {
     return parseFeed({ text: readFileSync(file, 'utf-8'), source: file })
 }
@@ -168,6 +182,19 @@ function main(): void {
         console.log(`${out}: ${merged.length} release(s) from ${file} merged with ${cdn}, releaseNotes and avoid rebuilt from ${releaseNotes.length} file(s) in ${notesDir}.`)
         return
     }
+    if (command === 'sign') {
+        const privateKeyPem = process.env[SIGNING_KEY_ENV]
+        const keyId = process.env[SIGNING_KEY_ID_ENV]
+        if (privateKeyPem === undefined || privateKeyPem.trim().length === 0 || keyId === undefined || keyId.trim().length === 0) {
+            fail({ message: `${SIGNING_KEY_ENV} and ${SIGNING_KEY_ID_ENV} must both be set to sign the release feed.` })
+        }
+        const { data: signature, error } = tryCatchSync(() => sign({ bytes: readFileSync(file), privateKeyPem, keyId: keyId.trim() }))
+        if (signature === null) {
+            fail({ message: error.message })
+        }
+        process.stdout.write(JSON.stringify(signature) + '\n')
+        return
+    }
     if (command === 'check-notes') {
         const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
         console.log(`${notesDir}: ${releaseNotes.length} release note file(s) match the schema.`)
@@ -190,18 +217,22 @@ function fail({ message }: { message: string }): never {
     process.exit(1)
 }
 
+const SIGNING_KEY_ENV = 'RELEASE_FEED_SIGNING_KEY'
+const SIGNING_KEY_ID_ENV = 'RELEASE_FEED_SIGNING_KEY_ID'
+
 const USAGE = [
     'usage:',
     '  bun tools/scripts/release-feed.ts append --tag <tag> --released-at <iso> --digest <sha256:...> --migrations <json> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
+    `  ${SIGNING_KEY_ENV}=<pem> ${SIGNING_KEY_ID_ENV}=<id> bun tools/scripts/release-feed.ts sign --file <feed> > <feed>.sig`,
 ].join('\n')
 
 export const RELEASES_FILE = 'releases.json'
 export const RELEASE_NOTES_DIR = 'docs/install/reference/releases'
 
-export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize }
+export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize, sign }
 
 export type WrittenReleaseNote = {
     version: string

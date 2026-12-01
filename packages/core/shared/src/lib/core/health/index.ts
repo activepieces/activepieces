@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ReleaseFeedStatus } from '../release-feed'
 
 export * from './health-metrics-request'
 
@@ -27,6 +28,7 @@ export const BackgroundMigrationsHealth = z.object({
 export const GetSystemHealthChecksResponse = z.object({
     latestVersion: z.string().nullable(),
     hotfixOnYourLine: z.string().nullable(),
+    releaseFeedStatus: z.enum(ReleaseFeedStatus),
     runningTag: z.string(),
     appCpu: z.boolean(),
     appRam: z.boolean(),

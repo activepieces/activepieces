@@ -2,7 +2,11 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable testing-library/no-unnecessary-act */
-import { ApEdition, GetSystemHealthChecksResponse } from '@activepieces/shared';
+import {
+  ApEdition,
+  GetSystemHealthChecksResponse,
+  ReleaseFeedStatus,
+} from '@activepieces/shared';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -145,6 +149,32 @@ describe('SystemHealthTab version row', () => {
     expect(text).toContain('Hotfix {tag} is available on your line');
   });
 
+  it('shows Feed signature invalid and needs attention when the feed signature does not verify', () => {
+    const text = readTabText(versions.running, {
+      latestVersion: versions.running,
+      releaseFeedStatus: ReleaseFeedStatus.SIGNATURE_INVALID,
+    });
+
+    expect(text).toContain('Feed signature invalid');
+    expect(text).toContain('Needs attention');
+    expect(text).toContain(`Latest ${versions.running}`);
+  });
+
+  it.each([
+    ReleaseFeedStatus.OK,
+    ReleaseFeedStatus.UNVERIFIED,
+    ReleaseFeedStatus.UNREACHABLE,
+  ])('keeps the Version row unchanged when the feed status is %s', (status) => {
+    const text = readTabText(versions.running, {
+      latestVersion: null,
+      releaseFeedStatus: status,
+    });
+
+    expect(text).not.toContain('Feed signature invalid');
+    expect(text).toContain('Latest Unknown');
+    expect(text).not.toContain('Needs attention');
+  });
+
   it('hides the version and release integrity rows on cloud edition', () => {
     editionMock.value = ApEdition.CLOUD;
 
@@ -171,10 +201,12 @@ function buildHealth({
   latestVersion = null,
   hotfixOnYourLine = null,
   runningTag = current,
+  releaseFeedStatus = ReleaseFeedStatus.OK,
 }: { current: string } & Partial<FeedFields>): GetSystemHealthChecksResponse {
   return {
     latestVersion,
     hotfixOnYourLine,
+    releaseFeedStatus,
     runningTag,
     appCpu: true,
     appRam: true,
@@ -197,5 +229,5 @@ function buildHealth({
 
 type FeedFields = Pick<
   GetSystemHealthChecksResponse,
-  'latestVersion' | 'hotfixOnYourLine' | 'runningTag'
+  'latestVersion' | 'hotfixOnYourLine' | 'runningTag' | 'releaseFeedStatus'
 >;

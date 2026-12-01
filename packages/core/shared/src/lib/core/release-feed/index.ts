@@ -10,6 +10,13 @@ export enum ReleaseKind {
     RC = 'rc',
 }
 
+export enum ReleaseFeedStatus {
+    OK = 'ok',
+    UNVERIFIED = 'unverified',
+    SIGNATURE_INVALID = 'signature-invalid',
+    UNREACHABLE = 'unreachable',
+}
+
 export const ReleaseTag = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(rc|hotfix)\.(0|[1-9]\d*))?$/)
 
 export const ReleaseNote = z.object({
@@ -58,8 +65,15 @@ export const ReleaseNoteFile = z.strictObject({
     avoid: z.string().min(1).optional(),
 })
 
+export const ReleaseFeedSignature = z.object({
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    keyId: z.string().min(1),
+    signature: z.base64().min(1),
+})
+
 export const GetReleaseFeedResponse = z.object({
     fetchedAt: z.iso.datetime().nullable(),
+    status: z.enum(ReleaseFeedStatus),
     entries: ReleaseFeed,
 })
 
@@ -69,4 +83,5 @@ export type ReleasePieceMigration = z.infer<typeof ReleasePieceMigration>
 export type ReleaseFeedEntry = z.infer<typeof ReleaseFeedEntry>
 export type ReleaseFeed = z.infer<typeof ReleaseFeed>
 export type ReleaseNoteFile = z.infer<typeof ReleaseNoteFile>
+export type ReleaseFeedSignature = z.infer<typeof ReleaseFeedSignature>
 export type GetReleaseFeedResponse = z.infer<typeof GetReleaseFeedResponse>
