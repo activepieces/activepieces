@@ -56,12 +56,16 @@ function buildFixtures({
   return { filter, update, docs, updateMany, updateOne, find, collection, client };
 }
 
+function fake<T>({ value }: { value: object }): T {
+  return Object.assign(Object.create(null), value);
+}
+
 describe('findAndUpdateDocuments with returnUpdated', () => {
   it('keeps the updateMany path for time-series collections', async () => {
     const fixtures = buildFixtures({ collectionType: 'timeseries' });
     const result = await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: false,
@@ -79,8 +83,8 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
   it('keeps the per-document path for regular collections', async () => {
     const fixtures = buildFixtures({ collectionType: 'collection' });
     const result = await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: false,
@@ -104,8 +108,8 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
       }),
     });
     const result = await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: false,
@@ -125,8 +129,8 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
       noMatches: true,
     });
     const result = await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: false,
@@ -149,8 +153,8 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
       }),
     });
     await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: true,
@@ -164,8 +168,8 @@ describe('findAndUpdateDocuments with returnUpdated', () => {
   it('updates per document when the collection cannot be listed and the update succeeds', async () => {
     const fixtures = buildFixtures({ collectionType: 'collection', listCollectionsFails: true });
     const result = await mongodbApi.findAndUpdateDocuments({
-      client: fixtures.client as unknown as MongoClient,
-      collection: fixtures.collection as unknown as Collection<Document>,
+      client: fake<MongoClient>({ value: fixtures.client }),
+      collection: fake<Collection<Document>>({ value: fixtures.collection }),
       filter: fixtures.filter,
       update: fixtures.update,
       upsert: false,
