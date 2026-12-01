@@ -69,7 +69,7 @@ export function drainOf({ state }: { state: StepContentState }): StreamDrain {
     return { lastStepSentContent: state.sentWhenFailed ?? state.sentInStep }
 }
 
-export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills, saveFullOutput, savedOutputReadable }: RunAgentTurnParams): Promise<AgentTurnResult> {
+export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills, saveFullOutput }: RunAgentTurnParams): Promise<AgentTurnResult> {
     const drainStream = sinks?.drainStream ?? ((result: ReturnType<typeof streamText>) => result.consumeStream())
     const onProgress = sinks?.onProgress ?? (() => {})
     const baseStopCondition = stopWhen ?? isLoopFinished()
@@ -106,7 +106,6 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     const boundedTools = boundToolOutputs({
         tools,
         saveFullOutput,
-        ...spreadIfDefined('savedOutputReadable', savedOutputReadable),
         onCut: ({ toolCallId, rawOutput }) => rawToolOutputs.set(toolCallId, rawOutput),
     })
     const skillSurface = isNil(skills) ? null : buildSkillSurface({
@@ -639,14 +638,13 @@ function boundContextForStep({ baseMessages, steps, systemPrompt, provider, clea
     return { messages: agentAiUtils.stripThinkingBlocks(cleared.messages, provider), clearBefore: cleared.clearBefore }
 }
 
-export function boundToolOutputs({ tools, saveFullOutput, savedOutputReadable = () => true, onCut }: {
+export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
     tools: ToolSet
     saveFullOutput: RunAgentTurnParams['saveFullOutput']
-    savedOutputReadable?: () => boolean
     onCut: (cut: { toolCallId: string, rawOutput: unknown }) => void
 }): ToolSet {
-    const offersRunCode = Object.hasOwn(tools, RUN_CODE_TOOL_NAME)
-    const limitsNow = (): { maxChars: number, saveFullOutput?: SaveFullOutput } => offersRunCode && savedOutputReadable()
+    const canReadSavedOutput = Object.hasOwn(tools, RUN_CODE_TOOL_NAME)
+    const limits = canReadSavedOutput
         ? { maxChars: MAX_TOOL_RESULT_CHARS, ...spreadIfDefined('saveFullOutput', saveFullOutput) }
         : { maxChars: MAX_UNSAVED_TOOL_RESULT_CHARS }
     return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
@@ -658,7 +656,7 @@ export function boundToolOutputs({ tools, saveFullOutput, savedOutputReadable = 
             ...toolDef,
             execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
                 const rawOutput = await execute(input, options)
-                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...limitsNow() })
+                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...limits })
                 if (bounded !== rawOutput) {
                     onCut({ toolCallId: options.toolCallId, rawOutput })
                 }
@@ -758,7 +756,6 @@ export type RunAgentTurnParams = {
     onStepModel?: (turnModel: TurnModel) => void
     skills?: { surface: SkillSurface, guides: Record<string, string>, preloaded?: string[] }
     saveFullOutput?: SaveFullOutput
-    savedOutputReadable?: () => boolean
 }
 
 export type AgentTurnResult = {

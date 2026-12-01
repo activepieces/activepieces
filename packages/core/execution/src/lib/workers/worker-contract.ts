@@ -188,7 +188,6 @@ export type AgentConfigResponse = {
     aiTools: AgentAiToolsConfig
     emailEnabled: boolean
     agentsAvailable: boolean
-    runCodeProjectIds?: string[]
     userEmail: string
     source: AgentRunSource
     platformTier?: { id: string, name: string }
