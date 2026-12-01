@@ -34,10 +34,9 @@ export const addWorksheetAction = createAction({
     workbookId: commonProps.workbookId,
     worksheet_name: Property.ShortText({
       displayName: 'Worksheet Name',
-      description: 'Must be unique in the workbook.',
+      description: 'Must be unique in the workbook. Empty lets Excel pick a name.',
       placeholder: 'Sheet2',
       required: false,
-      defaultValue: 'Sheet',
     }),
   },
   async run({ propsValue, auth }) {

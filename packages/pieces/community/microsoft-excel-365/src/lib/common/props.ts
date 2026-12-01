@@ -331,7 +331,7 @@ export const commonProps = {
 				options: response.value.map((worksheet: { id: string; name: string }) => {
 					return {
 						label: worksheet.name,
-						value: worksheet.name,
+						value: worksheet.id,
 					};
 				}),
 			};

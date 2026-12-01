@@ -77,7 +77,7 @@ export const createWorksheetAction = createAction({
         .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(newWorksheetName)}/tables/add`)
         .post({ address: address, hasHeaders: true });
 
-      return createTableResponse;
+      return { ...createWorksheetResponse, table: createTableResponse };
     }
 
     return createWorksheetResponse;
