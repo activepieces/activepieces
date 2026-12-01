@@ -81,5 +81,10 @@
   "PATCH": "COMPRAR",
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
-  "HEAD": "CABEÇA"
+  "HEAD": "CABEÇA",
+  "Post": "Publicar",
+  "Link Preview": "Prévia do link",
+  "Post As": "Publicar como",
+  "Request": "Solicitação",
+  "Data to send": "Dados a enviar"
 }
