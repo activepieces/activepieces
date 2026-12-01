@@ -1,5 +1,5 @@
 import { Store, TriggerStrategy } from '@activepieces/pieces-framework'
-import { FlowVersionState, TriggerHookType } from '@activepieces/shared'
+import { FlowTriggerType, FlowVersionState, TriggerHookType } from '@activepieces/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetPieceAndTriggerOrThrow } = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ import { EngineConstants, ResolvedExecuteTriggerOperation } from '../../src/lib/
 import { triggerHelper } from '../../src/lib/helper/trigger-helper'
 
 const API_URL = 'http://127.0.0.1:3000/api/'
+const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const WORKSHEETS = ['Orders', 'Customers']
 
 const persistedStore = new Map<string, unknown>()
@@ -70,13 +71,24 @@ function makeOperation({ hookType, test }: { hookType: TriggerHookType, test: bo
         triggerPayload: undefined,
         flowVersion: {
             id: 'flow-version-1',
+            created: CREATED_AT,
+            updated: CREATED_AT,
             flowId: 'flow-1',
+            displayName: 'Excel flow',
+            updatedBy: null,
+            valid: true,
+            schemaVersion: null,
+            agentIds: [],
             state: FlowVersionState.DRAFT,
+            connectionIds: [],
+            backupFiles: null,
+            notes: [],
             trigger: {
                 name: 'trigger',
-                type: 'PIECE_TRIGGER',
+                type: FlowTriggerType.PIECE,
                 valid: true,
                 displayName: 'New Worksheet',
+                lastUpdatedDate: CREATED_AT,
                 settings: {
                     pieceName: '@activepieces/piece-under-test',
                     pieceVersion: '1.0.0',
@@ -92,7 +104,7 @@ function makeOperation({ hookType, test }: { hookType: TriggerHookType, test: bo
         internalApiUrl: API_URL,
         publicApiUrl: 'http://127.0.0.1:4200/api/',
         timeoutInSeconds: 30,
-    } as unknown as ResolvedExecuteTriggerOperation<TriggerHookType>
+    }
 }
 
 async function executeHook({ hookType, test }: { hookType: TriggerHookType, test: boolean }): Promise<unknown> {
