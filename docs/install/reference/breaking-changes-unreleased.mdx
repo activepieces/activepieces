@@ -16,7 +16,6 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - If you set `AP_PREWARM_CACHE_ON_STARTUP=true`, set `AP_ENABLE_PREWARM_PIECES=true` on your workers instead. Without it, workers start with a cold cache.
 - Remove `AP_PREWARM_CACHE_ON_STARTUP` and `AP_SKIP_PREWARM_CODES`.
-- If you relied on code steps being compiled at startup, expect the first run of each code step after a worker starts to be slower.
 
 #### NocoDB 0.7.0: Update a Record no longer clears the fields you leave empty
 
