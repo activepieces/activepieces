@@ -221,17 +221,21 @@ function EmailStep({
         )}
         {normalizedEmail.length > 0 && (
           <ul className="flex flex-col gap-1">
-            <CheckRow
-              label={t('Valid email')}
-              state={checkState({ checking, passed: address?.valid })}
-            />
-            <CheckRow
-              label={t('Not used by another account')}
-              state={checkState({
-                checking,
-                passed: address?.valid ? address.available : undefined,
-              })}
-            />
+            {(checking || !errorText) && (
+              <>
+                <CheckRow
+                  label={t('Valid email')}
+                  state={checkState({ checking, passed: address?.valid })}
+                />
+                <CheckRow
+                  label={t('Not used by another account')}
+                  state={checkState({
+                    checking,
+                    passed: address?.valid ? address.available : undefined,
+                  })}
+                />
+              </>
+            )}
             {addressCheck.isError && !checking && (
               <li
                 role="alert"
@@ -494,7 +498,13 @@ function CurrentEmailHeader() {
   return (
     <ChangeEmailHeader
       title={t('Change email')}
-      description={t('Currently {email}', { email: user?.email ?? '' })}
+      description={
+        <Trans
+          i18nKey="Currently <b>{email}</b>"
+          values={{ email: user?.email ?? '' }}
+          components={EMPHASIS}
+        />
+      }
     />
   );
 }
@@ -581,9 +591,7 @@ function requestCodeErrorMessage(error: Error | null): string | null {
       : t('Too many codes were sent to this address. Try again in an hour.');
   }
   if (api.isApError(error, ErrorCode.EXISTING_USER)) {
-    return t(
-      "Another account already uses this email. Accounts can't be merged.",
-    );
+    return t('This email is already in use.');
   }
   if (api.isApError(error, ErrorCode.EMAIL_CHANGE_NOT_ALLOWED)) {
     return t("Your email can't be changed here.");
@@ -606,9 +614,7 @@ function confirmErrorMessage(error: Error | null): string | null {
     return t('That code is wrong or has expired.');
   }
   if (api.isApError(error, ErrorCode.EXISTING_USER)) {
-    return t(
-      "Another account already uses this email. Accounts can't be merged.",
-    );
+    return t('This email is already in use.');
   }
   if (api.isApError(error, ErrorCode.EMAIL_CHANGE_BUSY)) {
     return t('Another change is in progress. Try again in a moment.');
@@ -628,9 +634,7 @@ function refusalMessage({
     case EmailChangeAddressRefusalReason.SAME_AS_CURRENT:
       return t("That's already your email.");
     case EmailChangeAddressRefusalReason.TAKEN:
-      return t(
-        "Another account already uses this email. Accounts can't be merged.",
-      );
+      return t('This email is already in use.');
     case EmailChangeAddressRefusalReason.PLATFORM_WOULD_GOVERN:
       return t('{platformName} would manage your account with this email.', {
         platformName: platformName ?? '',
