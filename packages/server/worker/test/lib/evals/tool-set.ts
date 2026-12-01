@@ -75,6 +75,7 @@ function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp
         source: AgentRunSource.CHAT,
         groups: {
             local: agentWorkerTools.createLocalTools({ onSetProjectContext: async () => ({ success: true }), projects: [project] }),
+            result: {},
             display: agentWorkerTools.createDisplayTools({ waitForApproval: user?.waitForApproval ?? dismissCard, displayToolTimeoutMs: DISPLAY_TOOL_TIMEOUT_MS, onConnectionSelected: storeSelectedConnection, onGateOpened: user?.onGateOpened ?? noop }),
             crossProject: agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: approve, onGateOpened: noop, actionRequiresAuth, taintState, progressGuard }),
             web: replayed({

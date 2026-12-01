@@ -4,7 +4,7 @@ import { agentProviderOptions } from './agent-provider-options'
 import { AI_TRACE_RUNTIME_CONTEXT, AiTraceContext, aiObservability } from './ai-observability'
 import { ModelMessage, TelemetryOptions } from 'ai'
 import { createEvlogIntegration } from 'evlog/ai'
-import { largeResultUtils } from './large-result-utils'
+import { largeResultUtils, READ_RESULT_TOOL_NAME } from './large-result-utils'
 import { modelCatalog } from './model-catalog'
 import { wideEvent } from './wide-event'
 
@@ -134,7 +134,7 @@ function clearableResults({ messages, config }: { messages: ModelMessage[], conf
             const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
             const output = JSON.stringify(part.output) ?? ''
             const clearable = !config.pinnedTools.has(toolName) && output.length > config.minClearableChars
-            return clearable ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size: output.length, savedFileNote: largeResultUtils.savedFileNoteOf(output) }] : []
+            return clearable ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size: output.length, savedFileId: largeResultUtils.savedFileIdOf(output) }] : []
         })
     })
 }
@@ -167,8 +167,11 @@ function newestStepStart({ messages, results }: { messages: ModelMessage[], resu
     return start === -1 ? results.length : start
 }
 
-function clearedMarker({ toolName, savedFileNote }: ClearableResult): string {
-    return `[Earlier ${toolName} result cleared to save context. Call the tool again if you need it.]${savedFileNote}`
+function clearedMarker({ toolName, savedFileId }: ClearableResult): string {
+    if (isNil(savedFileId)) {
+        return `[Earlier ${toolName} result cleared to save context. Call the tool again if you need it.]`
+    }
+    return `[Earlier ${toolName} result cleared to save context. Its full output is still saved: read it with ${READ_RESULT_TOOL_NAME}({ fileId: "${savedFileId}" }) instead of calling the tool again.]`
 }
 
 function effectiveToolNamesByCallId(messages: ModelMessage[]): Map<string, string> {
@@ -469,4 +472,4 @@ type ToolOutputClearingConfig = {
     pinnedTools: ReadonlySet<string>
 }
 
-type ClearableResult = { key: string, messageIndex: number, toolName: string, size: number, savedFileNote: string }
+type ClearableResult = { key: string, messageIndex: number, toolName: string, size: number, savedFileId: string | null }

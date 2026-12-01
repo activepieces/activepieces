@@ -1,5 +1,5 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, MAX_TOOL_RESULT_CHARS, MAX_UNSAVED_TOOL_RESULT_CHARS, RUN_CODE_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
+import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, READ_RESULT_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
@@ -643,10 +643,7 @@ export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
     saveFullOutput: RunAgentTurnParams['saveFullOutput']
     onCut: (cut: { toolCallId: string, rawOutput: unknown }) => void
 }): ToolSet {
-    const canReadSavedOutput = Object.hasOwn(tools, RUN_CODE_TOOL_NAME)
-    const limits = canReadSavedOutput
-        ? { maxChars: MAX_TOOL_RESULT_CHARS, ...spreadIfDefined('saveFullOutput', saveFullOutput) }
-        : { maxChars: MAX_UNSAVED_TOOL_RESULT_CHARS }
+    const canSave = Object.hasOwn(tools, READ_RESULT_TOOL_NAME)
     return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
         const execute = toolDef.execute
         if (isNil(execute) || SHAPED_OUTPUT_TOOL_NAMES.includes(name)) {
@@ -656,7 +653,7 @@ export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
             ...toolDef,
             execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
                 const rawOutput = await execute(input, options)
-                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...limits })
+                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...(canSave && name !== READ_RESULT_TOOL_NAME ? spreadIfDefined('saveFullOutput', saveFullOutput) : {}) })
                 if (bounded !== rawOutput) {
                     onCut({ toolCallId: options.toolCallId, rawOutput })
                 }

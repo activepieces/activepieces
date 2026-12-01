@@ -1,5 +1,5 @@
 import { isNil, isObject, omit, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { largeResultUtils } from '@activepieces/server-utils'
+import { largeResultUtils, READ_RESULT_TOOL_NAME } from '@activepieces/server-utils'
 import { AGENT_SURFACE_TOOLS, AgentPhase, BeginAgentTaskResponse, chatBilling, FinishAgentTaskRequest, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus, SkillSurface, SubagentActivity, SubagentLink, subagentProgressId, SubagentTaskArtifact, SubagentTimelineEntry, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { hasToolCall, isLoopFinished, ModelMessage, tool, ToolSet } from 'ai'
 import pLimit from 'p-limit'
@@ -428,11 +428,11 @@ const MAX_CONTINUATIONS = 2
 const REPORT_STEPS = 2
 const WEB_SEARCH_TOOL = 'ap_web_search'
 const PAGE_READ_TOOLS = ['ap_fetch_url', 'ap_scrape_url']
-const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS]
+const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS, READ_RESULT_TOOL_NAME]
 
 const TASK_PROFILES: Record<TaskKind, (deps: TaskDeps) => TaskProfile> = {
     task: ({ workerTools, models, guides, saveFullOutput }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides }, ...spreadIfDefined('saveFullOutput', saveFullOutput) }),
-    research: ({ workerTools, researchModels }) => ({ tools: researchTools(workerTools), models: researchModels }),
+    research: ({ workerTools, researchModels, saveFullOutput }) => ({ tools: researchTools(workerTools), models: researchModels, ...spreadIfDefined('saveFullOutput', saveFullOutput) }),
 }
 
 const NOT_FOR_TASKS = [

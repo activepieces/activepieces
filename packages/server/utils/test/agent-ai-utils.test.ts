@@ -409,8 +409,16 @@ describe('clearStaleToolOutputs', () => {
             ...toolResults({ count: 10, chars: 5_000 }),
         ]
         const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
-        expect(JSON.stringify(cleared.messages[0])).toContain(largeResultUtils.savedFileNoteOf(bounded))
-        expect(largeResultUtils.savedFileNoteOf(bounded)).toContain('file_9')
+        expect(cleared.messages[0]).toEqual({ role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: '[Earlier ap_explore_data result cleared to save context. Its full output is still saved: read it with ap_read_result({ fileId: "file_9" }) instead of calling the tool again.]' } }] })
+    })
+
+    it('asks for a fresh call when a cleared result was not saved', () => {
+        const messages: ModelMessage[] = [
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: 'x'.repeat(40_000) } }] },
+            ...toolResults({ count: 10, chars: 5_000 }),
+        ]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(cleared.messages[0]).toEqual({ role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: '[Earlier ap_explore_data result cleared to save context. Call the tool again if you need it.]' } }] })
     })
 })
 

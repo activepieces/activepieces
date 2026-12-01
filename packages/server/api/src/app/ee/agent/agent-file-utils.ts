@@ -114,7 +114,7 @@ async function readConversationFile({ platformId, conversationId, userId, access
 
 async function canReadRuns({ userId, projectId, log }: { userId: string, projectId: string, log: FastifyBaseLogger }): Promise<boolean> {
     const checker = await resolvePermissionChecker({ userId, projectId, log })
-    return isNil(checker.check(Permission.READ_RUN, 'ap_run_code'))
+    return isNil(checker.check(Permission.READ_RUN, 'ap_read_result'))
 }
 
 function dropImagesForTextOnlyModels({ messages, models }: {

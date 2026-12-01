@@ -1,4 +1,5 @@
-import { largeResultUtils } from './large-result-utils'
+import { isNil, isObject, spreadIfDefined, tryCatchSync, unique } from '@activepieces/core-utils'
+import { largeResultUtils, READ_RESULT_TOOL_NAME } from './large-result-utils'
 
 function textOf(result: unknown): string | null {
     return largeResultUtils.textPartsOf(result)?.join('\n') ?? null
@@ -8,7 +9,218 @@ function modelVisibleBytes(result: unknown): number | null {
     return largeResultUtils.byteSizeOf(textOf(result) ?? result)
 }
 
+function read({ stored, fileId, path, fields, where, offset = 0, limit, search }: ReadParams): string {
+    const { text, json, textIsJson } = payloadOf(stored)
+    const wantsJson = json !== null && (isNil(text) || textIsJson || !isNil(path) || (fields?.length ?? 0) > 0 || !isNil(where))
+    if (!wantsJson) {
+        return readText({ text: text ?? '', fileId, offset, limit: limit ?? DEFAULT_LINE_LIMIT, search: search || undefined, budget: READ_BYTES })
+    }
+    return readJson({ payload: json, fileId, path: path || undefined, fields, where, offset, limit, search: search || undefined, budget: READ_BYTES })
+}
+
+function payloadOf(stored: unknown): { text: string | null, json: unknown, textIsJson: boolean } {
+    const text = typeof stored === 'string' ? stored : textOf(stored)
+    if (text === null) {
+        return { text, json: stored, textIsJson: false }
+    }
+    const parsed = parseJson(text)
+    if (parsed !== null) {
+        return { text, json: parsed, textIsJson: true }
+    }
+    return { text, json: isObject(stored) ? stored['structuredContent'] ?? null : null, textIsJson: false }
+}
+
+function readText({ text, fileId, path, offset, limit, search, budget }: { text: string, fileId: string, path?: string, offset: number, limit: number, search?: string, budget: number }): string {
+    const lines = linesOf(text)
+    if (!isNil(search)) {
+        const needle = search.toLowerCase()
+        const matches = lines.flatMap((line, index) => line.toLowerCase().includes(needle) ? [`${index + 1}: ${line}`] : [])
+        if (matches.length === 0) {
+            return `No line contains "${search}" (${lines.length} lines). Try a shorter search or read by offset.`
+        }
+        if (offset >= matches.length) {
+            return pastEnd({ offset, total: matches.length })
+        }
+        const kept = linesWithinBudget({ lines: matches, start: offset, maxLines: limit, budget })
+        const end = offset + kept.length
+        return `${matches.length} line(s) contain "${search}", matches ${offset + 1}–${end} shown. Read around one without search, with offset: <line - 1>.\n${kept.join('\n')}${more({ fileId, path, search, offset: end, total: matches.length, limit })}`
+    }
+    if (offset >= lines.length && lines.length > 0) {
+        return pastEnd({ offset, total: lines.length })
+    }
+    const kept = linesWithinBudget({ lines, start: offset, maxLines: limit, budget })
+    const end = offset + kept.length
+    return `Lines ${offset + 1}–${end} of ${lines.length}:\n${kept.join('\n')}${more({ fileId, path, offset: end, total: lines.length, limit })}`
+}
+
+function readJson({ payload, fileId, path, fields, where, offset, limit, search, budget }: { payload: unknown, fileId: string, path?: string, fields?: string[], where?: WhereFilter, offset: number, limit?: number, search?: string, budget: number }): string {
+    const target = isNil(path) ? payload : valueAt({ value: payload, path })
+    if (target === undefined) {
+        return `Nothing at "${path}". ${describeKeys(payload)}`
+    }
+    if (typeof target === 'string') {
+        return readText({ text: target, fileId, path, offset, limit: limit ?? DEFAULT_LINE_LIMIT, search, budget })
+    }
+    const location = isNil(path) ? 'the root' : `"${path}"`
+    if (!Array.isArray(target)) {
+        return fitted({ header: `Value at ${location}:`, value: pick({ value: target, fields }), footer: missingFieldsNote({ values: [target], fields }), budget })
+    }
+    const matching = target.filter((item) => matchesSearch({ item, search }) && matchesWhere({ item, where }))
+    if (offset >= matching.length && matching.length > 0) {
+        return pastEnd({ offset, total: matching.length })
+    }
+    const items = matching.slice(offset, offset + (limit ?? DEFAULT_ITEM_LIMIT))
+    const page = pageThatFits({ items: items.map((item) => pick({ value: item, fields })), budget: budget - PAGE_FRAME_BYTES })
+    const end = offset + page.length
+    const header = `Items ${offset + 1}–${end} of ${matching.length}${filterLabel({ where, search })} at ${location}:`
+    const footer = `${missingFieldsNote({ values: items.slice(0, page.length), fields })}${more({ fileId, path, fields, where, search, offset: end, total: matching.length, limit })}`
+    return fitted({ header, value: page, footer, budget })
+}
+
+function matchesSearch({ item, search }: { item: unknown, search?: string }): boolean {
+    return isNil(search) || (JSON.stringify(item) ?? '').toLowerCase().includes(search.toLowerCase())
+}
+
+function matchesWhere({ item, where }: { item: unknown, where?: WhereFilter }): boolean {
+    return isNil(where) || Object.entries(where).every(([key, value]) => valueAt({ value: item, path: key }) === value)
+}
+
+function filterLabel({ where, search }: { where?: WhereFilter, search?: string }): string {
+    const filters = [
+        ...(isNil(where) || Object.keys(where).length === 0 ? [] : [JSON.stringify(where)]),
+        ...(isNil(search) ? [] : [`"${search}"`]),
+    ]
+    return filters.length === 0 ? '' : ` matching ${filters.join(' and ')}`
+}
+
+function pastEnd({ offset, total }: { offset: number, total: number }): string {
+    return `No items at offset ${offset}; there are ${total}.`
+}
+
+function pageThatFits({ items, budget }: { items: unknown[], budget: number }): unknown[] {
+    if (items.length <= 1 || (largeResultUtils.byteSizeOf(items) ?? 0) <= budget) {
+        return items
+    }
+    return pageThatFits({ items: items.slice(0, Math.ceil(items.length / 2)), budget })
+}
+
+function fitted({ header, value, footer, budget }: { header: string, value: unknown, footer: string, budget: number }): string {
+    const whole = `${header}\n${JSON.stringify(value)}${footer}`
+    if (Buffer.byteLength(whole, 'utf8') <= budget) {
+        return whole
+    }
+    return largeResultUtils.fitToBudget({ value, maxBytes: budget, wrap: (shrunk) => `${header} (shortened; read a deeper path, pass fields or lower limit for full values)\n${shrunk}${footer}` })
+        ?? `${header} too large to show. ${describeKeys(value)}${footer}`
+}
+
+function more({ fileId, path, fields, where, search, offset, total, limit }: { fileId: string, path?: string, fields?: string[], where?: WhereFilter, search?: string, offset: number, total: number, limit?: number }): string {
+    if (offset >= total) {
+        return ''
+    }
+    const args = {
+        fileId,
+        ...spreadIfDefined('path', path),
+        ...spreadIfDefined('fields', fields),
+        ...spreadIfDefined('where', where),
+        ...spreadIfDefined('search', search),
+        offset,
+        ...spreadIfDefined('limit', limit),
+    }
+    return `\n\n[More: ${READ_RESULT_TOOL_NAME}(${JSON.stringify(args)})]`
+}
+
+function valueAt({ value, path }: { value: unknown, path: string }): unknown {
+    if (isObject(value) && Object.hasOwn(value, path)) {
+        return value[path]
+    }
+    const head = path.match(PATH_TOKEN)?.[0]
+    if (isNil(head)) {
+        return value
+    }
+    const rest = path.slice(path.indexOf(head) + head.length).replace(LEADING_SEPARATORS, '')
+    const child = childAt({ value, token: head })
+    return rest.length === 0 || child === undefined ? child : valueAt({ value: child, path: rest })
+}
+
+function childAt({ value, token }: { value: unknown, token: string }): unknown {
+    if (Array.isArray(value)) return /^\d+$/.test(token) ? value[Number(token)] : undefined
+    if (isObject(value)) return value[token]
+    return undefined
+}
+
+function missingFieldsNote({ values, fields }: { values: unknown[], fields?: string[] }): string {
+    const objects = values.filter(isObject)
+    if (isNil(fields) || fields.length === 0 || objects.length === 0) {
+        return ''
+    }
+    const missing = fields.filter((field) => objects.every((value) => valueAt({ value, path: field }) === undefined))
+    if (missing.length === 0) {
+        return ''
+    }
+    const keys = unique(objects.flatMap((value) => Object.keys(value))).slice(0, 40)
+    return `\n\nFields not found: ${missing.join(', ')}. Keys: ${keys.join(', ')}.`
+}
+
+function pick({ value, fields }: { value: unknown, fields?: string[] }): unknown {
+    if (isNil(fields) || fields.length === 0 || !isObject(value)) {
+        return value
+    }
+    return Object.fromEntries(fields.map((field) => [field, valueAt({ value, path: field })]).filter(([, val]) => val !== undefined))
+}
+
+function describeKeys(payload: unknown): string {
+    if (Array.isArray(payload)) return `It is a list of ${payload.length} items; use offset/limit, or a path like "0.name".`
+    if (isObject(payload)) return `Top-level keys: ${Object.keys(payload).slice(0, 40).join(', ')}.`
+    return 'It has no keys.'
+}
+
+function linesWithinBudget({ lines, start, maxLines, budget }: { lines: string[], start: number, maxLines: number, budget: number }): string[] {
+    const kept: string[] = []
+    let bytes = 0
+    for (const line of lines.slice(start, start + maxLines)) {
+        bytes += Buffer.byteLength(line, 'utf8') + 1
+        if (bytes > budget && kept.length > 0) {
+            break
+        }
+        kept.push(line)
+    }
+    return kept
+}
+
+function linesOf(text: string): string[] {
+    return text.split('\n').flatMap((line) => line.length <= MAX_LINE_CHARS
+        ? [line]
+        : Array.from({ length: Math.ceil(line.length / MAX_LINE_CHARS) }, (_, index) => line.slice(index * MAX_LINE_CHARS, (index + 1) * MAX_LINE_CHARS)))
+}
+
+function parseJson(text: string): unknown {
+    const { data, error } = tryCatchSync((): unknown => JSON.parse(text))
+    return isNil(error) ? data : null
+}
+
+const PATH_TOKEN = /[^.[\]]+/g
+const LEADING_SEPARATORS = /^[.[\]]+/
+const DEFAULT_LINE_LIMIT = 200
+const DEFAULT_ITEM_LIMIT = 20
+const MAX_LINE_CHARS = 2_000
+const READ_BYTES = 24 * 1024
+const PAGE_FRAME_BYTES = 1024
+
 export const toolResultView = {
     textOf,
     modelVisibleBytes,
+    read,
 }
+
+type ReadParams = {
+    stored: unknown
+    fileId: string
+    path?: string
+    fields?: string[]
+    where?: WhereFilter
+    offset?: number
+    limit?: number
+    search?: string
+}
+
+type WhereFilter = Record<string, string | number | boolean | null>

@@ -1,9 +1,10 @@
 import { ActionPreviewEvent, ActionReceiptEvent, AgentToolType, BuildPlanEvent, KnowledgeBaseSourceType, SendAgentEmailResponse, ToolProgressEvent } from '@activepieces/shared'
+import { largeResultUtils, toolResultView } from '@activepieces/server-utils'
 import { asSchema } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AgentEventEmitter, agentWorkerTools } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-worker-tools'
-import { buildPlanSync } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/session-tools'
+import { buildPlanSync, loadResultFile } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/session-tools'
 import { displayToolUtils } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/display-tools'
 
 function makeMockEventEmitter(): { eventEmitter: AgentEventEmitter, progressEvents: ToolProgressEvent[] } {
@@ -673,6 +674,72 @@ describe('agentWorkerTools', () => {
             await tools.ap_explore_data.execute({ pieceName: '@activepieces/piece-slack', actionName: 'list_channels', input: {} }, { ...callOptions, toolCallId: 'o3' })
 
             expect(executeTool).toHaveBeenCalledTimes(3)
+        })
+    })
+
+    describe('createResultTools / ap_read_result', () => {
+        const callOptions = { toolCallId: 'read_1', messages: [] }
+
+        it('marks the run tainted before it reads the file', async () => {
+            const taintState = { tainted: false }
+            const readFile = vi.fn(async () => {
+                expect(taintState.tainted).toBe(true)
+                return Buffer.from(JSON.stringify({ rows: [{ id: 1 }] }), 'utf8')
+            })
+            const tools = agentWorkerTools.createResultTools({ readFile, taintState })
+            await tools.ap_read_result.execute?.({ fileId: 'f1' }, callOptions)
+            expect(readFile).toHaveBeenCalledWith('f1')
+        })
+
+        it('returns an error naming the file when it cannot be read', async () => {
+            const tools = agentWorkerTools.createResultTools({ readFile: vi.fn().mockRejectedValue(new Error('gone')), taintState: { tainted: false } })
+            const result = await tools.ap_read_result.execute?.({ fileId: 'missing' }, callOptions)
+            expect(result).toEqual({ error: 'Could not read file missing. Use the fileId from an "Output cut" notice in this conversation.' })
+        })
+
+        it('passes path, fields, where, search, offset and limit through to the reader', async () => {
+            const rows = Array.from({ length: 30 }, (_, index) => ({ id: index, status: index % 2 === 0 ? 'open' : 'closed', owner: { name: `owner ${index}` } }))
+            const tools = agentWorkerTools.createResultTools({ readFile: async () => Buffer.from(JSON.stringify({ rows }), 'utf8'), taintState: { tainted: false } })
+            const result = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', fields: ['id'], where: { status: 'open' }, search: 'owner 1', offset: 1, limit: 2 }, callOptions)
+            expect(result).toBe('Items 2–3 of 5 matching {"status":"open"} and "owner 1" at "rows":\n[{"id":12},{"id":14}]\n\n[More: ap_read_result({"fileId":"f1","path":"rows","fields":["id"],"where":{"status":"open"},"search":"owner 1","offset":3,"limit":2})]')
+        })
+    })
+
+    describe('saved result round trip', () => {
+        async function saveAndLoad(result: unknown): Promise<{ fileId: string, stored: unknown }> {
+            const files = new Map<string, string>()
+            const saveFullOutput = async ({ json }: { json: string, fileName: string }): Promise<string> => {
+                files.set('file_1', json)
+                return 'file_1'
+            }
+            const bounded = await largeResultUtils.boundToolResult({ result, toolName: 'ap_explore_data', saveFullOutput })
+            const fileId = largeResultUtils.savedFileIdOf(bounded) ?? ''
+            const stored = await loadResultFile({ fileId, readFile: async (id) => Buffer.from(files.get(id) ?? '', 'utf8') })
+            return { fileId, stored }
+        }
+
+        it('reads an array result back by item', async () => {
+            const rows = Array.from({ length: 400 }, (_, index) => ({ id: index, body: 'b'.repeat(200) }))
+            const { fileId, stored } = await saveAndLoad({ content: [{ type: 'text', text: JSON.stringify(rows) }] })
+            expect(fileId).toBe('file_1')
+            expect(toolResultView.read({ stored, fileId, fields: ['id'], offset: 399 })).toContain('Items 400–400 of 400 at the root:\n[{"id":399}]')
+        })
+
+        it('reads an object result back by path', async () => {
+            const { fileId, stored } = await saveAndLoad({ status: 200, body: { items: Array.from({ length: 300 }, (_, index) => ({ id: index, note: 'n'.repeat(200) })) } })
+            expect(toolResultView.read({ stored, fileId, path: 'body.items', where: { id: 250 }, fields: ['id'] })).toContain('[{"id":250}]')
+        })
+
+        it('reads a plain text result back by line', async () => {
+            const text = Array.from({ length: 5000 }, (_, index) => `line ${index} ${'t'.repeat(20)}`).join('\n')
+            const { fileId, stored } = await saveAndLoad({ content: [{ type: 'text', text }] })
+            expect(toolResultView.read({ stored, fileId, search: 'line 4321 ' })).toContain('4322: line 4321')
+        })
+
+        it('reads a multi-part result back by part', async () => {
+            const parts = [{ type: 'text', text: JSON.stringify({ first: 'a'.repeat(30_000) }) }, { type: 'text', text: JSON.stringify({ second: 'z'.repeat(30_000) + 'END' }) }]
+            const { fileId, stored } = await saveAndLoad({ content: parts })
+            expect(toolResultView.read({ stored, fileId, path: '1.second', search: 'END' })).toContain('END')
         })
     })
 

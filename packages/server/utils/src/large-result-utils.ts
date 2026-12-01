@@ -47,9 +47,8 @@ function cutBodyOf(result: unknown): unknown {
     return wasCut(result) ? parseJsonText(textPartsOf(result)?.slice(0, -1).join('') ?? '') : result
 }
 
-function savedFileNoteOf(output: unknown): string {
-    const fileId = [...render(output).matchAll(SAVED_FILE_PATTERN)].at(-1)?.[1]
-    return fileId === undefined ? '' : ` Full output: file ${fileId} via ${RUN_CODE_TOOL_NAME}.`
+function savedFileIdOf(output: unknown): string | null {
+    return [...render(output).matchAll(SAVED_FILE_PATTERN)].at(-1)?.[1] ?? null
 }
 
 function fitOutput({ parts, kept, maxChars, notice }: { parts: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string }): Record<string, unknown> {
@@ -224,7 +223,7 @@ function cutNotice({ shown, total, saved }: { shown: number, total: number, save
     if (saved === null) {
         return `${head} Not saved: narrow the request (filter, fewer fields, a page).]`
     }
-    return `${head} ${SAVED_FILE_PREFIX} ${saved.fileId}: to use the rest, call ${RUN_CODE_TOOL_NAME} with inputFileIds:["${saved.fileId}"] and read inputs.data (${saved.shape}). Do not repeat this call to get it.]`
+    return `${head} ${SAVED_FILE_PREFIX} ${saved.fileId} (${saved.shape}). Read only the part you need with ${READ_RESULT_TOOL_NAME}: fileId plus path, fields, where, search, or offset/limit. Do not repeat this call to get it.]`
 }
 
 function describeShape(value: unknown): string {
@@ -313,9 +312,7 @@ export const MAX_TOOL_RESULT_CHARS = 40_000
 
 export const MAX_TOOL_RESULT_BYTES = 128 * 1024
 
-export const MAX_UNSAVED_TOOL_RESULT_CHARS = 128 * 1024
-
-export const RUN_CODE_TOOL_NAME = 'ap_run_code'
+export const READ_RESULT_TOOL_NAME = 'ap_read_result'
 
 export const CUT_NOTICE_PREFIX = '[Output cut:'
 
@@ -326,7 +323,7 @@ export const largeResultUtils = {
     textPartsOf,
     wasCut,
     cutBodyOf,
-    savedFileNoteOf,
+    savedFileIdOf,
 }
 
 export type SaveFullOutput = (args: { json: string, fileName: string }) => Promise<string | null>

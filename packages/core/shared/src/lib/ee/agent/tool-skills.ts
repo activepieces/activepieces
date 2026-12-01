@@ -115,6 +115,7 @@ const CORE_TOOL_NAMES: Record<SkillSurface, readonly string[]> = {
         'ap_get_piece_props',
         'ap_resolve_property_chain',
         'ap_run_task',
+        'ap_read_result',
     ],
     AGENT: [
         LOAD_SKILL_NAME,
@@ -124,6 +125,7 @@ const CORE_TOOL_NAMES: Record<SkillSurface, readonly string[]> = {
         'ap_show_quick_replies',
         'ap_show_questions',
         'ap_show_connection_picker',
+        'ap_read_result',
         TASK_COMPLETION_TOOL_NAME,
     ],
 }

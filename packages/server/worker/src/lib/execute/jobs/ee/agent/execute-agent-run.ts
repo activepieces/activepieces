@@ -848,6 +848,10 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         ? agentWorkerTools.createAgentSurfaceTools({ executeTool: executeCrossProjectTool, taintState, eventEmitter: toolEventEmitter, waitForApproval, onGateOpened: storePendingGate })
         : {}
     const thinkingTools = agentWorkerTools.createThinkingTools()
+    const resultTools = agentWorkerTools.createResultTools({
+        readFile: async (fileId) => (await ctx.apiClient.readAgentFile({ platformId, conversationId, fileId, ...spreadIfDefined('markReadForRunId', runId) })).data,
+        taintState,
+    })
     const buildPlanTools = agentWorkerTools.createBuildPlanTools({
         eventEmitter: toolEventEmitter,
         getProjectId: () => projectState.projectId,
@@ -908,6 +912,7 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         source,
         groups: {
             local: localTools,
+            result: resultTools,
             display: displayTools,
             crossProject: crossProjectTools,
             web: webTools,

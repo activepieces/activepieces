@@ -1,34 +1,48 @@
-import { MAX_TOOL_RESULT_CHARS } from '@activepieces/server-utils'
+import { largeResultUtils, MAX_TOOL_RESULT_CHARS } from '@activepieces/server-utils'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { boundToolOutputs } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
 
 describe('boundToolOutputs', () => {
-    it('cuts at the chat limit and saves the full output when the turn can read it with ap_run_code', async () => {
+    it('cuts at the chat limit and saves the full output when the turn offers ap_read_result', async () => {
         const saveFullOutput = vi.fn().mockResolvedValue('file_1')
-        const bounded = boundToolOutputs({ tools: { ...toolSet, ap_run_code: echoTool }, saveFullOutput, onCut: () => undefined })
+        const bounded = boundToolOutputs({ tools: { ...toolSet, ap_read_result: echoTool }, saveFullOutput, onCut: () => undefined })
 
         const output = await bounded['ap_fetch'].execute?.({}, OPTIONS)
 
         expect(JSON.stringify(output).length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
         expect(saveFullOutput).toHaveBeenCalledTimes(1)
+        expect(largeResultUtils.savedFileIdOf(output)).toBe('file_1')
     })
 
-    it('keeps the old limit and saves nothing when the turn has no ap_run_code to read a saved file', async () => {
+    it('still cuts at the chat limit but saves nothing when the turn has no ap_read_result', async () => {
         const saveFullOutput = vi.fn().mockResolvedValue('file_1')
         const bounded = boundToolOutputs({ tools: toolSet, saveFullOutput, onCut: () => undefined })
 
-        expect(await bounded['ap_fetch'].execute?.({}, OPTIONS)).toEqual(BIG_RESULT)
+        const output = await bounded['ap_fetch'].execute?.({}, OPTIONS)
+
+        expect(JSON.stringify(output).length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
+        expect(JSON.stringify(output)).toContain('Not saved')
+        expect(saveFullOutput).not.toHaveBeenCalled()
+    })
+
+    it('never saves the output of ap_read_result itself', async () => {
+        const saveFullOutput = vi.fn().mockResolvedValue('file_1')
+        const bounded = boundToolOutputs({ tools: { ap_read_result: tool({ description: 'read', inputSchema: z.object({}), execute: async () => BIG_RESULT }) }, saveFullOutput, onCut: () => undefined })
+
+        const output = await bounded['ap_read_result'].execute?.({}, OPTIONS)
+
+        expect(JSON.stringify(output).length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
         expect(saveFullOutput).not.toHaveBeenCalled()
     })
 
     it('hands back the uncut output of a cut result under its call id', async () => {
         const cuts: Array<{ toolCallId: string, rawOutput: unknown }> = []
-        const bounded = boundToolOutputs({ tools: { ...toolSet, ap_run_code: echoTool }, saveFullOutput: undefined, onCut: (cut) => cuts.push(cut) })
+        const bounded = boundToolOutputs({ tools: { ...toolSet, ap_read_result: echoTool }, saveFullOutput: undefined, onCut: (cut) => cuts.push(cut) })
 
         await bounded['ap_fetch'].execute?.({}, OPTIONS)
-        await bounded['ap_run_code'].execute?.({}, OPTIONS)
+        await bounded['ap_read_result'].execute?.({}, OPTIONS)
 
         expect(cuts).toEqual([{ toolCallId: 'call-1', rawOutput: BIG_RESULT }])
     })

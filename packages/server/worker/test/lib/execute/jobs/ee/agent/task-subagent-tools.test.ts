@@ -428,34 +428,35 @@ describe('createTaskSubagentTools', () => {
         expect(Object.keys(runAgentTurn.mock.calls[0][0].tools)).not.toContain('ap_retry_run')
     })
 
-    it('gives researchers only the search and page tools, on the research models, with no skills', async () => {
+    it('gives researchers only the search, page and saved-result tools, on the research models, with no skills', async () => {
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search', 'ap_fetch_url', 'ap_scrape_url', 'ap_build_flow', 'ap_execute_action']) })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search', 'ap_fetch_url', 'ap_scrape_url', 'ap_read_result', 'ap_build_flow', 'ap_execute_action']) })
 
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
         const params = runAgentTurn.mock.calls[0][0]
-        expect(Object.keys(params.tools).sort()).toEqual(['ap_fetch_url', 'ap_scrape_url', 'ap_web_search', TASK_COMPLETION_TOOL_NAME].sort())
+        expect(Object.keys(params.tools).sort()).toEqual(['ap_fetch_url', 'ap_read_result', 'ap_scrape_url', 'ap_web_search', TASK_COMPLETION_TOOL_NAME].sort())
         expect(params.models).toBe(RESEARCH_MODELS)
         expect(params.skills).toBeUndefined()
     })
 
-    it('lets a task save large outputs but not a researcher, which has no ap_run_code to read them', async () => {
+    it('lets both a task and a researcher save large outputs for ap_read_result', async () => {
         const saveFullOutput = vi.fn(async () => 'file_1')
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveFullOutput, tools: toolSet(['ap_web_search']) })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveFullOutput, tools: toolSet(['ap_web_search', 'ap_read_result']) })
 
         await tasks['ap_run_task'].execute?.({ title: 'Build', brief: 'Do it' }, EXECUTION_OPTIONS)
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
         expect(runAgentTurn.mock.calls[0][0].saveFullOutput).toBe(saveFullOutput)
-        expect(runAgentTurn.mock.calls[1][0].saveFullOutput).toBeUndefined()
+        expect(runAgentTurn.mock.calls[1][0].saveFullOutput).toBe(saveFullOutput)
+        expect(Object.keys(runAgentTurn.mock.calls[1][0].tools)).toContain('ap_read_result')
     })
 
     it('shows the latest step title on the card when the task sends no status', async () => {

@@ -1,4 +1,5 @@
-import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-utils'
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
@@ -125,6 +126,40 @@ export function createAgentSurfaceTools({ executeTool, taintState, eventEmitter,
             },
         }),
     }
+}
+
+export function createResultTools({ readFile, taintState }: {
+    readFile: (fileId: string) => Promise<Buffer>
+    taintState: TaintState
+}): ToolSet {
+    return {
+        [READ_RESULT_TOOL_NAME]: tool({
+            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Pick a JSON path and fields, keep list items by exact field values with where, search for text, or page with offset/limit; pass limit:1 to just count items. Use this instead of calling the tool again.',
+            inputSchema: z.object({
+                fileId: z.string().describe('The fileId from the "Output cut" notice'),
+                path: z.string().optional().describe('Where to read in a JSON result, e.g. "records", "messages[3].payload.headers". Omit for the root.'),
+                fields: z.array(z.string()).optional().describe('Keys to keep from each item or the object, dotted for nested ones, e.g. ["id", "name", "properties.email"]'),
+                where: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('Keep only list items whose fields equal these values, dotted keys allowed, e.g. {"status": "open", "owner.id": 7}'),
+                search: z.string().optional().describe('Only items or lines containing this text, case-insensitive'),
+                offset: z.number().int().min(0).optional().describe('First item (JSON list) or line (text) to return, 0-based'),
+                limit: z.number().int().min(1).max(500).optional().describe('How many items or lines (default 20 items / 200 lines)'),
+            }),
+            execute: async ({ fileId, path, fields, where, search, offset, limit }) => {
+                taintState.tainted = true
+                const { data: stored, error } = await tryCatch(() => loadResultFile({ readFile, fileId }))
+                if (error || isNil(stored)) {
+                    return { error: `Could not read file ${fileId}. Use the fileId from an "Output cut" notice in this conversation.` }
+                }
+                return toolResultView.read({ stored, fileId, ...spreadIfDefined('path', path), ...spreadIfDefined('fields', fields), ...spreadIfDefined('where', where), ...spreadIfDefined('search', search), ...spreadIfDefined('offset', offset), ...spreadIfDefined('limit', limit) })
+            },
+        }),
+    }
+}
+
+export async function loadResultFile({ readFile, fileId }: { readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
+    const text = (await readFile(fileId)).toString('utf8')
+    const { data: parsed } = tryCatchSync((): unknown => JSON.parse(text))
+    return parsed ?? text
 }
 
 export function createThinkingTools(): ToolSet {
