@@ -1,4 +1,4 @@
-import { FileType } from '@activepieces/shared'
+import { AgentRunSource, FileType } from '@activepieces/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetFile, mockGetData, mockFindConversation, mockGetUserProjects, mockMarkTurnAsHavingRead, mockCheckPermission } = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ describe('readAgentFile', () => {
     beforeEach(() => {
         mockGetFile.mockReset().mockResolvedValue(fileRecord({}))
         mockGetData.mockReset().mockResolvedValue({ data: Buffer.from('png'), fileName: 'cat.png', metadata: { mimetype: 'image/png', conversationId: 'conv-1' } })
-        mockFindConversation.mockReset().mockResolvedValue({ id: 'conv-1', userId: 'user-1' })
+        mockFindConversation.mockReset().mockResolvedValue({ id: 'conv-1', userId: 'user-1', source: AgentRunSource.CHAT, projectId: 'project-1' })
         mockGetUserProjects.mockReset().mockResolvedValue([{ id: 'project-1' }])
         mockMarkTurnAsHavingRead.mockReset().mockResolvedValue(undefined)
         mockCheckPermission.mockReset().mockReturnValue(null)
@@ -48,6 +48,21 @@ describe('readAgentFile', () => {
         await conversationRpc(log).readAgentFile({ platformId: 'platform-1', conversationId: 'conv-1', fileId: 'file-1', markReadForRunId: 'run-1' })
 
         expect(mockMarkTurnAsHavingRead).toHaveBeenCalledWith({ conversationId: 'conv-1', runId: 'run-1' })
+    })
+
+    it('lets a chat read a run log from any project its user can read runs in', async () => {
+        mockGetUserProjects.mockResolvedValue([{ id: 'project-1' }, { id: 'project-2' }])
+        mockGetFile.mockResolvedValue(fileRecord({ type: FileType.FLOW_RUN_LOG_SLICE, projectId: 'project-2', conversationId: null }))
+
+        await expect(read()).resolves.toBeDefined()
+    })
+
+    it.each([AgentRunSource.FLOW_STEP, AgentRunSource.AGENT, AgentRunSource.AGENT_BUILDER])('confines a %s run to its own project', async (source) => {
+        mockFindConversation.mockResolvedValue({ id: 'conv-1', userId: 'user-1', source, projectId: 'project-1' })
+        mockGetUserProjects.mockResolvedValue([{ id: 'project-1' }, { id: 'project-2' }])
+        mockGetFile.mockResolvedValue(fileRecord({ type: FileType.FLOW_RUN_LOG_SLICE, projectId: 'project-2', conversationId: null }))
+
+        await expect(read()).rejects.toThrow()
     })
 
     it('does not mark the turn when no run is given', async () => {
@@ -118,6 +133,6 @@ function read(): ReturnType<ReturnType<typeof conversationRpc>['readAgentFile']>
     return conversationRpc(log).readAgentFile({ platformId: 'platform-1', conversationId: 'conv-1', fileId: 'file-1' })
 }
 
-function fileRecord({ conversationId = 'conv-1', platformId = 'platform-1', type = FileType.FLOW_STEP_FILE }: { conversationId?: string | null, platformId?: string, type?: FileType }): Record<string, unknown> {
-    return { id: 'file-1', type, platformId, projectId: 'project-1', metadata: { mimetype: 'image/png', conversationId } }
+function fileRecord({ conversationId = 'conv-1', platformId = 'platform-1', projectId = 'project-1', type = FileType.FLOW_STEP_FILE }: { conversationId?: string | null, platformId?: string, projectId?: string, type?: FileType }): Record<string, unknown> {
+    return { id: 'file-1', type, platformId, projectId, metadata: { mimetype: 'image/png', conversationId } }
 }

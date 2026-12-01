@@ -48,7 +48,18 @@ function cutBodyOf(result: unknown): unknown {
 }
 
 function savedFileIdOf(output: unknown): string | null {
-    return [...render(output).matchAll(SAVED_FILE_PATTERN)].at(-1)?.[1] ?? null
+    const result = unwrapModelOutput(parseJsonText(output))
+    if (!wasCut(result)) {
+        return null
+    }
+    return textPartsOf(result)?.at(-1)?.match(SAVED_FILE_PATTERN)?.[1] ?? null
+}
+
+function unwrapModelOutput(output: unknown): unknown {
+    if (!isObject(output)) return output
+    if (output['type'] === 'json' && 'value' in output) return output['value']
+    if (output['type'] === 'content' && Array.isArray(output['value'])) return { content: output['value'] }
+    return output
 }
 
 function fitOutput({ parts, kept, maxChars, notice }: { parts: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string }): Record<string, unknown> {
@@ -290,7 +301,7 @@ const KEPT_FIELDS_CHARS = 1_000
 const SHAPE_FIELD_LIMIT = 8
 const SHAPE_KEY_CHARS = 40
 const SAVED_FILE_PREFIX = 'Full output is saved as file'
-const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`, 'g')
+const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`)
 const ENVELOPE_KEYS = ['content', 'structuredContent']
 const SMALLEST_LIMITS: ShrinkLimits = { maxStringLength: 40, maxArrayItems: 10 }
 

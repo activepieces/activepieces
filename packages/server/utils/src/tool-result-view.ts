@@ -41,16 +41,34 @@ function readText({ text, fileId, path, offset, limit, search, budget }: { text:
         if (offset >= matches.length) {
             return pastEnd({ offset, total: matches.length })
         }
-        const kept = linesWithinBudget({ lines: matches, start: offset, maxLines: limit, budget })
-        const end = offset + kept.length
-        return `${matches.length} line(s) contain "${search}", matches ${offset + 1}–${end} shown. Read around one without search, with offset: <line - 1>.\n${kept.join('\n')}${more({ fileId, path, search, offset: end, total: matches.length, limit })}`
+        return framedLines({
+            lines: matches,
+            offset,
+            limit,
+            budget,
+            header: (end) => `${matches.length} line(s) contain "${search}", matches ${offset + 1}–${end} shown. Read around one without search, with offset: <line - 1>.`,
+            footer: ({ end, total }) => more({ fileId, path, search, offset: end, total, limit }),
+        })
     }
     if (offset >= lines.length && lines.length > 0) {
         return pastEnd({ offset, total: lines.length })
     }
-    const kept = linesWithinBudget({ lines, start: offset, maxLines: limit, budget })
+    return framedLines({
+        lines,
+        offset,
+        limit,
+        budget,
+        header: (end) => `Lines ${offset + 1}–${end} of ${lines.length}:`,
+        footer: ({ end, total }) => more({ fileId, path, offset: end, total, limit }),
+    })
+}
+
+function framedLines({ lines, offset, limit, budget, header, footer }: { lines: string[], offset: number, limit: number, budget: number, header: (end: number) => string, footer: (page: { end: number, total: number }) => string }): string {
+    const widestEnd = Math.min(offset + limit, lines.length)
+    const frameBytes = Buffer.byteLength(`${header(widestEnd)}\n${footer({ end: widestEnd, total: widestEnd + 1 })}`, 'utf8')
+    const kept = linesWithinBudget({ lines, start: offset, maxLines: limit, budget: budget - frameBytes })
     const end = offset + kept.length
-    return `Lines ${offset + 1}–${end} of ${lines.length}:\n${kept.join('\n')}${more({ fileId, path, offset: end, total: lines.length, limit })}`
+    return `${header(end)}\n${kept.join('\n')}${footer({ end, total: lines.length })}`
 }
 
 function readJson({ payload, fileId, path, fields, where, offset, limit, search, budget }: { payload: unknown, fileId: string, path?: string, fields?: string[], where?: WhereFilter, offset: number, limit?: number, search?: string, budget: number }): string {
@@ -62,6 +80,9 @@ function readJson({ payload, fileId, path, fields, where, offset, limit, search,
         return readText({ text: target, fileId, path, offset, limit: limit ?? DEFAULT_LINE_LIMIT, search, budget })
     }
     const location = isNil(path) ? 'the root' : `"${path}"`
+    if (!Array.isArray(target) && (!isNil(search) || !isNil(where) || offset > 0)) {
+        return `search, where and offset filter a list or text, but the value at ${location} is ${isObject(target) ? 'an object' : `a ${target === null ? 'null' : typeof target}`}. ${listsIn({ value: target, path })}`
+    }
     if (!Array.isArray(target)) {
         return fitted({ header: `Value at ${location}:`, value: pick({ value: target, fields }), footer: missingFieldsNote({ values: [target], fields }), budget })
     }
@@ -75,6 +96,15 @@ function readJson({ payload, fileId, path, fields, where, offset, limit, search,
     const header = `Items ${offset + 1}–${end} of ${matching.length}${filterLabel({ where, search })} at ${location}:`
     const footer = `${missingFieldsNote({ values: items.slice(0, page.length), fields })}${more({ fileId, path, fields, where, search, offset: end, total: matching.length, limit })}`
     return fitted({ header, value: page, footer, budget })
+}
+
+function listsIn({ value, path }: { value: unknown, path?: string }): string {
+    const lists = isObject(value) ? Object.entries(value).filter(([, item]) => Array.isArray(item)) : []
+    if (lists.length === 0) {
+        return `${describeKeys(value)} Read it without them.`
+    }
+    const named = lists.slice(0, 20).map(([key, item]) => `"${isNil(path) ? key : `${path}.${key}`}" (${Array.isArray(item) ? item.length : 0} items)`)
+    return `Lists in it: ${named.join(', ')}. Pass one as path.`
 }
 
 function matchesSearch({ item, search }: { item: unknown, search?: string }): boolean {

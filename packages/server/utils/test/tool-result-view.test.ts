@@ -134,4 +134,25 @@ describe('toolResultView', () => {
         const lines = Array.from({ length: 5 }, (_, index) => `line ${index}`).join('\n')
         expect(toolResultView.read({ stored: mcpEnvelope(lines), fileId: 'f1', offset: 9 })).toBe('No items at offset 9; there are 5.')
     })
+
+    it('says search, where and offset need a list and names the lists when the value is an object', () => {
+        const stored = { results: [{ id: 1, status: 'open' }], paging: { next: 'abc' }, tags: ['a', 'b'] }
+
+        expect(toolResultView.read({ stored, fileId: 'f1', search: 'open' })).toBe('search, where and offset filter a list or text, but the value at the root is an object. Lists in it: "results" (1 items), "tags" (2 items). Pass one as path.')
+        expect(toolResultView.read({ stored: { body: stored }, fileId: 'f1', path: 'body', where: { status: 'open' } })).toContain('Lists in it: "body.results" (1 items), "body.tags" (2 items).')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'paging', offset: 3 })).toBe('search, where and offset filter a list or text, but the value at "paging" is an object. Top-level keys: next. Read it without them.')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'paging' })).toContain('Value at "paging":')
+    })
+
+    it('keeps a text page, its header and its More footer inside the read budget', () => {
+        const text = Array.from({ length: 2000 }, (_, index) => `row ${index} ${'z'.repeat(120)}`).join('\n')
+        const page = toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', limit: 500 })
+        const matches = toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', search: 'row', limit: 500 })
+
+        for (const read of [page, matches]) {
+            expect(read).toContain('[More: ap_read_result(')
+            expect(Buffer.byteLength(read, 'utf8')).toBeLessThanOrEqual(24 * 1024)
+            expect(Buffer.byteLength(read, 'utf8')).toBeGreaterThan(23 * 1024)
+        }
+    })
 })
