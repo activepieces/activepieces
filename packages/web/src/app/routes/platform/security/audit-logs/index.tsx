@@ -81,12 +81,20 @@ export default function AuditLogsPage() {
       type: 'select',
       title: t('Action'),
       accessorKey: 'action',
-      options: Object.values(ApplicationEventName).map((action) => {
-        return {
-          label: eventLabels[action],
-          value: action,
-        };
-      }),
+      options: Object.values(ApplicationEventName)
+        .filter(
+          (action) =>
+            action !== ApplicationEventName.OFFICIAL_PIECE_ADDED &&
+            action !==
+              ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED &&
+            action !== ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
+        )
+        .map((action) => {
+          return {
+            label: eventLabels[action],
+            value: action,
+          };
+        }),
       icon: Wand,
     },
     {
@@ -441,6 +449,8 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return {
         icon: <ShieldCheck className="size-4" />,
         tooltip: t('Authentication'),
@@ -670,6 +680,8 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return [];
     case ApplicationEventName.USER_INVITATION_SENT:
     case ApplicationEventName.USER_INVITATION_ACCEPTED:
@@ -765,6 +777,20 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
         rows.push({ label: t('Reason'), value: event.data.rejectionReason });
       }
       return rows;
+    }
+    case ApplicationEventName.OFFICIAL_PIECE_ADDED:
+    case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED:
+    case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED: {
+      const { piece } = event.data;
+      return [
+        { label: t('Piece'), value: piece.displayName },
+        {
+          label: t('Version'),
+          value: isNil(piece.previousVersion)
+            ? piece.version
+            : `${piece.previousVersion} → ${piece.version}`,
+        },
+      ];
     }
   }
 }
