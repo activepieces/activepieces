@@ -5,12 +5,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { noteStripMotion } from '@/features/chat/components/note-strip';
 import { useFollowAlong } from '@/features/chat/lib/follow/follow-along';
 import {
   ResourceRef,
   resourceRegistry,
 } from '@/features/chat/lib/resources/registry';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
 
 export function FollowFinishedNote() {
   const { pathname } = useLocation();
@@ -78,7 +78,7 @@ function FinishedNote({
           role="status"
           aria-live="polite"
           className={NOTE_CLASS}
-          {...noteMotion(reduced)}
+          {...noteStripMotion(reduced)}
         >
           <Check className="size-3.5" aria-hidden />
           {DONE_LABEL[kind]()}
@@ -95,27 +95,9 @@ const DONE_LABEL: Record<ApResourceKind, () => string> = {
 
 const FINISHED_VISIBLE_MS = 2600;
 
-function noteMotion(reduced: boolean | null) {
-  const rise = reduced ? 0 : NOTE_RISE_PX;
-  return {
-    initial: { opacity: 0, y: rise },
-    animate: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: MOTION.base, ease: MOTION.easeOut },
-    },
-    exit: {
-      opacity: 0,
-      y: rise,
-      transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-    },
-  };
-}
-
-const NOTE_RISE_PX = 4;
 const NOTE_CLASS =
   'pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center gap-1.5 bg-gray-1 px-1 text-xs text-gray-11';
 
 type FinishedEdit = { ref: ResourceRef; id: number; until: number };
 
-export const chatNote = { motion: noteMotion, CLASS: NOTE_CLASS };
+export const chatNote = { motion: noteStripMotion };
