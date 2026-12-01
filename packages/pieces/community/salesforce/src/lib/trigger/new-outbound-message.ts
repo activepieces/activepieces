@@ -4,7 +4,7 @@ import {
     TriggerStrategy,
     createTrigger,
 } from '@activepieces/pieces-framework';
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { salesforceAuth } from '../..';
 import { newOutboundMessageTriggerOutputSchema } from '../output-schemas';
 
@@ -15,7 +15,7 @@ export const newOutboundMessage = createTrigger({
     displayName: 'New Outbound Message',
     description: 'Fires when Salesforce sends an outbound message to this flow.',
     aiMetadata: {
-        description: 'Fires when Salesforce pushes an Outbound Message notification to this webhook, typically configured via a Workflow Rule or Flow action in Salesforce. The incoming SOAP XML payload is parsed and the event represents one or more notification objects, each carrying the affected sObject and its fields. Requires the Salesforce Outbound Message endpoint to point at this trigger\'s webhook URL.',
+        description: 'Fires when Salesforce pushes an Outbound Message notification to this webhook, typically configured via a Workflow Rule or Flow action in Salesforce. The incoming SOAP XML payload is parsed and the event is the list of Notification objects in the delivery, each with its Id and the affected sObject fields (keys keep the sf: prefix, for example sf:Id). Requests that carry no notification, such as health checks or empty posts, start no run. The trigger does not send a SOAP acknowledgement and does not drop Salesforce resends. Requires the Salesforce Outbound Message endpoint to point at this trigger\'s webhook URL.',
     },
     outputSchema: newOutboundMessageTriggerOutputSchema,
     props: {
@@ -32,60 +32,67 @@ export const newOutboundMessage = createTrigger({
             ].join('\n'),
         }),
     },
-    // See https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_om_outboundmessaging_notification.htm
-    sampleData: {
-        "soapenv:Envelope": {
-            "@_xmlns:soapenv": "http://schemas.xmlsoap.org/soap/envelope/",
-            "@_xmlns:xsd": "http://www.w3.org/2001/XMLSchema",
-            "@_xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
-            "soapenv:Body": {
-                "notifications": {
-                    "@_xmlns": "http://soap.sforce.com/2005/09/outbound",
-                    "OrganizationId": "00Dxx0000001gEREAY",
-                    "ActionId": "04kxx0000000007EAA",
-                    "SessionId": "00Dxx0000001gER!AQcAQH0dMHZfz972_fL234234_tL2F0M567657_o.6T4x3O3O2_E_i_j_k_l_m_n_o_p",
-                    "EnterpriseUrl": "https://yourInstance.salesforce.com/services/Soap/c/56.0/00Dxx0000001gER",
-                    "PartnerUrl": "https://yourInstance.salesforce.com/services/Soap/u/56.0/00Dxx0000001gER",
-                    "Notification": {
-                        "Id": "04lxx0000000007EAA",
-                        "sObject": {
-                            "@_xsi:type": "sf:Account",
-                            "@_xmlns:sf": "urn:sobject.enterprise.soap.sforce.com",
-                            "Id": "001xx000003D8i1AAC",
-                            "Name": "New Account From Webhook"
-                        }
-                    }
-                }
-            }
-        }
-    },
+    sampleData: [
+        {
+            Id: '04lxx0000000007EAA',
+            sObject: {
+                'sf:Id': '001xx000003D8i1AAC',
+                'sf:Name': 'New Account From Webhook',
+            },
+        },
+    ],
     type: TriggerStrategy.WEBHOOK,
     async onEnable() {
-        // Webhook triggers don't require setup
+        return;
     },
     async onDisable() {
-        // Webhook triggers don't require cleanup
+        return;
     },
     async run(context) {
-        const requestBody = context.payload.body as string;
-
-        const parser = new XMLParser({
-            attributeNamePrefix: "@_",
-            textNodeName: "#text",
-            ignoreAttributes: false,
-            parseTagValue: true,
-            parseAttributeValue: true,
-            trimValues: true,
-            isArray: (name: string) => {
-                return name === "Notification";
-            }
-        });
-        
-        const parsedData = parser.parse(requestBody);
-
-        const notifications = parsedData?.['soapenv:Envelope']?.['soapenv:Body']?.['notifications']?.['Notification'] || [];
-
-
-        return [notifications];
+        const notifications = extractNotifications(parseBody(context.payload.body));
+        return notifications.length === 0 ? [] : [notifications];
     },
 });
+
+function parseBody(body: unknown): unknown {
+    if (typeof body === 'string') {
+        return parseXml(body);
+    }
+    if (Buffer.isBuffer(body)) {
+        return parseXml(body.toString('utf8'));
+    }
+    return body;
+}
+
+function parseXml(xml: string): unknown {
+    const result = XMLValidator.validate(xml);
+    if (result !== true) {
+        return {};
+    }
+    return new XMLParser({ processEntities: false }).parse(xml);
+}
+
+function extractNotifications(parsed: unknown): Record<string, unknown>[] {
+    const envelope = pick({ value: parsed, keys: ['soapenv:Envelope', 'Envelope'] });
+    const body = pick({ value: envelope, keys: ['soapenv:Body', 'Body'] });
+    const container = pick({ value: body, keys: ['notifications'] });
+    const notification = pick({ value: container, keys: ['Notification'] });
+    const list = Array.isArray(notification) ? notification : [notification];
+    return list.filter(isRecord);
+}
+
+function pick({ value, keys }: { value: unknown; keys: string[] }): unknown {
+    if (!isRecord(value)) {
+        return undefined;
+    }
+    for (const key of keys) {
+        if (key in value) {
+            return value[key];
+        }
+    }
+    return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

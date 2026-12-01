@@ -8,6 +8,19 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Salesforce 0.11.0: polling triggers read every change once, and some fire differently
+
+- **New Case Attachment** fires once per attachment: a new Attachment, or a newly uploaded File once per Case it is linked to. Renaming, re-sharing, uploading a new version of a File, or linking an existing File to a Case no longer starts a run. File events now carry `ParentId` (the Case id), `Name`, `ContentType` and `CreatedDate` (the upload time).
+- **New or Updated File** watches `LastModifiedDate`, so sharing changes and other system-only updates no longer start a run.
+- **New Field History Event** always fills `ParentId` with the changed record id, and fails the check on an expired session, an API limit or a server error instead of reporting no changes.
+- **New Case in Queue** also fires for a Case that an Assignment Rule put in the queue and an agent took before the next check, and accepts a 15-character queue id.
+- **New Outbound Message** starts no run for requests without notifications, runs for Salesforce deliveries that were dropped before, and its sample data is the list of notifications a run emits.
+- All polling triggers page through every result, so loads of more than 200 records are no longer cut short.
+
+#### What you need to do
+
+Check flows that relied on the old runs, for example on attachment renames, File sharing changes or empty outbound requests, and remap fields from the New Outbound Message sample. Steps keep running on the version they were built with until you upgrade them.
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
