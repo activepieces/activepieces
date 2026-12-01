@@ -119,7 +119,7 @@ export const todoistListActivityLogAction = createAction({
             parent_item_id,
             date_from,
             date_to,
-            limit: isNil(limit) ? undefined : String(Math.min(limit - events.length, MAX_PAGE_SIZE)),
+            limit: isNil(limit) ? undefined : String(Math.min(limit, MAX_PAGE_SIZE)),
             cursor: cursor ?? undefined,
           },
           isNotUndefined

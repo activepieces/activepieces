@@ -45,11 +45,11 @@ describe('list activity log limit', () => {
     expect(urls[0].searchParams.get('limit')).toBe('5');
   });
 
-  test('pages in chunks of at most 200 and asks only for what is left', async () => {
+  test('keeps the page size constant across cursors and trims to limit', async () => {
     const urls = stubActivities({ total: Number.POSITIVE_INFINITY });
     const out = await run({ limit: 250 });
     expect(out.count).toBe(250);
-    expect(urls.map((u) => u.searchParams.get('limit'))).toEqual(['200', '50']);
+    expect(urls.map((u) => u.searchParams.get('limit'))).toEqual(['200', '200']);
     expect(urls[1].searchParams.get('cursor')).toBe('200');
   });
 
