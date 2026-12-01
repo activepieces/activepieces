@@ -473,7 +473,8 @@ import { AddEmailDomainAndSsoProviderTables1883000000000 } from './migration/pos
 import { BackfillEmailDomainFromPlatform1884000000000 } from './migration/postgres/1884000000000-BackfillEmailDomainFromPlatform'
 import { AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000 } from './migration/postgres/1885000000000-AddMultipleEmailDomainsEnabledToPlatformPlan'
 import { TurnOffPlatformAdminWriteForMcpClients1886000000000 } from './migration/postgres/1886000000000-TurnOffPlatformAdminWriteForMcpClients'
-import { AddEnvSettingsToPlatformConfiguration1887000000000 } from './migration/postgres/1887000000000-AddEnvSettingsToPlatformConfiguration'
+import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
+import { AddEnvSettingsToPlatformConfiguration1888000000000 } from './migration/postgres/1888000000000-AddEnvSettingsToPlatformConfiguration'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
@@ -974,7 +975,8 @@ export const getMigrations = (): (new () => Migration)[] => {
         BackfillEmailDomainFromPlatform1884000000000,
         AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000,
         TurnOffPlatformAdminWriteForMcpClients1886000000000,
-        AddEnvSettingsToPlatformConfiguration1887000000000,
+        BackfillSsoProviderFromPlatform1887000000000,
+        AddEnvSettingsToPlatformConfiguration1888000000000,
     ]
     return migrations
 }

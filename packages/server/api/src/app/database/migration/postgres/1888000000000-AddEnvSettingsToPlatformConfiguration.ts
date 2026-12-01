@@ -1,8 +1,8 @@
 import { QueryRunner } from 'typeorm'
 import { Migration } from '../../migration'
 
-export class AddEnvSettingsToPlatformConfiguration1887000000000 implements Migration {
-    name = 'AddEnvSettingsToPlatformConfiguration1887000000000'
+export class AddEnvSettingsToPlatformConfiguration1888000000000 implements Migration {
+    name = 'AddEnvSettingsToPlatformConfiguration1888000000000'
     breaking = false
     release = '0.95.0'
     transaction = true
