@@ -412,6 +412,17 @@ describe('clearStaleToolOutputs', () => {
         expect(cleared.messages[0]).toEqual({ role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: '[Earlier ap_explore_data result cleared to save context. Its full output is still saved: read it with ap_read_result({ fileId: "file_9" }) instead of calling the tool again.]' } }] })
     })
 
+    it('points a cleared web fetch at its saved file after the history is persisted and reloaded', async () => {
+        const comments = Array.from({ length: 500 }, (_, index) => ({ postId: Math.floor(index / 5) + 1, id: index + 1, email: `user${index + 1}@site.biz`, body: 'b'.repeat(150) }))
+        const bounded = await largeResultUtils.boundToolResult({ result: { url: 'https://jsonplaceholder.typicode.com/comments', content: JSON.stringify(comments, null, 2) }, toolName: 'ap_fetch_url', saveFullOutput: async () => 'LbnpQFK7XMptfQ97hbueh' })
+        const reloaded: ModelMessage[] = JSON.parse(JSON.stringify([
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'fetch', toolName: 'ap_fetch_url', output: { type: 'json', value: bounded } }] },
+            ...toolResults({ count: 12, chars: 39_000 }),
+        ]))
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages: reloaded, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(JSON.stringify(cleared.messages[0])).toContain('read it with ap_read_result({ fileId: \\"LbnpQFK7XMptfQ97hbueh\\" })')
+    })
+
     it('asks for a fresh call when a cleared result was not saved', () => {
         const messages: ModelMessage[] = [
             { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: 'x'.repeat(40_000) } }] },
