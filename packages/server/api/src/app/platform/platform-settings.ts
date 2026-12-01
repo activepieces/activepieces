@@ -1,15 +1,17 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { ApEdition, PlatformSettingKey, PlatformSettingSource, PlatformSettingView } from '@activepieces/shared'
+import { ApEdition, ApEnvironment, PlatformSettingKey, PlatformSettingSource, PlatformSettingView } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { repoFactory } from '../core/db/repo-factory'
 import { encryptUtils } from '../helper/encryption'
+import { pubsub } from '../helper/pubsub'
 import { system } from '../helper/system/system'
 import { AppSystemProp, environmentVariables } from '../helper/system/system-props'
 import { PlatformConfigurationEntity, PlatformConfigurationSchema } from './platform-configuration.entity'
 
 const platformConfigurationRepo = repoFactory(PlatformConfigurationEntity)
 
-const REFRESH_INTERVAL_MS = 10_000
+const CACHE_TTL_MS = 60 * 60 * 1000
+const INVALIDATION_CHANNEL = 'platform-settings-invalidation'
 
 let savedValues: SavedValues = {}
 let refreshTimer: NodeJS.Timeout | undefined
@@ -21,11 +23,31 @@ export const platformSettings = {
         }
         await platformSettings.refresh({ log })
         warnAboutEnvOnlySettings({ log })
-        if (isNil(refreshTimer)) {
-            refreshTimer = setInterval(() => {
-                platformSettings.refresh({ log }).catch(() => undefined)
-            }, REFRESH_INTERVAL_MS)
-            refreshTimer.unref()
+        if (!isNil(refreshTimer)) {
+            return
+        }
+        refreshTimer = setInterval(() => {
+            platformSettings.refresh({ log }).catch(() => undefined)
+        }, CACHE_TTL_MS)
+        refreshTimer.unref()
+        if (system.get(AppSystemProp.ENVIRONMENT) === ApEnvironment.TESTING) {
+            return
+        }
+        const { error } = await tryCatch(() => pubsub.subscribe(INVALIDATION_CHANNEL, () => {
+            platformSettings.refresh({ log }).catch(() => undefined)
+        }))
+        if (error) {
+            log.warn({ error }, '[platformSettings#init] Failed to subscribe to setting changes; other app instances will pick up a change within the cache lifetime')
+        }
+    },
+    async invalidate({ log }: { log: FastifyBaseLogger }): Promise<void> {
+        await platformSettings.refresh({ log })
+        if (system.get(AppSystemProp.ENVIRONMENT) === ApEnvironment.TESTING) {
+            return
+        }
+        const { error } = await tryCatch(() => pubsub.publish(INVALIDATION_CHANNEL, '1'))
+        if (error) {
+            log.warn({ error }, '[platformSettings#invalidate] Failed to notify other app instances of a setting change')
         }
     },
     async refresh({ log }: { log: FastifyBaseLogger }): Promise<void> {

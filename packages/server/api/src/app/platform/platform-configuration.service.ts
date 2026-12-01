@@ -129,7 +129,7 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
             })
         }
         if (!isEmpty(settingsPatch)) {
-            await platformSettings.refresh({ log })
+            await platformSettings.invalidate({ log })
         }
         return platformConfigurationRepo().findOneByOrFail({ platformId })
     },

@@ -36,6 +36,7 @@ export const SettingsSections = ({
                 view={row.view}
                 title={row.title}
                 description={row.description}
+                tip={row.tip}
                 control={control}
                 onReset={onReset}
                 disabled={disabled}
@@ -151,6 +152,9 @@ function getSections(): SectionDefinition[] {
           key: 'triggerDefaultPollInterval',
           title: t('Default polling interval (minutes)'),
           description: t('How often polling triggers check for new data.'),
+          tip: t(
+            'Applies to triggers that are turned on after you save. A flow that is already on keeps its current interval until you turn it off and on again.',
+          ),
         },
         {
           key: 'enableFlowOnPublish',
@@ -202,5 +206,10 @@ type SectionDefinition = {
   id: string;
   title: string;
   description: string;
-  rows: { key: PlatformSettingKey; title: string; description: string }[];
+  rows: {
+    key: PlatformSettingKey;
+    title: string;
+    description: string;
+    tip?: string;
+  }[];
 };

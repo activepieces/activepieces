@@ -1,5 +1,6 @@
 import { DefaultProjectRole, PlatformSettingView } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Info } from 'lucide-react';
 import { Control, useWatch } from 'react-hook-form';
 
 import { SettingsRow } from '@/app/components/admin';
@@ -21,6 +22,7 @@ export const SettingRow = ({
   view,
   title,
   description,
+  tip,
   control,
   onReset,
   disabled,
@@ -33,6 +35,12 @@ export const SettingRow = ({
       description={
         <div className="flex flex-col items-start gap-1">
           <span>{description}</span>
+          {tip !== undefined && (
+            <span className="flex items-start gap-1 text-xs text-gray-11">
+              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>{tip}</span>
+            </span>
+          )}
           <SourceHint
             view={view}
             isResetStaged={isResetStaged}
@@ -159,6 +167,7 @@ type SettingRowProps = {
   view: PlatformSettingView;
   title: string;
   description: string;
+  tip?: string;
   control: Control<SettingsFormValues>;
   onReset: (view: PlatformSettingView) => void;
   disabled: boolean;

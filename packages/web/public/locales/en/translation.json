@@ -4166,6 +4166,7 @@
   "Max webhook payload (MB)": "Max webhook payload (MB)",
   "The largest request body a webhook accepts.": "The largest request body a webhook accepts.",
   "Default polling interval (minutes)": "Default polling interval (minutes)",
+  "Applies to triggers that are turned on after you save. A flow that is already on keeps its current interval until you turn it off and on again.": "Applies to triggers that are turned on after you save. A flow that is already on keeps its current interval until you turn it off and on again.",
   "How often polling triggers check for new data.": "How often polling triggers check for new data.",
   "Turn flows on when published": "Turn flows on when published",
   "Publishing a flow also switches it on.": "Publishing a flow also switches it on.",

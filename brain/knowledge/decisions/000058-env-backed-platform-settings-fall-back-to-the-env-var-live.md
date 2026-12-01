@@ -7,7 +7,7 @@ icon: 🎚️
 
 ## Decision
 
-Eighteen settings that were env-only (SMTP, open sign-up, SCIM default role, table limits, poll interval, enable-on-publish, per-project concurrency, webhook timeout and payload size, execution data retention) are nullable columns on `platform_configuration`. Each resolves as saved value, then env var, then default. `NULL` means "not saved", so the env var keeps working until an admin saves a value. Saved values are held in a per-instance cache that refreshes every 10 seconds, and readers stay synchronous through `platformSettings`.
+Eighteen settings that were env-only (SMTP, open sign-up, SCIM default role, table limits, poll interval, enable-on-publish, per-project concurrency, webhook timeout and payload size, execution data retention) are nullable columns on `platform_configuration`. Each resolves as saved value, then env var, then default. `NULL` means "not saved", so the env var keeps working until an admin saves a value. Each app instance holds the saved values in memory so readers stay synchronous through `platformSettings`. A save reloads them on the saving instance and publishes an invalidation over Redis pub/sub, so every other instance reloads at once; an hourly reload is the safety net.
 
 ## Context
 
@@ -19,4 +19,4 @@ Seeding once would freeze today's env value into the row, so a later env edit wo
 
 ## Consequences
 
-Settings are install-wide: they come from the oldest platform's row, and Cloud ignores saved values and reads the env var. A saved change reaches other app instances within the refresh interval, not instantly. Worker-delivered settings (flow timeouts, file size, app webhook secrets) are left out, because workers fetch settings once on connect. Removing the env vars one release later is a breaking change that needs its own entry.
+Settings are install-wide: they come from the oldest platform's row, and Cloud ignores saved values and reads the env var. A saved change reaches other app instances as soon as the invalidation message arrives; an instance that misses the message catches up within the hour. Worker-delivered settings (flow timeouts, file size, app webhook secrets) are left out, because workers fetch settings once on connect. Removing the env vars one release later is a breaking change that needs its own entry.
