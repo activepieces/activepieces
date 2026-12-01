@@ -248,15 +248,20 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 }) : {}),
             }
 
+            const persistedProjectId = !isNil(projectId) && config.projects.some((p) => p.id === projectId) ? projectId : null
+            const projectState: { projectId: string | null } = { projectId: persistedProjectId ?? config.projects[0]?.id ?? null }
+            const runCodeProjectIds = config.runCodeProjectIds
+            const savedOutputReadable = (): boolean => isNil(runCodeProjectIds) || (!isNil(projectState.projectId) && runCodeProjectIds.includes(projectState.projectId))
+
             const allTools = buildToolSet({
                 runKey,
                 knowledgeBaseKey: isNil(config.platformTier) ? { provider, providerConfigId: config.providerConfigId } : {},
                 ctx, eventEmitter, log, taintState, mcpToolSet, webTools,
-                projects: config.projects, projectId, conversationId, runId, ...spreadIfDefined('flowRunId', flowRunId), platformId, userId, userEmail: config.userEmail,
+                projects: config.projects, projectState, conversationId, runId, ...spreadIfDefined('flowRunId', flowRunId), platformId, userId, userEmail: config.userEmail,
                 dryRun: dryRun ?? false, discoveryOnly: discoveryOnly ?? false,
                 emailEnabled: config.emailEnabled,
                 agentsAvailable: config.agentsAvailable,
-                runCodeAvailable: config.runCodeAvailable ?? true,
+                runCodeAvailable: isNil(runCodeProjectIds) || runCodeProjectIds.length > 0,
                 abortSignal: abortController.signal,
                 source,
                 configuredPieceTools,
@@ -292,7 +297,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                     const baseTools = agentWorkerTools.wrapToolsWithUserWaitBarrier({ tools: { ...allTools, ...agentWorkerTools.wrapToolsWithTaint({ tools: stepMcpToolSet, taintState }) } })
                     const taskTools = createTaskSubagentTools({
                         tools: baseTools, guides: config.guides, models: turnModels, researchModels: isNil(fastTurnModel) ? turnModels : [fastTurnModel], tier: config.tier,
-                        taskPrompt: config.taskSystemPrompt, creditsLeftFor, eventEmitter, abortSignal: abortController.signal, log, saveFullOutput,
+                        taskPrompt: config.taskSystemPrompt, creditsLeftFor, eventEmitter, abortSignal: abortController.signal, log, saveFullOutput, savedOutputReadable,
                         beginTask: (input) => ctx.apiClient.beginAgentTask({ platformId, conversationId, ...input }),
                         finishTask: (input) => ctx.apiClient.finishAgentTask({ platformId, conversationId, ...input }),
                     })
@@ -304,6 +309,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                     return runAgentTurn({
                         ...spreadIfDefined('stepCeiling', data.maxSteps),
                         saveFullOutput,
+                        savedOutputReadable,
                         creditsLeft: creditsLeftFor(MAIN_RUN_CREDIT_KEY),
                         models: turnModels,
                         fastModel: firstStepUsesFastModel({ source, dryRun, runsASavedAgent: !isNil(data.promptOverride) }) ? fastTurnModel : undefined,
@@ -655,7 +661,7 @@ function pickImageGenerator({ falApiKey, imageModelId, credentials, providerConf
     }
 }
 
-function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools, projects, projectId, conversationId, flowRunId, runId, platformId, userId, userEmail, dryRun, discoveryOnly, emailEnabled, agentsAvailable, runCodeAvailable, abortSignal, source, runKey, knowledgeBaseKey, configuredPieceTools, configuredFlowTools, configuredKnowledgeBaseTools, structuredOutput, captureStructured }: {
+function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools, projects, projectState, conversationId, flowRunId, runId, platformId, userId, userEmail, dryRun, discoveryOnly, emailEnabled, agentsAvailable, runCodeAvailable, abortSignal, source, runKey, knowledgeBaseKey, configuredPieceTools, configuredFlowTools, configuredKnowledgeBaseTools, structuredOutput, captureStructured }: {
     ctx: JobContext
     runKey: () => RunKey
     knowledgeBaseKey: { provider?: AIProviderName, providerConfigId?: string }
@@ -665,7 +671,7 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
     mcpToolSet: Record<string, unknown>
     webTools: ToolSet
     projects: Array<{ id: string, displayName: string, type: string }>
-    projectId: string | null
+    projectState: { projectId: string | null }
     conversationId: string
     flowRunId?: string
     runId?: string
@@ -748,11 +754,6 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         return { outcome: 'timeout' }
     }
 
-    // Restore the conversation's already-chosen project so a continued turn doesn't
-    // lose context and re-hit "No project selected"; otherwise default to the user's first
-    // project (getAgentConfig persists the same default) so the agent never starts project-less.
-    const persistedProjectId = !isNil(projectId) && projects.some((p) => p.id === projectId) ? projectId : null
-    const projectState: { projectId: string | null } = { projectId: persistedProjectId ?? projects[0]?.id ?? null }
     // Once the user picks a connection for a piece, that pick is authoritative for the rest of
     // the turn — injected as `auth` into piece-introspection tools so the model can't resolve
     // props/dropdowns against a guessed externalId. Keyed by normalized piece name.

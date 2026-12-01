@@ -1,4 +1,4 @@
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, Permission, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, chunk, ErrorCode, isFallbackWorthy, isNil, Permission, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
 import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
@@ -119,7 +119,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const actingRun = !dryRun && !discoveryOnly
         const emailEnabled = actingRun && carriesChatContext && smtpEmailSender(log).isSmtpConfigured()
         const agentsAvailable = actingRun && agentsSurfaceOn
-        const runCodeAvailable = await canRunCode({ userId, projectId: runScope.projectId, log })
+        const runCodeProjectIds = await projectsWhereUserCanRunCode({ userId, projectIds: scopedProjects.map((p) => p.id), log })
         const fetchAvailable = !dryRun
         // Tavily takes precedence over native LLM search; native is only the no-Tavily fallback.
         const tavilySearchAvailable = !isNil(aiTools.webSearch)
@@ -383,7 +383,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             aiTools,
             emailEnabled,
             agentsAvailable,
-            runCodeAvailable,
+            runCodeProjectIds,
             userEmail: runUserEmail,
             source: conversation.source,
             ...tierFieldsOf({ tierRun }),
@@ -392,9 +392,15 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
 
 })
 
-async function canRunCode({ userId, projectId, log }: { userId: string, projectId: string, log: FastifyBaseLogger }): Promise<boolean> {
-    const checker = await resolvePermissionChecker({ userId, projectId, log })
-    return isNil(checker.check(Permission.WRITE_RUN, 'ap_run_code'))
+async function projectsWhereUserCanRunCode({ userId, projectIds, log }: { userId: string, projectIds: string[], log: FastifyBaseLogger }): Promise<string[]> {
+    return chunk(projectIds, RUN_CODE_CHECK_BATCH_SIZE).reduce<Promise<string[]>>(async (previous, batch) => {
+        const found = await previous
+        const runnable = await Promise.all(batch.map(async (projectId) => {
+            const checker = await resolvePermissionChecker({ userId, projectId, log })
+            return isNil(checker.check(Permission.WRITE_RUN, 'ap_run_code'))
+        }))
+        return [...found, ...batch.filter((_, index) => runnable[index])]
+    }, Promise.resolve([]))
 }
 
 function withLeadingNote({ content, note }: { content: UserContent, note: TextPart }): UserContent {
@@ -440,5 +446,6 @@ function tierFieldsOf({ tierRun }: { tierRun: AgentTierRun | null }): Pick<Agent
 }
 
 const TOOL_SCHEMA_TOKEN_ESTIMATE = 12_000
+const RUN_CODE_CHECK_BATCH_SIZE = 10
 
 type CompactionCandidate = { config: GetProviderConfigResponse, modelId: string }

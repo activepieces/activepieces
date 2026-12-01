@@ -40,6 +40,27 @@ describe('boundToolOutputs', () => {
         expect(saveFullOutput).not.toHaveBeenCalled()
     })
 
+    it('follows the current project: no save while it cannot run code there, saves once switched to one where it can', async () => {
+        const saveFullOutput = vi.fn().mockResolvedValue('file_1')
+        const projectState = { projectId: 'viewer-project' }
+        const runCodeProjectIds = ['writer-project']
+        const bounded = boundToolOutputs({
+            tools: { ...toolSet, ap_run_code: echoTool },
+            saveFullOutput,
+            savedOutputReadable: () => runCodeProjectIds.includes(projectState.projectId),
+            onCut: () => undefined,
+        })
+
+        expect(await bounded['ap_fetch'].execute?.({}, OPTIONS)).toEqual(BIG_RESULT)
+        expect(saveFullOutput).not.toHaveBeenCalled()
+
+        projectState.projectId = 'writer-project'
+        const output = await bounded['ap_fetch'].execute?.({}, OPTIONS)
+
+        expect(JSON.stringify(output).length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
+        expect(saveFullOutput).toHaveBeenCalledTimes(1)
+    })
+
     it('hands back the uncut output of a cut result under its call id', async () => {
         const cuts: Array<{ toolCallId: string, rawOutput: unknown }> = []
         const bounded = boundToolOutputs({ tools: { ...toolSet, ap_run_code: echoTool }, saveFullOutput: undefined, onCut: (cut) => cuts.push(cut) })
