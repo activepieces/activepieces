@@ -132,6 +132,7 @@ export function MultiQuestionForm({
   }
 
   function handleSkip() {
+    if (isLastStep && (submitted || disabled)) return;
     const answersWithoutSkipped = withoutStep({
       record: answers,
       step: currentStep,
@@ -139,7 +140,6 @@ export function MultiQuestionForm({
     setAnswers(answersWithoutSkipped);
     setAnswerValues((prev) => withoutStep({ record: prev, step: currentStep }));
     if (isLastStep) {
-      if (submitted || disabled) return;
       const lines = buildRecap(answersWithoutSkipped);
       if (lines.length === 0) {
         onDismiss?.();

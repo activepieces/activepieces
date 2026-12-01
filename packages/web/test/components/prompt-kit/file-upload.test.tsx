@@ -21,7 +21,7 @@ describe('FileUpload with a drop scope', () => {
           <div ref={scope}>composer</div>
         </FileUpload>
         <div data-testid="other-zone">brand image</div>
-      </>
+      </>,
     );
     const other = screen.getByTestId('other-zone');
     const file = new File(['a'], 'logo.png', { type: 'image/png' });
@@ -43,7 +43,7 @@ describe('FileUpload with a drop scope', () => {
         <div ref={scope} data-testid="composer">
           composer
         </div>
-      </FileUpload>
+      </FileUpload>,
     );
     const file = new File(['a'], 'leads.csv', { type: 'text/csv' });
 
