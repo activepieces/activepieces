@@ -163,7 +163,8 @@ dayjs.extend(isSameOrBefore);
 		}
 		const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-		let url = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/`;
+		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/`;
+		let url = worksheetPath;
 
 		if (!range) {
 			url += 'usedRange(valuesOnly=true)';
@@ -187,9 +188,17 @@ dayjs.extend(isSameOrBefore);
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
 
-		const startRow = getStartRow(response.address);
-		const headerIdx = headerRow ? headerRow - startRow : -1;
-		const dataStartIdx = Math.max(0, firstDataRow ? firstDataRow - startRow : headerIdx + 1);
+		const start = getStartCell(response.address);
+		const headerIdx = headerRow ? headerRow - start.row : -1;
+		const dataStartIdx = Math.max(0, firstDataRow ? firstDataRow - start.row : headerIdx + 1);
+		const columnOffset = hasFilters
+			? (await getHeaderStartColumn({ client, worksheetPath })) - start.column
+			: 0;
+		const rowFilters = filters.map((filter) =>
+			typeof filter.filterColumn === 'number'
+				? { ...filter, filterColumn: filter.filterColumn + columnOffset }
+				: filter,
+		);
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
 
 		const result = [];
@@ -197,7 +206,7 @@ dayjs.extend(isSameOrBefore);
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters(filters, row)) {
+			if (hasFilters && !evaluateFilters(rowFilters, row)) {
 				continue;
 			}
 			if (headers) {
@@ -221,9 +230,19 @@ type ColumnFilter = {
 	filterValue?: string;
 };
 
-function getStartRow(address: string | null | undefined): number {
-	const match = address?.match(/!\$?[A-Za-z]*\$?(\d+)/);
-	return match ? Number(match[1]) : 1;
+function getStartCell(address: string | null | undefined): { row: number; column: number } {
+	const match = address?.split('!').pop()?.match(/^\$?([A-Za-z]*)\$?(\d*)/);
+	const letters = (match?.[1] ?? '').toUpperCase();
+	const column = letters ? [...letters].reduce((acc, ch) => acc * 26 + ch.charCodeAt(0) - 64, 0) - 1 : 0;
+	return { row: match?.[2] ? Number(match[2]) : 1, column };
+}
+
+async function getHeaderStartColumn({ client, worksheetPath }: { client: Client; worksheetPath: string }): Promise<number> {
+	const headerRange: WorkbookRange = await client
+		.api(`${worksheetPath}range(address='A1:ZZ1')/usedRange`)
+		.select('address')
+		.get();
+	return getStartCell(headerRange.address).column;
 }
 
 function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
