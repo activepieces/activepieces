@@ -28,16 +28,9 @@ async function findAndUpdateDocuments({
     };
   }
 
-  if (await isTimeSeriesCollection({ client, collection })) {
-    const updateResult = await collection.updateMany(filter, update, { upsert });
-    const updatedDocuments = await collection.find(filter).toArray();
-    return {
-      matchedCount: updateResult.matchedCount,
-      modifiedCount: updateResult.modifiedCount,
-      upsertedCount: updateResult.upsertedCount,
-      upsertedId: updateResult.upsertedId,
-      documents: updatedDocuments,
-    };
+  const kind = await inspectCollection({ client, collection });
+  if (kind === 'timeseries') {
+    return updateTimeSeries({ collection, filter, update, upsert });
   }
 
   const matchedIds = (
@@ -60,7 +53,39 @@ async function findAndUpdateDocuments({
     };
   }
 
-  const mode = await chooseUpdateMode({ client, collection });
+  const firstId = matchedIds[0];
+  if (kind === 'unknown' && firstId !== undefined) {
+    const probe = await tryCatch(() =>
+      updateOneById({ collection, filter, update, id: firstId }),
+    );
+    if (probe.error) {
+      if (isTimeSeriesRejection({ error: probe.error })) {
+        return updateTimeSeries({ collection, filter, update, upsert });
+      }
+      throw probe.error;
+    }
+    const rest = await updateEachById({
+      client,
+      collection,
+      filter,
+      update,
+      ids: matchedIds.slice(1),
+      mode: 'per-document',
+    });
+    const first = probe.data;
+    return {
+      matchedCount: rest.matchedCount + (first.matched ? 1 : 0),
+      modifiedCount: rest.modifiedCount + first.modifiedCount,
+      upsertedCount: 0,
+      upsertedId: null,
+      documents:
+        first.matched && first.document !== null
+          ? [first.document, ...rest.documents]
+          : rest.documents,
+    };
+  }
+
+  const mode = await chooseUpdateMode({ client, kind });
   const batchResult = await updateEachById({
     client,
     collection,
@@ -224,52 +249,67 @@ async function updateOneById({
   return { matched: true, modifiedCount: result.modifiedCount, document };
 }
 
-async function isTimeSeriesCollection({
+async function updateTimeSeries({
+  collection,
+  filter,
+  update,
+  upsert,
+}: {
+  collection: Collection<Document>;
+  filter: Document;
+  update: Document;
+  upsert: boolean;
+}) {
+  const updateResult = await collection.updateMany(filter, update, { upsert });
+  const updatedDocuments = await collection.find(filter).toArray();
+  return {
+    matchedCount: updateResult.matchedCount,
+    modifiedCount: updateResult.modifiedCount,
+    upsertedCount: updateResult.upsertedCount,
+    upsertedId: updateResult.upsertedId,
+    documents: updatedDocuments,
+  };
+}
+
+async function inspectCollection({
   client,
   collection,
 }: {
   client: MongoClient;
   collection: Collection<Document>;
-}): Promise<boolean> {
+}): Promise<CollectionKind> {
   const { data: info, error } = await tryCatch(() =>
     client
       .db(collection.dbName)
       .listCollections({ name: collection.collectionName }, { nameOnly: false })
       .next(),
   );
-  if (error) {
-    return false;
+  if (error || info === null || info === undefined) {
+    return 'unknown';
   }
-  return info !== null && info !== undefined && info.type === 'timeseries';
+  if (info.type === 'timeseries') {
+    return 'timeseries';
+  }
+  if (info.type === 'collection' && info.options?.['capped'] !== true) {
+    return 'plain';
+  }
+  return 'restricted';
 }
 
 async function chooseUpdateMode({
   client,
-  collection,
+  kind,
 }: {
   client: MongoClient;
-  collection: Collection<Document>;
+  kind: CollectionKind;
 }): Promise<UpdateMode> {
   const hello = await client.db('admin').command({ hello: 1 });
   const replicated = typeof hello['setName'] === 'string' || hello['msg'] === 'isdbgrid';
-  if (!replicated) {
-    return 'per-document';
-  }
-  const { data: info, error } = await tryCatch(() =>
-    client
-      .db(collection.dbName)
-      .listCollections({ name: collection.collectionName }, { nameOnly: false })
-      .next(),
-  );
-  if (error) {
-    return 'per-document';
-  }
-  const plainCollection =
-    info !== null &&
-    info !== undefined &&
-    info.type === 'collection' &&
-    info.options?.['capped'] !== true;
-  return plainCollection ? 'transaction' : 'per-document';
+  return replicated && kind === 'plain' ? 'transaction' : 'per-document';
+}
+
+function isTimeSeriesRejection({ error }: { error: unknown }): boolean {
+  return error instanceof MongoServerError && /time-?series/i.test(error.message);
 }
 
 function isTransactionUnsupported({ error }: { error: unknown }): boolean {
@@ -318,6 +358,8 @@ type BatchResult = {
 };
 
 type UpdateMode = 'transaction' | 'per-document';
+
+type CollectionKind = 'timeseries' | 'plain' | 'restricted' | 'unknown';
 
 type DocumentOutcome = {
   matched: boolean;
