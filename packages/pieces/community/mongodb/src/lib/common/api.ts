@@ -28,6 +28,18 @@ async function findAndUpdateDocuments({
     };
   }
 
+  if (await isTimeSeriesCollection({ client, collection })) {
+    const updateResult = await collection.updateMany(filter, update, { upsert });
+    const updatedDocuments = await collection.find(filter).toArray();
+    return {
+      matchedCount: updateResult.matchedCount,
+      modifiedCount: updateResult.modifiedCount,
+      upsertedCount: updateResult.upsertedCount,
+      upsertedId: updateResult.upsertedId,
+      documents: updatedDocuments,
+    };
+  }
+
   const matchedIds = (
     await collection.find(filter, { projection: { _id: 1 } }).toArray()
   ).map((document) => document._id);
@@ -210,6 +222,25 @@ async function updateOneById({
   }
   const document = await collection.findOne({ _id: id });
   return { matched: true, modifiedCount: result.modifiedCount, document };
+}
+
+async function isTimeSeriesCollection({
+  client,
+  collection,
+}: {
+  client: MongoClient;
+  collection: Collection<Document>;
+}): Promise<boolean> {
+  const { data: info, error } = await tryCatch(() =>
+    client
+      .db(collection.dbName)
+      .listCollections({ name: collection.collectionName }, { nameOnly: false })
+      .next(),
+  );
+  if (error) {
+    return false;
+  }
+  return info !== null && info !== undefined && info.type === 'timeseries';
 }
 
 async function chooseUpdateMode({
