@@ -360,6 +360,12 @@ describe('resolveNamedModelId', () => {
         }
     })
 
+    it('refuses a model OpenRouter retired, so a step saved with it fails as the user\'s to fix instead of as our outage', () => {
+        for (const modelId of ['google/gemini-2.5-flash', 'google/gemini-2.5-pro']) {
+            expect(denialFor({ modelName: modelId }), modelId).toMatchObject({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityType: AI_PROVIDER_ENTITY_TYPES.provider } })
+        }
+    })
+
     it('refuses an empty or junk model name without mistaking it for a tier', () => {
         for (const modelName of ['', '../../etc/passwd', 'anthropic/claude-haiku-4.5 ']) {
             expect(denialFor({ modelName })?.code, JSON.stringify(modelName)).toBe(ErrorCode.ENTITY_NOT_FOUND)
