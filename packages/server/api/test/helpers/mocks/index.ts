@@ -1,6 +1,6 @@
 import { AIProviderName, apId, assertNotNullOrUndefined, isNil, ProjectRole, RoleType } from '@activepieces/core-utils'
 import { LATEST_CONTEXT_VERSION, PieceMetadata } from '@activepieces/pieces-framework'
-import { AIProvider, ApiKey, AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, ApplicationEvent, ApplicationEventName, Cell, ColorName, EventDestinationFormat, EventDestinationScope, Field, FieldType, File, FileCompression, FileLocation, FileType, Flow, FlowOperationStatus, FlowRun, FlowRunStatus, FlowStatus, FlowTriggerType, FlowVersion, FlowVersionState, Folder, GitBranchType, GitRepo, InvitationStatus, InvitationType, KeyAlgorithm, LATEST_FLOW_SCHEMA_VERSION, OAuthApp, OtpModel, OtpState, OtpType, PackageType, PiecesFilterType, PieceTrigger, PieceType, Platform, PlatformPlan, PlatformRole, Project, ProjectIcon, ProjectMember, ProjectPlan, ProjectRelease, ProjectReleaseType, ProjectType, Record, RunEnvironment, SigningKey, Table, Template, TemplateStatus, TemplateType, User, UserIdentity, UserIdentityProvider, UserInvitation, UserStatus } from '@activepieces/shared'
+import { AIProvider, ApiKey, AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, ApplicationEvent, ApplicationEventName, Cell, ColorName, EventDestinationFormat, EventDestinationScope, Field, FieldType, File, FileCompression, FileLocation, FileType, Flow, FlowOperationStatus, FlowRun, FlowRunStatus, FlowStatus, FlowTriggerType, FlowVersion, FlowVersionState, Folder, GitBranchType, GitRepo, InvitationStatus, InvitationType, KeyAlgorithm, LATEST_FLOW_SCHEMA_VERSION, OAuthApp, OtpModel, OtpState, OtpType, PackageType, PiecesFilterType, PieceTrigger, PieceType, Platform, PlatformPlan, PlatformRole, Project, ProjectIcon, ProjectMember, ProjectPlan, ProjectRelease, ProjectReleaseType, ProjectType, Record, RunEnvironment, SigningKey, SsoProviderProtocol, SsoProviderStatus, Table, Template, TemplateStatus, TemplateType, User, UserIdentity, UserIdentityProvider, UserInvitation, UserStatus } from '@activepieces/shared'
 import { faker } from '@faker-js/faker'
 import bcrypt from 'bcrypt'
 import dayjs from 'dayjs'
@@ -620,6 +620,7 @@ export const mockAndSaveBasicSetup = async (params?: MockBasicSetupParams): Prom
 
     await databaseConnection().getRepository('platform').save(mockPlatform)
     await saveEmailDomainOfMockPlatform(mockPlatform)
+    await saveSsoProviderOfMockPlatform(mockPlatform)
     const hasPlanTable = databaseConnection().hasMetadata(PlatformPlanEntity)
     if (hasPlanTable) {
         const mockPlatformPlan = createMockPlatformPlan({
@@ -664,6 +665,20 @@ export const saveEmailDomainOfMockPlatform = async (platform: Platform): Promise
         verificationStatus: platform.ssoDomainVerification.status,
         verificationRecordValue: platform.ssoDomainVerification.record.value,
     })
+}
+
+export const saveSsoProviderOfMockPlatform = async (platform: Platform): Promise<void> => {
+    const saml = platform.federatedAuthProviders?.saml
+    if (isNil(saml)) {
+        return
+    }
+    await databaseConnection().getRepository('sso_provider').createQueryBuilder().insert().values({
+        id: apId(),
+        platformId: platform.id,
+        protocol: SsoProviderProtocol.SAML,
+        status: SsoProviderStatus.ENABLED,
+        config: { ...saml, spEntityId: 'Activepieces' },
+    }).orIgnore().execute()
 }
 
 type MockBasicSetupWithApiKey = MockBasicSetup & { mockApiKey: ApiKey & { value: string } }
