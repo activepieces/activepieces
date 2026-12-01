@@ -364,10 +364,13 @@ export const excelCommon = {
 		return response.body['values'] ?? [];
 	},
 	uniqueHeaderKeys: function ({ headers, startColumn }: { headers: unknown[]; startColumn: number }): string[] {
-		return headers.reduce<string[]>((keys, header, index) => {
-			const text = String(header ?? '');
-			const key = keys.includes(text) || text === '__proto__' ? excelCommon.numberToColumnName(startColumn + index + 1) : text;
-			return [...keys, key];
+		const texts = headers.map((header) => String(header ?? ''));
+		return texts.reduce<string[]>((keys, text, index) => {
+			if (!keys.includes(text) && text !== '__proto__') {
+				return [...keys, text];
+			}
+			const letter = excelCommon.numberToColumnName(startColumn + index + 1);
+			return [...keys, firstFreeName({ base: letter, taken: [...texts, ...keys] })];
 		}, []);
 	},
 	numberToColumnName: function (num: number): string {
@@ -416,9 +419,7 @@ export const excelCommon = {
 };
 
 export function valueFieldKeys({ headers, startColumn }: { headers: unknown[]; startColumn: number }): string[] {
-	return excelCommon
-		.uniqueHeaderKeys({ headers, startColumn })
-		.map((key, index) => (key === '' ? excelCommon.numberToColumnName(startColumn + index + 1) : key));
+	return valueFieldNames({ headers, startColumn }).map((name) => `${HEADER_KEY_PREFIX}${encodeURIComponent(name).replace(/\./g, '%2E')}`);
 }
 
 export function valuesToRow({
@@ -434,8 +435,8 @@ export function valuesToRow({
 	if (entries.length === 0) {
 		throw new Error('Values is empty. Fill in at least one column.');
 	}
-	const keys = valueFieldKeys({ headers, startColumn });
-	const cells = entries.map(([key, value]) => ({ index: columnIndexForKey({ key, keys }), value }));
+	const names = valueFieldNames({ headers, startColumn });
+	const cells = entries.map(([key, value]) => ({ index: columnIndexForKey({ key, names }), value }));
 	const row: unknown[] = new Array(Math.max(...cells.map((cell) => cell.index)) + 1).fill(null);
 	cells.forEach((cell) => {
 		row[cell.index] = cell.value;
@@ -443,13 +444,40 @@ export function valuesToRow({
 	return row;
 }
 
-function columnIndexForKey({ key, keys }: { key: string; keys: string[] }): number {
-	const headerIndex = keys.indexOf(key);
-	if (headerIndex !== -1) {
-		return headerIndex;
+function valueFieldNames({ headers, startColumn }: { headers: unknown[]; startColumn: number }): string[] {
+	const named = headers.map((header, index) =>
+		String(header ?? '') === '' ? excelCommon.numberToColumnName(startColumn + index + 1) : header,
+	);
+	return excelCommon.uniqueHeaderKeys({ headers: named, startColumn });
+}
+
+function columnIndexForKey({ key, names }: { key: string; names: string[] }): number {
+	if (key.startsWith(HEADER_KEY_PREFIX)) {
+		return headerIndex({ name: decodeURIComponent(key.slice(HEADER_KEY_PREFIX.length)), names });
 	}
 	if (/^\d+$/.test(key)) {
 		return Number(key);
 	}
-	throw new Error(`Column "${key}" not found. Headers: ${keys.join(', ')}`);
+	return headerIndex({ name: key, names });
 }
+
+function headerIndex({ name, names }: { name: string; names: string[] }): number {
+	const index = names.indexOf(name);
+	if (index === -1) {
+		throw new Error(`Column "${name}" not found. Headers: ${names.join(', ')}`);
+	}
+	return index;
+}
+
+function firstFreeName({ base, taken }: { base: string; taken: string[] }): string {
+	if (!taken.includes(base)) {
+		return base;
+	}
+	let suffix = 2;
+	while (taken.includes(`${base}_${suffix}`)) {
+		suffix++;
+	}
+	return `${base}_${suffix}`;
+}
+
+const HEADER_KEY_PREFIX = 'h:';

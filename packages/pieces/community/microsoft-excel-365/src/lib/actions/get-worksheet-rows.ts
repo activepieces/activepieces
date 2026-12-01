@@ -142,7 +142,7 @@ dayjs.extend(isSameOrBefore);
 						}),
 						filterValue: Property.ShortText({
 							displayName: 'Filter Value',
-							description: 'For In List, separate values with commas. For dates, use YYYY-MM-DD.',
+							description: 'For In List, separate values with commas. For dates, use YYYY-MM-DD. Text dates like 05/06/2026 are read month-first.',
 							required: false,
 						}),
 					},
@@ -188,14 +188,20 @@ dayjs.extend(isSameOrBefore);
 		const start = getStartCell(response.address);
 		const headerIdx = headerRow ? headerRow - start.row : -1;
 		const dataStartIdx = Math.max(0, firstDataRow ? firstDataRow - start.row : headerIdx + 1);
-		const columnOffset = hasFilters
-			? (await getHeaderRow({ client, worksheetPath })).startColumn - start.column
-			: 0;
-		const rowFilters = filters.map((filter) =>
-			typeof filter.filterColumn === 'number'
-				? { ...filter, filterColumn: filter.filterColumn + columnOffset }
-				: filter,
-		);
+		const headerStartColumn = hasFilters ? (await getHeaderRow({ client, worksheetPath })).startColumn : start.column;
+		const rowWidth = rows[0]?.length ?? 0;
+		const rowFilters = filters.map((filter) => {
+			if (typeof filter.filterColumn !== 'number') {
+				return filter;
+			}
+			const filterColumn = filter.filterColumn + headerStartColumn - start.column;
+			if (filterColumn < 0 || filterColumn >= rowWidth) {
+				throw new Error(
+					`Filter column ${excelCommon.numberToColumnName(headerStartColumn + filter.filterColumn + 1)} is outside the Range ${(response.address ?? '').split('!').pop()}.`,
+				);
+			}
+			return { ...filter, filterColumn };
+		});
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
 		const headerKeys = headers ? excelCommon.uniqueHeaderKeys({ headers, startColumn: start.column }) : null;
 

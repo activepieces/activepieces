@@ -1,5 +1,5 @@
 import { DropdownOption, DynamicPropsValue, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
-import { createMSGraphClient, getHeaderRow, getHeaders } from './helpers';
+import { createMSGraphClient, getHeaderRow, getHeaders, numberToColumnName } from './helpers';
 import { valueFieldKeys } from './common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { Drive, DriveItem, Site } from '@microsoft/microsoft-graph-types';
@@ -397,7 +397,7 @@ export const commonProps = {
 					valueFieldKeys({ headers, startColumn }).map((key, index) => [
 						key,
 						Property.ShortText({
-							displayName: String(headers[index] ?? '') || key,
+							displayName: String(headers[index] ?? '') || numberToColumnName(startColumn + index + 1),
 							required: false,
 							defaultValue: '',
 						}),
