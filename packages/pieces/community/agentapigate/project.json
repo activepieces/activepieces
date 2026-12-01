@@ -1,0 +1,40 @@
+{
+  "name": "pieces-agentapigate",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/pieces/community/agentapigate/src",
+  "projectType": "library",
+  "release": {
+    "version": {
+      "generatorOptions": {
+        "packageRoot": "dist/{projectRoot}",
+        "currentVersionResolver": "git-tag"
+      }
+    }
+  },
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "options": {
+        "outputPath": "dist/packages/pieces/community/agentapigate",
+        "tsConfig": "packages/pieces/community/agentapigate/tsconfig.lib.json",
+        "packageJson": "packages/pieces/community/agentapigate/package.json",
+        "main": "packages/pieces/community/agentapigate/src/index.ts",
+        "assets": [
+          "packages/pieces/community/agentapigate/*.md"
+        ],
+        "buildableProjectDepsInPackageJsonType": "dependencies",
+        "updateBuildableProjectDepsInPackageJson": true
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "outputs": [
+        "{options.outputFile}"
+      ]
+    }
+  }
+}
