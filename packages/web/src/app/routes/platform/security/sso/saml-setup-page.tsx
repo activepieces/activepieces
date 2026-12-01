@@ -4,10 +4,10 @@ import {
   formErrors,
   PlatformWithoutSensitiveData,
   SsoDomainVerificationStatus,
-  UpdatePlatformRequestBody,
+  SsoProviderStatus,
+  SsoProviderSummary,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { TriangleAlert } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -16,7 +16,6 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
-import { platformApi } from '@/api/platforms-api';
 import {
   AdminPage,
   AdminPageHeader,
@@ -28,6 +27,7 @@ import { DomainVerification } from '@/app/routes/platform/security/sso/domain-ve
 import { FormActions } from '@/app/routes/platform/security/sso/form-actions';
 import { MethodConfirmDialog } from '@/app/routes/platform/security/sso/method-confirm-dialog';
 import { SamlDeletionWarning } from '@/app/routes/platform/security/sso/saml-deletion-warning';
+import { signInPeopleCopy } from '@/app/routes/platform/security/sso/sign-in-people-copy';
 import { ssoPaths } from '@/app/routes/platform/security/sso/sso-paths';
 import { useSignInMethods } from '@/app/routes/platform/security/sso/use-sign-in-methods';
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
@@ -45,7 +45,11 @@ import {
 } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { emailDomainQueries } from '@/features/platform-admin';
+import {
+  emailDomainQueries,
+  ssoProviderMutations,
+  ssoProviderQueries,
+} from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -53,27 +57,45 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export const SamlSetupPage = () => {
-  const {
-    data: domains,
-    isLoading,
-    isError,
-    refetch,
-  } = emailDomainQueries.useEmailDomains();
-  if (isLoading) {
+  const domainsQuery = emailDomainQueries.useEmailDomains();
+  const providerQuery = ssoProviderQueries.useSamlProvider();
+  if (domainsQuery.isLoading || providerQuery.isLoading) {
     return null;
   }
-  if (isError && !domains) {
+  if (domainsQuery.isError && !domainsQuery.data) {
     return (
-      <DataFetchErrorState entity={t('domains')} onRetry={() => refetch()} />
+      <DataFetchErrorState
+        entity={t('domains')}
+        onRetry={() => domainsQuery.refetch()}
+      />
     );
   }
-  return <SamlSetup domains={domains ?? []} />;
+  if (providerQuery.isError && providerQuery.data === undefined) {
+    return (
+      <DataFetchErrorState
+        entity={t('single sign-on settings')}
+        onRetry={() => providerQuery.refetch()}
+      />
+    );
+  }
+  return (
+    <SamlSetup
+      domains={domainsQuery.data ?? []}
+      provider={providerQuery.data ?? null}
+    />
+  );
 };
 
-const SamlSetup = ({ domains }: { domains: EmailDomainWithUsage[] }) => {
+const SamlSetup = ({
+  domains,
+  provider,
+}: {
+  domains: EmailDomainWithUsage[];
+  provider: SsoProviderSummary | null;
+}) => {
   const { platform, refetch } = platformHooks.useCurrentPlatform();
   const navigate = useNavigate();
-  const connected = !!platform.federatedAuthProviders?.saml;
+  const connected = provider !== null;
   const shownDomain =
     domains.find(
       (emailDomain) =>
@@ -97,9 +119,8 @@ const SamlSetup = ({ domains }: { domains: EmailDomainWithUsage[] }) => {
       />
       <SettingsPanel>
         <SamlWizard
-          platform={platform}
+          provider={provider}
           shownDomain={shownDomain}
-          connected={connected}
           domainVerified={domainVerified}
           step={step}
           onStepChange={setStep}
@@ -107,57 +128,58 @@ const SamlSetup = ({ domains }: { domains: EmailDomainWithUsage[] }) => {
           onClose={() => navigate(ssoPaths.authentication)}
         />
       </SettingsPanel>
-      {connected && step === 'saml' && (
-        <DisableSamlRow
+      {provider && step === 'saml' && (
+        <RemoveSamlSetupRow
           platform={platform}
+          provider={provider}
+          emailDomains={domains}
           refetch={refetch}
-          onDisabled={() => navigate(ssoPaths.authentication)}
+          onRemoved={() => navigate(ssoPaths.authentication)}
         />
       )}
     </AdminPage>
   );
 };
 
-const DisableSamlRow = ({
+const RemoveSamlSetupRow = ({
   platform,
+  provider,
+  emailDomains,
   refetch,
-  onDisabled,
+  onRemoved,
 }: {
   platform: PlatformWithoutSensitiveData;
+  provider: SsoProviderSummary;
+  emailDomains: EmailDomainWithUsage[];
   refetch: () => Promise<void>;
-  onDisabled: () => void;
+  onRemoved: () => void;
 }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const samlIsOnlyMethod =
     useSignInMethods(platform).isOnlyWorkingMethod('saml');
-  const { mutate: disableSaml, isPending } = useMutation({
-    mutationFn: async () => {
-      await platformApi.update(
-        { federatedAuthProviders: { saml: null } },
-        platform.id,
-      );
-      await refetch();
-    },
-    onSuccess: () => {
-      toast.success(t('Single sign-on settings updated'), { duration: 3000 });
-      onDisabled();
-    },
-    onError: (error) => {
-      toast.error(
-        api.extractServerErrorMessage(
-          error,
-          t("Couldn't disable single sign-on"),
-        ),
-      );
-    },
-  });
+  const { mutate: removeSetup, isPending } =
+    ssoProviderMutations.useRemoveSamlSetup({
+      refetchPlatform: refetch,
+      onSuccess: () => {
+        toast.success(t('SAML setup deleted'), { duration: 3000 });
+        onRemoved();
+      },
+      onError: (error) => {
+        toast.error(
+          api.extractServerErrorMessage(
+            error,
+            t("Couldn't delete the SAML setup"),
+          ),
+        );
+      },
+    });
 
   return (
     <SettingsPanel flush>
       <SettingsRow
-        title={t('Disable single sign-on')}
+        title={t('Delete SAML setup')}
         description={t(
-          'Deletes the SAML connection. Your verified domain stays, so you can connect again later.',
+          'Deletes the SAML setup. Your verified domain stays, so you can set it up again later. To pause single sign-on instead, turn it off on the Authentication page.',
         )}
       >
         <Button
@@ -167,49 +189,51 @@ const DisableSamlRow = ({
           size="sm"
           onClick={() => setConfirmOpen(true)}
         >
-          {t('Disable')}
+          {t('Delete')}
         </Button>
       </SettingsRow>
       <MethodConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={t('Disable single sign-on?')}
-        description={t(
-          'People who use single sign-on will have to sign in another way.',
-        )}
+        title={t('Delete SAML setup?')}
+        description={
+          provider.status === SsoProviderStatus.ENABLED
+            ? signInPeopleCopy.whoLosesSso({ emailDomains })
+            : t(
+                'Single sign-on is already off, so no one has to change how they sign in.',
+              )
+        }
         warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
         confirmDisabled={samlIsOnlyMethod}
-        confirmLabel={t('Disable')}
+        confirmLabel={t('Delete')}
         destructive
         isPending={isPending}
         controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
-        confirmText="disable"
-        onConfirm={() => disableSaml()}
+        confirmText="delete"
+        onConfirm={() => removeSetup(provider.id)}
       />
     </SettingsPanel>
   );
 };
 
 const SamlWizard = ({
-  platform,
+  provider,
   shownDomain,
-  connected,
   domainVerified,
   step,
   onStepChange: setStep,
   refetch,
   onClose,
 }: {
-  platform: PlatformWithoutSensitiveData;
+  provider: SsoProviderSummary | null;
   shownDomain: EmailDomainWithUsage | null;
-  connected: boolean;
   domainVerified: boolean;
   step: WizardStep;
   onStepChange: (step: WizardStep) => void;
   refetch: () => Promise<void>;
   onClose: () => void;
 }) => {
-  const samlUnlocked = domainVerified || connected;
+  const samlUnlocked = domainVerified || provider !== null;
   return (
     <>
       <StepIndicator
@@ -228,8 +252,7 @@ const SamlWizard = ({
       </div>
       <div className={cn(step !== 'saml' && 'hidden')}>
         <SamlStep
-          platform={platform}
-          connected={connected}
+          provider={provider}
           domainVerified={domainVerified}
           refetch={refetch}
           onBack={() => setStep('domain')}
@@ -252,7 +275,7 @@ const StepIndicator = ({
   <div className="flex items-center gap-3 text-xs text-gray-11">
     <StepButton
       number={1}
-      label={t('SSO Domain')}
+      label={t('Domain')}
       active={step === 'domain'}
       onClick={() => onSelect('domain')}
     />
@@ -344,15 +367,13 @@ const DomainStep = ({
 };
 
 const SamlStep = ({
-  platform,
-  connected,
+  provider,
   domainVerified,
   refetch,
   onBack,
   onClose,
 }: {
-  platform: PlatformWithoutSensitiveData;
-  connected: boolean;
+  provider: SsoProviderSummary | null;
   domainVerified: boolean;
   refetch: () => Promise<void>;
   onBack: () => void;
@@ -368,13 +389,16 @@ const SamlStep = ({
     ApFlagId.SAML_AUTH_ACS_URL,
   );
 
-  const { mutate, isPending } = useMutation({
-    mutationFn: async (request: UpdatePlatformRequestBody) => {
-      await platformApi.update(request, platform.id);
-      await refetch();
-    },
+  const connected = provider !== null;
+  const { mutate, isPending } = ssoProviderMutations.useSaveSamlSetup({
+    refetchPlatform: refetch,
     onSuccess: () => {
-      toast.success(t('Single sign-on settings updated'), { duration: 3000 });
+      toast.success(
+        provider?.status === SsoProviderStatus.DISABLED
+          ? t('Single sign-on setup saved. It stays off until you turn it on.')
+          : t('Single sign-on settings updated'),
+        { duration: 3000 },
+      );
       onClose();
     },
     onError: (error) => {
@@ -415,14 +439,14 @@ const SamlStep = ({
         <form
           className="flex flex-col gap-6"
           onSubmit={form.handleSubmit((data) => {
-            mutate({ federatedAuthProviders: { saml: data } });
+            mutate({ id: provider?.id ?? null, config: data });
           })}
         >
           <StepSection
             title={t('Paste these from your identity provider')}
             description={
               connected
-                ? t('To change the connection, paste both values again.')
+                ? t('To change the identity provider, paste both values again.')
                 : undefined
             }
             divided={!!samlAcs}
@@ -431,7 +455,7 @@ const SamlStep = ({
               name="idpMetadata"
               render={({ field }) => (
                 <FormItem className="grid space-y-2">
-                  <FormLabel>{t('IDP Metadata')}</FormLabel>
+                  <FormLabel>{t('Identity provider metadata')}</FormLabel>
                   <FormControl>
                     <Textarea
                       {...field}
@@ -457,7 +481,7 @@ const SamlStep = ({
               name="idpCertificate"
               render={({ field }) => (
                 <FormItem className="grid space-y-2">
-                  <FormLabel>{t('IDP Certificate')}</FormLabel>
+                  <FormLabel>{t('Identity provider certificate')}</FormLabel>
                   <FormControl>
                     <Textarea
                       {...field}
@@ -474,7 +498,7 @@ const SamlStep = ({
               )}
             />
           </StepSection>
-          {!domainVerified && (
+          {!domainVerified && !connected && (
             <Alert variant="warning">
               <TriangleAlert className="size-4" />
               <AlertDescription>
@@ -497,7 +521,9 @@ const SamlStep = ({
             <Button
               {...adminControl(AdminControl.SSO_SAML_CONFIG_SUBMIT)}
               loading={isPending}
-              disabled={!domainVerified || !form.formState.isValid}
+              disabled={
+                (!domainVerified && !connected) || !form.formState.isValid
+              }
               type="submit"
             >
               {t('Save')}
