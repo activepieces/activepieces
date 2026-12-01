@@ -27,6 +27,7 @@ import { authenticationModule } from './authentication/authentication.module'
 import { emailDomainHooks } from './authentication/email-domain-hooks'
 import { otpModule } from './authentication/otp/otp-module'
 import { passwordlessAuthModule } from './authentication/passwordless-auth.module'
+import { ssoProviderHooks } from './authentication/sso-provider-hooks'
 import { verifiedDomainHooks } from './authentication/verified-domain-hooks'
 import { canaryRoutingMiddleware } from './core/canary/canary-routing.middleware'
 import { collaborativeModule } from './core/collaborative/collaborative.module'
@@ -53,6 +54,8 @@ import { federatedAuthModule } from './ee/authentication/federated-authn/federat
 import { rbacMiddleware } from './ee/authentication/project-role/rbac-middleware'
 import { authnSsoSamlModule } from './ee/authentication/saml-authn/authn-sso-saml-module'
 import { authnSsoSamlService } from './ee/authentication/saml-authn/authn-sso-saml-service'
+import { ssoProviderModule } from './ee/authentication/sso-provider/sso-provider.module'
+import { ssoProviderService } from './ee/authentication/sso-provider/sso-provider.service'
 import { embedSubdomainModule } from './ee/embed-subdomain/embed-subdomain.module'
 import { embedSubdomainService } from './ee/embed-subdomain/embed-subdomain.service'
 import { enterpriseFlagsHooks } from './ee/flags/enterprise-flags.hooks'
@@ -378,6 +381,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(signingKeyModule)
             await app.register(authnSsoSamlModule)
             await app.register(emailDomainModule)
+            await app.register(ssoProviderModule)
             await app.register(managedAuthnModule)
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
@@ -417,6 +421,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             }))
             verifiedDomainHooks.set(authnSsoSamlService)
             emailDomainHooks.set(emailDomainService)
+            ssoProviderHooks.set(ssoProviderService)
             flowPublishHooks.set((log) => ({ assertReferencesResolve: assertAgentsResolveInProject, findMissingRequiredActions: (params) => pieceSetRequiredActions(log).findMissing(params) }))
             aiUsageHooks.set(agentConversationCreditsHooks)
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
@@ -433,6 +438,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(signingKeyModule)
             await app.register(authnSsoSamlModule)
             await app.register(emailDomainModule)
+            await app.register(ssoProviderModule)
             await app.register(managedAuthnModule)
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
@@ -472,6 +478,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             aiUsageHooks.set(agentConversationCreditsHooks)
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
             emailDomainHooks.set(emailDomainService)
+            ssoProviderHooks.set(ssoProviderService)
             break
         case ApEdition.COMMUNITY:
             await app.register(denoMigrationModule)

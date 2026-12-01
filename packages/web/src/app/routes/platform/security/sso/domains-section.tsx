@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   EmailDomainWithUsage,
   PlatformWithoutSensitiveData,
@@ -22,7 +23,7 @@ import {
 } from '@/app/routes/platform/security/sso/add-domain-button';
 import { DomainDnsRecord } from '@/app/routes/platform/security/sso/domain-dns-record';
 import { DomainStatusIcon } from '@/app/routes/platform/security/sso/domain-status-icon';
-import { SamlDeletionWarning } from '@/app/routes/platform/security/sso/saml-deletion-warning';
+import { SamlOnlyMethodWarning } from '@/app/routes/platform/security/sso/saml-deletion-warning';
 import { useSignInMethods } from '@/app/routes/platform/security/sso/use-sign-in-methods';
 import { VerifyDomainDialog } from '@/app/routes/platform/security/sso/verify-domain-dialog';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -51,6 +52,7 @@ import { LockedGem } from '@/features/billing';
 import {
   emailDomainMutations,
   emailDomainQueries,
+  ssoProviderQueries,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
@@ -58,7 +60,10 @@ import { DomainVerificationStatus } from '@/lib/statuses';
 
 export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
   const samlConnected = !!platform.federatedAuthProviders?.saml;
+  const { data: samlProvider } = ssoProviderQueries.useSamlProvider();
+  const samlSetUp = !isNil(samlProvider);
   const { cloud } = useSignInMethods(platform);
+  const planIncludesSso = platform.plan.ssoEnabled;
   const {
     data: domains,
     isError,
@@ -110,7 +115,16 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
         />
       ) : (
         <SettingsPanel flush>
-          {domains?.length === 0 && (
+          {!planIncludesSso && (
+            <SettingsRow
+              media={<DomainStatusIcon status="locked" />}
+              title={t('Domains are part of single sign-on')}
+              description={t(
+                'Your domains show here once your plan includes single sign-on.',
+              )}
+            />
+          )}
+          {planIncludesSso && domains?.length === 0 && (
             <SettingsRow
               media={<DomainStatusIcon status="none" />}
               title={t('No domain verified')}
@@ -124,6 +138,7 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
               refetchPlatform={refetch}
               emailDomain={emailDomain}
               samlConnected={samlConnected}
+              samlSetUp={samlSetUp}
               lastVerifiedDomain={verifiedCount === 1}
               verifyLocked={verifyLocked}
               onContinueVerifying={() => openDialog(emailDomain.id)}
@@ -151,6 +166,7 @@ const DomainRow = ({
   refetchPlatform,
   emailDomain,
   samlConnected,
+  samlSetUp,
   lastVerifiedDomain,
   verifyLocked,
   onContinueVerifying,
@@ -163,7 +179,7 @@ const DomainRow = ({
   const domain = emailDomain.domain;
   const verified =
     emailDomain.verificationStatus === SsoDomainVerificationStatus.VERIFIED;
-  const removesSaml = verified && samlConnected && lastVerifiedDomain;
+  const turnsSamlOff = verified && samlConnected && lastVerifiedDomain;
   const locked = !verified && verifyLocked;
   const [upsellOpen, setUpsellOpen] = useState(false);
   const day = Math.min(7, dayjs().diff(emailDomain.created, 'day') + 1);
@@ -174,10 +190,6 @@ const DomainRow = ({
     : emailDomain.peopleCount > 0
     ? t('domainPeopleCount', { count: emailDomain.peopleCount })
     : undefined;
-  const losesSso =
-    verified && samlConnected && emailDomain.peopleCount > 0 && cloud
-      ? t('domainRemoveLosesSso', { count: emailDomain.peopleCount, domain })
-      : undefined;
 
   return (
     <SettingsRow
@@ -251,8 +263,8 @@ const DomainRow = ({
             title={
               !verified
                 ? t('Cancel verifying {domain}?', { domain })
-                : removesSaml
-                ? t('Remove {domain} and delete your SAML connection?', {
+                : turnsSamlOff
+                ? t('Remove {domain} and turn off single sign-on?', {
                     domain,
                   })
                 : t('Remove {domain}?', { domain })
@@ -261,27 +273,25 @@ const DomainRow = ({
               domain,
               verified,
               samlConnected,
-              removesSaml,
+              samlSetUp,
+              lastVerifiedDomain,
+              turnsSamlOff,
               cloud,
+              peopleCount: emailDomain.peopleCount,
             })}
             warning={
-              removesSaml ? (
-                <span className="flex flex-col gap-1">
-                  {losesSso && <span>{losesSso}</span>}
-                  <SamlDeletionWarning blocked={samlIsOnlyMethod} />
-                </span>
-              ) : (
-                losesSso
-              )
+              turnsSamlOff && samlIsOnlyMethod ? (
+                <SamlOnlyMethodWarning />
+              ) : undefined
             }
             confirmText={verified ? domain : undefined}
-            confirmDisabled={removesSaml && samlIsOnlyMethod}
+            confirmDisabled={turnsSamlOff && samlIsOnlyMethod}
             entityName={domain}
             buttonText={
               !verified
                 ? t('Cancel verification')
-                : removesSaml
-                ? t('Remove domain and disable SAML')
+                : turnsSamlOff
+                ? t('Remove and turn off')
                 : t('Remove domain')
             }
             controlId={AdminControl.SSO_DOMAIN_REMOVE_CONFIRM}
@@ -335,40 +345,55 @@ function describeRemovingDomain({
   domain,
   verified,
   samlConnected,
-  removesSaml,
+  samlSetUp,
+  lastVerifiedDomain,
+  turnsSamlOff,
   cloud,
+  peopleCount,
 }: DescribeRemovingDomainParams): string {
   if (!verified) {
     return t(
       'The domain and its DNS record are discarded. You can start again anytime.',
     );
   }
+  if (turnsSamlOff && !cloud) {
+    return t(
+      'People who use single sign-on will have to sign in another way. The SAML setup is kept, so you can turn it back on after you verify a domain again.',
+    );
+  }
+  if (turnsSamlOff) {
+    return t('domainRemoveTurnsSamlOff', {
+      count: peopleCount,
+      domain: `@${domain}`,
+    });
+  }
   if (cloud) {
-    if (removesSaml) {
-      return t(
-        "Single sign-on will stop working, and you'll lose control of how people at {domain} sign in until you verify it again with a new DNS record.",
-        { domain },
-      );
-    }
     if (samlConnected) {
-      return t(
-        'People at {domain} stop following your sign-in rules. Single sign-on stays on for your other verified domains.',
-        { domain },
-      );
+      return t('domainRemoveLeavesSignInRules', {
+        count: peopleCount,
+        domain: `@${domain}`,
+      });
     }
     return t(
       "You'll lose control of how people at {domain} sign in until you verify it again with a new DNS record.",
       { domain },
     );
   }
-  if (removesSaml) {
-    return t('People who use single sign-on will have to sign in another way.');
-  }
   if (samlConnected) {
     return t(
       "Single sign-on stays on. To verify {domain} again, you'll need a new DNS record.",
       { domain },
     );
+  }
+  if (samlSetUp && lastVerifiedDomain) {
+    return t(
+      "To turn single sign-on back on, you'll need to verify a domain again with a new DNS record.",
+    );
+  }
+  if (samlSetUp) {
+    return t("To verify {domain} again, you'll need a new DNS record.", {
+      domain,
+    });
   }
   return t(
     "To set up single sign-on later, you'll need to verify the domain again with a new DNS record.",
@@ -385,6 +410,7 @@ type DomainRowProps = {
   refetchPlatform: () => Promise<void>;
   emailDomain: EmailDomainWithUsage;
   samlConnected: boolean;
+  samlSetUp: boolean;
   lastVerifiedDomain: boolean;
   verifyLocked: boolean;
   onContinueVerifying: () => void;
@@ -394,6 +420,9 @@ type DescribeRemovingDomainParams = {
   domain: string;
   verified: boolean;
   samlConnected: boolean;
-  removesSaml: boolean;
+  samlSetUp: boolean;
+  lastVerifiedDomain: boolean;
+  turnsSamlOff: boolean;
   cloud: boolean;
+  peopleCount: number;
 };

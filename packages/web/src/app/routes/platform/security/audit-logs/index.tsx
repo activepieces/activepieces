@@ -450,6 +450,8 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return {
         icon: <ShieldCheck className="size-4" />,
         tooltip: t('Authentication'),
@@ -684,6 +686,8 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return [];
     case ApplicationEventName.USER_INVITATION_SENT:
     case ApplicationEventName.USER_INVITATION_ACCEPTED:

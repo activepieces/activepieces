@@ -358,7 +358,9 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
         case ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_DISABLED:
         case ApplicationEventName.SAML_CONNECTED:
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
-        case ApplicationEventName.SSO_DISABLED: {
+        case ApplicationEventName.SSO_DISABLED:
+        case ApplicationEventName.SAML_ENABLED:
+        case ApplicationEventName.SAML_SETUP_REMOVED: {
             const mock: AuthenticationSettingEvent = {
                 ...baseEnvelope,
                 action: event,
