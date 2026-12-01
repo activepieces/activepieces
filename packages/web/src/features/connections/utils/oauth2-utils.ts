@@ -57,6 +57,7 @@ async function openOAuth2Popup(
     code: await getCode({
       redirectUrl: params.redirectUrl,
       oauth2Type: params.oauth2Type,
+      expectedState: readState(params.authorizationUrl),
     }),
     codeVerifier: params.codeVerifier,
   };
@@ -83,7 +84,18 @@ function closeOAuth2Popup() {
   currentPopup?.close();
 }
 
-function getCode({ redirectUrl, oauth2Type }: GetCodeParams): Promise<string> {
+function readState(authorizationUrl: string): string | null {
+  const { data } = tryCatchSync(() =>
+    new URL(authorizationUrl).searchParams.get('state'),
+  );
+  return data ?? null;
+}
+
+function getCode({
+  redirectUrl,
+  oauth2Type,
+  expectedState,
+}: GetCodeParams): Promise<string> {
   const { data: expectedOrigin } = tryCatchSync(
     () => new URL(redirectUrl).origin,
   );
@@ -114,9 +126,17 @@ function getCode({ redirectUrl, oauth2Type }: GetCodeParams): Promise<string> {
       finish(event.data.code);
     }
     window.addEventListener('message', handler);
-    if (channel && expectedOrigin === window.location.origin) {
+    if (
+      channel &&
+      !isNil(expectedState) &&
+      expectedOrigin === window.location.origin
+    ) {
       channel.onmessage = (event: MessageEvent) => {
-        if (!isNil(event.data) && event.data['code']) {
+        if (
+          !isNil(event.data) &&
+          event.data['code'] &&
+          event.data['state'] === expectedState
+        ) {
           finish(event.data.code);
         }
       };
@@ -196,6 +216,7 @@ type ResolveRedirectUrlParams = {
 type GetCodeParams = {
   redirectUrl: string;
   oauth2Type: OAuth2App['oauth2Type'];
+  expectedState: string | null;
 };
 
 type OAuth2PopupParams = {
