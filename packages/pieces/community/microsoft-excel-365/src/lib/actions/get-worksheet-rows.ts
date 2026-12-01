@@ -71,7 +71,7 @@ dayjs.extend(isSameOrBefore);
 		}),
 		firstDataRow: Property.Number({
 			displayName: 'First Data Row',
-			description: 'Counted from the first row read. Empty starts there.',
+			description: 'Counted from the first row read. Empty starts after the Header Row.',
 			required: false,
 			width: 'half',
 		}),
@@ -188,7 +188,7 @@ dayjs.extend(isSameOrBefore);
 		const hasFilters = shouldApplyFilter && filters.length > 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
-		const dataStartIdx = firstDataRow ? firstDataRow - 1 : 0;
+		const dataStartIdx = firstDataRow ? firstDataRow - 1 : headerIdx + 1;
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
 
 		const result = [];
