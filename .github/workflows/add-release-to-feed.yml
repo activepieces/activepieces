@@ -146,6 +146,19 @@ jobs:
               cat "$RUNNER_TEMP/releases.current.json" 2> /dev/null || true
               exit 1
             fi
+            STATUS="$(bash "$S3_REQUEST" GET releases/releases.json.sig "$RUNNER_TEMP/releases.current.json.sig")"
+            [ "$STATUS" = "200" ] || rm -f "$RUNNER_TEMP/releases.current.json.sig"
+            VERIFIED=0
+            bun tools/scripts/release-feed.ts verify --file "$RUNNER_TEMP/releases.current.json" --sig "$RUNNER_TEMP/releases.current.json.sig" || VERIFIED=$?
+            if [ "$VERIFIED" = "3" ]; then
+              echo "The published feed and its signature do not match yet (attempt $ATTEMPT), reading again."
+              sleep 3
+              continue
+            fi
+            if [ "$VERIFIED" != "0" ]; then
+              echo "::error::The published feed is not signed by any embedded release-feed key, so its entries are not added to releases.json."
+              exit 1
+            fi
             bun tools/scripts/release-feed.ts merge --cdn "$RUNNER_TEMP/releases.current.json" --out releases.json
             if git diff --quiet -- releases.json; then
               echo "releases.json on main already holds $TAG and every other published release."

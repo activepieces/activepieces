@@ -228,3 +228,26 @@ describe('releaseFeed.sign', () => {
         expect(() => releaseFeed.sign({ bytes, privateKeyPem: 'not a key', keyId: 'current' })).toThrow('RELEASE_FEED_SIGNING_KEY is not an Ed25519 private key')
     })
 })
+
+describe('releaseFeed.verify', () => {
+    const key = generateKeyPairSync('ed25519')
+    const keys = [{ keyId: 'current', publicKeyPem: key.publicKey.export({ type: 'spki', format: 'pem' }).toString() }]
+    const privateKeyPem = key.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+    const bytes = Buffer.from(releaseFeed.serialize({ feed: [feedEntry({ tag: '0.94.0' })] }))
+    const signatureText = JSON.stringify(releaseFeed.sign({ bytes, privateKeyPem, keyId: 'current' }))
+
+    it('verifies what sign produced', () => {
+        expect(releaseFeed.verify({ bytes, signatureText, keys })).toBe('verified')
+    })
+
+    it('reports a missing signature or a sha256 for other bytes as a mismatch', () => {
+        expect(releaseFeed.verify({ bytes, signatureText: undefined, keys })).toBe('mismatch')
+        expect(releaseFeed.verify({ bytes: Buffer.concat([bytes, Buffer.from(' ')]), signatureText, keys })).toBe('mismatch')
+    })
+
+    it('reports a signature by another key or an unknown keyId as invalid', () => {
+        const stranger = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+        expect(releaseFeed.verify({ bytes, signatureText: JSON.stringify(releaseFeed.sign({ bytes, privateKeyPem: stranger, keyId: 'current' })), keys })).toBe('invalid')
+        expect(releaseFeed.verify({ bytes, signatureText: JSON.stringify(releaseFeed.sign({ bytes, privateKeyPem, keyId: 'retired' })), keys })).toBe('invalid')
+    })
+})

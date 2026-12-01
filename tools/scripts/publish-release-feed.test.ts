@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { createHash, generateKeyPairSync, verify } from 'crypto'
+import { createHash, generateKeyPairSync, KeyObject, verify } from 'crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -71,6 +71,7 @@ if [ "$STORE" = "$FAKE_S3_DIR/object.json.sig" ]; then
   if [ "$SIG_RACES" -gt 0 ]; then
     echo $(( SIG_RACES - 1 )) > "$FAKE_S3_DIR/sig-races"
     jq --arg n "$SIG_RACES" '.[0].tag = "0.98.\\($n)"' "$FAKE_S3_DIR/concurrent.json" > "$FAKE_S3_DIR/object.json"
+    bun "$RELEASE_FEED_SCRIPT" sign --file "$FAKE_S3_DIR/object.json" > "$FAKE_S3_DIR/object.json.sig"
   fi
   : > "$OUT"
   respond 200 "ETag: $(etag)"
@@ -84,6 +85,7 @@ if [ -f "$FAKE_S3_DIR/put-error" ]; then
 fi
 if [ -f "$FAKE_S3_DIR/concurrent.json" ] && { [ "$PUTS" -le "$FAKE_RACES" ]; }; then
   jq --arg n "$PUTS" '.[0].tag = "0.99.\\($n)"' "$FAKE_S3_DIR/concurrent.json" > "$STORE"
+  bun "$RELEASE_FEED_SCRIPT" sign --file "$STORE" > "$STORE.sig"
 fi
 if { [ -n "$IF_MATCH" ] && { [ ! -f "$STORE" ] || [ "$IF_MATCH" != "$(etag)" ]; }; } || { [ "$IF_NONE_MATCH" = "*" ] && [ -f "$STORE" ]; }; then
   error 412 PreconditionFailed
@@ -130,9 +132,19 @@ function publish({ races, maxAttempts = 5, endpoint = 'https://fra1.digitalocean
             FAKE_RACES: String(races),
             RELEASE_FEED_SIGNING_KEY: signingKey,
             RELEASE_FEED_SIGNING_KEY_ID: signingKeyId,
+            RELEASE_FEED_PUBLIC_KEYS_FILE: join(root, 'keys.json'),
         },
     })
     return { exitCode: result.exitCode, output: result.stdout.toString() + result.stderr.toString() }
+}
+
+function seedPublished({ tags, privateKey = SIGNING_KEY.privateKey, sign = true }: { tags: string[], privateKey?: KeyObject, sign?: boolean }): void {
+    const text = releaseFeed.serialize({ feed: tags.map((tag) => entry({ tag })) })
+    writeFileSync(join(s3Dir, 'object.json'), text)
+    if (sign) {
+        const privateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+        writeFileSync(join(s3Dir, 'object.json.sig'), JSON.stringify(releaseFeed.sign({ bytes: Buffer.from(text), privateKeyPem, keyId: SIGNING_KEY_ID })))
+    }
 }
 
 function storedTags(): string[] {
@@ -183,6 +195,7 @@ beforeEach(() => {
     run({ command: ['git', '-c', 'user.email=t@example.com', '-c', 'user.name=t', 'add', '.'], cwd: originDir })
     run({ command: ['git', '-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '-m', 'notes'], cwd: originDir })
     run({ command: ['git', 'clone', '-q', `file://${originDir}`, workDir], cwd: root })
+    writeFileSync(join(root, 'keys.json'), JSON.stringify([{ keyId: SIGNING_KEY_ID, publicKeyPem: SIGNING_KEY.publicKey.export({ type: 'spki', format: 'pem' }).toString() }]))
     writeFileSync(join(workDir, 'releases.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.94.0' })] }))
     writeFileSync(join(s3Dir, 'concurrent.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.99.0' })] }))
 })
@@ -209,7 +222,7 @@ describe('publish.sh', () => {
     })
 
     it('re-reads and retries after a 412, keeping the tag the concurrent publish wrote', () => {
-        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
+        seedPublished({ tags: ['0.93.0'] })
         const { exitCode, output } = publish({ races: 1 })
         expect(output).toContain('Attempt 1: another publish changed the feed after it was read (412)')
         expect(output).toContain(`Attempt 2: published, signed with key ${SIGNING_KEY_ID}.`)
@@ -238,7 +251,7 @@ describe('publish.sh', () => {
     })
 
     it('merges and signs again when another publish replaced the feed while the signature was uploaded', () => {
-        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
+        seedPublished({ tags: ['0.93.0'] })
         writeFileSync(join(s3Dir, 'sig-races'), '1')
         const { exitCode, output } = publish({ races: 0 })
         expect(output).toContain('Attempt 1: another publish wrote the feed while this one uploaded its signature')
@@ -280,8 +293,41 @@ describe('publish.sh', () => {
         expect(existsSync(join(s3Dir, 'object.json.sig'))).toBe(false)
     })
 
+    it('reads again when the published feed does not match its signature yet, and gives up without writing', () => {
+        seedPublished({ tags: ['0.93.0'], sign: false })
+        const { exitCode, output } = publish({ races: 0, maxAttempts: 2 })
+        expect(output).toContain('Attempt 1: the published feed and its signature do not match yet')
+        expect(output).toContain('Attempt 2: the published feed and its signature do not match yet')
+        expect(exitCode).toBe(1)
+        expect(puts()).toHaveLength(0)
+        expect(signaturePuts()).toHaveLength(0)
+    })
+
+    it('publishes once the signature of the published feed catches up', () => {
+        seedPublished({ tags: ['0.93.0'] })
+        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.1' }), entry({ tag: '0.93.0' })] }))
+        const { exitCode, output } = publish({ races: 0, maxAttempts: 1 })
+        expect(exitCode).toBe(1)
+        expect(output).toContain('Attempt 1: the published feed and its signature do not match yet')
+        seedPublished({ tags: ['0.93.1', '0.93.0'] })
+        const retried = publish({ races: 0 })
+        expect(retried.exitCode).toBe(0)
+        expect(storedTags()).toEqual(['0.94.0', '0.93.1', '0.93.0'])
+        expectStoredFeedSigned()
+    })
+
+    it('refuses to merge a published feed signed by a key that is not embedded', () => {
+        seedPublished({ tags: ['0.93.0', '0.92.9'], privateKey: generateKeyPairSync('ed25519').privateKey })
+        const { exitCode, output } = publish({ races: 0 })
+        expect(exitCode).toBe(1)
+        expect(output).toContain('is not signed by any embedded release-feed key')
+        expect(puts()).toHaveLength(0)
+        expect(signaturePuts()).toHaveLength(0)
+        expect(storedTags()).toEqual(['0.93.0', '0.92.9'])
+    })
+
     it('gives up after the last attempt without overwriting the feed', () => {
-        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
+        seedPublished({ tags: ['0.93.0'] })
         const { exitCode, output } = publish({ races: 3, maxAttempts: 3 })
         expect(exitCode).toBe(1)
         expect(output).toContain('changed under every one of 3 attempts')
@@ -301,7 +347,7 @@ describe('publish.sh', () => {
     })
 
     it('stops on a read error that is not a 404', () => {
-        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.0' })] }))
+        seedPublished({ tags: ['0.93.0'] })
         const { exitCode, output } = publish({ races: 0, endpoint: 'https://ams3.digitaloceanspaces.com' })
         expect(exitCode).toBe(1)
         expect(output).toContain('Reading releases/releases.json returned HTTP 400.')
