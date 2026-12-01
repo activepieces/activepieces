@@ -247,3 +247,28 @@ describe('modelPickerUtils.isUnavailable', () => {
     ).toBe(false);
   });
 });
+
+describe('modelPickerUtils.blocksSend', () => {
+  it('blocks a pick that is gone or hidden by the admin, but not a live one', () => {
+    const gone = {
+      type: 'model',
+      provider: AIProviderName.CUSTOM,
+      providerConfigId: 'deleted-key',
+      modelId: 'old',
+    } as const;
+
+    expect(modelPickerUtils.blocksSend({ options, value: gone })).toBe(true);
+    expect(
+      modelPickerUtils.blocksSend({
+        options: { ...options, keys: [], specificModelsHidden: true },
+        value: gone,
+      }),
+    ).toBe(true);
+    expect(
+      modelPickerUtils.blocksSend({
+        options,
+        value: { type: 'tier', tierId: 'tier-expert' },
+      }),
+    ).toBe(false);
+  });
+});

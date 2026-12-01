@@ -1,5 +1,6 @@
 import { AIProviderName, isNil } from '@activepieces/core-utils';
 import {
+  AI_PROVIDER_CAPABILITIES,
   aiProviderUtils,
   ModelChoice,
   ModelOptions,
@@ -28,6 +29,12 @@ import { aiModelHooks } from './hooks';
 import { ModelDetail, ModelDetailCard } from './model-detail-card';
 import { modelMeta } from './model-meta';
 import { ModelPickerGroup, ModelPickerPopover } from './model-picker-popover';
+import {
+  ModelPillPicker,
+  PillCurrent,
+  PillGroup,
+  PillIcon,
+} from './model-pill-picker';
 import { SectionHeading } from './section-heading';
 
 export function ModelPicker({
@@ -49,29 +56,52 @@ export function ModelPicker({
   });
   const view = useMemo(
     () =>
-      isNil(data)
+      isNil(data) || variant === 'pill'
         ? null
         : modelPickerView({
             options: withTiers ? data : { ...data, tiers: [] },
             shown: value,
           }),
-    [data, value, withTiers],
+    [data, value, withTiers, variant],
+  );
+  const pillView = useMemo(
+    () =>
+      isNil(data) || variant !== 'pill'
+        ? null
+        : modelPillView({
+            options: withTiers ? data : { ...data, tiers: [] },
+            shown: value,
+          }),
+    [data, value, withTiers, variant],
   );
 
   if (isLoading) {
     return (
       <Skeleton
         className={cn(
-          variant === 'pill' ? 'h-8 w-24 rounded-full' : 'h-9 w-full',
+          variant === 'pill' ? 'h-8 w-24 rounded-full bg-gray-4' : 'h-9 w-full',
           className,
         )}
       />
     );
   }
 
+  if (variant === 'pill') {
+    return (
+      <ModelPillPicker
+        groups={pillView?.groups ?? []}
+        current={pillView?.current ?? pickAModel({ warn: false })}
+        isError={isError}
+        onRetry={() => refetch()}
+        onPick={onChange}
+        disabled={disabled}
+      />
+    );
+  }
+
   return (
     <ModelPickerPopover
-      matchTriggerWidth={variant === 'field'}
+      matchTriggerWidth
       groups={view?.groups ?? []}
       notices={
         isError ? (
@@ -94,8 +124,7 @@ export function ModelPicker({
       onPick={(choice) => onChange(choice)}
       open={open}
       onOpenChange={setOpen}
-      align={variant === 'pill' ? 'end' : 'start'}
-      side={variant === 'pill' ? 'top' : undefined}
+      align="start"
       detail={(item) => {
         const detail = view?.detailById.get(item.id);
         return isNil(detail) ? null : <ModelDetailCard detail={detail} />;
@@ -106,9 +135,7 @@ export function ModelPicker({
         disabled={disabled}
         data-testid="model-picker-trigger"
         className={cn(
-          variant === 'pill'
-            ? 'flex h-8 min-w-0 shrink items-center gap-1.5 rounded-full px-2.5 text-left text-xs transition-colors hover:bg-gray-3 disabled:pointer-events-none disabled:opacity-50'
-            : 'flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-panel px-2.5 text-left text-sm transition-colors hover:bg-gray-2 disabled:pointer-events-none disabled:opacity-50',
+          'flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-panel px-2.5 text-left text-sm transition-colors hover:bg-gray-2 disabled:pointer-events-none disabled:opacity-50',
           className,
         )}
       >
@@ -118,14 +145,8 @@ export function ModelPicker({
               ? { ...emptyPick(), label: placeholder }
               : view?.current ?? emptyPick()
           }
-          compact={variant === 'pill'}
         />
-        <ChevronDown
-          className={cn(
-            'ml-auto shrink-0 text-gray-10',
-            variant === 'pill' ? 'size-3.5' : 'size-4',
-          )}
-        />
+        <ChevronDown className="ml-auto size-4 shrink-0 text-gray-10" />
       </button>
     </ModelPickerPopover>
   );
@@ -302,6 +323,210 @@ export function modelPickerView({
   return { groups, detailById, current };
 }
 
+function modelPillView({
+  options,
+  shown,
+}: {
+  options: ModelOptions;
+  shown: ModelChoice | null;
+}): PillView {
+  const current = resolveCurrent({ options, shown });
+  const credits = options.credits;
+  const creditGroup: PillGroup<ModelChoice>[] =
+    isNil(credits) || credits.tiers.length === 0
+      ? []
+      : [
+          {
+            id: 'credits',
+            heading: t('Activepieces'),
+            rows: credits.tiers.map((tier) => ({
+              id: `credits:${tier.id}`,
+              value: {
+                type: 'model',
+                provider: AIProviderName.ACTIVEPIECES,
+                providerConfigId: credits.providerConfigId,
+                modelId: tier.id,
+              } satisfies ModelChoice,
+              name: tier.label,
+              icon: creditIconOf({ tierId: tier.id }),
+              isDefault: tier.id === credits.defaultTierId,
+              selected: current.kind === 'credits' && current.id === tier.id,
+              searchText: `${tier.label} ${tier.model.modelId} ${tier.model.name}`,
+              footer: {
+                title: creditDescriptionOf({ tierId: tier.id }) ?? tier.label,
+                facts: [
+                  tier.model.name,
+                  contextFactOf({ model: tier.model }),
+                  t('Uses credits'),
+                ]
+                  .filter((part) => !isNil(part))
+                  .join(' · '),
+                capabilities: capabilitiesOf({
+                  model: tier.model,
+                  withWebSearch: false,
+                }),
+              },
+            })),
+          },
+        ];
+  const tierGroup: PillGroup<ModelChoice>[] =
+    options.tiers.length === 0
+      ? []
+      : [
+          {
+            id: 'tiers',
+            heading: t('Your tiers'),
+            rows: options.tiers.map((tier) => ({
+              id: `tier:${tier.id}`,
+              value: { type: 'tier', tierId: tier.id } satisfies ModelChoice,
+              name: tier.name,
+              icon: { kind: 'tier', emoji: tier.emoji },
+              isDefault: tier.isDefault,
+              selected: current.kind === 'tier' && current.id === tier.id,
+              searchText: [
+                tier.name,
+                tier.description ?? '',
+                tier.main.name,
+                tier.main.modelId,
+                ...tier.fallbacks.map((fallback) => fallback.name),
+              ].join(' '),
+              footer: {
+                title: tier.description ?? tier.main.name,
+                facts:
+                  tier.fallbacks.length > 0
+                    ? fallbackChainOf({
+                        names: [
+                          tier.main.name,
+                          ...tier.fallbacks.map((fallback) => fallback.name),
+                        ],
+                      })
+                    : modelFactsOf({ model: tier.main }),
+                capabilities: capabilitiesOf({ model: tier.main }),
+              },
+            })),
+          },
+        ];
+  const keyGroups: PillGroup<ModelChoice>[] = options.keys.map((key) => {
+    const info = modelMeta.providerInfoOf({ provider: key.provider });
+    return {
+      id: `key:${key.providerConfigId}`,
+      heading: `${info.name} · ${key.name}`,
+      rows: key.models.map((model) => {
+        const optionModel: OptionModel = {
+          provider: key.provider,
+          modelId: model.id,
+          name: model.name,
+          keyName: key.name,
+          ...(isNil(model.metadata) ? {} : { metadata: model.metadata }),
+        };
+        const defaultChoice = options.defaultChoice;
+        return {
+          id: `model:${key.providerConfigId}:${model.id}`,
+          value: {
+            type: 'model',
+            provider: key.provider,
+            providerConfigId: key.providerConfigId,
+            modelId: model.id,
+          } satisfies ModelChoice,
+          name: model.name,
+          icon: { kind: 'key', logoUrl: info.logoUrl, name: info.name },
+          isDefault:
+            defaultChoice?.type === 'model' &&
+            defaultChoice.providerConfigId === key.providerConfigId &&
+            defaultChoice.modelId === model.id,
+          selected:
+            current.kind === 'model' &&
+            current.configId === key.providerConfigId &&
+            current.id === model.id,
+          searchText: `${model.name} ${model.id} ${key.name} ${info.name}`,
+          footer: {
+            title: t('{model} · runs on {keyName}', {
+              model: model.name,
+              keyName: key.name,
+            }),
+            facts: modelFactsOf({ model: optionModel }),
+            capabilities: capabilitiesOf({ model: optionModel }),
+          },
+        };
+      }),
+    };
+  });
+  const groups = [...creditGroup, ...tierGroup, ...keyGroups];
+  const rows = groups.flatMap((group) => group.rows);
+  const selected = rows.find((row) => row.selected);
+  const blocked = current.kind === 'unavailable' || current.kind === 'hidden';
+  return {
+    groups,
+    current:
+      blocked || current.kind === 'empty'
+        ? pickAModel({ warn: blocked })
+        : { label: current.label, icon: selected?.icon ?? null, warn: false },
+  };
+}
+
+function creditIconOf({ tierId }: { tierId: string }): PillIcon {
+  return {
+    kind: 'credits',
+    icon: CREDIT_TIERS[tierId]?.pillIcon ?? Sparkles,
+  };
+}
+
+function contextFactOf({ model }: { model: OptionModel }): string | null {
+  const context = contextOf({ model });
+  return isNil(context) ? null : t('{context} context', { context });
+}
+
+function modelFactsOf({ model }: { model: OptionModel }): string {
+  const metadata = model.metadata;
+  const price =
+    isNil(metadata) ||
+    isNil(metadata.inputCostPerMillionTokens) ||
+    isNil(metadata.outputCostPerMillionTokens)
+      ? null
+      : t('{input} in, {output} out per 1M', {
+          input: modelMeta.formatPrice({
+            perMillion: metadata.inputCostPerMillionTokens,
+          }),
+          output: modelMeta.formatPrice({
+            perMillion: metadata.outputCostPerMillionTokens,
+          }),
+        });
+  return [contextFactOf({ model }), price]
+    .filter((part) => !isNil(part))
+    .join(' · ');
+}
+
+function fallbackChainOf({ names }: { names: string[] }): string {
+  const [main, ...rest] = names;
+  const extra = rest.length - 1;
+  const others =
+    extra > 0
+      ? `${rest[0]} ${t('+{count} more', { count: extra })}`
+      : rest[0] ?? '';
+  return t('{main}, then {others} if it fails', { main, others });
+}
+
+function capabilitiesOf({
+  model,
+  withWebSearch = true,
+}: {
+  model: OptionModel;
+  withWebSearch?: boolean;
+}): string {
+  const metadata = model.metadata;
+  return [
+    metadata?.supportsToolCalling === true ? t('Tools') : null,
+    metadata?.supportsReasoning === true ? t('Reasoning') : null,
+    metadata?.supportsVision === true ? t('Vision') : null,
+    withWebSearch &&
+    AI_PROVIDER_CAPABILITIES[model.provider]?.webSearch !== undefined
+      ? t('Web search')
+      : null,
+  ]
+    .filter((part) => !isNil(part))
+    .join(' · ');
+}
+
 function resolveCurrent({
   options,
   shown,
@@ -424,20 +649,13 @@ function unavailablePick({ label }: { label: string }): CurrentPick {
   };
 }
 
-function TriggerContent({
-  current,
-  compact,
-}: {
-  current: CurrentPick;
-  compact: boolean;
-}) {
+function TriggerContent({ current }: { current: CurrentPick }) {
   const warn = current.kind === 'unavailable' || current.kind === 'hidden';
   return (
     <>
       {current.leading}
       <span className="truncate font-medium text-gray-12">{current.label}</span>
       {current.source !== '' &&
-        (warn || !compact) &&
         (warn ? (
           <span className="shrink-0 rounded-full bg-warning-3 px-1.5 py-0.5 text-xs leading-none text-warning-11">
             {current.source}
@@ -536,11 +754,35 @@ function creditDescriptionOf({
 }
 
 const CREDIT_TIERS: Partial<
-  Record<string, { icon: typeof Sparkles; description: string }>
+  Record<
+    string,
+    { icon: typeof Sparkles; pillIcon: typeof Sparkles; description: string }
+  >
 > = {
-  fast: { icon: Equal, description: 'Quick replies for simple tasks' },
-  smart: { icon: Lightbulb, description: 'Best for everyday use' },
-  premium: { icon: Rocket, description: 'Highest quality, a bit slower' },
+  fast: {
+    icon: Equal,
+    pillIcon: Zap,
+    description: 'Quick replies for simple tasks',
+  },
+  smart: {
+    icon: Lightbulb,
+    pillIcon: Lightbulb,
+    description: 'Best for everyday use',
+  },
+  premium: {
+    icon: Rocket,
+    pillIcon: Rocket,
+    description: 'Highest quality, a bit slower',
+  },
+};
+
+function pickAModel({ warn }: { warn: boolean }): PillCurrent {
+  return { label: t('Pick a model'), icon: null, warn };
+}
+
+type PillView = {
+  groups: PillGroup<ModelChoice>[];
+  current: PillCurrent;
 };
 
 type CurrentPick = {
@@ -586,4 +828,14 @@ export const modelPickerUtils = {
     value: ModelChoice | null;
   }): boolean =>
     resolveCurrent({ options, shown: value }).kind === 'unavailable',
+  blocksSend: ({
+    options,
+    value,
+  }: {
+    options: ModelOptions;
+    value: ModelChoice | null;
+  }): boolean =>
+    ['unavailable', 'hidden'].includes(
+      resolveCurrent({ options, shown: value }).kind,
+    ),
 };
