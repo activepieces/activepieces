@@ -306,7 +306,8 @@ export function ChatInput({
     canSend && !isRecording && isNil(sendBlockedReason) && isNil(activeQueued);
   const showStop = isStreaming && onStop !== undefined;
 
-  const showToolbar = !minimalUntilFocus || focused || value.trim().length > 0;
+  const showToolbar =
+    !minimalUntilFocus || focused || isRecording || value.trim().length > 0;
 
   const reduced = useReducedMotion();
 
@@ -404,7 +405,6 @@ export function ChatInput({
           )}
           {isRecording ? (
             <div
-              aria-live="polite"
               className={cn(
                 INPUT_AREA_CLASS,
                 'whitespace-pre-wrap break-words text-gray-12',
@@ -445,18 +445,16 @@ export function ChatInput({
               {leftActions}
               <div className="flex-1" />
               {isRecording ? (
-                <PromptInputAction tooltip={t('Stop recording')}>
-                  <Button
-                    variant="outline"
-                    className="h-8 shrink-0 gap-1.5 rounded-full px-3"
-                    aria-label={t('Stop recording')}
-                    autoFocus
-                    onClick={stopRecording}
-                  >
-                    <VoiceWaveformBars />
-                    <span className="text-xs font-medium">{t('Stop')}</span>
-                  </Button>
-                </PromptInputAction>
+                <Button
+                  variant="outline"
+                  className="h-8 shrink-0 gap-1.5 rounded-full px-3"
+                  aria-label={t('Stop recording')}
+                  autoFocus
+                  onClick={stopRecording}
+                >
+                  <VoiceWaveformBars />
+                  <span className="text-xs font-medium">{t('Stop')}</span>
+                </Button>
               ) : (
                 <PromptInputAction tooltip={t('Voice input')}>
                   <button
