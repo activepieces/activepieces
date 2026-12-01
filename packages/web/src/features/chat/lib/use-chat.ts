@@ -284,31 +284,50 @@ function fileToBase64(
   });
 }
 
-function fileNamesToFileParts(fileNames: string[]): ChatUIMessage['parts'] {
-  return fileNames.map((name) => ({
+function filesToFileParts(files: File[]): ChatUIMessage['parts'] {
+  return files.map((file) => ({
     type: 'file' as const,
-    mediaType: 'text/plain' as const,
-    url: '',
-    filename: name,
+    mediaType: file.type === '' ? 'application/octet-stream' : file.type,
+    url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '',
+    filename: file.name,
   }));
 }
 
 function injectFilePartsIntoLastUserMessage({
   messages,
-  fileNames,
+  fileParts,
 }: {
   messages: ChatUIMessage[];
-  fileNames: string[];
+  fileParts: ChatUIMessage['parts'];
 }): ChatUIMessage[] {
-  if (fileNames.length === 0) return messages;
+  if (fileParts.length === 0) return messages;
   const lastUserIdx = messages.findLastIndex((m) => m.role === 'user');
   if (lastUserIdx === -1) return messages;
   const lastUser = messages[lastUserIdx];
   const alreadyHasFiles = lastUser.parts.some((p) => p.type === 'file');
-  if (alreadyHasFiles) return messages;
+  if (alreadyHasFiles) {
+    const missingUrl = lastUser.parts.some(
+      (p) => p.type === 'file' && p.url === '',
+    );
+    if (!missingUrl) return messages;
+    let fileIndex = 0;
+    const filled = {
+      ...lastUser,
+      parts: lastUser.parts.map((p) => {
+        if (p.type !== 'file') return p;
+        const sent = fileParts[fileIndex++];
+        return p.url === '' && sent?.type === 'file'
+          ? { ...p, url: sent.url }
+          : p;
+      }),
+    };
+    const withUrls = [...messages];
+    withUrls[lastUserIdx] = filled;
+    return withUrls;
+  }
   const patched = {
     ...lastUser,
-    parts: [...lastUser.parts, ...fileNamesToFileParts(fileNames)],
+    parts: [...lastUser.parts, ...fileParts],
   };
   const result = [...messages];
   result[lastUserIdx] = patched;
@@ -378,7 +397,27 @@ export function useAgentChat({
   const pendingFilesRef = useRef<
     { name: string; mimeType: AgentAllowedMimeType; data: string }[] | undefined
   >(undefined);
-  const lastSentFileNamesRef = useRef<string[]>([]);
+  const lastSentFilePartsRef = useRef<ChatUIMessage['parts']>([]);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const releaseObjectUrls = useCallback(
+    ({ keep }: { keep: ChatUIMessage['parts'] }) => {
+      for (const url of chatUtils.unusedObjectUrls({
+        tracked: objectUrlsRef.current,
+        keep,
+      })) {
+        URL.revokeObjectURL(url);
+        objectUrlsRef.current.delete(url);
+      }
+    },
+    [],
+  );
+  const dropOptimisticSend = useCallback(() => {
+    setOptimisticUserMessage(null);
+    lastSentFilePartsRef.current = [];
+    releaseObjectUrls({
+      keep: persistedMessagesRef.current.flatMap((m) => m.parts),
+    });
+  }, [releaseObjectUrls]);
   const lastSentRef = useRef<{
     content: string;
     files?: File[];
@@ -630,6 +669,7 @@ export function useAgentChat({
       if (history) {
         setPersistedMessages(history);
         setOptimisticUserMessage(null);
+        releaseObjectUrls({ keep: lastSentFilePartsRef.current });
       }
       const hasReply =
         history !== null &&
@@ -694,7 +734,7 @@ export function useAgentChat({
     return appendRunningTaskParts({
       messages: injectFilePartsIntoLastUserMessage({
         messages: base,
-        fileNames: lastSentFileNamesRef.current,
+        fileParts: lastSentFilePartsRef.current,
       }),
       toolCallMeta,
     });
@@ -814,6 +854,15 @@ export function useAgentChat({
         options?.pageContext !== undefined
           ? options.pageContext
           : pageContextUtils.current();
+      const oversized = files?.find((f) => f.size > MAX_FILE_SIZE);
+      if (oversized) {
+        lastSentRef.current = { content, files, pageContext };
+        updateSendStatus({
+          type: 'error',
+          message: `File "${oversized.name}" exceeds 10 MB limit`,
+        });
+        return;
+      }
       const gen = sessionGenRef.current;
       const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
@@ -822,17 +871,26 @@ export function useAgentChat({
         return;
       }
 
-      const fileNames = files?.map((f) => f.name) ?? [];
-      lastSentFileNamesRef.current = fileNames;
+      const fileParts = filesToFileParts(files ?? []);
+      for (const part of fileParts) {
+        if (part.type === 'file' && part.url !== '') {
+          objectUrlsRef.current.add(part.url);
+        }
+      }
+      releaseObjectUrls({
+        keep: [
+          ...fileParts,
+          ...persistedMessagesRef.current.flatMap((m) => m.parts),
+          ...(optimisticUserMessageRef.current?.parts ?? []),
+        ],
+      });
+      lastSentFilePartsRef.current = fileParts;
       lastSentRef.current = { content, files, pageContext };
 
       const optimisticUser: ChatUIMessage = {
         id: `optimistic-${Date.now()}`,
         role: 'user',
-        parts: [
-          { type: 'text', text: content },
-          ...fileNamesToFileParts(fileNames),
-        ],
+        parts: [{ type: 'text', text: content }, ...fileParts],
       };
 
       // Preempting an in-flight turn: keep its messages on screen by folding them
@@ -844,21 +902,12 @@ export function useAgentChat({
       store.getState().resetInteractions();
 
       if (files && files.length > 0) {
-        const oversized = files.find((f) => f.size > MAX_FILE_SIZE);
-        if (oversized) {
-          setOptimisticUserMessage(null);
-          updateSendStatus({
-            type: 'error',
-            message: `File "${oversized.name}" exceeds 10 MB limit`,
-          });
-          return;
-        }
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
         if (isStale()) return;
         if (fileError) {
-          setOptimisticUserMessage(null);
+          dropOptimisticSend();
           updateSendStatus({
             type: 'error',
             message: fileError.message ?? 'Failed to read attached files',
@@ -880,7 +929,7 @@ export function useAgentChat({
         );
         if (isStale()) return;
         if (convError) {
-          setOptimisticUserMessage(null);
+          dropOptimisticSend();
           updateSendStatus({
             type: 'error',
             message: api.extractServerErrorMessage(
@@ -892,14 +941,14 @@ export function useAgentChat({
         }
         onConversationCreatedRef.current?.(conv.id);
         if (isSendCancelled({ statusRef: sendStatusRef })) {
-          setOptimisticUserMessage(null);
+          dropOptimisticSend();
           return;
         }
       }
 
       const convId = conversationIdRef.current;
       if (!convId) {
-        setOptimisticUserMessage(null);
+        dropOptimisticSend();
         updateSendStatus({
           type: 'error',
           message: 'No conversation ID',
@@ -943,7 +992,7 @@ export function useAgentChat({
           'chat message send failed',
         );
         stopStream();
-        setOptimisticUserMessage(null);
+        dropOptimisticSend();
         if (api.isApError(sendError, ErrorCode.QUOTA_EXCEEDED)) {
           onCreditsExhaustedRef.current?.();
           updateSendStatus({ type: 'idle' });
@@ -965,6 +1014,8 @@ export function useAgentChat({
       stopStream,
       updateSendStatus,
       commitInFlightTurn,
+      dropOptimisticSend,
+      releaseObjectUrls,
       store,
     ],
   );
@@ -996,7 +1047,8 @@ export function useAgentChat({
       setIsLoadingHistory(false);
       setHistoryFailedId(null);
       pendingFilesRef.current = undefined;
-      lastSentFileNamesRef.current = [];
+      lastSentFilePartsRef.current = [];
+      releaseObjectUrls({ keep: [] });
       lastSentRef.current = null;
       pickSaveQueueRef.current = Promise.resolve();
       modelPickRef.current = null;
@@ -1007,7 +1059,7 @@ export function useAgentChat({
       store.getState().resetBuilds();
       return sessionGenRef.current;
     },
-    [stopStream, updateSendStatus, store],
+    [stopStream, updateSendStatus, store, releaseObjectUrls],
   );
 
   useEffect(
@@ -1015,8 +1067,9 @@ export function useAgentChat({
       sessionGenRef.current += 1;
       conversationIdRef.current = null;
       createAbortRef.current?.abort();
+      releaseObjectUrls({ keep: [] });
     },
-    [],
+    [releaseObjectUrls],
   );
 
   const loadConversation = useCallback(

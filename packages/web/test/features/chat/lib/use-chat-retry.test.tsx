@@ -70,6 +70,35 @@ describe('useAgentChat retryLastMessage', () => {
   });
 });
 
+describe('useAgentChat file previews', () => {
+  it('keeps the image of a reply in progress when a later send is refused', async () => {
+    const revoked = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:first'),
+        revokeObjectURL: revoked,
+      }),
+    );
+    vi.mocked(chatApi.sendMessage).mockImplementationOnce(
+      () => new Promise(() => undefined),
+    );
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+    const image = new File(['x'], 'shot.png', { type: 'image/png' });
+    act(() => {
+      void result.current.sendMessage('Look', [image]);
+    });
+    await waitFor(() => expect(chatApi.sendMessage).toHaveBeenCalled());
+
+    const tooBig = new File([new ArrayBuffer(11 * 1024 * 1024)], 'big.csv', {
+      type: 'text/csv',
+    });
+    await act(() => result.current.sendMessage('Now this', [tooBig]));
+
+    expect(revoked).not.toHaveBeenCalledWith('blob:first');
+  });
+});
+
 function sentContents(): string[] {
   return vi
     .mocked(chatApi.sendMessage)

@@ -8,9 +8,8 @@ import {
   Mic,
   Paperclip,
   TriangleAlert,
-  X,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import {
   useCallback,
   useEffect,
@@ -44,8 +43,9 @@ import { composerCarry } from '@/features/chat/lib/composer-carry';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { pageContextUtils } from '@/features/chat/lib/page-context';
 import { useVoiceInput } from '@/features/chat/lib/use-voice-input';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
+
+import { ComposerFileChip } from './file-chip';
 
 export function ChatInput({
   ref,
@@ -310,8 +310,6 @@ export function ChatInput({
   const showToolbar =
     !minimalUntilFocus || focused || isRecording || value.trim().length > 0;
 
-  const reduced = useReducedMotion();
-
   const strip = !isNil(blockedNote) ? (
     <NoteStrip
       key="blocked"
@@ -379,35 +377,19 @@ export function ChatInput({
           onValueChange={handleValueChange}
           onSubmit={handleSubmit}
         >
-          {attachedFiles.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            <AnimatePresence initial={false}>
               {attachedFiles.map((file) => (
-                <motion.div
+                <ComposerFileChip
                   key={fileKeyOf({ file })}
-                  className="flex items-center gap-2 rounded-xl border bg-gray-3/50 px-3 py-1.5 text-sm"
-                  onClick={(e) => e.stopPropagation()}
-                  initial={{ opacity: 0, scale: reduced ? 1 : 0.97 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-                >
-                  <Paperclip className="size-3.5 shrink-0 text-gray-11" />
-                  <span className="max-w-[150px] truncate text-gray-12/80">
-                    {file.name}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={t('Remove file')}
-                    onClick={() =>
-                      setAttachedFiles((prev) => prev.filter((f) => f !== file))
-                    }
-                    className="text-gray-11 hover:text-gray-12 rounded-full p-0.5 transition-colors duration-(--dur-micro) ease-[ease]"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </motion.div>
+                  file={file}
+                  onRemove={() =>
+                    setAttachedFiles((prev) => prev.filter((f) => f !== file))
+                  }
+                />
               ))}
-            </div>
-          )}
+            </AnimatePresence>
+          </div>
           {isRecording ? (
             <div
               className={cn(
