@@ -380,6 +380,28 @@ describe('clearStaleToolOutputs', () => {
         expect(JSON.stringify(later.messages.slice(0, 10))).toBe(JSON.stringify(first.messages))
     })
 
+    it('never clears a newest result larger than the keep budget', () => {
+        const messages = [...toolResults({ count: 5, chars: 40_000 }), ...toolResults({ count: 1, chars: 130_000 })]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens: 32_000, systemPromptLength })
+
+        expect(cleared.clearBefore).toBe(5)
+        expect(clearedCount(cleared.messages)).toBe(5)
+        expect(cleared.messages[5]).toEqual(messages[5])
+    })
+
+    it('never clears any parallel result of the newest step', () => {
+        const parallel: ModelMessage = {
+            role: 'tool',
+            content: toolResults({ count: 4, chars: 40_000 }).flatMap((message) => Array.isArray(message.content) ? message.content : []),
+        }
+        const messages = [...toolResults({ count: 4, chars: 40_000 }), parallel]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens: 32_000, systemPromptLength })
+
+        expect(cleared.clearBefore).toBe(4)
+        expect(clearedCount(cleared.messages)).toBe(4)
+        expect(cleared.messages[4]).toEqual(parallel)
+    })
+
     it('points a cleared result at its saved file', async () => {
         const bounded = await largeResultUtils.boundToolResult({ result: { content: [{ type: 'text', text: 'x'.repeat(80_000) }] }, toolName: 'ap_explore_data', saveFullOutput: async () => 'file_9' })
         const messages: ModelMessage[] = [

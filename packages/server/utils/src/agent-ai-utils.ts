@@ -114,7 +114,10 @@ function clearStaleToolOutputs({ messages, clearBefore, maxContextTokens, system
     }
     const windowChars = maxContextTokens * CHARS_PER_TOKEN_ESTIMATE
     const sizes = results.map((result) => result.size)
-    const cut = newestKeptStart({ sizes, keepChars: Math.min(config.keepRecentMaxChars, windowChars * config.keepRecentRatio) })
+    const cut = Math.min(
+        newestKeptStart({ sizes, keepChars: Math.min(config.keepRecentMaxChars, windowChars * config.keepRecentRatio) }),
+        newestStepStart({ messages, results }),
+    )
     const freed = sizes.slice(clearBefore, cut).reduce((sum, size) => sum + size, 0)
     if (freed < windowChars * config.minFreedRatio) {
         return { messages: current, clearBefore }
@@ -131,7 +134,7 @@ function clearableResults({ messages, config }: { messages: ModelMessage[], conf
             const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
             const output = JSON.stringify(part.output) ?? ''
             const clearable = !config.pinnedTools.has(toolName) && output.length > config.minClearableChars
-            return clearable ? [{ key: `${messageIndex}:${partIndex}`, toolName, size: output.length, savedFileNote: largeResultUtils.savedFileNoteOf(output) }] : []
+            return clearable ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size: output.length, savedFileNote: largeResultUtils.savedFileNoteOf(output) }] : []
         })
     })
 }
@@ -156,6 +159,12 @@ function newestKeptStart({ sizes, keepChars }: { sizes: number[], keepChars: num
         if (kept > keepChars) return index + 1
     }
     return 0
+}
+
+function newestStepStart({ messages, results }: { messages: ModelMessage[], results: ClearableResult[] }): number {
+    const lastToolMessageIndex = messages.reduce((last, message, index) => message.role === 'tool' ? index : last, -1)
+    const start = results.findIndex((result) => result.messageIndex === lastToolMessageIndex)
+    return start === -1 ? results.length : start
 }
 
 function clearedMarker({ toolName, savedFileNote }: ClearableResult): string {
@@ -460,4 +469,4 @@ type ToolOutputClearingConfig = {
     pinnedTools: ReadonlySet<string>
 }
 
-type ClearableResult = { key: string, toolName: string, size: number, savedFileNote: string }
+type ClearableResult = { key: string, messageIndex: number, toolName: string, size: number, savedFileNote: string }
