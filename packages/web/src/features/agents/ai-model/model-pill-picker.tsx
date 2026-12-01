@@ -240,7 +240,9 @@ function PillPanel<T>({
                       index === 0 ? 'pt-1' : 'pt-2',
                     )}
                   >
-                    <span className="truncate">{group.heading}</span>
+                    <TextWithTooltip tooltipMessage={group.heading}>
+                      <span className="truncate">{group.heading}</span>
+                    </TextWithTooltip>
                   </div>
                 )}
                 {group.rows.map((row) => (
@@ -268,9 +270,11 @@ function PillPanel<T>({
               {active.footer.title}
             </span>
             {active.footer.facts !== '' && (
-              <span className="truncate text-xs leading-4.5 text-gray-10">
-                {active.footer.facts}
-              </span>
+              <TextWithTooltip tooltipMessage={active.footer.facts}>
+                <span className="truncate text-xs leading-4.5 text-gray-10">
+                  {active.footer.facts}
+                </span>
+              </TextWithTooltip>
             )}
             {active.footer.capabilities !== '' && (
               <span className="truncate text-xs leading-4.5 text-gray-11">
@@ -300,15 +304,16 @@ const PillRowItem = memo(function PillRowItem<T>({
       className="h-9 gap-2.5 rounded-[10px] px-2.5 data-[selected=true]:bg-transparent"
     >
       <PillIconView icon={row.icon} size="row" />
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-sm leading-5',
-          row.selected && 'font-medium',
-        )}
-        title={row.name}
-      >
-        {row.name}
-      </span>
+      <TextWithTooltip tooltipMessage={row.name}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-sm leading-5',
+            row.selected && 'font-medium',
+          )}
+        >
+          {row.name}
+        </span>
+      </TextWithTooltip>
       <span className="w-14 shrink-0 text-right text-xs leading-4 text-gray-10">
         {row.isDefault ? t('Default') : ''}
       </span>
