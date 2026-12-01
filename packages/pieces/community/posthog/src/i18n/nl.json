@@ -212,6 +212,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Request": "Verzoek",
+  "Data to send": "Gegevens om te verzenden",
   "New Event": "Nieuwe gebeurtenis",
   "Triggers when a new event is captured in PostHog": "Triggert wanneer een nieuw evenement wordt vastgelegd in PostHog",
   "Event Name Filter": "Event naam filter",
