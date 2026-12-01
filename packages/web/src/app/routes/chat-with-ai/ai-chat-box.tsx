@@ -3,6 +3,7 @@ import {
   AgentMessageSource,
   AgentPageContext,
   ChatPersonalizationStatus,
+  ModelChoice,
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
@@ -196,11 +197,19 @@ function ChatBoxContent({
     tierId: modelPick?.modelTierId ?? undefined,
     enabled: showsPicker,
   });
-  const shownChoice = isNil(modelOptions)
-    ? null
-    : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
-      modelOptions.defaultChoice ??
-      null;
+  const shownChoice = useMemo(
+    () =>
+      isNil(modelOptions)
+        ? null
+        : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
+          modelOptions.defaultChoice ??
+          null,
+    [modelOptions, modelPick],
+  );
+  const pickModel = useCallback(
+    (choice: ModelChoice) => void setModelPick(chatUtils.pickOf({ choice })),
+    [setModelPick],
+  );
   const awaitingSavedPick =
     !isNil(initialConversationId) &&
     (isLoadingHistory ||
@@ -584,9 +593,7 @@ function ChatBoxContent({
                   surface="chat"
                   projectId={chatProjectId}
                   value={shownChoice}
-                  onChange={(choice) =>
-                    void setModelPick(chatUtils.pickOf({ choice }))
-                  }
+                  onChange={pickModel}
                 />
               ) : null
             }
