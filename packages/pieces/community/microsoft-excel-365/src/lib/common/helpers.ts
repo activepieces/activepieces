@@ -82,3 +82,18 @@ export async function getHeaderRow({ client, worksheetPath }: { client: Client; 
 		throw error;
 	}
 }
+
+export function normalizeRangeAddress({ range, allowWholeColumnsAndRows }: { range: string; allowWholeColumnsAndRows: boolean }): string {
+	const address = range.trim().toUpperCase();
+	if (CELL_RANGE.test(address) || (allowWholeColumnsAndRows && WHOLE_COLUMNS_OR_ROWS.test(address))) {
+		return address;
+	}
+	throw new Error(
+		allowWholeColumnsAndRows
+			? 'Invalid range format. Please use A1 notation (e.g., "A1", "A1:C5", "A:C" or "2:5").'
+			: 'Invalid range format. Please use A1 notation (e.g., "A1" or "A1:C5"). To read whole columns, use Get Worksheet Rows.',
+	);
+}
+
+const CELL_RANGE = /^\$?[A-Z]+\$?[1-9]\d*(:\$?[A-Z]+\$?[1-9]\d*)?$/;
+const WHOLE_COLUMNS_OR_ROWS = /^(\$?[A-Z]+:\$?[A-Z]+|\$?[1-9]\d*:\$?[1-9]\d*)$/;

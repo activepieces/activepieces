@@ -1,7 +1,7 @@
 import { createAction, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
-import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { getDrivePath, createMSGraphClient, normalizeRangeAddress } from '../common/helpers';
 
 export const getRangeAction = createAction({
   auth: excelAuth,
@@ -35,7 +35,7 @@ export const getRangeAction = createAction({
     worksheetId: commonProps.worksheetId,
     range: Property.ShortText({
       displayName: 'Range',
-      description: 'Cells in A1 notation, in capitals.',
+      description: 'Cells in A1 notation, like A1:C5.',
       placeholder: 'A1:C10',
       required: true
     })
@@ -50,15 +50,11 @@ export const getRangeAction = createAction({
     }
     const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-    if (!/^[A-Z]+[1-9][0-9]*(:[A-Z]+[1-9][0-9]*)?$/.test(range as string)) {
-      throw new Error(
-        'Invalid range format. Please use A1 notation (e.g., "A1" or "A1:C5").'
-      );
-    }
+    const address = normalizeRangeAddress({ range, allowWholeColumnsAndRows: false });
 
     const client = createMSGraphClient(access_token, cloud);
     const response = await client
-      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${range}')`)
+      .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${address}')`)
       .get();
 
     return response;
