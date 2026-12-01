@@ -1,7 +1,7 @@
 import { createAction, MarkdownVariant, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
-import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { getDrivePath, createMSGraphClient, getHeaderRow } from '../common/helpers';
 import { excelCommon, objectToArray } from '../common/common';
 
 export const updateRowAction = createAction({
@@ -70,14 +70,17 @@ export const updateRowAction = createAction({
 			values: [values],
 		};
 
-		const lastUsedColumn = excelCommon.numberToColumnName(Object.values(values).length);
-
-		const rangeFrom = `A${rowNumber}`;
-		const rangeTo = `${lastUsedColumn}${rowNumber}`;
-
 		const client = createMSGraphClient(auth['access_token'], cloud);
+		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
+		const startColumn = propsValue.isFirstRowHeaders
+			? (await getHeaderRow({ client, worksheetPath })).startColumn
+			: 0;
+
+		const rangeFrom = `${excelCommon.numberToColumnName(startColumn + 1)}${rowNumber}`;
+		const rangeTo = `${excelCommon.numberToColumnName(startColumn + Object.values(values).length)}${rowNumber}`;
+
 		const response = await client
-			.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${rangeFrom}:${rangeTo}')`)
+			.api(`${worksheetPath}/range(address='${rangeFrom}:${rangeTo}')`)
 			.patch(requestBody);
 
 		return response;

@@ -3,7 +3,7 @@ import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 import {
 	createMSGraphClient,
-	getHeaders,
+	getHeaderRow,
 	getLastUsedRow,
 	numberToColumnName,
 } from '../common/helpers';
@@ -161,15 +161,9 @@ export const appendMultipleRowsAction = createAction({
 		const drivePath =
 			storageSource === 'onedrive' ? '/me/drive' : `/sites/${siteId}/drives/${documentId}`;
 
-		const firstRow = await getHeaders(
-			auth.access_token,
-			drivePath,
-			workbookId as unknown as string,
-			worksheetId as unknown as string,
-			cloud
-		);
-
-		const columnCount = firstRow.length;
+		const client = createMSGraphClient(auth.access_token, cloud);
+		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
+		const { headers, startColumn } = await getHeaderRow({ client, worksheetPath });
 
 		let filteredRowValues = inputValues;
 
@@ -210,6 +204,8 @@ export const appendMultipleRowsAction = createAction({
 			});
 		}
 
+		const columnCount = headers.length > 0 ? headers.length : Math.max(0, ...filteredRowValues.map(rowWidth));
+
 		const formattedValues = filteredRowValues.map((v) =>
 			Array.from({ length: columnCount }, (_, i) => v[i] ?? null)
 		);
@@ -228,14 +224,10 @@ export const appendMultipleRowsAction = createAction({
 			cloud
 		);
 
-		const lastUsedColumn = numberToColumnName(columnCount);
+		const rangeFrom = `${numberToColumnName(startColumn + 1)}${lastUsedRow + 1}`;
+		const rangeTo = `${numberToColumnName(startColumn + columnCount)}${lastUsedRow + formattedValues.length}`;
 
-		const rangeFrom = `A${lastUsedRow + 1}`;
-		const rangeTo = `${lastUsedColumn}${lastUsedRow + formattedValues.length}`;
-
-		const client = createMSGraphClient(auth.access_token, cloud);
-
-		const url = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${rangeFrom}:${rangeTo}')`;
+		const url = `${worksheetPath}/range(address='${rangeFrom}:${rangeTo}')`;
 
 		const requestBody = {
 			values: formattedValues,
@@ -257,3 +249,11 @@ export const appendMultipleRowsAction = createAction({
 		return rest;
 	},
 });
+
+function rowWidth(row: Record<string, unknown> | unknown[]): number {
+	if (Array.isArray(row)) {
+		return row.length;
+	}
+	const indexes = Object.keys(row).map(Number).filter(Number.isInteger);
+	return indexes.length > 0 ? Math.max(...indexes) + 1 : 0;
+}

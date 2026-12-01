@@ -1,4 +1,4 @@
-import { Client } from '@microsoft/microsoft-graph-client';
+import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 import { getGraphBaseUrl } from './microsoft-cloud';
 
 export function createMSGraphClient(accessToken: string, cloud?: string | null): Client {
@@ -37,7 +37,7 @@ export async function getLastUsedRow(
 	const client = createMSGraphClient(accessToken, cloud);
 
 	const response = await client
-		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange`)
+		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange(valuesOnly=true)`)
 		.get();
 
 	const usedRange = response.address.split('!')[1];
@@ -66,13 +66,19 @@ export async function getHeaders(
 	cloud?: string | null,
 ) {
 	const client = createMSGraphClient(accessToken, cloud);
+	const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
+	const { headers } = await getHeaderRow({ client, worksheetPath });
+	return headers;
+}
 
-	const response = await client
-		.api(
-			`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='A1:ZZ1')/usedRange`
-		)
-		.get();
-	const columns = response.values?.[0] ?? [];
-
-	return columns;
+export async function getHeaderRow({ client, worksheetPath }: { client: Client; worksheetPath: string }): Promise<{ headers: string[]; startColumn: number }> {
+	try {
+		const response = await client.api(`${worksheetPath}/range(address='A1:ZZ1')/usedRange`).get();
+		return { headers: response.values?.[0] ?? [], startColumn: getStartCell(response.address).column };
+	} catch (error) {
+		if (error instanceof GraphError && error.statusCode === 404) {
+			return { headers: [], startColumn: 0 };
+		}
+		throw error;
+	}
 }

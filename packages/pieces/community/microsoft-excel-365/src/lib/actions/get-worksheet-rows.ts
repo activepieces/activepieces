@@ -6,7 +6,7 @@ import {
 	Property,
 } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
-import { getDrivePath, getStartCell } from '../common/helpers';
+import { getDrivePath, getHeaderRow, getStartCell } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
 import { excelCommon } from '../common/common';
@@ -165,14 +165,8 @@ dayjs.extend(isSameOrBefore);
 		}
 		const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/`;
-		let url = worksheetPath;
-
-		if (!range) {
-			url += 'usedRange(valuesOnly=true)';
-		} else {
-			url += `range(address = '${range}')`;
-		}
+		const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
+		const url = range ? `${worksheetPath}/range(address = '${range}')` : `${worksheetPath}/usedRange(valuesOnly=true)`;
 
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 		const client = Client.initWithMiddleware({
@@ -195,7 +189,7 @@ dayjs.extend(isSameOrBefore);
 		const headerIdx = headerRow ? headerRow - start.row : -1;
 		const dataStartIdx = Math.max(0, firstDataRow ? firstDataRow - start.row : headerIdx + 1);
 		const columnOffset = hasFilters
-			? (await getHeaderStartColumn({ client, worksheetPath })) - start.column
+			? (await getHeaderRow({ client, worksheetPath })).startColumn - start.column
 			: 0;
 		const rowFilters = filters.map((filter) =>
 			typeof filter.filterColumn === 'number'
@@ -229,14 +223,6 @@ type ColumnFilter = {
 	filterOperator?: FilterOperator;
 	filterValue?: string;
 };
-
-async function getHeaderStartColumn({ client, worksheetPath }: { client: Client; worksheetPath: string }): Promise<number> {
-	const headerRange: WorkbookRange = await client
-		.api(`${worksheetPath}range(address='A1:ZZ1')/usedRange`)
-		.select('address')
-		.get();
-	return getStartCell(headerRange.address).column;
-}
 
 function evaluateFilters({ filters, textRow, valueRow }: { filters: ColumnFilter[]; textRow: unknown[]; valueRow: unknown[] }): boolean {
 	return filters.every((filter) => {

@@ -1,7 +1,7 @@
 import { createAction, OAuth2PropertyValue } from "@activepieces/pieces-framework";
 import { excelAuth } from '../auth';
 import { commonProps } from "../common/props";
-import { getDrivePath, createMSGraphClient } from "../common/helpers";
+import { getDrivePath, createMSGraphClient, getHeaderRow } from "../common/helpers";
 
 export const getWorksheetColumnsAction = createAction({
     displayName: 'Get Worksheet Columns',
@@ -37,13 +37,12 @@ export const getWorksheetColumnsAction = createAction({
         const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
         const client = createMSGraphClient(context.auth.access_token, cloud);
-        const response = await client
-            .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='A1:ZZ1')/usedRange`)
-            .get();
+        const { headers } = await getHeaderRow({
+            client,
+            worksheetPath: `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`,
+        });
 
-        const columns = response.values?.[0] ?? [];
-
-        return columns;
+        return headers;
 
     }
 })
