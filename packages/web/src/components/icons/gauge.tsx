@@ -7,32 +7,29 @@ import { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export interface ChartLineIconHandle {
+export interface GaugeIconHandle {
   startAnimation: () => void;
   stopAnimation: () => void;
 }
 
-interface ChartLineIconProps extends HTMLAttributes<HTMLDivElement> {
+interface GaugeIconProps extends HTMLAttributes<HTMLDivElement> {
   size?: number;
 }
 
 const VARIANTS: Variants = {
   normal: {
-    pathLength: 1,
-    opacity: 1,
+    rotate: 0,
   },
   animate: {
-    pathLength: [0, 1],
-    opacity: [0, 1],
+    rotate: [-90, 15, 0],
     transition: {
-      delay: 0.15,
-      duration: 0.3,
-      opacity: { delay: 0.1 },
+      duration: 0.5,
+      ease: 'easeInOut',
     },
   },
 };
 
-const ChartLineIcon = forwardRef<ChartLineIconHandle, ChartLineIconProps>(
+const GaugeIcon = forwardRef<GaugeIconHandle, GaugeIconProps>(
   ({ onMouseEnter, onMouseLeave, className, size = 28, ...props }, ref) => {
     const controls = useAnimation();
     const isControlledRef = useRef(false);
@@ -86,18 +83,19 @@ const ChartLineIcon = forwardRef<ChartLineIconHandle, ChartLineIconProps>(
           width={size}
           xmlns="http://www.w3.org/2000/svg"
         >
-          <path d="M3 3v16a2 2 0 0 0 2 2h16" />
           <motion.path
             animate={controls}
-            d="m7 13 3-3 4 4 5-5"
+            d="m12 14 4-4"
+            style={{ originX: 0, originY: 1 }}
             variants={VARIANTS}
           />
+          <path d="M3.34 19a10 10 0 1 1 17.32 0" />
         </svg>
       </div>
     );
   },
 );
 
-ChartLineIcon.displayName = 'ChartLineIcon';
+GaugeIcon.displayName = 'GaugeIcon';
 
-export { ChartLineIcon };
+export { GaugeIcon };
