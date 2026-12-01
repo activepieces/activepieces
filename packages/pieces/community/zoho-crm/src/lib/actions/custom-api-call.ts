@@ -2,6 +2,7 @@ import { createCustomApiCallAction, httpClient, HttpMethod, toFailsafeOutput } f
 import { createAction } from '@activepieces/pieces-framework';
 import { zohoCrmAuth } from '../auth';
 import { customApiAuthHeaders, getApiDomain, readField, verifiedTls, ZohoAuth } from '../common/client';
+import { downloadFileName } from '../common/download-file-name';
 import { customApiCallOutputSchema } from '../output-schemas';
 
 const base = createCustomApiCallAction({
@@ -63,12 +64,12 @@ const zohoCrmCustomApiCall = createAction({
       const data: unknown = response.body;
       if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
         const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName: 'output.bin', data: buffer }) };
+        return { status: response.status, headers: response.headers, body: await files.write({ fileName: downloadFileName.fileNameForContentType({ contentType: response.headers?.['content-type'] }), data: buffer }) };
       }
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
       if (propsValue.failsafe) {
-        return toFailsafeOutput({ error, requestBody: request.body });
+        return toFailsafeOutput({ error, requestBody: '[redacted]' });
       }
       throw error;
     }
