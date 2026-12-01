@@ -3,7 +3,6 @@ import {
   FlowAction,
   FlowActionType,
   FlowOperationType,
-  FlowRun,
   flowCanvasUtils as sharedFlowCanvasUtils,
   flowStructureUtil,
   FlowVersion,
@@ -12,11 +11,12 @@ import {
   ProcessInBatchesAction,
   StepLocationRelativeToParent,
   FlowTrigger,
+  FlowTriggerType,
   Note,
+  Step,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 
-import { flowRunUtils } from '@/features/flow-runs';
 import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
 
 import { batchRegionUtils } from './batch-region';
@@ -700,6 +700,12 @@ const offsetRouterChildSteps = ({
   );
 };
 
+const slotAttributesFromAddButtonData = (data: ApButtonData) => ({
+  'data-parent-step': data.parentStepName,
+  'data-step-location': data.stepLocationRelativeToParent,
+  'data-branch-index': 'branchIndex' in data ? data.branchIndex : undefined,
+});
+
 const createAddOperationFromAddButtonData = (data: ApButtonData) => {
   if (
     data.stepLocationRelativeToParent ===
@@ -723,21 +729,6 @@ const createAddOperationFromAddButtonData = (data: ApButtonData) => {
   } as const;
 };
 
-const getStepStatus = (
-  stepName: string | undefined,
-  run: FlowRun | null,
-  loopIndexes: Record<string, number>,
-) => {
-  if (isNil(run) || isNil(stepName) || isNil(run.steps)) {
-    return undefined;
-  }
-  const stepOutput = flowRunUtils.extractStepOutput(
-    stepName,
-    loopIndexes,
-    run.steps,
-  );
-  return stepOutput?.status;
-};
 function buildNotesGraph(notes: Note[]): ApGraph {
   return {
     nodes: notes.map((note) => ({
@@ -772,6 +763,25 @@ function determineInitiallySelectedStep(
   }
   return firstInvalidStep?.name ?? 'trigger';
 }
+const getStepDisplayName = (step: Step): string => {
+  return step.type === FlowTriggerType.EMPTY
+    ? t('Select Trigger')
+    : step.displayName;
+};
+
+const getBranchDisplayName = (branchName: string): string => {
+  switch (branchName) {
+    case 'Otherwise':
+      return t('Otherwise');
+    case 'Branch 1':
+      return t('Branch 1');
+    case 'Route 1':
+      return t('Route 1');
+    default:
+      return branchName;
+  }
+};
+
 const doesSelectionRectangleExist = () => {
   return (
     document.querySelector(
@@ -819,8 +829,10 @@ export const flowCanvasUtils = {
   },
   createFocusStepInGraphParams,
   calculateGraphBoundingBox,
+  slotAttributesFromAddButtonData,
   createAddOperationFromAddButtonData,
-  getStepStatus,
   determineInitiallySelectedStep,
   doesSelectionRectangleExist,
+  getBranchDisplayName,
+  getStepDisplayName,
 };
