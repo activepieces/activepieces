@@ -35,7 +35,7 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = (await makeRequest({
+    const response = await makeRequest<{ id: number }>({
       apiKey,
       method: HttpMethod.POST,
       path: '/webhook/create',
@@ -43,7 +43,7 @@ export const newFormResponse = createTrigger({
         formId,
         url: context.webhookUrl,
       },
-    })) as { id: number };
+    });
 
     await context.store.put<number>(TRIGGER_KEY, response.id);
   },
@@ -64,7 +64,7 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = await makeRequest({
+    const submissions = await makeRequest<{ responses: Record<string, unknown>[] }>({
       apiKey,
       method: HttpMethod.GET,
       path: `/forms/${formId}/submissions`,
@@ -74,16 +74,14 @@ export const newFormResponse = createTrigger({
       },
     });
 
-    const submissions = response as { responses: Record<string, any>[] };
-
     return submissions.responses;
   },
   async run(context) {
     const body = context.payload.body;
-    const payload = (typeof body === 'string' ? JSON.parse(body) : body) as {
-      submission: Record<string, any>;
-    };
-    return [payload.submission];
+    const payload: unknown = typeof body === 'string' ? JSON.parse(body) : body;
+    const submission =
+      typeof payload === 'object' && payload !== null ? Reflect.get(payload, 'submission') : undefined;
+    return [submission];
   },
   sampleData: {
     questions: [
