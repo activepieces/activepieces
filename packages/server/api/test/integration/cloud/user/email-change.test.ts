@@ -20,6 +20,7 @@ import { createMemberContext, createTestContext, TestContext } from '../../../he
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 const CHECK_URL = '/v1/users/me/email-change/check'
+const CHECK_ADDRESS_URL = '/v1/users/me/email-change/check-address'
 const REQUEST_CODE_URL = '/v1/users/me/email-change/request-code'
 const CONFIRM_URL = '/v1/users/me/email-change/confirm'
 const FUTURE = '2099-01-01T00:00:00.000Z'
@@ -161,20 +162,17 @@ describe('Email change on Cloud', () => {
             expect(failing.statusCode).toBe(StatusCodes.INTERNAL_SERVER_ERROR)
         })
 
-        it('reads the trial from the cache while the new address is typed and from the provider when the code is sent', async () => {
+        it('checks the new address without reading the trial and refuses the code during a trial', async () => {
             const ctx = await createContextOnPlan({ plan: PlanName.FREE })
             const address = freshAddress()
             trialDates = { startedAt: PAST, endsAt: FUTURE }
 
-            const typing = await ctx.post(CHECK_URL, { email: address })
+            const typing = await ctx.post(CHECK_ADDRESS_URL, { email: address })
             const sending = await ctx.post(REQUEST_CODE_URL, { email: address })
-            await selfServeTrialUtils.cacheTrialDates({ platformId: ctx.platform.id, dates: { startedAt: PAST, endsAt: FUTURE } })
-            const typingWithCachedTrial = await ctx.post(CHECK_URL, { email: address })
 
-            expect(typing.json()).toEqual({ allowed: true, blockedBy: [], address: { valid: true, available: true } })
+            expect(typing.json()).toEqual({ valid: true, available: true })
             expect(sending.statusCode).toBe(StatusCodes.FORBIDDEN)
             expect(sending.json().params.blockedBy).toEqual([{ platformId: ctx.platform.id, platformName: ctx.platform.name, reason: 'ENTERPRISE_TRIAL' }])
-            expect(typingWithCachedTrial.json().blockedBy).toEqual([{ platformId: ctx.platform.id, platformName: ctx.platform.name, reason: 'ENTERPRISE_TRIAL' }])
             expect(sendSpy).not.toHaveBeenCalled()
         })
     })
@@ -183,9 +181,9 @@ describe('Email change on Cloud', () => {
         it('accepts a free, valid address without asking ZeroBounce', async () => {
             const ctx = await createContextOnPlan({ plan: PlanName.FREE })
 
-            const response = await ctx.post(CHECK_URL, { email: `  ${freshAddress().toUpperCase()} ` })
+            const response = await ctx.post(CHECK_ADDRESS_URL, { email: `  ${freshAddress().toUpperCase()} ` })
 
-            expect(response.json().address).toEqual({ valid: true, available: true })
+            expect(response.json()).toEqual({ valid: true, available: true })
             expect(maySignUpSpy).not.toHaveBeenCalled()
         })
 
@@ -193,13 +191,13 @@ describe('Email change on Cloud', () => {
             const ctx = await createContextOnPlan({ plan: PlanName.FREE })
             const other = await createContextOnPlan({ plan: PlanName.FREE })
 
-            const invalid = await ctx.post(CHECK_URL, { email: 'not-an-email' })
-            const same = await ctx.post(CHECK_URL, { email: ctx.userIdentity.email })
-            const taken = await ctx.post(CHECK_URL, { email: other.userIdentity.email })
+            const invalid = await ctx.post(CHECK_ADDRESS_URL, { email: 'not-an-email' })
+            const same = await ctx.post(CHECK_ADDRESS_URL, { email: ctx.userIdentity.email })
+            const taken = await ctx.post(CHECK_ADDRESS_URL, { email: other.userIdentity.email })
 
-            expect(invalid.json().address).toEqual({ valid: false, available: false, refusal: { reason: 'INVALID_FORMAT' } })
-            expect(same.json().address.refusal).toEqual({ reason: 'SAME_AS_CURRENT' })
-            expect(taken.json().address).toEqual({ valid: true, available: false, refusal: { reason: 'TAKEN' } })
+            expect(invalid.json()).toEqual({ valid: false, available: false, refusal: { reason: 'INVALID_FORMAT' } })
+            expect(same.json().refusal).toEqual({ reason: 'SAME_AS_CURRENT' })
+            expect(taken.json()).toEqual({ valid: true, available: false, refusal: { reason: 'TAKEN' } })
         })
 
         it('refuses an address on a domain that a platform verified when it holds a deactivated membership or an accepted invitation for the person', async () => {
@@ -211,29 +209,21 @@ describe('Email change on Cloud', () => {
             const invitedAddress = `me@${invitedDomain}`
             await db.save('user_invitation', createMockUserInvitation({ email: invitedAddress, platformId: invited.mockPlatform.id, type: InvitationType.PLATFORM, platformRole: PlatformRole.MEMBER, status: InvitationStatus.ACCEPTED }))
 
-            const viaMembership = await ctx.post(CHECK_URL, { email: `me@${deactivatedDomain}` })
-            const viaInvitation = await ctx.post(CHECK_URL, { email: invitedAddress })
+            const viaMembership = await ctx.post(CHECK_ADDRESS_URL, { email: `me@${deactivatedDomain}` })
+            const viaInvitation = await ctx.post(CHECK_ADDRESS_URL, { email: invitedAddress })
 
-            expect(viaMembership.json().address.refusal).toEqual({ reason: 'PLATFORM_WOULD_GOVERN', platformName: deactivated.platform.name })
-            expect(viaInvitation.json().address.refusal).toEqual({ reason: 'PLATFORM_WOULD_GOVERN', platformName: invited.mockPlatform.name })
+            expect(viaMembership.json().refusal).toEqual({ reason: 'PLATFORM_WOULD_GOVERN', platformName: deactivated.platform.name })
+            expect(viaInvitation.json().refusal).toEqual({ reason: 'PLATFORM_WOULD_GOVERN', platformName: invited.mockPlatform.name })
         })
 
         it('refuses an address outside the allowed domains of a Team platform the person owns and names the domain to add', async () => {
             const ctx = await createContextOnPlan({ plan: PlanName.TEAM, planOverrides: { ssoEnabled: true }, platform: { enforceAllowedAuthDomains: true, allowedAuthDomains: ['example.com'] } })
 
-            const outside = await ctx.post(CHECK_URL, { email: 'me@elsewhere.org' })
-            const inside = await ctx.post(CHECK_URL, { email: freshAddress() })
+            const outside = await ctx.post(CHECK_ADDRESS_URL, { email: 'me@elsewhere.org' })
+            const inside = await ctx.post(CHECK_ADDRESS_URL, { email: freshAddress() })
 
-            expect(outside.json().address.refusal).toEqual({ reason: 'DOMAIN_NOT_ALLOWED', platformName: ctx.platform.name, domainToAdd: 'elsewhere.org' })
-            expect(inside.json().address).toEqual({ valid: true, available: true })
-        })
-
-        it('does not check the address of a person who is blocked', async () => {
-            const ctx = await createContextOnPlan({ plan: PlanName.ENTERPRISE })
-
-            const response = await ctx.post(CHECK_URL, { email: freshAddress() })
-
-            expect(response.json().address).toBeUndefined()
+            expect(outside.json().refusal).toEqual({ reason: 'DOMAIN_NOT_ALLOWED', platformName: ctx.platform.name, domainToAdd: 'elsewhere.org' })
+            expect(inside.json()).toEqual({ valid: true, available: true })
         })
     })
 

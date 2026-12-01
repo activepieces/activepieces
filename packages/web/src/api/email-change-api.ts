@@ -1,7 +1,8 @@
 import {
   AuthenticationResponse,
-  CheckEmailChangeRequestBody,
+  CheckEmailChangeAddressRequestBody,
   ConfirmEmailChangeRequestBody,
+  EmailChangeAddressCheck,
   EmailChangeEligibility,
   RequestEmailChangeCodeRequestBody,
 } from '@activepieces/shared';
@@ -9,9 +10,12 @@ import {
 import { api } from '@/lib/api';
 
 export const emailChangeApi = {
-  check(request: CheckEmailChangeRequestBody) {
-    return api.post<EmailChangeEligibility>(
-      '/v1/users/me/email-change/check',
+  check() {
+    return api.post<EmailChangeEligibility>('/v1/users/me/email-change/check');
+  },
+  checkAddress(request: CheckEmailChangeAddressRequestBody) {
+    return api.post<EmailChangeAddressCheck>(
+      '/v1/users/me/email-change/check-address',
       request,
     );
   },

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { ActivepiecesError, EmailChangeTooManyCodesErrorParams, ErrorCode, isNil, Result, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AlertChannel, AuthenticationResponse, CheckEmailChangeRequestBody, ConfirmEmailChangeRequestBody, EmailChangeAddressRefusal, EmailChangeAddressRefusalReason, EmailChangeEligibility, InvitationStatus, OtpType, RequestEmailChangeCodeRequestBody, UserIdentity } from '@activepieces/shared'
+import { AlertChannel, AuthenticationResponse, CheckEmailChangeAddressRequestBody, ConfirmEmailChangeRequestBody, EmailChangeAddressCheck, EmailChangeAddressRefusal, EmailChangeAddressRefusalReason, EmailChangeEligibility, InvitationStatus, OtpType, RequestEmailChangeCodeRequestBody, UserIdentity } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { nanoid } from 'nanoid'
 import { EntityManager } from 'typeorm'
@@ -27,17 +27,17 @@ const appSumoRepo = repoFactory(AppSumoEntity)
 const alertRepo = repoFactory(AlertEntity)
 
 export const emailChangeService = (log: FastifyBaseLogger) => ({
-    async check({ userId, body }: CheckParams): Promise<EmailChangeEligibility> {
+    async check({ userId }: CheckParams): Promise<EmailChangeEligibility> {
         const context = await emailChangeContext(log).load({ userId })
-        const eligibility = await emailChangeEligibility(log).evaluate({ context, fetchTrialFromProvider: isNil(body.email) })
-        if (!eligibility.allowed || isNil(body.email)) {
-            return eligibility
-        }
-        const address = await emailChangeAddress(log).check({
+        return emailChangeEligibility(log).evaluate({ context })
+    },
+
+    async checkAddress({ userId, body }: CheckAddressParams): Promise<EmailChangeAddressCheck> {
+        const context = await emailChangeContext(log).load({ userId })
+        return emailChangeAddress(log).check({
             context,
             address: emailChangeAddress(log).normalize({ address: body.email }),
         })
-        return { ...eligibility, address }
     },
 
     async requestCode({ userId, platformId, body }: RequestCodeParams): Promise<void> {
@@ -161,7 +161,7 @@ async function applyChange({ context, address, previousEmail, entityManager, log
 }
 
 async function assertChangeIsPossible({ context, address, log }: AssertChangeIsPossibleParams): Promise<void> {
-    const eligibility = await emailChangeEligibility(log).evaluate({ context, fetchTrialFromProvider: true })
+    const eligibility = await emailChangeEligibility(log).evaluate({ context })
     if (!eligibility.allowed) {
         throw new ActivepiecesError({
             code: ErrorCode.EMAIL_CHANGE_NOT_ALLOWED,
@@ -244,7 +244,11 @@ const MAX_CODES_PER_ADDRESS_PER_HOUR = 3
 
 type CheckParams = {
     userId: string
-    body: CheckEmailChangeRequestBody
+}
+
+type CheckAddressParams = {
+    userId: string
+    body: CheckEmailChangeAddressRequestBody
 }
 
 type RequestCodeParams = {

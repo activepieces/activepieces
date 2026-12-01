@@ -14,11 +14,13 @@ dayjs.extend(utc)
 
 export const emailChangeSideEffects = (log: FastifyBaseLogger) => ({
     async onEmailChanged({ identity, previousEmail, currentUser, memberships, ip }: OnEmailChangedParams): Promise<void> {
+        resubscribeToNewsletter({ identity, log }).catch((error) => {
+            log.warn({ error, identityId: identity.id }, '[emailChangeSideEffects#onEmailChanged] newsletter resubscribe failed')
+        })
         const tasks: SideEffectTask[] = [
             { name: 'billing', run: () => updateBillingEmails({ identity, previousEmail, memberships, log }) },
             { name: 'audit', run: async () => sendAuditEvents({ identity, previousEmail, memberships, ip, log }) },
             { name: 'telemetry', run: () => identifyInTelemetry({ identity, currentUser, log }) },
-            { name: 'newsletter', run: () => resubscribeToNewsletter({ identity, log }) },
             { name: 'notice', run: () => notifyPreviousAddress({ identity, previousEmail, currentUser, log }) },
         ]
         await Promise.all(tasks.map(async (task) => {

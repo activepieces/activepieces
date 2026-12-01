@@ -145,7 +145,7 @@ function EmailStep({
   const [email, setEmail] = useState(initialEmail);
   const normalizedEmail = email.trim().toLowerCase();
   const [debouncedEmail] = useDebounce(normalizedEmail, 400);
-  const addressCheck = emailChangeHooks.useCheck({
+  const addressCheck = emailChangeHooks.useCheckAddress({
     email: debouncedEmail,
     enabled: debouncedEmail.length > 0,
   });
@@ -154,7 +154,7 @@ function EmailStep({
   const checking =
     normalizedEmail.length > 0 &&
     (debouncedEmail !== normalizedEmail || addressCheck.isFetching);
-  const address = checking ? undefined : addressCheck.data?.address;
+  const address = checking ? undefined : addressCheck.data;
   const refusal = requestCode.isError
     ? requestCodeRefusal(requestCode.error)
     : address?.refusal;

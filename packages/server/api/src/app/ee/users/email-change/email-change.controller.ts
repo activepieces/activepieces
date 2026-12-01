@@ -1,4 +1,4 @@
-import { AuthenticationResponse, CheckEmailChangeRequestBody, ConfirmEmailChangeRequestBody, EmailChangeEligibility, PrincipalType, RequestEmailChangeCodeRequestBody } from '@activepieces/shared'
+import { AuthenticationResponse, CheckEmailChangeAddressRequestBody, ConfirmEmailChangeRequestBody, EmailChangeAddressCheck, EmailChangeEligibility, PrincipalType, RequestEmailChangeCodeRequestBody } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
@@ -8,7 +8,11 @@ import { emailChangeService } from './email-change.service'
 
 export const emailChangeController: FastifyPluginAsyncZod = async (app) => {
     app.post('/check', CheckRequest, async (req) => {
-        return emailChangeService(req.log).check({ userId: req.principal.id, body: req.body })
+        return emailChangeService(req.log).check({ userId: req.principal.id })
+    })
+
+    app.post('/check-address', CheckAddressRequest, async (req) => {
+        return emailChangeService(req.log).checkAddress({ userId: req.principal.id, body: req.body })
     })
 
     app.post('/request-code', RequestCodeRequest, async (req, reply) => {
@@ -36,9 +40,21 @@ const CheckRequest = {
         rateLimit: emailChangeCheckRateLimit,
     },
     schema: {
-        body: CheckEmailChangeRequestBody,
         response: {
             [StatusCodes.OK]: EmailChangeEligibility,
+        },
+    },
+}
+
+const CheckAddressRequest = {
+    config: {
+        security: securityAccess.publicPlatform([PrincipalType.USER]),
+        rateLimit: emailChangeCheckRateLimit,
+    },
+    schema: {
+        body: CheckEmailChangeAddressRequestBody,
+        response: {
+            [StatusCodes.OK]: EmailChangeAddressCheck,
         },
     },
 }

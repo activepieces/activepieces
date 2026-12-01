@@ -24,7 +24,7 @@ Manages user identity, platform membership, roles, and session security. A `User
 Both controllers are registered in every edition; the web gates the Users page.
 - `GET /v1/users/:id` (any user or API key of the same platform), `POST /v1/users/me` (profile picture only), `DELETE /v1/users/me/profile-picture`.
 - `GET /v1/users` (list), `POST /v1/users/:id` (role, status, externalId), `DELETE /v1/users/:id` via `platform-user-controller.ts`.
-- `POST /v1/users/me/email-change/check`, `/request-code` and `/confirm` — the person changes their own sign-in email (Cloud only, registered in the CLOUD arm of `app.ts`). Who may change is decided on the server across every platform the person is on; see [000058](../decisions/000058-email-change-is-allowed-only-when-every-platform-allows-it.md).
+- `POST /v1/users/me/email-change/check` (may this person change at all), `/check-address` (is this new address usable), `/request-code` and `/confirm` — the person changes their own sign-in email (Cloud only, registered in the CLOUD arm of `app.ts`). Who may change is decided on the server across every platform the person is on; see [000058](../decisions/000058-email-change-is-allowed-only-when-every-platform-allows-it.md).
 - `GET /v1/users/with-invitations` — the admin Users page's list. Platform invitations first, then users, each newest first, filtered by `status` (`ACTIVE`, `INACTIVE`, `INVITED`) on the server. It pages by **offset**, not seek cursors, because it merges two tables into one list; a cursor past the end returns an empty page whose `previous` points at the last page. Offsets mean a row can shift by one between pages if someone is invited or deactivated while an admin is paging. Hidden from the API reference; platform admins only.
 
 ### Gotchas

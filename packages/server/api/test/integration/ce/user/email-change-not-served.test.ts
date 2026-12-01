@@ -14,7 +14,7 @@ afterAll(async () => {
 })
 
 describe('Email change on Community', () => {
-    it.each(['check', 'request-code', 'confirm'])('does not serve %s', async (route) => {
+    it.each(['check', 'check-address', 'request-code', 'confirm'])('does not serve %s', async (route) => {
         const ctx = await createTestContext(app)
 
         const response = await ctx.post(`/v1/users/me/email-change/${route}`, {})

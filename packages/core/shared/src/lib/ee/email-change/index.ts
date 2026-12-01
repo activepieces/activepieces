@@ -41,14 +41,13 @@ export type EmailChangeAddressCheck = z.infer<typeof EmailChangeAddressCheck>
 export const EmailChangeEligibility = z.object({
     allowed: z.boolean(),
     blockedBy: z.array(EmailChangeBlockedPlatform),
-    address: EmailChangeAddressCheck.optional(),
 })
 export type EmailChangeEligibility = z.infer<typeof EmailChangeEligibility>
 
-export const CheckEmailChangeRequestBody = z.object({
-    email: z.string().optional(),
+export const CheckEmailChangeAddressRequestBody = z.object({
+    email: z.string(),
 })
-export type CheckEmailChangeRequestBody = z.infer<typeof CheckEmailChangeRequestBody>
+export type CheckEmailChangeAddressRequestBody = z.infer<typeof CheckEmailChangeAddressRequestBody>
 
 export const RequestEmailChangeCodeRequestBody = z.object({
     email: z.string(),
