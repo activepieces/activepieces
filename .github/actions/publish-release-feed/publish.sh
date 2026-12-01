@@ -12,6 +12,8 @@ FEED_FILE="${FEED_FILE:-releases.json}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-5}"
 WORK_DIR="${WORK_DIR:-${RUNNER_TEMP:-/tmp}/release-feed}"
 RETRY_DELAY="${RETRY_DELAY:-3}"
+MISMATCH_LIMIT="${MISMATCH_LIMIT:-3}"
+MISMATCHES=0
 S3_REQUEST="$(dirname "${BASH_SOURCE[0]}")/s3-request.sh"
 SIGNATURE_KEY="$KEY.sig"
 
@@ -61,11 +63,20 @@ for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
       VERIFIED=0
       bun "$FEED_SCRIPT" verify --file "$PUBLISHED" --sig "$PUBLISHED_SIGNATURE" "${KEYS_ARGS[@]}" || VERIFIED=$?
       case "$VERIFIED" in
-        0) ;;
+        0)
+          MISMATCHES=0
+          echo "Attempt $ATTEMPT: the signature of the published feed verifies."
+          ;;
         3)
-          echo "Attempt $ATTEMPT: the published feed and its signature do not match yet (a publish in flight), reading again."
-          sleep "$RETRY_DELAY"
-          continue
+          MISMATCHES=$((MISMATCHES + 1))
+          if [ "$MISMATCHES" -lt "$MISMATCH_LIMIT" ]; then
+            echo "Attempt $ATTEMPT: the published feed and its signature do not match yet (a publish in flight), reading again."
+            sleep "$RETRY_DELAY"
+            continue
+          fi
+          DROPPED="$(comm -23 <(jq -r '.[].tag' "$PUBLISHED" 2> /dev/null | sort) <(jq -r '.[].tag' "$FEED_FILE" | sort) | paste -sd, - | sed 's/,/, /g')"
+          echo "::warning::The published feed still does not match its signature after $MISMATCHES reads (a failed signature upload or a hand edit), so it is not trusted. Publishing from releases.json on main only. Tags only the published copy had are dropped: ${DROPPED:-none}. Rerun add-release-to-feed.yml for each of them."
+          echo '[]' > "$PUBLISHED"
           ;;
         *)
           echo "::error::The published feed at $KEY is not signed by any embedded release-feed key, so it was not written by this workflow. Nothing was uploaded: its entries are never merged into a signed feed. Restore it from releases.json on main, or delete it, before publishing again."
@@ -73,7 +84,7 @@ for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
           ;;
       esac
       CONDITION=(-H "If-Match: $ETAG")
-      echo "Attempt $ATTEMPT: read the published feed at ETag $ETAG, its signature verifies."
+      echo "Attempt $ATTEMPT: read the published feed at ETag $ETAG."
       ;;
     404)
       echo '[]' > "$PUBLISHED"

@@ -303,6 +303,21 @@ describe('publish.sh', () => {
         expect(signaturePuts()).toHaveLength(0)
     })
 
+    it('publishes from the repo only when the published feed keeps not matching its signature, dropping its unchecked tags', () => {
+        seedPublished({ tags: ['0.93.0'] })
+        writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.5' }), entry({ tag: '0.93.0' })] }))
+        const { exitCode, output } = publish({ races: 0 })
+        expect(output).toContain('Attempt 2: the published feed and its signature do not match yet')
+        expect(output).toContain('still does not match its signature after 3 reads')
+        expect(output).toContain('Tags only the published copy had are dropped: 0.93.0, 0.93.5.')
+        expect(output).toContain(`Attempt 3: published, signed with key ${SIGNING_KEY_ID}.`)
+        expect(exitCode).toBe(0)
+        expect(storedTags()).toEqual(['0.94.0'])
+        expect(puts()).toHaveLength(1)
+        expect(puts()[0]).toContain('If-Match: "')
+        expectStoredFeedSigned()
+    })
+
     it('publishes once the signature of the published feed catches up', () => {
         seedPublished({ tags: ['0.93.0'] })
         writeFileSync(join(s3Dir, 'object.json'), releaseFeed.serialize({ feed: [entry({ tag: '0.93.1' }), entry({ tag: '0.93.0' })] }))
