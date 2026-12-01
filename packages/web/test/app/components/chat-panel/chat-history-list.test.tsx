@@ -365,7 +365,7 @@ describe('ChatHistoryList', () => {
     renderList();
     await screen.findByText('Second');
 
-    const marks = screen.getAllByText('Waiting for your input');
+    const marks = screen.getAllByText('Needs you');
     expect(marks).toHaveLength(1);
     expect(
       screen.getByText('Second').closest('button')?.contains(marks[0]),

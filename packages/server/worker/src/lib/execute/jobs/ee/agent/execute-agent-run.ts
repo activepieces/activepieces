@@ -860,7 +860,7 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         onToolResult: buildPlanTools.onFlowToolResult,
     })
     const mcpTools = agentWorkerTools.wrapTestFlowGate({
-        mcpTools: agentWorkerTools.wrapDeleteGate({ mcpTools: timedMcpTools, waitForApproval, storePendingGate, eventEmitter: toolEventEmitter }),
+        mcpTools: agentWorkerTools.wrapDeleteGate({ mcpTools: agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: timedMcpTools, discoveryOnly }), waitForApproval, storePendingGate, eventEmitter: toolEventEmitter }),
         checkFlowWrites: async (flowId) => {
             const response = await ctx.apiClient.executeAgentTool({ toolName: '__flow_write_check', toolInput: { flowId }, platformId, userId, source, conversationId })
             return response.result

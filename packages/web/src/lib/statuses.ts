@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+
 function ofGroup({
   online,
   inUse,
@@ -12,6 +14,21 @@ function ofGroup({
 }
 
 export const workerHealthUtils = { ofGroup };
+
+function statusLabel(status: LabelledChatStatus): string {
+  switch (status) {
+    case ChatStatus.WORKING:
+      return t('Working');
+    case ChatStatus.NEEDS_YOU:
+      return t('Needs you');
+    case ChatStatus.FAILED:
+      return t('Failed');
+    case ChatStatus.UNREAD:
+      return t('New response');
+  }
+}
+
+export const chatStatusUtils = { statusLabel };
 
 export enum CreditsSeverity {
   DEFAULT = 'DEFAULT',
@@ -85,4 +102,14 @@ export enum BatchChildStatus {
   NEVER_STARTED = 'NEVER_STARTED',
   DID_NOT_RUN = 'DID_NOT_RUN',
   LOGS_UNAVAILABLE = 'LOGS_UNAVAILABLE',
+}
+
+export type LabelledChatStatus = Exclude<ChatStatus, ChatStatus.INTERRUPTED>;
+
+export enum ChatStatus {
+  WORKING = 'WORKING',
+  NEEDS_YOU = 'NEEDS_YOU',
+  FAILED = 'FAILED',
+  INTERRUPTED = 'INTERRUPTED',
+  UNREAD = 'UNREAD',
 }

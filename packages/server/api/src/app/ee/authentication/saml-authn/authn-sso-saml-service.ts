@@ -1,4 +1,4 @@
-import { assertNotNullOrUndefined, isNil, PlatformId } from '@activepieces/core-utils'
+import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil, PlatformId } from '@activepieces/core-utils'
 import { ApEdition, SAMLAuthnProviderConfig, SsoDomainVerificationStatus, UserIdentityProvider } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { AuthenticationResult } from '../../../authentication/authentication-utils'
@@ -29,7 +29,14 @@ export const authnSsoSamlService = (log: FastifyBaseLogger) => {
             assertNotNullOrUndefined(platformId, 'Platform ID is required for SAML authentication')
             const platform = await platformService(log).getOneWithFederatedAuthOrThrow(platformId)
             const saml = platform.federatedAuthProviders.saml
-            assertNotNullOrUndefined(saml, 'SAML IDP metadata is not configured for this platform')
+            if (isNil(saml)) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.AUTHENTICATION,
+                    params: {
+                        message: 'Single sign-on is off for this platform',
+                    },
+                })
+            }
             return { saml, platformId }
         },
         async login(platformId: string, samlProvider: SAMLAuthnProviderConfig): Promise<LoginResponse> {
