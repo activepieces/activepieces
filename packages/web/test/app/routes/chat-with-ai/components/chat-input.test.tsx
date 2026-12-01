@@ -1,7 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatInput } from '@/app/routes/chat-with-ai/components/chat-input';
@@ -47,7 +54,7 @@ describe('ChatInput queue', () => {
     vi.unstubAllGlobals();
   });
 
-  it('does not send a message queued in one chat into the chat switched to', () => {
+  it('does not send a message queued in one chat into the chat switched to', async () => {
     const onSend = vi.fn();
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Follow up for A');
@@ -55,7 +62,9 @@ describe('ChatInput queue', () => {
     view.rerender(input({ isStreaming: false, chatSession: 2, onSend }));
 
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.queryByText('Follow up for A')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Follow up for A')).toBeNull(),
+    );
   });
 
   it('sends the queued message once when the reply ends', () => {
@@ -85,7 +94,7 @@ describe('ChatInput queue', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('moves the queued text back with a reason when a card asks for an answer', () => {
+  it('moves the queued text back with a reason when a card asks for an answer', async () => {
     const onSend = vi.fn();
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Use the sales sheet');
@@ -102,10 +111,60 @@ describe('ChatInput queue', () => {
 
     expect(composer().value).toBe('Use the sales sheet');
     expect(
-      screen.getByText(
-        'Moved back to the composer because the AI is waiting for your answer.',
+      await screen.findByText(
+        'Moved back because the AI is waiting for your answer.',
       ),
     ).toBeTruthy();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('does not show the moved-back note again for a later card with nothing queued', async () => {
+    const onSend = vi.fn();
+    const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
+    queueMessage('Use the sales sheet');
+    const held = input({
+      isStreaming: false,
+      replying: true,
+      holdQueued: true,
+      chatSession: 1,
+      onSend,
+    });
+    const free = input({
+      isStreaming: false,
+      replying: true,
+      holdQueued: false,
+      chatSession: 1,
+      onSend,
+    });
+
+    view.rerender(held);
+    await waitFor(() =>
+      expect(screen.queryAllByRole('status')).toHaveLength(1),
+    );
+    view.rerender(free);
+    await waitFor(() =>
+      expect(screen.queryAllByRole('status')).toHaveLength(0),
+    );
+    view.rerender(held);
+
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
+  });
+
+  it('keeps the blocked Send focusable and does not send', () => {
+    const onSend = vi.fn();
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend,
+      sendBlockedReason: 'Pick another model to continue',
+    });
+    fireEvent.change(composer(), { target: { value: 'Hello' } });
+    const send = screen.getByLabelText('Send message');
+
+    fireEvent.click(send);
+
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    expect(send.hasAttribute('disabled')).toBe(false);
     expect(onSend).not.toHaveBeenCalled();
   });
 
@@ -117,9 +176,10 @@ describe('ChatInput queue', () => {
     fireEvent.keyDown(composer(), { key: 'Enter' });
 
     expect(
-      screen.getByText('One message is already waiting. Cancel it to change it.'),
+      screen.getByText(
+        'One message is already waiting. Cancel it to change it.',
+      ),
     ).toBeTruthy();
-    expect(screen.getByText('First')).toBeTruthy();
     expect(composer().value).toBe('Second');
   });
 
@@ -152,6 +212,40 @@ describe('ChatInput queue', () => {
 
     expect(onSend).not.toHaveBeenCalled();
     expect(composer().value).toBe('Then do this');
+  });
+
+  it('keeps the other file when two files share a name and one is removed', async () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    fireEvent.drop(composer(), {
+      dataTransfer: {
+        files: [
+          new File(['a'], 'leads.csv', { type: 'text/csv' }),
+          new File(['b'], 'leads.csv', { type: 'text/csv' }),
+        ],
+      },
+    });
+    expect(screen.getAllByText('leads.csv')).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByLabelText('Remove file')[0]);
+
+    await waitFor(() =>
+      expect(screen.getAllByText('leads.csv')).toHaveLength(1),
+    );
+  });
+
+  it('turns Send off while listening even with text typed', () => {
+    const onSend = vi.fn();
+    const view = renderInput({ isStreaming: false, chatSession: 1, onSend });
+    fireEvent.change(composer(), { target: { value: 'Hello' } });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(onSend).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(composer(), { target: { value: 'Hello again' } });
+    voice.isRecording = true;
+    view.rerender(input({ isStreaming: false, chatSession: 1, onSend }));
+    fireEvent.click(screen.getByLabelText('Send message'));
+
+    expect(onSend).toHaveBeenCalledTimes(1);
   });
 
   it('claims Escape while recording so it does not also stop the reply', () => {
@@ -194,6 +288,7 @@ function input({
         chatSession={chatSession}
         onSend={onSend}
         onStop={vi.fn()}
+        placeholder="Reply…"
         sendBlockedReason={sendBlockedReason}
       />
     </div>

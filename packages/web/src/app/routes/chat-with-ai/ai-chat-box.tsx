@@ -597,6 +597,20 @@ function ChatBoxContent({
                 />
               ) : null
             }
+            blockedNote={
+              historyFailed
+                ? {
+                    text: t('Load this chat again before you reply.'),
+                    action: { label: t('Reload'), onClick: reloadHistory },
+                  }
+                : pickUnavailable
+                ? {
+                    text: t(
+                      'Your model is no longer offered. Pick another model to send.',
+                    ),
+                  }
+                : null
+            }
             sendBlockedReason={
               historyFailed
                 ? t('Load this chat again before you reply.')
@@ -619,6 +633,7 @@ function ChatBoxContent({
             banner={
               showBanner && !hasBlockingCard ? (
                 <ChatCreditsAlert
+                  key="credits"
                   creditsExhausted={credits.creditsExhausted}
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}
