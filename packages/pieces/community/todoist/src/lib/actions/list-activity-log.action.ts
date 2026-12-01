@@ -7,6 +7,7 @@ import {
 import {
   assertNotNullOrUndefined,
   createAction,
+  isNil,
   isNotUndefined,
   pickBy,
   Property,
@@ -15,6 +16,7 @@ import { todoistAuth } from '../..';
 import { listActivityLogActionOutputSchema } from '../output-schemas';
 
 const API = 'https://api.todoist.com/api/v1';
+const MAX_PAGE_SIZE = 100;
 
 type ActivityPage = {
   results: unknown[];
@@ -84,7 +86,7 @@ export const todoistListActivityLogAction = createAction({
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of events to return per page.',
+      description: 'Maximum number of events to return in total. Without it, one page (Todoist default size) is returned.',
       required: false,
     }),
   },
@@ -117,7 +119,7 @@ export const todoistListActivityLogAction = createAction({
             parent_item_id,
             date_from,
             date_to,
-            limit: limit !== undefined ? String(limit) : undefined,
+            limit: isNil(limit) ? undefined : String(Math.min(limit - events.length, MAX_PAGE_SIZE)),
             cursor: cursor ?? undefined,
           },
           isNotUndefined
@@ -133,7 +135,7 @@ export const todoistListActivityLogAction = createAction({
         const response = await httpClient.sendRequest<ActivityPage>(request);
         events.push(...response.body.results);
         cursor = response.body.next_cursor;
-      } while (cursor);
+      } while (cursor && !isNil(limit) && events.length < limit);
     } catch (error: any) {
       if (error.response?.status === 403) {
         throw new Error('Todoist denied access to the activity log (insufficient scope or plan).');
@@ -144,6 +146,7 @@ export const todoistListActivityLogAction = createAction({
       throw error;
     }
 
-    return { events, count: events.length };
+    const limited = isNil(limit) ? events : events.slice(0, limit);
+    return { events: limited, count: limited.length };
   },
 });
