@@ -65,13 +65,13 @@ dayjs.extend(isSameOrBefore);
 		}),
 		headerRow: Property.Number({
 			displayName: 'Header Row',
-			description: 'Counted from the first row read. Its values become keys.',
+			description: 'Row number in the sheet. Its values become keys.',
 			required: false,
 			width: 'half',
 		}),
 		firstDataRow: Property.Number({
 			displayName: 'First Data Row',
-			description: 'Counted from the first row read. Empty starts after the Header Row.',
+			description: 'Row number in the sheet. Empty starts after the Header Row.',
 			required: false,
 			width: 'half',
 		}),
@@ -187,8 +187,9 @@ dayjs.extend(isSameOrBefore);
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
 
-		const headerIdx = headerRow ? headerRow - 1 : -1;
-		const dataStartIdx = firstDataRow ? firstDataRow - 1 : headerIdx + 1;
+		const startRow = getStartRow(response.address);
+		const headerIdx = headerRow ? headerRow - startRow : -1;
+		const dataStartIdx = Math.max(0, firstDataRow ? firstDataRow - startRow : headerIdx + 1);
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
 
 		const result = [];
@@ -219,6 +220,11 @@ type ColumnFilter = {
 	filterOperator?: FilterOperator;
 	filterValue?: string;
 };
+
+function getStartRow(address: string | null | undefined): number {
+	const match = address?.match(/!\$?[A-Za-z]*\$?(\d+)/);
+	return match ? Number(match[1]) : 1;
+}
 
 function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 	return filters.every((filter) => {
