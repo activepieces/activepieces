@@ -1,8 +1,9 @@
-import { createHash, createPrivateKey, sign as signBytes } from 'crypto'
+import { createHash, createPrivateKey, createPublicKey, sign as signBytes, verify as verifyBytes } from 'crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { parseArgs } from 'util'
 import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
+import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/server/api/src/app/release-feed/release-feed-keys'
 import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 
@@ -131,6 +132,38 @@ function sign({ bytes, privateKeyPem, keyId }: { bytes: Buffer, privateKeyPem: s
     })
 }
 
+function verify({ bytes, signatureText, keys }: { bytes: Buffer, signatureText: string | undefined, keys: ReleaseFeedPublicKey[] }): SignatureCheck {
+    if (signatureText === undefined) {
+        return 'mismatch'
+    }
+    const { data: json } = tryCatchSync<unknown>(() => JSON.parse(signatureText))
+    const signature = ReleaseFeedSignature.safeParse(json)
+    if (!signature.success || signature.data.sha256 !== createHash('sha256').update(bytes).digest('hex')) {
+        return 'mismatch'
+    }
+    const key = keys.find((candidate) => candidate.keyId === signature.data.keyId)
+    if (key === undefined) {
+        return 'invalid'
+    }
+    const { data: valid } = tryCatchSync(() => verifyBytes(null, bytes, createPublicKey(key.publicKeyPem), Buffer.from(signature.data.signature, 'base64')))
+    return valid === true ? 'verified' : 'invalid'
+}
+
+function readKeys({ file }: { file: string | undefined }): ReleaseFeedPublicKey[] {
+    if (file === undefined) {
+        return RELEASE_FEED_PUBLIC_KEYS
+    }
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf-8'))
+    if (!Array.isArray(parsed) || !parsed.every(isPublicKey)) {
+        throw new Error(`${file}: expected a JSON list of { keyId, publicKeyPem }`)
+    }
+    return parsed
+}
+
+function isPublicKey(value: unknown): value is ReleaseFeedPublicKey {
+    return typeof value === 'object' && value !== null && 'keyId' in value && 'publicKeyPem' in value && typeof value.keyId === 'string' && typeof value.publicKeyPem === 'string'
+}
+
 function readFeed({ file }: { file: string }): ReleaseFeed {
     return parseFeed({ text: readFileSync(file, 'utf-8'), source: file })
 }
@@ -147,6 +180,8 @@ function main(): void {
             'cdn': { type: 'string' },
             'out': { type: 'string' },
             'notes-dir': { type: 'string', default: RELEASE_NOTES_DIR },
+            'sig': { type: 'string' },
+            'keys': { type: 'string' },
         },
     })
     const command = positionals[0]
@@ -195,6 +230,15 @@ function main(): void {
         process.stdout.write(JSON.stringify(signature) + '\n')
         return
     }
+    if (command === 'verify') {
+        const sig = values.sig
+        if (sig === undefined) {
+            fail({ message: USAGE })
+        }
+        const check = verify({ bytes: readFileSync(file), signatureText: existsSync(sig) ? readFileSync(sig, 'utf-8') : undefined, keys: readKeys({ file: values.keys }) })
+        console.log(`${file}: signature ${check}.`)
+        process.exit(VERIFY_EXIT_CODES[check])
+    }
     if (command === 'check-notes') {
         const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
         console.log(`${notesDir}: ${releaseNotes.length} release note file(s) match the schema.`)
@@ -226,19 +270,24 @@ const USAGE = [
     '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
+    '  bun tools/scripts/release-feed.ts verify --file <feed> --sig <feed>.sig [--keys <json list of { keyId, publicKeyPem }>]   exit 0 verified, 3 missing or mismatched, 4 invalid',
     `  ${SIGNING_KEY_ENV}=<pem> ${SIGNING_KEY_ID_ENV}=<id> bun tools/scripts/release-feed.ts sign --file <feed> > <feed>.sig`,
 ].join('\n')
+
+const VERIFY_EXIT_CODES: Record<SignatureCheck, number> = { verified: 0, mismatch: 3, invalid: 4 }
 
 export const RELEASES_FILE = 'releases.json'
 export const RELEASE_NOTES_DIR = 'docs/install/reference/releases'
 
-export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize, sign }
+export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize, sign, verify }
 
 export type WrittenReleaseNote = {
     version: string
     avoid: string | undefined
     body: string | undefined
 }
+
+type SignatureCheck = 'verified' | 'mismatch' | 'invalid'
 
 type BuildEntryParams = {
     tag: string

@@ -20,11 +20,17 @@ if [ -z "${RELEASE_FEED_SIGNING_KEY:-}" ] || [ -z "${RELEASE_FEED_SIGNING_KEY_ID
   exit 1
 fi
 
+KEYS_ARGS=()
+if [ -n "${RELEASE_FEED_PUBLIC_KEYS_FILE:-}" ]; then
+  KEYS_ARGS=(--keys "$RELEASE_FEED_PUBLIC_KEYS_FILE")
+fi
+
 mkdir -p "$WORK_DIR"
 
 for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
   NOTES_ROOT="$WORK_DIR/notes-$ATTEMPT"
   PUBLISHED="$WORK_DIR/published-$ATTEMPT.json"
+  PUBLISHED_SIGNATURE="$WORK_DIR/published-$ATTEMPT.json.sig"
   MERGED="$WORK_DIR/merged-$ATTEMPT.json"
   SIGNATURE="$WORK_DIR/merged-$ATTEMPT.json.sig"
   PUT_OUT="$WORK_DIR/put-$ATTEMPT.out"
@@ -42,8 +48,32 @@ for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
         echo "::error::Reading $KEY returned no ETag, so it cannot be written with a compare-and-swap."
         exit 1
       fi
+      STATUS="$(bash "$S3_REQUEST" GET "$SIGNATURE_KEY" "$PUBLISHED_SIGNATURE")"
+      case "$STATUS" in
+        200) ;;
+        404) rm -f "$PUBLISHED_SIGNATURE" ;;
+        *)
+          echo "::error::Reading $SIGNATURE_KEY returned HTTP $STATUS."
+          cat "$PUBLISHED_SIGNATURE" 2> /dev/null || true
+          exit 1
+          ;;
+      esac
+      VERIFIED=0
+      bun "$FEED_SCRIPT" verify --file "$PUBLISHED" --sig "$PUBLISHED_SIGNATURE" "${KEYS_ARGS[@]}" || VERIFIED=$?
+      case "$VERIFIED" in
+        0) ;;
+        3)
+          echo "Attempt $ATTEMPT: the published feed and its signature do not match yet (a publish in flight), reading again."
+          sleep "$RETRY_DELAY"
+          continue
+          ;;
+        *)
+          echo "::error::The published feed at $KEY is not signed by any embedded release-feed key, so it was not written by this workflow. Nothing was uploaded: its entries are never merged into a signed feed. Restore it from releases.json on main, or delete it, before publishing again."
+          exit 1
+          ;;
+      esac
       CONDITION=(-H "If-Match: $ETAG")
-      echo "Attempt $ATTEMPT: read the published feed at ETag $ETAG."
+      echo "Attempt $ATTEMPT: read the published feed at ETag $ETAG, its signature verifies."
       ;;
     404)
       echo '[]' > "$PUBLISHED"
