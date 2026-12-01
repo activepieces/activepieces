@@ -47,6 +47,8 @@ let sandboxInfoInterval: NodeJS.Timeout | null = null
 const SANDBOX_INFO_REFRESH_MS = 15_000
 const SERVER_PING_TIMEOUT_MS = 5_000
 const MACHINE_INFO_TIMEOUT_MS = 15_000
+const SETTINGS_ACK_TIMEOUT_MS = 15_000
+const SETTINGS_RETRY_MS = 5_000
 const POLL_LIVENESS_TIMEOUT_MS = 600_000
 const POLL_WATCHDOG_INTERVAL_MS = 30_000
 const RPC_TIMEOUT_MS = 60_000
@@ -446,50 +448,61 @@ export function ensurePublicApiUrl(publicUrl: string): string {
 }
 
 async function fetchAndStoreSettings({ sock, generation }: { sock: Socket, generation: number }): Promise<boolean> {
-    const { data: request, error } = await tryCatch(buildMachineInfo)
-    if (error) {
-        logger.error({ error }, 'Failed to build machine info for the settings request, not polling on this connection')
-        return false
+    while (generation === connectionGeneration) {
+        const { data: response, error } = await tryCatch(() => requestSettings({ sock, generation }))
+        if (isNil(error)) {
+            if (isNil(response)) {
+                return false
+            }
+            storeSettings(response)
+            return true
+        }
+        logger.warn({ error }, 'Settings request failed, retrying on this connection')
+        await sleep(SETTINGS_RETRY_MS)
     }
+    return false
+}
+
+async function requestSettings({ sock, generation }: { sock: Socket, generation: number }): Promise<WorkerSettingsResponse | null> {
+    const request = await buildMachineInfo()
     if (generation !== connectionGeneration) {
-        return false
+        return null
     }
-    return new Promise<boolean>((resolve) => {
-        sock.emit(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request, (response: WorkerSettingsResponse) => {
-            const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
-            if (!isNil(localExecutionMode)) {
-                response.EXECUTION_MODE = localExecutionMode
+    return sock.timeout(SETTINGS_ACK_TIMEOUT_MS).emitWithAck(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request)
+}
+
+function storeSettings(response: WorkerSettingsResponse): void {
+    const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
+    if (!isNil(localExecutionMode)) {
+        response.EXECUTION_MODE = localExecutionMode
+    }
+    const localSandboxMemoryLimit = system.get(WorkerSystemProp.SANDBOX_MEMORY_LIMIT)
+    if (!isNil(localSandboxMemoryLimit) && localSandboxMemoryLimit !== '') {
+        if (!/^[1-9]\d*$/.test(localSandboxMemoryLimit)) {
+            throw new Error(`AP_SANDBOX_MEMORY_LIMIT must be a positive integer in KB. Got: ${localSandboxMemoryLimit}`)
+        }
+        response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
+    }
+    const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
+    if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
+        throw new Error(`AP_RECYCLE_SANDBOX_AT must be an integer percentage from 1 to 100. Got: ${recycleSandboxAt}`)
+    }
+    const workerGroupId = system.get(WorkerSystemProp.WORKER_GROUP_ID)
+    if (!isNil(workerGroupId)) {
+        if (response.EDITION === ApEdition.CLOUD) {
+            const processSandboxedModes: string[] = [ExecutionMode.SANDBOX_PROCESS, ExecutionMode.SANDBOX_CODE_AND_PROCESS]
+            if (!processSandboxedModes.includes(response.EXECUTION_MODE)) {
+                throw new Error(`Worker group "${workerGroupId}" requires AP_EXECUTION_MODE to be one of: ${processSandboxedModes.join(', ')}. Got: ${response.EXECUTION_MODE}`)
             }
-            const localSandboxMemoryLimit = system.get(WorkerSystemProp.SANDBOX_MEMORY_LIMIT)
-            if (!isNil(localSandboxMemoryLimit) && localSandboxMemoryLimit !== '') {
-                if (!/^[1-9]\d*$/.test(localSandboxMemoryLimit)) {
-                    throw new Error(`AP_SANDBOX_MEMORY_LIMIT must be a positive integer in KB. Got: ${localSandboxMemoryLimit}`)
-                }
-                response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
-            }
-            const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
-            if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
-                throw new Error(`AP_RECYCLE_SANDBOX_AT must be an integer percentage from 1 to 100. Got: ${recycleSandboxAt}`)
-            }
-            const workerGroupId = system.get(WorkerSystemProp.WORKER_GROUP_ID)
-            if (!isNil(workerGroupId)) {
-                if (response.EDITION === ApEdition.CLOUD) {
-                    const processSandboxedModes: string[] = [ExecutionMode.SANDBOX_PROCESS, ExecutionMode.SANDBOX_CODE_AND_PROCESS]
-                    if (!processSandboxedModes.includes(response.EXECUTION_MODE)) {
-                        throw new Error(`Worker group "${workerGroupId}" requires AP_EXECUTION_MODE to be one of: ${processSandboxedModes.join(', ')}. Got: ${response.EXECUTION_MODE}`)
-                    }
-                }
-                const reuseSandbox = system.get(WorkerSystemProp.REUSE_SANDBOX)
-                if (isNil(reuseSandbox)) {
-                    throw new Error(`Worker group "${workerGroupId}" requires AP_REUSE_SANDBOX to be set (true or false)`)
-                }
-            }
-            workerSettings.set(response)
-            aiObservability.init({ enabled: response.EDITION === ApEdition.CLOUD, projectToken: response.POSTHOG_PROJECT_TOKEN ?? null })
-            logger.info({ environment: response.ENVIRONMENT, executionMode: response.EXECUTION_MODE, sandboxMemoryLimitKb: response.SANDBOX_MEMORY_LIMIT }, 'Worker settings loaded')
-            resolve(true)
-        })
-    })
+        }
+        const reuseSandbox = system.get(WorkerSystemProp.REUSE_SANDBOX)
+        if (isNil(reuseSandbox)) {
+            throw new Error(`Worker group "${workerGroupId}" requires AP_REUSE_SANDBOX to be set (true or false)`)
+        }
+    }
+    workerSettings.set(response)
+    aiObservability.init({ enabled: response.EDITION === ApEdition.CLOUD, projectToken: response.POSTHOG_PROJECT_TOKEN ?? null })
+    logger.info({ environment: response.ENVIRONMENT, executionMode: response.EXECUTION_MODE, sandboxMemoryLimitKb: response.SANDBOX_MEMORY_LIMIT }, 'Worker settings loaded')
 }
 
 function getWorkerProps(): WorkerProps {

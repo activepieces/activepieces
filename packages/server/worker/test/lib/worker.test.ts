@@ -764,22 +764,27 @@ describe('worker integration', () => {
     })
 
     describe('settings handshake', () => {
-        function acceptConnections({ serverSockets, settingsRequests, ackSettings }: AcceptConnectionsParams): void {
+        function acceptConnections({ ignoredSettingsRequests }: { ignoredSettingsRequests: number }): ConnectionsHarness {
+            const harness: ConnectionsHarness = { serverSockets: [], settingsRequests: [], polls: 0 }
             ioServer.on('connection', (serverSocket) => {
-                const index = serverSockets.push(serverSocket) - 1
-                settingsRequests[index] = 0
+                const index = harness.serverSockets.push(serverSocket) - 1
+                harness.settingsRequests[index] = 0
                 serverSocket.on(WebsocketServerEvent.FETCH_WORKER_SETTINGS, (...args: unknown[]) => {
-                    settingsRequests[index]++
+                    harness.settingsRequests[index]++
                     const callback = args[args.length - 1]
-                    if (ackSettings && typeof callback === 'function') {
+                    if (harness.settingsRequests[index] > ignoredSettingsRequests && typeof callback === 'function') {
                         callback(WORKER_SETTINGS)
                     }
                 })
                 createRpcServer<WorkerToApiContract>(serverSocket, {
-                    poll: vi.fn(() => new Promise(() => {})),
+                    poll: vi.fn(() => {
+                        harness.polls++
+                        return new Promise(() => {})
+                    }),
                     beginShutdown: vi.fn(),
                 } as unknown as WorkerToApiContract)
             })
+            return harness
         }
 
         function startWorker(): void {
@@ -807,46 +812,65 @@ describe('worker integration', () => {
                     releaseHeldProbe = () => resolve(new Response('{}', { status: 200 }))
                 })
             })
-            const serverSockets: Socket[] = []
-            const settingsRequests: number[] = []
-            acceptConnections({ serverSockets, settingsRequests, ackSettings: true })
+            const harness = acceptConnections({ ignoredSettingsRequests: 0 })
 
             startWorker()
             await waitFor(() => probeHeld)
-            serverSockets[0].disconnect(true)
-            await waitFor(() => serverSockets.length === 2 && settingsRequests[1] === 1)
+            harness.serverSockets[0].disconnect(true)
+            await waitFor(() => harness.serverSockets.length === 2 && harness.settingsRequests[1] === 1)
             releaseHeldProbe()
             await sleepMs(500)
 
-            expect(settingsRequests).toEqual([0, 1])
+            expect(harness.settingsRequests).toEqual([0, 1])
         }, 15_000)
 
-        it('does not poll on a connection whose settings request it could not build', async () => {
-            vi.spyOn(systemUsage, 'getContainerMemoryUsage').mockRejectedValueOnce(new Error('cannot read cgroup memory'))
-            let pollCount = 0
-            registerRpcServer({
-                poll: vi.fn(async () => {
-                    pollCount++
-                    return null
-                }),
-            })
+        it('retries on the same connection, and polls only after settings, when it could not build machine info', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+            try {
+                vi.spyOn(systemUsage, 'getContainerMemoryUsage').mockRejectedValueOnce(new Error('cannot read cgroup memory'))
+                const harness = acceptConnections({ ignoredSettingsRequests: 0 })
 
-            startWorker()
-            await sleepMs(1_500)
+                startWorker()
+                await sleepMs(1_000)
+                expect(harness.settingsRequests).toEqual([0])
+                expect(harness.polls).toBe(0)
 
-            expect(pollCount).toBe(0)
+                await vi.advanceTimersByTimeAsync(PAST_SETTINGS_RETRY_MS)
+                await waitFor(() => harness.polls > 0)
+                expect(harness.settingsRequests).toEqual([1])
+            }
+            finally {
+                vi.useRealTimers()
+            }
+        }, 15_000)
+
+        it('retries the settings request on the same connection when its acknowledgment does not come', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+            try {
+                const harness = acceptConnections({ ignoredSettingsRequests: 1 })
+
+                startWorker()
+                await waitFor(() => harness.settingsRequests[0] === 1)
+                expect(harness.polls).toBe(0)
+
+                await vi.advanceTimersByTimeAsync(PAST_SETTINGS_ACK_TIMEOUT_AND_RETRY_MS)
+                await waitFor(() => harness.polls > 0)
+                expect(harness.serverSockets).toHaveLength(1)
+                expect(harness.settingsRequests).toEqual([2])
+            }
+            finally {
+                vi.useRealTimers()
+            }
         }, 15_000)
 
         it('exits when it stays connected without settings past the poll liveness timeout', async () => {
             vi.useFakeTimers({ toFake: ['setInterval', 'Date'] })
             try {
                 const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
-                const serverSockets: Socket[] = []
-                const settingsRequests: number[] = []
-                acceptConnections({ serverSockets, settingsRequests, ackSettings: false })
+                const harness = acceptConnections({ ignoredSettingsRequests: Infinity })
 
                 startWorker()
-                await waitFor(() => settingsRequests[0] === 1)
+                await waitFor(() => harness.settingsRequests[0] === 1)
                 vi.advanceTimersByTime(PAST_POLL_LIVENESS_TIMEOUT_MS)
 
                 expect(exit).toHaveBeenCalledWith(1)
@@ -1048,11 +1072,13 @@ const WORKER_SETTINGS = {
 }
 
 const PAST_POLL_LIVENESS_TIMEOUT_MS = 11 * 60_000
+const PAST_SETTINGS_RETRY_MS = 6_000
+const PAST_SETTINGS_ACK_TIMEOUT_AND_RETRY_MS = 21_000
 
-type AcceptConnectionsParams = {
+type ConnectionsHarness = {
     serverSockets: Socket[]
     settingsRequests: number[]
-    ackSettings: boolean
+    polls: number
 }
 
 type CompleteJobCall = {
