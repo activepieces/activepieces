@@ -51,7 +51,7 @@ describe('ChatBottomBar skip', () => {
         removeEventListener: vi.fn(),
         addListener: vi.fn(),
         removeListener: vi.fn(),
-      }))
+      })),
     );
     vi.stubGlobal(
       'ResizeObserver',
@@ -59,7 +59,7 @@ describe('ChatBottomBar skip', () => {
         observe() {}
         unobserve() {}
         disconnect() {}
-      }
+      },
     );
     store.tool = {
       type: 'tool-ap_show_questions',
@@ -102,10 +102,10 @@ describe('ChatBottomBar skip', () => {
 
       expect(store.rejectGate).toHaveBeenCalledWith('gate-1');
       expect(screen.getByRole('status').textContent).toContain(
-        'Skipped the questions'
+        'Skipped the questions',
       );
       expect(document.activeElement).toBe(document.querySelector('textarea'));
-    }
+    },
   );
 
   it('keeps a second skip visible for its own full time', () => {
@@ -143,6 +143,6 @@ function renderBar() {
         lastAssistantMessage={undefined}
         lastMessageId="m1"
       />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
