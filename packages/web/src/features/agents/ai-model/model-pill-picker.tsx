@@ -160,6 +160,33 @@ function PillPanel<T>({
   const noMatch = visibleGroups.length === 0;
   const showHeadings = visibleGroups.length > 1;
   const active = rows.find((row) => row.id === highlighted);
+  const sizers = useMemo(
+    () =>
+      groups
+        .flatMap((group) => group.rows)
+        .map((row) => (
+          <div
+            key={row.id}
+            aria-hidden
+            className="invisible flex min-w-0 flex-col gap-1 [grid-area:1/1]"
+          >
+            <span className="line-clamp-2 text-[13px] leading-5 wrap-break-word">
+              {row.footer.title}
+            </span>
+            {row.footer.facts !== '' && (
+              <span className="truncate text-xs leading-4.5">
+                {row.footer.facts}
+              </span>
+            )}
+            {row.footer.capabilities !== '' && (
+              <span className="truncate text-xs leading-4.5">
+                {row.footer.capabilities}
+              </span>
+            )}
+          </div>
+        )),
+    [groups],
+  );
 
   const placeHighlight = (element: HTMLDivElement | null) => {
     if (isNil(element)) return;
@@ -257,18 +284,22 @@ function PillPanel<T>({
         aria-live="polite"
         aria-hidden={noMatch}
         className={cn(
-          'h-[111px] overflow-hidden border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
+          'grid grid-cols-[minmax(0,1fr)] overflow-hidden border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
           noMatch && 'invisible',
         )}
       >
+        {sizers}
         {!isNil(active) && (
           <div
             key={active.id}
-            className="flex min-w-0 animate-in flex-col gap-1 fade-in-0 duration-(--dur-fast) ease-(--ease-ap-out) motion-reduce:animate-none"
+            data-active
+            className="flex min-w-0 animate-in flex-col gap-1 fade-in-0 duration-(--dur-fast) ease-(--ease-ap-out) [grid-area:1/1] motion-reduce:animate-none"
           >
-            <span className="line-clamp-2 text-[13px] leading-5 text-gray-12">
-              {active.footer.title}
-            </span>
+            <TextWithTooltip tooltipMessage={active.footer.title}>
+              <span className="line-clamp-2 text-[13px] leading-5 wrap-break-word text-gray-12">
+                {active.footer.title}
+              </span>
+            </TextWithTooltip>
             {active.footer.facts !== '' && (
               <TextWithTooltip tooltipMessage={active.footer.facts}>
                 <span className="truncate text-xs leading-4.5 text-gray-10">
