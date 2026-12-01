@@ -6,7 +6,7 @@ import {
 	Property,
 } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
-import { getDrivePath } from '../common/helpers';
+import { getDrivePath, getStartCell } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
 import { excelCommon } from '../common/common';
@@ -229,13 +229,6 @@ type ColumnFilter = {
 	filterOperator?: FilterOperator;
 	filterValue?: string;
 };
-
-function getStartCell(address: string | null | undefined): { row: number; column: number } {
-	const match = address?.split('!').pop()?.match(/^\$?([A-Za-z]*)\$?(\d*)/);
-	const letters = (match?.[1] ?? '').toUpperCase();
-	const column = letters ? [...letters].reduce((acc, ch) => acc * 26 + ch.charCodeAt(0) - 64, 0) - 1 : 0;
-	return { row: match?.[2] ? Number(match[2]) : 1, column };
-}
 
 async function getHeaderStartColumn({ client, worksheetPath }: { client: Client; worksheetPath: string }): Promise<number> {
 	const headerRange: WorkbookRange = await client

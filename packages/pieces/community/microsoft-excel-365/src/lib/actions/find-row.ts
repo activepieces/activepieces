@@ -10,7 +10,8 @@ import {
 } from '@activepieces/pieces-common';
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
-import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { getDrivePath, createMSGraphClient, getStartCell, numberToColumnName } from '../common/helpers';
+import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 
 export const findRowAction = createAction({
@@ -20,7 +21,7 @@ export const findRowAction = createAction({
   displayName: 'Find Row',
   description: 'Filter a table by a column you pick and return the matching rows.',
   audience: 'both',
-  aiMetadata: { description: 'Search a table for rows where a chosen column matches a given value, returning the matching rows. Pick this to look up rows by content rather than position (use Get Row by ID when the index is known). Applies a temporary column filter and clears it afterward; read-only with respect to data and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Search a table for rows where a chosen column matches a given value, returning the matching rows. Pick this to look up rows by content rather than position (use Get Row by ID when the index is known). Matching ignores case and never changes the table or its filters; read-only and idempotent.', idempotent: true },
   propertyGroups: [
     {
       key: 'workbook',
@@ -105,24 +106,42 @@ export const findRowAction = createAction({
     }
     const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-    const sanitizedValue = (lookup_value as string).replace(/'/g, "''");
-
     const client = createMSGraphClient(access_token, cloud);
+    const tablePath = `${drivePath}/items/${workbookId}/workbook/tables/${tableId}`;
 
-    const clearFilterUrl = `${drivePath}/items/${workbookId}/workbook/tables/${tableId}/columns/${columnId}/filter/clear`;
+    const column: { index: number } = await client.api(`${tablePath}/columns/${columnId}`).select('index').get();
+    const body: WorkbookRange = await client.api(`${tablePath}/dataBodyRange`).get();
 
-    try {
-      await client
-        .api(`${drivePath}/items/${workbookId}/workbook/tables/${tableId}/columns/${columnId}/filter/apply`)
-        .post({ criteria: { criterion1: `=${sanitizedValue}`, filterOn: 'Custom' } });
+    const values = (body.values ?? []) as unknown[][];
+    const text = (body.text ?? []) as unknown[][];
+    const target = String(lookup_value).toLowerCase();
+    const start = getStartCell(body.address);
 
-      const foundRowsResponse = await client
-        .api(`${drivePath}/items/${workbookId}/workbook/tables/${tableId}/range/visibleView/rows`)
-        .get();
-
-      return foundRowsResponse.value;
-    } finally {
-      await client.api(clearFilterUrl).post({});
-    }
+    return values.flatMap((row, i) => {
+      const matches = [row[column.index], text[i]?.[column.index]].some(
+        (cell) => String(cell ?? '').toLowerCase() === target,
+      );
+      return matches ? [toRowView({ body, rowIndex: i, start })] : [];
+    });
   }
 });
+
+function toRowView({ body, rowIndex, start }: { body: WorkbookRange; rowIndex: number; start: { row: number; column: number } }) {
+  const pick = (grid: unknown) => (Array.isArray(grid) ? [grid[rowIndex]] : undefined);
+  const columnCount = body.columnCount ?? 0;
+  return {
+    index: rowIndex + 1,
+    cellAddresses: [
+      Array.from({ length: columnCount }, (_, j) => `${numberToColumnName(start.column + j + 1)}${start.row + rowIndex}`),
+    ],
+    columnCount,
+    rowCount: 1,
+    values: pick(body.values),
+    text: pick(body.text),
+    formulas: pick(body.formulas),
+    formulasLocal: pick(body.formulasLocal),
+    formulasR1C1: pick(body.formulasR1C1),
+    numberFormat: pick(body.numberFormat),
+    valueTypes: pick(body.valueTypes),
+  };
+}

@@ -88,8 +88,7 @@ export const lookupTableColumnAction = createAction({
 
     const rows = rowsResponse.value;
     const matchedRows = rows.filter((row: { values: unknown[][] }) => {
-      const cell = row.values[0][columnIndex];
-      return cell === lookupValue || String(cell) === lookupValue;
+      return cellMatches({ cell: row.values[0][columnIndex], lookupValue });
     });
 
     const matchedValues = matchedRows.map(
@@ -103,3 +102,11 @@ export const lookupTableColumnAction = createAction({
     }
   },
 });
+
+function cellMatches({ cell, lookupValue }: { cell: unknown; lookupValue: unknown }): boolean {
+  if (cell === lookupValue) {
+    return true;
+  }
+  const lookupText = String(lookupValue);
+  return typeof cell === 'boolean' ? String(cell) === lookupText.toLowerCase() : String(cell) === lookupText;
+}

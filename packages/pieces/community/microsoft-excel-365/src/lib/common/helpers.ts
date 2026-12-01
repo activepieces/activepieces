@@ -10,6 +10,13 @@ export function createMSGraphClient(accessToken: string, cloud?: string | null):
 	});
 }
 
+export function getStartCell(address: string | null | undefined): { row: number; column: number } {
+	const match = address?.split('!').pop()?.match(/^\$?([A-Za-z]*)\$?(\d*)/);
+	const letters = (match?.[1] ?? '').toUpperCase();
+	const column = letters ? [...letters].reduce((acc, ch) => acc * 26 + ch.charCodeAt(0) - 64, 0) - 1 : 0;
+	return { row: match?.[2] ? Number(match[2]) : 1, column };
+}
+
 export function numberToColumnName(num: number): string {
 	let columnName = '';
 	while (num > 0) {
