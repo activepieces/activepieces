@@ -331,6 +331,10 @@ function modelPillView({
   shown: ModelChoice | null;
 }): PillView {
   const current = resolveCurrent({ options, shown });
+  const fallback = resolveCurrent({
+    options,
+    shown: options.defaultChoice ?? null,
+  });
   const credits = options.credits;
   const creditGroup: PillGroup<ModelChoice>[] =
     isNil(credits) || credits.tiers.length === 0
@@ -349,9 +353,11 @@ function modelPillView({
               } satisfies ModelChoice,
               name: tier.label,
               icon: creditIconOf({ tierId: tier.id }),
-              isDefault: tier.id === credits.defaultTierId,
+              isDefault: fallback.kind === 'credits' && fallback.id === tier.id,
               selected: current.kind === 'credits' && current.id === tier.id,
-              searchText: `${tier.label} ${tier.model.modelId} ${tier.model.name}`,
+              searchText: `${t('Activepieces')} ${tier.label} ${
+                tier.model.modelId
+              } ${tier.model.name}`,
               footer: {
                 title: creditDescriptionOf({ tierId: tier.id }) ?? tier.label,
                 facts: [
@@ -381,7 +387,7 @@ function modelPillView({
               value: { type: 'tier', tierId: tier.id } satisfies ModelChoice,
               name: tier.name,
               icon: { kind: 'tier', emoji: tier.emoji },
-              isDefault: tier.isDefault,
+              isDefault: fallback.kind === 'tier' && fallback.id === tier.id,
               selected: current.kind === 'tier' && current.id === tier.id,
               searchText: [
                 tier.name,
@@ -419,7 +425,6 @@ function modelPillView({
           keyName: key.name,
           ...(isNil(model.metadata) ? {} : { metadata: model.metadata }),
         };
-        const defaultChoice = options.defaultChoice;
         return {
           id: `model:${key.providerConfigId}:${model.id}`,
           value: {
@@ -431,9 +436,9 @@ function modelPillView({
           name: model.name,
           icon: { kind: 'key', logoUrl: info.logoUrl, name: info.name },
           isDefault:
-            defaultChoice?.type === 'model' &&
-            defaultChoice.providerConfigId === key.providerConfigId &&
-            defaultChoice.modelId === model.id,
+            fallback.kind === 'model' &&
+            fallback.configId === key.providerConfigId &&
+            fallback.id === model.id,
           selected:
             current.kind === 'model' &&
             current.configId === key.providerConfigId &&
@@ -820,6 +825,7 @@ type ModelPickerProps = {
 };
 
 export const modelPickerUtils = {
+  pillView: modelPillView,
   isUnavailable: ({
     options,
     value,

@@ -2,7 +2,7 @@ import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Check, ChevronDown, LucideIcon, TriangleAlert } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { memo, ReactNode, useMemo, useRef, useState } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { focusRing } from '@/features/chat/lib/focus-ring';
+import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 export function ModelPillPicker<T>({
@@ -30,14 +31,20 @@ export function ModelPillPicker<T>({
 }: ModelPillPickerProps<T>) {
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           disabled={disabled}
-          aria-haspopup="listbox"
-          aria-label={t('Model: {name}', { name: current.label })}
+          aria-haspopup="dialog"
+          aria-label={
+            isNil(current.icon)
+              ? current.label
+              : t('Model: {name}', { name: current.label })
+          }
           data-testid="model-picker-trigger"
           className={cn(
             'flex h-8 max-w-[190px] min-w-0 shrink items-center gap-1.5 rounded-full pr-2.5 pl-2 text-left transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 data-[state=open]:bg-gray-3 disabled:pointer-events-none disabled:opacity-50 @chat-sm/chat:max-w-60',
@@ -65,10 +72,15 @@ export function ModelPillPicker<T>({
         align="start"
         sideOffset={8}
         collisionPadding={8}
-        className="w-[360px] transition-none origin-(--radix-popover-content-transform-origin) overflow-hidden rounded-2xl border-gray-6 p-0 shadow-[0_12px_32px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.04)] data-[side=top]:slide-in-from-bottom-0 data-[state=closed]:duration-[160ms] data-[state=open]:duration-[180ms] data-[state=open]:[--tw-enter-scale:.96] data-[state=closed]:[--tw-exit-scale:.96] motion-reduce:data-[state=open]:[--tw-enter-scale:1] motion-reduce:data-[state=closed]:[--tw-exit-scale:1]"
+        collisionBoundary={
+          triggerRef.current?.closest<HTMLElement>(
+            '[class~="@container/chat"]',
+          ) ?? undefined
+        }
+        className="w-[360px] overflow-hidden rounded-2xl border-gray-6 p-0 shadow-[0_12px_32px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.04)] data-[side=top]:slide-in-from-bottom-0 data-[state=closed]:duration-[160ms] data-[state=open]:duration-[180ms] data-[state=open]:[--tw-enter-scale:.96] data-[state=closed]:[--tw-exit-scale:.96] motion-reduce:data-[state=open]:[--tw-enter-scale:1] motion-reduce:data-[state=closed]:[--tw-exit-scale:1]"
         onOpenAutoFocus={(event) => {
           const list =
-            contentRef.current?.querySelector<HTMLElement>('[cmdk-root]');
+            contentRef.current?.querySelector<HTMLElement>('[cmdk-list]');
           if (!isNil(list) && countRows({ groups }) <= SEARCH_THRESHOLD) {
             event.preventDefault();
             list.focus();
@@ -102,8 +114,10 @@ export function ModelPillPicker<T>({
         ) : (
           <PillPanel
             groups={groups}
-            onPick={(value) => {
-              onPick(value);
+            onPick={(row) => {
+              if (!row.selected) {
+                onPick(row.value);
+              }
               setOpen(false);
             }}
           />
@@ -118,7 +132,7 @@ function PillPanel<T>({
   onPick,
 }: {
   groups: PillGroup<T>[];
-  onPick: (value: T) => void;
+  onPick: (row: PillRow<T>) => void;
 }) {
   const reduced = useReducedMotion();
   const rows = groups.flatMap((group) => group.rows);
@@ -127,35 +141,42 @@ function PillPanel<T>({
   const [highlighted, setHighlighted] = useState(
     (rows.find((row) => row.selected) ?? rows[0])?.id ?? '',
   );
-  const highlightRef = useRef<HTMLDivElement>(null);
   const slideRef = useRef(false);
 
   const needle = search.trim().toLowerCase();
-  const visibleGroups = groups
-    .map((group) => ({
-      ...group,
-      rows: group.rows.filter((row) =>
-        row.searchText.toLowerCase().includes(needle),
-      ),
-    }))
-    .filter((group) => group.rows.length > 0);
+  const visibleGroups = useMemo(
+    () =>
+      groups
+        .map((group) => ({
+          ...group,
+          rows: group.rows.filter((row) =>
+            row.searchText.toLowerCase().includes(needle),
+          ),
+        }))
+        .filter((group) => group.rows.length > 0),
+    [groups, needle],
+  );
   const noMatch = visibleGroups.length === 0;
   const showHeadings = visibleGroups.length > 1;
   const active = rows.find((row) => row.id === highlighted);
 
-  useLayoutEffect(() => {
-    const element = highlightRef.current;
-    const row = element?.parentElement?.querySelector<HTMLElement>(
-      `[data-row-id="${CSS.escape(highlighted)}"]`,
-    );
-    if (isNil(element) || isNil(row)) return;
+  const placeHighlight = (element: HTMLDivElement | null) => {
+    if (isNil(element)) return;
+    const row = Array.from(
+      element.parentElement?.querySelectorAll<HTMLElement>('[data-row-id]') ??
+        [],
+    ).find((candidate) => candidate.dataset.rowId === highlighted);
+    if (isNil(row)) {
+      element.style.opacity = '0';
+      return;
+    }
     element.style.transition =
       slideRef.current && !reduced
-        ? 'transform 150ms cubic-bezier(0.23, 1, 0.32, 1)'
+        ? `transform 150ms ${MOTION.easeOutCss}`
         : 'none';
     element.style.transform = `translateY(${row.offsetTop}px)`;
     element.style.opacity = '1';
-  }, [highlighted, needle, reduced]);
+  };
 
   return (
     <Command
@@ -205,7 +226,7 @@ function PillPanel<T>({
         >
           <div className="relative flex flex-col gap-0.5 p-1.5">
             <div
-              ref={highlightRef}
+              ref={placeHighlight}
               aria-hidden
               className="pointer-events-none absolute inset-x-1.5 top-0 h-9 rounded-[10px] bg-gray-3 opacity-0"
             />
@@ -222,38 +243,7 @@ function PillPanel<T>({
                   </div>
                 )}
                 {group.rows.map((row) => (
-                  <CommandItem
-                    key={row.id}
-                    value={row.id}
-                    data-row-id={row.id}
-                    aria-current={row.selected ? 'true' : undefined}
-                    onSelect={() => onPick(row.value)}
-                    className="h-9 gap-2.5 rounded-[10px] px-2.5 data-[selected=true]:bg-transparent"
-                  >
-                    <PillIconView icon={row.icon} size="row" />
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 truncate text-sm leading-5',
-                        row.selected && 'font-medium',
-                      )}
-                      title={row.name}
-                    >
-                      {row.name}
-                    </span>
-                    <span className="w-14 shrink-0 text-right text-xs leading-4 text-gray-10">
-                      {row.isDefault ? t('Default') : ''}
-                    </span>
-                    <Check
-                      aria-hidden
-                      className={cn(
-                        'size-4 shrink-0 text-accent-9',
-                        !row.selected && 'invisible',
-                      )}
-                    />
-                    {row.selected && (
-                      <span className="sr-only">{t('Current')}</span>
-                    )}
-                  </CommandItem>
+                  <PillRowItem key={row.id} row={row} onPick={onPick} />
                 ))}
               </div>
             ))}
@@ -264,7 +254,7 @@ function PillPanel<T>({
         aria-live="polite"
         aria-hidden={noMatch}
         className={cn(
-          'min-h-[110px] border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
+          'h-[110px] overflow-hidden border-t border-gray-5 bg-gray-1 px-4 pt-3 pb-3.5',
           noMatch && 'invisible',
         )}
       >
@@ -273,7 +263,7 @@ function PillPanel<T>({
             key={active.id}
             className="flex min-w-0 animate-in flex-col gap-1 fade-in-0 duration-(--dur-fast) ease-(--ease-ap-out) motion-reduce:animate-none"
           >
-            <span className="line-clamp-3 text-[13px] leading-5 text-gray-12">
+            <span className="line-clamp-2 text-[13px] leading-5 text-gray-12">
               {active.footer.title}
             </span>
             {active.footer.facts !== '' && (
@@ -292,6 +282,49 @@ function PillPanel<T>({
     </Command>
   );
 }
+
+const PillRowItem = memo(function PillRowItem<T>({
+  row,
+  onPick,
+}: {
+  row: PillRow<T>;
+  onPick: (row: PillRow<T>) => void;
+}) {
+  return (
+    <CommandItem
+      value={row.id}
+      data-row-id={row.id}
+      aria-current={row.selected ? 'true' : undefined}
+      onSelect={() => onPick(row)}
+      className="h-9 gap-2.5 rounded-[10px] px-2.5 data-[selected=true]:bg-transparent"
+    >
+      <PillIconView icon={row.icon} size="row" />
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate text-sm leading-5',
+          row.selected && 'font-medium',
+        )}
+        title={row.name}
+      >
+        {row.name}
+      </span>
+      <span className="w-14 shrink-0 text-right text-xs leading-4 text-gray-10">
+        {row.isDefault ? t('Default') : ''}
+      </span>
+      <Check
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0 text-accent-9',
+          !row.selected && 'invisible',
+        )}
+      />
+      {row.selected && <span className="sr-only">{t('Current')}</span>}
+    </CommandItem>
+  );
+}) as <T>(props: {
+  row: PillRow<T>;
+  onPick: (row: PillRow<T>) => void;
+}) => ReactNode;
 
 function PanelMessage({
   title,
