@@ -311,5 +311,7 @@
   "GET": "KRIJG",
   "PATCH": "BEKIJK",
   "DELETE": "VERWIJDEREN",
-  "HEAD": "HOOFD"
+  "HEAD": "HOOFD",
+  "Request": "Aanvraag",
+  "Data to send": "Gegevens verzenden"
 }
