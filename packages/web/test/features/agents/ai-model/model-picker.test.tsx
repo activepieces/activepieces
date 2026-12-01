@@ -272,3 +272,33 @@ describe('modelPickerUtils.blocksSend', () => {
     ).toBe(false);
   });
 });
+
+describe('modelPickerUtils.pillView', () => {
+  it('tags only the row the server will start a new chat on as Default', () => {
+    const defaults = (value: ModelOptions) =>
+      modelPickerUtils
+        .pillView({ options: value, shown: null })
+        .groups.flatMap((group) => group.rows)
+        .filter((row) => row.isDefault)
+        .map((row) => row.id);
+
+    expect(defaults(options)).toEqual(['tier:tier-expert']);
+    expect(
+      defaults({
+        ...options,
+        defaultChoice: {
+          type: 'model',
+          provider: AIProviderName.ANTHROPIC,
+          providerConfigId: 'key-b',
+          modelId: 'claude',
+        },
+      }),
+    ).toEqual(['model:key-b:claude']);
+    expect(
+      defaults({
+        ...options,
+        defaultChoice: { type: 'tier', tierId: 'tier-old' },
+      }),
+    ).toEqual(['tier:tier-expert']);
+  });
+});
