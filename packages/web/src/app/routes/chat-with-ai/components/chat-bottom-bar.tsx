@@ -55,12 +55,17 @@ export function ChatBottomBar({
   replyStopped,
 }: ChatBottomBarProps) {
   const [composerEngaged, setComposerEngaged] = useState(false);
-  const [skipped, setSkipped] = useState<string | null>(null);
-  useEffect(() => {
-    if (isNil(skipped)) return;
-    const timer = setTimeout(() => setSkipped(null), SKIPPED_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [skipped]);
+  const [skipped, setSkipped] = useState<{ label: string; at: number } | null>(
+    null,
+  );
+  const showSkipped = (label: string) => {
+    const at = performance.now();
+    setSkipped({ label, at });
+    setTimeout(
+      () => setSkipped((current) => (current?.at === at ? null : current)),
+      SKIPPED_VISIBLE_MS,
+    );
+  };
   const sendBlocked = !isNil(sendBlockedReason);
   const pendingActionPreview = useChatStoreContext((s) =>
     chatStoreSelectors.pendingActionPreview({
@@ -143,7 +148,7 @@ export function ChatBottomBar({
       <MultiQuestionForm
         key={lastMessageId}
         questions={activeQuestions}
-        disabled={sendBlocked}
+        blockedReason={sendBlockedReason}
         onSubmit={(text) => {
           if (lastMessageId) dismissForm(lastMessageId);
           void onSend(text);
@@ -156,7 +161,7 @@ export function ChatBottomBar({
   function skipCard(current: typeof skip) {
     if (isNil(current) || current.blocked) return;
     current.run();
-    setSkipped(current.label);
+    showSkipped(current.label);
     rootRef.current?.querySelector('textarea')?.focus();
   }
 
@@ -169,7 +174,7 @@ export function ChatBottomBar({
     if (skip && !skip.blocked) {
       if (activeDisplayTool || pendingActionPreview) skip.run();
       else if (lastMessageId) dismissForm(lastMessageId);
-      setSkipped(skip.label);
+      showSkipped(skip.label);
     }
   };
 
@@ -202,7 +207,7 @@ export function ChatBottomBar({
   const note =
     !isNil(skipped) && !activeCard ? (
       <NoteStrip key="skipped" icon={CircleSlash}>
-        {skipped}
+        {skipped.label}
       </NoteStrip>
     ) : showAskStrip ? (
       <NoteStrip

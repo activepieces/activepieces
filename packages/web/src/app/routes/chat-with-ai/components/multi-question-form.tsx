@@ -42,13 +42,14 @@ export function MultiQuestionForm({
   questions,
   onSubmit,
   onDismiss,
-  disabled = false,
+  blockedReason,
 }: {
   questions: MultiQuestion[];
   onSubmit: (text: string) => void;
   onDismiss?: () => void;
-  disabled?: boolean;
+  blockedReason?: string;
 }) {
+  const disabled = blockedReason !== undefined;
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
@@ -265,6 +266,9 @@ export function MultiQuestionForm({
           )}
         </motion.div>
       </AnimatePresence>
+      {disabled && isLastStep && (
+        <p className="mt-3 text-xs text-gray-11">{blockedReason}</p>
+      )}
     </InteractiveCardShell>
   );
 }
