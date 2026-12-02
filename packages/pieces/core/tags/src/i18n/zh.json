@@ -1,9 +1,10 @@
 {
-  "Add custom tags to your run for filtration": "Add custom tags to your run for filtration",
-  "Add Tag": "Add Tag",
-  "Add a tag to the current execution": "Add a tag to the current execution",
+  "Tag flow runs so you can filter them later": "标记流程运行，以便稍后筛选",
+  "Add Tag": "添加标签",
+  "Tag the current run so you can filter runs by it later.": "标记当前运行，以便稍后按其筛选运行。",
   "Markdown": "Markdown",
-  "Tag Name": "Tag Name",
-  "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n": "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n",
-  "Tags": "Tags"
+  "Tag Name": "标签名称",
+  "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.": "为此运行添加标签，以便稍后查找。可通过 API 按标签筛选运行；Runs 页面目前还不显示标签。",
+  "Type a word or map a value from an earlier step, like a customer ID.": "输入一个词，或从前一步映射一个值，例如客户 ID。",
+  "Tags": "标签"
 }
