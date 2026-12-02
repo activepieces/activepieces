@@ -406,11 +406,23 @@ export function uniqueFieldNames({ fieldNames }: { fieldNames: Record<string, st
       .sort((a, b) => fieldIdOrder(a) - fieldIdOrder(b) || a.localeCompare(b))
       .map((fieldId) => {
         const name = fieldNames[fieldId];
-        const uniqueName = taken.has(name) ? `${name} (${fieldId})` : name;
+        const uniqueName = firstFreeName({ name, fieldId, taken });
         taken.add(uniqueName);
         return [fieldId, uniqueName];
       })
   );
+}
+
+function firstFreeName({ name, fieldId, taken }: { name: string; fieldId: string; taken: Set<string> }): string {
+  if (!taken.has(name)) {
+    return name;
+  }
+  const withId = `${name} (${fieldId})`;
+  let candidate = withId;
+  for (let suffix = 2; taken.has(candidate); suffix++) {
+    candidate = `${withId} ${suffix}`;
+  }
+  return candidate;
 }
 
 function fieldIdOrder(fieldId: string): number {
