@@ -25,7 +25,7 @@ describe('Get Worksheet Rows', () => {
 
   it('returns cell text, not raw values', async () => {
     const [ann] = await getRows({ headerRow: 1 });
-    expect(ann).toMatchObject({ Amount: '1,234', Joined: '28/11/2026' });
+    expect(ann).toMatchObject({ Amount: '1,234', Joined: '11/28/2026' });
   });
 
   it.each([
@@ -33,12 +33,15 @@ describe('Get Worksheet Rows', () => {
     ['NUMBER_IS_EQUAL_TO', 1, '1234', ['Ann']],
     ['NUMBER_IS_LESS_THAN', 2, '5', ['Ann']],
     ['NUMBER_IS_EQUAL_TO', 2, '0', []],
+    ['NUMBER_IS_EQUAL_TO', 1, '1,234', ['Ann']],
     ['DATE_IS_AFTER', 3, '2026-11-15', ['Ann', 'Cy']],
     ['DATE_IS_BEFORE', 3, '2026-11-15', ['Bob']],
     ['DATE_IS_EQUAL', 3, '2026-12-11', ['Cy']],
     ['TEXT_IN_LIST', 0, 'Ann, Cy', ['Ann', 'Cy']],
     ['TEXT_IN_LIST', 0, '["Ann","Cy"]', ['Ann', 'Cy']],
     ['TEXT_NOT_IN_LIST', 0, 'Ann, Cy', ['Bob']],
+    ['TEXT_IN_LIST', 0, '"Ann"', ['Ann']],
+    ['TEXT_NOT_IN_LIST', 0, '"Ann"', ['Cy', 'Bob']],
   ])('%s on column %i with %j', async (filterOperator, filterColumn, filterValue, expected) => {
     const rows = await getRows({
       headerRow: 1,
@@ -103,9 +106,9 @@ const RANGE = {
   columnIndex: 0,
   text: [
     HEADER,
-    ['Ann', '1,234', '3', '28/11/2026'],
-    ['Cy', '500', '', '11/12/2026'],
-    ['Bob', '2,000', '8', '05/11/2026'],
+    ['Ann', '1,234', '3', '11/28/2026'],
+    ['Cy', '500', '', '12/11/2026'],
+    ['Bob', '2,000', '8', '11/05/2026'],
   ],
   values: [
     HEADER,

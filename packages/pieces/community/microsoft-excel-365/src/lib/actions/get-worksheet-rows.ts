@@ -295,22 +295,22 @@ function evaluateFilters({
 				return toNumber(rawValue) < toNumber(value);
 
 			case FilterOperator.NUMBER_IS_EQUAL_TO:
-				return toNumber(rawValue) === toNumber(value);
+				return toNumber(rawValue) === toNumber(value) || equalsText(cellValue, value);
 
 			case FilterOperator.DATE_IS_AFTER:
-				return isAfterDate(toDateInput(rawValue), value);
+				return isAfterDate(cellValue, value);
 
 			case FilterOperator.DATE_IS_EQUAL:
-				return isSameDate(toDateInput(rawValue), value);
+				return isSameDate(cellValue, value);
 
 			case FilterOperator.DATE_IS_BEFORE:
-				return isBeforeDate(toDateInput(rawValue), value);
+				return isBeforeDate(cellValue, value);
 
 			case FilterOperator.DATE_IS_ON_OR_AFTER:
-				return isSameOrAfterDate(toDateInput(rawValue), value);
+				return isSameOrAfterDate(cellValue, value);
 
 			case FilterOperator.DATE_IS_ON_OR_BEFORE:
-				return isSameOrBeforeDate(toDateInput(rawValue), value);
+				return isSameOrBeforeDate(cellValue, value);
 
 			default:
 				return true;
@@ -335,16 +335,6 @@ function toNumber(value: unknown): number {
 	return Number(value);
 }
 
-function toDateInput(value: unknown): unknown {
-	if (typeof value !== 'number') {
-		return value;
-	}
-	const wholeDays = Math.floor(value);
-	return dayjs(EXCEL_EPOCH)
-		.add(wholeDays, 'day')
-		.add(Math.round((value - wholeDays) * MS_PER_DAY), 'millisecond')
-		.toDate();
-}
 
 function isValidDate(date: unknown): boolean {
 	if (typeof date === 'string' || typeof date === 'number' || date instanceof Date) {
@@ -375,16 +365,25 @@ function isSameOrBeforeDate(a: any, b: any): boolean {
 
 function parseAndCoerceListAsArray(input: unknown): unknown[] {
 	if (typeof input === 'string') {
-		const commaList = input.split(',').map((item) => item.trim())
-		try {
-			const parsed = JSON.parse(input)
-			return Array.isArray(parsed) ? parsed : commaList
+		const parsed = parseJson(input)
+		if (Array.isArray(parsed)) {
+			return parsed
 		}
-		catch (e) {
-			return commaList
+		if (typeof parsed === 'string') {
+			return [parsed]
 		}
+		return [input, ...input.split(',').map((item) => item.trim())]
 	}
 	return Array.isArray(input) ? input : [input]
+}
+
+function parseJson(input: string): unknown {
+	try {
+		return JSON.parse(input)
+	}
+	catch {
+		return undefined
+	}
 }
 
 function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | undefined): string {
@@ -395,5 +394,3 @@ function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | un
 	return caseSensitive ? textAsString : textAsString.toLowerCase()
 }
 
-const EXCEL_EPOCH = '1899-12-30';
-const MS_PER_DAY = 86_400_000;
