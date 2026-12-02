@@ -342,7 +342,11 @@ function CapabilityForm({
                   <FormLabel>
                     {isEmbeddings ? t('Embedding model') : t('Image model')}
                   </FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select
+                    key={source}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder={t('Choose a model')}>
