@@ -166,7 +166,7 @@ async function providerCovers({ platformId, capability, aiProvider, modelId, log
 }
 
 async function checkedServiceAuth({ provider, auth, config, saved }: { provider: AiToolService, auth: AiToolAuthConfig | undefined, config: AiToolProviderConfig | null | undefined, saved: AiToolConfigSchema | null }): Promise<AiToolConfigSchema['auth']> {
-    const keepsSavedKey = isNil(auth) && saved?.provider === provider
+    const keepsSavedKey = isNil(auth) && saved?.provider === provider && saved.config?.['baseUrl'] === config?.['baseUrl']
     const apiKey = auth?.apiKey ?? (keepsSavedKey ? await savedApiKey(saved) : undefined)
     if (isNil(apiKey) && !AI_TOOL_SERVICES[provider].keyOptional) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'An API key is required for this service' } })
