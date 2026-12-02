@@ -1,5 +1,6 @@
 name: Publish release feed
-description: Merges releases.json with the published copy in the CDN bucket (DigitalOcean Spaces behind Cloudflare) by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Each attempt signs the exact bytes it writes with Ed25519 (release-feed.ts sign) and, once the feed PUT returns 200, uploads releases.json.sig next to it; if another publish replaced the feed meanwhile, it merges and signs again. It fails without uploading anything when the signing key is missing. Requests go through curl --aws-sigv4 (s3-request.sh), because the AWS CLI crashes on Spaces error responses. Then fetches https://cdn.activepieces.com/releases/releases.json once to check it is served. Needs bun and the repo dependencies installed, curl 8.5 or newer (as on ubuntu-24.04), and a checkout that can fetch origin.
+description: >-
+  Merges releases.json with the published copy in the CDN bucket (DigitalOcean Spaces behind Cloudflare) by tag (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, and writes it with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times. Each attempt signs the exact bytes it writes with Ed25519 (release-feed.ts sign) and, once the feed PUT returns 200, uploads releases.json.sig next to it; if another publish replaced the feed meanwhile, it merges and signs again. It fails without uploading anything when the signing key is missing. Before merging, it verifies the published copy against its .sig with the embedded public keys: a missing or mismatched .sig is read again (after 3 mismatched reads it publishes from releases.json on main only and warns with the dropped tags), and an invalid signature stops the run. All of this is `bun tools/scripts/release-feed.ts publish` (release-feed-publish.ts), which signs its S3 requests with SigV4 (s3-client.ts) and branches on the HTTP status, because the AWS CLI crashes on Spaces error responses. Then fetches https://cdn.activepieces.com/releases/releases.json and its .sig once to check they are served. Needs bun and the repo dependencies installed, and a checkout that can fetch origin.
 
 inputs:
   access-key-id:
@@ -37,7 +38,7 @@ runs:
         ENDPOINT: ${{ inputs.endpoint }}
         RELEASE_FEED_SIGNING_KEY: ${{ inputs.signing-key }}
         RELEASE_FEED_SIGNING_KEY_ID: ${{ inputs.signing-key-id }}
-      run: bash "$GITHUB_ACTION_PATH/publish.sh"
+      run: bun tools/scripts/release-feed.ts publish
 
     - name: Verify publish
       shell: bash
