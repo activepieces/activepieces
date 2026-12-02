@@ -45,7 +45,7 @@ export const microsoftOutlookAuth = PieceAuth.OAuth2({
   scope: ['{accessMode}'],
   prompt: 'omit',
   validate: async ({ auth }) => {
-    const mismatch = getDodAccessModeMismatch(auth as OAuth2PropertyValue);
+    const mismatch = getDodAccessModeMismatch(auth);
     if (mismatch) {
       return { valid: false, error: mismatch };
     }

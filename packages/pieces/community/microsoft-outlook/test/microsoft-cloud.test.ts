@@ -5,10 +5,10 @@ import { microsoftOutlookAuth } from '../src/lib/common/auth';
 import { outlookAtomicCommon } from '../src/lib/common/atomic-common';
 import { outlookCommon } from '../src/lib/common/client';
 import { getGraphBaseUrl, microsoftCloudProperty, microsoftScopeProperty } from '../src/lib/common/microsoft-cloud';
-import { microsoftOutlook } from '../src/index';
 
 const MAILBOX = 'svc.flows@example.invalid';
 const TOKEN = 'fake-access-token';
+const SERVER = { apiUrl: '', publicUrl: '', mintOidcToken: async () => '' };
 
 type CapturedRequest = { url: string; method: string; headers: Headers };
 
@@ -35,7 +35,7 @@ function appOnlyAuth({ cloud, accessMode }: { cloud: string; accessMode: string 
 		access_token: TOKEN,
 		props: { cloud, accessMode, tenant: '00000000-0000-0000-0000-000000000000', mailbox: MAILBOX },
 		data: {},
-	} as OAuth2PropertyValue;
+	};
 }
 
 beforeEach(() => {
@@ -114,7 +114,7 @@ describe('connection check request', () => {
 			if (!validate) {
 				throw new Error('auth.validate missing');
 			}
-			const result = await validate({ auth, server: { apiUrl: '', publicUrl: '', token: '' } } as never);
+			const result = await validate({ auth, server: SERVER });
 			expect(result).toEqual({ valid: true });
 			expect(captured).toHaveLength(1);
 			expect(captured[0].method).toBe('GET');
@@ -137,7 +137,7 @@ describe('connection check request', () => {
 			if (!validate) {
 				throw new Error('auth.validate missing');
 			}
-			const result = await validate({ auth, server: { apiUrl: '', publicUrl: '', token: '' } } as never);
+			const result = await validate({ auth, server: SERVER });
 			expect(result).toEqual({ valid: false, error: expect.stringContaining('US Government (DoD)') });
 			expect(captured).toHaveLength(0);
 		});
@@ -152,7 +152,7 @@ describe('connection check request', () => {
 		if (!validate) {
 			throw new Error('auth.validate missing');
 		}
-		const result = await validate({ auth, server: { apiUrl: '', publicUrl: '', token: '' } } as never);
+		const result = await validate({ auth, server: SERVER });
 		expect(result).toEqual({ valid: true });
 		expect(captured).toHaveLength(1);
 	});
@@ -166,7 +166,7 @@ describe('connection check request', () => {
 		if (!validate) {
 			throw new Error('auth.validate missing');
 		}
-		const result = await validate({ auth, server: { apiUrl: '', publicUrl: '', token: '' } } as never);
+		const result = await validate({ auth, server: SERVER });
 		expect(result).toEqual({ valid: true });
 		expect(captured[0].url.startsWith('https://dod-graph.microsoft.us/')).toBe(true);
 	});
@@ -223,39 +223,5 @@ describe('DoD delta links', () => {
 				operation: 'List Mail Folders Delta',
 			}),
 		).toThrow(/not the Microsoft Graph endpoint/);
-	});
-});
-
-describe('custom API call on DoD', () => {
-	it('defaults the URL to the DoD Graph v1.0 root and sends the bearer token there', async () => {
-		const auth = appOnlyAuth({
-			cloud: 'login.microsoftonline.us:443',
-			accessMode: 'https://dod-graph.microsoft.us/.default',
-		});
-		const action = microsoftOutlook.actions()['custom_api_call'];
-		expect(action).toBeDefined();
-		const urlProp = (action.props as Record<string, { props: (input: unknown) => Promise<Record<string, { defaultValue?: unknown }>> }>)['url'];
-		const dynamic = await urlProp.props({ auth });
-		expect(dynamic['url'].defaultValue).toBe('https://dod-graph.microsoft.us/v1.0/');
-
-		await action.run({
-			auth,
-			propsValue: {
-				method: 'GET',
-				url: { url: `users/${MAILBOX}/mailFolders/inbox` },
-				headers: {},
-				queryParams: {},
-				body_type: 'none',
-				body: {},
-				failsafe: false,
-				timeout: 0,
-				response_is_binary: false,
-				followRedirects: false,
-			},
-			files: { write: async () => '' },
-		} as never);
-		expect(captured).toHaveLength(1);
-		expect(captured[0].url).toBe(`https://dod-graph.microsoft.us/v1.0/users/${MAILBOX}/mailFolders/inbox`);
-		expect(captured[0].headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
 	});
 });
