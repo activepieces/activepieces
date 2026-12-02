@@ -25,7 +25,7 @@ export const todoistListCompletedTasksByDueDateAction = createAction({
     }),
     until: Property.ShortText({
       displayName: 'Until',
-      description: 'End of the due-date window, date "YYYY-MM-DD" or RFC3339 datetime (e.g. "2026-06-27"). Must be within the allowed window of Since.',
+      description: 'Last due date to include, "YYYY-MM-DD" (e.g. "2026-06-27" includes tasks due on 27 June). A time part is ignored. Must be within the allowed window of Since.',
       required: true,
     }),
     project_id: Property.ShortText({
@@ -64,7 +64,7 @@ export const todoistListCompletedTasksByDueDateAction = createAction({
     const tasks = await todoistRestClient.tasks.listCompletedByDueDate({
       token,
       since,
-      until,
+      until: dayAfter(until),
       project_id,
       section_id,
       parent_id,
@@ -75,3 +75,16 @@ export const todoistListCompletedTasksByDueDateAction = createAction({
     return { tasks, count: tasks.length };
   },
 });
+
+function dayAfter(until: string): string {
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(until.trim())?.[0];
+  if (!day) {
+    return until;
+  }
+  const next = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(next.getTime())) {
+    return until;
+  }
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
