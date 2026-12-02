@@ -15,6 +15,7 @@ vi.mock('../../../../../src/app/file/file.service', () => ({
 }))
 
 vi.mock('../../../../../src/app/ee/agent/agent-helpers', () => ({
+    isEvalConversationId: (id: string) => id.startsWith('evalconv'),
     agentHelpers: {
         conversationRepo: () => ({ findOneBy: mockFindConversation }),
         getUserProjects: mockGetUserProjects,
@@ -63,6 +64,15 @@ describe('readAgentFile', () => {
         mockGetFile.mockResolvedValue(fileRecord({ type: FileType.FLOW_RUN_LOG_SLICE, projectId: 'project-2', conversationId: null }))
 
         await expect(read()).rejects.toThrow()
+    })
+
+    it('confines an eval chat to its own project', async () => {
+        mockFindConversation.mockResolvedValue({ id: 'evalconv-1', userId: 'user-1', source: AgentRunSource.CHAT, projectId: 'project-1' })
+        mockGetUserProjects.mockResolvedValue([{ id: 'project-1' }, { id: 'project-2' }])
+        mockGetFile.mockResolvedValue(fileRecord({ type: FileType.FLOW_RUN_LOG_SLICE, projectId: 'project-2', conversationId: null }))
+
+        await expect(read()).rejects.toThrow()
+        expect(mockGetData).not.toHaveBeenCalled()
     })
 
     it('does not mark the turn when no run is given', async () => {

@@ -653,7 +653,7 @@ export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
             ...toolDef,
             execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
                 const rawOutput = await execute(input, options)
-                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...(canSave && name !== READ_RESULT_TOOL_NAME ? spreadIfDefined('saveFullOutput', saveFullOutput) : {}) })
+                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...(canSave ? spreadIfDefined('saveFullOutput', saveFullOutput) : {}) })
                 if (bounded !== rawOutput) {
                     onCut({ toolCallId: options.toolCallId, rawOutput })
                 }

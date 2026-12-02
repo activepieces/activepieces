@@ -423,6 +423,17 @@ describe('clearStaleToolOutputs', () => {
         expect(JSON.stringify(cleared.messages[0])).toContain('read it with ap_read_result({ fileId: \\"LbnpQFK7XMptfQ97hbueh\\" })')
     })
 
+    it('returns the same clearing on repeated calls over the same and over copied outputs', () => {
+        const messages = toolResults({ count: 10, chars: 4_000 })
+        const first = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const again = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const copied = agentAiUtils.clearStaleToolOutputs({ messages: structuredClone(messages), clearBefore: 0, maxContextTokens, systemPromptLength })
+
+        expect(again).toEqual(first)
+        expect(copied).toEqual(first)
+        expect(first.clearBefore).toBe(8)
+    })
+
     it('asks for a fresh call when a cleared result was not saved', () => {
         const messages: ModelMessage[] = [
             { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: 'x'.repeat(40_000) } }] },

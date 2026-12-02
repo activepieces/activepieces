@@ -18,13 +18,8 @@ function read({ stored, fileId, path, fields, where, offset = 0, limit, search }
     return readJson({ payload: json, fileId, path: path || undefined, fields, where, offset, limit, search: search || undefined, budget: READ_BYTES })
 }
 
-function envelopeTextOf(stored: unknown): string | null {
-    const parts = largeResultUtils.textPartsOf(stored)
-    return isNil(parts) || parts.length === 0 ? null : parts.join('\n')
-}
-
 function payloadOf(stored: unknown): { text: string | null, json: unknown, textIsJson: boolean } {
-    const text = typeof stored === 'string' ? stored : envelopeTextOf(stored)
+    const text = typeof stored === 'string' ? stored : textOf(stored) || null
     if (text === null) {
         return { text, json: stored, textIsJson: false }
     }
@@ -77,7 +72,7 @@ function framedLines({ lines, offset, limit, budget, header, footer }: { lines: 
 }
 
 function readJson({ payload, fileId, path, fields, where, offset, limit, search, budget }: { payload: unknown, fileId: string, path?: string, fields?: string[], where?: WhereFilter, offset: number, limit?: number, search?: string, budget: number }): string {
-    const target = asJson(isNil(path) ? payload : valueAt({ value: payload, path }))
+    const target = largeResultUtils.parseJsonText(isNil(path) ? payload : valueAt({ value: payload, path }))
     if (target === undefined) {
         return `Nothing at "${path}". ${describeKeys(payload)}`
     }
@@ -91,7 +86,8 @@ function readJson({ payload, fileId, path, fields, where, offset, limit, search,
     if (!Array.isArray(target)) {
         return fitted({ header: `Value at ${location}:`, value: pick({ value: target, fields }), footer: missingFieldsNote({ values: [target], fields }), budget })
     }
-    const matching = target.filter((item) => matchesSearch({ item, search }) && matchesWhere({ item, where }))
+    const needle = search?.toLowerCase()
+    const matching = target.filter((item) => matchesWhere({ item, where }) && matchesSearch({ item, needle }))
     if (offset >= matching.length && matching.length > 0) {
         return pastEnd({ offset, total: matching.length })
     }
@@ -112,8 +108,8 @@ function listsIn({ value, path }: { value: unknown, path?: string }): string {
     return `Lists in it: ${named.join(', ')}. Pass one as path.`
 }
 
-function matchesSearch({ item, search }: { item: unknown, search?: string }): boolean {
-    return isNil(search) || (JSON.stringify(item) ?? '').toLowerCase().includes(search.toLowerCase())
+function matchesSearch({ item, needle }: { item: unknown, needle?: string }): boolean {
+    return isNil(needle) || (JSON.stringify(item) ?? '').toLowerCase().includes(needle)
 }
 
 function matchesWhere({ item, where }: { item: unknown, where?: WhereFilter }): boolean {
@@ -165,7 +161,7 @@ function more({ fileId, path, fields, where, search, offset, total, limit }: { f
 }
 
 function valueAt({ value: raw, path }: { value: unknown, path: string }): unknown {
-    const value = asJson(raw)
+    const value = largeResultUtils.parseJsonText(raw)
     if (isObject(value) && Object.hasOwn(value, path)) {
         return value[path]
     }
@@ -229,14 +225,6 @@ function linesOf(text: string): string[] {
         : Array.from({ length: Math.ceil(line.length / MAX_LINE_CHARS) }, (_, index) => line.slice(index * MAX_LINE_CHARS, (index + 1) * MAX_LINE_CHARS)))
 }
 
-function asJson(value: unknown): unknown {
-    if (typeof value !== 'string' || !JSON_START.test(value)) {
-        return value
-    }
-    const parsed = parseJson(value)
-    return Array.isArray(parsed) || isObject(parsed) ? parsed : value
-}
-
 function parseJson(text: string): unknown {
     const { data, error } = tryCatchSync((): unknown => JSON.parse(text))
     return isNil(error) ? data : null
@@ -244,7 +232,6 @@ function parseJson(text: string): unknown {
 
 const PATH_TOKEN = /[^.[\]]+/g
 const LEADING_SEPARATORS = /^[.[\]]+/
-const JSON_START = /^\s*[[{]/
 const DEFAULT_LINE_LIMIT = 200
 const DEFAULT_ITEM_LIMIT = 20
 const MAX_LINE_CHARS = 2_000

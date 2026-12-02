@@ -1,8 +1,8 @@
 import { isObject, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 
-async function boundToolResult({ result, toolName, saveFullOutput, maxChars = MAX_TOOL_RESULT_CHARS }: { result: unknown, toolName: string, saveFullOutput?: SaveFullOutput, maxChars?: number }): Promise<unknown> {
+async function boundToolResult({ result, toolName, saveFullOutput }: { result: unknown, toolName: string, saveFullOutput?: SaveFullOutput }): Promise<unknown> {
     const total = visibleSize(result)
-    if (total <= maxChars) {
+    if (total <= MAX_TOOL_RESULT_CHARS) {
         return result
     }
     const { parts, kept } = splitResult(result)
@@ -12,7 +12,6 @@ async function boundToolResult({ result, toolName, saveFullOutput, maxChars = MA
     return fitOutput({
         parts: mapData({ parts, map: (value) => expandJson({ value }) }),
         kept,
-        maxChars,
         notice: (shown) => cutNotice({ shown, total, saved }),
     })
 }
@@ -62,15 +61,15 @@ function unwrapModelOutput(output: unknown): unknown {
     return output
 }
 
-function fitOutput({ parts, kept, maxChars, notice }: { parts: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string }): Record<string, unknown> {
-    const emptyOutput = { content: [{ type: 'text', text: notice(maxChars) }], ...kept }
-    const fitted = fitParts({ parts, budget: maxChars - visibleSize(emptyOutput) })
-    const escapeTrimmed = trimOvershoot({ shown: fitted, kept, maxChars, notice, ratio: escapeRatio(fitted) })
-    return toOutput({ shown: trimOvershoot({ shown: escapeTrimmed, kept, maxChars, notice, ratio: 1 }), kept, notice })
+function fitOutput({ parts, kept, notice }: { parts: Part[], kept: Record<string, unknown>, notice: (shown: number) => string }): Record<string, unknown> {
+    const emptyOutput = { content: [{ type: 'text', text: notice(MAX_TOOL_RESULT_CHARS) }], ...kept }
+    const fitted = fitParts({ parts, budget: MAX_TOOL_RESULT_CHARS - visibleSize(emptyOutput) })
+    const escapeTrimmed = trimOvershoot({ shown: fitted, kept, notice, ratio: escapeRatio(fitted) })
+    return toOutput({ shown: trimOvershoot({ shown: escapeTrimmed, kept, notice, ratio: 1 }), kept, notice })
 }
 
-function trimOvershoot({ shown, kept, maxChars, notice, ratio }: { shown: Part[], kept: Record<string, unknown>, maxChars: number, notice: (shown: number) => string, ratio: number }): Part[] {
-    const overshoot = visibleSize(toOutput({ shown, kept, notice })) - maxChars
+function trimOvershoot({ shown, kept, notice, ratio }: { shown: Part[], kept: Record<string, unknown>, notice: (shown: number) => string, ratio: number }): Part[] {
+    const overshoot = visibleSize(toOutput({ shown, kept, notice })) - MAX_TOOL_RESULT_CHARS
     if (overshoot <= 0) {
         return shown
     }
@@ -335,6 +334,7 @@ export const largeResultUtils = {
     wasCut,
     cutBodyOf,
     savedFileIdOf,
+    parseJsonText,
 }
 
 export type SaveFullOutput = (args: { json: string, fileName: string }) => Promise<string | null>

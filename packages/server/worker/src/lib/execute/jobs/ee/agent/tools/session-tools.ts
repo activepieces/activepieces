@@ -1,4 +1,4 @@
-import { isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { isNil, isObject, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-utils'
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
@@ -132,6 +132,7 @@ export function createResultTools({ readFile, taintState }: {
     readFile: (fileId: string) => Promise<Buffer>
     taintState: TaintState
 }): ToolSet {
+    const loaded = new Map<string, unknown>()
     return {
         [READ_RESULT_TOOL_NAME]: tool({
             description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Pick a JSON path and fields, keep list items by exact field values with where, search for text, or page with offset/limit; pass limit:1 to just count items. Use this instead of calling the tool again.',
@@ -146,7 +147,7 @@ export function createResultTools({ readFile, taintState }: {
             }),
             execute: async ({ fileId, path, fields, where, search, offset, limit }) => {
                 taintState.tainted = true
-                const { data: stored, error } = await tryCatch(() => loadResultFile({ readFile, fileId }))
+                const { data: stored, error } = await tryCatch(() => cachedResultFile({ loaded, readFile, fileId }))
                 if (error || isNil(stored)) {
                     return { error: `Could not read file ${fileId}. Use the fileId from an "Output cut" notice in this conversation.` }
                 }
@@ -158,8 +159,7 @@ export function createResultTools({ readFile, taintState }: {
 
 export async function loadResultFile({ readFile, fileId }: { readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
     const text = (await readFile(fileId)).toString('utf8')
-    const { data: parsed } = tryCatchSync((): unknown => JSON.parse(text))
-    return parsed ?? text
+    return parseToJsonIfPossible(text) ?? text
 }
 
 export function createThinkingTools(): ToolSet {
@@ -266,6 +266,15 @@ export function createStructuredOutputTool({ fields, capture }: {
             },
         }),
     }
+}
+
+async function cachedResultFile({ loaded, readFile, fileId }: { loaded: Map<string, unknown>, readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
+    if (loaded.has(fileId)) {
+        return loaded.get(fileId)
+    }
+    const stored = await loadResultFile({ readFile, fileId })
+    loaded.set(fileId, stored)
+    return stored
 }
 
 function schemaForOutputField(field: AgentOutputField): z.ZodType {

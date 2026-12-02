@@ -96,7 +96,7 @@ async function runTask({ deps, title, brief, taskId, progressId, kind = 'task' }
         creditsLeft: creditsLeftFor(progressId),
         stopWhen: [isLoopFinished(), hasToolCall(TASK_COMPLETION_TOOL_NAME)],
         ...spreadIfDefined('skills', profile.skills),
-        ...spreadIfDefined('saveFullOutput', profile.saveFullOutput),
+        ...spreadIfDefined('saveFullOutput', deps.saveFullOutput),
         sinks: {
             drainStream: async (result) => {
                 await result.consumeStream()
@@ -431,8 +431,8 @@ const PAGE_READ_TOOLS = ['ap_fetch_url', 'ap_scrape_url']
 const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS, READ_RESULT_TOOL_NAME]
 
 const TASK_PROFILES: Record<TaskKind, (deps: TaskDeps) => TaskProfile> = {
-    task: ({ workerTools, models, guides, saveFullOutput }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides }, ...spreadIfDefined('saveFullOutput', saveFullOutput) }),
-    research: ({ workerTools, researchModels, saveFullOutput }) => ({ tools: researchTools(workerTools), models: researchModels, ...spreadIfDefined('saveFullOutput', saveFullOutput) }),
+    task: ({ workerTools, models, guides }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides } }),
+    research: ({ workerTools, researchModels }) => ({ tools: researchTools(workerTools), models: researchModels }),
 }
 
 const NOT_FOR_TASKS = [
@@ -484,7 +484,6 @@ type TaskProfile = {
     tools: ToolSet
     models: RunAgentTurnParams['models']
     skills?: RunAgentTurnParams['skills']
-    saveFullOutput?: RunAgentTurnParams['saveFullOutput']
 }
 
 type TaskRunOutput = {

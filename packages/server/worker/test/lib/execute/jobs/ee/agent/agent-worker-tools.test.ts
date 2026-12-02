@@ -691,6 +691,19 @@ describe('agentWorkerTools', () => {
             expect(readFile).toHaveBeenCalledWith('f1')
         })
 
+        it('fetches a file once per turn while paging it, and taints the run on every read', async () => {
+            const taintState = { tainted: false }
+            const readFile = vi.fn(async () => Buffer.from(JSON.stringify({ rows: Array.from({ length: 50 }, (_, id) => ({ id })) }), 'utf8'))
+            const tools = agentWorkerTools.createResultTools({ readFile, taintState })
+            const first = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', limit: 10 }, callOptions)
+            taintState.tainted = false
+            const second = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', offset: 10, limit: 10 }, callOptions)
+            expect(readFile).toHaveBeenCalledTimes(1)
+            expect(taintState.tainted).toBe(true)
+            expect(first).toContain('Items 1–10 of 50')
+            expect(second).toContain('Items 11–20 of 50')
+        })
+
         it('returns an error naming the file when it cannot be read', async () => {
             const tools = agentWorkerTools.createResultTools({ readFile: vi.fn().mockRejectedValue(new Error('gone')), taintState: { tainted: false } })
             const result = await tools.ap_read_result.execute?.({ fileId: 'missing' }, callOptions)

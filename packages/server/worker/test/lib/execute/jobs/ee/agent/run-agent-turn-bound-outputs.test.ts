@@ -27,13 +27,14 @@ describe('boundToolOutputs', () => {
         expect(saveFullOutput).not.toHaveBeenCalled()
     })
 
-    it('never saves the output of ap_read_result itself', async () => {
+    it('never cuts or saves a full ap_read_result page', async () => {
         const saveFullOutput = vi.fn().mockResolvedValue('file_1')
-        const bounded = boundToolOutputs({ tools: { ap_read_result: tool({ description: 'read', inputSchema: z.object({}), execute: async () => BIG_RESULT }) }, saveFullOutput, onCut: () => undefined })
+        const page = 'x'.repeat(READER_PAGE_BYTES)
+        const bounded = boundToolOutputs({ tools: { ap_read_result: tool({ description: 'read', inputSchema: z.object({}), execute: async () => page }) }, saveFullOutput, onCut: () => undefined })
 
         const output = await bounded['ap_read_result'].execute?.({}, OPTIONS)
 
-        expect(JSON.stringify(output).length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS)
+        expect(output).toBe(page)
         expect(saveFullOutput).not.toHaveBeenCalled()
     })
 
@@ -49,6 +50,8 @@ describe('boundToolOutputs', () => {
 })
 
 const BIG_RESULT = { text: 'x'.repeat(60_000), producedFiles: [{ fileId: 'file_1', url: `https://example.com/${'u'.repeat(300)}` }] }
+
+const READER_PAGE_BYTES = 24 * 1024
 
 const OPTIONS: ToolExecutionOptions = { toolCallId: 'call-1', messages: [] }
 

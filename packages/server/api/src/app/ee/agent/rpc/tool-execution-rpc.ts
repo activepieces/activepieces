@@ -14,7 +14,7 @@ import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
 
-import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
+import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
 export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
     async executePieceTool(input: ExecutePieceToolRequest): Promise<ExecutePieceToolResponse> {
@@ -271,9 +271,9 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         if (!isNil(input.conversationId) && loadsInputFiles(input)) {
             await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
         }
-        const confined = input.source === AgentRunSource.CHAT && input.confineToConversationProject !== true
-            ? null
-            : await confinedRunFor({ conversationId: input.conversationId })
+        const confined = confinesToConversationProject({ source: input.source, conversationId: input.conversationId, confineToConversationProject: input.confineToConversationProject })
+            ? await confinedRunFor({ conversationId: input.conversationId })
+            : null
         const result = await executeCrossProjectTool({
             toolName: input.toolName,
             toolInput: input.toolInput,

@@ -21,6 +21,8 @@ const TOOL_OUTPUT_CLEARING: ToolOutputClearingConfig = {
     pinnedTools: new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema']),
 }
 const CHARS_PER_TOKEN_ESTIMATE = 4
+const OUTPUT_STATS_CACHE = new WeakMap<object, OutputStats>()
+const CLEARED_MARKER_PATTERN = /^\[Earlier \S+ result cleared to save context\./
 
 /**
  * Strips for ALL providers (not just non-thinking ones) because Anthropic rejects
@@ -132,11 +134,33 @@ function clearableResults({ messages, config }: { messages: ModelMessage[], conf
         return message.content.flatMap((part, partIndex) => {
             if (part.type !== 'tool-result') return []
             const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
-            const output = JSON.stringify(part.output) ?? ''
-            const clearable = !config.pinnedTools.has(toolName) && output.length > config.minClearableChars
-            return clearable ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size: output.length, savedFileId: largeResultUtils.savedFileIdOf(output) }] : []
+            if (config.pinnedTools.has(toolName) || isClearedMarker(part.output)) return []
+            const { size, savedFileId } = outputStatsOf(part.output)
+            return size > config.minClearableChars ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size, savedFileId }] : []
         })
     })
+}
+
+function outputStatsOf(output: unknown): OutputStats {
+    if (!isObject(output)) {
+        return computeOutputStats(output)
+    }
+    const cached = OUTPUT_STATS_CACHE.get(output)
+    if (!isNil(cached)) {
+        return cached
+    }
+    const stats = computeOutputStats(output)
+    OUTPUT_STATS_CACHE.set(output, stats)
+    return stats
+}
+
+function computeOutputStats(output: unknown): OutputStats {
+    const serialized = JSON.stringify(output) ?? ''
+    return { size: serialized.length, savedFileId: largeResultUtils.savedFileIdOf(serialized) }
+}
+
+function isClearedMarker(output: unknown): boolean {
+    return isObject(output) && output['type'] === 'text' && typeof output['value'] === 'string' && CLEARED_MARKER_PATTERN.test(output['value'])
 }
 
 function withClearedOutputs({ messages, cleared }: { messages: ModelMessage[], cleared: ClearableResult[] }): ModelMessage[] {
@@ -471,5 +495,7 @@ type ToolOutputClearingConfig = {
     minClearableChars: number
     pinnedTools: ReadonlySet<string>
 }
+
+type OutputStats = { size: number, savedFileId: string | null }
 
 type ClearableResult = { key: string, messageIndex: number, toolName: string, size: number, savedFileId: string | null }
