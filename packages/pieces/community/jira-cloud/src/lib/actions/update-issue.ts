@@ -6,6 +6,7 @@ import {
 	issueIdOrKeyProp,
 	issueStatusIdProp,
 	transformCustomFields,
+	withUniqueFieldNames,
 	isFieldAdfCompatible,
 } from '../common/props';
 import { jiraApiCall } from '../common';
@@ -87,7 +88,7 @@ export const updateIssueAction = createAction({
 				const authValue = auth as JiraAuth;
 				const issueIdValue = issueId as unknown as string;
 
-				const fields = await getFields(authValue, issueIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, issueIdValue) });
 
 				for (const field of fields) {
 					// skip invalid custom fields
@@ -138,7 +139,7 @@ export const updateIssueAction = createAction({
 				const authValue = auth as JiraAuth;
 				const issueIdValue = issueId as unknown as string;
 
-				const fields = await getFields(authValue, issueIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, issueIdValue) });
 				const adfCompatibleFields = fields.filter(isFieldAdfCompatible);
 				const fieldOptions = adfCompatibleFields.map(field => ({
 					label: field.name,

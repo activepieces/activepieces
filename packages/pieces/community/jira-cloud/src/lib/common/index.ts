@@ -391,17 +391,26 @@ export function mapFieldNames(
   fields: Record<string, any>,
   fieldNames: Record<string, string>
 ) {
-  const mappedFields = {} as Record<string, any>;
+  const uniqueNames = uniqueFieldNames({ fieldNames: fieldNames ?? {} });
+  return Object.fromEntries(
+    Object.entries(fields).map(([fieldId, fieldValue]) => [uniqueNames[fieldId] ?? fieldId, fieldValue])
+  );
+}
 
-  for (const [fieldId, fieldValue] of Object.entries(fields)) {
-    const fieldName = fieldNames?.[fieldId];
-    if (fieldName) {
-      mappedFields[fieldName] = fieldValue;
-    } else {
-      // fallback in case field cannot be mapped (but this should not happen)
-      mappedFields[fieldId] = fieldValue;
-    }
-  }
+export function uniqueFieldNames({ fieldNames }: { fieldNames: Record<string, string> }): Record<string, string> {
+  const taken = new Set<string>();
+  return Object.fromEntries(
+    Object.keys(fieldNames)
+      .sort((a, b) => fieldIdOrder(a) - fieldIdOrder(b) || a.localeCompare(b))
+      .map((fieldId) => {
+        const name = fieldNames[fieldId];
+        const uniqueName = taken.has(name) ? `${name} (${fieldId})` : name;
+        taken.add(uniqueName);
+        return [fieldId, uniqueName];
+      })
+  );
+}
 
-  return mappedFields;
+function fieldIdOrder(fieldId: string): number {
+  return fieldId.startsWith('customfield_') ? Number(fieldId.slice('customfield_'.length)) : -1;
 }

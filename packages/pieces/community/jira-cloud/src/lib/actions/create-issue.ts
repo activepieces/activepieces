@@ -6,6 +6,7 @@ import {
 	issueTypeIdProp,
 	createPropertyDefinition,
 	transformCustomFields,
+	withUniqueFieldNames,
 	isFieldAdfCompatible,
 } from '../common/props';
 import { jiraApiCall, jiraPaginatedApiCall } from '../common';
@@ -77,7 +78,7 @@ export const createIssueAction = createAction({
 				const projectIdValue =  projectId as unknown as string;
 				const issueTypeIdValue =  issueTypeId as unknown as string;
 
-				const fields = await getFields(authValue, projectIdValue, issueTypeIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, projectIdValue, issueTypeIdValue) });
 
 				for (const field of fields) {
 					if (['project', 'issuetype'].includes(field.key)) {
@@ -111,7 +112,7 @@ export const createIssueAction = createAction({
 				const projectIdValue =  projectId as unknown as string;
 				const issueTypeIdValue =  issueTypeId as unknown as string;
 
-				const fields = await getFields(authValue, projectIdValue, issueTypeIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, projectIdValue, issueTypeIdValue) });
 				const adfCompatibleFields = fields.filter(isFieldAdfCompatible);
 				const fieldOptions = adfCompatibleFields.map(field => ({
 					label: field.name,

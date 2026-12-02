@@ -12,6 +12,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { IssueFieldMetaData, IssueTypeMetadata } from './types';
 import { isNil } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
+import { uniqueFieldNames } from './index';
 
 export function getProjectIdDropdown(data?: DropdownParams) {
 	return Property.Dropdown({
@@ -682,18 +683,18 @@ export function transformCustomFields(
 	fieldsMetadata: IssueFieldMetaData[],
 	fieldsInput: Record<string, any>,
 ): Record<string, any> {
-	const result: Record<string, any> = {};
+	const metadataNames = Object.fromEntries(fieldsMetadata.map((field) => [field.key, field.name]));
+	const outputNames = uniqueFieldNames({
+		fieldNames: Object.fromEntries(
+			Object.keys(fieldsInput).map((key) => [key, key.startsWith('customfield_') ? metadataNames[key] ?? key : key]),
+		),
+	});
+	return Object.fromEntries(Object.entries(fieldsInput).map(([key, value]) => [outputNames[key], value]));
+}
 
-	const fieldsMapping = fieldsMetadata.reduce((acc, field) => {
-		acc[field.key] = field.name;
-		return acc;
-	}, {} as Record<string, string>);
-
-	for (const [key, value] of Object.entries(fieldsInput)) {
-		result[key.startsWith('customfield_') ? fieldsMapping[key] ?? key : key] = value;
-	}
-
-	return result;
+export function withUniqueFieldNames({ fields }: { fields: IssueFieldMetaData[] }): IssueFieldMetaData[] {
+	const names = uniqueFieldNames({ fieldNames: Object.fromEntries(fields.map((field) => [field.key, field.name])) });
+	return fields.map((field) => ({ ...field, name: names[field.key] }));
 }
 
 function toJiraDate({ value }: { value: unknown }): string {
