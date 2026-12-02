@@ -6,6 +6,7 @@ import {
   Subscribe,
 } from "@tanstack/react-table";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
@@ -132,7 +133,7 @@ function ContextMenuImpl<TData extends RowData>({
 
   return (
     <DropdownMenu open={contextMenu.open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger style={triggerStyle} />
+      {createPortal(<DropdownMenuTrigger style={triggerStyle} />, document.body)}
       <DropdownMenuContent
         data-grid-popover=""
         align="start"
