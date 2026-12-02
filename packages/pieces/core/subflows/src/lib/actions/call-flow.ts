@@ -91,7 +91,8 @@ export const callFlow = createAction({
       }
       return {
         status: response.status,
-        data: response.data
+        data: response.data,
+        runId: response.runId,
       }
     }
     const payload = context.propsValue.flowProps['payload'];

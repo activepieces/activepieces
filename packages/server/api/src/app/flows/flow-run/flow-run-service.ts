@@ -272,8 +272,8 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             throw canceChildlPromises.find(r => r.status === 'rejected')!.reason
         }
     },
-    async existsBy(runId: FlowRunId): Promise<boolean> {
-        return flowRunRepo().existsBy({ id: runId })
+    async existsBy({ id, projectId }: ExistsByParams): Promise<boolean> {
+        return flowRunRepo().existsBy({ id, projectId })
     },
     async bulkArchive(params: BulkArchiveActionParams): Promise<void> {
         const filteredFlowRuns = await filterFlowRunsAndApplyFilters(params)
@@ -312,6 +312,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         })
     },
     async start({
+        id,
         flowId,
         payload,
         executeTrigger,
@@ -328,6 +329,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         environment,
     }: StartParams): Promise<FlowRun> {
         const newFlowRun = await queueOrCreateInstantly({
+            id,
             projectId,
             flowVersionId,
             parentRunId,
@@ -362,12 +364,12 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         return newFlowRun
     },
 
-    async createQuotaExceededRun({ flowVersion, payload, projectId, environment, parentRunId, failParentOnFailure, triggeredBy, shouldExecuteTriggerOnRetry }: CreateQuotaExceededRunParams): Promise<FlowRun> {
+    async createQuotaExceededRun({ id, flowVersion, payload, projectId, environment, parentRunId, failParentOnFailure, triggeredBy, shouldExecuteTriggerOnRetry }: CreateQuotaExceededRunParams): Promise<FlowRun> {
         const now = new Date().toISOString()
         const logsFileId = apId()
         await persistQuotaExceededTriggerLog({ log, flowVersion, projectId, payload, logsFileId, shouldExecuteTriggerOnRetry })
         const flowRun: FlowRun = {
-            id: apId(),
+            id: id ?? apId(),
             projectId,
             flowId: flowVersion.flowId,
             flowVersionId: flowVersion.id,
@@ -822,7 +824,7 @@ async function persistQuotaExceededTriggerLog({ log, flowVersion, projectId, pay
 async function queueOrCreateInstantly(params: CreateParams, log: FastifyBaseLogger): Promise<FlowRun> {
     const now = new Date().toISOString()
     const flowRun: FlowRun = {
-        id: apId(),
+        id: params.id ?? apId(),
         projectId: params.projectId,
         flowId: params.flowId,
         flowVersionId: params.flowVersionId,
@@ -865,6 +867,7 @@ type SettingsOfStepUnderTestParams = {
 }
 
 type CreateParams = {
+    id?: FlowRunId
     projectId: ProjectId
     flowVersionId: FlowVersionId
     triggeredBy?: string
@@ -923,6 +926,7 @@ export type AddToQueueParams = AddToQueueParamsCommon & (
 
 
 type CreateQuotaExceededRunParams = {
+    id?: FlowRunId
     flowVersion: FlowVersion
     payload: unknown
     projectId: ProjectId
@@ -943,6 +947,7 @@ type PersistQuotaExceededTriggerLogParams = {
 }
 
 type StartParams = {
+    id?: FlowRunId
     flowId: FlowId
     payload: unknown
     platformId: PlatformId
@@ -961,6 +966,11 @@ type StartParams = {
 }
 
 
+
+type ExistsByParams = {
+    id: FlowRunId
+    projectId: ProjectId
+}
 
 type TestParams = {
     projectId: ProjectId

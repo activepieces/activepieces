@@ -102,7 +102,7 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         },
 
         async submitPayloads(input) {
-            const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure } = input
+            const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure, reservedRunId } = input
 
             const flowVersion = await flowVersionService(log).getOne(flowVersionId)
             if (!flowVersion) {
@@ -111,6 +111,9 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
 
             const platformId = await projectService(log).getPlatformId(projectId)
             const filterPayloads = await dedupeService.filterUniquePayloads(flowVersionId, payloads)
+            const reservedRunAlreadyStarted = !isNil(reservedRunId) && await flowRunService(log).existsBy({ id: reservedRunId, projectId })
+            const payloadsToStart = reservedRunAlreadyStarted ? filterPayloads.slice(1) : filterPayloads
+            const firstRunId = reservedRunAlreadyStarted ? undefined : reservedRunId
 
             const creditsExhausted = await shouldBlockRunOnCredits({
                 platformId,
@@ -120,9 +123,10 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
             })
 
             const flowRuns = await Promise.all(
-                filterPayloads.map((payload) =>
+                payloadsToStart.map((payload, index) =>
                     creditsExhausted
                         ? flowRunService(log).createQuotaExceededRun({
+                            id: index === 0 ? firstRunId : undefined,
                             flowVersion,
                             payload,
                             projectId,
@@ -132,6 +136,7 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
                             shouldExecuteTriggerOnRetry: false,
                         })
                         : flowRunService(log).start({
+                            id: index === 0 ? firstRunId : undefined,
                             flowId: flowVersion.flowId,
                             environment,
                             flowVersionId,
