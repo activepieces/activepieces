@@ -17,7 +17,7 @@ export const stripeUpdateSubscription = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Updates an existing subscription: change its items (price + quantity), proration behavior, metadata, or schedule cancellation at period end. cancel_at_period_end takes yes, no or unchanged; leave it out or pass unchanged to keep any scheduled cancellation as it is. To cancel outright use Cancel Subscription. Only the fields you supply change. Idempotent: re-applying the same update converges.',
+      'Updates an existing subscription: change its items (price + quantity), proration behavior, metadata, or schedule cancellation at period end. cancel_at_period_end takes true, false or unchanged; leave it out or pass unchanged to keep any scheduled cancellation as it is. To cancel outright use Cancel Subscription. Only the fields you supply change. Idempotent: re-applying the same update converges.',
     idempotent: true,
   },
   props: {
@@ -62,8 +62,7 @@ export const stripeUpdateSubscription = createAction({
     }),
     cancel_at_period_end: stripeCommon.triStateProp({
       displayName: 'Cancel at Period End',
-      description:
-        'Yes cancels the subscription at the end of the current period, No removes a scheduled cancellation.',
+      description: 'Yes (true) ends it at period end, No (false) undoes that.',
     }),
     metadata: Property.Json({
       displayName: 'Metadata',
@@ -74,9 +73,10 @@ export const stripeUpdateSubscription = createAction({
   async run(context) {
     const { subscription_id, items, proration_behavior, metadata } =
       context.propsValue;
-    const cancel_at_period_end = stripeCommon.triStateValue(
-      context.propsValue.cancel_at_period_end
-    );
+    const cancel_at_period_end = stripeCommon.triStateValue({
+      value: context.propsValue.cancel_at_period_end,
+      displayName: 'Cancel at Period End',
+    });
 
     const body: { [key: string]: unknown } = {};
     if (proration_behavior) body.proration_behavior = proration_behavior;

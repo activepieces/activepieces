@@ -17,7 +17,7 @@ export const stripeUpdateProduct = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Updates a Stripe product (rename, change description/metadata, or set active=no to archive it). Archiving is the agent path to "delete" a product, since products with prices cannot be hard-deleted. active takes yes, no or unchanged; leave it out or pass unchanged to keep the product active or archived as it is. Only the fields you supply change. Idempotent: re-applying the same update converges.',
+      'Updates a Stripe product (rename, change description/metadata, or set active=false to archive it). Archiving is the agent path to "delete" a product, since products with prices cannot be hard-deleted. active takes true, false or unchanged; leave it out or pass unchanged to keep the product active or archived as it is. Only the fields you supply change. Idempotent: re-applying the same update converges.',
     idempotent: true,
   },
   props: {
@@ -37,7 +37,7 @@ export const stripeUpdateProduct = createAction({
     }),
     active: stripeCommon.triStateProp({
       displayName: 'Active',
-      description: 'No archives the product, Yes makes it available again.',
+      description: 'No (false) archives the product, Yes (true) restores it.',
     }),
     metadata: Property.Json({
       displayName: 'Metadata',
@@ -47,7 +47,10 @@ export const stripeUpdateProduct = createAction({
   outputSchema: productOutputSchema,
   async run(context) {
     const { product_id, name, description, metadata } = context.propsValue;
-    const active = stripeCommon.triStateValue(context.propsValue.active);
+    const active = stripeCommon.triStateValue({
+      value: context.propsValue.active,
+      displayName: 'Active',
+    });
 
     const body: { [key: string]: unknown } = {};
     if (name) body.name = name;
