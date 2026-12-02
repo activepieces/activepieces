@@ -106,8 +106,8 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
                 return startRunsForPayloads({ input, log })
             }
             return distributedLock(log).runExclusive({
-                key: `reserved_run_${input.reservedRunId}`,
-                timeoutInSeconds: 60,
+                key: `runs_metadata_${input.reservedRunId}`,
+                timeoutInSeconds: 30,
                 fn: () => startRunsForPayloads({ input, log }),
             })
         },

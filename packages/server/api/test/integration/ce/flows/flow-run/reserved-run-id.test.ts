@@ -2,6 +2,7 @@ import { apId } from '@activepieces/core-utils'
 import { Flow, FlowRunStatus, FlowStatus, FlowVersion, FlowVersionState, PARENT_RUN_ID_HEADER, RunEnvironment, StreamStepProgress, SubmitPayloadsRequest } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { distributedLock } from '../../../../../src/app/database/redis-connections'
 import { flowRunService } from '../../../../../src/app/flows/flow-run/flow-run-service'
 import { runsMetadataQueue } from '../../../../../src/app/flows/flow-run/flow-runs-queue'
 import { QueueName } from '../../../../../src/app/workers/job'
@@ -91,6 +92,30 @@ describe('Reserved run id for a subflow call', () => {
 
         expect(retriedRuns.map((run) => run.id)).toEqual([reservedRunId])
         expect(await queue.getJob(reservedRunId)).toBeDefined()
+    })
+
+    it('waits for a cancellation in progress and then does not start the reserved run again', async () => {
+        const { flowVersion } = await createPublishedFlow({ projectId: ctx.project.id })
+        const reservedRunId = apId()
+        const handlers = createHandlers(app.log)
+        const request = productionRequest({ flowVersionId: flowVersion.id, projectId: ctx.project.id, reservedRunId })
+        const queue = await jobQueue(app.log).getOrCreateQueue({ queueName: QueueName.WORKER_JOBS })
+        await handlers.submitPayloads(request)
+
+        const { retry } = await distributedLock(app.log).runExclusive({
+            key: `runs_metadata_${reservedRunId}`,
+            timeoutInSeconds: 30,
+            fn: async () => {
+                const retryDuringCancel = handlers.submitPayloads(request)
+                await new Promise((resolve) => setTimeout(resolve, 300))
+                await queue.remove(reservedRunId)
+                await runsMetadataQueue(app.log).add({ id: reservedRunId, projectId: ctx.project.id, status: FlowRunStatus.CANCELED })
+                return { retry: retryDuringCancel }
+            },
+        })
+
+        expect(await retry).toEqual([])
+        expect(await queue.getJob(reservedRunId)).toBeUndefined()
     })
 
     it('gives the reserved id to the first payload only', async () => {
