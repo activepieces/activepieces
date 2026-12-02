@@ -6,7 +6,7 @@ import { stripHtml } from 'string-strip-html'
 import { z } from 'zod'
 import { ResolvedAiFile } from '../../../ai/ai-files'
 import { getGeneratedImage, imageBytesOf } from '../../../ai/generate-image'
-import { AgentEventEmitter, cardTitleFields, describeHttpError, FETCH_URL_TIMEOUT_MS, GeneratedImage, ImageAspect, ImageStyle, isReadableTextContentType, MAX_FETCH_URL_BYTES, ResolvedToolConfig, ScrapedPage, TaintState, truncateLargeResult, withToolTimeout } from './tool-primitives'
+import { AgentEventEmitter, cardTitleFields, describeHttpError, FETCH_URL_TIMEOUT_MS, GeneratedImage, ImageAspect, ImageStyle, isReadableTextContentType, MAX_FETCH_URL_BYTES, ResolvedToolConfig, ScrapedPage, TaintState, withToolTimeout } from './tool-primitives'
 
 export function createWebTools({ taintState }: { taintState: TaintState }): ToolSet {
     return {
@@ -45,7 +45,7 @@ export function createWebTools({ taintState }: { taintState: TaintState }): Tool
                         if (parseError) {
                             return { content: [{ type: 'text', text: `Failed to parse the content of ${toolInput.url}.` }] }
                         }
-                        return truncateLargeResult({ url: toolInput.url, content: text })
+                        return { url: toolInput.url, content: text }
                     },
                     timeoutMs: FETCH_URL_TIMEOUT_MS + 5_000,
                     toolName: 'ap_fetch_url',
@@ -130,11 +130,11 @@ export function createSearchTools({ webSearch, taintState }: { webSearch: Resolv
                                 content: typeof item['content'] === 'string' ? item['content'] : '',
                             }
                         })
-                        return truncateLargeResult({
+                        return {
                             query: toolInput.query,
                             answer: typeof body['answer'] === 'string' ? body['answer'] : undefined,
                             results,
-                        })
+                        }
                     },
                 })
             },
@@ -156,7 +156,7 @@ export function createProviderSearchTools({ search, billedAtCost, taintState }: 
                         const { data: searched, error } = await tryCatch(() => search({ system: PROVIDER_SEARCH_SYSTEM_PROMPT, prompt: toolInput.query, abortSignal }))
                         const result = error
                             ? { content: [{ type: 'text', text: `Web search failed: ${describeHttpError(error)}` }] }
-                            : truncateLargeResult({ query: toolInput.query, answer: searched.text, results: searched.sources })
+                            : { query: toolInput.query, answer: searched.text, results: searched.sources }
                         return billedAtCost && isObject(result) ? { ...result, billedAtCost } : result
                     },
                 })
@@ -188,7 +188,7 @@ export function createScrapeTools({ scraping, taintState }: { scraping: Resolved
                         if (error) {
                             return { content: [{ type: 'text', text: `Failed to scrape ${toolInput.url}: ${error instanceof Error ? error.message : String(error)}` }] }
                         }
-                        return truncateLargeResult({ url: toolInput.url, markdown: scraped.markdown, metadata: scraped.metadata })
+                        return { url: toolInput.url, markdown: scraped.markdown, metadata: scraped.metadata }
                     },
                 })
             },

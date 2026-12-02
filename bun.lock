@@ -160,7 +160,7 @@
     },
     "packages/core/shared": {
       "name": "@activepieces/shared",
-      "version": "0.230.0",
+      "version": "0.230.1",
       "dependencies": {
         "@activepieces/core-execution": "workspace:*",
         "@activepieces/core-formula": "workspace:*",

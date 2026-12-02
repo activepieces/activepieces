@@ -1,5 +1,5 @@
-import { isNil, tryCatch, tryCatchSync } from '@activepieces/core-utils'
-import { agentAiUtils, MAX_TOOL_RESULT_BYTES, mcpTransport, MODEL_RESULT_OFFLOAD_BYTES, toolResultView } from '@activepieces/server-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
+import { mcpTransport } from '@activepieces/server-utils'
 import { AgentMcpTool, agentToolPhases, McpAuthConfig, McpAuthType, mcpToolNameUtils } from '@activepieces/shared'
 import { createMCPClient } from '@ai-sdk/mcp'
 import { asSchema, jsonSchema, Tool, ToolExecutionOptions, ToolSet } from 'ai'
@@ -296,42 +296,11 @@ function withAppendedText({ result, text }: { result: unknown, text: string }): 
     return { ...result, content: [...result['content'], { type: 'text', text }] }
 }
 
-// A large mcp__ tool result is persisted to a file and replaced with a compact preview + fileId,
-// so the agent processes it in ap_run_code (inputs.data) instead of the blob flooding context —
-// the same contract as the native-action offload. Returns null to fall through to truncation.
-async function maybeOffloadMcpResult({ result, toolName, saveLargeResult }: {
-    result: unknown
-    toolName: string
-    saveLargeResult?: (args: { json: string, fileName: string }) => Promise<string | null>
-}): Promise<unknown> {
-    if (saveLargeResult === undefined) {
-        return null
-    }
-    const byteSize = toolResultView.modelVisibleBytes(result)
-    if (isNil(byteSize) || byteSize <= MODEL_RESULT_OFFLOAD_BYTES) {
-        return null
-    }
-    const { data: serialized } = tryCatchSync(() => JSON.stringify(result))
-    if (isNil(serialized)) {
-        return null
-    }
-    const visibleText = toolResultView.textOf(result)
-    const fileId = await saveLargeResult({ json: serialized, fileName: `${toolName}-result.json` })
-    if (fileId === null) {
-        return null
-    }
-    const text = visibleText === null
-        ? agentAiUtils.buildLargeResultPreview({ payload: result, byteSize, fileId, label: toolName })
-        : toolResultView.textPreview({ text: visibleText, fileId, byteSize, label: toolName })
-    return { content: [{ type: 'text', text }] }
-}
-
-function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelectedAuth, saveLargeResult, onToolResult }: {
+function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelectedAuth, onToolResult }: {
     mcpToolSet: Record<string, unknown>
     brokenConnectors: Set<string>
     taintState: TaintState
     getSelectedAuth?: (params: { pieceName: string }) => string | undefined
-    saveLargeResult?: (args: { json: string, fileName: string }) => Promise<string | null>
     onToolResult?: (params: { toolName: string, result: unknown }) => string | undefined
 }): Record<string, unknown> {
     const result: Record<string, unknown> = {}
@@ -377,15 +346,7 @@ function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelecte
                     return buildReconnectGuidance({ connectorUuid })
                 }
                 const note = onToolResult?.({ toolName: name, result: toolResult })
-                const notedResult = isNil(note) ? toolResult : withAppendedText({ result: toolResult, text: note })
-                const offloaded = await maybeOffloadMcpResult({ result: notedResult, toolName: name, saveLargeResult })
-                if (offloaded !== null) {
-                    return offloaded
-                }
-                if ((toolResultView.modelVisibleBytes(notedResult) ?? Infinity) <= MAX_TOOL_RESULT_BYTES) {
-                    return notedResult
-                }
-                return agentWorkerTools.truncateLargeResult(notedResult)
+                return isNil(note) ? toolResult : withAppendedText({ result: toolResult, text: note })
             },
         })
     }
