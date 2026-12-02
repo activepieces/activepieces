@@ -1,5 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils'
-import { DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordRequest } from '@activepieces/shared'
+import { CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -17,6 +17,26 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             fieldExternalIds: request.body.fieldExternalIds,
             cursor: request.body.cursor,
         })
+    })
+
+    app.post('/count', CountRequest, async (request) => {
+        const count = await tableV2RecordService.count({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            filters: request.body.filters,
+        })
+        return { count }
+    })
+
+    app.post('/update', UpdateRequest, async (request) => {
+        const { records } = await tableV2RecordService.update({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            records: request.body.records,
+            typecast: request.body.typecast ?? false,
+            log: request.log,
+        })
+        return { records }
     })
 
     app.post('/', InsertRequest, async (request, reply) => {
@@ -48,18 +68,6 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             recordId: request.params.recordId,
         })
     })
-
-    app.post('/:recordId', UpdateRequest, async (request) => {
-        const { record } = await tableV2RecordService.update({
-            projectId: request.projectId,
-            tableExternalId: request.params.tableExternalId,
-            recordId: request.params.recordId,
-            fields: request.body.fields,
-            typecast: request.body.typecast ?? false,
-            log: request.log,
-        })
-        return record
-    })
 }
 
 const TableParams = z.object({ tableExternalId: z.string() })
@@ -75,6 +83,32 @@ const ListRequest = {
         querystring: TableV2ProjectQuery,
         body: ListTableV2RecordsRequest,
         response: { [StatusCodes.OK]: SeekPage(TableV2Record) },
+    },
+}
+
+const CountRequest = {
+    config: { security: tableV2Security.read() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Count the records of a v2 Table that match the filters, with the same filters as the list. With no filters, count every record.',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: CountTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: CountTableV2RecordsResponse },
+    },
+}
+
+const UpdateRequest = {
+    config: { security: tableV2Security.write() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Update the given Fields of 1 to 200 records, in one transaction. An unknown record id writes nothing and gives 404. Returns every record, in no fixed order; list the records to read them in order.',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: UpdateTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: UpdateTableV2RecordsResponse },
     },
 }
 
@@ -99,19 +133,6 @@ const GetRequest = {
         description: 'Get one record of a v2 Table',
         params: RecordParams,
         querystring: TableV2ProjectQuery,
-        response: { [StatusCodes.OK]: TableV2Record },
-    },
-}
-
-const UpdateRequest = {
-    config: { security: tableV2Security.write() },
-    schema: {
-        tags: ['tables-v2'],
-        security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'Update the given Fields of one record',
-        params: RecordParams,
-        querystring: TableV2ProjectQuery,
-        body: UpdateTableV2RecordRequest,
         response: { [StatusCodes.OK]: TableV2Record },
     },
 }

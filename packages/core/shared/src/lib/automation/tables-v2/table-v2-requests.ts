@@ -6,6 +6,7 @@ import { TableWebhookEventType } from '../tables/table-webhook'
 import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
+const Name = z.string().trim().min(1, formErrors.required)
 const RecordFields = z.record(z.string(), z.unknown())
 const OptionValue = z.string()
     .trim()
@@ -46,7 +47,7 @@ const PresenceCondition = z.object({
     operator: z.enum([TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]),
 })
 const CreateFieldBase = z.object({
-    name: z.string().min(1, formErrors.required),
+    name: Name,
     externalId: ExternalId.optional(),
     description: Nullable(z.string()),
 })
@@ -67,7 +68,7 @@ export const ListTablesV2Request = TableV2ProjectQuery.extend({
 export type ListTablesV2Request = z.infer<typeof ListTablesV2Request>
 
 export const CreateTableV2Request = z.object({
-    name: z.string().min(1, formErrors.required),
+    name: Name,
     externalId: ExternalId.optional(),
     folderId: Nullable(z.string()),
 })
@@ -75,7 +76,7 @@ export const CreateTableV2Request = z.object({
 export type CreateTableV2Request = z.infer<typeof CreateTableV2Request>
 
 export const UpdateTableV2Request = z.object({
-    name: z.string().min(1, formErrors.required).optional(),
+    name: Name.optional(),
     folderId: Nullable(z.string()),
 })
 
@@ -101,7 +102,8 @@ export const CreateTableV2FieldRequest = z.discriminatedUnion('type', [
 export type CreateTableV2FieldRequest = z.infer<typeof CreateTableV2FieldRequest>
 
 export const UpdateTableV2FieldRequest = z.object({
-    name: z.string().min(1, formErrors.required).optional(),
+    name: Name.optional(),
+    description: Nullable(z.string()),
     position: z.number().int().min(0).optional(),
 })
 
@@ -143,12 +145,26 @@ export const InsertTableV2RecordsResponse = z.object({
 
 export type InsertTableV2RecordsResponse = z.infer<typeof InsertTableV2RecordsResponse>
 
-export const UpdateTableV2RecordRequest = z.object({
-    fields: RecordFields,
+export const UpdateTableV2RecordsRequest = z.object({
+    records: z.array(z.object({ id: z.string(), fields: RecordFields })),
     typecast: z.boolean().optional(),
 })
 
-export type UpdateTableV2RecordRequest = z.infer<typeof UpdateTableV2RecordRequest>
+export type UpdateTableV2RecordsRequest = z.infer<typeof UpdateTableV2RecordsRequest>
+
+export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
+
+export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
+
+export const CountTableV2RecordsRequest = ListTableV2RecordsRequest.pick({ filters: true })
+
+export type CountTableV2RecordsRequest = z.infer<typeof CountTableV2RecordsRequest>
+
+export const CountTableV2RecordsResponse = z.object({
+    count: z.number(),
+})
+
+export type CountTableV2RecordsResponse = z.infer<typeof CountTableV2RecordsResponse>
 
 export const DeleteTableV2RecordsRequest = z.object({
     ids: z.array(z.string()),

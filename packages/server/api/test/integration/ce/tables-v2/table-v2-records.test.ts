@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, ErrorCode, FieldType } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2FilterCondition, TableV2FilterOperator } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -105,19 +105,108 @@ describe('Tables v2 records', () => {
     it('updates only what changed and says when nothing changed', async () => {
         const { project, tableExternalId, fields } = await setupTable()
         const [added] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann', [fields.amount]: 1 }] })
-        const update = (values: Record<string, unknown>) => tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: added.id, fields: values, typecast: false, log: app!.log })
+        const update = (values: Record<string, unknown>) => updateRecords({ project, tableExternalId, records: [{ id: added.id, fields: values }] })
         expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(false)
 
         const changed = await update({ [fields.amount]: '2' })
         expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(true)
         const same = await update({ [fields.amount]: 2.0, [fields.name]: 'Ann' })
 
-        expect(changed.changed).toBe(true)
-        expect(changed.record.fields).toMatchObject({ [fields.name]: 'Ann', [fields.amount]: 2 })
-        expect(same.changed).toBe(false)
-        expect(same.record.updated).toEqual(changed.record.updated)
-        await expect(tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: 'missing', fields: { [fields.name]: 'x' }, typecast: false, log: app!.log }))
+        expect(changed.changedRecords).toHaveLength(1)
+        expect(changed.records[0].fields).toMatchObject({ [fields.name]: 'Ann', [fields.amount]: 2 })
+        expect(same.changedRecords).toEqual([])
+        expect(same.records[0].updated).toEqual(changed.records[0].updated)
+        await expect(updateRecords({ project, tableExternalId, records: [{ id: 'missing', fields: { [fields.name]: 'x' } }] }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
+    })
+
+    it('updates many records in one call, and lists only the changed ones as changed', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [ann, bob, cy] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }, { [fields.name]: 'Cy' }] })
+
+        const result = await updateRecords({
+            project,
+            tableExternalId,
+            records: [
+                { id: cy.id, fields: { [fields.amount]: 3 } },
+                { id: ann.id, fields: { [fields.name]: 'Ann' } },
+                { id: bob.id, fields: { [fields.status]: 'Done' } },
+            ],
+        })
+
+        expect(result.records.map((record) => ({ id: record.id, fields: record.fields }))).toEqual(expect.arrayContaining([
+            { id: cy.id, fields: { [fields.name]: 'Cy', [fields.amount]: 3, [fields.due]: null, [fields.status]: null } },
+            { id: ann.id, fields: { [fields.name]: 'Ann', [fields.amount]: null, [fields.due]: null, [fields.status]: null } },
+            { id: bob.id, fields: { [fields.name]: 'Bob', [fields.amount]: null, [fields.due]: null, [fields.status]: 'Done' } },
+        ]))
+        expect(result.records).toHaveLength(3)
+        expect(result.changedRecords.map((record) => record.id).sort()).toEqual([cy.id, bob.id].sort())
+    })
+
+    it('clears a value set to null, keeps a Field the record does not send, and writes a Date, in one batch', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [ann, bob] = await insert({ project, tableExternalId, records: [
+            { [fields.name]: 'Ann', [fields.amount]: 1, [fields.due]: '2026-01-01' },
+            { [fields.name]: 'Bob', [fields.amount]: 2, [fields.due]: '2026-01-02' },
+        ] })
+
+        const result = await updateRecords({
+            project,
+            tableExternalId,
+            records: [
+                { id: ann.id, fields: { [fields.amount]: null } },
+                { id: bob.id, fields: { [fields.due]: '2026-12-31' } },
+            ],
+        })
+
+        expect(result.records.map((record) => ({ id: record.id, fields: record.fields }))).toEqual(expect.arrayContaining([
+            { id: ann.id, fields: { [fields.name]: 'Ann', [fields.amount]: null, [fields.due]: '2026-01-01', [fields.status]: null } },
+            { id: bob.id, fields: { [fields.name]: 'Bob', [fields.amount]: 2, [fields.due]: '2026-12-31', [fields.status]: null } },
+        ]))
+        expect(result.records).toHaveLength(2)
+        expect(result.changedRecords.map((record) => record.id).sort()).toEqual([ann.id, bob.id].sort())
+    })
+
+    it('writes nothing when one record of a batch update is unknown or a value does not fit', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [ann, bob] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
+
+        const unknownRecord = updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: 'missing', fields: { [fields.name]: 'x' } }] })
+        const badValue = updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: bob.id, fields: { [fields.amount]: 'N/A' } }] })
+
+        await expect(unknownRecord).rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND, params: { entityId: 'missing' } } })
+        await expect(badValue).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_VALIDATION, params: { recordIndex: 1 } } })
+        const listed = await tableV2RecordService.list({ projectId: project.id, tableExternalId })
+        expect(listed.data.map((record) => record.fields[fields.name])).toEqual(['Ann', 'Bob'])
+    })
+
+    it('refuses a batch update with the same record twice, with no records, or with more than 200', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [ann] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }] })
+        const records = (count: number) => Array.from({ length: count }, () => ({ id: ann.id, fields: {} }))
+
+        await expect(updateRecords({ project, tableExternalId, records: records(2) })).rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
+        await expect(updateRecords({ project, tableExternalId, records: [] })).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_LIMIT_EXCEEDED } })
+        await expect(updateRecords({ project, tableExternalId, records: records(201) })).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_LIMIT_EXCEEDED } })
+    })
+
+    it('counts the records that match the filters, and every record with no filters', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        await insert({ project, tableExternalId, records: [
+            { [fields.name]: 'Ann', [fields.amount]: 5, [fields.status]: 'Open' },
+            { [fields.name]: 'Bob', [fields.amount]: 15, [fields.status]: 'Done' },
+            { [fields.name]: 'Cy', [fields.amount]: 25, [fields.status]: 'Open' },
+        ] })
+        const count = (filters?: TableV2FilterCondition[][]) => tableV2RecordService.count({ projectId: project.id, tableExternalId, filters })
+
+        expect(await count()).toBe(3)
+        expect(await count([[{ fieldExternalId: fields.status, operator: TableV2FilterOperator.EQ, value: 'Open' }]])).toBe(2)
+        expect(await count([
+            [{ fieldExternalId: fields.amount, operator: TableV2FilterOperator.GT, value: 20 }],
+            [{ fieldExternalId: fields.name, operator: TableV2FilterOperator.EQ, value: 'ann' }],
+        ])).toBe(2)
+        await expect(count([[{ fieldExternalId: 'missing', operator: TableV2FilterOperator.EXISTS }]]))
+            .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_INVALID_LIST_REQUEST } })
     })
 
     it('deletes records, lowers the counter, and skips ids that do not exist', async () => {
@@ -173,6 +262,10 @@ function insert({ project, tableExternalId, records, typecast = false }: InsertP
     return tableV2RecordService.insert({ projectId: project.id, platformId: project.platformId, tableExternalId, records: records.map((fields) => ({ fields })), typecast, log: app!.log })
 }
 
+function updateRecords({ project, tableExternalId, records }: UpdateRecordsParams) {
+    return tableV2RecordService.update({ projectId: project.id, tableExternalId, records, typecast: false, log: app!.log })
+}
+
 async function optionId({ fieldExternalId, value }: { fieldExternalId: string, value: string }): Promise<string> {
     const rows: { id: string }[] = await databaseConnection().query(
         'SELECT o."id" FROM "table_v2_field_option" o JOIN "table_v2_field" f ON f."id" = o."fieldId" WHERE f."externalId" = $1 AND o."value" = $2',
@@ -199,6 +292,12 @@ type TableSetup = {
     project: { id: string, platformId: string }
     tableExternalId: string
     fields: { name: string, amount: string, due: string, status: string }
+}
+
+type UpdateRecordsParams = {
+    project: { id: string }
+    tableExternalId: string
+    records: { id: string, fields: Record<string, unknown> }[]
 }
 
 type InsertParams = {

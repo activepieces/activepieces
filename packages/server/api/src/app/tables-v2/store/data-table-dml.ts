@@ -2,6 +2,7 @@ import { FieldType, isNil, unique } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { TableV2Entity } from '../table/table-v2.entity'
 import { CursorStartAfterValues, dataTableCursor } from './data-table-cursor'
+import { dataTableDdl } from './data-table-ddl'
 import { DataField, DataFilterCondition, dataTableFilter } from './data-table-filter'
 import { DataPagePosition, DataSortKey, dataTableOrder, OrderByExpression } from './data-table-order'
 import { sqlNames } from './sql-names'
@@ -63,22 +64,39 @@ async function listRows({ manager, tableId, fields, returnFields, filters, sort,
     return rows.map((row) => ({ row, cursorStartAfterValues: dataTableCursor.readCursorStartAfterValues({ row, sort }) }))
 }
 
-async function updateRow({ manager, tableId, fields, recordId, values }: UpdateRowParams): Promise<DataRow | null> {
-    const fieldIds = Object.keys(values)
-    const placeholders = fieldIds.map((_, index) => `:v${index}`)
-    const changed = manager.createQueryBuilder()
-        .update(sqlNames.dataTablePath(tableId))
-        .set({
-            ...Object.fromEntries(fieldIds.map((fieldId, index) => [sqlNames.fieldName(fieldId), (): string => placeholders[index]])),
-            updated: () => 'now()',
-        })
-        .where(`"id" = :recordId AND (${fieldIds.map((fieldId) => sqlNames.field(fieldId)).join(', ')}, NULL) IS DISTINCT FROM (${placeholders.join(', ')}, NULL)`)
-        .setParameters({ recordId, ...Object.fromEntries(fieldIds.map((fieldId, index) => [`v${index}`, values[fieldId]])) })
-        .returning('*')
-    const rows = await selectRows({ manager, source: CHANGED_ROWS, fields })
+async function updateRows({ manager, tableId, fields, rows }: UpdateRowsParams): Promise<DataRow[]> {
+    const writtenFields = fields.filter((field) => rows.some((row) => Object.hasOwn(row.values, field.id)))
+    if (writtenFields.length === 0) {
+        return []
+    }
+    const fieldIdParameterNames = writtenFields.map((_, index) => `f${index}`)
+    const setExpressions = writtenFields.map((field, index) => createSqlForColumnInSetClause({ field, fieldIdParameterName: fieldIdParameterNames[index] }))
+    const currentColumnValues = writtenFields.map((field) => `${UPDATE_TARGET}.${sqlNames.field(field.id)}`)
+    const columnAssignments = writtenFields.map((field, index) => `${sqlNames.field(field.id)} = ${setExpressions[index]}`).join(', ')
+    const currentColumnValuesTuple = currentColumnValues.join(', ')
+    const setExpressionsTuple = setExpressions.join(', ')
+    const changed = `UPDATE ${sqlNames.dataTable(tableId)} AS ${UPDATE_TARGET}
+        SET ${columnAssignments}, "updated" = now()
+        FROM jsonb_array_elements(CAST(:rows AS jsonb)) AS ${UPDATE_INPUT}(${UPDATE_INPUT_RECORD})
+        WHERE ${UPDATE_TARGET}."id" = ${UPDATE_INPUT}.${UPDATE_INPUT_RECORD} ->> 'id'
+          AND (${currentColumnValuesTuple}, NULL) IS DISTINCT FROM (${setExpressionsTuple}, NULL)
+        RETURNING ${UPDATE_TARGET}.*`
+    return selectRows({ manager, source: CHANGED_ROWS, fields })
         .addCommonTableExpression(changed, CHANGED_ROWS)
+        .setParameters({
+            rows: JSON.stringify(rows),
+            ...Object.fromEntries(writtenFields.map((field, index) => [fieldIdParameterNames[index], field.id])),
+        })
         .getRawMany<DataRow>()
-    return rows[0] ?? null
+}
+
+async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): Promise<DataRow[]> {
+    if (recordIds.length === 0) {
+        return []
+    }
+    return selectRows({ manager, source: sqlNames.dataTablePath(tableId), fields })
+        .where(`${ROW}."id" = ANY(CAST(:recordIds AS varchar[]))`, { recordIds })
+        .getRawMany<DataRow>()
 }
 
 async function deleteRows({ manager, tableId, fields, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
@@ -127,10 +145,12 @@ async function lockRecordCount({ manager, tableId }: DataTableParams): Promise<n
     return counter?.recordCount ?? null
 }
 
-async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
+async function countRows({ manager, tableId, fields = [], filters = [] }: CountRowsParams): Promise<number> {
+    const where = dataTableFilter.toWhere({ filters, fields })
     const counted = await manager.createQueryBuilder()
         .select('CAST(count(*) AS int)', 'count')
         .from(sqlNames.dataTablePath(tableId), ROW)
+        .where(where.sql, where.parameters)
         .getRawOne<{ count: number }>()
     return counted?.count ?? 0
 }
@@ -159,6 +179,13 @@ function selectRows({ manager, source, fields, sortedDropdownFieldIds = [] }: Se
     ), selectQueryWithSelectedFields)
 }
 
+function createSqlForColumnInSetClause({ field, fieldIdParameterName }: { field: DataField, fieldIdParameterName: string }): string {
+    const inputValues = `(${UPDATE_INPUT}.${UPDATE_INPUT_RECORD} -> 'values')`
+    return `CASE WHEN ${inputValues} ? :${fieldIdParameterName}
+        THEN CAST(${inputValues} ->> :${fieldIdParameterName} AS ${dataTableDdl.sqlTypeOf(field.type)})
+        ELSE ${UPDATE_TARGET}.${sqlNames.field(field.id)} END`
+}
+
 function fieldSelect(field: DataField): string {
     const fieldSql = `${ROW}.${sqlNames.field(field.id)}`
     switch (field.type) {
@@ -177,6 +204,9 @@ const ROW = sqlNames.DATA_ROW_ALIAS
 const ID_COLUMN = 'id'
 const INSERTED_ROWS = 'inserted'
 const CHANGED_ROWS = 'changed'
+const UPDATE_TARGET = 'target'
+const UPDATE_INPUT = 'input'
+const UPDATE_INPUT_RECORD = 'record'
 const DELETED_ROWS = 'deleted'
 const RECOUNT_LOCK_TIMEOUT = '2s'
 const COUNTER_LOCK_TIMEOUT = '5s'
@@ -187,8 +217,10 @@ export const dataTableDml = {
     decreaseRecordCount,
     insertRows,
     getRow,
+    getRows,
     listRows,
-    updateRow,
+    countRows,
+    updateRows,
     deleteRows,
     clearRows,
     recountRecords,
@@ -217,6 +249,11 @@ type ListRowsParams = DataTableParams & {
     sort: DataSortKey[]
     position: DataPagePosition | null
     limit: number
+}
+
+type CountRowsParams = DataTableParams & {
+    fields?: DataField[]
+    filters?: DataFilterCondition[][]
 }
 
 type AddOrderClauseParams = {
@@ -251,10 +288,14 @@ type GetRowParams = DataTableParams & {
     recordId: string
 }
 
-type UpdateRowParams = DataTableParams & {
+type UpdateRowsParams = DataTableParams & {
     fields: DataField[]
-    recordId: string
-    values: Record<string, string | null>
+    rows: { id: string, values: Record<string, string | null> }[]
+}
+
+type GetRowsParams = DataTableParams & {
+    fields: DataField[]
+    recordIds: string[]
 }
 
 type DeleteRowsParams = DataTableParams & {

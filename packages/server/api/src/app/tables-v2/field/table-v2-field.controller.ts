@@ -25,6 +25,7 @@ export const tableV2FieldController: FastifyPluginAsyncZod = async (app) => {
             tableExternalId: request.params.tableExternalId,
             fieldExternalId: request.params.fieldExternalId,
             name: request.body.name,
+            description: request.body.description,
             position: request.body.position,
         })
     })
