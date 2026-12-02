@@ -15,7 +15,7 @@ import {
   type Virtualizer,
 } from "@tanstack/react-virtual";
 import { cn } from "@/lib/utils";
-import { useLayoutEffect } from "radix-ui/internal";
+import { useIsomorphicLayoutEffect as useLayoutEffect } from "@/components/custom/data-grid/hooks/use-isomorphic-layout-effect";
 import * as React from "react";
 
 import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
