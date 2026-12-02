@@ -41,7 +41,7 @@ function create({ endpoint, bucket, credentials, region, timeoutMs = 60_000 }: C
             const url = new URL(`${base.protocol}//${base.host}/${bucket}/${key}`)
             const response = await fetch(url, {
                 method,
-                headers: signedHeaders({ method, url, headers, body, credentials, region, service: 's3', now: new Date() }),
+                headers: signedHeaders({ method, url, headers: { 'accept-encoding': 'identity', ...headers }, body, credentials, region, service: 's3', now: new Date() }),
                 body: method === 'GET' || method === 'HEAD' ? undefined : Uint8Array.from(body),
                 signal: AbortSignal.timeout(timeoutMs),
             })
