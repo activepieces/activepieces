@@ -1,5 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils';
 import {
+  AI_PROVIDER_CAPABILITIES,
   AIProviderModelType,
   AIProviderWithoutSensitiveData,
   AiProviderModelScope,
@@ -299,6 +300,14 @@ export function ConfigDetail({
                 models={draft.models}
                 suggestedModelIds={suggestedModelIds}
                 tiersByModel={tiersByModel}
+                modelTypes={[
+                  AIProviderModelType.TEXT,
+                  AIProviderModelType.IMAGE,
+                  ...(AI_PROVIDER_CAPABILITIES[config.provider]
+                    .typedEmbeddingModels
+                    ? [AIProviderModelType.EMBEDDING]
+                    : []),
+                ]}
                 onChange={(models) => setDraft({ ...draft, models })}
               />
             </SettingsPanel>
