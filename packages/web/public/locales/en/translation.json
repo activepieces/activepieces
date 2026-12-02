@@ -4113,5 +4113,10 @@
   "{count} hours ago": "{count} hours ago",
   "Sorted by": "Sorted by",
   "Remove sort": "Remove sort",
+  "Sort ascending": "Sort ascending",
+  "Sort descending": "Sort descending",
+  "Move left": "Move left",
+  "Move right": "Move right",
+  "Hide column": "Hide column",
   "{count} of {max} sorts": "{count} of {max} sorts"
 }

@@ -9,6 +9,7 @@ import {
   Subscribe,
   type Table,
 } from '@tanstack/react-table';
+import { t } from 'i18next';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -273,7 +274,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             onSelect={() => onSortingChange('asc')}
           >
             <ChevronUpIcon />
-            Sort ascending
+            {t('Sort ascending')}
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-gray-11 [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
@@ -281,7 +282,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             onSelect={() => onSortingChange('desc')}
           >
             <ChevronDownIcon />
-            Sort descending
+            {t('Sort descending')}
           </DropdownMenuCheckboxItem>
           {sortDirection && (
             <DropdownMenuItem
@@ -289,7 +290,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               onSelect={() => column.clearSorting()}
             >
               <XIcon />
-              Remove sort
+              {t('Remove sort')}
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
@@ -304,7 +305,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               onSelect={() => column.move(leftStep)}
             >
               <ArrowLeftIcon />
-              Move left
+              {t('Move left')}
             </DropdownMenuItem>
             <DropdownMenuItem
               className="[&_svg]:text-gray-11"
@@ -312,7 +313,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               onSelect={() => column.move(-leftStep)}
             >
               <ArrowRightIcon />
-              Move right
+              {t('Move right')}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </>
@@ -325,7 +326,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             onSelect={() => column.toggleVisibility(false)}
           >
             <EyeOffIcon />
-            Hide column
+            {t('Hide column')}
           </DropdownMenuItem>
         </>
       )}
