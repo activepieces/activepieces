@@ -115,6 +115,12 @@ A Cloud image carries the version of `main` when staging built it, so `main` mus
 
 Publishes the embed SDK bundle (`packages/ee/embed-sdk`) to `https://cdn.activepieces.com/sdk/embed/<version>.js`. Runs on pushes to `main` that change `packages/ee/embed-sdk/package.json`, on a daily schedule, and on manual dispatch (`main` only). The check job compares the package version against the CDN and publishes only when that version is missing: a 200 skips, a 404 publishes, anything else fails the run. Bumping `version` in `packages/ee/embed-sdk/package.json` is the entire release procedure for the SDK; the daily schedule retries failed publishes, and already-published versions are never overwritten. Failures notify the on-call Discord channel. Requires the `CDN_S3_ENDPOINT`, `CDN_S3_BUCKET`, `CDN_S3_ACCESS_KEY_ID`, `CDN_S3_SECRET_ACCESS_KEY`, and `DISCORD_ON_CALL_WEBHOOK` secrets.
 
+## Release feed
+
+Every published self-hosted release is added to the release feed, the signed `releases.json` that instances read to show the latest release. `add-release-to-feed.yml` runs on `release: published`, and `publish-release-feed.yml` runs when `releases.json` or a release note file changes on `main`. Both publish to the Cloudflare R2 bucket behind `https://releases.activepieces.com/` from the `release-feed` GitHub environment. To rerun one release, dispatch `add-release-to-feed.yml` from `main` with its tag.
+
+Where the feed lives, who can write it, how signing works and how to rotate the key are on the [Release Feed brain page](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/release-feed.md).
+
 ## Changelog
 
 Before each weekly release, ensure the draft GitHub release has accurate notes. PRs should be labeled correctly so the auto-generated changelog categorizes them properly.
