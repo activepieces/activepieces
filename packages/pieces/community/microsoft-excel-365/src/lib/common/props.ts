@@ -387,13 +387,13 @@ export const commonProps = {
 
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth.access_token,
+				const { headers: firstRow } = await getHeaders({
+					accessToken: auth.access_token,
 					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+					workbookId: String(workbookId),
+					worksheetId: String(worksheetId),
+					cloud,
+				});
 
 				const columns: {
 					[key: string]: any;
@@ -446,13 +446,13 @@ export const commonProps = {
 
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth.access_token,
+				const { headers: firstRow } = await getHeaders({
+					accessToken: auth.access_token,
 					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+					workbookId: String(workbookId),
+					worksheetId: String(worksheetId),
+					cloud,
+				});
 
 				const columns: {
 					[key: string]: any;
@@ -556,13 +556,13 @@ export const commonProps = {
 					? '/me/drive'
 					: `/sites/${siteId}/drives/${documentId}`;
 
-			const firstRow = await getHeaders(
-				auth.access_token,
+			const { headers: firstRow } = await getHeaders({
+				accessToken: auth.access_token,
 				drivePath,
-				workbookId as unknown as string,
-				worksheetId as unknown as string,
-				cloud
-			);
+				workbookId: String(workbookId),
+				worksheetId: String(worksheetId),
+				cloud,
+			});
 
 			const options: DropdownOption<string>[] = [];
 

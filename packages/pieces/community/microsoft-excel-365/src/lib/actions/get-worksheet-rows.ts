@@ -97,17 +97,17 @@ dayjs.extend(isSameOrBefore);
 				const fields: DynamicPropsValue = {};
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth['access_token'],
+				const { headers: firstRow } = await getHeaders({
+					accessToken: auth['access_token'],
 					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+					workbookId: String(workbookId),
+					worksheetId: String(worksheetId),
+					cloud,
+				});
 
 				const filterColumnOptions: DropdownOption<number>[] = firstRow.map(
-					(header:string, index:number) => ({
-						label: header as string,
+					(header, index) => ({
+						label: String(header),
 						value: index,
 					})
 				);

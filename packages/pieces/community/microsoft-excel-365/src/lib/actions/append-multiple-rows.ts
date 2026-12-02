@@ -161,15 +161,16 @@ export const appendMultipleRowsAction = createAction({
 		const drivePath =
 			storageSource === 'onedrive' ? '/me/drive' : `/sites/${siteId}/drives/${documentId}`;
 
-		const firstRow = await getHeaders(
-			auth.access_token,
+		const { headers } = await getHeaders({
+			accessToken: auth.access_token,
 			drivePath,
-			workbookId as unknown as string,
-			worksheetId as unknown as string,
-			cloud
-		);
+			workbookId,
+			worksheetId,
+			cloud,
+		});
 
-		const columnCount = firstRow.length;
+		const columnCount =
+			headers.length > 0 ? headers.length : Math.max(0, ...inputValues.map(getRowWidth));
 
 		let filteredRowValues = inputValues;
 
@@ -257,3 +258,8 @@ export const appendMultipleRowsAction = createAction({
 		return rest;
 	},
 });
+
+function getRowWidth(row: Record<string, unknown>): number {
+	const indexes = Object.keys(row).map(Number).filter((index) => Number.isInteger(index) && index >= 0);
+	return indexes.length === 0 ? 0 : Math.max(...indexes) + 1;
+}
