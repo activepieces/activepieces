@@ -8,7 +8,7 @@ import {
 import { commonProps } from '../common/props';
 import { getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
-import { getHeaders } from '../common/helpers';
+import { getHeaders, getStartColumnIndex } from '../common/helpers';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { Client } from '@microsoft/microsoft-graph-client';
@@ -186,6 +186,17 @@ dayjs.extend(isSameOrBefore);
 
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
+		const columnOffset = hasFilters
+			? (
+					await getHeaders({
+						accessToken: auth.access_token,
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex - getStartColumnIndex(response.address)
+			: 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
 		const dataStartIdx = firstDataRow ? firstDataRow - 1 : 0;
@@ -196,7 +207,7 @@ dayjs.extend(isSameOrBefore);
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters(filters, row)) {
+			if (hasFilters && !evaluateFilters({ filters, row, columnOffset })) {
 				continue;
 			}
 			if (headers) {
@@ -220,7 +231,15 @@ type ColumnFilter = {
 	filterValue?: string;
 };
 
-function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
+function evaluateFilters({
+	filters,
+	row,
+	columnOffset,
+}: {
+	filters: ColumnFilter[];
+	row: any[];
+	columnOffset: number;
+}): boolean {
 	return filters.every((filter) => {
 		const { filterColumn: columnIndex, filterOperator: operator, filterValue: value } = filter;
 
@@ -228,7 +247,7 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			return true;
 		}
 
-		const cellValue = row[columnIndex];
+		const cellValue = row[columnIndex + columnOffset];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';
