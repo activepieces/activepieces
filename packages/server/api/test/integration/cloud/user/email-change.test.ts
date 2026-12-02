@@ -10,8 +10,8 @@ import { distributedLock, distributedStore } from '../../../../src/app/database/
 import * as emailSenderFile from '../../../../src/app/ee/helper/email/email-sender/email-sender'
 import { autumnConsole, autumnUtils } from '../../../../src/app/ee/platform/platform-plan/billing-providers/autumn-utils'
 import { platformPlanRepo } from '../../../../src/app/ee/platform/platform-plan/platform-plan.service'
-import { selfServeTrialUtils } from '../../../../src/app/ee/platform/platform-plan/self-serve-trial-utils'
 import * as emailChangeAddressFile from '../../../../src/app/ee/users/email-change/email-change-address'
+import * as applicationEventsFile from '../../../../src/app/helper/application-events'
 import { billingProvider } from '../../../../src/app/platform/billing-provider'
 import * as userInvitationFile from '../../../../src/app/user-invitations/user-invitation.service'
 import { db } from '../../../helpers/db'
@@ -187,6 +187,15 @@ describe('Email change on Cloud', () => {
             expect(maySignUpSpy).not.toHaveBeenCalled()
         })
 
+        it('does not check addresses for a person who cannot change', async () => {
+            const ctx = await createContextOnPlan({ plan: PlanName.ENTERPRISE })
+
+            const response = await ctx.post(CHECK_ADDRESS_URL, { email: freshAddress() })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+            expect(response.json().params.blockedBy).toEqual([{ platformId: ctx.platform.id, platformName: ctx.platform.name, reason: 'ENTERPRISE' }])
+        })
+
         it('reports an invalid format, the current address and an address another account uses', async () => {
             const ctx = await createContextOnPlan({ plan: PlanName.FREE })
             const other = await createContextOnPlan({ plan: PlanName.FREE })
@@ -345,6 +354,36 @@ describe('Email change on Cloud', () => {
 
             expect(reset).toBeUndefined()
             expect(sendSpy.mock.calls.filter(([args]) => args.emails.includes(oldEmail))).toHaveLength(0)
+        })
+
+        it('stops accepting a code after five wrong tries', async () => {
+            const ctx = await createContextOnPlan({ plan: PlanName.FREE })
+            const address = freshAddress()
+            await ctx.post(REQUEST_CODE_URL, { email: address })
+            const code = codeSentTo(address)
+            const wrongCode = code === '000000' ? '111111' : '000000'
+
+            for (let attempt = 0; attempt < 5; attempt++) {
+                await confirm({ ctx, address, code: wrongCode })
+            }
+            const response = await confirm({ ctx, address, code })
+
+            expect(response.statusCode).toBe(StatusCodes.GONE)
+            expect(response.json().code).toBe('INVALID_OTP')
+            expect(await emailOf(ctx)).toBe(ctx.userIdentity.email)
+        })
+
+        it('stops answering confirms after 10 tries in 10 minutes', async () => {
+            const ctx = await createContextOnPlan({ plan: PlanName.FREE })
+            const address = freshAddress()
+            const statusCodes: number[] = []
+
+            for (let attempt = 0; attempt <= 10; attempt++) {
+                statusCodes.push((await confirm({ ctx, address, code: '000000' })).statusCode)
+            }
+
+            expect(statusCodes.slice(0, 10).every((statusCode) => statusCode !== StatusCodes.TOO_MANY_REQUESTS)).toBe(true)
+            expect(statusCodes[10]).toBe(StatusCodes.TOO_MANY_REQUESTS)
         })
     })
 
@@ -517,6 +556,44 @@ describe('Email change on Cloud', () => {
             expect(secondResponse.statusCode).toBe(StatusCodes.CONFLICT)
             expect(secondResponse.json().code).toBe('EXISTING_USER')
             expect(await emailOf(second)).toBe(second.userIdentity.email)
+        })
+
+        it('keeps one alert when a project already alerts both the old and the new address', async () => {
+            const ctx = await createContextOnPlan({ plan: PlanName.FREE })
+            const oldEmail = ctx.userIdentity.email
+            const address = freshAddress()
+            const now = new Date().toISOString()
+            await db.save('alert', [
+                { id: apId(), created: now, updated: now, projectId: ctx.project.id, channel: 'EMAIL', receiver: oldEmail },
+                { id: apId(), created: now, updated: now, projectId: ctx.project.id, channel: 'EMAIL', receiver: address },
+            ])
+            await ctx.post(REQUEST_CODE_URL, { email: address })
+
+            const response = await confirm({ ctx, address, code: codeSentTo(address) })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect((await db.findBy<{ receiver: string }>('alert', { projectId: ctx.project.id })).map((alert) => alert.receiver)).toEqual([address])
+        })
+
+        it('leaves a platform that deactivated the person untouched: its alerts, its pending invitations and its audit log', async () => {
+            const ctx = await createContextOnPlan({ plan: PlanName.FREE })
+            const oldEmail = ctx.userIdentity.email
+            const address = freshAddress()
+            const former = await mockAndSaveBasicSetup({ plan: { plan: PlanName.FREE } })
+            await db.save('user', createMockUser({ identityId: ctx.userIdentity.id, platformId: former.mockPlatform.id, platformRole: PlatformRole.MEMBER, status: UserStatus.INACTIVE }))
+            await db.save('alert', { id: apId(), created: new Date().toISOString(), updated: new Date().toISOString(), projectId: former.mockProject.id, channel: 'EMAIL', receiver: oldEmail })
+            await db.save('user_invitation', createMockUserInvitation({ email: address, platformId: former.mockPlatform.id, type: InvitationType.PLATFORM, platformRole: PlatformRole.MEMBER, status: InvitationStatus.PENDING }))
+            const sendUserEvent = vi.fn()
+            const realApplicationEvents = applicationEventsFile.applicationEvents
+            vi.spyOn(applicationEventsFile, 'applicationEvents').mockImplementation((requestLog) => ({ ...realApplicationEvents(requestLog), sendUserEvent }))
+            await ctx.post(REQUEST_CODE_URL, { email: address })
+
+            const response = await confirm({ ctx, address, code: codeSentTo(address) })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect((await db.findBy<{ receiver: string }>('alert', { projectId: former.mockProject.id }))[0].receiver).toBe(oldEmail)
+            expect(await db.findBy('user_invitation', { email: address, platformId: former.mockPlatform.id })).toHaveLength(1)
+            expect(sendUserEvent.mock.calls.map(([target]) => target.platformId)).toEqual([ctx.platform.id])
         })
     })
 })

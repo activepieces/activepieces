@@ -21,6 +21,7 @@ export function AccountDetailsCard() {
   const [isChangingEmail, setIsChangingEmail] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const editNameButtonRef = useRef<HTMLButtonElement>(null);
+  const changeEmailButtonRef = useRef<HTMLButtonElement>(null);
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
 
@@ -73,6 +74,7 @@ export function AccountDetailsCard() {
         action={
           showChangeEmail && (
             <Button
+              ref={changeEmailButtonRef}
               type="button"
               variant="link"
               className="h-auto p-0 font-medium"
@@ -89,6 +91,7 @@ export function AccountDetailsCard() {
         <ChangeEmailDialog
           open={isChangingEmail}
           onOpenChange={setIsChangingEmail}
+          returnFocusRef={changeEmailButtonRef}
         />
       )}
     </section>

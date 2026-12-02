@@ -15,4 +15,4 @@ One `UserIdentity` holds the email for all of a person's platforms, so a change 
 Self-serve is an allowlist (`isEligibleForSelfServeTrial`, AppSumo, Plus Chat, the legacy plan), so an unknown plan id blocks by default instead of letting a contract customer's member move out from under it. The web can't decide this: it sees one platform, not every membership, and the trial lives in the billing provider. The rejected option was hiding Change when the current platform blocks, which said nothing when another platform blocked and left people without a next step.
 
 ## Consequences
-A person on many platforms is blocked by the strictest one. Every check is repeated on request-code and on confirm, inside the per-person lock, so a block that appears after the code was sent still refuses the change. Self-hosted keeps the email read-only.
+A person on many platforms is blocked by the strictest one. Every check is repeated on request-code and again on confirm, where it runs inside the per-person lock, so a block that appears after the code was sent still refuses the change. Self-hosted keeps the email read-only.

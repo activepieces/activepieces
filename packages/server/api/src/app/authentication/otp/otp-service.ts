@@ -56,24 +56,19 @@ export const otpService = (log: FastifyBaseLogger) => ({
         })
     },
 
-    async issue({ identityId, address }: IssueParams): Promise<string> {
+    async issueEmailChangeCode({ identityId, address }: IssueEmailChangeCodeParams): Promise<string> {
         const type = OtpType.EMAIL_CHANGE
         return distributedLock(log).runExclusive({
             key: confirmLockKey({ identityId, type }),
             timeoutInSeconds: 15,
             fn: async () => {
                 const code = otpGenerator.generate({ type })
-                const newOtp: Omit<OtpModel, 'created'> = {
-                    id: apId(),
-                    updated: dayjs().toISOString(),
-                    type,
+                await writePendingOtp({
                     identityId,
-                    value: await encryptUtils.hmacString(addressBoundValue({ code, address })),
-                    state: OtpState.PENDING,
-                    attempts: 0,
+                    type,
+                    hashedValue: await encryptUtils.hmacString(addressBoundValue({ code, address })),
                     version: ADDRESS_BOUND_OTP_VERSION,
-                }
-                await repo().upsert(newOtp, ['identityId', 'type'])
+                })
                 return code
             },
         })
@@ -138,21 +133,30 @@ async function createCodeInFlightOrFresh({ identityId, type, log }: CreateCodePa
                 return codeInFlight
             }
             const freshCode = otpGenerator.generate({ type })
-            const newOtp: Omit<OtpModel, 'created'> = {
-                id: apId(),
-                updated: dayjs().toISOString(),
-                type,
+            await writePendingOtp({
                 identityId,
-                value: await encryptUtils.hmacString(freshCode),
-                state: OtpState.PENDING,
-                attempts: 0,
+                type,
+                hashedValue: await encryptUtils.hmacString(freshCode),
                 version: HASHED_OTP_VERSION,
-            }
-            await repo().upsert(newOtp, ['identityId', 'type'])
+            })
             await cacheCode({ identityId, type, code: freshCode })
             return freshCode
         },
     })
+}
+
+async function writePendingOtp({ identityId, type, hashedValue, version }: WritePendingOtpParams): Promise<void> {
+    const newOtp: Omit<OtpModel, 'created'> = {
+        id: apId(),
+        updated: dayjs().toISOString(),
+        type,
+        identityId,
+        value: hashedValue,
+        state: OtpState.PENDING,
+        attempts: 0,
+        version,
+    }
+    await repo().upsert(newOtp, ['identityId', 'type'])
 }
 
 function addressBoundValue({ code, address }: AddressBoundValueParams): string {
@@ -253,12 +257,19 @@ type CreateCodeParams = IdentityBudgetParams & {
     log: FastifyBaseLogger
 }
 
+type WritePendingOtpParams = {
+    identityId: string
+    type: OtpType
+    hashedValue: string
+    version: number
+}
+
 type AddressBoundValueParams = {
     code: string
     address: string
 }
 
-type IssueParams = {
+type IssueEmailChangeCodeParams = {
     identityId: string
     address: string
 }

@@ -29,11 +29,12 @@ const alertRepo = repoFactory(AlertEntity)
 export const emailChangeService = (log: FastifyBaseLogger) => ({
     async check({ userId }: CheckParams): Promise<EmailChangeEligibility> {
         const context = await emailChangeContext(log).load({ userId })
-        return emailChangeEligibility(log).evaluate({ context })
+        return emailChangeEligibility(log).evaluate({ context, fetchTrialFromProvider: true })
     },
 
     async checkAddress({ userId, body }: CheckAddressParams): Promise<EmailChangeAddressCheck> {
         const context = await emailChangeContext(log).load({ userId })
+        await assertEligible({ context, fetchTrialFromProvider: false, log })
         return emailChangeAddress(log).check({
             context,
             address: emailChangeAddress(log).normalize({ address: body.email }),
@@ -46,7 +47,7 @@ export const emailChangeService = (log: FastifyBaseLogger) => ({
         await assertChangeIsPossible({ context, address, log })
         await assertAddressIsDeliverable({ address, log })
         await claimCodeAllowance({ identityId: context.identity.id, address })
-        const code = await otpService(log).issue({ identityId: context.identity.id, address })
+        const code = await otpService(log).issueEmailChangeCode({ identityId: context.identity.id, address })
         await emailSender(log).send({
             emails: [address],
             platformId,
@@ -62,7 +63,7 @@ export const emailChangeService = (log: FastifyBaseLogger) => ({
             identity,
             previousEmail,
             currentUser: context.currentUser,
-            memberships: context.memberships,
+            memberships: context.activeMemberships,
             ip,
         })
         const { error: provisionError } = await tryCatch(() => userInvitationsService(log).provisionUserInvitation({ email: identity.email }))
@@ -122,32 +123,31 @@ async function switchEmail({ userId, address, code, log }: SwitchEmailParams): P
 
 async function applyChange({ context, address, previousEmail, entityManager, log }: ApplyChangeParams): Promise<void> {
     const identityId = context.identity.id
-    const platformIds = context.memberships.map((membership) => membership.platform.id)
+    const previousAddress = previousEmail.toLowerCase()
+    const platformIds = context.activeMemberships.map((membership) => membership.platform.id)
     await userIdentityRepository(entityManager).update(identityId, { email: address, tokenVersion: nanoid() })
     await otpService(log).invalidateAllForIdentity({ identityId, entityManager })
     await userInvitationRepo(entityManager).createQueryBuilder()
         .delete()
-        .where('LOWER("email") = :email', { email: previousEmail.toLowerCase() })
+        .where('LOWER("email") = :email', { email: previousAddress })
         .execute()
-    if (platformIds.length > 0) {
-        await userInvitationRepo(entityManager).createQueryBuilder()
-            .delete()
-            .where('LOWER("email") = :email', { email: address })
-            .andWhere('"status" = :status', { status: InvitationStatus.PENDING })
-            .andWhere('"platformId" IN (:...platformIds)', { platformIds })
-            .execute()
-    }
     await appSumoRepo(entityManager).createQueryBuilder()
         .update()
         .set({ activation_email: address })
-        .where('LOWER("activation_email") = :email', { email: previousEmail.toLowerCase() })
+        .where('LOWER("activation_email") = :email', { email: previousAddress })
         .execute()
     if (platformIds.length === 0) {
         return
     }
+    await userInvitationRepo(entityManager).createQueryBuilder()
+        .delete()
+        .where('LOWER("email") = :email', { email: address })
+        .andWhere('"status" = :status', { status: InvitationStatus.PENDING })
+        .andWhere('"platformId" IN (:...platformIds)', { platformIds })
+        .execute()
     await alertRepo(entityManager).createQueryBuilder()
         .delete()
-        .where('LOWER("receiver") = :email', { email: previousEmail.toLowerCase() })
+        .where('LOWER("receiver") = :email', { email: previousAddress })
         .andWhere('"channel" = :channel', { channel: AlertChannel.EMAIL })
         .andWhere('"projectId" IN (SELECT "projectId" FROM "alert" WHERE LOWER("receiver") = :address AND "channel" = :channel)', { address })
         .andWhere('"projectId" IN (SELECT "id" FROM "project" WHERE "platformId" IN (:...platformIds))', { platformIds })
@@ -155,22 +155,26 @@ async function applyChange({ context, address, previousEmail, entityManager, log
     await alertRepo(entityManager).createQueryBuilder()
         .update()
         .set({ receiver: address })
-        .where('LOWER("receiver") = :email', { email: previousEmail.toLowerCase() })
+        .where('LOWER("receiver") = :email', { email: previousAddress })
         .andWhere('"projectId" IN (SELECT "id" FROM "project" WHERE "platformId" IN (:...platformIds))', { platformIds })
         .execute()
 }
 
 async function assertChangeIsPossible({ context, address, log }: AssertChangeIsPossibleParams): Promise<void> {
-    const eligibility = await emailChangeEligibility(log).evaluate({ context })
+    await assertEligible({ context, fetchTrialFromProvider: true, log })
+    const check = await emailChangeAddress(log).check({ context, address })
+    if (!isNil(check.refusal)) {
+        throw refusalError({ refusal: check.refusal, address })
+    }
+}
+
+async function assertEligible({ context, fetchTrialFromProvider, log }: AssertEligibleParams): Promise<void> {
+    const eligibility = await emailChangeEligibility(log).evaluate({ context, fetchTrialFromProvider })
     if (!eligibility.allowed) {
         throw new ActivepiecesError({
             code: ErrorCode.EMAIL_CHANGE_NOT_ALLOWED,
             params: { blockedBy: eligibility.blockedBy },
         })
-    }
-    const check = await emailChangeAddress(log).check({ context, address })
-    if (!isNil(check.refusal)) {
-        throw refusalError({ refusal: check.refusal, address })
     }
 }
 
@@ -296,6 +300,12 @@ type ApplyChangeParams = {
 type AssertChangeIsPossibleParams = {
     context: EmailChangeContext
     address: string
+    log: FastifyBaseLogger
+}
+
+type AssertEligibleParams = {
+    context: EmailChangeContext
+    fetchTrialFromProvider: boolean
     log: FastifyBaseLogger
 }
 

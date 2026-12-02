@@ -228,7 +228,7 @@ export const autumnBillingProvider = (log: FastifyBaseLogger): BillingProvider =
                 if (current.state !== SelfServeTrialState.ELIGIBLE) {
                     return current
                 }
-                if (await autumnUtils.hasHadSelfServeTrial(log, platformId)) {
+                if (await autumnUtils.hasHadSelfServeTrial({ log, platformId })) {
                     throw new ActivepiecesError({ code: ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED, params: {} })
                 }
                 const outcome = await autumnConsole.startSelfServeTrial(creds)

@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
-import { User, UserIdentity } from '@activepieces/shared'
+import { User, UserIdentity, UserStatus } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { In } from 'typeorm'
 import { userIdentityService } from '../../../authentication/user-identity/user-identity-service'
@@ -31,7 +31,8 @@ export const emailChangeContext = (log: FastifyBaseLogger) => ({
             const plan = plans.find((candidate) => candidate.platformId === platform.id)?.plan ?? null
             return [{ user, platform: { id: platform.id, name: platform.name, ownerId: platform.ownerId, plan } }]
         })
-        return { currentUser, identity, memberships }
+        const activeMemberships = memberships.filter((membership) => membership.user.status === UserStatus.ACTIVE)
+        return { currentUser, identity, memberships, activeMemberships }
     },
 })
 
@@ -55,4 +56,5 @@ export type EmailChangeContext = {
     currentUser: User
     identity: UserIdentity
     memberships: EmailChangeMembership[]
+    activeMemberships: EmailChangeMembership[]
 }

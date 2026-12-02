@@ -4160,6 +4160,8 @@
   "We email {email} about the change": "We email {email} about the change",
   "Your email can't be changed here": "Your email can't be changed here",
   "Contact support to change your email.": "Contact support to change your email.",
+  "Change my account email": "Change my account email",
+  "Trial activation failed": "Trial activation failed",
   "Currently <b>{email}</b>": "Currently <b>{email}</b>",
   "Add {domain} to the allowed domains of {platformName} first, then come back to change your email.": "Add {domain} to the allowed domains of {platformName} first, then come back to change your email.",
   "Throwaway address. Use one you'll keep.": "Throwaway address. Use one you'll keep.",

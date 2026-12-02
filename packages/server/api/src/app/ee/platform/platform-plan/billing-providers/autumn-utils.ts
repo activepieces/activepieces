@@ -178,7 +178,7 @@ export const autumnUtils = {
         }
         return selfServeTrialUtils.latestTrialDates(await listSelfServeTrialSubscriptions(client))
     },
-    async hasHadSelfServeTrial(log: FastifyBaseLogger, platformId: string): Promise<boolean> {
+    async hasHadSelfServeTrial({ log, platformId }: HasHadSelfServeTrialParams): Promise<boolean> {
         const client = await autumnUtils.resolveClientForPlatform(log, platformId)
         if (isNil(client)) {
             return false
@@ -868,6 +868,11 @@ type UpdateConsoleCustomerEmailParams = {
     autumnCustomerId: string
     previousEmail: string
     email: string
+}
+
+type HasHadSelfServeTrialParams = {
+    log: FastifyBaseLogger
+    platformId: string
 }
 
 type ConsoleRequestParams = {
