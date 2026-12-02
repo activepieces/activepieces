@@ -151,9 +151,7 @@ export const appendMultipleRowsAction = createAction({
 			filterType: filterCondition,
 		} = propsValue;
 		const rawFilterValue = propsValue.filterValue?.['value'];
-		const inputValues: Array<Record<string, unknown>> = (propsValue.values['values'] ?? []).map(
-			(row: unknown) => (isRecord(row) ? row : { 0: row })
-		);
+		const inputValues: Array<Record<string, unknown>> = propsValue.values['values'] ?? [];
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -219,7 +217,11 @@ export const appendMultipleRowsAction = createAction({
 			Array.from({ length: columnCount }, (_, i) => v[i] ?? null)
 		);
 
-		if (columnCount === 0 || formattedValues.length === 0) {
+		if (columnCount === 0) {
+			throw new Error('No columns to write. Row 1 of the worksheet is blank: add column headers to row 1 first.');
+		}
+
+		if (formattedValues.length === 0) {
 			throw new Error(
 				'No rows to insert. The provided/filtered rows did not contain any values.'
 			);
@@ -263,10 +265,6 @@ export const appendMultipleRowsAction = createAction({
 		return rest;
 	},
 });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
 
 function getRowWidth(row: Record<string, unknown>): number {
 	const indexes = Object.keys(row).filter((key) => /^\d+$/.test(key)).map(Number);

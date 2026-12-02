@@ -45,7 +45,11 @@ export const appendRowAction = createAction({
 			: Object.values(propsValue['values'])[0];
 
 		if (!values?.length) {
-			throw new Error('No values to write. Fill in at least one value. If row 1 of the worksheet is blank, turn off First Row Contains Headers.');
+			throw new Error(
+				propsValue.isFirstRowHeaders
+					? 'No values to write. Fill in at least one value. If row 1 of the worksheet is blank, turn off First Row Contains Headers.'
+					: 'No values to write. Fill in at least one value.'
+			);
 		}
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
