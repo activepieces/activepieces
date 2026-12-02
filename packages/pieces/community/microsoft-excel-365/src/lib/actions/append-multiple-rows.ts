@@ -151,7 +151,9 @@ export const appendMultipleRowsAction = createAction({
 			filterType: filterCondition,
 		} = propsValue;
 		const rawFilterValue = propsValue.filterValue?.['value'];
-		const inputValues: Array<Record<string, any>> = propsValue.values['values'] ?? [];
+		const inputValues: Array<Record<string, any>> = (propsValue.values['values'] ?? []).map(
+			(row: unknown) => (typeof row === 'object' && row !== null ? row : { 0: row })
+		);
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -170,7 +172,9 @@ export const appendMultipleRowsAction = createAction({
 		});
 
 		const columnCount =
-			headers.length > 0 ? headers.length : Math.max(0, ...inputValues.map(getRowWidth));
+			headers.length > 0
+				? headers.length
+				: inputValues.reduce((width, row) => Math.max(width, getRowWidth(row)), 0);
 
 		let filteredRowValues = inputValues;
 
@@ -215,7 +219,7 @@ export const appendMultipleRowsAction = createAction({
 			Array.from({ length: columnCount }, (_, i) => v[i] ?? null)
 		);
 
-		if (formattedValues.length === 0) {
+		if (columnCount === 0 || formattedValues.length === 0) {
 			throw new Error(
 				'No rows to insert. The provided/filtered rows did not contain any values.'
 			);
@@ -261,6 +265,6 @@ export const appendMultipleRowsAction = createAction({
 });
 
 function getRowWidth(row: Record<string, unknown>): number {
-	const indexes = Object.keys(row).map(Number).filter((index) => Number.isInteger(index) && index >= 0);
+	const indexes = Object.keys(row).filter((key) => /^\d+$/.test(key)).map(Number);
 	return indexes.length === 0 ? 0 : Math.max(...indexes) + 1;
 }

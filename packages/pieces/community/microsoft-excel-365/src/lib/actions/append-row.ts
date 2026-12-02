@@ -43,6 +43,10 @@ export const appendRowAction = createAction({
 		const values = propsValue.isFirstRowHeaders
 			? objectToArray(propsValue['values'])
 			: Object.values(propsValue['values'])[0];
+
+		if (!values?.length) {
+			throw new Error('No values to write. Fill in at least one value. If row 1 of the worksheet is blank, turn off First Row Contains Headers.');
+		}
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {

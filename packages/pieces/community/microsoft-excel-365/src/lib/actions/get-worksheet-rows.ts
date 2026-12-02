@@ -8,7 +8,7 @@ import {
 import { commonProps } from '../common/props';
 import { getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
-import { getHeaders, getStartColumnIndex } from '../common/helpers';
+import { getHeaders } from '../common/helpers';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { Client } from '@microsoft/microsoft-graph-client';
@@ -195,7 +195,7 @@ dayjs.extend(isSameOrBefore);
 						worksheetId,
 						cloud,
 					})
-			  ).startColumnIndex - getStartColumnIndex(response.address)
+			  ).startColumnIndex - (response.columnIndex ?? 0)
 			: 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
@@ -247,7 +247,7 @@ function evaluateFilters({
 			return true;
 		}
 
-		const cellValue = row[columnIndex + columnOffset];
+		const cellValue = row[Number(columnIndex) + columnOffset];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';

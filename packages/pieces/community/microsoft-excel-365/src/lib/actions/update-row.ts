@@ -8,7 +8,7 @@ export const updateRowAction = createAction({
 	auth: excelAuth,
 	name: 'update_row',
 	classification: 'WRITE',
-	description: 'Overwrite a worksheet row, starting at column A.',
+	description: 'Overwrite the values of a worksheet row.',
 	audience: 'both',
 	aiMetadata: { description: 'Overwrite the cells of a specific worksheet row, identified by its row number, with the provided values starting at column A, or at the first header column when the first row holds headers. Use to edit an existing row in place; to add a new row use the append actions, or Delete Row to remove one. Idempotent for a given row number and values — re-running writes the same cells. Values can be keyed by header when the first row holds headers.', idempotent: true },
 	displayName: 'Update Row',
@@ -59,6 +59,10 @@ export const updateRowAction = createAction({
 		const values = propsValue.isFirstRowHeaders
 			? objectToArray(propsValue['values'])
 			: Object.values(propsValue['values'])[0];
+
+		if (!values?.length) {
+			throw new Error('No values to write. Fill in at least one value. If row 1 of the worksheet is blank, turn off First Row Contains Headers.');
+		}
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {

@@ -341,7 +341,7 @@ export const commonProps = {
 		Property.DynamicProperties({
 			auth: excelAuth,
 			displayName: 'Values',
-			description: 'One value per column, starting at column A.',
+			description: 'One value per column.',
 			required: true,
 			refreshers: [
 				'storageSource',
