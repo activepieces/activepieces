@@ -151,7 +151,7 @@ export const appendMultipleRowsAction = createAction({
 			filterType: filterCondition,
 		} = propsValue;
 		const rawFilterValue = propsValue.filterValue?.['value'];
-		const inputValues: Array<Record<string, any>> = propsValue.values['values'] ?? [];
+		const inputValues: Array<Record<string, unknown>> = propsValue.values['values'] ?? [];
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -161,15 +161,19 @@ export const appendMultipleRowsAction = createAction({
 		const drivePath =
 			storageSource === 'onedrive' ? '/me/drive' : `/sites/${siteId}/drives/${documentId}`;
 
-		const firstRow = await getHeaders(
-			auth.access_token,
+		const { headers, startColumnIndex } = await getHeaders({
+			accessToken: auth.access_token,
 			drivePath,
-			workbookId as unknown as string,
-			worksheetId as unknown as string,
-			cloud
-		);
+			workbookId,
+			worksheetId,
+			cloud,
+		});
 
-		const columnCount = firstRow.length;
+		const hasHeaders = headers.some((header) => String(header).trim() !== '');
+		const columnCount = hasHeaders
+			? headers.length
+			: inputValues.reduce((width, row) => Math.max(width, getRowWidth(row)), 0);
+		const firstColumnIndex = hasHeaders ? startColumnIndex : 0;
 
 		let filteredRowValues = inputValues;
 
@@ -214,6 +218,10 @@ export const appendMultipleRowsAction = createAction({
 			Array.from({ length: columnCount }, (_, i) => v[i] ?? null)
 		);
 
+		if (columnCount === 0) {
+			throw new Error('No columns to write. Row 1 of the worksheet is blank: add column headers to row 1 first.');
+		}
+
 		if (formattedValues.length === 0) {
 			throw new Error(
 				'No rows to insert. The provided/filtered rows did not contain any values.'
@@ -228,9 +236,10 @@ export const appendMultipleRowsAction = createAction({
 			cloud
 		);
 
-		const lastUsedColumn = numberToColumnName(columnCount);
+		const firstColumn = numberToColumnName(firstColumnIndex + 1);
+		const lastUsedColumn = numberToColumnName(firstColumnIndex + columnCount);
 
-		const rangeFrom = `A${lastUsedRow + 1}`;
+		const rangeFrom = `${firstColumn}${lastUsedRow + 1}`;
 		const rangeTo = `${lastUsedColumn}${lastUsedRow + formattedValues.length}`;
 
 		const client = createMSGraphClient(auth.access_token, cloud);
@@ -257,3 +266,8 @@ export const appendMultipleRowsAction = createAction({
 		return rest;
 	},
 });
+
+function getRowWidth(row: Record<string, unknown>): number {
+	const indexes = Object.keys(row).filter((key) => /^\d+$/.test(key)).map(Number);
+	return indexes.length === 0 ? 0 : Math.max(...indexes) + 1;
+}

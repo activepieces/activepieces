@@ -3,6 +3,7 @@ import { generateText, ModelMessage } from 'ai'
 import { MockLanguageModelV3 } from 'ai/test'
 import Fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { agentCompaction } from '../../../../src/app/ee/agent/agent-compaction'
 
 vi.mock('ai', async (importOriginal) => ({
@@ -441,6 +442,38 @@ describe('agentCompaction with reserved tokens', () => {
         })
         const request = vi.mocked(generateText).mock.calls.at(-1)?.[0]
         expect(String(request?.prompt)).toContain('THE-LAST-DETAIL')
+    })
+
+    it('keeps the id of a saved tool result through compaction, from a fetch persisted and reloaded between turns', async () => {
+        const comments = Array.from({ length: 500 }, (_, index) => ({ postId: Math.floor(index / 5) + 1, id: index + 1, email: `user${index + 1}@site.biz`, body: 'b'.repeat(150) }))
+        const bounded = await largeResultUtils.boundToolResult({ result: { url: 'https://jsonplaceholder.typicode.com/comments', content: JSON.stringify(comments, null, 2) }, toolName: 'ap_fetch_url', saveFullOutput: async () => 'LbnpQFK7XMptfQ97hbueh' })
+        const persisted: ModelMessage[] = JSON.parse(JSON.stringify([
+            { role: 'user', content: 'Get the comments' },
+            { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'fetch', toolName: 'ap_fetch_url', input: { url: 'https://jsonplaceholder.typicode.com/comments' } }] },
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'fetch', toolName: 'ap_fetch_url', output: { type: 'json', value: bounded } }] },
+            { role: 'assistant', content: 'Fetched 500 comments.' },
+            { role: 'user', content: 'Now read 12 Wikipedia pages' },
+            ...Array.from({ length: 12 }, (_, index) => [
+                { role: 'assistant', content: [{ type: 'tool-call', toolCallId: `wiki${index}`, toolName: 'ap_lazy_tool', input: { tool: 'ap_fetch_url' } }] },
+                { role: 'tool', content: [{ type: 'tool-result', toolCallId: `wiki${index}`, toolName: 'ap_lazy_tool', output: { type: 'json', value: { content: [{ type: 'text', text: 'w'.repeat(39_000) }] } } }] },
+            ]).flat(),
+            { role: 'assistant', content: 'Read them all.' },
+            { role: 'user', content: 'Back to the comments: who wrote comment 499?' },
+        ]))
+
+        const { summary } = await agentCompaction.compactMessages({
+            messages: persisted,
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.OPENROUTER,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+
+        expect(String(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.prompt)).toContain('[Full output saved as file LbnpQFK7XMptfQ97hbueh]')
+        expect(summary).toBe('summary\n- Saved tool results, still readable with ap_read_result: file LbnpQFK7XMptfQ97hbueh (ap_fetch_url result)')
     })
 
     it('leaves the server page note out of the summary but keeps user text that looks like one', async () => {
