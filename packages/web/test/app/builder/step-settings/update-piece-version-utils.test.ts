@@ -1,28 +1,37 @@
 // @vitest-environment jsdom
+import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import {
   EmptyTrigger,
   FlowAction,
   FlowActionType,
+  FlowOperationRequest,
+  FlowOperationType,
   FlowTriggerType,
   FlowVersion,
   FlowVersionState,
   LoopOnItemsAction,
   PieceAction,
 } from '@activepieces/shared';
-import { describe, expect, it } from 'vitest';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { changeVersionUtils } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
+import { piecesApi } from '@/features/pieces';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 const createPieceAction = ({
   name,
   pieceName,
   pieceVersion,
   nextAction,
+  actionName = 'send_request',
 }: {
   name: string;
   pieceName: string;
   pieceVersion: string;
   nextAction?: FlowAction;
+  actionName?: string;
 }): PieceAction => ({
   name,
   valid: true,
@@ -32,7 +41,7 @@ const createPieceAction = ({
   settings: {
     pieceName,
     pieceVersion,
-    actionName: 'send_request',
+    actionName,
     input: {},
     propertySettings: {},
     errorHandlingOptions: {},
@@ -175,3 +184,151 @@ describe('getLatestVersion', () => {
     ).toBeUndefined();
   });
 });
+
+describe('applyPieceVersionChange', () => {
+  const applyOperation = vi.fn<(operation: FlowOperationRequest) => void>();
+
+  beforeEach(() => {
+    applyOperation.mockClear();
+    vi.spyOn(piecesApi, 'get').mockResolvedValue(httpPieceWithSendRequest);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('updates the other steps with one piece fetch and skips a step whose action is missing', async () => {
+    const result = await changeVersionUtils.applyPieceVersionChange({
+      step: createPieceAction({
+        name: 'http_1',
+        pieceName: HTTP,
+        pieceVersion: '0.9.1',
+      }),
+      targetVersion: '0.9.4',
+      currentVersion: '0.9.1',
+      applyOperation,
+      otherSteps: [
+        createPieceAction({
+          name: 'http_2',
+          pieceName: HTTP,
+          pieceVersion: '~0.9.2',
+        }),
+        createPieceAction({
+          name: 'http_3',
+          pieceName: HTTP,
+          pieceVersion: '0.9.1',
+          actionName: 'removed_action',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ updatedCount: 2, skippedCount: 1 });
+    expect(piecesApi.get).toHaveBeenCalledTimes(1);
+    expect(applyOperation.mock.calls).toEqual([
+      [patchUpdateOf('http_1')],
+      [patchUpdateOf('http_2')],
+    ]);
+  });
+
+  it('changes no step when the selected step has no action in the target version', async () => {
+    await expect(
+      changeVersionUtils.applyPieceVersionChange({
+        step: createPieceAction({
+          name: 'http_1',
+          pieceName: HTTP,
+          pieceVersion: '0.9.1',
+          actionName: 'removed_action',
+        }),
+        targetVersion: '0.9.4',
+        currentVersion: '0.9.1',
+        applyOperation,
+        otherSteps: [
+          createPieceAction({
+            name: 'http_2',
+            pieceName: HTTP,
+            pieceVersion: '0.9.2',
+          }),
+        ],
+      }),
+    ).rejects.toThrow();
+    expect(applyOperation).not.toHaveBeenCalled();
+  });
+});
+
+describe('showUpdateResult', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+  });
+
+  it('shows the result only after the saves finish', async () => {
+    const save = createDeferredSave();
+    changeVersionUtils.showUpdateResult({
+      updatedCount: 2,
+      skippedCount: 0,
+      savePendingEdits: () => save.promise,
+    });
+
+    await settle();
+    expect(toast.success).not.toHaveBeenCalled();
+
+    save.finish();
+    await settle();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no result when a save fails', async () => {
+    changeVersionUtils.showUpdateResult({
+      updatedCount: 2,
+      skippedCount: 1,
+      savePendingEdits: () => Promise.reject(new Error('save failed')),
+    });
+
+    await settle();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+function patchUpdateOf(stepName: string) {
+  return expect.objectContaining({
+    type: FlowOperationType.UPDATE_ACTION,
+    request: expect.objectContaining({
+      name: stepName,
+      settings: expect.objectContaining({ pieceVersion: '0.9.4' }),
+    }),
+  });
+}
+
+function createDeferredSave() {
+  let resolveSave: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    resolveSave = resolve;
+  });
+  return { promise, finish: () => resolveSave() };
+}
+
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const httpPieceWithSendRequest: PieceMetadataModel = {
+  name: HTTP,
+  displayName: 'HTTP',
+  logoUrl: '',
+  description: '',
+  authors: [],
+  version: '0.9.4',
+  actions: {
+    send_request: {
+      name: 'send_request',
+      displayName: 'Send HTTP request',
+      description: '',
+      props: {},
+      requireAuth: false,
+    },
+  },
+  triggers: {},
+  contextInfo: undefined,
+  projectUsage: 0,
+  pieceType: PieceMetadataModel.shape.pieceType.def.entries.OFFICIAL,
+  packageType: PieceMetadataModel.shape.packageType.def.entries.REGISTRY,
+};

@@ -162,10 +162,12 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
   const pieceName = step.settings.pieceName;
 
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
-  const [applyOperation, flowVersion] = useBuilderStateContext((state) => [
-    state.applyOperation,
-    state.flowVersion,
-  ]);
+  const [applyOperation, flowVersion, savePendingEdits] =
+    useBuilderStateContext((state) => [
+      state.applyOperation,
+      state.flowVersion,
+      state.savePendingEdits,
+    ]);
   const [showAllVersions, setShowAllVersions] = useState(false);
   const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
   const [versionSelectOpen, setVersionSelectOpen] = useState(false);
@@ -246,7 +248,7 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
           otherSteps: otherStepsToUpdate,
         }),
       onSuccess: (result) => {
-        changeVersionUtils.showUpdateResult(result);
+        changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
         onClose();
       },
       onError: (error) => {

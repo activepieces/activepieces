@@ -17,7 +17,13 @@ import {
 } from '@/components/ui/tooltip';
 import { piecesHooks } from '@/features/pieces';
 
-const StepNodeVersionDot = ({ step }: { step: Step }) => {
+const StepNodeVersionDot = ({
+  step,
+  pieceDisplayName,
+}: {
+  step: Step;
+  pieceDisplayName: string;
+}) => {
   const [isEditable, selectStepByName, setPieceVersionDialogStepName] =
     useBuilderStateContext((state) => [
       !state.readonly && isNil(state.run),
@@ -39,7 +45,10 @@ const StepNodeVersionDot = ({ step }: { step: Step }) => {
   if (isNil(newerVersion)) {
     return null;
   }
-  const label = t('Version {version} is available', { version: newerVersion });
+  const label = t('{pieceName} v{version} is available', {
+    pieceName: pieceDisplayName,
+    version: newerVersion,
+  });
   return (
     <Tooltip>
       <TooltipTrigger asChild>

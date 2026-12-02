@@ -4156,7 +4156,7 @@
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
   "New response": "New response",
-  "Version {version} is available": "Version {version} is available",
+  "{pieceName} v{version} is available": "{pieceName} v{version} is available",
   "Also update other steps that use this piece ({count})": "Also update other steps that use this piece ({count})",
   "Update {count} steps to v{version}": "Update {count} steps to v{version}",
   "Steps updated: {count}": "Steps updated: {count}",

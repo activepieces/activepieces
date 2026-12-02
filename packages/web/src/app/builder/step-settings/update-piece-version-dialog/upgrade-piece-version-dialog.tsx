@@ -27,10 +27,12 @@ export const UpgradePieceVersionContent: React.FC<
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
 
-  const [applyOperation, flowVersion] = useBuilderStateContext((state) => [
-    state.applyOperation,
-    state.flowVersion,
-  ]);
+  const [applyOperation, flowVersion, savePendingEdits] =
+    useBuilderStateContext((state) => [
+      state.applyOperation,
+      state.flowVersion,
+      state.savePendingEdits,
+    ]);
   const otherSteps = isLatestMinorOrMajor
     ? []
     : changeVersionUtils.getOtherStepsToUpdate({
@@ -50,7 +52,7 @@ export const UpgradePieceVersionContent: React.FC<
         otherSteps: otherStepsToUpdate,
       }),
     onSuccess: (result) => {
-      changeVersionUtils.showUpdateResult(result);
+      changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
       onClose();
     },
     onError: (error) => {

@@ -197,7 +197,10 @@ const ApStepCanvasNode = React.memo(
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
                   >
-                    <StepNodeVersionDot step={step} />
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
                   </StepNodeLogo>
                 </div>
               ) : (
@@ -210,7 +213,10 @@ const ApStepCanvasNode = React.memo(
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
                   >
-                    <StepNodeVersionDot step={step} />
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
                   </StepNodeLogo>
                   <StepNodeDisplayName
                     stepDisplayName={stepDisplayName}

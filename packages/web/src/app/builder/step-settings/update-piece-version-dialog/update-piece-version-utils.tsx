@@ -137,19 +137,27 @@ function getOtherStepsToUpdate({
   );
 }
 
-function showUpdateResult({ updatedCount, skippedCount }: UpdateResult) {
+function showUpdateResult({
+  updatedCount,
+  skippedCount,
+  savePendingEdits,
+}: ShowUpdateResultParams) {
   if (updatedCount < 2 && skippedCount === 0) {
     return;
   }
-  toast.success(t('Steps updated: {count}', { count: updatedCount }), {
-    description:
-      skippedCount > 0
-        ? t(
-            'Steps skipped: {count}. This version does not include their action or trigger.',
-            { count: skippedCount },
-          )
-        : undefined,
-  });
+  savePendingEdits()
+    .then(() =>
+      toast.success(t('Steps updated: {count}', { count: updatedCount }), {
+        description:
+          skippedCount > 0
+            ? t(
+                'Steps skipped: {count}. This version does not include their action or trigger.',
+                { count: skippedCount },
+              )
+            : undefined,
+      }),
+    )
+    .catch(() => undefined);
 }
 
 export function LatestVersionAvailableAlert({
@@ -433,4 +441,8 @@ type UpdateOtherStepsCheckboxProps = {
 type UpdateResult = {
   updatedCount: number;
   skippedCount: number;
+};
+
+type ShowUpdateResultParams = UpdateResult & {
+  savePendingEdits: () => Promise<void>;
 };
