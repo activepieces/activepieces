@@ -9,7 +9,7 @@ async function publish({ feedFile, env, ops }: PublishParams): Promise<number> {
         log({ line: `::error::${config}` })
         return 1
     }
-    const client = s3Client.create({ endpoint: config.endpoint, bucket: config.bucket, credentials: config.credentials })
+    const client = s3Client.create({ endpoint: config.endpoint, bucket: config.bucket, credentials: config.credentials, region: R2_REGION })
     const signatureKey = `${config.feedKey}.sig`
     mkdirSync(config.workDir, { recursive: true })
     let mismatches = 0
@@ -100,7 +100,7 @@ async function pull({ env, ops, out }: { env: Record<string, string | undefined>
         log({ line: `::error::${config}` })
         return 1
     }
-    const client = s3Client.create({ endpoint: config.endpoint, bucket: config.bucket, credentials: config.credentials })
+    const client = s3Client.create({ endpoint: config.endpoint, bucket: config.bucket, credentials: config.credentials, region: R2_REGION })
     const read = await request({ client, method: 'GET', key: config.feedKey })
     if (read.status !== 200) {
         return failWithBody({ line: `::error::Reading ${config.feedKey} returned HTTP ${read.status}.`, response: read })
@@ -113,14 +113,14 @@ async function pull({ env, ops, out }: { env: Record<string, string | undefined>
 }
 
 function readStorageConfig({ env }: { env: Record<string, string | undefined> }): StorageConfig | string {
-    const missing = ['BUCKET', 'ENDPOINT', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].filter((name) => isBlank({ value: env[name] }))
+    const missing = [BUCKET_ENV, ENDPOINT_ENV, ACCESS_KEY_ID_ENV, SECRET_ACCESS_KEY_ENV].filter((name) => isBlank({ value: env[name] }))
     if (missing.length > 0) {
         return `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required.`
     }
     return {
-        bucket: env.BUCKET ?? '',
-        endpoint: env.ENDPOINT ?? '',
-        credentials: { accessKeyId: env.AWS_ACCESS_KEY_ID ?? '', secretAccessKey: env.AWS_SECRET_ACCESS_KEY ?? '' },
+        bucket: env[BUCKET_ENV] ?? '',
+        endpoint: env[ENDPOINT_ENV] ?? '',
+        credentials: { accessKeyId: env[ACCESS_KEY_ID_ENV] ?? '', secretAccessKey: env[SECRET_ACCESS_KEY_ENV] ?? '' },
         feedKey: isBlank({ value: env.FEED_KEY }) ? DEFAULT_FEED_KEY : env.FEED_KEY ?? DEFAULT_FEED_KEY,
     }
 }
@@ -204,8 +204,13 @@ function log({ line }: { line: string }): void {
 }
 
 const NOTES_PATH = 'docs/install/reference/releases'
-const DEFAULT_FEED_KEY = 'releases/releases.json'
-const UPLOAD_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300', 'x-amz-acl': 'public-read' }
+const DEFAULT_FEED_KEY = 'releases.json'
+const UPLOAD_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300' }
+const R2_REGION = 'auto'
+const BUCKET_ENV = 'RELEASE_FEED_R2_BUCKET'
+const ENDPOINT_ENV = 'RELEASE_FEED_R2_ENDPOINT'
+const ACCESS_KEY_ID_ENV = 'RELEASE_FEED_R2_ACCESS_KEY_ID'
+const SECRET_ACCESS_KEY_ENV = 'RELEASE_FEED_R2_SECRET_ACCESS_KEY'
 const PULL_EXIT_CODES: Record<SignatureCheck, number> = { verified: 0, mismatch: 3, invalid: 4 }
 
 export const releaseFeedPublish = { publish, pull }
