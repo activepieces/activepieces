@@ -262,6 +262,18 @@ describe('release-feed.ts publish', () => {
         expect(signaturePuts()[0].headers['if-none-match']).toBeUndefined()
     })
 
+    it('asks for the stored bytes with Accept-Encoding: identity, so the store returns a strong ETag that If-Match can match', async () => {
+        seedPublished({ tags: ['0.93.0'] })
+        const { exitCode } = await publish({})
+        expect(exitCode).toBe(0)
+        expect(feedPuts()[0].headers['if-match']).toStartWith('"')
+        expect(fake.requests.length).toBeGreaterThan(0)
+        for (const request of fake.requests) {
+            expect(request.headers['accept-encoding']).toBe('identity')
+            expect(signedHeaderNames({ authorization: request.headers['authorization'] })).toContain('accept-encoding')
+        }
+    })
+
     it('writes to FEED_KEY and reads the notes from NOTES_REF', async () => {
         const { exitCode } = await publish({ env: { FEED_KEY: 'test-sre-350/releases.json', NOTES_REF: 'notes-branch' } })
         expect(exitCode).toBe(0)
@@ -310,7 +322,8 @@ async function handle(request: Request): Promise<Response> {
         if (stored === undefined) {
             return error({ status: 404, code: 'NoSuchKey' })
         }
-        return new Response(Uint8Array.from(stored), { status: 200, headers: { etag: etagOf({ bytes: stored }) } })
+        const etag = headers['accept-encoding'] === 'identity' ? etagOf({ bytes: stored }) : `W/${etagOf({ bytes: stored })}`
+        return new Response(Uint8Array.from(stored), { status: 200, headers: { etag } })
     }
     if (request.method !== 'PUT') {
         return error({ status: 405, code: 'MethodNotAllowed' })

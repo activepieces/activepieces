@@ -24,6 +24,10 @@ async function publish({ feedFile, env, ops }: PublishParams): Promise<number> {
                 log({ line: `::error::Reading ${config.feedKey} returned no ETag, so it cannot be written with a compare-and-swap.` })
                 return 1
             }
+            if (etag.trim().startsWith('W/')) {
+                log({ line: `::error::Reading ${config.feedKey} returned the weak ETag ${etag.trim()}, which If-Match never matches, so it cannot be written with a compare-and-swap.` })
+                return 1
+            }
             const signatureRead = await request({ client, method: 'GET', key: signatureKey })
             if (signatureRead.status !== 200 && signatureRead.status !== 404) {
                 return failWithBody({ line: `::error::Reading ${signatureKey} returned HTTP ${signatureRead.status}.`, response: signatureRead })
