@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil, isObject, tryCatch } from '@activepieces/core-utils'
-import { AI_TOOL_SERVICES, AiToolService, isAiToolService } from '@activepieces/shared'
+import { AI_TOOL_SERVICES, AiToolService, AiToolServiceConfig, isAiToolService } from '@activepieces/shared'
 import { isAxiosError } from 'axios'
 import { safeHttp } from './safe-http'
 
@@ -47,6 +47,51 @@ async function searchTavily({ tool, query, maxResults, timeoutMs, signal }: Sear
     }
 }
 
+async function searchSearxng({ tool, query, maxResults, timeoutMs, signal }: SearchRequest): Promise<WebSearchApiResult> {
+    const config = AiToolServiceConfig.safeParse(tool.config)
+    if (!config.success) {
+        throw serviceError('SearXNG needs a valid base URL.')
+    }
+    const baseUrl = config.data.baseUrl.replace(/\/$/, '')
+    const { data: response, error } = await tryCatch(() => safeHttp.axios.get<unknown>(`${baseUrl}/search`, {
+        params: { q: query, format: 'json' },
+        signal,
+        timeout: timeoutMs,
+        maxContentLength: MAX_RESPONSE_BYTES,
+        headers: { ...SEARXNG_HEADERS, ...bearer({ tool }) },
+    }))
+    if (!isNil(error)) {
+        throw searxngError({ error })
+    }
+    const body = response?.data
+    if (!isObject(body) || !Array.isArray(body['results'])) {
+        throw serviceError(SEARXNG_JSON_OFF)
+    }
+    const answers = Array.isArray(body['answers']) ? body['answers'].flatMap(answerText) : []
+    return {
+        answer: answers.length > 0 ? answers.join('\n') : undefined,
+        results: toResults({ raw: body['results'] }).slice(0, maxResults),
+    }
+}
+
+function answerText(answer: unknown): string[] {
+    if (typeof answer === 'string') {
+        return [answer]
+    }
+    return isObject(answer) && typeof answer['answer'] === 'string' ? [answer['answer']] : []
+}
+
+function searxngError({ error }: { error: unknown }): ActivepiecesError {
+    const status = isAxiosError(error) ? error.response?.status : undefined
+    if (status === 403) {
+        return serviceError('SearXNG refused the request. Turn on json under search.formats in its settings.yml, or check the API key if a proxy sits in front of it.')
+    }
+    if (status === 429) {
+        return serviceError(`The SearXNG limiter blocked the request. Add this server's IP to pass_ip in limiter.toml, or turn the limiter off.`)
+    }
+    return connectionError({ error, name: 'SearXNG' })
+}
+
 function getWithKey({ url }: { url: string }): (request: { tool: AiToolCall }) => Promise<void> {
     return async ({ tool }) => {
         const { error } = await tryCatch(() => safeHttp.axios.get(url, { timeout: TEST_TIMEOUT_MS, headers: bearer({ tool }) }))
@@ -84,21 +129,35 @@ function connectionError({ error, name }: { error: unknown, name: string }): Act
     if (status === 401 || status === 403) {
         return serviceError(`${name} rejected the API key.`)
     }
-    const detail = error instanceof Error ? error.message : String(error)
-    return serviceError(`Could not reach ${name}: ${detail}`)
+    const code = isAxiosError(error) ? error.code : undefined
+    return serviceError(isNil(code) ? `Could not reach ${name}.` : `Could not reach ${name} (${code}).`)
 }
 
 function serviceError(message: string): ActivepiecesError {
-    return new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message } })
+    return new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message } }, message)
 }
 
 const TEST_TIMEOUT_MS = 15_000
+const SEARXNG_JSON_OFF = 'SearXNG did not return JSON. Turn on json under search.formats in its settings.yml.'
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+const SEARXNG_HEADERS = {
+    Accept: 'application/json, text/html;q=0.9',
+    'Accept-Encoding': 'gzip, deflate',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'User-Agent': 'Mozilla/5.0 (compatible; Activepieces/1.0)',
+}
 
 const RUNNERS: Record<AiToolService, ServiceRunner> = {
     tavily: { search: searchTavily, testConnection: getWithKey({ url: 'https://api.tavily.com/usage' }) },
     firecrawl: { testConnection: getWithKey({ url: 'https://api.firecrawl.dev/v2/team/credit-usage' }) },
     apify: { testConnection: getWithKey({ url: 'https://api.apify.com/v2/users/me' }) },
     fal: {},
+    searxng: {
+        search: searchSearxng,
+        testConnection: async ({ tool }) => {
+            await searchSearxng({ tool, query: 'activepieces', maxResults: 1, timeoutMs: TEST_TIMEOUT_MS })
+        },
+    },
 }
 
 export const aiToolServices = { search, testConnection }

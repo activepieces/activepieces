@@ -81,6 +81,60 @@ describe('aiToolServices.search', () => {
     })
 })
 
+describe('aiToolServices with SearXNG', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('checks the connection with one search', async () => {
+        const get = vi.spyOn(safeHttp.axios, 'get').mockResolvedValue({ data: { results: [] } })
+
+        await aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080/' } } })
+
+        expect(get).toHaveBeenCalledWith('http://10.0.0.5:8080/search', expect.objectContaining({ params: { q: 'activepieces', format: 'json' } }))
+    })
+
+    it('says to turn on JSON when SearXNG answers with HTML', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockResolvedValue({ data: '<html></html>' })
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('search.formats')
+    })
+
+    it('names both JSON and the proxy key on 403', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status: 403 }))
+
+        const message = await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, apiKey: 'proxy-key', config: { baseUrl: 'http://10.0.0.5:8080' } } }))
+
+        expect(message).toContain('search.formats')
+        expect(message).toContain('API key')
+    })
+
+    it('points at the limiter on 429', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status: 429 }))
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('limiter.toml')
+    })
+
+    it.each(['not a url', 'file:///etc/passwd', 'http://user:pass@10.0.0.5:8080'])('refuses %s as the base URL', async (baseUrl) => {
+        const get = vi.spyOn(safeHttp.axios, 'get')
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl } } }))).toBe('SearXNG needs a valid base URL.')
+        expect(get).not.toHaveBeenCalled()
+    })
+
+    it('names AP_SSRF_ALLOW_LIST when the address is blocked', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(new Error('DNS lookup 10.0.0.5(family:4, host:10.0.0.5) is not allowed. Because, It is private IP address.'))
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('AP_SSRF_ALLOW_LIST')
+    })
+
+    it.each([httpError({ status: 403 }), httpError({ status: 429 }), new AxiosError('connect ECONNREFUSED 10.0.0.5:8080', 'ECONNREFUSED')])('never shows the base URL in its errors', async (error) => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(error)
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).not.toContain('10.0.0.5')
+    })
+})
+
 function httpError({ status }: { status: number }): AxiosError {
     return new AxiosError('failed', String(status), undefined, undefined, {
         status,

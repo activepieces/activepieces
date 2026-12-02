@@ -14,6 +14,7 @@ export enum AiToolProvider {
     FIRECRAWL = 'firecrawl',
     APIFY = 'apify',
     FAL = 'fal',
+    SEARXNG = 'searxng',
     AI_PROVIDER = 'ai_provider',
 }
 
@@ -70,7 +71,7 @@ export type UpdateAiToolConfigRequest = z.infer<typeof UpdateAiToolConfigRequest
 
 export const ResolvedAiTool = z.object({
     provider: z.enum(AiToolProvider),
-    apiKey: z.string(),
+    apiKey: z.string().optional(),
     config: AiToolProviderConfig.optional(),
 })
 export type ResolvedAiTool = z.infer<typeof ResolvedAiTool>
@@ -97,6 +98,8 @@ export type AiToolService = Exclude<AiToolProvider, AiToolProvider.AI_PROVIDER>
 export type AiToolServiceSpec = {
     name: string
     capability: AiToolCapability
+    keyOptional?: boolean
+    baseUrl?: boolean
 }
 
 export const AI_TOOL_SERVICES: Record<AiToolService, AiToolServiceSpec> = {
@@ -104,4 +107,13 @@ export const AI_TOOL_SERVICES: Record<AiToolService, AiToolServiceSpec> = {
     [AiToolProvider.FIRECRAWL]: { name: 'Firecrawl', capability: AiToolCapability.WEB_SCRAPING },
     [AiToolProvider.APIFY]: { name: 'Apify', capability: AiToolCapability.WEB_SCRAPING },
     [AiToolProvider.FAL]: { name: 'fal.ai', capability: AiToolCapability.IMAGE_GENERATION },
+    [AiToolProvider.SEARXNG]: { name: 'SearXNG', capability: AiToolCapability.WEB_SEARCH, keyOptional: true, baseUrl: true },
 }
+
+export const AiToolServiceConfig = z.object({
+    baseUrl: z.url({ protocol: /^https?$/, abort: true }).refine((url) => {
+        const { username, password } = new URL(url)
+        return username === '' && password === ''
+    }),
+})
+export type AiToolServiceConfig = z.infer<typeof AiToolServiceConfig>

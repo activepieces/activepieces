@@ -51,6 +51,11 @@ const SERVICE_DISPLAY: Record<
     signupUrl: 'https://fal.ai/dashboard/keys',
     logoUrl: 'https://cdn.activepieces.com/pieces/fal-ai.png',
   },
+  [AiToolProvider.SEARXNG]: {
+    description: t('Your own self-hosted metasearch engine.'),
+    signupUrl: 'https://docs.searxng.org/admin/installation.html',
+    logoUrl: 'https://cdn.activepieces.com/pieces/searxng.png',
+  },
 };
 
 export const AI_TOOL_CATALOG: AiToolCapabilityInfo[] = [
