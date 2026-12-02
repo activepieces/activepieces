@@ -6,6 +6,7 @@ import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
 import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/server/api/src/app/release-feed/release-feed-keys'
 import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
+import { FeedOps, releaseFeedPublish, SignatureCheck } from './release-feed-publish'
 
 function kindOf({ tag }: { tag: string }): ReleaseKind {
     const [core, prerelease] = tag.split('-', 2)
@@ -164,11 +165,21 @@ function isPublicKey(value: unknown): value is ReleaseFeedPublicKey {
     return typeof value === 'object' && value !== null && 'keyId' in value && 'publicKeyPem' in value && typeof value.keyId === 'string' && typeof value.publicKeyPem === 'string'
 }
 
+function feedOps({ env, keysFile }: { env: Record<string, string | undefined>, keysFile: string | undefined }): FeedOps {
+    return {
+        merge: ({ repoFile, cdnText, notesDir }) => serialize({
+            feed: merge({ repo: readFeed({ file: repoFile }), cdn: parseFeed({ text: cdnText, source: 'the published feed' }), releaseNotes: readReleaseNoteFiles({ dir: notesDir }) }),
+        }),
+        sign: ({ bytes }) => JSON.stringify(sign({ bytes, privateKeyPem: env[SIGNING_KEY_ENV] ?? '', keyId: (env[SIGNING_KEY_ID_ENV] ?? '').trim() })) + '\n',
+        verify: ({ bytes, signatureText }) => verify({ bytes, signatureText, keys: readKeys({ file: keysFile }) }),
+    }
+}
+
 function readFeed({ file }: { file: string }): ReleaseFeed {
     return parseFeed({ text: readFileSync(file, 'utf-8'), source: file })
 }
 
-function main(): void {
+async function main(): Promise<void> {
     const { positionals, values } = parseArgs({
         allowPositionals: true,
         options: {
@@ -230,6 +241,18 @@ function main(): void {
         process.stdout.write(JSON.stringify(signature) + '\n')
         return
     }
+    if (command === 'publish') {
+        const ops = feedOps({ env: process.env, keysFile: values.keys ?? process.env[PUBLIC_KEYS_FILE_ENV] })
+        process.exit(await releaseFeedPublish.publish({ feedFile: file, env: process.env, ops }))
+    }
+    if (command === 'pull') {
+        const out = values.out
+        if (out === undefined) {
+            fail({ message: USAGE })
+        }
+        const ops = feedOps({ env: process.env, keysFile: values.keys ?? process.env[PUBLIC_KEYS_FILE_ENV] })
+        process.exit(await releaseFeedPublish.pull({ env: process.env, ops, out }))
+    }
     if (command === 'verify') {
         const sig = values.sig
         if (sig === undefined) {
@@ -263,6 +286,7 @@ function fail({ message }: { message: string }): never {
 
 const SIGNING_KEY_ENV = 'RELEASE_FEED_SIGNING_KEY'
 const SIGNING_KEY_ID_ENV = 'RELEASE_FEED_SIGNING_KEY_ID'
+const PUBLIC_KEYS_FILE_ENV = 'RELEASE_FEED_PUBLIC_KEYS_FILE'
 
 const USAGE = [
     'usage:',
@@ -271,6 +295,8 @@ const USAGE = [
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts verify --file <feed> --sig <feed>.sig [--keys <json list of { keyId, publicKeyPem }>]   exit 0 verified, 3 missing or mismatched, 4 invalid',
+    `  BUCKET= ENDPOINT= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= ${SIGNING_KEY_ENV}= ${SIGNING_KEY_ID_ENV}= [FEED_KEY=releases/releases.json] [NOTES_REF=main] bun tools/scripts/release-feed.ts publish [--file releases.json] [--keys <json>]`,
+    '  BUCKET= ENDPOINT= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= [FEED_KEY=releases/releases.json] bun tools/scripts/release-feed.ts pull --out <file> [--keys <json>]   exit 0 verified, 3 missing or mismatched .sig, 4 invalid',
     `  ${SIGNING_KEY_ENV}=<pem> ${SIGNING_KEY_ID_ENV}=<id> bun tools/scripts/release-feed.ts sign --file <feed> > <feed>.sig`,
 ].join('\n')
 
@@ -287,8 +313,6 @@ export type WrittenReleaseNote = {
     body: string | undefined
 }
 
-type SignatureCheck = 'verified' | 'mismatch' | 'invalid'
-
 type BuildEntryParams = {
     tag: string
     releasedAt: string
@@ -298,5 +322,7 @@ type BuildEntryParams = {
 }
 
 if (import.meta.main) {
-    main()
+    main().catch((error: unknown) => {
+        fail({ message: `::error::${error instanceof Error ? error.message : String(error)}` })
+    })
 }
