@@ -4,7 +4,7 @@ import { Calendar as CalendarIcon, Clock } from 'lucide-react';
 import * as React from 'react';
 import { DateRange } from 'react-day-picker';
 
-import { TimePicker } from '@/components/custom/time-picker';
+import { TimeSelect } from '@/components/custom/time-select';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -303,10 +303,9 @@ export function DateTimePickerWithRange({
           </div>
 
           <div className="flex gap-3 items-center px-2 mb-2">
-            <TimePicker
+            <TimeSelect
               date={timeDate.from}
-              name="from"
-              setDate={(fromTime) => {
+              onChange={(fromTime) => {
                 const fromWithTime = applyTimeToDate(
                   fromTime,
                   date?.from ?? new Date(),
@@ -319,10 +318,9 @@ export function DateTimePickerWithRange({
               }}
             />
             {t('to')}
-            <TimePicker
+            <TimeSelect
               date={timeDate.to}
-              name="to"
-              setDate={(toTime) => {
+              onChange={(toTime) => {
                 const toWithTime = applyTimeToDate(
                   toTime,
                   date?.to ?? date?.from ?? new Date(),
