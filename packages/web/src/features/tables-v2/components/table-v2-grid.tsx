@@ -13,6 +13,7 @@ import {
   ColumnOrderState,
   ColumnSizingState,
   ColumnSort,
+  functionalUpdate,
   SortingState,
   Updater,
 } from '@tanstack/react-table';
@@ -24,6 +25,7 @@ import { useSearchParams } from 'react-router-dom';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { DataGrid } from '@/components/custom/data-grid/data-grid';
 import { useDataGrid } from '@/components/custom/data-grid/hooks/use-data-grid';
+import { useDebouncedCallback } from '@/components/custom/data-grid/hooks/use-debounced-callback';
 import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import {
   DataChangeDetails,
@@ -136,6 +138,11 @@ function LoadedRecordsGrid({
   const [columnWidths, setColumnWidths] = useState<ColumnSizingState>(() =>
     tableV2ViewState.readColumnWidths({ tableExternalId }),
   );
+  const saveColumnWidthsAfterResize = useDebouncedCallback(
+    (columnWidths: ColumnSizingState) =>
+      tableV2ViewState.saveColumnWidths({ tableExternalId, columnWidths }),
+    SAVE_COLUMN_WIDTHS_DELAY_MS,
+  );
 
   const { table, ...dataGridProps } = useDataGrid({
     columns,
@@ -156,15 +163,9 @@ function LoadedRecordsGrid({
   const { dataGridRef } = dataGridProps;
 
   function onColumnSizingChange(widthsOrUpdater: Updater<ColumnSizingState>) {
-    const nextWidths =
-      typeof widthsOrUpdater === 'function'
-        ? widthsOrUpdater(columnWidths)
-        : widthsOrUpdater;
+    const nextWidths = functionalUpdate(widthsOrUpdater, columnWidths);
     setColumnWidths(nextWidths);
-    tableV2ViewState.saveColumnWidths({
-      tableExternalId,
-      columnWidths: nextWidths,
-    });
+    saveColumnWidthsAfterResize(nextWidths);
   }
 
   function onDataChange(
@@ -178,10 +179,7 @@ function LoadedRecordsGrid({
 
   function onColumnOrderChange(orderOrUpdater: Updater<ColumnOrderState>) {
     const fieldIds = fields.map((field) => field.externalId);
-    const nextOrder =
-      typeof orderOrUpdater === 'function'
-        ? orderOrUpdater(fieldIds)
-        : orderOrUpdater;
+    const nextOrder = functionalUpdate(orderOrUpdater, fieldIds);
     const nextFieldIds = nextOrder.filter((id) => fieldIds.includes(id));
     const movedFieldId = findMovedFieldId({
       before: fieldIds,
@@ -205,10 +203,7 @@ function LoadedRecordsGrid({
   }
 
   function onSortingChange(sortingOrUpdater: Updater<SortingState>) {
-    const nextSorting =
-      typeof sortingOrUpdater === 'function'
-        ? sortingOrUpdater(sorting)
-        : sortingOrUpdater;
+    const nextSorting = functionalUpdate(sortingOrUpdater, sorting);
     setSearchParams(
       (current) =>
         tableV2ViewState.withSorting({
@@ -332,6 +327,7 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
 }
 
 const RECORD_ID_KEY = '$recordId';
+const SAVE_COLUMN_WIDTHS_DELAY_MS = 300;
 
 type TableV2GridProps = {
   tableExternalId: string;
