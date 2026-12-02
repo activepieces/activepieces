@@ -71,6 +71,7 @@ describe('SearXNG over real HTTP', () => {
         const result = await tools.ap_web_search.execute?.({ query: 'activepieces' }, { toolCallId: 'call-1', messages: [] })
 
         expect(JSON.stringify(result)).toContain('Turn on json under search.formats')
+        expect(JSON.stringify(result)).not.toContain('127.0.0.1')
     })
 
     it('blocks a private address that is not allowed', async () => {

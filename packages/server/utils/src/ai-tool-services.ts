@@ -61,11 +61,11 @@ async function searchSearxng({ tool, query, maxResults, timeoutMs, signal }: Sea
         headers: { ...SEARXNG_HEADERS, ...bearer({ tool }) },
     }))
     if (!isNil(error)) {
-        throw searxngError({ error, baseUrl })
+        throw searxngError({ error })
     }
     const body = response?.data
     if (!isObject(body) || !Array.isArray(body['results'])) {
-        throw serviceError(searxngJsonOffMessage({ baseUrl }))
+        throw serviceError(SEARXNG_JSON_OFF)
     }
     const answers = Array.isArray(body['answers']) ? body['answers'].flatMap(answerText) : []
     return {
@@ -81,19 +81,15 @@ function answerText(answer: unknown): string[] {
     return isObject(answer) && typeof answer['answer'] === 'string' ? [answer['answer']] : []
 }
 
-function searxngError({ error, baseUrl }: { error: unknown, baseUrl: string }): ActivepiecesError {
+function searxngError({ error }: { error: unknown }): ActivepiecesError {
     const status = isAxiosError(error) ? error.response?.status : undefined
     if (status === 403) {
-        return serviceError(searxngJsonOffMessage({ baseUrl }))
+        return serviceError(SEARXNG_JSON_OFF)
     }
     if (status === 429) {
-        return serviceError(`The SearXNG limiter at ${baseUrl} blocked the request. Add this server's IP to pass_ip in limiter.toml, or turn the limiter off.`)
+        return serviceError(`The SearXNG limiter blocked the request. Add this server's IP to pass_ip in limiter.toml, or turn the limiter off.`)
     }
-    return connectionError({ error, name: `SearXNG at ${baseUrl}` })
-}
-
-function searxngJsonOffMessage({ baseUrl }: { baseUrl: string }): string {
-    return `SearXNG at ${baseUrl} did not return JSON. Turn on json under search.formats in its settings.yml.`
+    return connectionError({ error, name: 'SearXNG' })
 }
 
 function getWithKey({ url }: { url: string }): (request: { tool: AiToolCall }) => Promise<void> {
@@ -133,8 +129,8 @@ function connectionError({ error, name }: { error: unknown, name: string }): Act
     if (status === 401 || status === 403) {
         return serviceError(`${name} rejected the API key.`)
     }
-    const detail = error instanceof Error ? error.message : String(error)
-    return serviceError(`Could not reach ${name}: ${detail}`)
+    const code = isAxiosError(error) ? error.code : undefined
+    return serviceError(isNil(code) ? `Could not reach ${name}.` : `Could not reach ${name} (${code}).`)
 }
 
 function serviceError(message: string): ActivepiecesError {
@@ -142,6 +138,7 @@ function serviceError(message: string): ActivepiecesError {
 }
 
 const TEST_TIMEOUT_MS = 15_000
+const SEARXNG_JSON_OFF = 'SearXNG did not return JSON. Turn on json under search.formats in its settings.yml.'
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 const SEARXNG_HEADERS = {
     Accept: 'application/json, text/html;q=0.9',
