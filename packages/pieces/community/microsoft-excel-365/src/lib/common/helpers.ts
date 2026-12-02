@@ -69,7 +69,7 @@ export async function getHeaders({
 	const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
 
 	const { data: response, error } = await tryCatch(() =>
-		client.api(`${worksheetPath}/range(address='A1:ZZ1')/usedRange(valuesOnly=true)`).get()
+		client.api(`${worksheetPath}/range(address='A1:ZZ1')/usedRange`).get()
 	);
 	if (error) {
 		if (error instanceof GraphError && error.statusCode === 404) {
