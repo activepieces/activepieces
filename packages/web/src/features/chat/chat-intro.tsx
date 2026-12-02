@@ -1,4 +1,5 @@
 import { ChatUIResponse } from '@activepieces/shared';
+import { t } from 'i18next';
 import React from 'react';
 
 interface ChatIntroProps {
@@ -13,7 +14,7 @@ export function ChatIntro({ chatUI, botName }: ChatIntroProps) {
         <div className="flex items-center justify-center p-3 rounded-full">
           <img
             src={chatUI?.platformLogoUrl}
-            alt="Bot Avatar"
+            alt={t('Bot Avatar')}
             className="w-10 h-10"
           />
         </div>
