@@ -169,10 +169,11 @@ export const appendMultipleRowsAction = createAction({
 			cloud,
 		});
 
-		const columnCount =
-			headers.length > 0
-				? headers.length
-				: inputValues.reduce((width, row) => Math.max(width, getRowWidth(row)), 0);
+		const hasHeaders = headers.some((header) => String(header).trim() !== '');
+		const columnCount = hasHeaders
+			? headers.length
+			: inputValues.reduce((width, row) => Math.max(width, getRowWidth(row)), 0);
+		const firstColumnIndex = hasHeaders ? startColumnIndex : 0;
 
 		let filteredRowValues = inputValues;
 
@@ -235,8 +236,8 @@ export const appendMultipleRowsAction = createAction({
 			cloud
 		);
 
-		const firstColumn = numberToColumnName(startColumnIndex + 1);
-		const lastUsedColumn = numberToColumnName(startColumnIndex + columnCount);
+		const firstColumn = numberToColumnName(firstColumnIndex + 1);
+		const lastUsedColumn = numberToColumnName(firstColumnIndex + columnCount);
 
 		const rangeFrom = `${firstColumn}${lastUsedRow + 1}`;
 		const rangeTo = `${lastUsedColumn}${lastUsedRow + formattedValues.length}`;
