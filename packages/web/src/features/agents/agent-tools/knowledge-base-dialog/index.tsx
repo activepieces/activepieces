@@ -90,7 +90,9 @@ function KnowledgeBaseDialogContent({
 
   const fileOptions = (kbFiles ?? []).map((f) => ({
     value: f.id,
-    label: f.displayName,
+    label: f.updating
+      ? t('{name} (Updating index)', { name: f.displayName })
+      : f.displayName,
   }));
 
   const tableOptions = (tablesData?.data ?? []).map((table) => ({

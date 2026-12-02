@@ -33,14 +33,29 @@ const { mockAssertProjectSwitchKeepsKey, mockResolveFastModel } = vi.hoisted(() 
     mockResolveFastModel: vi.fn().mockResolvedValue({}),
 }))
 
-const { mockGetFileOrThrow, mockKbSearch, mockIsSearchable } = vi.hoisted(() => ({
+const { mockGetFileOrThrow, mockKbSearch, mockIndexStateOf, mockHasStaleChunks, mockEnqueueReembed } = vi.hoisted(() => ({
     mockGetFileOrThrow: vi.fn().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' }),
     mockKbSearch: vi.fn().mockResolvedValue([]),
-    mockIsSearchable: vi.fn().mockResolvedValue(true),
+    mockIndexStateOf: vi.fn().mockResolvedValue('SEARCHABLE'),
+    mockHasStaleChunks: vi.fn().mockResolvedValue(false),
+    mockEnqueueReembed: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../../../../src/app/knowledge-base/knowledge-base.service', () => ({
-    knowledgeBaseService: () => ({ getFileOrThrow: mockGetFileOrThrow, search: mockKbSearch, isSearchable: mockIsSearchable, embeddingModelFor: async () => ({ model: {}, providerOptions: {} }) }),
+    KnowledgeBaseIndexState: { SEARCHABLE: 'SEARCHABLE', REINDEXING: 'REINDEXING', NOT_INDEXED: 'NOT_INDEXED' },
+    knowledgeBaseService: () => ({
+        getFileOrThrow: mockGetFileOrThrow,
+        search: mockKbSearch,
+        indexStateOf: mockIndexStateOf,
+        hasStaleChunks: mockHasStaleChunks,
+        embedMissingChunks: async () => 0,
+        embedFnOf: () => async () => [],
+        embeddingModelFor: async () => ({ model: {}, providerOptions: {}, embeddedWith: 'key-1:model-1' }),
+    }),
+}))
+
+vi.mock('../../../../../src/app/knowledge-base/knowledge-base-reembed.job', () => ({
+    knowledgeBaseReembedJob: () => ({ enqueue: mockEnqueueReembed }),
 }))
 
 const { mockEmbed } = vi.hoisted(() => ({
@@ -787,6 +802,31 @@ describe('agentRpcHandlers.executeKnowledgeBaseTool — only a flow-step run may
 
         expect(mockGetFileOrThrow).toHaveBeenCalledWith({ projectId: 'proj-own', id: 'kb-1' })
         expect(mockKbSearch).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'proj-own' }))
+    })
+})
+
+describe('agentRpcHandlers.executeKnowledgeBaseTool — the embedding model changed', () => {
+    it('searches only the current model\'s chunks and queues the re-embed when some are stale', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear().mockResolvedValue([])
+        mockHasStaleChunks.mockResolvedValueOnce(true)
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(mockEnqueueReembed).toHaveBeenCalledWith({ platformId: 'plat-1' })
+        expect(mockKbSearch).toHaveBeenCalledWith(expect.objectContaining({ embeddedWith: 'key-1:model-1' }))
+    })
+
+    it('tells the model the file is being re-indexed instead of searching old vectors', async () => {
+        mockKbSearch.mockClear()
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('re-indexed')
+        expect(mockKbSearch).not.toHaveBeenCalled()
     })
 })
 
