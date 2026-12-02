@@ -2,14 +2,17 @@ import { OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 
 const COMMERCIAL_LOGIN_HOST = 'login.microsoftonline.com';
 const GOV_LOGIN_HOST = 'login.microsoftonline.us';
+const DOD_LOGIN_HOST = 'login.microsoftonline.us:443';
 
 const DELEGATED_SCOPE = 'Mail.ReadWrite Mail.Send Calendars.Read offline_access User.Read openid email profile';
 const APP_ONLY_COMMERCIAL_SCOPE = 'https://graph.microsoft.com/.default';
 const APP_ONLY_GOV_SCOPE = 'https://graph.microsoft.us/.default';
+const APP_ONLY_DOD_SCOPE = 'https://dod-graph.microsoft.us/.default';
 
 const GRAPH_BASE_URLS: Record<string, string> = {
   [COMMERCIAL_LOGIN_HOST]: 'https://graph.microsoft.com',
   [GOV_LOGIN_HOST]: 'https://graph.microsoft.us',
+  [DOD_LOGIN_HOST]: 'https://dod-graph.microsoft.us',
 };
 
 export const microsoftCloudProperty = Property.StaticDropdown({
@@ -22,6 +25,7 @@ export const microsoftCloudProperty = Property.StaticDropdown({
     options: [
       { label: 'Commercial (Global)', value: COMMERCIAL_LOGIN_HOST },
       { label: 'US Government (GCC High)', value: GOV_LOGIN_HOST },
+      { label: 'US Government (DoD)', value: DOD_LOGIN_HOST },
     ],
   },
 });
@@ -38,6 +42,7 @@ export const microsoftScopeProperty = Property.StaticDropdown({
       { label: 'Delegated — Commercial (Global)', value: DELEGATED_SCOPE },
       { label: 'App-only — Commercial (Global)', value: APP_ONLY_COMMERCIAL_SCOPE },
       { label: 'App-only — US Government (GCC High)', value: APP_ONLY_GOV_SCOPE },
+      { label: 'App-only — US Government (DoD)', value: APP_ONLY_DOD_SCOPE },
     ],
   },
 });
@@ -53,4 +58,14 @@ export function getMicrosoftCloudFromAuth(auth: OAuth2PropertyValue): string {
 export function getGraphBaseUrl(cloudLoginHost: string | undefined | null): string {
   const host = resolveCloudHost(cloudLoginHost);
   return GRAPH_BASE_URLS[host] ?? GRAPH_BASE_URLS[COMMERCIAL_LOGIN_HOST];
+}
+
+export function getDodAccessModeMismatch(auth: OAuth2PropertyValue): string | null {
+  const isDodCloud = getMicrosoftCloudFromAuth(auth) === DOD_LOGIN_HOST;
+  const accessMode = auth.props?.['accessMode'];
+  const isOtherAppOnly = accessMode === APP_ONLY_COMMERCIAL_SCOPE || accessMode === APP_ONLY_GOV_SCOPE;
+  if ((isDodCloud && isOtherAppOnly) || (!isDodCloud && accessMode === APP_ONLY_DOD_SCOPE)) {
+    return 'Cloud Environment and Access Mode do not match. For a DoD tenant, set both to the US Government (DoD) options.';
+  }
+  return null;
 }

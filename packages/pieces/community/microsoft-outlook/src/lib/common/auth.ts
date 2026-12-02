@@ -1,5 +1,5 @@
 import { OAuth2PropertyValue, PieceAuth, Property } from '@activepieces/pieces-framework';
-import { microsoftCloudProperty, microsoftScopeProperty } from './microsoft-cloud';
+import { getDodAccessModeMismatch, microsoftCloudProperty, microsoftScopeProperty } from './microsoft-cloud';
 import { outlookCommon } from './client';
 
 const authDesc = `
@@ -45,6 +45,10 @@ export const microsoftOutlookAuth = PieceAuth.OAuth2({
   scope: ['{accessMode}'],
   prompt: 'omit',
   validate: async ({ auth }) => {
+    const mismatch = getDodAccessModeMismatch(auth as OAuth2PropertyValue);
+    if (mismatch) {
+      return { valid: false, error: mismatch };
+    }
     try {
       const authValue = auth as OAuth2PropertyValue;
       const client = outlookCommon.createClient(authValue);
