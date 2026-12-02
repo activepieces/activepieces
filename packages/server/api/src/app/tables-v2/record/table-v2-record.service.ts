@@ -4,12 +4,11 @@ import { EntityManager } from 'typeorm'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { dataTableDml } from '../store/data-table-dml'
-import { DataSortKey } from '../store/data-table-order'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
 import { tableV2Errors } from '../table-v2-errors'
-import { recordCursor } from './record-cursor'
+import { recordCursor, RecordSortKey } from './record-cursor'
 import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
 import { tableV2RecordEvents } from './table-v2-record-events'
@@ -72,21 +71,23 @@ export const tableV2RecordService = {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const returnFields = pickReturnedFields({ fieldExternalIds, fields })
                 const cursorRequest = { tableExternalId, sort }
-                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: cursorRequest })
+                const decodedCursor = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: cursorRequest })
+                const position = decodedCursor?.position ?? null
+                const sortWithFieldIds = sortWithInternalFieldIds({ sort: decodedCursor?.sort ?? sort, fields })
                 const { data: pageRows, error } = await tryCatch(() => dataTableDml.listRows({
                     manager,
                     tableId: table.id,
                     fields,
                     returnFields,
                     filters: recordFilters.withInternalFieldIds({ filters, fields }),
-                    sort: sortWithInternalFieldIds({ sort, fields }),
+                    sort: sortWithFieldIds,
                     position,
                     limit: limit + 1,
                 }))
                 if (error !== null) {
                     throw !isNil(position) && tableV2Errors.isDataException(error) ? tableV2Errors.invalidCursor() : error
                 }
-                const page = recordCursor.toPage({ pageRows, limit, position, request: cursorRequest })
+                const page = recordCursor.toPage({ pageRows, limit, position, tableExternalId, sort: sortWithFieldIds })
                 return paginationHelper.createPage(recordValues.keyByExternalId({ rows: page.rows, fields: returnFields }), page.cursor)
             },
         })
@@ -149,10 +150,15 @@ async function loadTable({ manager, projectId, tableExternalId }: LoadTableParam
     return { table, fields }
 }
 
-function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): DataSortKey[] {
+function sortWithInternalFieldIds({ sort, fields }: { sort: (TableV2SortKey & { value?: string | null })[], fields: TableV2Field[] }): RecordSortKey[] {
+    const sortedFieldExternalIds = sort.map((key) => key.fieldExternalId)
+    const repeatedFieldExternalId = sortedFieldExternalIds.find((externalId, index) => sortedFieldExternalIds.indexOf(externalId) !== index)
+    if (!isNil(repeatedFieldExternalId)) {
+        throw tableV2Errors.invalidListRequest(`The sort names the Field "${repeatedFieldExternalId}" more than once.`)
+    }
     return sort.map((key) => {
         const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId })
-        return { fieldId: field.id, type: field.type, order: key.order }
+        return { fieldExternalId: key.fieldExternalId, fieldId: field.id, type: field.type, order: key.order, startAfterValue: key.value }
     })
 }
 

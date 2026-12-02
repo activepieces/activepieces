@@ -71,6 +71,10 @@ export enum TableV2FilterOperator {
     EQ_MATCH_CASE = 'eq_cs',
     NEQ_MATCH_CASE = 'neq_cs',
     CO_MATCH_CASE = 'co_cs',
+    ANY_OF = 'any_of',
+    NONE_OF = 'none_of',
+    ANY_OF_MATCH_CASE = 'any_of_cs',
+    NONE_OF_MATCH_CASE = 'none_of_cs',
 }
 
 export enum TableV2SortOrder {

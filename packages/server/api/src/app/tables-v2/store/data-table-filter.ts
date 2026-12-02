@@ -1,4 +1,4 @@
-import { assertNotNullOrUndefined, FieldType, TableV2FilterOperator } from '@activepieces/shared'
+import { assertNotNullOrUndefined, FieldType, isNil, TableV2FilterOperator } from '@activepieces/shared'
 import { sqlNames } from './sql-names'
 
 function toWhere({ filters, fields }: ToWhereParams): SqlCondition {
@@ -6,148 +6,169 @@ function toWhere({ filters, fields }: ToWhereParams): SqlCondition {
         return TRUE
     }
     const fieldTypesById = new Map(fields.map((field) => [field.id, field.type]))
-    const sqlConditionsPerGroup = filters.map((group) => group.map((condition) => {
+    return or(filters.map((group, groupIndex) => and(group.map((condition, conditionIndex) => {
         const fieldType = fieldTypesById.get(condition.fieldId)
         assertNotNullOrUndefined(fieldType, `filter Field ${condition.fieldId}`)
-        return buildSqlCondition({ condition, fieldType })
-    }))
-    return or(sqlConditionsPerGroup.map((groupSqlConditions) => and(groupSqlConditions)))
+        return toCondition({ condition, fieldType, parameterName: `f${groupIndex}_${conditionIndex}` })
+    }))))
 }
 
 function and(conditions: SqlCondition[]): SqlCondition {
-    return conditions.length === 0 ? TRUE : join({ conditions, separator: ' AND ' })
+    return conditions.length === 0 ? TRUE : join({ conditions, operator: BooleanOperator.AND })
 }
 
 function or(conditions: SqlCondition[]): SqlCondition {
-    return conditions.length === 0 ? FALSE : join({ conditions, separator: ' OR ' })
+    return conditions.length === 0 ? FALSE : join({ conditions, operator: BooleanOperator.OR })
 }
 
-function buildSqlCondition({ condition, fieldType }: { condition: DataFilterCondition, fieldType: FieldType }): SqlCondition {
+function toCondition({ condition, fieldType, parameterName }: ToConditionParams): SqlCondition {
+    switch (fieldType) {
+        case FieldType.TEXT:
+            return textCondition({ condition, parameterName })
+        case FieldType.STATIC_DROPDOWN:
+            return dropdownCondition({ condition, parameterName })
+        case FieldType.NUMBER:
+        case FieldType.DATE:
+        case FieldType.DATETIME:
+            return comparisonCondition({ condition, fieldType, parameterName })
+    }
+}
+
+function textCondition({ condition, parameterName }: ConditionParams): SqlCondition {
     const field = sqlNames.field(condition.fieldId)
+    const text = `coalesce(${field}, '')`
+    const placeholder = `:${parameterName}`
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
+            return { sql: `(${field} IS NOT NULL AND ${field} <> '')`, parameters: {} }
         case TableV2FilterOperator.NOT_EXISTS:
-            return buildSqlConditionForPresence({ field, operator: condition.operator, fieldType })
-        default:
-            switch (fieldType) {
-                case FieldType.TEXT:
-                    return buildSqlConditionForText({ field, operator: condition.operator, value: String(condition.value) })
-                case FieldType.STATIC_DROPDOWN:
-                    return buildSqlConditionForDropdown({ field, fieldId: condition.fieldId, operator: condition.operator, value: String(condition.value) })
-                case FieldType.NUMBER:
-                case FieldType.DATE:
-                case FieldType.DATETIME:
-                    return buildSqlConditionForComparison({ field, operator: condition.operator, fieldType, value: String(condition.value) })
-            }
-    }
-}
-
-function buildSqlConditionForText({ field, operator, value }: TextConditionParams): SqlCondition {
-    const text = `coalesce(${field}, '')`
-    const sqlValueSlot = '$1'
-    switch (operator) {
+            return { sql: `(${field} IS NULL OR ${field} = '')`, parameters: {} }
         case TableV2FilterOperator.CO:
-            return { text: `${text} ILIKE ${sqlValueSlot} ESCAPE '\\'`, params: [containsPattern(value)] }
+            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.CO_MATCH_CASE:
-            return { text: `${text} LIKE ${sqlValueSlot} ESCAPE '\\'`, params: [containsPattern(value)] }
+            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.EQ:
-            return { text: `lower(${text}) = lower(${sqlValueSlot})`, params: [value] }
+            return { sql: `lower(${text}) = lower(${placeholder})`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ:
-            return { text: `lower(${text}) <> lower(${sqlValueSlot})`, params: [value] }
+            return { sql: `lower(${text}) <> lower(${placeholder})`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.EQ_MATCH_CASE:
-            return { text: `${text} = ${sqlValueSlot}`, params: [value] }
+            return { sql: `${text} = ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { text: `${text} <> ${sqlValueSlot}`, params: [value] }
+            return { sql: `${text} <> ${placeholder}`, parameters: { [parameterName]: condition.value } }
         default:
-            throw new Error(`operator ${operator} does not apply to a Text Field`)
+            throw new Error(`operator ${condition.operator} does not apply to a Text Field`)
     }
 }
 
-function buildSqlConditionForDropdown({ field, fieldId, operator, value }: DropdownConditionParams): SqlCondition {
-    const sqlFieldIdSlot = '$1'
-    const sqlValueSlot = '$2'
-    const optionIds = (match: string): string => `SELECT "id" FROM "table_v2_field_option" WHERE "fieldId" = ${sqlFieldIdSlot} AND ${match}`
-    switch (operator) {
+function dropdownCondition({ condition, parameterName }: ConditionParams): SqlCondition {
+    const field = sqlNames.field(condition.fieldId)
+    const optionFieldIdParameter = { [optionFieldParameterName(parameterName)]: condition.fieldId }
+    const valueIgnoringCase = `lower("value") = lower(:${parameterName})`
+    const valueMatchingCase = `"value" = :${parameterName}`
+    const listedIgnoringCase = `lower("value") IN (SELECT lower("listed") FROM unnest(CAST(:${parameterName} AS text[])) AS "listed")`
+    const listedMatchingCase = `"value" = ANY(CAST(:${parameterName} AS text[]))`
+    switch (condition.operator) {
+        case TableV2FilterOperator.EXISTS:
+            return { sql: `${field} IS NOT NULL`, parameters: {} }
+        case TableV2FilterOperator.NOT_EXISTS:
+            return { sql: `${field} IS NULL`, parameters: {} }
         case TableV2FilterOperator.EQ:
-            return { text: `${field} IN (${optionIds(`lower("value") = lower(${sqlValueSlot})`)})`, params: [fieldId, value] }
+            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: valueIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
         case TableV2FilterOperator.EQ_MATCH_CASE:
-            return { text: `${field} IN (${optionIds(`"value" = ${sqlValueSlot}`)})`, params: [fieldId, value] }
+            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: valueMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ:
-            return { text: `(${field} IS NULL OR ${field} NOT IN (${optionIds(`lower("value") = lower(${sqlValueSlot})`)}))`, params: [fieldId, value] }
+            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: valueIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { text: `(${field} IS NULL OR ${field} NOT IN (${optionIds(`"value" = ${sqlValueSlot}`)}))`, params: [fieldId, value] }
-        case TableV2FilterOperator.CO:
-            return { text: `${field} IN (${optionIds(`"value" ILIKE ${sqlValueSlot} ESCAPE '\\'`)})`, params: [fieldId, containsPattern(value)] }
-        case TableV2FilterOperator.CO_MATCH_CASE:
-            return { text: `${field} IN (${optionIds(`"value" LIKE ${sqlValueSlot} ESCAPE '\\'`)})`, params: [fieldId, containsPattern(value)] }
+            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: valueMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
+        case TableV2FilterOperator.ANY_OF:
+            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: listedIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
+        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
+            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: listedMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
+        case TableV2FilterOperator.NONE_OF:
+            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: listedIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
+        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
+            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: listedMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
         default:
-            throw new Error(`operator ${operator} does not apply to a Dropdown Field`)
+            throw new Error(`operator ${condition.operator} does not apply to a Dropdown Field`)
     }
 }
 
-function buildSqlConditionForComparison({ field, operator, fieldType, value }: ComparisonConditionParams): SqlCondition {
-    const sqlValueSlot = '$1'
-    switch (operator) {
+function hasOneOfOptions({ field, parameterName, optionTextCondition }: OptionMatchParams): string {
+    return `${field} IN (${matchingOptionIds({ parameterName, optionTextCondition })})`
+}
+
+function hasNoneOfOptions({ field, parameterName, optionTextCondition }: OptionMatchParams): string {
+    return `(${field} IS NULL OR ${field} NOT IN (${matchingOptionIds({ parameterName, optionTextCondition })}))`
+}
+
+function matchingOptionIds({ parameterName, optionTextCondition }: Omit<OptionMatchParams, 'field'>): string {
+    return `SELECT "id" FROM ${sqlNames.quoteIdentifier(sqlNames.OPTION_TABLE)} WHERE "fieldId" = :${optionFieldParameterName(parameterName)} AND ${optionTextCondition}`
+}
+
+function optionFieldParameterName(parameterName: string): string {
+    return `${parameterName}_field`
+}
+
+function comparisonCondition({ condition, fieldType, parameterName }: ComparisonConditionParams): SqlCondition {
+    const field = sqlNames.field(condition.fieldId)
+    const placeholder = `:${parameterName}`
+    switch (condition.operator) {
+        case TableV2FilterOperator.EXISTS:
+            return { sql: `${field} IS NOT NULL`, parameters: {} }
+        case TableV2FilterOperator.NOT_EXISTS:
+            return { sql: `${field} IS NULL`, parameters: {} }
         case TableV2FilterOperator.EQ:
-            return { text: `${field} = ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} = ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ:
-            return { text: `${field} IS DISTINCT FROM ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} IS DISTINCT FROM ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GT:
-            return { text: `${field} > ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} > ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GTE:
-            return { text: `${field} >= ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} >= ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.LT:
-            return { text: `${field} < ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} < ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.LTE:
-            return { text: `${field} <= ${sqlValueSlot}`, params: [value] }
+            return { sql: `${field} <= ${placeholder}`, parameters: { [parameterName]: condition.value } }
         default:
-            throw new Error(`operator ${operator} does not apply to a ${fieldType} Field`)
+            throw new Error(`operator ${condition.operator} does not apply to a ${fieldType} Field`)
     }
-}
-
-function buildSqlConditionForPresence({ field, operator, fieldType }: PresenceConditionParams): SqlCondition {
-    const emptyTextCounts = fieldType === FieldType.TEXT
-    if (operator === TableV2FilterOperator.EXISTS) {
-        return { text: emptyTextCounts ? `(${field} IS NOT NULL AND ${field} <> '')` : `${field} IS NOT NULL`, params: [] }
-    }
-    return { text: emptyTextCounts ? `(${field} IS NULL OR ${field} = '')` : `${field} IS NULL`, params: [] }
 }
 
 function containsPattern(value: string): string {
     return `%${sqlNames.escapeLikePattern(value)}%`
 }
 
-function join({ conditions, separator }: JoinParams): SqlCondition {
-    const joined = conditions.reduce<JoinedConditions>(
-        (soFar, condition) => {
-            const shiftedText = shiftPlaceholders({ text: condition.text, by: soFar.params.length })
-            return {
-                texts: [...soFar.texts, `(${shiftedText})`],
-                params: [...soFar.params, ...condition.params],
-            }
-        },
-        { texts: [], params: [] },
-    )
-    return { text: joined.texts.join(separator), params: joined.params }
+function join({ conditions, operator }: JoinParams): SqlCondition {
+    return {
+        sql: conditions.map((condition) => `(${condition.sql})`).join(` ${operator} `),
+        parameters: mergeParameters(conditions.map((condition) => condition.parameters)),
+    }
 }
 
-function shiftPlaceholders({ text, by }: { text: string, by: number }): string {
-    return text.replace(/\$(\d+)/g, (_, number: string) => `$${Number(number) + by}`)
+function mergeParameters(parameterSets: SqlParameters[]): SqlParameters {
+    return parameterSets.reduce<SqlParameters>((merged, parameters) => {
+        const boundTwice = Object.keys(parameters).find((name) => Object.hasOwn(merged, name))
+        if (!isNil(boundTwice)) {
+            throw new Error(`the SQL parameter ${boundTwice} is bound twice`)
+        }
+        return { ...merged, ...parameters }
+    }, {})
 }
 
-const TRUE: SqlCondition = { text: 'TRUE', params: [] }
-const FALSE: SqlCondition = { text: 'FALSE', params: [] }
+const TRUE: SqlCondition = { sql: 'TRUE', parameters: {} }
+const FALSE: SqlCondition = { sql: 'FALSE', parameters: {} }
 
 export const dataTableFilter = {
     toWhere,
     and,
     or,
-    FALSE,
 }
 
+export type SqlParameters = Record<string, unknown>
+
 export type SqlCondition = {
-    text: string
-    params: unknown[]
+    sql: string
+    parameters: SqlParameters
 }
 
 export type DataField = {
@@ -157,16 +178,17 @@ export type DataField = {
 
 export type DataFilterCondition =
     | { fieldId: string, operator: PresenceOperator }
-    | { fieldId: string, operator: Exclude<TableV2FilterOperator, PresenceOperator>, value: string }
+    | { fieldId: string, operator: OptionListOperator, values: string[] }
+    | { fieldId: string, operator: Exclude<TableV2FilterOperator, PresenceOperator | OptionListOperator>, value: string }
+
+enum BooleanOperator {
+    AND = 'AND',
+    OR = 'OR',
+}
 
 type JoinParams = {
     conditions: SqlCondition[]
-    separator: string
-}
-
-type JoinedConditions = {
-    texts: string[]
-    params: unknown[]
+    operator: BooleanOperator
 }
 
 type ToWhereParams = {
@@ -174,30 +196,31 @@ type ToWhereParams = {
     fields: DataField[]
 }
 
-type TextConditionParams = {
-    field: string
-    operator: TableV2FilterOperator
-    value: string
+type ToConditionParams = {
+    condition: DataFilterCondition
+    fieldType: FieldType
+    parameterName: string
 }
 
-type DropdownConditionParams = {
-    field: string
-    fieldId: string
-    operator: TableV2FilterOperator
-    value: string
+type ConditionParams = {
+    condition: DataFilterCondition
+    parameterName: string
 }
 
-type ComparisonConditionParams = {
-    field: string
-    operator: TableV2FilterOperator
+type ComparisonConditionParams = ConditionParams & {
     fieldType: FieldType.NUMBER | FieldType.DATE | FieldType.DATETIME
-    value: string
 }
 
 type PresenceOperator = TableV2FilterOperator.EXISTS | TableV2FilterOperator.NOT_EXISTS
 
-type PresenceConditionParams = {
+type OptionListOperator =
+    | TableV2FilterOperator.ANY_OF
+    | TableV2FilterOperator.NONE_OF
+    | TableV2FilterOperator.ANY_OF_MATCH_CASE
+    | TableV2FilterOperator.NONE_OF_MATCH_CASE
+
+type OptionMatchParams = {
     field: string
-    operator: PresenceOperator
-    fieldType: FieldType
+    parameterName: string
+    optionTextCondition: string
 }

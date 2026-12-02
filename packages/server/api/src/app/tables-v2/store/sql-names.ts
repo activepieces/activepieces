@@ -1,4 +1,5 @@
 import { ApId } from '@activepieces/shared'
+import { CURSOR_SELECT_PREFIX } from '../../helper/pagination/paginator'
 
 function quoteIdentifier(name: string): string {
     return `"${name.replaceAll('"', '""')}"`
@@ -17,11 +18,23 @@ function dataTableCreatedSeqIndex(tableId: string): string {
 }
 
 function field(fieldId: string): string {
-    return quoteIdentifier(`${FIELD_NAME_PREFIX}${assertServerId(fieldId)}`)
+    return quoteIdentifier(fieldName(fieldId))
+}
+
+function fieldName(fieldId: string): string {
+    return `${FIELD_NAME_PREFIX}${assertServerId(fieldId)}`
 }
 
 function optionJoinAlias(fieldId: string): string {
-    return quoteIdentifier(`o_${assertServerId(fieldId)}`)
+    return quoteIdentifier(optionJoinAliasName(fieldId))
+}
+
+function optionJoinAliasName(fieldId: string): string {
+    return `${OPTION_JOIN_ALIAS_PREFIX}${assertServerId(fieldId)}`
+}
+
+function cursorAlias(suffix: string): string {
+    return `${CURSOR_SELECT_PREFIX}${suffix}`
 }
 
 function escapeLikePattern(text: string): string {
@@ -47,10 +60,12 @@ function assertServerId(id: string): string {
     return id
 }
 
-const DATA_TABLE_SCHEMA = 'public'
-const DATA_ROW_ALIAS = 'r'
-const DATA_TABLE_PREFIX = 'ut_'
-const FIELD_NAME_PREFIX = 'c_'
+const DATA_TABLE_SCHEMA = 'public' as const
+const DATA_ROW_ALIAS = 'r' as const 
+const DATA_TABLE_PREFIX = 'ut_' as const
+const FIELD_NAME_PREFIX = 'c_' as const
+const OPTION_JOIN_ALIAS_PREFIX = 'o_' as const
+const OPTION_TABLE = 'table_v2_field_option' as const
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
 
 export const sqlNames = {
@@ -60,10 +75,14 @@ export const sqlNames = {
     dataTablePath,
     dataTableCreatedSeqIndex,
     field,
+    fieldName,
     optionJoinAlias,
+    cursorAlias,
+    optionJoinAliasName,
     isDataTableName,
     tableIdOfDataTableName,
     DATA_TABLE_SCHEMA,
     DATA_TABLE_PREFIX,
     DATA_ROW_ALIAS,
+    OPTION_TABLE,
 }

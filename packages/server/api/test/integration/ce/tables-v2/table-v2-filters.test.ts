@@ -93,7 +93,10 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ_MATCH_CASE, value: 'done' }]] })).toEqual([])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'DONE' }]] })).toEqual(['Ann', '', 'carl'])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ_MATCH_CASE, value: 'DONE' }]] })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
-        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO_MATCH_CASE, value: 'o' }]] })).toEqual(['Bob 50% off', 'carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['OPEN', 'done'] }]] })).toEqual(['Ann', 'Bob 50% off'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF_MATCH_CASE, value: ['OPEN', 'Done'] }]] })).toEqual(['Bob 50% off'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['OPEN'] }]] })).toEqual(['Bob 50% off', '', 'carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF_MATCH_CASE, value: ['OPEN'] }]] })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
     })
 
     it('trims filter values and option names, and compares stored text as written', async () => {
@@ -105,7 +108,7 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.EQ, value: ' Dave ' }]] })).toEqual([])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: ' dave ' }]] })).toEqual(['  Dave  '])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: ' bob ' }]] })).toEqual(['Bob 50% off'])
-        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO, value: ' prog ' }]] })).toEqual(['carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: [' in progress '] }]] })).toEqual(['carl'])
 
         const created = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Priority', type: FieldType.STATIC_DROPDOWN, externalId: 'priority', settings: { options: [' High ', 'Low'] } }, { query })
         expect(created.statusCode).toBe(StatusCodes.CREATED)
@@ -121,7 +124,10 @@ describe('Tables v2 record filters', () => {
 
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Done' }]] })).toEqual(['Bob 50% off'])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'Done' }]] })).toEqual(['Ann', '', 'carl'])
-        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO, value: 'O' }]] })).toEqual(['Ann', 'Bob 50% off', 'carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['Open', 'Done'] }]] })).toEqual(['Ann', 'Bob 50% off'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['Open', 'Done'] }]] })).toEqual(['', 'carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['Nope'] }]] })).toEqual([])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['Nope'] }]] })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Nope' }]] })).toEqual([])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'Nope' }]] })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
     })
@@ -138,6 +144,13 @@ describe('Tables v2 record filters', () => {
             [[{ fieldExternalId: 'amount', operator: TableV2FilterOperator.EQ_MATCH_CASE, value: '1' }]],
             [[{ fieldExternalId: 'due', operator: TableV2FilterOperator.CO_MATCH_CASE, value: '2026' }]],
             [[{ fieldExternalId: 'due', operator: TableV2FilterOperator.EQ, value: 'March' }]],
+            [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO, value: 'O' }]],
+            [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO_MATCH_CASE, value: 'O' }]],
+            [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.ANY_OF, value: ['Ann'] }]],
+            [[{ fieldExternalId: 'amount', operator: TableV2FilterOperator.NONE_OF, value: ['9'] }]],
+            [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: [] }]],
+            [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: 'Open' }]],
+            [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: ['Open'] }]],
             Array.from({ length: 301 }, () => [{ fieldExternalId: 'name', operator: TableV2FilterOperator.EXISTS }]),
         ]
 

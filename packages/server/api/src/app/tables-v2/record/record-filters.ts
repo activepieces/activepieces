@@ -23,9 +23,15 @@ function buildCondition({ condition, field }: { condition: TableV2FilterConditio
         case TableV2FilterOperator.NEQ:
         case TableV2FilterOperator.EQ_MATCH_CASE:
         case TableV2FilterOperator.NEQ_MATCH_CASE:
+            return { fieldId: field.id, operator: condition.operator, value: toTextFilterValue({ field, operator: condition.operator, value: condition.value }) }
         case TableV2FilterOperator.CO:
         case TableV2FilterOperator.CO_MATCH_CASE:
-            return { fieldId: field.id, operator: condition.operator, value: toTextFilterValue({ field, operator: condition.operator, value: condition.value }) }
+            return { fieldId: field.id, operator: condition.operator, value: toContainsFilterValue({ field, operator: condition.operator, value: condition.value }) }
+        case TableV2FilterOperator.ANY_OF:
+        case TableV2FilterOperator.NONE_OF:
+        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
+        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
+            return { fieldId: field.id, operator: condition.operator, values: toOptionFilterValues({ field, operator: condition.operator, values: condition.value }) }
         case TableV2FilterOperator.GT:
         case TableV2FilterOperator.GTE:
         case TableV2FilterOperator.LT:
@@ -45,6 +51,30 @@ function toTextFilterValue({ field, operator, value }: OperatorParams): string {
             if (operator === TableV2FilterOperator.EQ || operator === TableV2FilterOperator.NEQ) {
                 return toComparableFilterValue({ field, operator, value })
             }
+            throw unsupportedOperator({ field, operator })
+    }
+}
+
+function toContainsFilterValue({ field, operator, value }: OperatorParams): string {
+    switch (field.type) {
+        case FieldType.TEXT:
+            return String(value).trim()
+        case FieldType.STATIC_DROPDOWN:
+        case FieldType.NUMBER:
+        case FieldType.DATE:
+        case FieldType.DATETIME:
+            throw unsupportedOperator({ field, operator })
+    }
+}
+
+function toOptionFilterValues({ field, operator, values }: OptionListParams): string[] {
+    switch (field.type) {
+        case FieldType.STATIC_DROPDOWN:
+            return values.map((value) => value.trim())
+        case FieldType.TEXT:
+        case FieldType.NUMBER:
+        case FieldType.DATE:
+        case FieldType.DATETIME:
             throw unsupportedOperator({ field, operator })
     }
 }
@@ -86,4 +116,10 @@ type OperatorParams = {
     field: TableV2Field
     operator: TableV2FilterOperator
     value: string | number
+}
+
+type OptionListParams = {
+    field: TableV2Field
+    operator: TableV2FilterOperator
+    values: string[]
 }

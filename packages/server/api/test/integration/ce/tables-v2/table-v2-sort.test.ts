@@ -95,6 +95,7 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         const refused = [
             { sort: [{ fieldExternalId: 'missing', order: TableV2SortOrder.ASC }] },
             { sort: [{ fieldExternalId: 'name', order: 'UP' }] },
+            { sort: [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }, { fieldExternalId: 'name', order: TableV2SortOrder.DESC }] },
             { sort: Array.from({ length: 11 }, (_, index) => ({ fieldExternalId: index % 2 === 0 ? 'name' : 'amount', order: TableV2SortOrder.ASC })) },
             { fieldExternalIds: ['name', 'missing'] },
         ]
