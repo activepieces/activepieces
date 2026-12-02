@@ -131,6 +131,7 @@ import { pieceSyncService } from './pieces/piece-sync-service'
 import { billingProvider } from './platform/billing-provider'
 import { piecesReportModule } from './platform/pieces-report/pieces-report.module'
 import { platformConfigurationModule } from './platform/platform-configuration.module'
+import { platformSettingsStore } from './platform/platform-settings-store'
 import { platformModule } from './platform/platform.module'
 import { projectHooks } from './project/project-hooks'
 import { storeEntryModule } from './store-entry/store-entry.module'
@@ -362,6 +363,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     )
 
     await validateEnvPropsOnStartup(app.log)
+    await platformSettingsStore.init({ log: app.log })
 
     const edition = system.getEdition()
     app.log.info({

@@ -4,8 +4,9 @@ import {
     ApIdSchema,
     BaseColumnSchemaPart,
 } from '../database/database-common'
+import { EncryptedObject } from '../helper/encryption'
 
-export type PlatformConfigurationSchema = PlatformConfiguration & {
+export type PlatformConfigurationSchema = PlatformConfiguration & PlatformSettingsColumns & {
     platform: Platform
 }
 
@@ -38,6 +39,34 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
             type: 'jsonb',
             nullable: true,
         },
+        smtpHost: {
+            type: String,
+            nullable: true,
+        },
+        smtpPort: {
+            type: Number,
+            nullable: true,
+        },
+        smtpUsername: {
+            type: String,
+            nullable: true,
+        },
+        smtpPassword: {
+            type: 'jsonb',
+            nullable: true,
+        },
+        smtpSenderEmail: {
+            type: String,
+            nullable: true,
+        },
+        smtpSenderName: {
+            type: String,
+            nullable: true,
+        },
+        smtpTlsRejectUnauthorized: {
+            type: Boolean,
+            nullable: true,
+        },
     },
     indices: [
         {
@@ -59,3 +88,13 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
         },
     },
 })
+
+export type PlatformSettingsColumns = {
+    smtpHost: string | null
+    smtpPort: number | null
+    smtpUsername: string | null
+    smtpPassword: EncryptedObject | null
+    smtpSenderEmail: string | null
+    smtpSenderName: string | null
+    smtpTlsRejectUnauthorized: boolean | null
+}

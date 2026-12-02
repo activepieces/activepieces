@@ -1,6 +1,7 @@
 export * from './platform.model'
 export * from './platform.request'
 export * from './platform-configuration'
+export * from './platform-settings'
 export * from './concurrency-pool'
 export * from './sso-domain-verification'
 export * from './new-member-settings'
