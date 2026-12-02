@@ -126,11 +126,10 @@ export const generateTextAction = createAction({
       description: 'Sends an image with the prompt. Needs a vision model.',
       required: false,
       defaultValue: false,
-      reveals: ['image_url'],
     }),
     image_url: Property.ShortText({
       displayName: 'Image URL',
-      description: 'Public link to the image.',
+      description: 'Public link to the image. Used when Include Image is on.',
       placeholder: 'https://example.com/photo.jpg',
       required: false,
     }),
