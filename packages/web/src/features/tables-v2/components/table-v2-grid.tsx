@@ -127,6 +127,8 @@ function LoadedRecordsGrid({
   const { height } = useElementSize(containerRef);
   const saveCellChanges = tablesV2Hooks.useSaveCellChanges({
     tableExternalId,
+    sort: sorting.map(toSortKey),
+    fields,
   });
   const moveField = tablesV2Hooks.useMoveField({ tableExternalId });
   const rows = useMemo(
