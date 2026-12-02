@@ -20,6 +20,10 @@ export class AccountSettingsPage extends BasePage {
     return this.detailsCard().getByRole('button', { name: 'Edit name', exact: true });
   }
 
+  changeEmailButton(): Locator {
+    return this.detailsCard().getByTestId('change-email-button');
+  }
+
   nameEditor(): Locator {
     return this.page.getByTestId('account-name-editor');
   }
@@ -45,6 +49,10 @@ export class AccountSettingsPage extends BasePage {
 
   async expectName({ fullName }: { fullName: string }): Promise<void> {
     await expect(this.detailsCard().getByText(fullName, { exact: true })).toBeVisible();
+  }
+
+  async expectEmail({ email }: { email: string }): Promise<void> {
+    await expect(this.detailsCard().getByText(email, { exact: true })).toBeVisible();
   }
 
   countRequests({ matches }: { matches: (request: Request) => boolean }): () => number {

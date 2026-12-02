@@ -1,4 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
+import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Mail, User } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
@@ -6,17 +7,26 @@ import { ReactNode, useRef, useState } from 'react';
 import { adminSurface } from '@/app/components/admin';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
+import { emailChangeHooks } from '@/hooks/email-change-hooks';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
 
+import { ChangeEmailDialog } from './change-email-dialog';
 import { NameEditor } from './name-editor';
 
 export function AccountDetailsCard() {
   const { data: user } = userHooks.useCurrentUser();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const [isChangingEmail, setIsChangingEmail] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const editNameButtonRef = useRef<HTMLButtonElement>(null);
+  const changeEmailButtonRef = useRef<HTMLButtonElement>(null);
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+
+  const showChangeEmail = edition === ApEdition.CLOUD && !isNil(user);
+  emailChangeHooks.useCheck({ enabled: showChangeEmail });
 
   const closeNameEditor = () => {
     setIsEditingName(false);
@@ -57,7 +67,33 @@ export function AccountDetailsCard() {
           }
         />
       )}
-      <DetailRow icon={<Mail />} label={t('Email')} value={user?.email ?? ''} />
+      <DetailRow
+        icon={<Mail />}
+        label={t('Email')}
+        value={user?.email ?? ''}
+        action={
+          showChangeEmail && (
+            <Button
+              ref={changeEmailButtonRef}
+              type="button"
+              variant="link"
+              className="h-auto p-0 font-medium"
+              aria-label={t('Change email')}
+              data-testid="change-email-button"
+              onClick={() => setIsChangingEmail(true)}
+            >
+              {t('Change')}
+            </Button>
+          )
+        }
+      />
+      {showChangeEmail && (
+        <ChangeEmailDialog
+          open={isChangingEmail}
+          onOpenChange={setIsChangingEmail}
+          returnFocusRef={changeEmailButtonRef}
+        />
+      )}
     </section>
   );
 }
