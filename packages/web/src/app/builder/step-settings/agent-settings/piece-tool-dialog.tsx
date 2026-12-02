@@ -1,5 +1,9 @@
 import { isNil } from '@activepieces/core-utils';
-import { AgentTool, mcpToolNameUtils } from '@activepieces/shared';
+import {
+  AgentTool,
+  mcpToolNameUtils,
+  PieceAudienceFilter,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
 import { useMemo, useEffect } from 'react';
@@ -73,6 +77,7 @@ export function AgentPieceDialog({
     stepsHooks.useAllStepsMetadata({
       searchQuery: debouncedQuery,
       type: 'action',
+      audience: PieceAudienceFilter.AI,
     });
 
   const pieceMetadata = useMemo(() => {
