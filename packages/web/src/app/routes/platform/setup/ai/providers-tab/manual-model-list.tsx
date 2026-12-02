@@ -75,7 +75,7 @@ export function ManualModelList({
           value={draftType}
           onValueChange={(value) => setDraftType(modelTypeOf(value))}
         >
-          <SelectTrigger className="w-28 shrink-0" aria-label={t('Model Type')}>
+          <SelectTrigger className="w-32 shrink-0" aria-label={t('Model Type')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
