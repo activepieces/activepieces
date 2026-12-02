@@ -157,18 +157,25 @@ describe('connection check request', () => {
 		expect(captured).toHaveLength(1);
 	});
 
-	it('allows DoD with the delegated access mode', async () => {
-		const auth = appOnlyAuth({
-			cloud: cloudValue('US Government (DoD)'),
-			accessMode: scopeValue('Delegated — Commercial (Global)'),
-		});
+	it('allows DoD with the delegated access mode and checks the signed-in user inbox', async () => {
+		const auth: OAuth2PropertyValue = {
+			access_token: TOKEN,
+			props: {
+				cloud: cloudValue('US Government (DoD)'),
+				accessMode: scopeValue('Delegated — Commercial (Global)'),
+				tenant: 'common',
+			},
+			data: {},
+		};
 		const validate = microsoftOutlookAuth.validate;
 		if (!validate) {
 			throw new Error('auth.validate missing');
 		}
 		const result = await validate({ auth, server: SERVER });
 		expect(result).toEqual({ valid: true });
-		expect(captured[0].url.startsWith('https://dod-graph.microsoft.us/')).toBe(true);
+		expect(captured).toHaveLength(1);
+		expect(captured[0].url).toBe('https://dod-graph.microsoft.us/v1.0/me/mailFolders/inbox');
+		expect(captured[0].headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
 	});
 
 	it('DoD: an absolute nextLink on dod-graph keeps the host and the bearer token', async () => {
