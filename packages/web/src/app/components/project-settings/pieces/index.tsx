@@ -1,11 +1,14 @@
 import { isNil } from '@activepieces/core-utils';
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Info, Package, Puzzle, Tag, Hash, GitBranch } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  DataTable,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableInputPopover } from '@/components/custom/data-table/data-table-input-popover';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,7 +19,9 @@ import { PieceIcon, piecesHooks } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 
-const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
+const columns: DataTableColumnDef<
+  RowDataWithActions<PieceMetadataModelSummary>
+>[] = [
   {
     accessorKey: 'name',
     header: ({ column }) => (

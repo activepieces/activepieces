@@ -4,7 +4,6 @@ import {
   PropertyType,
 } from '@activepieces/pieces-framework';
 import { OAuth2GrantType, PieceScope, PieceType } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   CheckIcon,
@@ -29,7 +28,10 @@ import { DownloadPiecesReportButton } from '@/app/routes/platform/setup/pieces/d
 import { PieceActions } from '@/app/routes/platform/setup/pieces/piece-actions';
 import { SyncPiecesButton } from '@/app/routes/platform/setup/pieces/sync-pieces';
 import { ConfigurePieceOAuth2Dialog } from '@/app/routes/platform/setup/pieces/update-oauth2-dialog';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -64,124 +66,125 @@ export const PiecesListTab = () => {
   const { refetch: refetchPiecesOAuth2AppsMap } =
     oauthAppsQueries.usePiecesOAuth2AppsMap();
 
-  const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] =
-    useMemo(
-      () => [
-        {
-          accessorKey: 'displayName',
-          size: 300,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Name')}
-              icon={Puzzle}
-            />
-          ),
-          cell: ({ row }) => {
-            return (
-              <div className="flex items-center gap-2">
-                <PieceIcon
-                  size={'sm'}
-                  border={true}
-                  displayName={row.original.displayName}
-                  logoUrl={row.original.logoUrl}
-                  showTooltip={false}
-                />
-                <div className="flex flex-col gap-0.5">
-                  <span>{row.original.displayName}</span>
-                </div>
+  const columns: DataTableColumnDef<
+    RowDataWithActions<PieceMetadataModelSummary>
+  >[] = useMemo(
+    () => [
+      {
+        accessorKey: 'displayName',
+        size: 300,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Name')}
+            icon={Puzzle}
+          />
+        ),
+        cell: ({ row }) => {
+          return (
+            <div className="flex items-center gap-2">
+              <PieceIcon
+                size={'sm'}
+                border={true}
+                displayName={row.original.displayName}
+                logoUrl={row.original.logoUrl}
+                showTooltip={false}
+              />
+              <div className="flex flex-col gap-0.5">
+                <span>{row.original.displayName}</span>
               </div>
-            );
-          },
+            </div>
+          );
         },
-        {
-          accessorKey: 'packageName',
-          size: 250,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Package Name')}
-              icon={Hash}
-            />
-          ),
-          cell: ({ row }) => {
-            return <div className="text-left">{row.original.name}</div>;
-          },
+      },
+      {
+        accessorKey: 'packageName',
+        size: 250,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Package Name')}
+            icon={Hash}
+          />
+        ),
+        cell: ({ row }) => {
+          return <div className="text-left">{row.original.name}</div>;
         },
-        {
-          accessorKey: 'version',
-          size: 80,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Version')}
-              icon={GitBranch}
-            />
-          ),
-          cell: ({ row }) => {
-            return <div className="text-left">{row.original.version}</div>;
-          },
+      },
+      {
+        accessorKey: 'version',
+        size: 80,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Version')}
+            icon={GitBranch}
+          />
+        ),
+        cell: ({ row }) => {
+          return <div className="text-left">{row.original.version}</div>;
         },
-        {
-          id: 'actions',
-          size: 190,
-          cell: ({ row }) => {
-            return (
-              <div className="flex justify-end">
-                {shouldShowOauth2SettingForPiece(row.original) && (
-                  <ConfigurePieceOAuth2Dialog
-                    pieceName={row.original.name}
-                    onConfigurationDone={() => {
-                      refetchPieces();
-                      refetchPiecesOAuth2AppsMap();
-                    }}
-                    isEnabled={isEnabled}
-                  />
-                )}
-                <PieceActions
+      },
+      {
+        id: 'actions',
+        size: 190,
+        cell: ({ row }) => {
+          return (
+            <div className="flex justify-end">
+              {shouldShowOauth2SettingForPiece(row.original) && (
+                <ConfigurePieceOAuth2Dialog
                   pieceName={row.original.name}
+                  onConfigurationDone={() => {
+                    refetchPieces();
+                    refetchPiecesOAuth2AppsMap();
+                  }}
                   isEnabled={isEnabled}
                 />
-                {row.original.pieceType === PieceType.CUSTOM && (
-                  <ConfirmationDeleteDialog
-                    title={t('Delete {name}', { name: row.original.name })}
-                    entityName={t('Piece')}
-                    controlId={AdminControl.PIECES_DELETE_CONFIRM}
-                    message={t(
-                      'This will permanently delete this piece, all steps using it will fail.',
-                    )}
-                    mutationFn={async () => {
-                      await piecesApi.delete(row.original.id!);
-                      await refetchPieces();
-                    }}
-                    onError={(error) => {
-                      if (api.isError(error)) {
-                        const apError = error.response?.data as ApErrorParams;
-                        if (apError?.code === ErrorCode.VALIDATION) {
-                          toast.error(apError.params.message);
-                          return;
-                        }
+              )}
+              <PieceActions
+                pieceName={row.original.name}
+                isEnabled={isEnabled}
+              />
+              {row.original.pieceType === PieceType.CUSTOM && (
+                <ConfirmationDeleteDialog
+                  title={t('Delete {name}', { name: row.original.name })}
+                  entityName={t('Piece')}
+                  controlId={AdminControl.PIECES_DELETE_CONFIRM}
+                  message={t(
+                    'This will permanently delete this piece, all steps using it will fail.',
+                  )}
+                  mutationFn={async () => {
+                    await piecesApi.delete(row.original.id!);
+                    await refetchPieces();
+                  }}
+                  onError={(error) => {
+                    if (api.isError(error)) {
+                      const apError = error.response?.data as ApErrorParams;
+                      if (apError?.code === ErrorCode.VALIDATION) {
+                        toast.error(apError.params.message);
+                        return;
                       }
-                      toast.error(t('Failed to delete piece'));
-                    }}
+                    }
+                    toast.error(t('Failed to delete piece'));
+                  }}
+                >
+                  <Button
+                    {...adminControl(AdminControl.PIECES_DELETE_OPEN)}
+                    variant="ghost"
+                    size={'sm'}
+                    disabled={!isEnabled}
                   >
-                    <Button
-                      {...adminControl(AdminControl.PIECES_DELETE_OPEN)}
-                      variant="ghost"
-                      size={'sm'}
-                      disabled={!isEnabled}
-                    >
-                      <Trash className="size-4 text-danger-11" />
-                    </Button>
-                  </ConfirmationDeleteDialog>
-                )}
-              </div>
-            );
-          },
+                    <Trash className="size-4 text-danger-11" />
+                  </Button>
+                </ConfirmationDeleteDialog>
+              )}
+            </div>
+          );
         },
-      ],
-      [isEnabled, refetchPieces, refetchPiecesOAuth2AppsMap],
-    );
+      },
+    ],
+    [isEnabled, refetchPieces, refetchPiecesOAuth2AppsMap],
+  );
 
   return (
     <AdminPage fill>

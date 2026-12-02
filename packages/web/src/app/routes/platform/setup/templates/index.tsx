@@ -1,6 +1,5 @@
 import { Template, TemplateType } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
 import { useState, useMemo } from 'react';
@@ -14,7 +13,11 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+  BulkAction,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { FormattedDate } from '@/components/custom/formatted-date';
@@ -61,7 +64,9 @@ const PlatformTemplatesPage = () => {
     },
   });
 
-  const columnsWithCheckbox: ColumnDef<RowDataWithActions<Template>>[] = [
+  const columnsWithCheckbox: DataTableColumnDef<
+    RowDataWithActions<Template>
+  >[] = [
     {
       id: 'select',
       accessorKey: 'select',

@@ -6,13 +6,15 @@ import {
   UserInvitation,
   UserWithMetaInformation,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Info, Trash2, User, Shield, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
@@ -327,7 +329,9 @@ const PlatformInviteBadge = () => (
 
 export const membersTableColumns = ({
   refetch,
-}: MembersTableColumnsProps): (ColumnDef<RowDataWithActions<MemberRowData>> & {
+}: MembersTableColumnsProps): (DataTableColumnDef<
+  RowDataWithActions<MemberRowData>
+> & {
   accessorKey: string;
 })[] => [
   {
