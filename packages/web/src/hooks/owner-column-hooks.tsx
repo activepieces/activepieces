@@ -3,11 +3,11 @@ import {
   AppConnectionOwners,
   UserWithMetaInformation,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { User } from 'lucide-react';
 
 import {
+  DataTableColumnDef,
   DataTableFilters,
   DataWithId,
   RowDataWithActions,
@@ -18,9 +18,9 @@ import { useEmbedding } from '@/components/providers/embed-provider';
 import { ApAvatar } from '../components/custom/ap-avatar';
 
 function useOwnerColumn<T extends HasOwner | HasOwnerId>(
-  columns: ColumnDef<RowDataWithActions<T>, unknown>[],
+  columns: DataTableColumnDef<RowDataWithActions<T>, unknown>[],
   index: number,
-): ColumnDef<RowDataWithActions<T>, unknown>[] {
+): DataTableColumnDef<RowDataWithActions<T>, unknown>[] {
   const {
     embedState: { isEmbedded },
   } = useEmbedding();
@@ -28,7 +28,7 @@ function useOwnerColumn<T extends HasOwner | HasOwnerId>(
     return columns;
   }
 
-  const ownerColumn: ColumnDef<RowDataWithActions<T>, unknown> = {
+  const ownerColumn: DataTableColumnDef<RowDataWithActions<T>, unknown> = {
     accessorKey: 'owner',
     size: 180,
     header: ({ column }) => (

@@ -3,7 +3,6 @@ import {
   AppConnectionStatus,
   AppConnectionWithoutSensitiveData,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   CheckIcon,
@@ -31,6 +30,7 @@ import { ReconnectButtonDialog } from '@/app/connections/reconnect-button-dialog
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
 import {
+  DataTableColumnDef,
   BulkAction,
   CURSOR_QUERY_PARAM,
   DataTableFilters,
@@ -87,7 +87,7 @@ const GlobalConnectionsTable = () => {
   const { checkAccess } = useAuthorization();
   const location = useLocation();
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
     unknown
   >[] = [

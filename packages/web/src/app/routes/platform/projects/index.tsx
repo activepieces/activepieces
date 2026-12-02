@@ -1,6 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
 import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +12,11 @@ import {
   AdminPageHeader,
   adminPageResources,
 } from '@/app/components/admin';
-import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+  BulkAction,
+} from '@/components/custom/data-table';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -114,8 +117,8 @@ export default function ProjectsPage() {
     [platform],
   );
 
-  const columnsWithCheckbox: ColumnDef<
-    RowDataWithActions<ProjectWithLimits & { globalConnectionsCount: number }>
+  const columnsWithCheckbox: DataTableColumnDef<
+    RowDataWithActions<ProjectRowData>
   >[] = [
     {
       id: 'select',
@@ -221,11 +224,11 @@ export default function ProjectsPage() {
     ...columns,
   ];
 
-  const bulkActions: BulkAction<ProjectWithLimits>[] = useMemo(
+  const bulkActions: BulkAction<ProjectRowData>[] = useMemo(
     () => [
       {
         render: (
-          _: RowDataWithActions<ProjectWithLimits>[],
+          _: RowDataWithActions<ProjectRowData>[],
           resetSelection: () => void,
         ) => (
           <PlatformAdminProjectAlertSubscriptionBulkActions
@@ -239,7 +242,7 @@ export default function ProjectsPage() {
       },
       {
         render: (
-          _: RowDataWithActions<ProjectWithLimits>[],
+          _: RowDataWithActions<ProjectRowData>[],
           resetSelection: () => void,
         ) => {
           const deletableProjects = selectedRows.filter(
@@ -466,3 +469,5 @@ export default function ProjectsPage() {
     </AdminPage>
   );
 }
+
+type ProjectRowData = ProjectWithLimits & { globalConnectionsCount: number };

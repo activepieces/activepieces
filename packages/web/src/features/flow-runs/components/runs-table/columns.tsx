@@ -1,6 +1,5 @@
 import { isNil, SeekPage } from '@activepieces/core-utils';
 import { FlowRun, FlowRunStatus } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Archive,
@@ -14,7 +13,10 @@ import {
 } from 'lucide-react';
 import { Dispatch, SetStateAction } from 'react';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
@@ -67,7 +69,9 @@ export const runsTableColumns = ({
   onViewError,
   onViewRun,
   canViewInternalError,
-}: RunsTableColumnsProps): ColumnDef<RowDataWithActions<FlowRun>>[] => [
+}: RunsTableColumnsProps): DataTableColumnDef<
+  RowDataWithActions<FlowRun>
+>[] => [
   {
     id: 'select',
     accessorKey: 'select',

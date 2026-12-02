@@ -1,5 +1,4 @@
 import { PlatformRole, UserStatus } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Tag,
@@ -13,7 +12,10 @@ import {
 } from 'lucide-react';
 
 import { StatusDot } from '@/app/components/admin';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
@@ -27,7 +29,9 @@ import { cn } from '@/lib/utils';
 
 import { UserRowData } from './index';
 
-type ColumnDefWithAccessorKey = ColumnDef<RowDataWithActions<UserRowData>> & {
+type ColumnDefWithAccessorKey = DataTableColumnDef<
+  RowDataWithActions<UserRowData>
+> & {
   accessorKey: string;
 };
 

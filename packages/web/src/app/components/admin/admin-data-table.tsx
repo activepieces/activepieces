@@ -6,13 +6,9 @@ import {
 
 import { adminSurface } from './admin-surface';
 
-export function AdminDataTable<
-  TData extends DataWithId,
-  TValue,
-  Keys extends string,
->(
+export function AdminDataTable<TData extends DataWithId, Keys extends string>(
   props: Omit<
-    DataTableProps<TData, TValue, Keys>,
+    DataTableProps<TData, Keys>,
     'bordered' | 'frameClassName' | 'toolbarClassName'
   >,
 ) {
