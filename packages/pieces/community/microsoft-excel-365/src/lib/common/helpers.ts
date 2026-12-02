@@ -1,4 +1,5 @@
-import { Client } from '@microsoft/microsoft-graph-client';
+import { Client, GraphError } from '@microsoft/microsoft-graph-client';
+import { tryCatch } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from './microsoft-cloud';
 
 export function createMSGraphClient(accessToken: string, cloud?: string | null): Client {
@@ -30,7 +31,7 @@ export async function getLastUsedRow(
 	const client = createMSGraphClient(accessToken, cloud);
 
 	const response = await client
-		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/usedRange`)
+		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange`)
 		.get();
 
 	const usedRange = response.address.split('!')[1];
@@ -51,21 +52,35 @@ export function getDrivePath(storageSource: string, siteId?: string, documentId?
 	return `/sites/${siteId}/drives/${documentId}`;
 }
 
-export async function getHeaders(
-	accessToken: string,
-	drivePath: string,
-	workbookId: string,
-	worksheetId: string,
-	cloud?: string | null,
-) {
+export async function getHeaders({
+	accessToken,
+	drivePath,
+	workbookId,
+	worksheetId,
+	cloud,
+}: {
+	accessToken: string;
+	drivePath: string;
+	workbookId: string;
+	worksheetId: string;
+	cloud?: string | null;
+}): Promise<{ headers: (string | number | boolean)[]; startColumnIndex: number }> {
 	const client = createMSGraphClient(accessToken, cloud);
+	const worksheetPath = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`;
 
-	const response = await client
-		.api(
-			`${drivePath}/items/${workbookId}/workbook/worksheets/${worksheetId}/range(address='A1:ZZ1')/usedRange`
-		)
-		.get();
-	const columns = response.values?.[0] ?? [];
+	const { data: response, error } = await tryCatch(() =>
+		client.api(`${worksheetPath}/range(address='A1:ZZ1')/usedRange`).get()
+	);
+	if (error) {
+		if (error instanceof GraphError && error.statusCode === 404) {
+			await client.api(worksheetPath).get();
+			return { headers: [], startColumnIndex: 0 };
+		}
+		throw error;
+	}
 
-	return columns;
+	return {
+		headers: response.values?.[0] ?? [],
+		startColumnIndex: response.columnIndex ?? 0,
+	};
 }
