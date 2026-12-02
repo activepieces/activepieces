@@ -5,9 +5,7 @@ import type {
   ColumnPinningPosition,
   RowData,
   Table,
-} from "@tanstack/react-table";
-import type * as React from "react";
-
+} from '@tanstack/react-table';
 import {
   BaselineIcon,
   CalendarIcon,
@@ -27,9 +25,10 @@ import {
   Presentation,
   TextInitialIcon,
   ToggleRightIcon,
-} from "lucide-react";
+} from 'lucide-react';
+import type * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type {
   CellPosition,
   ColumnValueReader,
@@ -38,62 +37,62 @@ import type {
   DataGridColumnMeta,
   FileCellData,
   RowHeightValue,
-} from "@/components/custom/data-grid/lib/data-grid-types";
+} from '@/components/custom/data-grid/lib/data-grid-types';
 
 const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/;
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i;
 
-const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"]);
+const TRUTHY_BOOLEANS = new Set(['true', '1', 'yes', 'checked']);
 const VALID_BOOLEANS = new Set([
-  "true",
-  "false",
-  "1",
-  "0",
-  "yes",
-  "no",
-  "checked",
-  "unchecked",
+  'true',
+  'false',
+  '1',
+  '0',
+  'yes',
+  'no',
+  'checked',
+  'unchecked',
 ]);
 
-const CELL_KEY_SEPARATOR = "\u001f";
+const CELL_KEY_SEPARATOR = '\u001f';
 const SCROLLBAR_HITBOX_SIZE = 16;
 
 const ROW_HEIGHTS: Record<RowHeightValue, number> = {
   short: 36,
   medium: 56,
   tall: 76,
-  "extra-tall": 96,
+  'extra-tall': 96,
 };
 const LINE_COUNTS: Record<RowHeightValue, number> = {
   short: 1,
   medium: 2,
   tall: 3,
-  "extra-tall": 4,
+  'extra-tall': 4,
 };
 
 export function stringifyUnknown(value: unknown): string {
-  if (value == null) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') {
     return String(value);
   }
   if (value instanceof Date) return value.toISOString();
   try {
-    return JSON.stringify(value) ?? "";
+    return JSON.stringify(value) ?? '';
   } catch {
-    return "";
+    return '';
   }
 }
 
 export function getIsFileCellData(item: unknown): item is FileCellData {
   return (
     !!item &&
-    typeof item === "object" &&
-    "id" in item &&
-    "name" in item &&
-    "size" in item &&
-    "type" in item
+    typeof item === 'object' &&
+    'id' in item &&
+    'name' in item &&
+    'size' in item &&
+    'type' in item
   );
 }
 
@@ -102,8 +101,8 @@ export function getTextCellValue(value: unknown): string {
 }
 
 export function getNumberCellValue(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (typeof value !== "string" || value.trim() === "") return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 }
@@ -131,28 +130,28 @@ export function formatNumberForDisplay(
 }
 
 export function getBooleanCellValue(value: unknown): boolean {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "string") {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
     return TRUTHY_BOOLEANS.has(value.toLowerCase());
   }
   return value === 1;
 }
 
 export function getDateCellValue(value: unknown): string {
-  if (typeof value === "string") return value;
+  if (typeof value === 'string') return value;
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return formatDateToString(value);
   }
-  return "";
+  return '';
 }
 
 export function getOptionCellValue(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
+  return typeof value === 'string' ? value : undefined;
 }
 
 export function getOptionsCellValue(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === "string");
+  return value.filter((item): item is string => typeof item === 'string');
 }
 
 export function getFilesCellValue(value: unknown): FileCellData[] {
@@ -165,12 +164,12 @@ export function getEmptyCellValue(
   if (meta?.emptyValue !== undefined) return meta.emptyValue;
   if (meta?.editor && !meta.variant) return null;
   const variant = meta?.variant;
-  if (variant === "multi-select" || variant === "file") return [];
-  if (variant === "number" || variant === "date" || variant === "select") {
+  if (variant === 'multi-select' || variant === 'file') return [];
+  if (variant === 'number' || variant === 'date' || variant === 'select') {
     return null;
   }
-  if (variant === "boolean") return false;
-  return "";
+  if (variant === 'boolean') return false;
+  return '';
 }
 
 export function serializeCellValue(
@@ -179,8 +178,8 @@ export function serializeCellValue(
 ): string {
   if (meta?.formatValue) return meta.formatValue(value);
   const variant = meta?.variant;
-  if (variant === "file" || variant === "multi-select") {
-    return value ? JSON.stringify(value) : "";
+  if (variant === 'file' || variant === 'multi-select') {
+    return value ? JSON.stringify(value) : '';
   }
   return stringifyUnknown(value);
 }
@@ -196,29 +195,29 @@ export function parsePastedCellValue(
   if (meta?.editor && !meta.variant) return null;
 
   switch (meta?.variant) {
-    case "number": {
+    case 'number': {
       if (!text) return { value: null };
       const num = Number.parseFloat(text);
       return Number.isNaN(num) ? null : { value: num };
     }
-    case "boolean": {
+    case 'boolean': {
       if (!text) return { value: false };
       const lower = text.toLowerCase();
       return VALID_BOOLEANS.has(lower)
         ? { value: TRUTHY_BOOLEANS.has(lower) }
         : null;
     }
-    case "date": {
+    case 'date': {
       if (!text) return { value: null };
       const date = new Date(text);
       return Number.isNaN(date.getTime()) ? null : { value: date };
     }
-    case "select": {
+    case 'select': {
       if (!text) return { value: null };
       const matched = matchSelectOption(text, meta.options);
       return matched ? { value: matched } : null;
     }
-    case "multi-select": {
+    case 'multi-select': {
       const values = parseMultiSelectValues(text);
       const validated = values.flatMap((item) => {
         const matched = matchSelectOption(item, meta.options);
@@ -228,7 +227,7 @@ export function parsePastedCellValue(
         ? null
         : { value: validated };
     }
-    case "file": {
+    case 'file': {
       if (!text) return { value: [] };
       try {
         const parsed: unknown = JSON.parse(text);
@@ -241,9 +240,9 @@ export function parsePastedCellValue(
         return null;
       }
     }
-    case "url": {
-      if (!text) return { value: "" };
-      if (text[0] === "[" || text[0] === "{") return null;
+    case 'url': {
+      if (!text) return { value: '' };
+      if (text[0] === '[' || text[0] === '{') return null;
       try {
         new URL(text);
         return { value: text };
@@ -252,7 +251,7 @@ export function parsePastedCellValue(
       }
     }
     default:
-      return { value: text ? parseTextValue(text) : "" };
+      return { value: text ? parseTextValue(text) : '' };
   }
 }
 
@@ -263,7 +262,7 @@ export function parseTsv(
   if (text.startsWith('"') || text.includes('\t"')) {
     const rows: string[][] = [];
     let currentRow: string[] = [];
-    let currentField = "";
+    let currentField = '';
     let inQuotes = false;
     let i = 0;
     const pushRow = () => {
@@ -272,7 +271,7 @@ export function parseTsv(
         rows.push(currentRow);
       }
       currentRow = [];
-      currentField = "";
+      currentField = '';
     };
 
     while (i < text.length) {
@@ -291,17 +290,17 @@ export function parseTsv(
           i++;
         }
       } else {
-        if (char === '"' && currentField === "") {
+        if (char === '"' && currentField === '') {
           inQuotes = true;
           i++;
-        } else if (char === "\t") {
+        } else if (char === '\t') {
           currentRow.push(currentField);
-          currentField = "";
+          currentField = '';
           i++;
-        } else if (char === "\n") {
+        } else if (char === '\n') {
           pushRow();
           i++;
-        } else if (char === "\r" && nextChar === "\n") {
+        } else if (char === '\r' && nextChar === '\n') {
           pushRow();
           i += 2;
         } else {
@@ -315,7 +314,7 @@ export function parseTsv(
     return rows;
   }
 
-  const lines = text.split("\n").map((l) => l.replace(/\r$/, ""));
+  const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
   let maxTabCount = 0;
   for (const line of lines) {
     const n = countTabs(line);
@@ -326,33 +325,33 @@ export function parseTsv(
 
   const expectedTabCount = columnCount - 1;
   const rows: string[][] = [];
-  let buf = "";
+  let buf = '';
   let bufTabCount = 0;
 
   for (const line of lines) {
     const tc = countTabs(line);
 
     if (tc === expectedTabCount) {
-      if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
-      buf = "";
+      if (buf && bufTabCount === expectedTabCount) rows.push(buf.split('\t'));
+      buf = '';
       bufTabCount = 0;
-      rows.push(line.split("\t"));
+      rows.push(line.split('\t'));
     } else {
       buf = buf ? `${buf}\n${line}` : line;
       bufTabCount += tc;
       if (bufTabCount === expectedTabCount) {
-        rows.push(buf.split("\t"));
-        buf = "";
+        rows.push(buf.split('\t'));
+        buf = '';
         bufTabCount = 0;
       }
     }
   }
 
-  if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"));
+  if (buf && bufTabCount === expectedTabCount) rows.push(buf.split('\t'));
 
   return rows.length > 0
     ? rows
-    : lines.filter((l) => l.length > 0).map((l) => l.split("\t"));
+    : lines.filter((l) => l.length > 0).map((l) => l.split('\t'));
 }
 
 export function getCellKey(rowId: string, columnId: string) {
@@ -361,7 +360,7 @@ export function getCellKey(rowId: string, columnId: string) {
 
 export function parseCellKey(cellKey: string): CellPosition {
   const separatorIndex = cellKey.indexOf(CELL_KEY_SEPARATOR);
-  if (separatorIndex === -1) return { rowId: "", columnId: "" };
+  if (separatorIndex === -1) return { rowId: '', columnId: '' };
   return {
     rowId: cellKey.slice(0, separatorIndex),
     columnId: cellKey.slice(separatorIndex + CELL_KEY_SEPARATOR.length),
@@ -372,7 +371,7 @@ export function getRowCellSelectionKey(
   bounds: CellSelectionBounds[],
   rowIndex: number,
 ) {
-  let key = "";
+  let key = '';
   for (const bound of bounds) {
     if (rowIndex < bound.minRowIndex || rowIndex > bound.maxRowIndex) continue;
     key += `${bound.minColumnIndex}:${bound.maxColumnIndex},`;
@@ -453,7 +452,7 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
   const { header, meta } = column.columnDef;
   if (meta?.label) return meta.label;
 
-  return typeof header === "string" ? header : column.id;
+  return typeof header === 'string' ? header : column.id;
 }
 
 export function getColumnVariantOptions<
@@ -474,26 +473,26 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   label: string;
 } | null {
   switch (meta?.variant) {
-    case "text":
-      return { label: "Short text", icon: BaselineIcon };
-    case "long-text":
-      return { label: "Long text", icon: TextInitialIcon };
-    case "number":
-      return { label: "Number", icon: HashIcon };
-    case "url":
-      return { label: "URL", icon: LinkIcon };
-    case "boolean":
-      return meta.control === "switch"
-        ? { label: "Switch", icon: ToggleRightIcon }
-        : { label: "Checkbox", icon: CheckSquareIcon };
-    case "select":
-      return { label: "Select", icon: ListIcon };
-    case "multi-select":
-      return { label: "Multi-select", icon: ListChecksIcon };
-    case "date":
-      return { label: "Date", icon: CalendarIcon };
-    case "file":
-      return { label: "File", icon: FileIcon };
+    case 'text':
+      return { label: 'Short text', icon: BaselineIcon };
+    case 'long-text':
+      return { label: 'Long text', icon: TextInitialIcon };
+    case 'number':
+      return { label: 'Number', icon: HashIcon };
+    case 'url':
+      return { label: 'URL', icon: LinkIcon };
+    case 'boolean':
+      return meta.control === 'switch'
+        ? { label: 'Switch', icon: ToggleRightIcon }
+        : { label: 'Checkbox', icon: CheckSquareIcon };
+    case 'select':
+      return { label: 'Select', icon: ListIcon };
+    case 'multi-select':
+      return { label: 'Multi-select', icon: ListChecksIcon };
+    case 'date':
+      return { label: 'Date', icon: CalendarIcon };
+    case 'file':
+      return { label: 'File', icon: FileIcon };
     default:
       return null;
   }
@@ -516,13 +515,13 @@ export function getColumnBorderVisibility<TData extends RowData>({
 }) {
   const isPinned = column.getIsPinned();
   const isFirstRightPinnedColumn =
-    isPinned === "end" && column.getIsFirstColumn("end");
+    isPinned === 'end' && column.getIsFirstColumn('end');
   const isLastRightPinnedColumn =
-    isPinned === "end" && column.getIsLastColumn("end");
+    isPinned === 'end' && column.getIsLastColumn('end');
 
   const nextIsPinned = nextColumn?.getIsPinned();
   const isBeforeRightPinned =
-    nextIsPinned === "end" && nextColumn?.getIsFirstColumn("end");
+    nextIsPinned === 'end' && nextColumn?.getIsFirstColumn('end');
 
   const showEndBorder = !isBeforeRightPinned && !isLastRightPinnedColumn;
   const showStartBorder = isFirstRightPinnedColumn;
@@ -534,15 +533,15 @@ export function getColumnBorderVisibility<TData extends RowData>({
 }
 
 type WindowedColumnEntry<T> =
-  | { type: "column"; item: T; colIndex: number }
-  | { type: "spacer"; key: string; size: number };
+  | { type: 'column'; item: T; colIndex: number }
+  | { type: 'spacer'; key: string; size: number };
 
 export function getWindowedColumns<T>(
   items: T[],
   columnWindow: ColumnWindow | null,
 ): WindowedColumnEntry<T>[] {
   if (!columnWindow) {
-    return items.map((item, colIndex) => ({ type: "column", item, colIndex }));
+    return items.map((item, colIndex) => ({ type: 'column', item, colIndex }));
   }
 
   const { startCount, centerCount, centerStart, centerEnd } = columnWindow;
@@ -550,7 +549,7 @@ export function getWindowedColumns<T>(
 
   for (let colIndex = 0; colIndex < startCount; colIndex++) {
     const item = items[colIndex];
-    if (item !== undefined) entries.push({ type: "column", item, colIndex });
+    if (item !== undefined) entries.push({ type: 'column', item, colIndex });
   }
 
   let offset = centerStart;
@@ -561,18 +560,18 @@ export function getWindowedColumns<T>(
     if (item === undefined) continue;
     if (windowItem.start > offset) {
       entries.push({
-        type: "spacer",
-        key: spacerCount++ === 0 ? "spacer-start" : `spacer-${spacerCount}`,
+        type: 'spacer',
+        key: spacerCount++ === 0 ? 'spacer-start' : `spacer-${spacerCount}`,
         size: windowItem.start - offset,
       });
     }
-    entries.push({ type: "column", item, colIndex });
+    entries.push({ type: 'column', item, colIndex });
     offset = windowItem.end;
   }
   if (centerEnd > offset) {
     entries.push({
-      type: "spacer",
-      key: "spacer-end",
+      type: 'spacer',
+      key: 'spacer-end',
       size: centerEnd - offset,
     });
   }
@@ -583,7 +582,7 @@ export function getWindowedColumns<T>(
     colIndex++
   ) {
     const item = items[colIndex];
-    if (item !== undefined) entries.push({ type: "column", item, colIndex });
+    if (item !== undefined) entries.push({ type: 'column', item, colIndex });
   }
 
   return entries;
@@ -596,21 +595,21 @@ export function getColumnPinningStyle<TData extends RowData>(
 
   return {
     insetInlineStart:
-      isPinned === "start" ? `${column.getStart("start")}px` : undefined,
+      isPinned === 'start' ? `${column.getStart('start')}px` : undefined,
     insetInlineEnd:
-      isPinned === "end" ? `${column.getAfter("end")}px` : undefined,
-    position: isPinned ? "sticky" : "relative",
-    background: "var(--gray-1)",
+      isPinned === 'end' ? `${column.getAfter('end')}px` : undefined,
+    position: isPinned ? 'sticky' : 'relative',
+    background: 'var(--gray-1)',
     width: column.getSize(),
     zIndex: isPinned ? 20 : undefined,
   };
 }
 
 export const CELL_TINTS = {
-  tinted: "bg-(--cell-tint,var(--gray-1))",
-  selected: "[--cell-tint:var(--accent-3)]",
-  activeSearchMatch: "[--cell-tint:var(--warning-5)]",
-  searchMatch: "[--cell-tint:var(--warning-3)]",
+  tinted: 'bg-(--cell-tint,var(--gray-1))',
+  selected: '[--cell-tint:var(--accent-3)]',
+  activeSearchMatch: '[--cell-tint:var(--warning-5)]',
+  searchMatch: '[--cell-tint:var(--warning-3)]',
 } as const;
 
 export function getCellLayoutStyle({
@@ -623,16 +622,16 @@ export function getCellLayoutStyle({
   pinnedOffset: number;
 }): React.CSSProperties {
   return {
-    insetInlineStart: pinned === "start" ? `${pinnedOffset}px` : undefined,
-    insetInlineEnd: pinned === "end" ? `${pinnedOffset}px` : undefined,
-    position: pinned ? "sticky" : "relative",
+    insetInlineStart: pinned === 'start' ? `${pinnedOffset}px` : undefined,
+    insetInlineEnd: pinned === 'end' ? `${pinnedOffset}px` : undefined,
+    position: pinned ? 'sticky' : 'relative',
     width,
     zIndex: pinned ? 20 : undefined,
   };
 }
 
 export function getHeaderSizeVar(headerId: string) {
-  return getSizeVar("header", headerId);
+  return getSizeVar('header', headerId);
 }
 
 export function getColumnFitSize({
@@ -649,45 +648,47 @@ export function getColumnFitSize({
   wrapperContentSize?: number;
 }): number | null {
   const cellElements = gridElement.querySelectorAll<HTMLElement>(
-    `:is([data-slot="data-grid-header-cell"], [data-slot="data-grid-cell"])[data-column-id="${CSS.escape(columnId)}"]`,
+    `:is([data-slot="data-grid-header-cell"], [data-slot="data-grid-cell"])[data-column-id="${CSS.escape(
+      columnId,
+    )}"]`,
   );
   if (cellElements.length === 0) return null;
 
   let cellChromeSize = 0;
   for (const cellElement of cellElements) {
-    if (cellElement.dataset.slot !== "data-grid-cell") continue;
+    if (cellElement.dataset.slot !== 'data-grid-cell') continue;
     cellChromeSize =
       cellElement.getBoundingClientRect().width - cellElement.clientWidth;
     break;
   }
 
-  const measurer = document.createElement("div");
-  measurer.setAttribute("aria-hidden", "true");
+  const measurer = document.createElement('div');
+  measurer.setAttribute('aria-hidden', 'true');
   Object.assign(measurer.style, {
-    position: "absolute",
-    top: "0",
-    insetInlineStart: "0",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    visibility: "hidden",
-    pointerEvents: "none",
-    contain: "layout style",
+    position: 'absolute',
+    top: '0',
+    insetInlineStart: '0',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    contain: 'layout style',
   });
 
   for (const cellElement of cellElements) {
     const clone = cellElement.cloneNode(true) as HTMLElement;
-    clone.removeAttribute("id");
+    clone.removeAttribute('id');
     Object.assign(clone.style, {
-      position: "static",
-      width: "max-content",
-      minWidth: "0",
-      maxWidth: "none",
+      position: 'static',
+      width: 'max-content',
+      minWidth: '0',
+      maxWidth: 'none',
     });
-    for (const element of clone.querySelectorAll<HTMLElement>("*")) {
-      element.style.whiteSpace = "nowrap";
-      element.style.flexWrap = "nowrap";
-      element.style.webkitLineClamp = "unset";
+    for (const element of clone.querySelectorAll<HTMLElement>('*')) {
+      element.style.whiteSpace = 'nowrap';
+      element.style.flexWrap = 'nowrap';
+      element.style.webkitLineClamp = 'unset';
     }
     measurer.append(clone);
   }
@@ -732,7 +733,7 @@ export function getTabTargetCell({
   let nextRowIndex = rowIndex;
   let nextColIndex = colIndex;
 
-  while (true) {
+  for (;;) {
     nextColIndex += step;
     if (nextColIndex >= columnIds.length) {
       nextColIndex = 0;
@@ -767,12 +768,12 @@ function parseMultiSelectValues(text: string): string[] {
   try {
     const parsed: unknown = JSON.parse(text);
     if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string");
+      return parsed.filter((item): item is string => typeof item === 'string');
     }
   } catch {
     // Falls back to comma-separated values.
   }
-  return text ? text.split(",").map((item) => item.trim()) : [];
+  return text ? text.split(',').map((item) => item.trim()) : [];
 }
 
 function parseTextValue(text: string): unknown {
@@ -783,10 +784,10 @@ function parseTextValue(text: string): unknown {
 
   const firstChar = text[0];
   if (
-    firstChar !== "[" &&
-    firstChar !== "{" &&
-    firstChar !== "t" &&
-    firstChar !== "f"
+    firstChar !== '[' &&
+    firstChar !== '{' &&
+    firstChar !== 't' &&
+    firstChar !== 'f'
   ) {
     return text;
   }
@@ -795,18 +796,18 @@ function parseTextValue(text: string): unknown {
     const parsed: unknown = JSON.parse(text);
     if (Array.isArray(parsed)) {
       if (parsed.length > 0 && parsed.every(getIsFileCellData)) {
-        return parsed.map((file) => file.name).join(", ");
+        return parsed.map((file) => file.name).join(', ');
       }
-      if (parsed.every((item) => typeof item === "string")) {
-        return parsed.join(", ");
+      if (parsed.every((item) => typeof item === 'string')) {
+        return parsed.join(', ');
       }
-    } else if (typeof parsed === "boolean") {
-      return parsed ? "Checked" : "Unchecked";
+    } else if (typeof parsed === 'boolean') {
+      return parsed ? 'Checked' : 'Unchecked';
     }
   } catch {
     const lower = text.toLowerCase();
-    if (lower === "true" || lower === "false") {
-      return lower === "true" ? "Checked" : "Unchecked";
+    if (lower === 'true' || lower === 'false') {
+      return lower === 'true' ? 'Checked' : 'Unchecked';
     }
   }
   return text;
@@ -814,7 +815,7 @@ function parseTextValue(text: string): unknown {
 
 function countTabs(s: string): number {
   let n = 0;
-  for (let i = 0; i < s.length; i++) if (s[i] === "\t") n++;
+  for (let i = 0; i < s.length; i++) if (s[i] === '\t') n++;
   return n;
 }
 
@@ -826,13 +827,13 @@ let rootFontScale: number | null = null;
 
 export function getRootFontScale(): number {
   if (rootFontScale !== null) return rootFontScale;
-  if (typeof document === "undefined") return 1;
+  if (typeof document === 'undefined') return 1;
   const fontSize = Number.parseFloat(
     getComputedStyle(document.documentElement).fontSize,
   );
   rootFontScale = fontSize > 0 ? fontSize / 16 : 1;
   window.addEventListener(
-    "resize",
+    'resize',
     () => {
       rootFontScale = null;
     },
@@ -854,7 +855,7 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   targetCell: HTMLDivElement;
   tableRef: React.RefObject<Table<DataGridFeatures, TData> | null>;
   viewportOffset: number;
-  direction?: "left" | "right" | "home" | "end";
+  direction?: 'left' | 'right' | 'home' | 'end';
   isRtl: boolean;
 }): void {
   const { container, targetCell, tableRef, direction, viewportOffset, isRtl } =
@@ -907,8 +908,8 @@ export function scrollCellIntoView<TData extends RowData>(params: {
     }
   } else {
     const shouldScrollRight = isActuallyRtl
-      ? direction === "right" || direction === "home"
-      : direction === "right" || direction === "end";
+      ? direction === 'right' || direction === 'home'
+      : direction === 'right' || direction === 'end';
 
     if (shouldScrollRight) {
       scrollDelta = cellRect.right - viewportRight;
@@ -926,7 +927,9 @@ export function getCellElement(
   columnId: string,
 ) {
   return container.querySelector<HTMLDivElement>(
-    `[data-slot="data-grid-cell"]:not([data-preview])[data-row-id="${escapeAttributeValue(rowId)}"][data-column-id="${escapeAttributeValue(columnId)}"]`,
+    `[data-slot="data-grid-cell"]:not([data-preview])[data-row-id="${escapeAttributeValue(
+      rowId,
+    )}"][data-column-id="${escapeAttributeValue(columnId)}"]`,
   );
 }
 
@@ -943,8 +946,8 @@ export function getIsInPopover(element: unknown): boolean {
   if (!(element instanceof Element)) return false;
 
   return (
-    element.closest("[data-grid-cell-editor]") !== null ||
-    element.closest("[data-grid-popover]") !== null ||
+    element.closest('[data-grid-cell-editor]') !== null ||
+    element.closest('[data-grid-popover]') !== null ||
     element.closest("[data-slot='dropdown-menu-content']") !== null ||
     element.closest("[data-slot='popover-content']") !== null ||
     element.closest("[data-slot='select-content']") !== null ||
@@ -971,7 +974,7 @@ export function getIsPointOnScrollbar(
   if (!container) return false;
 
   const rect = container.getBoundingClientRect();
-  const isRtl = getComputedStyle(container).direction === "rtl";
+  const isRtl = getComputedStyle(container).direction === 'rtl';
 
   if (container.scrollHeight > container.clientHeight) {
     const edgeDistance = isRtl ? clientX - rect.left : rect.right - clientX;
@@ -1010,7 +1013,7 @@ export function insertTextAtSelection(
   const inserted = execInsertText(text);
   if (inserted && element.value !== valueBeforeInsert) return;
 
-  element.setRangeText(text, start, end, "end");
+  element.setRangeText(text, start, end, 'end');
   dispatchInsertTextInput(element, text);
 }
 
@@ -1039,16 +1042,16 @@ export function moveCaretToEnd(element: HTMLElement) {
   selection?.removeAllRanges();
   selection?.addRange(range);
   element.scrollLeft =
-    getComputedStyle(element).direction === "rtl"
+    getComputedStyle(element).direction === 'rtl'
       ? -element.scrollWidth
       : element.scrollWidth;
 }
 
 export function getUrlHref(urlString: string): string {
   const trimmed = urlString.trim();
-  if (!trimmed || UNSAFE_PROTOCOL_REGEX.test(trimmed)) return "";
+  if (!trimmed || UNSAFE_PROTOCOL_REGEX.test(trimmed)) return '';
 
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed;
   }
 
@@ -1058,7 +1061,7 @@ export function getUrlHref(urlString: string): string {
 export function parseLocalDate(dateStr: unknown): Date | null {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return dateStr;
-  if (typeof dateStr !== "string") return null;
+  if (typeof dateStr !== 'string') return null;
   const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr);
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
@@ -1076,21 +1079,21 @@ export function parseLocalDate(dateStr: unknown): Date | null {
 
 export function formatDateToString(date: Date): string {
   const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
 export function formatDateForDisplay(dateStr: unknown): string {
   const date = parseLocalDate(dateStr);
-  if (!date) return typeof dateStr === "string" ? dateStr : "";
+  if (!date) return typeof dateStr === 'string' ? dateStr : '';
   return date.toLocaleDateString();
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes <= 0 || !Number.isFinite(bytes)) return "0 B";
+  if (bytes <= 0 || !Number.isFinite(bytes)) return '0 B';
   const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
+  const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.min(
     sizes.length - 1,
     Math.floor(Math.log(bytes) / Math.log(k)),
@@ -1101,29 +1104,29 @@ export function formatFileSize(bytes: number): string {
 export function getFileIcon(
   type: string,
 ): React.ComponentType<React.SVGProps<SVGSVGElement>> {
-  if (type.startsWith("image/")) return FileImage;
-  if (type.startsWith("video/")) return FileVideo;
-  if (type.startsWith("audio/")) return FileAudio;
-  if (type.includes("pdf")) return FileText;
-  if (type.includes("zip") || type.includes("rar")) return FileArchive;
+  if (type.startsWith('image/')) return FileImage;
+  if (type.startsWith('video/')) return FileVideo;
+  if (type.startsWith('audio/')) return FileAudio;
+  if (type.includes('pdf')) return FileText;
+  if (type.includes('zip') || type.includes('rar')) return FileArchive;
   if (
-    type.includes("word") ||
-    type.includes("document") ||
-    type.includes("doc")
+    type.includes('word') ||
+    type.includes('document') ||
+    type.includes('doc')
   ) {
     return FileText;
   }
   if (
-    type.includes("sheet") ||
-    type.includes("excel") ||
-    type.includes("xls")
+    type.includes('sheet') ||
+    type.includes('excel') ||
+    type.includes('xls')
   ) {
     return FileSpreadsheet;
   }
   if (
-    type.includes("presentation") ||
-    type.includes("powerpoint") ||
-    type.includes("ppt")
+    type.includes('presentation') ||
+    type.includes('powerpoint') ||
+    type.includes('ppt')
   ) {
     return Presentation;
   }
@@ -1132,21 +1135,21 @@ export function getFileIcon(
 
 export function execInsertText(text: string) {
   return (
-    typeof document.execCommand === "function" &&
-    document.execCommand("insertText", false, text)
+    typeof document.execCommand === 'function' &&
+    document.execCommand('insertText', false, text)
   );
 }
 
 function escapeAttributeValue(value: string) {
-  return value.replace(/["\\]/g, "\\$&");
+  return value.replace(/["\\]/g, '\\$&');
 }
 
 function dispatchInsertTextInput(element: HTMLElement, text: string) {
   element.dispatchEvent(
-    new InputEvent("input", {
+    new InputEvent('input', {
       bubbles: true,
       data: text,
-      inputType: "insertText",
+      inputType: 'insertText',
     }),
   );
 }
@@ -1177,12 +1180,12 @@ export function revokeFileObjectUrls<TData extends RowData>(
 
   const keptUrls = new Set<string>();
   for (const row of data) {
-    if (typeof row !== "object" || row === null) continue;
+    if (typeof row !== 'object' || row === null) continue;
     for (const value of Object.values(row)) {
       if (!Array.isArray(value)) continue;
       for (const file of value) {
         const url = (file as { url?: unknown } | null)?.url;
-        if (typeof url === "string" && urls.has(url)) keptUrls.add(url);
+        if (typeof url === 'string' && urls.has(url)) keptUrls.add(url);
       }
     }
   }
@@ -1192,5 +1195,5 @@ export function revokeFileObjectUrls<TData extends RowData>(
 }
 
 function getSizeVar(prefix: string, id: string) {
-  return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, "\\$&")}-size) * 1px)`;
+  return `calc(var(--${prefix}-${id.replace(/[^\w-]/g, '\\$&')}-size) * 1px)`;
 }

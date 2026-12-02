@@ -1,6 +1,6 @@
-import * as React from "react";
+import * as React from 'react';
 
-import { getRootFontScale } from "@/components/custom/data-grid/lib/data-grid-utils";
+import { getRootFontScale } from '@/components/custom/data-grid/lib/data-grid-utils';
 
 const MAX_CACHED_BADGE_WIDTHS = 1000;
 const badgeWidthCache = new Map<string, number>();
@@ -26,7 +26,7 @@ interface GetBadgeListWidthProps<T> {
 export function getBadgeListWidth<T>({
   items,
   getLabel,
-  cacheKeyPrefix = "",
+  cacheKeyPrefix = '',
   iconSize,
   maxWidth,
   containerPadding = DEFAULT_CONTAINER_PADDING,
@@ -66,7 +66,7 @@ export function getBadgeOverflow<T>({
   getLabel,
   containerWidth: outerWidth,
   lineCount,
-  cacheKeyPrefix = "",
+  cacheKeyPrefix = '',
   containerPadding = DEFAULT_CONTAINER_PADDING,
   badgeGap = DEFAULT_BADGE_GAP,
   overflowBadgeWidth = DEFAULT_OVERFLOW_BADGE_WIDTH,
@@ -193,7 +193,7 @@ function measureBadgeWidth({
       (maxWidth ? Math.min(textWidth, maxWidth) : textWidth),
   );
 
-  if (document.fonts?.status !== "loading") {
+  if (document.fonts?.status !== 'loading') {
     if (badgeWidthCache.size >= MAX_CACHED_BADGE_WIDTHS) {
       const oldestKey = badgeWidthCache.keys().next().value;
       if (oldestKey !== undefined) badgeWidthCache.delete(oldestKey);
@@ -208,7 +208,7 @@ let measureFont: string | null = null;
 
 function measureTextWidth(text: string): number {
   if (!measureContext) {
-    measureContext = document.createElement("canvas").getContext("2d");
+    measureContext = document.createElement('canvas').getContext('2d');
   }
   if (!measureContext) return text.length * 7;
 

@@ -2,41 +2,41 @@ import type {
   Cell,
   ColumnPinningPosition,
   RowData,
-} from "@tanstack/react-table";
-import type * as React from "react";
+} from '@tanstack/react-table';
+import type * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 
-export type Direction = "ltr" | "rtl";
+export type Direction = 'ltr' | 'rtl';
 
-export type RowHeightValue = "short" | "medium" | "tall" | "extra-tall";
+export type RowHeightValue = 'short' | 'medium' | 'tall' | 'extra-tall';
 
 export type NavigationDirection =
-  | "up"
-  | "down"
-  | "left"
-  | "right"
-  | "home"
-  | "end"
-  | "ctrl+up"
-  | "ctrl+down"
-  | "ctrl+home"
-  | "ctrl+end"
-  | "pageup"
-  | "pagedown"
-  | "pageleft"
-  | "pageright"
-  | "tab"
-  | "shift+tab";
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'home'
+  | 'end'
+  | 'ctrl+up'
+  | 'ctrl+down'
+  | 'ctrl+home'
+  | 'ctrl+end'
+  | 'pageup'
+  | 'pagedown'
+  | 'pageleft'
+  | 'pageright'
+  | 'tab'
+  | 'shift+tab';
 
 export interface ColumnSelectOption {
   label: string;
   value: string;
   count?: number;
-  icon?: React.ComponentType<React.ComponentProps<"svg">>;
+  icon?: React.ComponentType<React.ComponentProps<'svg'>>;
 }
 
-export type PlainColumnVariant = "text" | "long-text" | "url" | "date";
+export type PlainColumnVariant = 'text' | 'long-text' | 'url' | 'date';
 
 export interface ColumnVariantOptions {
   number: {
@@ -46,12 +46,12 @@ export interface ColumnVariantOptions {
     format?: Intl.NumberFormatOptions;
   };
   boolean: {
-    control?: "checkbox" | "switch";
+    control?: 'checkbox' | 'switch';
   };
   select: {
     options: ColumnSelectOption[];
   };
-  "multi-select": {
+  'multi-select': {
     options: ColumnSelectOption[];
   };
   file: {
@@ -74,7 +74,7 @@ export type ColumnVariantMeta =
 
 export type DataGridColumnMeta = {
   label?: string;
-  icon?: React.ComponentType<React.ComponentProps<"svg">>;
+  icon?: React.ComponentType<React.ComponentProps<'svg'>>;
   editor?: React.ComponentType<CellEditorProps>;
   parseValue?: (text: string) => unknown;
   formatValue?: (value: unknown) => string;
@@ -145,13 +145,13 @@ export interface CellChange {
 }
 
 export type DataChangeReason =
-  | "edit"
-  | "paste"
-  | "update-cells"
-  | "add-rows"
-  | "delete-rows"
-  | "undo"
-  | "redo";
+  | 'edit'
+  | 'paste'
+  | 'update-cells'
+  | 'add-rows'
+  | 'delete-rows'
+  | 'undo'
+  | 'redo';
 
 export interface DataChangeDetails<TData = unknown> {
   reason: DataChangeReason;
@@ -167,13 +167,13 @@ export interface AddRowsOptions {
 
 export type CreateRowDetails =
   | {
-      reason: "add-row-press";
+      reason: 'add-row-press';
       event?:
         | React.MouseEvent<HTMLDivElement>
         | React.KeyboardEvent<HTMLDivElement>;
     }
-  | { reason: "insert-below"; event: KeyboardEvent; afterRowId: string }
-  | { reason: "paste"; event?: undefined };
+  | { reason: 'insert-below'; event: KeyboardEvent; afterRowId: string }
+  | { reason: 'paste'; event?: undefined };
 
 export interface UndoRedoState {
   canUndo: boolean;
@@ -224,7 +224,7 @@ export interface PasteResult {
 }
 
 export interface ClipboardNotice {
-  variant: "success" | "error";
+  variant: 'success' | 'error';
   message: string;
   paste?: PasteResult;
 }
@@ -242,46 +242,46 @@ export interface PasteDialogState {
 }
 
 export type TextFilterOperator =
-  | "contains"
-  | "notContains"
-  | "equals"
-  | "notEquals"
-  | "startsWith"
-  | "endsWith"
-  | "isEmpty"
-  | "isNotEmpty";
+  | 'contains'
+  | 'notContains'
+  | 'equals'
+  | 'notEquals'
+  | 'startsWith'
+  | 'endsWith'
+  | 'isEmpty'
+  | 'isNotEmpty';
 
 export type NumberFilterOperator =
-  | "equals"
-  | "notEquals"
-  | "lessThan"
-  | "lessThanOrEqual"
-  | "greaterThan"
-  | "greaterThanOrEqual"
-  | "isBetween"
-  | "isEmpty"
-  | "isNotEmpty";
+  | 'equals'
+  | 'notEquals'
+  | 'lessThan'
+  | 'lessThanOrEqual'
+  | 'greaterThan'
+  | 'greaterThanOrEqual'
+  | 'isBetween'
+  | 'isEmpty'
+  | 'isNotEmpty';
 
 export type DateFilterOperator =
-  | "equals"
-  | "notEquals"
-  | "before"
-  | "after"
-  | "onOrBefore"
-  | "onOrAfter"
-  | "isBetween"
-  | "isEmpty"
-  | "isNotEmpty";
+  | 'equals'
+  | 'notEquals'
+  | 'before'
+  | 'after'
+  | 'onOrBefore'
+  | 'onOrAfter'
+  | 'isBetween'
+  | 'isEmpty'
+  | 'isNotEmpty';
 
 export type SelectFilterOperator =
-  | "is"
-  | "isNot"
-  | "isAnyOf"
-  | "isNoneOf"
-  | "isEmpty"
-  | "isNotEmpty";
+  | 'is'
+  | 'isNot'
+  | 'isAnyOf'
+  | 'isNoneOf'
+  | 'isEmpty'
+  | 'isNotEmpty';
 
-export type BooleanFilterOperator = "isTrue" | "isFalse";
+export type BooleanFilterOperator = 'isTrue' | 'isFalse';
 
 export type FilterOperator =
   | TextFilterOperator

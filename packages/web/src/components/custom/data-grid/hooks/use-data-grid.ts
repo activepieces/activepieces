@@ -1,5 +1,3 @@
-import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual";
-
 import {
   type CellSelectionState,
   type ColumnDef,
@@ -13,19 +11,13 @@ import {
   type TableState,
   type Updater,
   useTable,
-} from "@tanstack/react-table";
-import * as React from "react";
-import { toast } from "sonner";
+} from '@tanstack/react-table';
+import type { Virtualizer, VirtualizerOptions } from '@tanstack/react-virtual';
+import * as React from 'react';
+import { toast } from 'sonner';
 
-import type {
-  CellPosition,
-  ClipboardNotice,
-  CreateRowDetails,
-  DataChangeDetails,
-  NavigationDirection,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
-import { useValueAsRef } from "@/components/custom/data-grid/hooks/use-value-as-ref";
+import { useDirection } from '@/components/custom/data-grid/direction';
+import { useValueAsRef } from '@/components/custom/data-grid/hooks/use-value-as-ref';
 import {
   announce,
   type DataGridMessages,
@@ -34,11 +26,18 @@ import {
   getIsSameCellValue,
   getRowSelectionMessage,
   getSortingKey,
-} from "@/components/custom/data-grid/lib/data-grid-announcer";
+} from '@/components/custom/data-grid/lib/data-grid-announcer';
 import {
   type DataGridFeatures,
   dataGridFeatures,
-} from "@/components/custom/data-grid/lib/data-grid-features";
+} from '@/components/custom/data-grid/lib/data-grid-features';
+import type {
+  CellPosition,
+  ClipboardNotice,
+  CreateRowDetails,
+  DataChangeDetails,
+  NavigationDirection,
+} from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   getCellElement,
   getCellFocusTarget,
@@ -55,8 +54,7 @@ import {
   renderDefaultCell,
   revokeFileObjectUrls,
   scrollCellIntoView,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { useDirection } from "@/components/custom/data-grid/direction";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
 
 const OVERSCAN = 6;
 const VIEWPORT_OFFSET = 1;
@@ -68,15 +66,15 @@ const AUTO_SCROLL_SPEED_RAMP_ZONE = AUTO_SCROLL_EDGE_ZONE * 3;
 const AUTO_SCROLL_MIN_SPEED = 8;
 const AUTO_SCROLL_MAX_SPEED = 40;
 const AUTO_SCROLL_SELECTION_THROTTLE_MS = 32;
-const UTILITY_COLUMN_IDS = new Set(["select", "actions"]);
-const SEARCH_SHORTCUT_KEY = "f";
+const UTILITY_COLUMN_IDS = new Set(['select', 'actions']);
+const SEARCH_SHORTCUT_KEY = 'f';
 const GRID_ENTRY_KEYS = new Set([
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "Home",
-  "End",
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
 ]);
 
 interface EditSession {
@@ -86,10 +84,8 @@ interface EditSession {
   newValue?: unknown;
 }
 
-interface UseDataGridProps<TData extends RowData> extends Omit<
-  TableOptions<DataGridFeatures, TData>,
-  "features"
-> {
+interface UseDataGridProps<TData extends RowData>
+  extends Omit<TableOptions<DataGridFeatures, TData>, 'features'> {
   overscan?: number;
   autoFocus?: boolean | Partial<CellPosition>;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
@@ -154,15 +150,15 @@ function useDataGrid<TData extends RowData>({
         return column ? getColumnLabel(column) : null;
       };
 
-      if (reason === "undo" || reason === "redo") {
+      if (reason === 'undo' || reason === 'redo') {
         const message = getHistoryMessage(messagesRef.current, reason, {
           cellCount: changes.length,
           columnLabel: getChangedColumnLabel(),
-          addedRowCount: (reason === "undo"
+          addedRowCount: (reason === 'undo'
             ? details.removedRows
             : details.addedRows
           ).length,
-          removedRowCount: (reason === "undo"
+          removedRowCount: (reason === 'undo'
             ? details.addedRows
             : details.removedRows
           ).length,
@@ -171,7 +167,7 @@ function useDataGrid<TData extends RowData>({
         return;
       }
 
-      if (reason !== "edit" || !firstChange || !lastChange) return;
+      if (reason !== 'edit' || !firstChange || !lastChange) return;
 
       const editSession = editSessionRef.current;
       if (
@@ -229,7 +225,7 @@ function useDataGrid<TData extends RowData>({
       if (rowIndex === -1) return false;
 
       if (shouldScroll) {
-        rowVirtualizerRef.current?.scrollToIndex(rowIndex, { align: "auto" });
+        rowVirtualizerRef.current?.scrollToIndex(rowIndex, { align: 'auto' });
       }
 
       const cellElement = getCellElement(container, cell.rowId, cell.columnId);
@@ -239,7 +235,7 @@ function useDataGrid<TData extends RowData>({
           .findIndex((column) => column.id === cell.columnId);
         if (shouldScroll && centerIndex !== -1) {
           columnVirtualizerRef.current?.scrollToIndex(centerIndex, {
-            align: "auto",
+            align: 'auto',
           });
         }
         return false;
@@ -251,7 +247,7 @@ function useDataGrid<TData extends RowData>({
           targetCell: cellElement,
           tableRef,
           viewportOffset: VIEWPORT_OFFSET,
-          isRtl: dir === "rtl",
+          isRtl: dir === 'rtl',
         });
       }
       if (shouldFocus) {
@@ -385,8 +381,8 @@ function useDataGrid<TData extends RowData>({
             },
             {
               mode: currentTable.getIsCellSelected(rowId, columnId)
-                ? "exclude"
-                : "include",
+                ? 'exclude'
+                : 'include',
             },
           );
           currentTable.setEditingCell(null);
@@ -402,7 +398,7 @@ function useDataGrid<TData extends RowData>({
         }
       }
 
-      if (columnId !== "select") currentTable.clearRowSelection();
+      if (columnId !== 'select') currentTable.clearRowSelection();
 
       if (
         !getHasCellRangeSelection(ranges) &&
@@ -481,7 +477,7 @@ function useDataGrid<TData extends RowData>({
     (updater: Updater<ColumnVisibilityState>) => {
       const currentTable = tableRef.current;
       if (!currentTable) return;
-      makeStateUpdater("columnVisibility", currentTable)(updater);
+      makeStateUpdater('columnVisibility', currentTable)(updater);
 
       const focusedColumnId = getFocusedCell()?.columnId;
       if (
@@ -545,7 +541,7 @@ function useDataGrid<TData extends RowData>({
         });
       }
 
-      makeStateUpdater("rowSelection", currentTable)(newRowSelection);
+      makeStateUpdater('rowSelection', currentTable)(newRowSelection);
       currentTable.setCellSelection(ranges);
       if (!isUtilityCellFocused) {
         currentTable.setEditingCell(null);
@@ -567,7 +563,7 @@ function useDataGrid<TData extends RowData>({
     );
 
   const dataGridBodyEventHandlers = React.useMemo<
-    React.ComponentProps<"div">
+    React.ComponentProps<'div'>
   >(() => {
     let hoveredCellKey: string | null = null;
 
@@ -683,7 +679,7 @@ function useDataGrid<TData extends RowData>({
       enableCellEditing,
       onRowSelectionChange,
       onColumnVisibilityChange,
-      columnResizeMode: "onChange",
+      columnResizeMode: 'onChange',
       columnResizeDirection: dir,
       dir,
     };
@@ -742,7 +738,7 @@ function useDataGrid<TData extends RowData>({
 
   const isFirefox = React.useSyncExternalStore(
     React.useCallback(() => () => {}, []),
-    React.useCallback(() => navigator.userAgent.includes("Firefox"), []),
+    React.useCallback(() => navigator.userAgent.includes('Firefox'), []),
     React.useCallback(() => false, []),
   );
 
@@ -756,7 +752,7 @@ function useDataGrid<TData extends RowData>({
   }, [isFirefox, table.state.columnPinning]);
 
   const rowVirtualizerOptions = React.useMemo<
-    Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">
+    Pick<VirtualizerOptions<HTMLDivElement, Element>, 'overscan'>
   >(() => ({ overscan }), [overscan]);
 
   const skipDataGridTabStop = React.useCallback(() => {
@@ -779,7 +775,7 @@ function useDataGrid<TData extends RowData>({
         row = await createRow(trigger);
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Failed to add row",
+          error instanceof Error ? error.message : 'Failed to add row',
         );
         return;
       }
@@ -788,7 +784,7 @@ function useDataGrid<TData extends RowData>({
 
       const [rowId] = currentTable.addRows(
         [row],
-        trigger.reason === "insert-below"
+        trigger.reason === 'insert-below'
           ? { afterRowId: trigger.afterRowId }
           : undefined,
       );
@@ -807,7 +803,7 @@ function useDataGrid<TData extends RowData>({
         | React.KeyboardEvent<HTMLDivElement>,
     ) =>
       addRow(
-        { reason: "add-row-press", event },
+        { reason: 'add-row-press', event },
         getNavigableColumnIds().find(getIsDataColumnId),
       ),
     [addRow, getNavigableColumnIds, getIsDataColumnId],
@@ -816,7 +812,9 @@ function useDataGrid<TData extends RowData>({
   const getColumnHeaderTrigger = React.useCallback((columnId: string) => {
     return (
       headerRef.current?.querySelector<HTMLElement>(
-        `[data-slot="data-grid-header-cell"][data-column-id="${CSS.escape(columnId)}"] :is(button, [role="checkbox"])`,
+        `[data-slot="data-grid-header-cell"][data-column-id="${CSS.escape(
+          columnId,
+        )}"] :is(button, [role="checkbox"])`,
       ) ?? null
     );
   }, []);
@@ -860,7 +858,7 @@ function useDataGrid<TData extends RowData>({
   const onColumnHeaderKeyDown = React.useCallback(
     (event: KeyboardEvent, columnId: string) => {
       const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
-      const isHorizontalArrow = key === "ArrowLeft" || key === "ArrowRight";
+      const isHorizontalArrow = key === 'ArrowLeft' || key === 'ArrowRight';
       if (ctrlKey || metaKey || (altKey && (shiftKey || !isHorizontalArrow))) {
         return false;
       }
@@ -871,7 +869,7 @@ function useDataGrid<TData extends RowData>({
       const headerIndex = headerColumnIds.indexOf(columnId);
       if (headerIndex === -1) return false;
 
-      const isRtl = dir === "rtl";
+      const isRtl = dir === 'rtl';
 
       function focusColumnHeaderAt(index: number) {
         const targetColumnId = headerColumnIds[index];
@@ -898,9 +896,9 @@ function useDataGrid<TData extends RowData>({
       }
 
       switch (key) {
-        case "ArrowLeft":
-        case "ArrowRight": {
-          const step = (key === "ArrowRight") !== isRtl ? 1 : -1;
+        case 'ArrowLeft':
+        case 'ArrowRight': {
+          const step = (key === 'ArrowRight') !== isRtl ? 1 : -1;
           if (altKey) {
             resizeColumnBy(step * COLUMN_RESIZE_STEP);
           } else if (shiftKey) {
@@ -911,15 +909,15 @@ function useDataGrid<TData extends RowData>({
           }
           break;
         }
-        case "Home":
+        case 'Home':
           focusColumnHeaderAt(0);
           break;
-        case "End":
+        case 'End':
           focusColumnHeaderAt(headerColumnIds.length - 1);
           break;
-        case "ArrowUp":
+        case 'ArrowUp':
           break;
-        case "ArrowDown": {
+        case 'ArrowDown': {
           // Stops the menu trigger from opening its menu.
           event.stopPropagation();
           const firstRowId = getRowIdAtDisplayIndex(0);
@@ -928,9 +926,9 @@ function useDataGrid<TData extends RowData>({
           focusCell(firstRowId, columnId);
           break;
         }
-        case "Escape":
+        case 'Escape':
           return true;
-        case "Tab":
+        case 'Tab':
           if (shiftKey) {
             if (headerIndex === 0) {
               skipDataGridTabStop();
@@ -989,7 +987,7 @@ function useDataGrid<TData extends RowData>({
       }
 
       if (currentTable.getSearchOpen() && !currentTable.getEditingCell()) {
-        if (key === "Enter") {
+        if (key === 'Enter') {
           event.preventDefault();
           if (shiftKey) {
             currentTable.goToPrevSearchMatch();
@@ -998,7 +996,7 @@ function useDataGrid<TData extends RowData>({
           }
           return;
         }
-        if (key === "Escape") {
+        if (key === 'Escape') {
           event.preventDefault();
           currentTable.closeSearch();
           return;
@@ -1021,7 +1019,7 @@ function useDataGrid<TData extends RowData>({
 
       if (
         isCtrlPressed &&
-        (key === "Backspace" || key === "Delete") &&
+        (key === 'Backspace' || key === 'Delete') &&
         !propsRef.current.readOnly &&
         propsRef.current.enableRowDeletion
       ) {
@@ -1063,7 +1061,7 @@ function useDataGrid<TData extends RowData>({
 
       if (
         !headerColumnId &&
-        (key === "ContextMenu" || (shiftKey && key === "F10"))
+        (key === 'ContextMenu' || (shiftKey && key === 'F10'))
       ) {
         event.preventDefault();
         const container = dataGridRef.current;
@@ -1073,7 +1071,7 @@ function useDataGrid<TData extends RowData>({
         if (!cellElement) return;
         const rect = cellElement.getBoundingClientRect();
         currentTable.openContextMenu({
-          x: dir === "rtl" ? rect.right : rect.left,
+          x: dir === 'rtl' ? rect.right : rect.left,
           y: rect.bottom,
         });
         return;
@@ -1086,11 +1084,11 @@ function useDataGrid<TData extends RowData>({
       if (
         isUtilityCellFocused &&
         shiftKey &&
-        (key.startsWith("Arrow") ||
-          key === "Home" ||
-          key === "End" ||
-          key === "PageUp" ||
-          key === "PageDown")
+        (key.startsWith('Arrow') ||
+          key === 'Home' ||
+          key === 'End' ||
+          key === 'PageUp' ||
+          key === 'PageDown')
       ) {
         event.preventDefault();
         return;
@@ -1099,13 +1097,13 @@ function useDataGrid<TData extends RowData>({
       const canCopyCells =
         !isUtilityCellFocused || currentTable.getHasRowSelection();
 
-      if (isCtrlPressed && !shiftKey && key === "a") {
+      if (isCtrlPressed && !shiftKey && key === 'a') {
         event.preventDefault();
         currentTable.selectAllDataCells();
         return;
       }
 
-      if (isCtrlPressed && !shiftKey && key === "c" && canCopyCells) {
+      if (isCtrlPressed && !shiftKey && key === 'c' && canCopyCells) {
         event.preventDefault();
         void currentTable.copySelectedCells();
         return;
@@ -1114,7 +1112,7 @@ function useDataGrid<TData extends RowData>({
       if (
         isCtrlPressed &&
         !shiftKey &&
-        key === "x" &&
+        key === 'x' &&
         canCopyCells &&
         !propsRef.current.readOnly
       ) {
@@ -1127,7 +1125,7 @@ function useDataGrid<TData extends RowData>({
         propsRef.current.enablePaste &&
         isCtrlPressed &&
         !shiftKey &&
-        key === "v" &&
+        key === 'v' &&
         !isUtilityCellFocused &&
         !propsRef.current.readOnly
       ) {
@@ -1137,7 +1135,7 @@ function useDataGrid<TData extends RowData>({
       }
 
       if (
-        (key === "Delete" || key === "Backspace") &&
+        (key === 'Delete' || key === 'Backspace') &&
         !isCtrlPressed &&
         !isUtilityCellFocused &&
         !propsRef.current.readOnly
@@ -1161,7 +1159,7 @@ function useDataGrid<TData extends RowData>({
       }
 
       if (
-        key === "Enter" &&
+        key === 'Enter' &&
         shiftKey &&
         !propsRef.current.readOnly &&
         propsRef.current.createRow
@@ -1172,20 +1170,20 @@ function useDataGrid<TData extends RowData>({
           : focusedCell.columnId;
 
         void addRow(
-          { reason: "insert-below", event, afterRowId: focusedCell.rowId },
+          { reason: 'insert-below', event, afterRowId: focusedCell.rowId },
           currentColumnId,
         );
         return;
       }
 
-      const isRtl = dir === "rtl";
+      const isRtl = dir === 'rtl';
 
       switch (key) {
-        case "ArrowUp":
+        case 'ArrowUp':
           if (altKey && !isCtrlPressed && !shiftKey) {
-            direction = "pageup";
+            direction = 'pageup';
           } else if (isCtrlPressed) {
-            direction = "ctrl+up";
+            direction = 'ctrl+up';
           } else if (
             !shiftKey &&
             getRowDisplayIndex(currentTable, focusedCell.rowId) === 0 &&
@@ -1194,53 +1192,53 @@ function useDataGrid<TData extends RowData>({
             event.preventDefault();
             return;
           } else {
-            direction = "up";
+            direction = 'up';
           }
           break;
-        case "ArrowDown":
+        case 'ArrowDown':
           if (altKey && !isCtrlPressed && !shiftKey) {
-            direction = "pagedown";
+            direction = 'pagedown';
           } else {
-            direction = isCtrlPressed ? "ctrl+down" : "down";
+            direction = isCtrlPressed ? 'ctrl+down' : 'down';
           }
           break;
-        case "ArrowLeft":
+        case 'ArrowLeft':
           if (isCtrlPressed) {
-            direction = isRtl ? "end" : "home";
+            direction = isRtl ? 'end' : 'home';
           } else {
-            direction = "left";
+            direction = 'left';
           }
           break;
-        case "ArrowRight":
+        case 'ArrowRight':
           if (isCtrlPressed) {
-            direction = isRtl ? "home" : "end";
+            direction = isRtl ? 'home' : 'end';
           } else {
-            direction = "right";
+            direction = 'right';
           }
           break;
-        case "Home":
-          direction = isCtrlPressed ? "ctrl+home" : "home";
+        case 'Home':
+          direction = isCtrlPressed ? 'ctrl+home' : 'home';
           break;
-        case "End":
-          direction = isCtrlPressed ? "ctrl+end" : "end";
+        case 'End':
+          direction = isCtrlPressed ? 'ctrl+end' : 'end';
           break;
-        case "PageUp":
-          direction = altKey ? "pageleft" : "pageup";
+        case 'PageUp':
+          direction = altKey ? 'pageleft' : 'pageup';
           break;
-        case "PageDown":
-          direction = altKey ? "pageright" : "pagedown";
+        case 'PageDown':
+          direction = altKey ? 'pageright' : 'pagedown';
           break;
-        case "Escape":
+        case 'Escape':
           if (event.defaultPrevented) return;
           if (hasCellRangeSelection || currentTable.getHasRowSelection()) {
             event.preventDefault();
             currentTable.clearSelection();
           }
           return;
-        case "Tab": {
+        case 'Tab': {
           if (isCtrlPressed || altKey) return;
 
-          direction = shiftKey ? "shift+tab" : "tab";
+          direction = shiftKey ? 'shift+tab' : 'tab';
           if (!currentTable.getNavigationTarget(focusedCell, direction)) {
             if (shiftKey) skipDataGridTabStop();
             return;
@@ -1252,7 +1250,7 @@ function useDataGrid<TData extends RowData>({
       if (!direction) return;
       event.preventDefault();
 
-      const extend = shiftKey && key !== "Tab";
+      const extend = shiftKey && key !== 'Tab';
       const pageSize = rowVirtualizerRef.current?.getVirtualItems().length;
 
       if (!extend && hasCellRangeSelection) currentTable.clearSelection();
@@ -1276,9 +1274,9 @@ function useDataGrid<TData extends RowData>({
     const dataGridElement = dataGridRef.current;
     if (!dataGridElement) return;
 
-    dataGridElement.addEventListener("keydown", onDataGridKeyDown);
+    dataGridElement.addEventListener('keydown', onDataGridKeyDown);
     return () => {
-      dataGridElement.removeEventListener("keydown", onDataGridKeyDown);
+      dataGridElement.removeEventListener('keydown', onDataGridKeyDown);
     };
   }, [onDataGridKeyDown]);
 
@@ -1301,7 +1299,7 @@ function useDataGrid<TData extends RowData>({
         key === SEARCH_SHORTCUT_KEY
       ) {
         const isInInput =
-          target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+          target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
         const isInDataGrid = dataGridElement.contains(target);
         const isInSearchInput = target.closest('[role="search"]') !== null;
 
@@ -1329,7 +1327,7 @@ function useDataGrid<TData extends RowData>({
       if (
         currentTable &&
         isCommandPressed &&
-        (undoRedoKey === "z" || undoRedoKey === "y") &&
+        (undoRedoKey === 'z' || undoRedoKey === 'y') &&
         (currentTable.options.enableUndoRedo ??
           !currentTable.options.readOnly) &&
         !getIsEditableTarget(target) &&
@@ -1337,19 +1335,19 @@ function useDataGrid<TData extends RowData>({
         (isInDataGrid || !target.closest('[role="grid"]'))
       ) {
         event.preventDefault();
-        const isRedo = undoRedoKey === "y" || shiftKey;
+        const isRedo = undoRedoKey === 'y' || shiftKey;
         const count = isRedo ? currentTable.redo() : currentTable.undo();
         if (count === 0) {
-          toast.info(isRedo ? "No actions to redo" : "No actions to undo");
+          toast.info(isRedo ? 'No actions to redo' : 'No actions to undo');
         } else {
-          toastSilently("success", isRedo ? "Action redone" : "Action undone");
+          toastSilently('success', isRedo ? 'Action redone' : 'Action undone');
         }
         return;
       }
 
       if (!isInDataGrid) return;
 
-      if (key === "Escape") {
+      if (key === 'Escape') {
         const hasSelections =
           tableRef.current?.getHasCellRangeSelection() ||
           tableRef.current?.getHasRowSelection();
@@ -1365,9 +1363,9 @@ function useDataGrid<TData extends RowData>({
       }
     }
 
-    window.addEventListener("keydown", onGlobalKeyDown, true);
+    window.addEventListener('keydown', onGlobalKeyDown, true);
     return () => {
-      window.removeEventListener("keydown", onGlobalKeyDown, true);
+      window.removeEventListener('keydown', onGlobalKeyDown, true);
     };
   }, [onEscapeKeyDownRef]);
 
@@ -1384,7 +1382,7 @@ function useDataGrid<TData extends RowData>({
         const rafId = requestAnimationFrame(() => {
           const firstRowId = tableRef.current?.getRowModel().rows[0]?.id;
 
-          if (typeof autoFocus === "object") {
+          if (typeof autoFocus === 'object') {
             const rowId = autoFocus.rowId ?? firstRowId;
             if (rowId && autoFocus.columnId) {
               focusCell(rowId, autoFocus.columnId);
@@ -1458,14 +1456,14 @@ function useDataGrid<TData extends RowData>({
       focusCell(firstVisibleRowId, firstColumnId);
     }
 
-    container.addEventListener("pointerdown", onPointerDown);
-    container.addEventListener("pointerup", onPointerUp);
-    container.addEventListener("focus", onFocus);
+    container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('pointerup', onPointerUp);
+    container.addEventListener('focus', onFocus);
 
     return () => {
-      container.removeEventListener("pointerdown", onPointerDown);
-      container.removeEventListener("pointerup", onPointerUp);
-      container.removeEventListener("focus", onFocus);
+      container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('pointerup', onPointerUp);
+      container.removeEventListener('focus', onFocus);
     };
   }, [
     getNavigableColumnIds,
@@ -1488,9 +1486,9 @@ function useDataGrid<TData extends RowData>({
       tableRef.current?.setFocusedHeaderColumnId(columnId);
     }
 
-    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener('focusin', onFocusIn);
     return () => {
-      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, []);
 
@@ -1514,11 +1512,11 @@ function useDataGrid<TData extends RowData>({
       });
     }
 
-    container.addEventListener("focusout", onFocusOut);
+    container.addEventListener('focusout', onFocusOut);
 
     return () => {
       cancelAnimationFrame(rafId);
-      container.removeEventListener("focusout", onFocusOut);
+      container.removeEventListener('focusout', onFocusOut);
     };
   }, [getFocusedCell, focusCellElement]);
 
@@ -1624,7 +1622,7 @@ function useDataGrid<TData extends RowData>({
         ? tableRef.current?.getColumn(editingCell.columnId)
         : undefined;
       editSessionRef.current =
-        editingCell && editingColumn?.columnDef.meta?.variant !== "boolean"
+        editingCell && editingColumn?.columnDef.meta?.variant !== 'boolean'
           ? { rowId: editingCell.rowId, columnId: editingCell.columnId }
           : null;
       if (
@@ -1796,9 +1794,9 @@ function useDataGrid<TData extends RowData>({
       }
     }
 
-    document.addEventListener("mousedown", onOutsideClick);
+    document.addEventListener('mousedown', onOutsideClick);
     return () => {
-      document.removeEventListener("mousedown", onOutsideClick);
+      document.removeEventListener('mousedown', onOutsideClick);
     };
   }, [blurCell]);
 
@@ -1812,16 +1810,16 @@ function useDataGrid<TData extends RowData>({
     }
 
     function onCleanup() {
-      document.removeEventListener("selectstart", onSelectStart);
-      document.removeEventListener("contextmenu", onContextMenu);
-      document.body.style.userSelect = "";
+      document.removeEventListener('selectstart', onSelectStart);
+      document.removeEventListener('contextmenu', onContextMenu);
+      document.body.style.userSelect = '';
     }
 
     const subscription = table.atoms.cellDragAnchor.subscribe(() => {
       if (table.atoms.cellDragAnchor.get()) {
-        document.addEventListener("selectstart", onSelectStart);
-        document.addEventListener("contextmenu", onContextMenu);
-        document.body.style.userSelect = "none";
+        document.addEventListener('selectstart', onSelectStart);
+        document.addEventListener('contextmenu', onContextMenu);
+        document.body.style.userSelect = 'none';
       } else {
         onCleanup();
       }
@@ -1889,7 +1887,7 @@ function useDataGrid<TData extends RowData>({
       const rect = cachedRect;
       const { dir } = dragDepsRef.current;
       const hasNegativeScroll = container.scrollLeft < 0;
-      const isActuallyRtl = dir === "rtl" || hasNegativeScroll;
+      const isActuallyRtl = dir === 'rtl' || hasNegativeScroll;
 
       const dataTop = rect.top + cachedHdrH;
       const dataBottom = rect.bottom - cachedFtrH;
@@ -1963,7 +1961,7 @@ function useDataGrid<TData extends RowData>({
           const columns = isActuallyRtl
             ? tbl.getEndVisibleLeafColumns()
             : tbl.getStartVisibleLeafColumns();
-          columnId = columns[0]?.id ?? columnIds[0] ?? "";
+          columnId = columns[0]?.id ?? columnIds[0] ?? '';
           let cx = 0;
           for (const col of columns) {
             if (relX < cx + col.getSize()) {
@@ -1976,7 +1974,7 @@ function useDataGrid<TData extends RowData>({
           const columns = isActuallyRtl
             ? tbl.getStartVisibleLeafColumns()
             : tbl.getEndVisibleLeafColumns();
-          columnId = columns[0]?.id ?? columnIds[columnIds.length - 1] ?? "";
+          columnId = columns[0]?.id ?? columnIds[columnIds.length - 1] ?? '';
           let cx = rect.width - rightZoneWidth;
           for (const col of columns) {
             if (relX < cx + col.getSize()) {
@@ -2005,7 +2003,7 @@ function useDataGrid<TData extends RowData>({
           columnId =
             center[center.length - 1]?.id ??
             columnIds[columnIds.length - 1] ??
-            "";
+            '';
           let cw = 0;
           for (const col of center) {
             cw += col.getSize();
@@ -2018,7 +2016,7 @@ function useDataGrid<TData extends RowData>({
       }
 
       if (!columnId) {
-        columnId = selectionEdge?.columnId ?? columnIds[0] ?? "";
+        columnId = selectionEdge?.columnId ?? columnIds[0] ?? '';
       }
 
       if (
@@ -2053,8 +2051,8 @@ function useDataGrid<TData extends RowData>({
       mouseReady = false;
       cachedRect = null;
       lastSelectionTime = 0;
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
       resizeObserver = new ResizeObserver(() => {
         const currentContainer = dataGridRef.current;
         if (currentContainer) cacheLayout(currentContainer);
@@ -2071,8 +2069,8 @@ function useDataGrid<TData extends RowData>({
       if (!active) return;
       active = false;
       cachedRect = null;
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
       resizeObserver?.disconnect();
       resizeObserver = null;
       if (rafId !== null) {
@@ -2099,7 +2097,7 @@ function useDataGrid<TData extends RowData>({
     () => ({
       ...dataGridBodyEventHandlers,
       style: {
-        contain: adjustLayout ? "layout paint" : "strict",
+        contain: adjustLayout ? 'layout paint' : 'strict',
       } satisfies React.CSSProperties,
     }),
     [dataGridBodyEventHandlers, adjustLayout],
@@ -2141,12 +2139,12 @@ function useStableProps<TProps extends object>(
   props: TProps,
   propsRef: React.RefObject<TProps>,
 ): TProps {
-  let propsKey = "";
+  let propsKey = '';
   for (const [name, value] of Object.entries(props)) {
     let valueKey = `${typeof value}${String(value)}`;
-    if (typeof value === "function") {
-      valueKey = "fn";
-    } else if (typeof value === "object" && value !== null) {
+    if (typeof value === 'function') {
+      valueKey = 'fn';
+    } else if (typeof value === 'object' && value !== null) {
       let id = objectIds.get(value);
       if (id === undefined) {
         id = nextObjectId++;
@@ -2160,10 +2158,10 @@ function useStableProps<TProps extends object>(
   return React.useMemo(() => {
     const stableProps = { ...props };
     for (const [key, value] of Object.entries(props)) {
-      if (typeof value !== "function") continue;
+      if (typeof value !== 'function') continue;
       Reflect.set(stableProps, key, (...args: unknown[]) => {
         const callback: unknown = Reflect.get(propsRef.current, key);
-        if (typeof callback === "function") return callback(...args);
+        if (typeof callback === 'function') return callback(...args);
       });
     }
     return stableProps;
@@ -2186,14 +2184,14 @@ function selectTableState(state: TableState<DataGridFeatures>) {
 }
 
 function toastClipboardNotice({ variant, message, paste }: ClipboardNotice) {
-  if (variant === "error") toast.error(message);
-  else if (paste) toastSilently("success", message);
+  if (variant === 'error') toast.error(message);
+  else if (paste) toastSilently('success', message);
   else toast.success(message);
 }
 
 // Sonner's toaster is a live region, and the grid announces this change itself.
-function toastSilently(type: "success" | "info" | "error", message: string) {
-  toast[type](React.createElement("span", { "aria-hidden": true }, message));
+function toastSilently(type: 'success' | 'info' | 'error', message: string) {
+  toast[type](React.createElement('span', { 'aria-hidden': true }, message));
 }
 
 export { useDataGrid, type UseDataGridProps };

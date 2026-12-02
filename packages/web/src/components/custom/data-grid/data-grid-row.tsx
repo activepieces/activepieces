@@ -1,6 +1,4 @@
-"use client";
-
-import type { VirtualItem } from "@tanstack/react-virtual";
+'use client';
 
 import {
   type Cell,
@@ -13,18 +11,18 @@ import {
   Subscribe,
   type Table,
   type TableState,
-} from "@tanstack/react-table";
-import { cn } from "@/lib/utils";
-import { useComposedRefs } from "@/components/custom/data-grid/lib/compose-refs";
-import * as React from "react";
+} from '@tanstack/react-table';
+import type { VirtualItem } from '@tanstack/react-virtual';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
+import { DataGridDataCell } from '@/components/custom/data-grid/data-grid-data-cell';
+import { useComposedRefs } from '@/components/custom/data-grid/lib/compose-refs';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type {
   CellPresence,
   ColumnWindow,
   RowHeightValue,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
+} from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   CELL_TINTS,
   getCellLayoutStyle,
@@ -34,8 +32,8 @@ import {
   getRowCellSelectionKey,
   getRowHeightValue,
   getWindowedColumns,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { DataGridDataCell } from "@/components/custom/data-grid/data-grid-data-cell";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
+import { cn } from '@/lib/utils';
 
 const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = [];
 
@@ -51,9 +49,8 @@ interface DataGridRowContextValue {
 export const DataGridRowContext =
   React.createContext<DataGridRowContextValue | null>(null);
 
-interface DataGridRowProps<
-  TData extends RowData,
-> extends React.ComponentProps<"div"> {
+interface DataGridRowProps<TData extends RowData>
+  extends React.ComponentProps<'div'> {
   row: Row<DataGridFeatures, TData>;
   leafColumns: Column<DataGridFeatures, TData>[];
   virtualItem: VirtualItem;
@@ -80,7 +77,7 @@ function DataGridRowImpl<TData extends RowData>({
   ...props
 }: DataGridRowProps<TData>) {
   // Re-renders on `leafColumns` changes so the selector re-reads the row's cells.
-  "use no memo";
+  'use no memo';
   const table = row.table;
   const rowIndex = virtualItem.index;
 
@@ -102,7 +99,7 @@ function DataGridRowImpl<TData extends RowData>({
 
 interface RowState<TData extends RowData> {
   visibleCells: Cell<DataGridFeatures, TData>[];
-  columnSizing: TableState<DataGridFeatures>["columnSizing"];
+  columnSizing: TableState<DataGridFeatures>['columnSizing'];
   rowHeight: RowHeightValue;
   focusedColumnId: string | null;
   editingColumnId: string | null;
@@ -144,7 +141,7 @@ function selectRowState<TData extends RowData>(
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
     cellSelectionKey:
       !isRowSelected && getHasKeys(state.rowSelection)
-        ? ""
+        ? ''
         : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
     searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
     activeSearchColumnId:
@@ -159,10 +156,8 @@ function getHasKeys(object: object) {
   return false;
 }
 
-interface DataGridRowContentProps<TData extends RowData> extends Omit<
-  DataGridRowProps<TData>,
-  "row" | "leafColumns"
-> {
+interface DataGridRowContentProps<TData extends RowData>
+  extends Omit<DataGridRowProps<TData>, 'row' | 'leafColumns'> {
   rowState: RowState<TData>;
 }
 
@@ -220,7 +215,7 @@ function DataGridRowContent<TData extends RowData>({
       tabIndex={-1}
       {...props}
       ref={rowRef}
-      className={cn("absolute flex w-full border-b", className)}
+      className={cn('absolute flex w-full border-b', className)}
       style={{
         height: `${getRowHeightValue(rowHeight)}px`,
         ...(adjustLayout
@@ -230,7 +225,7 @@ function DataGridRowContent<TData extends RowData>({
       }}
     >
       {getWindowedColumns(visibleCells, columnWindow).map((entry) => {
-        if (entry.type === "spacer") {
+        if (entry.type === 'spacer') {
           return (
             <div
               key={entry.key}
@@ -246,7 +241,7 @@ function DataGridRowContent<TData extends RowData>({
 
         const isCellFocused = focusedColumnId === columnId;
         const isCellEditing = editingColumnId === columnId;
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected();
+        const isCellSelected = cellSelectionKey !== '' && cell.getIsSelected();
         const isUtilityCell = !getIsDataColumn(cell.column);
 
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
@@ -260,14 +255,14 @@ function DataGridRowContent<TData extends RowData>({
 
         const pinned = cell.column.getIsPinned();
         const pinnedOffset =
-          pinned === "start"
-            ? cell.column.getStart("start")
-            : pinned === "end"
-              ? cell.column.getAfter("end")
-              : 0;
+          pinned === 'start'
+            ? cell.column.getStart('start')
+            : pinned === 'end'
+            ? cell.column.getAfter('end')
+            : 0;
 
         if (isUtilityCell) {
-          const isSelectColumn = columnId === "select";
+          const isSelectColumn = columnId === 'select';
 
           return (
             <DataGridUtilityCell
@@ -316,7 +311,7 @@ function DataGridRowContent<TData extends RowData>({
 function useDataGridRowContext() {
   const context = React.use(DataGridRowContext);
   if (!context) {
-    throw new Error("`DataGridRow` must be rendered within `DataGrid`");
+    throw new Error('`DataGridRow` must be rendered within `DataGrid`');
   }
   return context;
 }
@@ -351,7 +346,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
   showEndBorder,
 }: DataGridUtilityCellProps<TData>) {
   // Utility renderers read row state, like selection, through the stable `cell`.
-  "use no memo";
+  'use no memo';
   const onFocus = React.useCallback(() => {
     const { table, row, column } = cell;
     const ranges = table.atoms.cellSelection.get();
@@ -384,17 +379,17 @@ function DataGridUtilityCellImpl<TData extends RowData>({
       data-utility=""
       data-row-id={cell.row.id}
       data-column-id={cell.column.id}
-      data-focused={isFocused ? "" : undefined}
+      data-focused={isFocused ? '' : undefined}
       tabIndex={-1}
       onFocus={onFocus}
-      className={cn("h-full px-3 pt-1.75 pb-2 outline-none", {
+      className={cn('h-full px-3 pt-1.75 pb-2 outline-none', {
         grow,
-        "border-s": showStartBorder,
-        "border-e": showEndBorder,
-        "bg-gray-1": !isRowSelected,
+        'border-s': showStartBorder,
+        'border-e': showEndBorder,
+        'bg-gray-1': !isRowSelected,
         [CELL_TINTS.tinted]: isRowSelected,
         [CELL_TINTS.selected]: isRowSelected,
-        "ring-1 ring-gray-8 ring-inset": isFocused,
+        'ring-1 ring-gray-8 ring-inset': isFocused,
       })}
       style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
     >

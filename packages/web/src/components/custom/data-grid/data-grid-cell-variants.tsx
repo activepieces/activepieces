@@ -1,21 +1,23 @@
-"use client";
+'use client';
 
-import type { RowData } from "@tanstack/react-table";
-import type { ExternalToast } from "sonner";
+import type { RowData } from '@tanstack/react-table';
+import { Upload, X } from 'lucide-react';
+import * as React from 'react';
+import type { ExternalToast } from 'sonner';
+import { toast } from 'sonner';
 
-import { cn } from "@/lib/utils";
-import * as React from "react";
-import { toast } from "sonner";
-
+import {
+  DataGridCell,
+  useCellValue,
+} from '@/components/custom/data-grid/data-grid-cell';
+import { useBadgeOverflow } from '@/components/custom/data-grid/hooks/use-badge-overflow';
+import { useDebouncedCallback } from '@/components/custom/data-grid/hooks/use-debounced-callback';
 import type {
   ColumnSelectOption,
   DataGridCellProps,
   FileCellData,
   StopEditingOptions,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
-import { useBadgeOverflow } from "@/components/custom/data-grid/hooks/use-badge-overflow";
-import { useDebouncedCallback } from "@/components/custom/data-grid/hooks/use-debounced-callback";
+} from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   createFileObjectUrl,
   execInsertText,
@@ -41,15 +43,11 @@ import {
   parseLocalDate,
   replaceEditableText,
   serializeCellValue,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import {
-  DataGridCell,
-  useCellValue,
-} from "@/components/custom/data-grid/data-grid-cell";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Checkbox } from "@/components/ui/checkbox";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Command,
   CommandEmpty,
@@ -58,21 +56,21 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@/components/ui/command";
+} from '@/components/ui/command';
 import {
   Popover,
   PopoverAnchor,
   PopoverContent,
-} from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { Upload, X } from "lucide-react";
+} from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 const CELL_BORDER_WIDTH = 1;
 const CELL_EDITOR_CLASS_NAME =
-  "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none";
-const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0";
+  'max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none';
+const CELL_BADGE_CLASS_NAME = 'mt-0.5 mb-px h-4.25 px-1.5 py-0';
 
 export function ShortTextCell<TData extends RowData>(
   props: DataGridCellProps<TData>,
@@ -235,14 +233,14 @@ export function NumberCell<TData extends RowData>(
   const initialValue = getNumberCellValue(useCellValue(cell));
   const { value, setDraftValue, clearDraft } = useCellDraft({
     key: initialValue,
-    fallback: String(initialValue ?? ""),
+    fallback: String(initialValue ?? ''),
     enabled: isEditing,
   });
   const inputRef = React.useRef<HTMLInputElement>(null);
   const isCancelingRef = React.useRef(false);
   const prevIsEditingRef = React.useRef(false);
 
-  const numberMeta = getColumnVariantOptions(cell.column, "number");
+  const numberMeta = getColumnVariantOptions(cell.column, 'number');
   const min = numberMeta?.min;
   const max = numberMeta?.max;
   const step = numberMeta?.step;
@@ -251,13 +249,13 @@ export function NumberCell<TData extends RowData>(
   const inputMode =
     min !== undefined && min >= 0
       ? Number.isInteger(min) && (step === undefined || Number.isInteger(step))
-        ? "numeric"
-        : "decimal"
+        ? 'numeric'
+        : 'decimal'
       : undefined;
 
   const onSave = React.useCallback(
     (options?: StopEditingOptions) => {
-      const numValue = value === "" ? null : Number(value);
+      const numValue = value === '' ? null : Number(value);
       if (!readOnly && numValue !== initialValue) {
         cell.setValue(numValue);
       }
@@ -336,7 +334,7 @@ export function NumberCell<TData extends RowData>(
           className="tabular-nums"
         >
           {displayNumber === null
-            ? ""
+            ? ''
             : formatNumberForDisplay(displayNumber, format)}
         </span>
       )}
@@ -358,14 +356,14 @@ export function UrlCell<TData extends RowData>(
       if (
         !isEditing &&
         isFocused &&
-        event.key === "Enter" &&
+        event.key === 'Enter' &&
         (event.ctrlKey || event.metaKey)
       ) {
         event.preventDefault();
         if (!value) return;
         const href = getUrlHref(value);
         if (href) {
-          window.open(href, "_blank", "noopener,noreferrer");
+          window.open(href, '_blank', 'noopener,noreferrer');
         } else {
           toastDangerousUrl();
         }
@@ -393,8 +391,8 @@ export function UrlCell<TData extends RowData>(
     [isEditing, value],
   );
 
-  const displayValue = isEditing ? "" : value;
-  const urlHref = displayValue ? getUrlHref(displayValue) : "";
+  const displayValue = isEditing ? '' : value;
+  const urlHref = displayValue ? getUrlHref(displayValue) : '';
   const isDangerousUrl = displayValue && !urlHref;
 
   return (
@@ -412,8 +410,8 @@ export function UrlCell<TData extends RowData>(
           className="size-full overflow-hidden"
         >
           <a
-            data-focused={isFocused && !isDangerousUrl ? "" : undefined}
-            data-invalid={isDangerousUrl ? "" : undefined}
+            data-focused={isFocused && !isDangerousUrl ? '' : undefined}
+            data-invalid={isDangerousUrl ? '' : undefined}
             tabIndex={-1}
             href={urlHref}
             target="_blank"
@@ -432,12 +430,12 @@ export function UrlCell<TData extends RowData>(
 }
 
 export function BooleanCell<TData extends RowData>(
-  props: Omit<DataGridCellProps<TData>, "isEditing">,
+  props: Omit<DataGridCellProps<TData>, 'isEditing'>,
 ) {
   const { cell, isFocused, readOnly } = props;
   const value = getBooleanCellValue(useCellValue(cell));
   const control =
-    getColumnVariantOptions(cell.column, "boolean")?.control ?? "checkbox";
+    getColumnVariantOptions(cell.column, 'boolean')?.control ?? 'checkbox';
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   const onCheckedChange = React.useCallback(
@@ -453,7 +451,7 @@ export function BooleanCell<TData extends RowData>(
       if (
         isFocused &&
         !readOnly &&
-        (event.key === " " || event.key === "Enter")
+        (event.key === ' ' || event.key === 'Enter')
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -504,7 +502,7 @@ export function BooleanCell<TData extends RowData>(
       onKeyDown={onWrapperKeyDown}
       className="flex size-full justify-center"
     >
-      {control === "switch" ? (
+      {control === 'switch' ? (
         <Switch
           aria-label={getColumnLabel(cell.column)}
           tabIndex={-1}
@@ -543,7 +541,7 @@ export function SelectCell<TData extends RowData>(
   const containerRef = React.useRef<HTMLDivElement>(null);
   const commandRef = React.useRef<HTMLDivElement>(null);
   const options =
-    getColumnVariantOptions(cell.column, "select")?.options ?? NO_OPTIONS;
+    getColumnVariantOptions(cell.column, 'select')?.options ?? NO_OPTIONS;
 
   const onValueChange = React.useCallback(
     (newValue: string) => {
@@ -635,11 +633,11 @@ export function MultiSelectCell<TData extends RowData>(
     value: searchValue,
     setDraftValue: onSearchValueChange,
     clearDraft: clearSearch,
-  } = useCellDraft({ key: cellKey, fallback: "" });
+  } = useCellDraft({ key: cellKey, fallback: '' });
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const options =
-    getColumnVariantOptions(cell.column, "multi-select")?.options ?? NO_OPTIONS;
+    getColumnVariantOptions(cell.column, 'multi-select')?.options ?? NO_OPTIONS;
 
   const commitValues = React.useCallback(
     (newValues: string[]) => {
@@ -711,7 +709,7 @@ export function MultiSelectCell<TData extends RowData>(
 
   const onInputKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Backspace" && searchValue === "") {
+      if (event.key === 'Backspace' && searchValue === '') {
         event.preventDefault();
         if (selectedValues.length > 0) {
           commitValues(selectedValues.slice(0, -1));
@@ -719,7 +717,7 @@ export function MultiSelectCell<TData extends RowData>(
           queueMicrotask(() => inputRef.current?.focus());
         }
       }
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         event.stopPropagation();
       }
     },
@@ -796,7 +794,7 @@ export function MultiSelectCell<TData extends RowData>(
                 onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
                 placeholder={
-                  selectedValues.length > 0 ? undefined : "Search..."
+                  selectedValues.length > 0 ? undefined : 'Search...'
                 }
                 className="p-0! placeholder:text-gray-11 pointer-coarse:text-base"
               />
@@ -844,10 +842,10 @@ export function MultiSelectCell<TData extends RowData>(
               variant="secondary"
               className={cn(
                 CELL_BADGE_CLASS_NAME,
-                "max-w-full",
+                'max-w-full',
                 hiddenBadgeCount > 0 &&
                   index === visibleLabels.length - 1 &&
-                  "max-w-[calc(100%-2.75rem)]",
+                  'max-w-[calc(100%-2.75rem)]',
               )}
             >
               <span dir="auto" className="truncate">
@@ -868,9 +866,9 @@ export function DateCell<TData extends RowData>(
   const { cell, isEditing, readOnly } = props;
   const value = getDateCellValue(useCellValue(cell));
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const isInvalidDate = value !== "" && !parseLocalDate(value);
+  const isInvalidDate = value !== '' && !parseLocalDate(value);
 
-  const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined;
+  const selectedDate = value ? parseLocalDate(value) ?? undefined : undefined;
 
   const onDateSelect = React.useCallback(
     (date: Date | undefined) => {
@@ -907,7 +905,7 @@ export function DateCell<TData extends RowData>(
       <span
         data-slot="data-grid-cell-content"
         dir="auto"
-        data-invalid={isInvalidDate ? "" : undefined}
+        data-invalid={isInvalidDate ? '' : undefined}
         className="data-invalid:text-danger-11"
       >
         {formatDateForDisplay(value)}
@@ -933,7 +931,7 @@ export function FileCell<TData extends RowData>(
     [rawValue],
   );
 
-  const fileMeta = getColumnVariantOptions(cell.column, "file");
+  const fileMeta = getColumnVariantOptions(cell.column, 'file');
   const maxFileSize = fileMeta?.maxFileSize ?? 10 * 1024 * 1024;
   const maxFiles = fileMeta?.maxFiles ?? 10;
   const accept = fileMeta?.accept;
@@ -963,7 +961,7 @@ export function FileCell<TData extends RowData>(
   const isPending = uploadingFiles !== null || deletingIds.size > 0;
 
   const acceptedTypes = React.useMemo(
-    () => (accept ? accept.split(",").map((t) => t.trim()) : null),
+    () => (accept ? accept.split(',').map((t) => t.trim()) : null),
     [accept],
   );
 
@@ -1042,7 +1040,9 @@ export function FileCell<TData extends RowData>(
           toast.error(
             error instanceof Error
               ? error.message
-              : `Failed to upload ${accepted.length} file${accepted.length !== 1 ? "s" : ""}`,
+              : `Failed to upload ${accepted.length} file${
+                  accepted.length !== 1 ? 's' : ''
+                }`,
           );
           clearUploadingFiles();
           return;
@@ -1102,8 +1102,8 @@ export function FileCell<TData extends RowData>(
             error instanceof Error
               ? error.message
               : filesToDelete.length === 1
-                ? `Failed to delete ${filesToDelete[0]?.name}`
-                : "Failed to delete files",
+              ? `Failed to delete ${filesToDelete[0]?.name}`
+              : 'Failed to delete files',
           );
           setDeletingIds(new Set());
           return;
@@ -1140,7 +1140,7 @@ export function FileCell<TData extends RowData>(
 
   const onDropzoneKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Enter" || event.key === " ") {
+      if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         onDropzoneClick();
       }
@@ -1152,7 +1152,7 @@ export function FileCell<TData extends RowData>(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const selectedFiles = Array.from(event.target.files ?? []);
       void addFiles(selectedFiles);
-      event.target.value = "";
+      event.target.value = '';
     },
     [addFiles],
   );
@@ -1182,7 +1182,7 @@ export function FileCell<TData extends RowData>(
 
   const onWrapperKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (isEditing && event.key === " ") {
+      if (isEditing && event.key === ' ') {
         event.preventDefault();
         onDropzoneClick();
       }
@@ -1198,7 +1198,7 @@ export function FileCell<TData extends RowData>(
       getLabel: (file) => file.name,
       containerWidth: width,
       lineCount,
-      cacheKeyPrefix: "file",
+      cacheKeyPrefix: 'file',
       iconSize: 12,
       maxWidth: 100,
     });
@@ -1211,7 +1211,7 @@ export function FileCell<TData extends RowData>(
       onCancel={onCancel}
       onKeyDown={onWrapperKeyDown}
       className={cn({
-        "ring-1 ring-accent-8 ring-inset": isDraggingOver,
+        'ring-1 ring-accent-8 ring-inset': isDraggingOver,
       })}
     >
       {isEditing ? (
@@ -1236,9 +1236,9 @@ export function FileCell<TData extends RowData>(
               aria-describedby={descriptionId}
               aria-invalid={!!error}
               aria-disabled={isPending}
-              data-dragging={isDragging ? "" : undefined}
-              data-invalid={error ? "" : undefined}
-              data-disabled={isPending ? "" : undefined}
+              data-dragging={isDragging ? '' : undefined}
+              data-invalid={error ? '' : undefined}
+              data-disabled={isPending ? '' : undefined}
               tabIndex={isDragging || isPending ? -1 : 0}
               className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-gray-3 focus-visible:border-gray-8 data-dragging:border-accent-7 data-dragging:bg-gray-3 data-invalid:border-danger-9 data-invalid:ring-danger-9/20 data-disabled:pointer-events-none data-disabled:opacity-50"
               ref={dropzoneRef}
@@ -1249,18 +1249,18 @@ export function FileCell<TData extends RowData>(
               <Upload className="size-8 text-gray-11" />
               <div className="text-center text-sm">
                 <p className="font-medium">
-                  {isDragging ? "Drop files here" : "Drag files here"}
+                  {isDragging ? 'Drop files here' : 'Drag files here'}
                 </p>
-                <p className="text-xs text-gray-11">
-                  or click to browse
-                </p>
+                <p className="text-xs text-gray-11">or click to browse</p>
               </div>
               <p id={descriptionId} className="text-xs text-gray-11">
                 {maxFileSize
-                  ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
+                  ? `Max size: ${formatFileSize(maxFileSize)}${
+                      maxFiles ? ` • Max ${maxFiles} files` : ''
+                    }`
                   : maxFiles
-                    ? `Max ${maxFiles} files`
-                    : "Select files to upload"}
+                  ? `Max ${maxFiles} files`
+                  : 'Select files to upload'}
               </p>
             </div>
             <input
@@ -1277,7 +1277,7 @@ export function FileCell<TData extends RowData>(
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-gray-11">
-                    {files.length} {files.length === 1 ? "file" : "files"}
+                    {files.length} {files.length === 1 ? 'file' : 'files'}
                   </p>
                   <Button
                     type="button"
@@ -1301,7 +1301,7 @@ export function FileCell<TData extends RowData>(
                     return (
                       <div
                         key={file.id}
-                        data-pending={isFilePending ? "" : undefined}
+                        data-pending={isFilePending ? '' : undefined}
                         className="flex items-center gap-2 rounded-md border bg-gray-2 px-2 py-1.5 data-pending:opacity-60"
                       >
                         {FileIcon && (
@@ -1311,10 +1311,10 @@ export function FileCell<TData extends RowData>(
                           <p className="truncate text-sm">{file.name}</p>
                           <p className="text-xs text-gray-11">
                             {isFileUploading
-                              ? "Uploading..."
+                              ? 'Uploading...'
                               : isFileDeleting
-                                ? "Deleting..."
-                                : formatFileSize(file.size)}
+                              ? 'Deleting...'
+                              : formatFileSize(file.size)}
                           </p>
                         </div>
                         <Button
@@ -1365,7 +1365,7 @@ export function FileCell<TData extends RowData>(
               <Badge
                 key={file.id}
                 variant="secondary"
-                className={cn(CELL_BADGE_CLASS_NAME, "gap-1")}
+                className={cn(CELL_BADGE_CLASS_NAME, 'gap-1')}
               >
                 {FileIcon && <FileIcon className="size-3 shrink-0" />}
                 <span dir="auto" className="max-w-25 truncate">
@@ -1381,9 +1381,8 @@ export function FileCell<TData extends RowData>(
   );
 }
 
-interface EditorCellProps<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
+interface EditorCellProps<TData extends RowData>
+  extends DataGridCellProps<TData> {
   children?: React.ReactNode;
 }
 
@@ -1468,11 +1467,12 @@ export function EditorCell<TData extends RowData>({
   );
 }
 
-interface CellEditorPopoverProps<TData extends RowData> extends Omit<
-  React.ComponentProps<typeof PopoverContent>,
-  "align" | "alignOffset" | "sideOffset"
-> {
-  cell: DataGridCellProps<TData>["cell"];
+interface CellEditorPopoverProps<TData extends RowData>
+  extends Omit<
+    React.ComponentProps<typeof PopoverContent>,
+    'align' | 'alignOffset' | 'sideOffset'
+  > {
+  cell: DataGridCellProps<TData>['cell'];
   open: boolean;
   readOnly: boolean;
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -1543,16 +1543,15 @@ function OverflowBadge({ count }: OverflowBadgeProps) {
     <Badge
       variant="outline"
       dir="ltr"
-      className={cn(CELL_BADGE_CLASS_NAME, "text-gray-11")}
+      className={cn(CELL_BADGE_CLASS_NAME, 'text-gray-11')}
     >
       +{count}
     </Badge>
   );
 }
 
-interface UseEditableTextOptions<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
+interface UseEditableTextOptions<TData extends RowData>
+  extends DataGridCellProps<TData> {
   parse?: (text: string) => string | null;
 }
 
@@ -1604,7 +1603,7 @@ function useEditableText<TData extends RowData>({
 
   const onSave = React.useCallback(
     (options?: StopEditingOptions) => {
-      const value = parse(textRef.current?.textContent ?? "");
+      const value = parse(textRef.current?.textContent ?? '');
       if (!readOnly && value !== parse(initialValue)) {
         cell.setValue(value);
       }
@@ -1618,7 +1617,7 @@ function useEditableText<TData extends RowData>({
 
   const onInput = React.useCallback(
     (event: React.InputEvent<HTMLDivElement>) => {
-      setDraftValue(event.currentTarget.textContent ?? "");
+      setDraftValue(event.currentTarget.textContent ?? '');
     },
     [setDraftValue],
   );
@@ -1655,7 +1654,7 @@ function parseUrlText(text: string) {
   return text.trim() || null;
 }
 
-interface EditableTextProps extends React.ComponentProps<"div"> {
+interface EditableTextProps extends React.ComponentProps<'div'> {
   isEditing: boolean;
   label: string;
   value: string;
@@ -1670,7 +1669,7 @@ function EditableText({
 }: EditableTextProps) {
   return (
     <div
-      role={isEditing ? "textbox" : undefined}
+      role={isEditing ? 'textbox' : undefined}
       aria-label={isEditing ? label : undefined}
       data-slot="data-grid-cell-content"
       dir="auto"
@@ -1679,15 +1678,15 @@ function EditableText({
       suppressContentEditableWarning
       {...props}
       className={cn(
-        "size-full overflow-hidden outline-none",
+        'size-full overflow-hidden outline-none',
         {
-          "whitespace-nowrap **:inline **:whitespace-nowrap [&_br]:hidden":
+          'whitespace-nowrap **:inline **:whitespace-nowrap [&_br]:hidden':
             isEditing,
         },
         className,
       )}
     >
-      {isEditing ? "" : value}
+      {isEditing ? '' : value}
     </div>
   );
 }
@@ -1750,13 +1749,13 @@ function useCellEditorDismiss(
 }
 
 function getOverlapOffset<TData extends RowData>(
-  cell: DataGridCellProps<TData>["cell"],
+  cell: DataGridCellProps<TData>['cell'],
 ) {
   return -cell.table.getRowSize() + CELL_BORDER_WIDTH;
 }
 
 function setCellEditing<TData extends RowData>(
-  cell: DataGridCellProps<TData>["cell"],
+  cell: DataGridCellProps<TData>['cell'],
   open: boolean,
   readOnly: boolean,
 ) {
@@ -1768,7 +1767,7 @@ function setCellEditing<TData extends RowData>(
 }
 
 function getPendingChar<TData extends RowData>(
-  cell: DataGridCellProps<TData>["cell"],
+  cell: DataGridCellProps<TData>['cell'],
 ) {
   return cell.table.getEditingCell()?.pendingChar ?? null;
 }
@@ -1783,7 +1782,7 @@ function onEditingCellMouseDown(event: React.MouseEvent) {
 }
 
 function onCellEditorKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-  if (event.key === "Tab" || event.key === "Enter") event.stopPropagation();
+  if (event.key === 'Tab' || event.key === 'Enter') event.stopPropagation();
 }
 
 function getOptionLabel(options: ColumnSelectOption[], value: string) {
@@ -1799,19 +1798,19 @@ function validateFile(
     return `File size exceeds ${formatFileSize(maxFileSize)}`;
   }
   if (acceptedTypes) {
-    const fileExtension = `.${file.name.split(".").pop()}`;
+    const fileExtension = `.${file.name.split('.').pop()}`;
     const isAccepted = acceptedTypes.some((type) => {
-      if (type.endsWith("/*")) {
+      if (type.endsWith('/*')) {
         const baseType = type.slice(0, -2);
         return file.type.startsWith(`${baseType}/`);
       }
-      if (type.startsWith(".")) {
+      if (type.startsWith('.')) {
         return fileExtension.toLowerCase() === type.toLowerCase();
       }
       return file.type === type;
     });
     if (!isAccepted) {
-      return "File type not accepted";
+      return 'File type not accepted';
     }
   }
   return null;
@@ -1823,7 +1822,7 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
   const onDragEnter = React.useCallback((event: React.DragEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (event.dataTransfer.types.includes("Files")) {
+    if (event.dataTransfer.types.includes('Files')) {
       setIsDragActive(true);
     }
   }, []);
@@ -1872,8 +1871,8 @@ function onFileDragOver(event: React.DragEvent) {
 }
 
 function toastDangerousUrl() {
-  toast.error("Invalid URL", {
+  toast.error('Invalid URL', {
     description:
-      "URL contains a dangerous protocol (javascript:, data:, vbscript:, or file:)",
+      'URL contains a dangerous protocol (javascript:, data:, vbscript:, or file:)',
   });
 }

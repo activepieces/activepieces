@@ -27,8 +27,16 @@ import {
   type TableFeatures,
   tableFeatures,
   type Updater,
-} from "@tanstack/react-table";
+} from '@tanstack/react-table';
 
+import {
+  coreRowModelVersions,
+  createDataGridCoreRowModel,
+  createDataGridFilteredRowModel,
+  createDataGridSortedRowModel,
+  patchedRows,
+  rowChangeHints,
+} from '@/components/custom/data-grid/lib/data-grid-row-models';
 import type {
   AddRowsOptions,
   CellChange,
@@ -52,16 +60,7 @@ import type {
   StopEditingOptions,
   UndoRedoState,
   UpdateCellsOptions,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
-import {
-  coreRowModelVersions,
-  createDataGridCoreRowModel,
-  createDataGridFilteredRowModel,
-  createDataGridSortedRowModel,
-  patchedRows,
-  rowChangeHints,
-} from "@/components/custom/data-grid/lib/data-grid-row-models";
+} from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   getCellKey,
   getColumnValueReader,
@@ -80,7 +79,7 @@ import {
   serializeCellValue,
   stringifyUnknown,
   swapItems,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
 
 type DataGridInstance = Table<DataGridFeatures, RowData>;
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>;
@@ -340,7 +339,8 @@ interface Table_DataGridSelection {
   closeContextMenu: () => void;
 }
 
-declare module "@tanstack/react-table" {
+/* eslint-disable @typescript-eslint/no-unused-vars */
+declare module '@tanstack/react-table' {
   interface Plugins {
     dataGridRowHeightFeature: TableFeature;
     dataGridCellEditingFeature: TableFeature;
@@ -416,8 +416,9 @@ declare module "@tanstack/react-table" {
     dataGridPresenceFeature: Cell_DataGridPresence;
   }
 }
+/* eslint-enable @typescript-eslint/no-unused-vars */
 
-const DEFAULT_ROW_HEIGHT: RowHeightValue = "short";
+const DEFAULT_ROW_HEIGHT: RowHeightValue = 'short';
 
 const dataGridRowHeightFeature: TableFeature = {
   getInitialState: (initialState) => ({
@@ -426,7 +427,7 @@ const dataGridRowHeightFeature: TableFeature = {
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridRowHeight = {
-      onRowHeightChange: makeStateUpdater("rowHeight", table),
+      onRowHeightChange: makeStateUpdater('rowHeight', table),
     };
     return options;
   },
@@ -434,9 +435,9 @@ const dataGridRowHeightFeature: TableFeature = {
     const instance = asDataGrid(table);
 
     const setRowHeight = (updater: Updater<RowHeightValue>) =>
-      setStateSlice(instance, "rowHeight", updater);
+      setStateSlice(instance, 'rowHeight', updater);
 
-    assignTableAPIs("dataGridRowHeightFeature", table, {
+    assignTableAPIs('dataGridRowHeightFeature', table, {
       table_getRowHeight: {
         fn: () => instance.atoms.rowHeight.get(),
       },
@@ -452,7 +453,7 @@ const dataGridRowHeightFeature: TableFeature = {
           setRowHeight(
             defaultState
               ? DEFAULT_ROW_HEIGHT
-              : (instance.initialState.rowHeight ?? DEFAULT_ROW_HEIGHT),
+              : instance.initialState.rowHeight ?? DEFAULT_ROW_HEIGHT,
           ),
       },
     });
@@ -472,7 +473,7 @@ const dataGridCellEditingFeature: TableFeature = {
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridCellEditing = {
-      onEditingCellChange: makeStateUpdater("editingCell", table),
+      onEditingCellChange: makeStateUpdater('editingCell', table),
     };
     return options;
   },
@@ -481,7 +482,7 @@ const dataGridCellEditingFeature: TableFeature = {
 
     const setEditingCell = (updater: Updater<EditingCell | null>) => {
       const previous = instance.atoms.editingCell.get();
-      const next = typeof updater === "function" ? updater(previous) : updater;
+      const next = typeof updater === 'function' ? updater(previous) : updater;
       if (
         previous?.rowId !== next?.rowId ||
         previous?.columnId !== next?.columnId
@@ -489,10 +490,10 @@ const dataGridCellEditingFeature: TableFeature = {
         commitEditingDraft(instance);
         sealHistory(instance);
       }
-      setStateSlice(instance, "editingCell", next);
+      setStateSlice(instance, 'editingCell', next);
     };
 
-    assignTableAPIs("dataGridCellEditingFeature", table, {
+    assignTableAPIs('dataGridCellEditingFeature', table, {
       table_getEditingCell: {
         fn: () => instance.atoms.editingCell.get(),
       },
@@ -500,7 +501,7 @@ const dataGridCellEditingFeature: TableFeature = {
       table_resetEditingCell: {
         fn: (defaultState?: boolean) =>
           setEditingCell(
-            defaultState ? null : (instance.initialState.editingCell ?? null),
+            defaultState ? null : instance.initialState.editingCell ?? null,
           ),
       },
       table_stopEditing: {
@@ -510,7 +511,7 @@ const dataGridCellEditingFeature: TableFeature = {
           setEditingCell(null);
 
           const direction = options?.moveToNextRow
-            ? "down"
+            ? 'down'
             : options?.direction;
           if (direction) instance.navigate(direction);
         },
@@ -527,12 +528,12 @@ const dataGridCellEditingFeature: TableFeature = {
     });
   },
   assignColumnPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridCellEditingFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridCellEditingFeature', prototype, table, {
       column_getCanEdit: { fn: getCanEditColumn },
     });
   },
   assignCellPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridCellEditingFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridCellEditingFeature', prototype, table, {
       cell_getCanEdit: {
         fn: (cell: DataGridCellInstance) => getCanEditColumn(cell.column),
       },
@@ -614,7 +615,7 @@ function commitEditingDraft(table: DataGridInstance) {
 
 const dataGridColumnOrderingFeature: TableFeature = {
   assignColumnPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridColumnOrderingFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridColumnOrderingFeature', prototype, table, {
       column_getCanOrder: {
         fn: (column: { columnDef: ColumnDef_DataGridColumnOrdering }) =>
           column.columnDef.enableOrdering !== false,
@@ -632,7 +633,7 @@ const dataGridColumnOrderingFeature: TableFeature = {
 
 function getMoveTarget(column: DataGridColumnInstance, step: number) {
   if (!column.getCanOrder()) return null;
-  const position = column.getIsPinned() || "center";
+  const position = column.getIsPinned() || 'center';
   const target =
     column.table.getPinnedVisibleLeafColumns(position)[
       column.getIndex(position) + step
@@ -724,14 +725,14 @@ const dataGridDataFeature: TableFeature = {
   getDefaultTableOptions: (table) => {
     const options: Pick<
       TableOptions_DataGridData<RowData>,
-      "onUndoRedoChange"
-    > = { onUndoRedoChange: makeStateUpdater("undoRedo", table) };
+      'onUndoRedoChange'
+    > = { onUndoRedoChange: makeStateUpdater('undoRedo', table) };
     return options;
   },
   constructTableAPIs: (table) => {
     const instance = asDataGrid(table);
 
-    assignTableAPIs("dataGridDataFeature", table, {
+    assignTableAPIs('dataGridDataFeature', table, {
       table_getIsReadOnly: {
         fn: () => !!instance.options.readOnly,
       },
@@ -761,21 +762,21 @@ const dataGridDataFeature: TableFeature = {
       },
       table_addRows: {
         fn: (rows: RowData[], options?: AddRowsOptions) =>
-          runWithReason(instance, "add-rows", () =>
+          runWithReason(instance, 'add-rows', () =>
             addRows(instance, rows, options),
           ),
       },
       table_deleteRows: {
         fn: (rowIds: string[]) =>
-          runWithReason(instance, "delete-rows", () =>
+          runWithReason(instance, 'delete-rows', () =>
             deleteRows(instance, rowIds),
           ),
       },
       table_undo: {
-        fn: () => runWithReason(instance, "undo", () => undo(instance)),
+        fn: () => runWithReason(instance, 'undo', () => undo(instance)),
       },
       table_redo: {
-        fn: () => runWithReason(instance, "redo", () => redo(instance)),
+        fn: () => runWithReason(instance, 'redo', () => redo(instance)),
       },
       table_getCanUndo: {
         fn: () =>
@@ -796,7 +797,7 @@ const dataGridDataFeature: TableFeature = {
     });
   },
   assignCellPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridDataFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridDataFeature', prototype, table, {
       cell_setValue: {
         fn: (cell: DataGridCellInstance, value: unknown) =>
           updateEditableCells(cell.table, {
@@ -995,7 +996,7 @@ function updateEditableCells(
 ) {
   if (table.options.readOnly) return;
   const updateArray = Array.isArray(updates) ? updates : [updates];
-  runWithReason(table, "edit", () =>
+  runWithReason(table, 'edit', () =>
     updateCells(
       table,
       updateArray.filter(({ columnId }) => getCanEditCell(table, columnId)),
@@ -1125,8 +1126,8 @@ function flushCellUpdates(
 
 function cancelFrame(handle: ReturnType<typeof setTimeout> | number) {
   if (
-    typeof cancelAnimationFrame === "function" &&
-    typeof handle === "number"
+    typeof cancelAnimationFrame === 'function' &&
+    typeof handle === 'number'
   ) {
     cancelAnimationFrame(handle);
   } else {
@@ -1176,7 +1177,7 @@ function reportDataChange(
   table: DataGridInstance,
   store: CellUpdateStore,
   nextData: RowData[],
-  details: Omit<DataChangeDetails<RowData>, "reason">,
+  details: Omit<DataChangeDetails<RowData>, 'reason'>,
 ) {
   table.getCoreRowModel();
   store.reported = {
@@ -1185,7 +1186,7 @@ function reportDataChange(
     coreRowModelVersion: coreRowModelVersions.get(table),
   };
   table.options.onDataChange?.(nextData, {
-    reason: store.reason ?? "update-cells",
+    reason: store.reason ?? 'update-cells',
     ...details,
   });
 }
@@ -1272,7 +1273,7 @@ function setUndoRedoState(table: DataGridInstance, store: CellUpdateStore) {
   const canRedo = store.redoStack.length > 0;
   const current = table.atoms.undoRedo?.get();
   if (current?.canUndo === canUndo && current.canRedo === canRedo) return;
-  setStateSlice(table, "undoRedo", { canUndo, canRedo });
+  setStateSlice(table, 'undoRedo', { canUndo, canRedo });
 }
 
 function getCanEditCell(table: DataGridInstance, columnId: string) {
@@ -1534,7 +1535,7 @@ function updateCells(
         columnIds = new Set();
         store.recordedCells.set(update.rowId, columnIds);
       }
-      if ("values" in update) {
+      if ('values' in update) {
         for (const columnId in update.values) columnIds.add(columnId);
       } else {
         columnIds.add(update.columnId);
@@ -1578,13 +1579,13 @@ function mergeUpdates(
       values = {};
       target.set(update.rowId, values);
     }
-    if ("values" in update) Object.assign(values, update.values);
+    if ('values' in update) Object.assign(values, update.values);
     else values[update.columnId] = update.value;
   }
 }
 
 function requestFrame(callback: () => void) {
-  return typeof requestAnimationFrame === "function"
+  return typeof requestAnimationFrame === 'function'
     ? requestAnimationFrame(callback)
     : setTimeout(callback, 16);
 }
@@ -1619,7 +1620,7 @@ const dataGridNavigationFeature: TableFeature = {
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridNavigation = {
       onFocusedHeaderColumnIdChange: makeStateUpdater(
-        "focusedHeaderColumnId",
+        'focusedHeaderColumnId',
         table,
       ),
     };
@@ -1628,7 +1629,7 @@ const dataGridNavigationFeature: TableFeature = {
   constructTableAPIs: (table) => {
     const instance = asDataGrid(table);
 
-    assignTableAPIs("dataGridNavigationFeature", table, {
+    assignTableAPIs('dataGridNavigationFeature', table, {
       table_getNavigationTarget: {
         fn: (
           from: CellPosition,
@@ -1649,7 +1650,7 @@ const dataGridNavigationFeature: TableFeature = {
       },
       table_setFocusedHeaderColumnId: {
         fn: (updater: Updater<string | null>) =>
-          setStateSlice(instance, "focusedHeaderColumnId", updater),
+          setStateSlice(instance, 'focusedHeaderColumnId', updater),
       },
     });
   },
@@ -1719,56 +1720,56 @@ function getNavigationTarget(
   let nextColumnId = from.columnId;
 
   switch (direction) {
-    case "up":
+    case 'up':
       nextRowIndex = Math.max(0, rowIndex - 1);
       break;
-    case "down":
+    case 'down':
       nextRowIndex = Math.min(lastRowIndex, rowIndex + 1);
       break;
-    case "left":
-    case "right": {
+    case 'left':
+    case 'right': {
       const horizontalIds = options.extend ? dataColumnIds : columnIds;
       const columnIndex = horizontalIds.indexOf(from.columnId);
       const step =
-        (direction === "right") !== (table.options.dir === "rtl") ? 1 : -1;
+        (direction === 'right') !== (table.options.dir === 'rtl') ? 1 : -1;
       const adjacentColumnId = horizontalIds[columnIndex + step];
       if (columnIndex !== -1 && adjacentColumnId) {
         nextColumnId = adjacentColumnId;
       }
       break;
     }
-    case "home":
+    case 'home':
       nextColumnId = firstDataColumnId ?? from.columnId;
       break;
-    case "end":
+    case 'end':
       nextColumnId = lastDataColumnId ?? from.columnId;
       break;
-    case "ctrl+home":
+    case 'ctrl+home':
       nextRowIndex = 0;
       nextColumnId = firstDataColumnId ?? from.columnId;
       break;
-    case "ctrl+end":
+    case 'ctrl+end':
       nextRowIndex = lastRowIndex;
       nextColumnId = lastDataColumnId ?? from.columnId;
       break;
-    case "ctrl+up":
+    case 'ctrl+up':
       nextRowIndex = 0;
       break;
-    case "ctrl+down":
+    case 'ctrl+down':
       nextRowIndex = lastRowIndex;
       break;
-    case "pageup":
+    case 'pageup':
       nextRowIndex = Math.max(0, rowIndex - pageSize);
       break;
-    case "pagedown":
+    case 'pagedown':
       nextRowIndex = Math.min(lastRowIndex, rowIndex + pageSize);
       break;
-    case "pageleft":
-    case "pageright": {
+    case 'pageleft':
+    case 'pageright': {
       const columnIndex = dataColumnIds.indexOf(from.columnId);
       if (columnIndex === -1) break;
       const step =
-        direction === "pageright"
+        direction === 'pageright'
           ? HORIZONTAL_PAGE_SIZE
           : -HORIZONTAL_PAGE_SIZE;
       nextColumnId =
@@ -1777,15 +1778,15 @@ function getNavigationTarget(
         ] ?? from.columnId;
       break;
     }
-    case "tab":
-    case "shift+tab": {
+    case 'tab':
+    case 'shift+tab': {
       const dataColumnIdSet = new Set(dataColumnIds);
       const target = getTabTargetCell({
         rowIndex,
         columnId: from.columnId,
         columnIds,
         rowCount: rows.length,
-        isBackward: direction === "shift+tab",
+        isBackward: direction === 'shift+tab',
         getIsColumnTabbable: (columnId) => dataColumnIdSet.has(columnId),
       });
       if (!target) return null;
@@ -1805,7 +1806,7 @@ function getNavigationTarget(
 const DEFAULT_PASTE_DIALOG: PasteDialogState = {
   open: false,
   rowsNeeded: 0,
-  clipboardText: "",
+  clipboardText: '',
 };
 const ROWS_ADD_POLL_INTERVAL_MS = 100;
 const ROWS_ADD_POLL_ATTEMPTS = 50;
@@ -1818,8 +1819,8 @@ const dataGridClipboardFeature: TableFeature = {
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridClipboard = {
-      onCutCellGridChange: makeStateUpdater("cutCellGrid", table),
-      onPasteDialogChange: makeStateUpdater("pasteDialog", table),
+      onCutCellGridChange: makeStateUpdater('cutCellGrid', table),
+      onPasteDialogChange: makeStateUpdater('pasteDialog', table),
     };
     return options;
   },
@@ -1827,11 +1828,11 @@ const dataGridClipboardFeature: TableFeature = {
     const instance = asDataGrid(table);
 
     const setCutCellGrid = (updater: Updater<(CellPosition | null)[][]>) =>
-      setStateSlice(instance, "cutCellGrid", updater);
+      setStateSlice(instance, 'cutCellGrid', updater);
     const setPasteDialog = (updater: Updater<PasteDialogState>) =>
-      setStateSlice(instance, "pasteDialog", updater);
+      setStateSlice(instance, 'pasteDialog', updater);
 
-    assignTableAPIs("dataGridClipboardFeature", table, {
+    assignTableAPIs('dataGridClipboardFeature', table, {
       table_getSelectedCells: {
         fn: () => getSelectedCells(instance),
       },
@@ -1842,7 +1843,7 @@ const dataGridClipboardFeature: TableFeature = {
       table_resetCutCellGrid: {
         fn: (defaultState?: boolean) =>
           setCutCellGrid(
-            defaultState ? [] : (instance.initialState.cutCellGrid ?? []),
+            defaultState ? [] : instance.initialState.cutCellGrid ?? [],
           ),
       },
       table_getPasteDialog: {
@@ -1854,7 +1855,7 @@ const dataGridClipboardFeature: TableFeature = {
           setPasteDialog(
             defaultState
               ? DEFAULT_PASTE_DIALOG
-              : (instance.initialState.pasteDialog ?? DEFAULT_PASTE_DIALOG),
+              : instance.initialState.pasteDialog ?? DEFAULT_PASTE_DIALOG,
           ),
       },
       table_copySelectedCells: {
@@ -1883,16 +1884,18 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
     else if (table.atoms.cutCellGrid.get().length > 0)
       table.resetCutCellGrid(true);
     notify?.({
-      variant: "success",
-      message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`,
+      variant: 'success',
+      message: `${pluralizeCells(serialized.cellCount)} ${
+        isCut ? 'cut' : 'copied'
+      }`,
     });
   } catch (error) {
     notify?.({
-      variant: "error",
+      variant: 'error',
       message:
         error instanceof Error
           ? error.message
-          : `Failed to ${isCut ? "cut" : "copy"} to clipboard`,
+          : `Failed to ${isCut ? 'cut' : 'copy'} to clipboard`,
     });
   }
 }
@@ -1929,24 +1932,24 @@ function serializeSelectedCells(
       const cellsByColumnId = row.getAllCellsByColumnId();
       return columnIds
         .map((columnId) => {
-          if (!cellKeys.has(getCellKey(row.id, columnId))) return "";
+          if (!cellKeys.has(getCellKey(row.id, columnId))) return '';
           const cell = cellsByColumnId[columnId];
           return cell
             ? quoteTsvField(
                 serializeCellValue(cell.getValue(), cell.column.columnDef.meta),
               )
-            : "";
+            : '';
         })
-        .join("\t");
+        .join('\t');
     })
-    .join("\n");
+    .join('\n');
 
   return { text, cellGrid, cellCount: cells.length };
 }
 
 function serializeCellRange(
   table: DataGridInstance,
-  bound: ReturnType<DataGridInstance["getCellSelectionBounds"]>[number],
+  bound: ReturnType<DataGridInstance['getCellSelectionBounds']>[number],
   includeCellGrid: boolean,
 ) {
   const columnIndexes = table.getCellSelectionColumnIndexes();
@@ -1968,9 +1971,9 @@ function serializeCellRange(
   const metas = columns.map((column) => column.columnDef.meta);
   const lines: string[] = [];
   for (const row of rows) {
-    let line = "";
+    let line = '';
     for (let index = 0; index < columns.length; index++) {
-      if (index > 0) line += "\t";
+      if (index > 0) line += '\t';
       line += quoteTsvField(
         serializeCellValue(readValues[index]?.(row), metas[index]),
       );
@@ -1979,7 +1982,7 @@ function serializeCellRange(
   }
 
   return {
-    text: lines.join("\n"),
+    text: lines.join('\n'),
     cellGrid: includeCellGrid
       ? rows.map((row) =>
           columns.map((column) => ({ rowId: row.id, columnId: column.id })),
@@ -2041,7 +2044,7 @@ function getDataColumnIds(table: DataGridInstance) {
 }
 
 function pluralizeCells(count: number) {
-  return `${count} cell${count !== 1 ? "s" : ""}`;
+  return `${count} cell${count !== 1 ? 's' : ''}`;
 }
 
 async function pasteCells(
@@ -2083,10 +2086,10 @@ async function pasteCells(
       if (expandRows) {
         const newRows: RowData[] = [];
         for (let i = 0; i < rowsNeeded; i++) {
-          const row = await createRow({ reason: "paste" });
+          const row = await createRow({ reason: 'paste' });
           if (row) newRows.push(row);
         }
-        runWithReason(table, "paste", () => table.addRows(newRows));
+        runWithReason(table, 'paste', () => table.addRows(newRows));
         addedRowCount = newRows.length;
         await waitForRowCount(table, rowCount + addedRowCount);
       }
@@ -2143,7 +2146,7 @@ async function pasteCells(
           value: getEmptyValueForColumn(table, cell.columnId),
         }));
       table.resetCutCellGrid(true);
-      runWithReason(table, "paste", () =>
+      runWithReason(table, 'paste', () =>
         updateEditableCells(table, [...updates, ...clearedSourceUpdates]),
       );
 
@@ -2161,28 +2164,32 @@ async function pasteCells(
       }
 
       notify?.({
-        variant: "success",
+        variant: 'success',
         message:
           skippedCount > 0
-            ? `${pluralizeCells(updates.length)} pasted, ${skippedCount} skipped`
+            ? `${pluralizeCells(
+                updates.length,
+              )} pasted, ${skippedCount} skipped`
             : `${pluralizeCells(updates.length)} pasted`,
         paste: { cellCount: updates.length, addedRowCount, skippedCount },
       });
     } else if (skippedCount > 0) {
       notify?.({
-        variant: "error",
-        message: `${pluralizeCells(skippedCount)} skipped pasting for invalid data`,
+        variant: 'error',
+        message: `${pluralizeCells(
+          skippedCount,
+        )} skipped pasting for invalid data`,
       });
     }
 
     if (pasteDialog.open) table.resetPasteDialog(true);
   } catch (error) {
     notify?.({
-      variant: "error",
+      variant: 'error',
       message:
         error instanceof Error
           ? error.message
-          : "Failed to paste. Please try again.",
+          : 'Failed to paste. Please try again.',
     });
   }
 }
@@ -2248,7 +2255,7 @@ async function waitForRowCount(table: DataGridInstance, rowCount: number) {
   }
 }
 
-type SearchRow = ReturnType<DataGridInstance["getRowModel"]>["rows"][number];
+type SearchRow = ReturnType<DataGridInstance['getRowModel']>['rows'][number];
 
 interface SearchResult {
   query: string;
@@ -2268,20 +2275,20 @@ interface SearchTextCache {
   result: SearchResult | null;
 }
 
-type SearchColumns = ReturnType<DataGridInstance["getVisibleLeafColumns"]>;
+type SearchColumns = ReturnType<DataGridInstance['getVisibleLeafColumns']>;
 
 const dataGridSearchFeature: TableFeature = {
   getInitialState: (initialState) => ({
     searchOpen: false,
-    searchQuery: "",
+    searchQuery: '',
     searchMatchIndex: -1,
     ...initialState,
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridSearch = {
-      onSearchOpenChange: makeStateUpdater("searchOpen", table),
-      onSearchQueryChange: makeStateUpdater("searchQuery", table),
-      onSearchMatchIndexChange: makeStateUpdater("searchMatchIndex", table),
+      onSearchOpenChange: makeStateUpdater('searchOpen', table),
+      onSearchQueryChange: makeStateUpdater('searchQuery', table),
+      onSearchMatchIndexChange: makeStateUpdater('searchMatchIndex', table),
     };
     return options;
   },
@@ -2289,37 +2296,37 @@ const dataGridSearchFeature: TableFeature = {
     const instance = asDataGrid(table);
 
     const searchTextCache: SearchTextCache = {
-      columnsKey: "",
+      columnsKey: '',
       textsByRow: new WeakMap(),
       columnSets: new Map(),
       result: null,
     };
 
     const setSearchQuery = (query: string) => {
-      setStateSlice(instance, "searchQuery", query);
+      setStateSlice(instance, 'searchQuery', query);
       const firstMatch = instance.getSearchMatches()[0];
-      setStateSlice(instance, "searchMatchIndex", firstMatch ? 0 : -1);
+      setStateSlice(instance, 'searchMatchIndex', firstMatch ? 0 : -1);
       if (firstMatch) {
         instance.setFocusedCell(firstMatch.rowId, firstMatch.columnId);
       }
     };
 
-    assignTableAPIs("dataGridSearchFeature", table, {
+    assignTableAPIs('dataGridSearchFeature', table, {
       table_getSearchOpen: {
         fn: () => instance.atoms.searchOpen.get(),
       },
       table_openSearch: {
         fn: () => {
           if (!instance.options.enableSearch) return;
-          setStateSlice(instance, "searchOpen", true);
+          setStateSlice(instance, 'searchOpen', true);
           warmSearchTextCache(instance, searchTextCache);
         },
       },
       table_closeSearch: {
         fn: () => {
-          setStateSlice(instance, "searchQuery", "");
-          setStateSlice(instance, "searchMatchIndex", -1);
-          setStateSlice(instance, "searchOpen", false);
+          setStateSlice(instance, 'searchQuery', '');
+          setStateSlice(instance, 'searchMatchIndex', -1);
+          setStateSlice(instance, 'searchOpen', false);
         },
       },
       table_getSearchQuery: {
@@ -2370,7 +2377,7 @@ const dataGridSearchFeature: TableFeature = {
     });
   },
   assignCellPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridSearchFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridSearchFeature', prototype, table, {
       cell_getIsSearchMatch: {
         fn: (cell: DataGridCellInstance) =>
           cell.table
@@ -2391,7 +2398,7 @@ const dataGridSearchFeature: TableFeature = {
 };
 
 function warmSearchTextCache(table: DataGridInstance, cache: SearchTextCache) {
-  if (typeof requestIdleCallback === "undefined") return;
+  if (typeof requestIdleCallback === 'undefined') return;
 
   const rows = table.getRowModel().rows;
   const columns = table.getVisibleLeafColumns();
@@ -2484,7 +2491,7 @@ function getSearchMatches(
     }
 
     let mask = 0;
-    let maskKey = "";
+    let maskKey = '';
     for (let index = 0; index < texts.length; index++) {
       const columnId = dataColumnIds[index];
       if (columnId === undefined || !texts[index]?.includes(lowerQuery)) {
@@ -2504,7 +2511,7 @@ function getSearchMatches(
           ? dataColumnIds.filter((_, index) => mask & (1 << index))
           : maskKey
               .slice(0, -1)
-              .split(",")
+              .split(',')
               .flatMap((index) => dataColumnIds[Number(index)] ?? []),
       );
       cache.columnSets.set(setKey, columnSet);
@@ -2532,7 +2539,7 @@ function getSearchColumnIds(columns: SearchColumns, cache: SearchTextCache) {
     .filter(getIsDataColumn)
     .map((column) => column.id);
 
-  const columnsKey = dataColumnIds.join("\u0000");
+  const columnsKey = dataColumnIds.join('\u0000');
   if (cache.columnsKey !== columnsKey) {
     cache.columnsKey = columnsKey;
     cache.textsByRow = new WeakMap();
@@ -2556,7 +2563,7 @@ function getRowSearchTexts(
   lowerByValue: Map<unknown, string>,
 ) {
   const original = row.original;
-  const isCacheable = typeof original === "object" && original !== null;
+  const isCacheable = typeof original === 'object' && original !== null;
   let texts = isCacheable ? cache.textsByRow.get(original) : undefined;
   if (texts) return texts;
 
@@ -2584,7 +2591,7 @@ function goToSearchMatch(table: DataGridInstance, step: 1 | -1) {
   const match = matches[index];
   if (!match) return;
 
-  setStateSlice(table, "searchMatchIndex", index);
+  setStateSlice(table, 'searchMatchIndex', index);
   table.setFocusedCell(match.rowId, match.columnId);
 }
 
@@ -2597,20 +2604,20 @@ const dataGridPresenceFeature: TableFeature = {
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridPresence = {
-      onCellPresenceChange: makeStateUpdater("cellPresence", table),
+      onCellPresenceChange: makeStateUpdater('cellPresence', table),
     };
     return options;
   },
   constructTableAPIs: (table) => {
     const instance = asDataGrid(table);
 
-    assignTableAPIs("dataGridPresenceFeature", table, {
+    assignTableAPIs('dataGridPresenceFeature', table, {
       table_getCellPresence: {
         fn: () => instance.atoms.cellPresence.get(),
       },
       table_setCellPresence: {
         fn: (updater: Updater<CellPresence[]>) =>
-          setStateSlice(instance, "cellPresence", updater),
+          setStateSlice(instance, 'cellPresence', updater),
       },
       table_getCellPresenceByRowId: {
         fn: (cellPresence: CellPresence[]) => {
@@ -2630,7 +2637,7 @@ const dataGridPresenceFeature: TableFeature = {
     });
   },
   assignCellPrototype: (prototype, table) => {
-    assignPrototypeAPIs("dataGridPresenceFeature", prototype, table, {
+    assignPrototypeAPIs('dataGridPresenceFeature', prototype, table, {
       cell_getPresence: {
         fn: (cell: DataGridCellInstance) =>
           cell.table
@@ -2652,8 +2659,8 @@ const dataGridSelectionFeature: TableFeature = {
   }),
   getDefaultTableOptions: (table) => {
     const options: TableOptions_DataGridSelection = {
-      onCellDragAnchorChange: makeStateUpdater("cellDragAnchor", table),
-      onContextMenuChange: makeStateUpdater("contextMenu", table),
+      onCellDragAnchorChange: makeStateUpdater('cellDragAnchor', table),
+      onContextMenuChange: makeStateUpdater('contextMenu', table),
     };
     return options;
   },
@@ -2670,10 +2677,10 @@ const dataGridSelectionFeature: TableFeature = {
         instance.resetCellSelection(true);
       }
       clearRowSelection(instance);
-      setStateSlice(instance, "cellDragAnchor", null);
+      setStateSlice(instance, 'cellDragAnchor', null);
     };
 
-    assignTableAPIs("dataGridSelectionFeature", table, {
+    assignTableAPIs('dataGridSelectionFeature', table, {
       table_getHasCellRangeSelection: {
         fn: () => getHasCellRangeSelection(instance.atoms.cellSelection.get()),
       },
@@ -2763,13 +2770,13 @@ const dataGridSelectionFeature: TableFeature = {
       table_startCellDrag: {
         fn: (cell: CellPosition) => {
           clearRowSelection(instance);
-          setStateSlice(instance, "cellDragAnchor", cell);
+          setStateSlice(instance, 'cellDragAnchor', cell);
         },
       },
       table_endCellDrag: {
         fn: () => {
           if (instance.atoms.cellDragAnchor.get()) {
-            setStateSlice(instance, "cellDragAnchor", null);
+            setStateSlice(instance, 'cellDragAnchor', null);
           }
         },
       },
@@ -2778,13 +2785,13 @@ const dataGridSelectionFeature: TableFeature = {
       },
       table_openContextMenu: {
         fn: ({ x, y }: { x: number; y: number }) =>
-          setStateSlice(instance, "contextMenu", { open: true, x, y }),
+          setStateSlice(instance, 'contextMenu', { open: true, x, y }),
       },
       table_closeContextMenu: {
         fn: () => {
           const contextMenu = instance.atoms.contextMenu.get();
           if (!contextMenu.open) return;
-          setStateSlice(instance, "contextMenu", {
+          setStateSlice(instance, 'contextMenu', {
             ...contextMenu,
             open: false,
           });
@@ -2795,7 +2802,7 @@ const dataGridSelectionFeature: TableFeature = {
 };
 
 function clearRowSelection(table: DataGridInstance) {
-  if (getHasRowSelection(table)) makeStateUpdater("rowSelection", table)({});
+  if (getHasRowSelection(table)) makeStateUpdater('rowSelection', table)({});
 }
 
 function getHasRowSelection(table: DataGridInstance) {

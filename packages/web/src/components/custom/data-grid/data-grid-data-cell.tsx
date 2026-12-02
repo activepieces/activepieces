@@ -1,17 +1,10 @@
-"use client";
+'use client';
 
-import { type Cell, flexRender, type RowData } from "@tanstack/react-table";
-import * as React from "react";
+import { type Cell, flexRender, type RowData } from '@tanstack/react-table';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { DataGridCellProps } from "@/components/custom/data-grid/lib/data-grid-types";
-
-import {
-  getHasCustomCell,
-  getHasCustomCellContent,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { DataGridCell } from "@/components/custom/data-grid/data-grid-cell";
-import { DataGridCellPreview } from "@/components/custom/data-grid/data-grid-cell-preview";
+import { DataGridCell } from '@/components/custom/data-grid/data-grid-cell';
+import { DataGridCellPreview } from '@/components/custom/data-grid/data-grid-cell-preview';
 import {
   BooleanCell,
   DateCell,
@@ -23,11 +16,16 @@ import {
   SelectCell,
   ShortTextCell,
   UrlCell,
-} from "@/components/custom/data-grid/data-grid-cell-variants";
+} from '@/components/custom/data-grid/data-grid-cell-variants';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { DataGridCellProps } from '@/components/custom/data-grid/lib/data-grid-types';
+import {
+  getHasCustomCell,
+  getHasCustomCellContent,
+} from '@/components/custom/data-grid/lib/data-grid-utils';
 
-interface DataGridDataCellProps<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
+interface DataGridDataCellProps<TData extends RowData>
+  extends DataGridCellProps<TData> {
   isScrolling: boolean;
 }
 
@@ -130,36 +128,36 @@ function DataGridDataCellImpl<TData extends RowData>({
     );
   }
 
-  const variant = cell.column.columnDef.meta?.variant ?? "text";
+  const variant = cell.column.columnDef.meta?.variant ?? 'text';
 
   let Comp: React.ComponentType<DataGridCellProps<TData>>;
 
   switch (variant) {
-    case "text":
+    case 'text':
       Comp = ShortTextCell;
       break;
-    case "long-text":
+    case 'long-text':
       Comp = LongTextCell;
       break;
-    case "number":
+    case 'number':
       Comp = NumberCell;
       break;
-    case "url":
+    case 'url':
       Comp = UrlCell;
       break;
-    case "boolean":
+    case 'boolean':
       Comp = BooleanCell;
       break;
-    case "select":
+    case 'select':
       Comp = SelectCell;
       break;
-    case "multi-select":
+    case 'multi-select':
       Comp = MultiSelectCell;
       break;
-    case "date":
+    case 'date':
       Comp = DateCell;
       break;
-    case "file":
+    case 'file':
       Comp = FileCell;
       break;
 
@@ -171,9 +169,8 @@ function DataGridDataCellImpl<TData extends RowData>({
   return <Comp key={rowId} {...props} />;
 }
 
-interface DataGridWrittenCellProps<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
+interface DataGridWrittenCellProps<TData extends RowData>
+  extends DataGridCellProps<TData> {
   writeCell: (element: HTMLElement, value: unknown) => void;
 }
 
@@ -211,7 +208,7 @@ const DataGridCustomCellContent = React.memo(
 function DataGridCustomCellContentImpl<TData extends RowData>({
   cell: cellProp,
 }: DataGridCustomCellContentProps<TData>) {
-  "use no memo";
+  'use no memo';
   const cell = useUpdatedCell(cellProp);
 
   return flexRender(cell.column.columnDef.cell, cell.getContext());
@@ -222,7 +219,7 @@ function DataGridCustomCellContentImpl<TData extends RowData>({
 function useUpdatedCell<TData extends RowData>(
   cell: Cell<DataGridFeatures, TData>,
 ) {
-  "use no memo";
+  'use no memo';
   const { table } = cell;
   const rowId = cell.row.id;
   const columnId = cell.column.id;

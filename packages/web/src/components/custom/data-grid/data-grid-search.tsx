@@ -1,15 +1,13 @@
-"use client";
+'use client';
 
-import type { ReactTable, RowData } from "@tanstack/react-table";
+import type { ReactTable, RowData } from '@tanstack/react-table';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import * as React from 'react';
 
-import * as React from "react";
-
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-
-import { useDebouncedCallback } from "@/components/custom/data-grid/hooks/use-debounced-callback";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { useDebouncedCallback } from '@/components/custom/data-grid/hooks/use-debounced-callback';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface DataGridSearchProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>;
@@ -34,9 +32,8 @@ export function DataGridSearch<TData extends RowData>({
   );
 }
 
-interface DataGridSearchContentProps<
-  TData extends RowData,
-> extends DataGridSearchProps<TData> {
+interface DataGridSearchContentProps<TData extends RowData>
+  extends DataGridSearchProps<TData> {
   searchOpen: boolean;
   searchQuery: string;
   matchIndex: number;
@@ -88,14 +85,14 @@ function DataGridSearchContentImpl<TData extends RowData>({
     if (!searchOpen) return;
 
     function onEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         event.preventDefault();
         table.closeSearch();
       }
     }
 
-    document.addEventListener("keydown", onEscape);
-    return () => document.removeEventListener("keydown", onEscape);
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
   }, [searchOpen, table]);
 
   const debouncedSearch = useDebouncedCallback((query: string) => {
@@ -116,7 +113,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   function onKeyDown(event: React.KeyboardEvent) {
     event.stopPropagation();
 
-    if (event.key === "Enter") {
+    if (event.key === 'Enter') {
       if (event.nativeEvent.isComposing) return;
       event.preventDefault();
       if (event.shiftKey) {
@@ -228,7 +225,7 @@ function onTriggerPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
   }
 
   // Keeps the trigger from taking focus from the input.
-  if (event.button === 0 && !event.ctrlKey && event.pointerType === "mouse") {
+  if (event.button === 0 && !event.ctrlKey && event.pointerType === 'mouse') {
     event.preventDefault();
   }
 }

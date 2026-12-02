@@ -1,25 +1,24 @@
-"use client";
+'use client';
 
 import {
   type ReactTable,
   type RowData,
   Subscribe,
-} from "@tanstack/react-table";
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { toast } from "sonner";
+} from '@tanstack/react-table';
+import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from 'lucide-react';
+import * as React from 'react';
+import { createPortal } from 'react-dom';
+import { toast } from 'sonner';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { ContextMenuState } from "@/components/custom/data-grid/lib/data-grid-types";
-
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { ContextMenuState } from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from "lucide-react";
+} from '@/components/ui/dropdown-menu';
 
 interface DataGridContextMenuProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>;
@@ -40,9 +39,8 @@ export function DataGridContextMenu<TData extends RowData>(
   );
 }
 
-interface ContextMenuProps<
-  TData extends RowData,
-> extends DataGridContextMenuProps<TData> {
+interface ContextMenuProps<TData extends RowData>
+  extends DataGridContextMenuProps<TData> {
   contextMenu: ContextMenuState;
 }
 
@@ -65,16 +63,16 @@ function ContextMenuImpl<TData extends RowData>({
 
   const triggerStyle = React.useMemo<React.CSSProperties>(
     () => ({
-      position: "fixed",
+      position: 'fixed',
       left: `${contextMenu.x}px`,
       top: `${contextMenu.y}px`,
-      width: "1px",
-      height: "1px",
+      width: '1px',
+      height: '1px',
       padding: 0,
       margin: 0,
-      border: "none",
-      background: "transparent",
-      pointerEvents: "none",
+      border: 'none',
+      background: 'transparent',
+      pointerEvents: 'none',
       opacity: 0,
     }),
     [contextMenu.x, contextMenu.y],
@@ -118,7 +116,7 @@ function ContextMenuImpl<TData extends RowData>({
     table.clearCells(cells);
 
     toast.success(
-      `${cells.length} cell${cells.length !== 1 ? "s" : ""} cleared`,
+      `${cells.length} cell${cells.length !== 1 ? 's' : ''} cleared`,
     );
   }, [table]);
 
@@ -128,12 +126,15 @@ function ContextMenuImpl<TData extends RowData>({
 
     table.deleteRows(Array.from(rowIds));
 
-    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? "s" : ""} deleted`);
+    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? 's' : ''} deleted`);
   }, [table]);
 
   return (
     <DropdownMenu open={contextMenu.open} onOpenChange={onOpenChange}>
-      {createPortal(<DropdownMenuTrigger style={triggerStyle} />, document.body)}
+      {createPortal(
+        <DropdownMenuTrigger style={triggerStyle} />,
+        document.body,
+      )}
       <DropdownMenuContent
         data-grid-popover=""
         align="start"

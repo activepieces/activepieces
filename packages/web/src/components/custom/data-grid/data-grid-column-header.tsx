@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   type Column,
@@ -8,20 +8,28 @@ import {
   type SortDirection,
   Subscribe,
   type Table,
-} from "@tanstack/react-table";
-import { cn } from "@/lib/utils";
-import * as React from "react";
+} from '@tanstack/react-table';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EyeOffIcon,
+  PinIcon,
+  PinOffIcon,
+  XIcon,
+} from 'lucide-react';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-
-import { getBadgeListWidth } from "@/components/custom/data-grid/hooks/use-badge-overflow";
+import { getBadgeListWidth } from '@/components/custom/data-grid/hooks/use-badge-overflow';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import {
   getColumnFitSize,
   getColumnLabel,
   getColumnVariantLabel,
   getIsEventOnScrollbar,
   getIsFileCellData,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -30,18 +38,16 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, ChevronUpIcon, EyeOffIcon, PinIcon, PinOffIcon, XIcon } from "lucide-react";
+} from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
-interface DataGridColumnHeaderProps<
-  TData extends RowData,
-  TValue,
-> extends React.ComponentProps<typeof DropdownMenuTrigger> {
+interface DataGridColumnHeaderProps<TData extends RowData, TValue>
+  extends React.ComponentProps<typeof DropdownMenuTrigger> {
   table: ReactTable<DataGridFeatures, TData, unknown>;
   header: Header<DataGridFeatures, TData, TValue>;
 }
@@ -104,8 +110,8 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         <DropdownMenuTrigger
           tabIndex={-1}
           className={cn(
-            "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset data-[state=open]:bg-gray-3 [&_svg]:size-4",
-            isAnyColumnResizing && "pointer-events-none",
+            'flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset data-[state=open]:bg-gray-3 [&_svg]:size-4',
+            isAnyColumnResizing && 'pointer-events-none',
             className,
           )}
           onPointerDown={onTriggerPointerDown}
@@ -160,14 +166,14 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
   const sortDirection = column.getIsSorted();
   const pinnedPosition = column.getIsPinned();
 
-  const isRtl = table.options.dir === "rtl";
+  const isRtl = table.options.dir === 'rtl';
   const leftStep = isRtl ? 1 : -1;
-  const leftPosition = isRtl ? "end" : "start";
-  const rightPosition = isRtl ? "start" : "end";
+  const leftPosition = isRtl ? 'end' : 'start';
+  const rightPosition = isRtl ? 'start' : 'end';
 
   function onSortingChange(direction: SortDirection) {
     table.setSorting((prev) => {
-      const sort = { id: column.id, desc: direction === "desc" };
+      const sort = { id: column.id, desc: direction === 'desc' };
       if (!column.getCanMultiSort()) return [sort];
       return [sort, ...prev.filter((item) => item.id !== column.id)].slice(
         0,
@@ -182,16 +188,16 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
         <DropdownMenuGroup>
           <DropdownMenuCheckboxItem
             className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-gray-11 [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
-            checked={sortDirection === "asc"}
-            onSelect={() => onSortingChange("asc")}
+            checked={sortDirection === 'asc'}
+            onSelect={() => onSortingChange('asc')}
           >
             <ChevronUpIcon />
             Sort ascending
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-gray-11 [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
-            checked={sortDirection === "desc"}
-            onSelect={() => onSortingChange("desc")}
+            checked={sortDirection === 'desc'}
+            onSelect={() => onSortingChange('desc')}
           >
             <ChevronDownIcon />
             Sort descending
@@ -213,8 +219,8 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           <DropdownMenuGroup>
             {(
               [
-                ["left", leftPosition],
-                ["right", rightPosition],
+                ['left', leftPosition],
+                ['right', rightPosition],
               ] as const
             ).map(([side, position]) => {
               const isPinned = pinnedPosition === position;
@@ -225,11 +231,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                   className="[&_svg]:text-gray-11"
                   onSelect={() => column.pin(isPinned ? false : position)}
                 >
-                  {isPinned ? (
-                    <PinOffIcon />
-                  ) : (
-                    <PinIcon />
-                  )}
+                  {isPinned ? <PinOffIcon /> : <PinIcon />}
                   {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
                 </DropdownMenuItem>
               );
@@ -276,10 +278,8 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
   );
 }
 
-interface DataGridColumnResizerProps<
-  TData extends RowData,
-  TValue,
-> extends DataGridColumnHeaderProps<TData, TValue> {
+interface DataGridColumnResizerProps<TData extends RowData, TValue>
+  extends DataGridColumnHeaderProps<TData, TValue> {
   label: string;
   isResizing: boolean;
   isNextColumnPinned: boolean;
@@ -321,7 +321,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
         | React.MouseEvent<HTMLDivElement>
         | React.TouchEvent<HTMLDivElement>,
     ) => {
-      if (event.type === "mousedown") event.preventDefault();
+      if (event.type === 'mousedown') event.preventDefault();
       if (table.getEditingCell()) {
         if (document.activeElement instanceof HTMLElement) {
           document.activeElement.blur();
@@ -370,9 +370,9 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
       className={cn(
         "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-gray-6 transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-accent-9 focus:bg-accent-9 focus:outline-none",
         isNextColumnPinned
-          ? "inset-e-0 after:-inset-s-4 after:inset-e-0"
-          : "-inset-e-px after:-inset-x-2",
-        isResizing ? "z-30 bg-accent-9" : "z-10 opacity-0 hover:opacity-100",
+          ? 'inset-e-0 after:-inset-s-4 after:inset-e-0'
+          : '-inset-e-px after:-inset-x-2',
+        isResizing ? 'z-30 bg-accent-9' : 'z-10 opacity-0 hover:opacity-100',
       )}
       onPointerDown={onPointerDown}
       onMouseDown={onResizeStart}
@@ -387,12 +387,12 @@ function getBadgeColumnContentSize<TData extends RowData, TValue>(
   table: Table<DataGridFeatures, TData>,
 ): number {
   const meta = column.columnDef.meta;
-  if (meta?.variant !== "multi-select" && meta?.variant !== "file") {
+  if (meta?.variant !== 'multi-select' && meta?.variant !== 'file') {
     return 0;
   }
 
   const labelByValue = new Map(
-    meta.variant === "multi-select"
+    meta.variant === 'multi-select'
       ? meta.options.map((option) => [option.value, option.label])
       : [],
   );
@@ -403,10 +403,10 @@ function getBadgeColumnContentSize<TData extends RowData, TValue>(
     if (!Array.isArray(value)) continue;
 
     const rowContentSize =
-      meta.variant === "multi-select"
+      meta.variant === 'multi-select'
         ? getBadgeListWidth({
             items: value
-              .filter((item): item is string => typeof item === "string")
+              .filter((item): item is string => typeof item === 'string')
               .map((item) => labelByValue.get(item) ?? item)
               .filter(Boolean),
             getLabel: (label) => label,
@@ -414,7 +414,7 @@ function getBadgeColumnContentSize<TData extends RowData, TValue>(
         : getBadgeListWidth({
             items: value.filter(getIsFileCellData),
             getLabel: (file) => file.name,
-            cacheKeyPrefix: "file",
+            cacheKeyPrefix: 'file',
             iconSize: 12,
             maxWidth: 100,
           });

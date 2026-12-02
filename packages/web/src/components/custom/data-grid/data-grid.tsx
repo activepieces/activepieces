@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   type Column,
@@ -6,48 +6,46 @@ import {
   type HeaderGroup,
   type RowData,
   type TableState,
-} from "@tanstack/react-table";
+} from '@tanstack/react-table';
 import {
   defaultRangeExtractor,
   type Range,
   useVirtualizer,
   type VirtualItem,
   type Virtualizer,
-} from "@tanstack/react-virtual";
-import { cn } from "@/lib/utils";
-import { useIsomorphicLayoutEffect as useLayoutEffect } from "@/components/custom/data-grid/hooks/use-isomorphic-layout-effect";
-import * as React from "react";
+} from '@tanstack/react-virtual';
+import { Plus } from 'lucide-react';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { ColumnWindow } from "@/components/custom/data-grid/lib/data-grid-types";
-import type { useDataGrid } from "@/components/custom/data-grid/hooks/use-data-grid";
-
-import { useValueAsRef } from "@/components/custom/data-grid/hooks/use-value-as-ref";
+import { DataGridColumnHeader } from '@/components/custom/data-grid/data-grid-column-header';
+import { DataGridContextMenu } from '@/components/custom/data-grid/data-grid-context-menu';
+import { DataGridPasteDialog } from '@/components/custom/data-grid/data-grid-paste-dialog';
+import {
+  DataGridRow,
+  DataGridRowContext,
+} from '@/components/custom/data-grid/data-grid-row';
+import { DataGridSearch } from '@/components/custom/data-grid/data-grid-search';
+import type { useDataGrid } from '@/components/custom/data-grid/hooks/use-data-grid';
+import { useIsomorphicLayoutEffect as useLayoutEffect } from '@/components/custom/data-grid/hooks/use-isomorphic-layout-effect';
+import { useValueAsRef } from '@/components/custom/data-grid/hooks/use-value-as-ref';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { ColumnWindow } from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   getColumnBorderVisibility,
   getColumnPinningStyle,
   getHeaderSizeVar,
   getRowDisplayIndex,
   getWindowedColumns,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { DataGridColumnHeader } from "@/components/custom/data-grid/data-grid-column-header";
-import { DataGridContextMenu } from "@/components/custom/data-grid/data-grid-context-menu";
-import { DataGridPasteDialog } from "@/components/custom/data-grid/data-grid-paste-dialog";
-import {
-  DataGridRow,
-  DataGridRowContext,
-} from "@/components/custom/data-grid/data-grid-row";
-import { DataGridSearch } from "@/components/custom/data-grid/data-grid-search";
-import { Plus } from "lucide-react";
+} from '@/components/custom/data-grid/lib/data-grid-utils';
+import { cn } from '@/lib/utils';
 
 const VIEWPORT_OFFSET = 1;
 const COLUMN_OVERSCAN = 2;
 const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2;
 
 interface DataGridProps<TData extends RowData>
-  extends
-    ReturnType<typeof useDataGrid<TData>>,
-    Omit<React.ComponentProps<"div">, "dir"> {
+  extends ReturnType<typeof useDataGrid<TData>>,
+    Omit<React.ComponentProps<'div'>, 'dir'> {
   height?: number;
   stretchColumns?: boolean;
   actionBar?: React.ReactNode;
@@ -71,9 +69,9 @@ export function DataGrid<TData extends RowData>({
   actionBar,
   onRowAdd,
   className,
-  "aria-label": ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
-  "aria-describedby": ariaDescribedBy,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
   ...props
 }: DataGridProps<TData>) {
   return (
@@ -81,7 +79,7 @@ export function DataGrid<TData extends RowData>({
       data-slot="data-grid-wrapper"
       dir={dir}
       {...props}
-      className={cn("relative flex w-full flex-col", className)}
+      className={cn('relative flex w-full flex-col', className)}
     >
       {table.options.enableSearch && <DataGridSearch table={table} />}
       <DataGridContextMenu table={table} dataGridRef={dataGridRef} />
@@ -127,24 +125,24 @@ const EMPTY_VIEWPORT_INSETS: ViewportInsets = {
 
 type DataGridViewportProps<TData extends RowData> = Pick<
   DataGridProps<TData>,
-  | "table"
-  | "dataGridRef"
-  | "headerRef"
-  | "footerRef"
-  | "rowMapRef"
-  | "rowVirtualizerRef"
-  | "columnVirtualizerRef"
-  | "rowVirtualizerOptions"
-  | "dataGridBodyProps"
-  | "columnSizeVars"
-  | "dir"
-  | "adjustLayout"
-  | "onRowAdd"
-  | "aria-label"
-  | "aria-labelledby"
-  | "aria-describedby"
+  | 'table'
+  | 'dataGridRef'
+  | 'headerRef'
+  | 'footerRef'
+  | 'rowMapRef'
+  | 'rowVirtualizerRef'
+  | 'columnVirtualizerRef'
+  | 'rowVirtualizerOptions'
+  | 'dataGridBodyProps'
+  | 'columnSizeVars'
+  | 'dir'
+  | 'adjustLayout'
+  | 'onRowAdd'
+  | 'aria-label'
+  | 'aria-labelledby'
+  | 'aria-describedby'
 > &
-  Required<Pick<DataGridProps<TData>, "height" | "stretchColumns">>;
+  Required<Pick<DataGridProps<TData>, 'height' | 'stretchColumns'>>;
 
 function DataGridViewport<TData extends RowData>({
   table,
@@ -162,9 +160,9 @@ function DataGridViewport<TData extends RowData>({
   height,
   stretchColumns,
   onRowAdd: onRowAddProp,
-  "aria-label": ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
-  "aria-describedby": ariaDescribedBy,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: DataGridViewportProps<TData>) {
   const rows = table.getRowModel().rows;
   const rowSize = table.getRowSize();
@@ -230,11 +228,11 @@ function DataGridViewport<TData extends RowData>({
       const overscan = isScrollJumpingRef.current ? 0 : overscanProp;
       const direction = rowVirtualizerRef.current?.scrollDirection ?? null;
       const before =
-        direction === "forward"
+        direction === 'forward'
           ? Math.ceil(overscan / 3)
-          : direction === "backward"
-            ? overscan * 2 - Math.ceil(overscan / 3)
-            : overscan;
+          : direction === 'backward'
+          ? overscan * 2 - Math.ceil(overscan / 3)
+          : overscan;
       const total = getRowWindowSize({
         viewportHeight: rowVirtualizerRef.current?.scrollRect?.height ?? 0,
         rowSize,
@@ -307,7 +305,7 @@ function DataGridViewport<TData extends RowData>({
   const columnVirtualizer = useVirtualizer({
     horizontal: true,
     enabled: isColumnVirtualizationEnabled,
-    isRtl: dir === "rtl",
+    isRtl: dir === 'rtl',
     count: centerColumns.length,
     getScrollElement: () => dataGridRef.current,
     estimateSize: (index) => centerColumns[index]?.getSize() ?? 0,
@@ -360,7 +358,7 @@ function DataGridViewport<TData extends RowData>({
         centerStart: startWidth,
         centerEnd: startWidth + centerWidth,
       })
-    : "";
+    : '';
 
   const columnWindow = React.useMemo(
     () => parseColumnWindowKey(columnWindowKey),
@@ -416,7 +414,7 @@ function DataGridViewport<TData extends RowData>({
   const headerRowCount = headerGroups.length;
   const isRowSelectionEnabled =
     table.options.enableRowSelection !== false &&
-    leafColumns.some((column) => column.id === "select");
+    leafColumns.some((column) => column.id === 'select');
 
   const rowContext = React.useMemo(
     () => ({
@@ -468,7 +466,7 @@ function DataGridViewport<TData extends RowData>({
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (!onRowAddRef.current) return;
 
-      if (event.key === "Enter" || event.key === " ") {
+      if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         void onRowAddRef.current(event);
       }
@@ -479,7 +477,7 @@ function DataGridViewport<TData extends RowData>({
   return (
     <div
       role="grid"
-      aria-label={ariaLabel || (ariaLabelledBy ? undefined : "Data grid")}
+      aria-label={ariaLabel || (ariaLabelledBy ? undefined : 'Data grid')}
       aria-labelledby={ariaLabelledBy || undefined}
       aria-describedby={ariaDescribedBy}
       aria-rowcount={rows.length + headerRowCount + (hasFooter ? 1 : 0)}
@@ -514,7 +512,7 @@ function DataGridViewport<TData extends RowData>({
       >
         <div
           data-slot="data-grid-rows"
-          data-pinned={isScrollJumping ? "" : undefined}
+          data-pinned={isScrollJumping ? '' : undefined}
           className="relative h-0 data-pinned:sticky"
           style={
             isScrollJumping
@@ -625,7 +623,7 @@ function getRowSlots(
     ...windowOptions
   }: { focusedRowIndex: number } & Omit<
     Parameters<typeof getRowWindowSize>[0],
-    "fallbackVisibleCount"
+    'fallbackVisibleCount'
   >,
 ): RowSlots {
   const first = items[0];
@@ -677,7 +675,7 @@ function getColumnWindowKey(params: {
   const { virtualizer, startCount, centerCount, centerStart, centerEnd } =
     params;
   const items = virtualizer.getVirtualItems();
-  if (centerCount > 0 && items.length === 0) return "";
+  if (centerCount > 0 && items.length === 0) return '';
   let key = `${startCount}|${centerCount}|${centerStart}|${centerEnd}|`;
   for (const item of items) {
     key += `${item.index}:${item.start}:${item.end},`;
@@ -687,27 +685,25 @@ function getColumnWindowKey(params: {
 
 function parseColumnWindowKey(key: string): ColumnWindow | null {
   if (!key) return null;
-  const [startCount, centerCount, centerStart, centerEnd, items = ""] =
-    key.split("|");
+  const [startCount, centerCount, centerStart, centerEnd, items = ''] =
+    key.split('|');
   return {
     startCount: Number(startCount),
     centerCount: Number(centerCount),
     centerStart: Number(centerStart),
     centerEnd: Number(centerEnd),
     items: items
-      .split(",")
+      .split(',')
       .filter(Boolean)
       .map((item) => {
-        const [index, start, end] = item.split(":").map(Number);
+        const [index, start, end] = item.split(':').map(Number);
         return { index: index ?? 0, start: start ?? 0, end: end ?? 0 };
       }),
   };
 }
 
-interface DataGridActionBarProps<TData extends RowData> extends Pick<
-  DataGridProps<TData>,
-  "table"
-> {
+interface DataGridActionBarProps<TData extends RowData>
+  extends Pick<DataGridProps<TData>, 'table'> {
   actionBar: React.ReactNode;
 }
 
@@ -727,9 +723,8 @@ function DataGridActionBar<TData extends RowData>({
 }
 
 interface DataGridHeaderProps<TData extends RowData>
-  extends
-    Pick<DataGridProps<TData>, "table" | "headerRef">,
-    Required<Pick<DataGridProps<TData>, "stretchColumns">> {
+  extends Pick<DataGridProps<TData>, 'table' | 'headerRef'>,
+    Required<Pick<DataGridProps<TData>, 'stretchColumns'>> {
   headerGroups: HeaderGroup<DataGridFeatures, TData>[];
   columnWindow: ColumnWindow | null;
 }
@@ -771,7 +766,7 @@ function DataGridHeaderImpl<TData extends RowData>({
             >
               {getWindowedColumns(headerGroup.headers, columnWindow).map(
                 (entry) => {
-                  if (entry.type === "spacer") {
+                  if (entry.type === 'spacer') {
                     return (
                       <div
                         key={entry.key}
@@ -798,9 +793,9 @@ function DataGridHeaderImpl<TData extends RowData>({
 
                   const cornerClassName = cn(
                     rowIndex === 0 && {
-                      "rounded-ss-[calc(var(--radius-md)-1px)]":
+                      'rounded-ss-[calc(var(--radius-md)-1px)]':
                         columnIndex === 0,
-                      "rounded-se-[calc(var(--radius-md)-1px)]": isLastColumn,
+                      'rounded-se-[calc(var(--radius-md)-1px)]': isLastColumn,
                     },
                   );
 
@@ -812,20 +807,20 @@ function DataGridHeaderImpl<TData extends RowData>({
                       aria-sort={
                         primarySort
                           ? primarySort.desc
-                            ? "descending"
-                            : "ascending"
+                            ? 'descending'
+                            : 'ascending'
                           : undefined
                       }
                       data-slot="data-grid-header-cell"
                       data-column-id={header.column.id}
                       tabIndex={-1}
                       onMouseDown={onHeaderCellMouseDown}
-                      className={cn("group/header relative", {
-                        grow: stretchColumns && header.column.id !== "select",
-                        "border-e":
-                          showEndBorder && header.column.id !== "select",
-                        "border-s":
-                          showStartBorder && header.column.id !== "select",
+                      className={cn('group/header relative', {
+                        grow: stretchColumns && header.column.id !== 'select',
+                        'border-e':
+                          showEndBorder && header.column.id !== 'select',
+                        'border-s':
+                          showStartBorder && header.column.id !== 'select',
                       })}
                       style={{
                         ...getColumnPinningStyle(header.column),
@@ -834,10 +829,10 @@ function DataGridHeaderImpl<TData extends RowData>({
                     >
                       {header.isPlaceholder ? null : header.column.columnDef
                           .header !== undefined &&
-                        typeof header.column.columnDef.header !== "string" ? (
+                        typeof header.column.columnDef.header !== 'string' ? (
                         <div
                           className={cn(
-                            "size-full px-3 py-1.5 group-focus-within/header:ring-1 group-focus-within/header:ring-gray-8 group-focus-within/header:ring-inset",
+                            'size-full px-3 py-1.5 group-focus-within/header:ring-1 group-focus-within/header:ring-gray-8 group-focus-within/header:ring-inset',
                             cornerClassName,
                           )}
                         >
@@ -877,7 +872,7 @@ function selectHeaderState(state: TableState<DataGridFeatures>) {
 }
 
 function onHeaderCellMouseDown(event: React.MouseEvent<HTMLDivElement>) {
-  if (!event.currentTarget.querySelector("button, input, a[href]")) {
+  if (!event.currentTarget.querySelector('button, input, a[href]')) {
     event.preventDefault();
   }
 }

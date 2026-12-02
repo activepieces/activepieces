@@ -1,8 +1,8 @@
-import type { SortingState } from "@tanstack/react-table";
+import type { SortingState } from '@tanstack/react-table';
 
-import type { PasteResult } from "@/components/custom/data-grid/lib/data-grid-types";
+import type { PasteResult } from '@/components/custom/data-grid/lib/data-grid-types';
 
-type Assertiveness = "polite" | "assertive";
+type Assertiveness = 'polite' | 'assertive';
 
 export interface AnnounceOptions {
   assertiveness?: Assertiveness;
@@ -62,7 +62,7 @@ let announcer: Announcer | null = null;
 
 export function announce(
   message: string,
-  { assertiveness = "polite", delay = ANNOUNCE_DELAY_MS }: AnnounceOptions = {},
+  { assertiveness = 'polite', delay = ANNOUNCE_DELAY_MS }: AnnounceOptions = {},
 ) {
   if (!message) return;
   const current = getAnnouncer();
@@ -89,40 +89,40 @@ export const defaultDataGridMessages: DataGridMessages = {
   rowSelected: (rowNumber) => `Row ${rowNumber} selected`,
   rowDeselected: (rowNumber) => `Row ${rowNumber} deselected`,
   rowsSelected: (count) =>
-    count === 0 ? "No rows selected" : `${pluralize(count, "row")} selected`,
-  allRowsSelected: () => "All rows selected",
+    count === 0 ? 'No rows selected' : `${pluralize(count, 'row')} selected`,
+  allRowsSelected: () => 'All rows selected',
   cellsEdited: (count, columnLabel) =>
     count === 1 && columnLabel
       ? `${columnLabel} updated`
-      : `${pluralize(count, "cell")} updated`,
-  rowsAdded: (count) => `${pluralize(count, "row")} added`,
-  rowsDeleted: (count) => `${pluralize(count, "row")} deleted`,
+      : `${pluralize(count, 'cell')} updated`,
+  rowsAdded: (count) => `${pluralize(count, 'row')} added`,
+  rowsDeleted: (count) => `${pluralize(count, 'row')} deleted`,
   undone: (change) => `Undo: ${change}`,
   redone: (change) => `Redo: ${change}`,
   cellsPasted: ({ cellCount, addedRowCount, skippedCount }) =>
     [
-      `${pluralize(cellCount, "cell")} pasted`,
-      skippedCount > 0 ? `${skippedCount.toLocaleString()} skipped` : "",
-      addedRowCount > 0 ? `${pluralize(addedRowCount, "row")} added` : "",
+      `${pluralize(cellCount, 'cell')} pasted`,
+      skippedCount > 0 ? `${skippedCount.toLocaleString()} skipped` : '',
+      addedRowCount > 0 ? `${pluralize(addedRowCount, 'row')} added` : '',
     ]
       .filter(Boolean)
-      .join(", "),
+      .join(', '),
 };
 
 export function getHistoryMessage(
   messages: DataGridMessages,
-  reason: "undo" | "redo",
+  reason: 'undo' | 'redo',
   { cellCount, columnLabel, addedRowCount, removedRowCount }: HistoryChange,
 ) {
   const change = [
-    cellCount > 0 ? messages.cellsEdited(cellCount, columnLabel) : "",
-    addedRowCount > 0 ? messages.rowsAdded(addedRowCount) : "",
-    removedRowCount > 0 ? messages.rowsDeleted(removedRowCount) : "",
+    cellCount > 0 ? messages.cellsEdited(cellCount, columnLabel) : '',
+    addedRowCount > 0 ? messages.rowsAdded(addedRowCount) : '',
+    removedRowCount > 0 ? messages.rowsDeleted(removedRowCount) : '',
   ]
     .filter(Boolean)
-    .join(", ");
+    .join(', ');
   if (!change) return null;
-  return reason === "undo" ? messages.undone(change) : messages.redone(change);
+  return reason === 'undo' ? messages.undone(change) : messages.redone(change);
 }
 
 export function getRowSelectionMessage(
@@ -155,36 +155,36 @@ export function getIsSameCellValue(a: unknown, b: unknown) {
 }
 
 export function getSortingKey(sorting: SortingState) {
-  return sorting.map(({ id, desc }) => `${id}:${desc ? "d" : "a"}`).join(",");
+  return sorting.map(({ id, desc }) => `${id}:${desc ? 'd' : 'a'}`).join(',');
 }
 
 const visuallyHiddenStyle: Partial<CSSStyleDeclaration> = {
-  border: "0",
-  clip: "rect(0 0 0 0)",
-  clipPath: "inset(50%)",
-  height: "1px",
-  margin: "-1px",
-  overflow: "hidden",
-  padding: "0",
-  position: "absolute",
-  width: "1px",
-  whiteSpace: "nowrap",
+  border: '0',
+  clip: 'rect(0 0 0 0)',
+  clipPath: 'inset(50%)',
+  height: '1px',
+  margin: '-1px',
+  overflow: 'hidden',
+  padding: '0',
+  position: 'absolute',
+  width: '1px',
+  whiteSpace: 'nowrap',
 };
 
 function getAnnouncer() {
-  if (typeof document === "undefined") return null;
+  if (typeof document === 'undefined') return null;
   if (announcer?.root.isConnected) return announcer;
 
-  const root = document.createElement("div");
-  root.dataset.liveAnnouncer = "";
+  const root = document.createElement('div');
+  root.dataset.liveAnnouncer = '';
   Object.assign(root.style, visuallyHiddenStyle);
   document.body.prepend(root);
 
   announcer = {
     root,
     regions: {
-      polite: createRegion(root, "polite"),
-      assertive: createRegion(root, "assertive"),
+      polite: createRegion(root, 'polite'),
+      assertive: createRegion(root, 'assertive'),
     },
     clearTimers: new Set(),
   };
@@ -192,10 +192,10 @@ function getAnnouncer() {
 }
 
 function createRegion(root: HTMLElement, assertiveness: Assertiveness) {
-  const element = document.createElement("div");
-  element.setAttribute("role", "log");
-  element.setAttribute("aria-live", assertiveness);
-  element.setAttribute("aria-relevant", "additions");
+  const element = document.createElement('div');
+  element.setAttribute('role', 'log');
+  element.setAttribute('aria-live', assertiveness);
+  element.setAttribute('aria-relevant', 'additions');
   element.dataset.liveAnnouncer = assertiveness;
   root.appendChild(element);
   return { element, pending: null, timer: null };
@@ -207,7 +207,7 @@ function flush(current: Announcer, region: LiveRegion) {
   region.pending = null;
   if (!message) return;
 
-  const node = document.createElement("div");
+  const node = document.createElement('div');
   node.textContent = message;
   region.element.appendChild(node);
 
@@ -219,21 +219,21 @@ function flush(current: Announcer, region: LiveRegion) {
 }
 
 function getSortedMessage(sorting: SortDescription[]) {
-  if (sorting.length === 0) return "Sorting cleared";
+  if (sorting.length === 0) return 'Sorting cleared';
   return `Sorted by ${sorting
-    .map(({ label, desc }) => `${label}, ${desc ? "descending" : "ascending"}`)
-    .join(", then by ")}`;
+    .map(({ label, desc }) => `${label}, ${desc ? 'descending' : 'ascending'}`)
+    .join(', then by ')}`;
 }
 
 function pluralize(count: number, noun: string) {
-  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
+  return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function getIsEmptyCellValue(value: unknown) {
   return (
     value === null ||
     value === undefined ||
-    value === "" ||
+    value === '' ||
     (Array.isArray(value) && value.length === 0)
   );
 }

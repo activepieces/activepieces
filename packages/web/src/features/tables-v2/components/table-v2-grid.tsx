@@ -20,9 +20,7 @@ export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
   const { height } = useElementSize(containerRef);
 
   const rows = useMemo(
-    () =>
-      recordPages.data?.pages.flatMap((page) => page.data) ??
-      [],
+    () => recordPages.data?.pages.flatMap((page) => page.data) ?? [],
     [recordPages.data],
   );
   const columns = useMemo(() => fields.map(toColumn), [fields]);

@@ -14,7 +14,7 @@ import {
   type Table,
   type TableFeatures,
   tableMemo,
-} from "@tanstack/react-table";
+} from '@tanstack/react-table';
 import {
   column_getCanSort,
   column_getSortFn,
@@ -22,9 +22,9 @@ import {
   table_autoResetExpanded,
   table_autoResetPageIndex,
   table_autoResetSorting,
-} from "@tanstack/react-table/static-functions";
+} from '@tanstack/react-table/static-functions';
 
-import { getColumnValueReader } from "@/components/custom/data-grid/lib/data-grid-utils";
+import { getColumnValueReader } from '@/components/custom/data-grid/lib/data-grid-utils';
 
 export const patchedRows = new WeakSet();
 
@@ -56,7 +56,7 @@ export function createDataGridFilteredRowModel<
         !!columnFilters?.length ||
         (globalFilter !== undefined &&
           globalFilter !== null &&
-          globalFilter !== "");
+          globalFilter !== '');
       if (!hasFilters && !hasFilterResults) {
         return _table.getPreFilteredRowModel();
       }
@@ -75,9 +75,9 @@ export function createDataGridCoreRowModel<
     let previous: RowModel<TableFeatures, RowData> | null = null;
     let previousData: readonly RowData[] | null = null;
     return tableMemo({
-      feature: "coreRowModelsFeature",
+      feature: 'coreRowModelsFeature',
       table: _table,
-      fnName: "table.getCoreRowModel",
+      fnName: 'table.getCoreRowModel',
       memoDeps: () => [table.options.data],
       fn: () => {
         const { data } = table.options;
@@ -114,9 +114,9 @@ interface ResolvedSort {
   id: string;
   desc: boolean;
   invertSorting: boolean;
-  sortUndefined: false | -1 | 1 | "first" | "last" | undefined;
+  sortUndefined: false | -1 | 1 | 'first' | 'last' | undefined;
   sortFn: SortedRowFn;
-  compareValues: SortFnDef<TableFeatures, RowData>["sort"] | null;
+  compareValues: SortFnDef<TableFeatures, RowData>['sort'] | null;
 }
 
 interface SortCache {
@@ -129,7 +129,7 @@ interface SortCache {
 interface SortCaches {
   current: SortCache | null;
   unfiltered: SortCache | null;
-  filtered: Pick<SortCache, "rows" | "sorting" | "order"> | null;
+  filtered: Pick<SortCache, 'rows' | 'sorting' | 'order'> | null;
 }
 
 export function createDataGridSortedRowModel<
@@ -144,9 +144,9 @@ export function createDataGridSortedRowModel<
       filtered: null,
     };
     return tableMemo({
-      feature: "rowSortingFeature",
+      feature: 'rowSortingFeature',
       table: _table,
-      fnName: "table.getSortedRowModel",
+      fnName: 'table.getSortedRowModel',
       memoDeps: () => [
         table.atoms.sorting?.get(),
         table.getPreSortedRowModel(),
@@ -334,7 +334,7 @@ function getSortedRowModel(
     preSortedRowModel.flatRows.length === preSortedRowModel.rows.length &&
     resolvedSorting.every(
       ({ sortUndefined }) =>
-        sortUndefined !== "first" && sortUndefined !== "last",
+        sortUndefined !== 'first' && sortUndefined !== 'last',
     );
   const previous = cache.current;
   cache.current = null;
@@ -448,8 +448,8 @@ function getSortedRowModel(
           const isBUndefined = values[b] === undefined;
           if (isAUndefined && isBUndefined) continue;
           if (isAUndefined || isBUndefined) {
-            if (sort.sortUndefined === "first") return isAUndefined ? -1 : 1;
-            if (sort.sortUndefined === "last") return isAUndefined ? 1 : -1;
+            if (sort.sortUndefined === 'first') return isAUndefined ? -1 : 1;
+            if (sort.sortUndefined === 'last') return isAUndefined ? 1 : -1;
             sortInt = isAUndefined ? sort.sortUndefined : -sort.sortUndefined;
           }
         }
@@ -541,8 +541,8 @@ function getSortedRowModel(
 }
 
 function getValueSort(sortFn: SortedRowFn) {
-  return "sort" in sortFn && typeof sortFn.sort === "function"
-    ? (sortFn.sort as SortFnDef<TableFeatures, RowData>["sort"])
+  return 'sort' in sortFn && typeof sortFn.sort === 'function'
+    ? (sortFn.sort as SortFnDef<TableFeatures, RowData>['sort'])
     : null;
 }
 
@@ -645,8 +645,8 @@ function getLazyRowsComparator(
         const isBUndefined = valueB === undefined;
         if (isAUndefined && isBUndefined) continue;
         if (isAUndefined || isBUndefined) {
-          if (sort.sortUndefined === "first") return isAUndefined ? -1 : 1;
-          if (sort.sortUndefined === "last") return isAUndefined ? 1 : -1;
+          if (sort.sortUndefined === 'first') return isAUndefined ? -1 : 1;
+          if (sort.sortUndefined === 'last') return isAUndefined ? 1 : -1;
           sortInt = isAUndefined ? sort.sortUndefined : -sort.sortUndefined;
         }
       }
@@ -677,7 +677,7 @@ function getLazyRowsComparator(
 }
 
 function getIsSameSorting(
-  previous: SortCache["sorting"],
+  previous: SortCache['sorting'],
   sorting: ResolvedSort[],
 ) {
   return (
@@ -690,7 +690,7 @@ function getIsSameSorting(
 }
 
 function getIsFlippedSorting(
-  previous: SortCache["sorting"],
+  previous: SortCache['sorting'],
   sorting: ResolvedSort[],
 ) {
   return (
@@ -734,8 +734,8 @@ function getAlphanumericSortKeys(values: unknown[]) {
 }
 
 function getAlphanumericSortKey(value: unknown) {
-  if (typeof value !== "string") return null;
-  let key = "";
+  if (typeof value !== 'string') return null;
+  let key = '';
   let index = 0;
   while (index < value.length) {
     const code = value.charCodeAt(index);
@@ -753,7 +753,10 @@ function getAlphanumericSortKey(value: unknown) {
       while (start < end && value.charCodeAt(start) === 48) start++;
       const digitCount = end - start;
       if (digitCount > 15) return null;
-      key += `\u00ff${String.fromCharCode(48 + digitCount)}${value.slice(start, end)}`;
+      key += `\u00ff${String.fromCharCode(48 + digitCount)}${value.slice(
+        start,
+        end,
+      )}`;
     } else {
       key += `${value.slice(index, end)}\u0000`;
     }

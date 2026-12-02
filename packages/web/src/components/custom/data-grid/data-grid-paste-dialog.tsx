@@ -1,17 +1,15 @@
-"use client";
+'use client';
 
 import {
   type ReactTable,
   type RowData,
   Subscribe,
-} from "@tanstack/react-table";
-import { cn } from "@/lib/utils";
-import * as React from "react";
+} from '@tanstack/react-table';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { PasteDialogState } from "@/components/custom/data-grid/lib/data-grid-types";
-
-import { Button } from "@/components/ui/button";
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { PasteDialogState } from '@/components/custom/data-grid/lib/data-grid-types';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +17,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 interface DataGridPasteDialogProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>;
@@ -39,9 +38,8 @@ export function DataGridPasteDialog<TData extends RowData>({
   );
 }
 
-interface PasteDialogProps<
-  TData extends RowData,
-> extends DataGridPasteDialogProps<TData> {
+interface PasteDialogProps<TData extends RowData>
+  extends DataGridPasteDialogProps<TData> {
   pasteDialog: PasteDialogState;
 }
 
@@ -82,7 +80,7 @@ function PasteDialogImpl<TData extends RowData>({
           <DialogTitle>Do you want to add more rows?</DialogTitle>
           <DialogDescription>
             We need <strong>{pasteDialog.rowsNeeded}</strong> additional row
-            {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to paste everything from
+            {pasteDialog.rowsNeeded !== 1 ? 's' : ''} to paste everything from
             your clipboard.
           </DialogDescription>
         </DialogHeader>
@@ -100,7 +98,7 @@ function PasteDialogImpl<TData extends RowData>({
               </span>
               <span className="text-sm text-gray-11">
                 Add {pasteDialog.rowsNeeded} new row
-                {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to the table and paste
+                {pasteDialog.rowsNeeded !== 1 ? 's' : ''} to the table and paste
                 all data
               </span>
             </div>
@@ -128,14 +126,14 @@ function PasteDialogImpl<TData extends RowData>({
   );
 }
 
-function RadioItem({ className, ...props }: React.ComponentProps<"input">) {
+function RadioItem({ className, ...props }: React.ComponentProps<'input'>) {
   return (
     <input
       type="radio"
       className={cn(
-        "relative size-4 shrink-0 appearance-none rounded-full border border-gray-7 bg-field shadow-xs transition-[color,box-shadow] outline-none",
-        "text-accent-11 focus-visible:border-gray-8 focus-visible:ring-[3px] focus-visible:ring-gray-8/50",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        'relative size-4 shrink-0 appearance-none rounded-full border border-gray-7 bg-field shadow-xs transition-[color,box-shadow] outline-none',
+        'text-accent-11 focus-visible:border-gray-8 focus-visible:ring-[3px] focus-visible:ring-gray-8/50',
+        'disabled:cursor-not-allowed disabled:opacity-50',
         "checked:before:absolute checked:before:inset-s-1/2 checked:before:top-1/2 checked:before:size-2 checked:before:-translate-x-1/2 checked:before:-translate-y-1/2 checked:before:rounded-full checked:before:bg-accent-9 checked:before:content-['']",
         className,
       )}
