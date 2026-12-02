@@ -84,7 +84,7 @@ function answerText(answer: unknown): string[] {
 function searxngError({ error }: { error: unknown }): ActivepiecesError {
     const status = isAxiosError(error) ? error.response?.status : undefined
     if (status === 403) {
-        return serviceError(SEARXNG_JSON_OFF)
+        return serviceError('SearXNG refused the request. Turn on json under search.formats in its settings.yml, or check the API key if a proxy sits in front of it.')
     }
     if (status === 429) {
         return serviceError(`The SearXNG limiter blocked the request. Add this server's IP to pass_ip in limiter.toml, or turn the limiter off.`)

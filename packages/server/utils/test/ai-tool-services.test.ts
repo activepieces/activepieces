@@ -100,6 +100,15 @@ describe('aiToolServices with SearXNG', () => {
         expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('search.formats')
     })
 
+    it('names both JSON and the proxy key on 403', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status: 403 }))
+
+        const message = await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, apiKey: 'proxy-key', config: { baseUrl: 'http://10.0.0.5:8080' } } }))
+
+        expect(message).toContain('search.formats')
+        expect(message).toContain('API key')
+    })
+
     it('points at the limiter on 429', async () => {
         vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status: 429 }))
 
