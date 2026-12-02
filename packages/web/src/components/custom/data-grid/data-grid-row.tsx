@@ -15,7 +15,7 @@ import {
   type TableState,
 } from "@tanstack/react-table";
 import { cn } from "@/lib/utils";
-import { useComposedRefs } from "radix-ui/internal";
+import { useComposedRefs } from "@/components/custom/data-grid/lib/compose-refs";
 import * as React from "react";
 
 import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
