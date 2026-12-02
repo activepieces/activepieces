@@ -308,6 +308,7 @@
   "Batch {batch} of {step} in run": "Batch {batch} of {step} in run",
   "Subflow run": "Subflow run",
   "Not started yet": "Not started yet",
+  "Run not found": "Run not found",
   "Called by run": "Called by run",
   "Open this batch as a run": "Open this batch as a run",
   "item {number}": "item {number}",

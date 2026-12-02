@@ -12,6 +12,7 @@ import { ChevronRight, Workflow } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { StatusBadge } from '@/components/custom/status-badge';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { flowRunKeys, flowRunsApi, flowRunUtils } from '@/features/flow-runs';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
@@ -26,16 +27,19 @@ const SubflowRunCard = ({
   const runId = isCallFlowStep(step)
     ? subflowRunUtils.readRunId({ output, errorMessage })
     : null;
-  const { data: subflowRun } = useQuery({
+  const {
+    data: subflowRun,
+    isLoading,
+    errorUpdateCount,
+  } = useQuery({
     queryKey: flowRunKeys.detail(runId ?? ''),
     queryFn: () => flowRunsApi.getPopulated(runId!),
     enabled: !isNil(runId),
     retry: false,
     refetchInterval: (query) =>
-      isNil(query.state.data) ||
-      !isFlowRunStateTerminal({
-        status: query.state.data.status,
-        ignoreInternalError: false,
+      subflowRunUtils.shouldCheckAgain({
+        run: query.state.data,
+        failedChecks: query.state.errorUpdateCount,
       })
         ? POLL_INTERVAL_MS
         : false,
@@ -52,7 +56,13 @@ const SubflowRunCard = ({
           data-testid="subflow-run-card"
         >
           <CardIcon />
-          <CardText title={t('Subflow run')} detail={t('Not started yet')} />
+          <CardText
+            title={t('Subflow run')}
+            detail={missingRunDetail({
+              isLoading,
+              failedChecks: errorUpdateCount,
+            })}
+          />
         </div>
       </div>
     );
@@ -66,7 +76,9 @@ const SubflowRunCard = ({
       >
         <CardIcon />
         <CardText
-          title={subflowRun.flowVersion?.displayName ?? t('Subflow run')}
+          title={
+            subflowRun.flowVersion?.displayName ?? `#${subflowRun.id.slice(-6)}`
+          }
           detail={runDetail(subflowRun)}
         />
         <StatusBadge
@@ -93,10 +105,24 @@ const CardIcon = () => (
 
 const CardText = ({ title, detail }: { title: string; detail: string }) => (
   <span className="flex min-w-0 flex-1 flex-col">
-    <span className="truncate text-sm font-medium text-gray-12">{title}</span>
+    <TextWithTooltip tooltipMessage={title}>
+      <span className="text-sm font-medium text-gray-12">{title}</span>
+    </TextWithTooltip>
     <span className="truncate text-xs text-gray-11">{detail}</span>
   </span>
 );
+
+function missingRunDetail({
+  isLoading,
+  failedChecks,
+}: MissingRunDetailParams): string {
+  if (isLoading) {
+    return t('Loading...');
+  }
+  return subflowRunUtils.shouldCheckAgain({ run: undefined, failedChecks })
+    ? t('Not started yet')
+    : t('Run not found');
+}
 
 function runDetail(run: FlowRun): string {
   if (
@@ -125,6 +151,11 @@ function isCallFlowStep(step: FlowAction | FlowTrigger): boolean {
 const POLL_INTERVAL_MS = 5000;
 const SUBFLOWS_PIECE_NAME = '@activepieces/piece-subflows';
 const CALL_FLOW_ACTION_NAME = 'callFlow';
+
+type MissingRunDetailParams = {
+  isLoading: boolean;
+  failedChecks: number;
+};
 
 type SubflowRunCardProps = {
   step: FlowAction | FlowTrigger;
