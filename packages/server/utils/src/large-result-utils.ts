@@ -120,7 +120,7 @@ function fullDataOf({ result, parts }: { result: unknown, parts: Part[] }): unkn
     if (isObject(result) && !Array.isArray(result['content'])) {
         return result
     }
-    const values = parts.flatMap((part) => part.kind === 'data' ? [parseJsonText(part.value)] : [])
+    const values = parts.flatMap((part) => part.kind === 'data' ? [part.value] : [])
     if (values.length === 2 && isSummaryLine(values[0])) {
         return values[1]
     }
@@ -128,7 +128,7 @@ function fullDataOf({ result, parts }: { result: unknown, parts: Part[] }): unkn
 }
 
 function isSummaryLine(value: unknown): boolean {
-    return typeof value === 'string' && value.length <= SUMMARY_LINE_CHARS && !value.includes('\n')
+    return typeof value === 'string' && value.length <= SUMMARY_LINE_CHARS && !value.includes('\n') && parseJsonText(value) === value
 }
 
 function expandJson({ value, depth = 0, ancestors = new Set<object>() }: { value: unknown, depth?: number, ancestors?: Set<object> }): unknown {

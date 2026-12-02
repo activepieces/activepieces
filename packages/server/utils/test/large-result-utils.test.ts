@@ -237,8 +237,20 @@ describe('largeResultUtils.boundToolResult', () => {
         await bound({ content: [{ type: 'text', text: '✅ List Rows completed (run r1).' }, { type: 'text', text: JSON.stringify(payload) }] }, saveInto(saved))
         await bound({ content: [{ type: 'text', text: 'a'.repeat(30_000) }, { type: 'text', text: 'b'.repeat(30_000) }] }, saveInto(saved))
 
-        expect(JSON.parse(saved[0])).toEqual(payload)
+        expect(JSON.parse(saved[0])).toBe(JSON.stringify(payload))
         expect(JSON.parse(saved[1])).toEqual(['a'.repeat(30_000), 'b'.repeat(30_000)])
+    })
+
+    it('saves an MCP text part as its exact original text and still reads its items', async () => {
+        const saved: string[] = []
+        const items = Array.from({ length: 1_000 }, (_, index) => ({ n: index, label: 'l'.repeat(60) }))
+        const text = `{"id":9007199254740993, "items":${JSON.stringify(items)}}`
+        const bounded = await bound({ content: [{ type: 'text', text }] }, saveInto(saved))
+        const stored: unknown = JSON.parse(saved[0])
+
+        expect(stored).toBe(text)
+        expect(noticeOf(bounded)).toContain('(an object {id: number, items: array(1000)})')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'items', fields: ['n'], offset: 10, limit: 2 })).toContain('[{"n":10},{"n":11}]')
     })
 
     it('keeps the failure prefix of a large text field visible first', async () => {
