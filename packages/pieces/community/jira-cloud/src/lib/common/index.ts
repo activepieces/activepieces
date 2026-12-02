@@ -8,7 +8,7 @@ import {
 } from '@activepieces/pieces-common';
 import { JiraAuth } from '../../auth';
 import { isNil } from '@activepieces/pieces-framework';
-import { JiraSearchResponse } from './types';
+import { JiraSearchResponse, JiraUser } from './types';
 
 export async function sendJiraRequest(request: HttpRequest & { auth: JiraAuth }) {
 	return httpClient.sendRequest({
@@ -22,17 +22,19 @@ export async function sendJiraRequest(request: HttpRequest & { auth: JiraAuth })
 	});
 }
 
-export async function getUsers(auth: JiraAuth) {
+export async function getUsers({ auth, query }: { auth: JiraAuth; query?: string }): Promise<JiraUser[]> {
+	const search = query?.trim();
 	const response = await sendJiraRequest({
-		url: 'users/search',
+		url: search ? 'user/search' : 'users/search',
 		method: HttpMethod.GET,
-		auth: auth,
+		auth,
 		queryParams: {
-			maxResults: '1000',
+			maxResults: String(USERS_PAGE_SIZE),
+			...(search ? { query: search } : {}),
 		},
 	});
 
-	return response.body as any[];
+	return response.body as JiraUser[];
 }
 
 export async function getProjects(auth: JiraAuth): Promise<JiraProject[]> {
@@ -414,3 +416,5 @@ export function uniqueFieldNames({ fieldNames }: { fieldNames: Record<string, st
 function fieldIdOrder(fieldId: string): number {
   return fieldId.startsWith('customfield_') ? Number(fieldId.slice('customfield_'.length)) : -1;
 }
+
+export const USERS_PAGE_SIZE = 1000;

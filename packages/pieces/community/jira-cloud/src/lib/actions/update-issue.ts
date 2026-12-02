@@ -2,6 +2,7 @@ import { DynamicPropsValue, MarkdownVariant, Property, createAction } from '@act
 import { JiraAuth, jiraCloudAuth } from '../../auth';
 import {
 	createPropertyDefinition,
+	lazyUserFieldOptions,
 	formatIssueFields,
 	issueIdOrKeyProp,
 	issueStatusIdProp,
@@ -89,6 +90,7 @@ export const updateIssueAction = createAction({
 				const issueIdValue = issueId as unknown as string;
 
 				const fields = withUniqueFieldNames({ fields: await getFields(authValue, issueIdValue) });
+				const userFieldOptions = lazyUserFieldOptions({ auth: authValue });
 
 				for (const field of fields) {
 					// skip invalid custom fields
@@ -114,7 +116,7 @@ export const updateIssueAction = createAction({
 							},
 						});
 					} else {
-						props[field.key] = await createPropertyDefinition(authValue, field, false);
+						props[field.key] = await createPropertyDefinition({ auth: authValue, field, userFieldOptions });
 					}
 				}
 				// Remove null props

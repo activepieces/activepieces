@@ -5,6 +5,7 @@ import {
 	formatIssueFields,
 	issueTypeIdProp,
 	createPropertyDefinition,
+	lazyUserFieldOptions,
 	transformCustomFields,
 	withUniqueFieldNames,
 	isFieldAdfCompatible,
@@ -80,13 +81,14 @@ export const createIssueAction = createAction({
 
 				const fields = withUniqueFieldNames({ fields: await getFields(authValue, projectIdValue, issueTypeIdValue) });
 
+				const userFieldOptions = lazyUserFieldOptions({ auth: authValue });
 				for (const field of fields) {
 					if (['project', 'issuetype'].includes(field.key)) {
 						continue;
 					}
 					const customFieldType = field.schema.custom?.split(':')[1];
 					const supported = isNil(customFieldType) || VALID_CUSTOM_FIELD_TYPES.includes(customFieldType);
-					const prop = supported ? await createPropertyDefinition(authValue, field, field.required) : null;
+					const prop = supported ? await createPropertyDefinition({ auth: authValue, field, isRequired: field.required, userFieldOptions }) : null;
 					props[field.key] = prop ?? (field.required ? requiredJsonFieldProp({ displayName: field.name }) : null);
 				}
 				// Remove null props

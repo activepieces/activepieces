@@ -2,6 +2,7 @@ import {
 	getIssueTypes,
 	getProjects,
 	getUsers,
+	USERS_PAGE_SIZE,
 	jiraApiCall,
 	jiraPaginatedApiCall,
 	sendJiraRequest,
@@ -9,7 +10,7 @@ import {
 import { DropdownOption, Property } from '@activepieces/pieces-framework';
 import { JiraAuth, jiraCloudAuth } from '../../auth';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { IssueFieldMetaData, IssueTypeMetadata } from './types';
+import { IssueFieldMetaData, IssueTypeMetadata, JiraUser } from './types';
 import { isNil } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
 import { uniqueFieldNames } from './index';
@@ -108,7 +109,8 @@ export function getUsersDropdown(data?: DropdownParams) {
 		description: data?.description,
 		required: data?.required ?? true,
 		refreshers: data?.refreshers ?? [],
-		options: async ({ auth }) => {
+		refreshOnSearch: true,
+		options: async ({ auth }, { searchValue }) => {
 			if (!auth) {
 				return {
 					disabled: true,
@@ -117,16 +119,9 @@ export function getUsersDropdown(data?: DropdownParams) {
 				};
 			}
 
-			const users = (await getUsers(auth as JiraAuth)).filter(
-				(user) => user.accountType === 'atlassian',
-			);
+			const users = await getUsers({ auth: auth as JiraAuth, query: searchValue });
 			return {
-				options: users.map((user) => {
-					return {
-						label: user.displayName,
-						value: user.accountId,
-					};
-				}),
+				options: toUserOptions({ users }),
 			};
 		},
 	});
@@ -192,23 +187,29 @@ async function fetchProjectVersionsOptions(
 	return options;
 }
 
-async function fetchUsersOptions(auth: JiraAuth): Promise<DropdownOption<string>[]> {
-	const response = (await getUsers(auth)) as Array<{
-		accountId: string;
-		accountType: string;
-		displayName: string;
-	}>;
+export function lazyUserFieldOptions({ auth }: { auth: JiraAuth }): () => Promise<UserFieldOptions> {
+	let pending: Promise<UserFieldOptions> | undefined;
+	return () => {
+		pending = pending ?? fetchUserFieldOptions({ auth });
+		return pending;
+	};
+}
 
-	const options = response
+async function fetchUserFieldOptions({ auth }: { auth: JiraAuth }): Promise<UserFieldOptions> {
+	const users = await getUsers({ auth });
+	return {
+		options: toUserOptions({ users }),
+		cutOff: users.length >= USERS_PAGE_SIZE,
+	};
+}
+
+function toUserOptions({ users }: { users: JiraUser[] }): DropdownOption<string>[] {
+	return users
 		.filter((user) => user.accountType === 'atlassian')
-		.map((user) => {
-			return {
-				label: user.displayName,
-				value: user.accountId,
-			};
-		});
-
-	return options;
+		.map((user) => ({
+			label: user.displayName,
+			value: user.accountId,
+		}));
 }
 
 export const issueTypeIdProp = (displayName: string, required = true) =>
@@ -348,26 +349,35 @@ export const issueStatusIdProp = (displayName: string, required = true) =>
 		},
 	});
 
-export async function createPropertyDefinition(
-	auth: JiraAuth,
-	field: IssueFieldMetaData,
+export async function createPropertyDefinition({
+	auth,
+	field,
 	isRequired = false,
-) {
+	userFieldOptions,
+}: {
+	auth: JiraAuth;
+	field: IssueFieldMetaData;
+	isRequired?: boolean;
+	userFieldOptions: () => Promise<UserFieldOptions>;
+}) {
 	// Determine if the field is an array type
 	const isArray = field.schema.type === 'array';
 	const fieldType = isArray ? field.schema.items : field.schema.type;
 
 	switch (fieldType) {
 		case 'user': {
-			const userOptions = await fetchUsersOptions(auth);
+			const { options: userOptions, cutOff } = await userFieldOptions();
+			const description = cutOff ? USERS_CUT_OFF_HINT : undefined;
 			return isArray
 				? Property.StaticMultiSelectDropdown({
 						displayName: field.name,
+						description,
 						required: isRequired,
 						options: { disabled: false, options: userOptions },
 				  })
 				: Property.StaticDropdown({
 						displayName: field.name,
+						description,
 						required: isRequired,
 						options: { disabled: false, options: userOptions },
 				  });
@@ -695,4 +705,10 @@ function issueTextCondition({ text }: { text: string }): string {
 }
 
 const ISSUE_OPTIONS_LIMIT = 100;
+const USERS_CUT_OFF_HINT = 'Showing the first 1,000 accounts. Not listed? Map the account ID.';
 const ISSUE_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
+
+type UserFieldOptions = {
+	options: DropdownOption<string>[];
+	cutOff: boolean;
+};
