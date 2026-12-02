@@ -105,7 +105,7 @@ const FAILURE_BACKOFF_MS = 5 * 60 * 1000
 const MISMATCH_RETRY_DELAY_MS = 10_000
 const REQUEST_TIMEOUT_MS = 10_000
 
-export const DEFAULT_RELEASE_FEED_URL = 'https://cdn.activepieces.com/releases/releases.json'
+export const DEFAULT_RELEASE_FEED_URL = 'https://releases.activepieces.com/releases.json'
 
 type Download = {
     bytes: Buffer | null

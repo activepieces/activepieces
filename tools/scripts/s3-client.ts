@@ -34,7 +34,7 @@ function signedHeaders({ method, url, headers, body, credentials, region, servic
     }
 }
 
-function create({ endpoint, bucket, credentials, region = 'us-east-1', timeoutMs = 60_000 }: CreateParams): S3Client {
+function create({ endpoint, bucket, credentials, region, timeoutMs = 60_000 }: CreateParams): S3Client {
     const base = /^[a-z]+:\/\//.test(endpoint) ? new URL(endpoint) : new URL(`https://${endpoint}`)
     return {
         async request({ method, key, body = Buffer.alloc(0), headers = {} }: S3Request): Promise<S3Response> {
@@ -124,6 +124,6 @@ type CreateParams = {
     endpoint: string
     bucket: string
     credentials: Credentials
-    region?: string
+    region: string
     timeoutMs?: number
 }

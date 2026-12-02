@@ -109,10 +109,10 @@ jobs:
         if: steps.tag.outputs.release == 'true'
         uses: ./.github/actions/publish-release-feed
         with:
-          access-key-id: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
-          secret-access-key: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
-          bucket: ${{ secrets.CDN_S3_BUCKET }}
-          endpoint: ${{ secrets.CDN_S3_ENDPOINT }}
+          r2-endpoint: ${{ secrets.RELEASE_FEED_R2_ENDPOINT }}
+          r2-bucket: ${{ vars.RELEASE_FEED_R2_BUCKET }}
+          r2-access-key-id: ${{ secrets.RELEASE_FEED_R2_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.RELEASE_FEED_R2_SECRET_ACCESS_KEY }}
           signing-key: ${{ secrets.RELEASE_FEED_SIGNING_KEY }}
           signing-key-id: ${{ secrets.RELEASE_FEED_SIGNING_KEY_ID }}
           expect-tag: ${{ env.TAG }}
@@ -121,10 +121,10 @@ jobs:
         if: steps.tag.outputs.release == 'true'
         id: push
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
-          BUCKET: ${{ secrets.CDN_S3_BUCKET }}
-          ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          RELEASE_FEED_R2_ENDPOINT: ${{ secrets.RELEASE_FEED_R2_ENDPOINT }}
+          RELEASE_FEED_R2_BUCKET: ${{ vars.RELEASE_FEED_R2_BUCKET }}
+          RELEASE_FEED_R2_ACCESS_KEY_ID: ${{ secrets.RELEASE_FEED_R2_ACCESS_KEY_ID }}
+          RELEASE_FEED_R2_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_FEED_R2_SECRET_ACCESS_KEY }}
           DIGEST: ${{ steps.release.outputs.digest }}
           RELEASED_AT: ${{ steps.release.outputs.released_at }}
           BRANCH: automated/release-feed
@@ -180,7 +180,7 @@ jobs:
         run: |
           TITLE="chore(release): add $TAGS to releases.json"
           BODY="$(printf '%s\n' \
-            "\`$TAGS\` was published and is already in the release feed on the CDN (see SRE-350). This PR adds it to \`releases.json\` on \`main\`, so the next publish keeps it from the repo. The branch is rebuilt from \`main\` and the published feed on every release, so one PR carries every release not yet on \`main\`." \
+            "\`$TAGS\` was published and is already in the release feed at releases.activepieces.com (see SRE-350). This PR adds it to \`releases.json\` on \`main\`, so the next publish keeps it from the repo. The branch is rebuilt from \`main\` and the published feed on every release, so one PR carries every release not yet on \`main\`." \
             "" \
             "### Breaking change?" \
             "" \
