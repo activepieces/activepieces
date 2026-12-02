@@ -36,7 +36,7 @@ export const stripeCapturePaymentIntent = createAction({
     final_capture: Property.Checkbox({
       displayName: 'Final Capture',
       description:
-        'If true, the rest of the hold is released. Turn off only with multicapture.',
+        'Releases the rest of the hold. Turn off only with multicapture.',
       required: false,
       defaultValue: true,
     }),
