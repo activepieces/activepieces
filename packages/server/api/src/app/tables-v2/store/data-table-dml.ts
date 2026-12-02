@@ -1,10 +1,10 @@
 import { FieldType, isNil, unique } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { TableV2Entity } from '../table/table-v2.entity'
-import { CursorStartAfterValues, dataTableCursor } from './data-table-cursor'
+import { dataTableCursor } from './data-table-cursor'
 import { dataTableDdl } from './data-table-ddl'
 import { DataField, DataFilterCondition, dataTableFilter } from './data-table-filter'
-import { DataPagePosition, DataSortKey, dataTableOrder, OrderByExpression } from './data-table-order'
+import { CursorStartAfterValues, DataPagePosition, DataSortKey, dataTableOrder, PageDirection } from './data-table-order'
 import { sqlNames } from './sql-names'
 
 async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<boolean> {
@@ -47,11 +47,11 @@ async function getRow({ manager, tableId, fields, recordId }: GetRowParams): Pro
 }
 
 async function listRows({ manager, tableId, fields, returnFields, filters, sort, position, limit }: ListRowsParams): Promise<DataPageRow[]> {
-    const orderByExpressions = dataTableOrder.buildOrderByExpressions({ sort, position })
+    const orderByExpressions = dataTableOrder.buildOrderByExpressions({ sort, pageDirection: position?.pageDirection ?? PageDirection.NEXT })
     const where = dataTableFilter.toWhere({ filters, fields })
     const condition = isNil(position)
         ? where
-        : dataTableFilter.and([where, dataTableCursor.buildCursorCondition({ sort, orderByExpressions })])
+        : dataTableFilter.and([where, dataTableCursor.buildCursorCondition({ sort, orderByExpressions, startAfterValues: position.startAfterValues })])
     const query = selectRows({
         manager,
         source: sqlNames.dataTablePath(tableId),
@@ -60,7 +60,13 @@ async function listRows({ manager, tableId, fields, returnFields, filters, sort,
     })
         .where(condition.sql, condition.parameters)
         .limit(limit)
-    const rows = await addOrderClause({ query, orderByExpressions }).getRawMany<DataRow>()
+    for (const { sql, alias } of orderByExpressions) {
+        query.addSelect(`CAST(${sql} AS text)`, alias)
+    }
+    for (const { sql, order, emptyValues } of orderByExpressions) {
+        query.addOrderBy(sql, order, emptyValues)
+    }
+    const rows = await query.getRawMany<DataRow>()
     return rows.map((row) => ({ row, cursorStartAfterValues: dataTableCursor.readCursorStartAfterValues({ row, sort }) }))
 }
 
@@ -155,28 +161,20 @@ async function countRows({ manager, tableId, fields = [], filters = [] }: CountR
     return counted?.count ?? 0
 }
 
-function addOrderClause({ query, orderByExpressions }: AddOrderClauseParams): SelectQueryBuilder<ObjectLiteral> {
-    return orderByExpressions.reduce(
-        (ordered, { sql, order, emptyValues, alias }) => ordered
-            .addSelect(`CAST(${sql} AS text)`, alias)
-            .addOrderBy(sql, order, emptyValues),
-        query,
-    )
-}
-
 function selectRows({ manager, source, fields, sortedDropdownFieldIds = [] }: SelectRowsParams): SelectQueryBuilder<ObjectLiteral> {
     const returnedDropdownFieldIds = fields.filter((field) => field.type === FieldType.STATIC_DROPDOWN).map((field) => field.id)
-    const selectQueryWithoutTableFields = manager.createQueryBuilder()
+    const query = manager.createQueryBuilder()
         .select(`${ROW}."id"`, 'id')
         .addSelect(`${ROW}."created"`, 'created')
         .addSelect(`${ROW}."updated"`, 'updated')
         .from(source, ROW)
-    const selectQueryWithSelectedFields = fields.reduce((selectQuery, field) => selectQuery.addSelect(fieldSelect(field), field.id), selectQueryWithoutTableFields)
-    return unique([...returnedDropdownFieldIds, ...sortedDropdownFieldIds]).reduce((joined, fieldId) => joined.leftJoin(
-        sqlNames.OPTION_TABLE,
-        sqlNames.optionJoinAliasName(fieldId),
-        `${sqlNames.optionJoinAlias(fieldId)}."id" = ${ROW}.${sqlNames.field(fieldId)}`,
-    ), selectQueryWithSelectedFields)
+    for (const field of fields) {
+        query.addSelect(fieldSelect(field), field.id)
+    }
+    for (const fieldId of unique([...returnedDropdownFieldIds, ...sortedDropdownFieldIds])) {
+        query.leftJoin(sqlNames.OPTION_TABLE, sqlNames.optionJoinAliasName(fieldId), `${sqlNames.optionJoinAlias(fieldId)}."id" = ${ROW}.${sqlNames.field(fieldId)}`)
+    }
+    return query
 }
 
 function createSqlForColumnInSetClause({ field, fieldIdParameterName }: { field: DataField, fieldIdParameterName: string }): string {
@@ -254,11 +252,6 @@ type ListRowsParams = DataTableParams & {
 type CountRowsParams = DataTableParams & {
     fields?: DataField[]
     filters?: DataFilterCondition[][]
-}
-
-type AddOrderClauseParams = {
-    query: SelectQueryBuilder<ObjectLiteral>
-    orderByExpressions: OrderByExpression[]
 }
 
 type SelectRowsParams = {

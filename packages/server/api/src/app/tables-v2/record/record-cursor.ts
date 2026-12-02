@@ -1,13 +1,12 @@
-import { deepEquals, isNil, omit, TableV2SortKey, tryCatchSync } from '@activepieces/shared'
+import { deepEquals, isNil, TableV2SortKey, tryCatchSync } from '@activepieces/shared'
 import { z } from 'zod'
 import { atob, btoa, paginationHelper } from '../../helper/pagination/pagination-utils'
 import { CursorResult } from '../../helper/pagination/paginator'
-import { CursorStartAfterValues } from '../store/data-table-cursor'
 import { DataPageRow, DataRow } from '../store/data-table-dml'
-import { DataPagePosition, DataSortKey, PageDirection } from '../store/data-table-order'
+import { CursorStartAfterValues, DataPagePosition, DataSortKey, PageDirection } from '../store/data-table-order'
 import { tableV2Errors } from '../table-v2-errors'
 
-function decode({ encodedCursor, request }: DecodeParams): DecodedCursor {
+function decode({ encodedCursor, request }: DecodeParams): DataPagePosition {
     const { nextCursor, previousCursor } = paginationHelper.decodeCursor(encodedCursor)
     const cursor = nextCursor ?? previousCursor
     if (isNil(cursor)) {
@@ -15,13 +14,14 @@ function decode({ encodedCursor, request }: DecodeParams): DecodedCursor {
     }
     const { data: json } = tryCatchSync(() => JSON.parse(atob(cursor)))
     const parsed = CursorParam.safeParse(json)
-    if (!parsed.success || !compareCursorAndRequestParams({ cursorParam: parsed.data, request })) {
+    if (!parsed.success || !cursorFitsRequest({ cursorParam: parsed.data, request })) {
         throw tableV2Errors.invalidCursor()
     }
+    const cursorSortValueByFieldExternalId = new Map(parsed.data.sort.map((key) => [key.fieldExternalId, key.value]))
     return {
-        sort: parsed.data.sort,
-        position: {
-            direction: isNil(nextCursor) ? PageDirection.PREVIOUS : PageDirection.NEXT,
+        pageDirection: isNil(nextCursor) ? PageDirection.PREVIOUS : PageDirection.NEXT,
+        startAfterValues: {
+            fieldValues: Object.fromEntries(request.sort.map((key) => [key.fieldId, cursorSortValueByFieldExternalId.get(key.fieldExternalId) ?? null])),
             created: parsed.data.created ?? null,
             seq: parsed.data.seq,
         },
@@ -29,14 +29,14 @@ function decode({ encodedCursor, request }: DecodeParams): DecodedCursor {
 }
 
 function toPage({ pageRows, limit, position, tableExternalId, sort }: ToPageParams): Page {
-    const direction = position?.direction ?? PageDirection.NEXT
+    const pageDirection = position?.pageDirection ?? PageDirection.NEXT
     const hasMore = pageRows.length > limit
     const rowsOnPage = pageRows.slice(0, limit)
-    const rowsInOrder = direction === PageDirection.PREVIOUS ? rowsOnPage.reverse() : rowsOnPage
+    const rowsInOrder = pageDirection === PageDirection.PREVIOUS ? rowsOnPage.reverse() : rowsOnPage
     const first = rowsInOrder[0]
     const last = rowsInOrder[rowsInOrder.length - 1]
-    const hasNext = direction === PageDirection.NEXT ? hasMore : true
-    const hasPrevious = direction === PageDirection.PREVIOUS ? hasMore : !isNil(position)
+    const hasNext = pageDirection === PageDirection.NEXT ? hasMore : true
+    const hasPrevious = pageDirection === PageDirection.PREVIOUS ? hasMore : !isNil(position)
     return {
         rows: rowsInOrder.map((pageRow) => pageRow.row),
         cursor: {
@@ -56,8 +56,11 @@ function encode({ cursorStartAfterValues, tableExternalId, sort }: EncodeParams)
     return btoa(JSON.stringify(cursorParam))
 }
 
-function compareCursorAndRequestParams({ cursorParam, request }: CursorCheckParams): boolean {
-    const hasSameSortKeys = deepEquals({ a: cursorParam.sort.map((key) => omit(key, ['value'])), b: request.sort })
+function cursorFitsRequest({ cursorParam, request }: CursorCheckParams): boolean {
+    const hasSameSortKeys = deepEquals({
+        a: cursorParam.sort.map(({ fieldExternalId, order }) => ({ fieldExternalId, order })),
+        b: request.sort.map(({ fieldExternalId, order }) => ({ fieldExternalId, order })),
+    })
     const hasCreatedWhenUnsorted = request.sort.length > 0 || !isNil(cursorParam.created)
     return cursorParam.tableExternalId === request.tableExternalId
         && hasSameSortKeys
@@ -78,7 +81,7 @@ export const recordCursor = {
 
 export type CursorRequest = {
     tableExternalId: string
-    sort: TableV2SortKey[]
+    sort: RecordSortKey[]
 }
 
 export type RecordSortKey = DataSortKey & {
@@ -86,11 +89,6 @@ export type RecordSortKey = DataSortKey & {
 }
 
 type CursorParam = z.infer<typeof CursorParam>
-
-type DecodedCursor = {
-    sort: CursorParam['sort']
-    position: DataPagePosition
-}
 
 type EncodeParams = {
     cursorStartAfterValues: CursorStartAfterValues

@@ -1,16 +1,18 @@
 import { isNil, TableV2SortOrder } from '@activepieces/shared'
 import { SqlCondition } from './data-table-filter'
-import { DataSortKey, EmptyValues, OrderByExpression, TieBreaker } from './data-table-order'
+import { CursorStartAfterValues, DataSortKey, EmptyValues, OrderByExpression, TieBreaker } from './data-table-order'
 import { sqlNames } from './sql-names'
 
-function buildCursorCondition({ sort, orderByExpressions }: BuildCursorConditionParams): SqlCondition {
-    const parameters = Object.fromEntries(orderByExpressions.map(({ alias, startAfterValue }) => [alias, startAfterValue]))
+function buildCursorCondition({ sort, orderByExpressions, startAfterValues }: BuildCursorConditionParams): SqlCondition {
+    const startAfterValueByAlias = toStartAfterValueByAlias(startAfterValues)
+    const seekKeys = orderByExpressions.map((expression) => ({ expression, startAfterValue: startAfterValueByAlias[expression.alias] ?? null }))
+    const parameters = Object.fromEntries(seekKeys.map(({ expression, startAfterValue }) => [expression.alias, startAfterValue]))
     const isDefaultOrder = sort.length === 0
     if (isDefaultOrder) {
         const [created, seq] = orderByExpressions
         return { sql: `(${created.sql}, ${seq.sql}) ${getOrderOperator(created.order)} (:${created.alias}, :${seq.alias})`, parameters }
     }
-    return { sql: createSqlForCursorConditionInWhereClause(orderByExpressions), parameters }
+    return { sql: createSqlForCursorConditionInWhereClause(seekKeys), parameters }
 }
 
 function readCursorStartAfterValues({ row, sort }: ReadCursorStartAfterValuesParams): CursorStartAfterValues {
@@ -30,21 +32,30 @@ function readCursorStartAfterValues({ row, sort }: ReadCursorStartAfterValuesPar
     }
 }
 
-function createSqlForCursorConditionInWhereClause([orderByExpression, ...laterOrderByExpressions]: OrderByExpression[]): string {
-    const sortKeyAfterCursorValue = createSqlForSortKeyAfterCursorValue(orderByExpression)
-    if (laterOrderByExpressions.length === 0) {
+function toStartAfterValueByAlias({ fieldValues, created, seq }: CursorStartAfterValues): Record<string, string | null> {
+    const fieldEntries = Object.entries(fieldValues).map(([fieldId, value]) => [sqlNames.cursorAlias(sqlNames.fieldName(fieldId)), value])
+    return {
+        ...Object.fromEntries(fieldEntries),
+        [sqlNames.cursorAlias(TieBreaker.CREATED)]: created,
+        [sqlNames.cursorAlias(TieBreaker.SEQ)]: seq,
+    }
+}
+
+function createSqlForCursorConditionInWhereClause([seekKey, ...laterSeekKeys]: SeekKey[]): string {
+    const sortKeyAfterCursorValue = createSqlForSortKeyAfterCursorValue(seekKey)
+    if (laterSeekKeys.length === 0) {
         return sortKeyAfterCursorValue
     }
-    const sortKeyEqualToCursorValue = createSqlForSortKeyEqualToCursorValue(orderByExpression)
-    const laterSortKeysAfterCursor = createSqlForCursorConditionInWhereClause(laterOrderByExpressions)
+    const sortKeyEqualToCursorValue = createSqlForSortKeyEqualToCursorValue(seekKey)
+    const laterSortKeysAfterCursor = createSqlForCursorConditionInWhereClause(laterSeekKeys)
     return `(${sortKeyAfterCursorValue}) OR ((${sortKeyEqualToCursorValue}) AND (${laterSortKeysAfterCursor}))`
 }
 
-function createSqlForSortKeyEqualToCursorValue({ sql, alias, startAfterValue }: OrderByExpression): string {
+function createSqlForSortKeyEqualToCursorValue({ expression: { sql, alias }, startAfterValue }: SeekKey): string {
     return isNil(startAfterValue) ? `${sql} IS NULL` : `${sql} = :${alias}`
 }
 
-function createSqlForSortKeyAfterCursorValue({ sql, order, emptyValues, alias, startAfterValue }: OrderByExpression): string {
+function createSqlForSortKeyAfterCursorValue({ expression: { sql, order, emptyValues, alias }, startAfterValue }: SeekKey): string {
     const hasLaterValue = `${sql} ${getOrderOperator(order)} :${alias}`
     if (isNil(emptyValues)) {
         return hasLaterValue
@@ -70,15 +81,15 @@ export const dataTableCursor = {
     readCursorStartAfterValues,
 }
 
-export type CursorStartAfterValues = {
-    fieldValues: Record<string, string | null>
-    created: string | null
-    seq: string
-}
-
 type BuildCursorConditionParams = {
     sort: DataSortKey[]
     orderByExpressions: OrderByExpression[]
+    startAfterValues: CursorStartAfterValues
+}
+
+type SeekKey = {
+    expression: OrderByExpression
+    startAfterValue: string | null
 }
 
 type ReadCursorStartAfterValuesParams = {

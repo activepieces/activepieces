@@ -70,10 +70,8 @@ export const tableV2RecordService = {
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const returnFields = pickReturnedFields({ fieldExternalIds, fields })
-                const cursorRequest = { tableExternalId, sort }
-                const decodedCursor = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: cursorRequest })
-                const position = decodedCursor?.position ?? null
-                const sortWithFieldIds = sortWithInternalFieldIds({ sort: decodedCursor?.sort ?? sort, fields })
+                const sortWithFieldIds = sortWithInternalFieldIds({ sort, fields })
+                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: { tableExternalId, sort: sortWithFieldIds } })
                 const { data: pageRows, error } = await tryCatch(() => dataTableDml.listRows({
                     manager,
                     tableId: table.id,
@@ -184,7 +182,7 @@ function assertEveryRecordFound({ recordIds, rows }: { recordIds: string[], rows
     }
 }
 
-function sortWithInternalFieldIds({ sort, fields }: { sort: (TableV2SortKey & { value?: string | null })[], fields: TableV2Field[] }): RecordSortKey[] {
+function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): RecordSortKey[] {
     const sortedFieldExternalIds = sort.map((key) => key.fieldExternalId)
     const repeatedFieldExternalId = sortedFieldExternalIds.find((externalId, index) => sortedFieldExternalIds.indexOf(externalId) !== index)
     if (!isNil(repeatedFieldExternalId)) {
@@ -192,7 +190,7 @@ function sortWithInternalFieldIds({ sort, fields }: { sort: (TableV2SortKey & { 
     }
     return sort.map((key) => {
         const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId })
-        return { fieldExternalId: key.fieldExternalId, fieldId: field.id, type: field.type, order: key.order, startAfterValue: key.value }
+        return { fieldExternalId: key.fieldExternalId, fieldId: field.id, type: field.type, order: key.order }
     })
 }
 

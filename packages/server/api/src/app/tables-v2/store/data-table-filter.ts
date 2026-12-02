@@ -48,13 +48,11 @@ function textCondition({ condition, parameterName }: ConditionParams): SqlCondit
         case TableV2FilterOperator.CO_MATCH_CASE:
             return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.EQ:
-            return { sql: `lower(${text}) = lower(${placeholder})`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ:
-            return { sql: `lower(${text}) <> lower(${placeholder})`, parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: text, matches: `lower(${text}) = lower(${placeholder})` }), parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.EQ_MATCH_CASE:
-            return { sql: `${text} = ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { sql: `${text} <> ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: text, matches: `${text} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
         default:
             throw new Error(`operator ${condition.operator} does not apply to a Text Field`)
     }
@@ -62,47 +60,47 @@ function textCondition({ condition, parameterName }: ConditionParams): SqlCondit
 
 function dropdownCondition({ condition, parameterName }: ConditionParams): SqlCondition {
     const field = sqlNames.field(condition.fieldId)
-    const optionFieldIdParameter = { [optionFieldParameterName(parameterName)]: condition.fieldId }
-    const valueIgnoringCase = `lower("value") = lower(:${parameterName})`
-    const valueMatchingCase = `"value" = :${parameterName}`
-    const listedIgnoringCase = `lower("value") IN (SELECT lower("listed") FROM unnest(CAST(:${parameterName} AS text[])) AS "listed")`
-    const listedMatchingCase = `"value" = ANY(CAST(:${parameterName} AS text[]))`
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
             return { sql: `${field} IS NOT NULL`, parameters: {} }
         case TableV2FilterOperator.NOT_EXISTS:
             return { sql: `${field} IS NULL`, parameters: {} }
-        case TableV2FilterOperator.EQ:
-            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: valueIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
-        case TableV2FilterOperator.EQ_MATCH_CASE:
-            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: valueMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
-        case TableV2FilterOperator.NEQ:
-            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: valueIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
-        case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: valueMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.value } }
-        case TableV2FilterOperator.ANY_OF:
-            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: listedIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
-        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
-            return { sql: hasOneOfOptions({ field, parameterName, optionTextCondition: listedMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
-        case TableV2FilterOperator.NONE_OF:
-            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: listedIgnoringCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
-        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
-            return { sql: hasNoneOfOptions({ field, parameterName, optionTextCondition: listedMatchingCase }), parameters: { ...optionFieldIdParameter, [parameterName]: condition.values } }
-        default:
-            throw new Error(`operator ${condition.operator} does not apply to a Dropdown Field`)
+        default: {
+            const optionTextCondition = optionTextMatch({ operator: condition.operator, parameterName })
+            const matches = `${field} IN (${matchingOptionIds({ parameterName, optionTextCondition })})`
+            return {
+                sql: negateIfNegativeOperator({ operator: condition.operator, value: field, matches }),
+                parameters: {
+                    [optionFieldParameterName(parameterName)]: condition.fieldId,
+                    [parameterName]: 'values' in condition ? condition.values : condition.value,
+                },
+            }
+        }
     }
 }
 
-function hasOneOfOptions({ field, parameterName, optionTextCondition }: OptionMatchParams): string {
-    return `${field} IN (${matchingOptionIds({ parameterName, optionTextCondition })})`
+function optionTextMatch({ operator, parameterName }: OptionTextMatchParams): string {
+    const optionText = `${OPTION_ALIAS}."value"`
+    switch (operator) {
+        case TableV2FilterOperator.EQ:
+        case TableV2FilterOperator.NEQ:
+            return `lower(${optionText}) = lower(:${parameterName})`
+        case TableV2FilterOperator.EQ_MATCH_CASE:
+        case TableV2FilterOperator.NEQ_MATCH_CASE:
+            return `${optionText} = :${parameterName}`
+        case TableV2FilterOperator.ANY_OF:
+        case TableV2FilterOperator.NONE_OF:
+            return `lower(${optionText}) IN (SELECT lower("listed") FROM unnest(CAST(:${parameterName} AS text[])) AS "listed")`
+        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
+        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
+            return `${optionText} = ANY(CAST(:${parameterName} AS text[]))`
+        default:
+            throw new Error(`operator ${operator} does not apply to a Dropdown Field`)
+    }
 }
 
-function hasNoneOfOptions({ field, parameterName, optionTextCondition }: OptionMatchParams): string {
-    return `(${field} IS NULL OR ${field} NOT IN (${matchingOptionIds({ parameterName, optionTextCondition })}))`
-}
-
-function matchingOptionIds({ parameterName, optionTextCondition }: Omit<OptionMatchParams, 'field'>): string {
-    return `SELECT "id" FROM ${sqlNames.quoteIdentifier(sqlNames.OPTION_TABLE)} WHERE "fieldId" = :${optionFieldParameterName(parameterName)} AND ${optionTextCondition}`
+function matchingOptionIds({ parameterName, optionTextCondition }: MatchingOptionIdsParams): string {
+    return `SELECT ${OPTION_ALIAS}."id" FROM ${sqlNames.quoteIdentifier(sqlNames.OPTION_TABLE)} AS ${OPTION_ALIAS} WHERE ${OPTION_ALIAS}."fieldId" = :${optionFieldParameterName(parameterName)} AND ${optionTextCondition}`
 }
 
 function optionFieldParameterName(parameterName: string): string {
@@ -118,9 +116,8 @@ function comparisonCondition({ condition, fieldType, parameterName }: Comparison
         case TableV2FilterOperator.NOT_EXISTS:
             return { sql: `${field} IS NULL`, parameters: {} }
         case TableV2FilterOperator.EQ:
-            return { sql: `${field} = ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.NEQ:
-            return { sql: `${field} IS DISTINCT FROM ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: field, matches: `${field} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GT:
             return { sql: `${field} > ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GTE:
@@ -132,6 +129,10 @@ function comparisonCondition({ condition, fieldType, parameterName }: Comparison
         default:
             throw new Error(`operator ${condition.operator} does not apply to a ${fieldType} Field`)
     }
+}
+
+function negateIfNegativeOperator({ operator, value, matches }: NegateIfNegativeOperatorParams): string {
+    return NEGATIVE_OPERATORS.has(operator) ? `(${value} IS NULL OR NOT (${matches}))` : matches
 }
 
 function containsPattern(value: string): string {
@@ -155,6 +156,13 @@ function mergeParameters(parameterSets: SqlParameters[]): SqlParameters {
     }, {})
 }
 
+const NEGATIVE_OPERATORS: ReadonlySet<TableV2FilterOperator> = new Set([
+    TableV2FilterOperator.NEQ,
+    TableV2FilterOperator.NEQ_MATCH_CASE,
+    TableV2FilterOperator.NONE_OF,
+    TableV2FilterOperator.NONE_OF_MATCH_CASE,
+])
+const OPTION_ALIAS = sqlNames.quoteIdentifier('option')
 const TRUE: SqlCondition = { sql: 'TRUE', parameters: {} }
 const FALSE: SqlCondition = { sql: 'FALSE', parameters: {} }
 
@@ -219,8 +227,18 @@ type OptionListOperator =
     | TableV2FilterOperator.ANY_OF_MATCH_CASE
     | TableV2FilterOperator.NONE_OF_MATCH_CASE
 
-type OptionMatchParams = {
-    field: string
+type OptionTextMatchParams = {
+    operator: TableV2FilterOperator
+    parameterName: string
+}
+
+type MatchingOptionIdsParams = {
     parameterName: string
     optionTextCondition: string
+}
+
+type NegateIfNegativeOperatorParams = {
+    operator: TableV2FilterOperator
+    value: string
+    matches: string
 }

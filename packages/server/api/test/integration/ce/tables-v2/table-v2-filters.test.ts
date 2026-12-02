@@ -74,6 +74,8 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.NOT_EXISTS }]] })).toEqual(['', null])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.EQ, value: '' }]] })).toEqual(['', null])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.NEQ, value: 'Ann' }]] })).toEqual(['Bob 50% off', '', 'carl', null])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.NEQ, value: '' }]] })).toEqual(['Ann', 'Bob 50% off', 'carl'])
+        expect(await names({ ctx, filters: [[{ fieldExternalId: 'name', operator: TableV2FilterOperator.NEQ_MATCH_CASE, value: '' }]] })).toEqual(['Ann', 'Bob 50% off', 'carl'])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'amount', operator: TableV2FilterOperator.NOT_EXISTS }]] })).toEqual(['', null])
         expect(await names({ ctx, filters: [[{ fieldExternalId: 'amount', operator: TableV2FilterOperator.EXISTS }]] })).toEqual(['Ann', 'Bob 50% off', 'carl'])
     })

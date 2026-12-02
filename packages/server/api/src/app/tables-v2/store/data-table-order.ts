@@ -2,38 +2,32 @@ import { FieldType, isNil, TableV2SortOrder } from '@activepieces/shared'
 import { COLLATION } from '../../database/database-common'
 import { sqlNames } from './sql-names'
 
-function buildOrderByExpressions({ sort, position }: BuildOrderByExpressionsParams): OrderByExpression[] {
-    const direction = position?.direction ?? PageDirection.NEXT
-    const fieldExpressions = sort.map((sortedField) => fieldOrderByExpression({ sortedField, direction }))
-    const seq = { tieBreaker: TieBreaker.SEQ, startAfterValue: position?.seq ?? null }
-    const tieBreakers = sort.length === 0
-        ? [{ tieBreaker: TieBreaker.CREATED, startAfterValue: position?.created ?? null }, seq]
-        : [seq]
-    return [...fieldExpressions, ...tieBreakers.map(({ tieBreaker, startAfterValue }) => tieBreakerOrderByExpression({ tieBreaker, startAfterValue, direction }))]
+function buildOrderByExpressions({ sort, pageDirection }: BuildOrderByExpressionsParams): OrderByExpression[] {
+    const fieldExpressions = sort.map((sortedField) => fieldOrderByExpression({ sortedField, pageDirection }))
+    const tieBreakers = sort.length === 0 ? [TieBreaker.CREATED, TieBreaker.SEQ] : [TieBreaker.SEQ]
+    return [...fieldExpressions, ...tieBreakers.map((tieBreaker) => tieBreakerOrderByExpression({ tieBreaker, pageDirection }))]
 }
 
-function fieldOrderByExpression({ sortedField, direction }: FieldOrderByExpressionParams): OrderByExpression {
-    const order = getOrderByDirection({ order: sortedField.order, direction })
+function fieldOrderByExpression({ sortedField, pageDirection }: FieldOrderByExpressionParams): OrderByExpression {
+    const order = orderForPage({ order: sortedField.order, pageDirection })
     return {
         sql: fieldOrderBySql(sortedField),
         order,
         emptyValues: order === TableV2SortOrder.ASC ? EmptyValues.FIRST : EmptyValues.LAST,
         alias: sqlNames.cursorAlias(sqlNames.fieldName(sortedField.fieldId)),
-        startAfterValue: sortedField.startAfterValue ?? null,
     }
 }
 
-function tieBreakerOrderByExpression({ tieBreaker, startAfterValue, direction }: TieBreakerOrderByExpressionParams): OrderByExpression {
+function tieBreakerOrderByExpression({ tieBreaker, pageDirection }: TieBreakerOrderByExpressionParams): OrderByExpression {
     return {
         sql: `${sqlNames.DATA_ROW_ALIAS}.${sqlNames.quoteIdentifier(tieBreaker)}`,
-        order: getOrderByDirection({ order: TableV2SortOrder.ASC, direction }),
+        order: orderForPage({ order: TableV2SortOrder.ASC, pageDirection }),
         alias: sqlNames.cursorAlias(tieBreaker),
-        startAfterValue,
     }
 }
 
-function getOrderByDirection({ order, direction }: GetOrderByDirectionParams): TableV2SortOrder {
-    if (direction === PageDirection.NEXT) {
+function orderForPage({ order, pageDirection }: OrderForPageParams): TableV2SortOrder {
+    if (pageDirection === PageDirection.NEXT) {
         return order
     }
     return order === TableV2SortOrder.ASC ? TableV2SortOrder.DESC : TableV2SortOrder.ASC
@@ -78,11 +72,15 @@ export type DataSortKey = {
     fieldId: string
     type: FieldType
     order: TableV2SortOrder
-    startAfterValue?: string | null
 }
 
 export type DataPagePosition = {
-    direction: PageDirection
+    pageDirection: PageDirection
+    startAfterValues: CursorStartAfterValues
+}
+
+export type CursorStartAfterValues = {
+    fieldValues: Record<string, string | null>
     created: string | null
     seq: string
 }
@@ -92,26 +90,24 @@ export type OrderByExpression = {
     order: TableV2SortOrder
     emptyValues?: EmptyValues
     alias: string
-    startAfterValue: string | null
 }
 
 type BuildOrderByExpressionsParams = {
     sort: DataSortKey[]
-    position: DataPagePosition | null
+    pageDirection: PageDirection
 }
 
 type FieldOrderByExpressionParams = {
     sortedField: DataSortKey
-    direction: PageDirection
+    pageDirection: PageDirection
 }
 
 type TieBreakerOrderByExpressionParams = {
     tieBreaker: TieBreaker
-    startAfterValue: string | null
-    direction: PageDirection
+    pageDirection: PageDirection
 }
 
-type GetOrderByDirectionParams = {
+type OrderForPageParams = {
     order: TableV2SortOrder
-    direction: PageDirection
+    pageDirection: PageDirection
 }

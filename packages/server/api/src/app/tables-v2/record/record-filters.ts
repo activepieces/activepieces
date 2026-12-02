@@ -15,75 +15,37 @@ function withInternalFieldIds({ filters, fields }: WithInternalFieldIdsParams): 
 }
 
 function buildCondition({ condition, field }: { condition: TableV2FilterCondition, field: TableV2Field }): DataFilterCondition {
+    if (!FILTER_OPERATORS_BY_FIELD_TYPE[field.type].includes(condition.operator)) {
+        throw unsupportedOperator({ field, operator: condition.operator })
+    }
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
         case TableV2FilterOperator.NOT_EXISTS:
             return { fieldId: field.id, operator: condition.operator }
-        case TableV2FilterOperator.EQ:
-        case TableV2FilterOperator.NEQ:
-        case TableV2FilterOperator.EQ_MATCH_CASE:
-        case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { fieldId: field.id, operator: condition.operator, value: toTextFilterValue({ field, operator: condition.operator, value: condition.value }) }
-        case TableV2FilterOperator.CO:
-        case TableV2FilterOperator.CO_MATCH_CASE:
-            return { fieldId: field.id, operator: condition.operator, value: toContainsFilterValue({ field, operator: condition.operator, value: condition.value }) }
         case TableV2FilterOperator.ANY_OF:
         case TableV2FilterOperator.NONE_OF:
         case TableV2FilterOperator.ANY_OF_MATCH_CASE:
         case TableV2FilterOperator.NONE_OF_MATCH_CASE:
-            return { fieldId: field.id, operator: condition.operator, values: toOptionFilterValues({ field, operator: condition.operator, values: condition.value }) }
+            return { fieldId: field.id, operator: condition.operator, values: condition.value.map((value) => value.trim()) }
+        case TableV2FilterOperator.EQ:
+        case TableV2FilterOperator.NEQ:
+        case TableV2FilterOperator.EQ_MATCH_CASE:
+        case TableV2FilterOperator.NEQ_MATCH_CASE:
+        case TableV2FilterOperator.CO:
+        case TableV2FilterOperator.CO_MATCH_CASE:
         case TableV2FilterOperator.GT:
         case TableV2FilterOperator.GTE:
         case TableV2FilterOperator.LT:
         case TableV2FilterOperator.LTE:
-            return { fieldId: field.id, operator: condition.operator, value: toComparableFilterValue({ field, operator: condition.operator, value: condition.value }) }
+            return { fieldId: field.id, operator: condition.operator, value: toFilterValue({ field, value: condition.value }) }
     }
 }
 
-function toTextFilterValue({ field, operator, value }: OperatorParams): string {
+function toFilterValue({ field, value }: { field: TableV2Field, value: string | number }): string {
     switch (field.type) {
         case FieldType.TEXT:
         case FieldType.STATIC_DROPDOWN:
             return String(value).trim()
-        case FieldType.NUMBER:
-        case FieldType.DATE:
-        case FieldType.DATETIME:
-            if (operator === TableV2FilterOperator.EQ || operator === TableV2FilterOperator.NEQ) {
-                return toComparableFilterValue({ field, operator, value })
-            }
-            throw unsupportedOperator({ field, operator })
-    }
-}
-
-function toContainsFilterValue({ field, operator, value }: OperatorParams): string {
-    switch (field.type) {
-        case FieldType.TEXT:
-            return String(value).trim()
-        case FieldType.STATIC_DROPDOWN:
-        case FieldType.NUMBER:
-        case FieldType.DATE:
-        case FieldType.DATETIME:
-            throw unsupportedOperator({ field, operator })
-    }
-}
-
-function toOptionFilterValues({ field, operator, values }: OptionListParams): string[] {
-    switch (field.type) {
-        case FieldType.STATIC_DROPDOWN:
-            return values.map((value) => value.trim())
-        case FieldType.TEXT:
-        case FieldType.NUMBER:
-        case FieldType.DATE:
-        case FieldType.DATETIME:
-            throw unsupportedOperator({ field, operator })
-    }
-}
-
-function toComparableFilterValue({ field, operator, value }: OperatorParams): string {
-    switch (field.type) {
-        case FieldType.TEXT:
-        case FieldType.STATIC_DROPDOWN:
-            throw unsupportedOperator({ field, operator })
         case FieldType.NUMBER:
         case FieldType.DATE:
         case FieldType.DATETIME: {
@@ -103,6 +65,42 @@ function unsupportedOperator({ field, operator }: { field: TableV2Field, operato
     return tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the operator ${operator} does not work on a ${field.type} Field.`)
 }
 
+const PRESENCE_OPERATORS = [TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]
+const COMPARISON_OPERATORS = [
+    ...PRESENCE_OPERATORS,
+    TableV2FilterOperator.EQ,
+    TableV2FilterOperator.NEQ,
+    TableV2FilterOperator.GT,
+    TableV2FilterOperator.GTE,
+    TableV2FilterOperator.LT,
+    TableV2FilterOperator.LTE,
+]
+const FILTER_OPERATORS_BY_FIELD_TYPE: Record<FieldType, TableV2FilterOperator[]> = {
+    [FieldType.TEXT]: [
+        ...PRESENCE_OPERATORS,
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.CO,
+        TableV2FilterOperator.CO_MATCH_CASE,
+    ],
+    [FieldType.STATIC_DROPDOWN]: [
+        ...PRESENCE_OPERATORS,
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.ANY_OF,
+        TableV2FilterOperator.NONE_OF,
+        TableV2FilterOperator.ANY_OF_MATCH_CASE,
+        TableV2FilterOperator.NONE_OF_MATCH_CASE,
+    ],
+    [FieldType.NUMBER]: COMPARISON_OPERATORS,
+    [FieldType.DATE]: COMPARISON_OPERATORS,
+    [FieldType.DATETIME]: COMPARISON_OPERATORS,
+}
+
 export const recordFilters = {
     withInternalFieldIds,
 }
@@ -112,14 +110,3 @@ type WithInternalFieldIdsParams = {
     fields: TableV2Field[]
 }
 
-type OperatorParams = {
-    field: TableV2Field
-    operator: TableV2FilterOperator
-    value: string | number
-}
-
-type OptionListParams = {
-    field: TableV2Field
-    operator: TableV2FilterOperator
-    values: string[]
-}
