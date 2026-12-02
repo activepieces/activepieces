@@ -14,7 +14,7 @@ When an AI agent used one of Stripe's agent actions, the agent path filled every
 
 #### What you need to do
 
-Nothing to configure. Agents read the new options themselves, and a Run Agent tool that already sets one of these fields to true or false keeps sending that value. If an agent ran these actions on an earlier Stripe version, check for products and prices it archived, subscriptions whose scheduled cancellation it removed, invoices it finalized with automatic collection off, and products or promotion codes it created inactive.
+Nothing to configure. Agents read the new options themselves, and a Run Agent tool that already sets one of these fields to true or false keeps working, because Yes and No are still `true` and `false`. A flow step that shows **No** in one of these fields after the upgrade keeps sending it: pick **Leave unchanged** there if nobody chose No on purpose. If an agent ran these actions on an earlier Stripe version, check for products and prices it archived, subscriptions whose scheduled cancellation it removed, invoices it finalized with automatic collection off, and products or promotion codes it created inactive.
 
 #### Prewarm is one variable and no longer compiles code steps
 

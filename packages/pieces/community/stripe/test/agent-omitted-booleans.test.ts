@@ -95,6 +95,18 @@ function optionalCheckboxes({ action }: { action: Action }): string[] {
     .map(([name]) => name);
 }
 
+function optionValues({
+  action,
+  field,
+}: {
+  action: Action;
+  field: string;
+}): unknown[] {
+  const prop = action.props[field];
+  if (prop.type !== PropertyType.STATIC_DROPDOWN) return [];
+  return prop.options.options.map((option) => option.value);
+}
+
 beforeEach(() => sendRequest.mockReset());
 
 describe('fields the agent path would fill with false', () => {
@@ -106,6 +118,24 @@ describe('fields the agent path would fill with false', () => {
   ])('%s has no optional Checkbox', (_name, action) => {
     expect(optionalCheckboxes({ action })).toEqual([]);
   });
+});
+
+describe('the Yes, No and Leave unchanged dropdowns', () => {
+  test.each([
+    ['update_product', stripeUpdateProduct, 'active'],
+    ['update_price', stripeUpdatePrice, 'active'],
+    ['update_subscription', stripeUpdateSubscription, 'cancel_at_period_end'],
+    ['finalize_invoice', stripeFinalizeInvoice, 'auto_advance'],
+  ])(
+    '%s keeps true and false as option values, so booleans saved before still match',
+    (_name, action, field) => {
+      expect(optionValues({ action, field })).toEqual([
+        true,
+        false,
+        'unchanged',
+      ]);
+    }
+  );
 });
 
 describe('an agent call that leaves the boolean out', () => {
@@ -213,14 +243,14 @@ describe('an agent call that sets the boolean', () => {
       action: stripeUpdateProduct,
       input: {
         product_id: 'prod_1',
-        active: 'no',
+        active: false,
       },
     });
     expect(sentBody()).toEqual({ active: false });
 
     await runLikeAgent({
       action: stripeUpdatePrice,
-      input: { price_id: 'price_1', active: 'yes' },
+      input: { price_id: 'price_1', active: true },
     });
     expect(sentBody()).toEqual({ active: true });
   });
@@ -230,7 +260,7 @@ describe('an agent call that sets the boolean', () => {
       action: stripeUpdateSubscription,
       input: {
         subscription_id: 'sub_1',
-        cancel_at_period_end: 'yes',
+        cancel_at_period_end: true,
       },
     });
     expect(sentBody()).toEqual({ cancel_at_period_end: true });
@@ -239,7 +269,7 @@ describe('an agent call that sets the boolean', () => {
       action: stripeUpdateSubscription,
       input: {
         subscription_id: 'sub_1',
-        cancel_at_period_end: 'no',
+        cancel_at_period_end: false,
       },
     });
     expect(sentBody()).toEqual({ cancel_at_period_end: false });
@@ -250,7 +280,7 @@ describe('an agent call that sets the boolean', () => {
       action: stripeFinalizeInvoice,
       input: {
         invoice_id: 'in_1',
-        auto_advance: 'no',
+        auto_advance: false,
       },
     });
     expect(sentBody()).toEqual({ auto_advance: false });
@@ -259,7 +289,7 @@ describe('an agent call that sets the boolean', () => {
       action: stripeFinalizeInvoice,
       input: {
         invoice_id: 'in_1',
-        auto_advance: 'yes',
+        auto_advance: true,
       },
     });
     expect(sentBody()).toEqual({ auto_advance: true });
@@ -295,7 +325,7 @@ describe('an agent call that sets the boolean', () => {
   });
 });
 
-describe('values saved by Stripe 0.9.0 and earlier', () => {
+describe('values saved by Stripe 0.9.2 and earlier', () => {
   test('booleans still map to true and false', async () => {
     await runAction({
       action: stripeUpdateProduct,
@@ -325,5 +355,51 @@ describe('values saved by Stripe 0.9.0 and earlier', () => {
       propsValue: { invoice_id: 'in_1', auto_advance: 'true' },
     });
     expect(sentBody()).toEqual({ auto_advance: true });
+  });
+});
+
+describe('mapped text', () => {
+  test('is read without regard to case or spaces', async () => {
+    await runAction({
+      action: stripeUpdateProduct,
+      propsValue: { product_id: 'prod_1', active: 'FALSE' },
+    });
+    expect(sentBody()).toEqual({ active: false });
+
+    await runAction({
+      action: stripeUpdatePrice,
+      propsValue: { price_id: 'price_1', active: ' Yes ' },
+    });
+    expect(sentBody()).toEqual({ active: true });
+
+    await runAction({
+      action: stripeUpdateSubscription,
+      propsValue: { subscription_id: 'sub_1', cancel_at_period_end: 'No' },
+    });
+    expect(sentBody()).toEqual({ cancel_at_period_end: false });
+
+    await runAction({
+      action: stripeFinalizeInvoice,
+      propsValue: { invoice_id: 'in_1', auto_advance: 'Unchanged' },
+    });
+    expect(sentBody()).toEqual({});
+  });
+
+  test('that is not Yes, No or Leave unchanged fails the step before any request', async () => {
+    await expect(
+      runAction({
+        action: stripeUpdateProduct,
+        propsValue: { product_id: 'prod_1', active: 'archive' },
+      })
+    ).rejects.toThrow('Active must be Yes, No or Leave unchanged, got "archive".');
+
+    await expect(
+      runAction({
+        action: stripeFinalizeInvoice,
+        propsValue: { invoice_id: 'in_1', auto_advance: 1 },
+      })
+    ).rejects.toThrow('Auto Advance must be Yes, No or Leave unchanged, got 1.');
+
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 });

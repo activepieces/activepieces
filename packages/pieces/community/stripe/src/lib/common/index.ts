@@ -508,24 +508,38 @@ export const stripeCommon = {
     displayName: string;
     description: string;
   }) =>
-    Property.StaticDropdown<string, false>({
+    Property.StaticDropdown<boolean | string, false>({
       displayName,
-      description: `${description} Leave empty or pick Leave unchanged to keep the current setting.`,
+      description,
       required: false,
       options: {
         disabled: false,
         options: [
-          { label: 'Yes', value: 'yes' },
-          { label: 'No', value: 'no' },
+          { label: 'Yes', value: true },
+          { label: 'No', value: false },
           { label: 'Leave unchanged', value: 'unchanged' },
         ],
       },
     }),
 
-  triStateValue: (value: unknown): boolean | undefined => {
-    if (value === true || value === 'yes' || value === 'true') return true;
-    if (value === false || value === 'no' || value === 'false') return false;
-    return undefined;
+  triStateValue: ({
+    value,
+    displayName,
+  }: {
+    value: unknown;
+    displayName: string;
+  }): boolean | undefined => {
+    if (value === true || value === false) return value;
+    if (value === undefined || value === null) return undefined;
+    const text = typeof value === 'string' ? value.trim().toLowerCase() : null;
+    if (text === '' || text === 'unchanged') return undefined;
+    if (text === 'yes' || text === 'true') return true;
+    if (text === 'no' || text === 'false') return false;
+    throw new Error(
+      `${displayName} must be Yes, No or Leave unchanged, got ${JSON.stringify(
+        value
+      )}.`
+    );
   },
 };
 
