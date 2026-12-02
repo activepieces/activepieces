@@ -12,9 +12,6 @@
       "@/*": [
         "./src/*"
       ],
-      "@tanstack/react-table/static-functions": [
-        "./node_modules/@tanstack/react-table/dist/static-functions.d.ts"
-      ],
       "@activepieces/shared": [
         "../../packages/core/shared/src"
       ],
