@@ -143,7 +143,7 @@
   "Request": "請求",
   "Data to send": "要傳送的資料",
   "New Submission": "New Submission",
-  "Triggers when form receives a new submission": "Triggers when form receives a new submission",
+  "Triggers when a form receives a new submission": "Triggers when a form receives a new submission",
   "Markdown": "Markdown",
-  "\n- Go to the \"Plugins\" section.\n- Find and click on the \"Webhook\" plugin to activate it.\n- Now, locate the form where you want the trigger to occur.\n- Add a webhook to that form.\n- In the webhook settings, paste this URL: \n  ```text\n  {{webhookUrl}}\n  ```\n\n- Keep the other settings unchanged (default).\n": "\n- Go to the \"Plugins\" section.\n- Find and click on the \"Webhook\" plugin to activate it.\n- Now, locate the form where you want the trigger to occur.\n- Add a webhook to that form.\n- In the webhook settings, paste this URL: \n  ```text\n  {{webhookUrl}}\n  ```\n\n- Keep the other settings unchanged (default).\n"
+  "Gravity Forms sends submissions here through its Webhooks Add-On (Elite license):\n\n1. In WordPress, go to **Forms > Add-Ons**, then install and activate **Webhooks**.\n2. Open your form, go to **Settings > Webhooks > Add New** and give it a **Name**.\n3. Paste this URL into **Request URL**:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Set **Request Method** to **POST**, **Request Format** to **JSON** and **Request Body** to **All Fields**, then save.\n5. Back here, click **Test Trigger**, then submit the form once.\n": "Gravity Forms 透過其 Webhooks 附加元件（Elite 授權）將提交資料傳送到這裡：\n\n1. 在 WordPress 中，前往 **Forms > Add-Ons**，然後安裝並啟用 **Webhooks**。\n2. 開啟你的表單，前往 **Settings > Webhooks > Add New**，並為其設定一個 **Name**。\n3. 將此 URL 貼到 **Request URL**：\n   ```text\n   {{webhookUrl}}\n   ```\n4. 將 **Request Method** 設為 **POST**，**Request Format** 設為 **JSON**，並將 **Request Body** 設為 **All Fields**，然後儲存。\n5. 回到這裡，點擊 **Test Trigger**，然後提交一次表單。\n"
 }
