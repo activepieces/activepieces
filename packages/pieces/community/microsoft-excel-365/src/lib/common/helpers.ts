@@ -84,3 +84,23 @@ export async function getHeaders({
 		startColumnIndex: response.columnIndex ?? 0,
 	};
 }
+
+export function keyRowByHeaders({
+	headers,
+	row,
+	startColumnIndex,
+}: {
+	headers: unknown[];
+	row: unknown[];
+	startColumnIndex: number;
+}): Record<string, unknown> {
+	const names = headers.map((header) => String(header ?? ''));
+	return Object.fromEntries(
+		names.map((name, index) => {
+			const columnLetter = numberToColumnName(startColumnIndex + index + 1);
+			const isLastWithName = names.lastIndexOf(name) === index;
+			const key = isLastWithName ? name : name === '' ? columnLetter : `${name} (${columnLetter})`;
+			return [key, row[index] ?? null];
+		}),
+	);
+}

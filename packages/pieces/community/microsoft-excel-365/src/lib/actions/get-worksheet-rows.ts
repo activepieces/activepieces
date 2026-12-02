@@ -6,7 +6,7 @@ import {
 	Property,
 } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
-import { getDrivePath } from '../common/helpers';
+import { getDrivePath, keyRowByHeaders } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
@@ -141,6 +141,7 @@ dayjs.extend(isSameOrBefore);
 						}),
 						filterValue: Property.ShortText({
 							displayName: 'Filter Value',
+							description: 'For In List and Not in List, separate items with commas or give a JSON array.',
 							required: false,
 						}),
 					},
@@ -183,6 +184,7 @@ dayjs.extend(isSameOrBefore);
 
 		const rows = response.text as any[][];
 		if (!rows || rows.length === 0) return [];
+		const rawRows: unknown[][] = response.values ?? rows;
 
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
@@ -199,7 +201,7 @@ dayjs.extend(isSameOrBefore);
 			: 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
-		const dataStartIdx = firstDataRow ? firstDataRow - 1 : 0;
+		const dataStartIdx = firstDataRow ? firstDataRow - 1 : headerIdx + 1;
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
 
 		const result = [];
@@ -207,15 +209,11 @@ dayjs.extend(isSameOrBefore);
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters({ filters, row, columnOffset })) {
+			if (hasFilters && !evaluateFilters({ filters, row, rawRow: rawRows[i] ?? [], columnOffset })) {
 				continue;
 			}
 			if (headers) {
-				const obj: { [key: string]: any } = {};
-				for (let j = 0; j < headers.length; j++) {
-					obj[String(headers[j])] = row[j];
-				}
-				result.push(obj);
+				result.push(keyRowByHeaders({ headers, row, startColumnIndex: response.columnIndex ?? 0 }));
 			} else {
 				result.push(row);
 			}
@@ -234,10 +232,12 @@ type ColumnFilter = {
 function evaluateFilters({
 	filters,
 	row,
+	rawRow,
 	columnOffset,
 }: {
 	filters: ColumnFilter[];
 	row: unknown[];
+	rawRow: unknown[];
 	columnOffset: number;
 }): boolean {
 	return filters.every((filter) => {
@@ -248,6 +248,7 @@ function evaluateFilters({
 		}
 
 		const cellValue = row[Number(columnIndex) + columnOffset];
+		const rawValue = rawRow[Number(columnIndex) + columnOffset];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';
@@ -288,28 +289,28 @@ function evaluateFilters({
 			}
 
 			case FilterOperator.NUMBER_IS_GREATER_THAN:
-				return toNumber(cellValue) > toNumber(value);
+				return toNumber(rawValue) > toNumber(value);
 
 			case FilterOperator.NUMBER_IS_LESS_THAN:
-				return toNumber(cellValue) < toNumber(value);
+				return toNumber(rawValue) < toNumber(value);
 
 			case FilterOperator.NUMBER_IS_EQUAL_TO:
-				return toNumber(cellValue) === toNumber(value);
+				return toNumber(rawValue) === toNumber(value);
 
 			case FilterOperator.DATE_IS_AFTER:
-				return isAfterDate(cellValue, value);
+				return isAfterDate(toDateInput(rawValue), value);
 
 			case FilterOperator.DATE_IS_EQUAL:
-				return isSameDate(cellValue, value);
+				return isSameDate(toDateInput(rawValue), value);
 
 			case FilterOperator.DATE_IS_BEFORE:
-				return isBeforeDate(cellValue, value);
+				return isBeforeDate(toDateInput(rawValue), value);
 
 			case FilterOperator.DATE_IS_ON_OR_AFTER:
-				return isSameOrAfterDate(cellValue, value);
+				return isSameOrAfterDate(toDateInput(rawValue), value);
 
 			case FilterOperator.DATE_IS_ON_OR_BEFORE:
-				return isSameOrBeforeDate(cellValue, value);
+				return isSameOrBeforeDate(toDateInput(rawValue), value);
 
 			default:
 				return true;
@@ -324,9 +325,25 @@ function equalsText(value: any, search: string): boolean {
 	return String(value).toLowerCase() === search.toLowerCase();
 }
 
-function toNumber(value: unknown): number | string {
-	const num = Number(value);
-	return isNaN(num) ? String(value) : num;
+function toNumber(value: unknown): number {
+	if (typeof value === 'number') {
+		return value;
+	}
+	if (typeof value !== 'string' || value.trim() === '') {
+		return NaN;
+	}
+	return Number(value);
+}
+
+function toDateInput(value: unknown): unknown {
+	if (typeof value !== 'number') {
+		return value;
+	}
+	const wholeDays = Math.floor(value);
+	return dayjs(EXCEL_EPOCH)
+		.add(wholeDays, 'day')
+		.add(Math.round((value - wholeDays) * MS_PER_DAY), 'millisecond')
+		.toDate();
 }
 
 function isValidDate(date: unknown): boolean {
@@ -358,12 +375,13 @@ function isSameOrBeforeDate(a: any, b: any): boolean {
 
 function parseAndCoerceListAsArray(input: unknown): unknown[] {
 	if (typeof input === 'string') {
+		const commaList = input.split(',').map((item) => item.trim())
 		try {
 			const parsed = JSON.parse(input)
-			return Array.isArray(parsed) ? parsed : [parsed]
+			return Array.isArray(parsed) ? parsed : commaList
 		}
 		catch (e) {
-			return [input]
+			return commaList
 		}
 	}
 	return Array.isArray(input) ? input : [input]
@@ -376,3 +394,6 @@ function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | un
 	const textAsString = JSON.stringify(text)
 	return caseSensitive ? textAsString : textAsString.toLowerCase()
 }
+
+const EXCEL_EPOCH = '1899-12-30';
+const MS_PER_DAY = 86_400_000;

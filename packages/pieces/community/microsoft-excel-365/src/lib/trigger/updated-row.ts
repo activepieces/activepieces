@@ -7,7 +7,7 @@ import {
 import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { excelCommon } from '../common/common';
 import { commonProps } from '../common/props';
-import { getDrivePath } from '../common/helpers';
+import { getDrivePath, keyRowByHeaders } from '../common/helpers';
 import { excelAuth } from '../auth';
 import {
     DedupeStrategy,
@@ -60,9 +60,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
             const formattedRow: Record<string, unknown> = {};
 
             if (propsValue.has_headers && headers.length > 0) {
-                headers.forEach((header, colIndex) => {
-                    formattedRow[String(header)] = row[colIndex] ?? null;
-                });
+                Object.assign(formattedRow, keyRowByHeaders({ headers, row, startColumnIndex: 0 }));
             } else {
                 row.forEach((cell, colIndex) => {
                     formattedRow[excelCommon.numberToColumnName(colIndex + 1)] = cell;
