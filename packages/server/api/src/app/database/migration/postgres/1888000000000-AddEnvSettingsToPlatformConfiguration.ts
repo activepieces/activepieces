@@ -37,8 +37,7 @@ export class AddEnvSettingsToPlatformConfiguration1888000000000 implements Migra
             ADD COLUMN "enforceConnectionPieceBinding" boolean,
             ADD COLUMN "auditLogRetentionPaused" boolean,
             ADD COLUMN "toolSearchEnabled" boolean,
-            ADD COLUMN "piecesSyncMode" character varying,
-            ADD COLUMN "appWebhookSecrets" jsonb
+            ADD COLUMN "piecesSyncMode" character varying
         `)
     }
 
@@ -72,8 +71,7 @@ export class AddEnvSettingsToPlatformConfiguration1888000000000 implements Migra
             DROP COLUMN "enforceConnectionPieceBinding",
             DROP COLUMN "auditLogRetentionPaused",
             DROP COLUMN "toolSearchEnabled",
-            DROP COLUMN "piecesSyncMode",
-            DROP COLUMN "appWebhookSecrets"
+            DROP COLUMN "piecesSyncMode"
         `)
     }
 }

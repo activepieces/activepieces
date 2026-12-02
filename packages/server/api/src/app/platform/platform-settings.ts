@@ -99,7 +99,6 @@ export const PLATFORM_SETTING_SPECS: Record<PlatformSettingKey, PlatformSettingS
     auditLogRetentionPaused: { prop: AppSystemProp.AUDIT_LOG_RETENTION_PAUSED, kind: 'BOOLEAN' },
     toolSearchEnabled: { prop: AppSystemProp.TOOL_SEARCH_ENABLED, kind: 'BOOLEAN' },
     piecesSyncMode: { prop: AppSystemProp.PIECES_SYNC_MODE, kind: 'PIECES_SYNC_MODE' },
-    appWebhookSecrets: { prop: AppSystemProp.APP_WEBHOOK_SECRETS, kind: 'SECRET' },
 }
 
 type PlatformSettingKind = PlatformSettingView['kind']

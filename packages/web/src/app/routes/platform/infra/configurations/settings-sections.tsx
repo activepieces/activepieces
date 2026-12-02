@@ -285,16 +285,6 @@ function getSections(): SectionDefinition[] {
           ),
         },
         {
-          key: 'appWebhookSecrets',
-          title: t('App webhook secrets'),
-          description: t(
-            'Signing secrets for app triggers such as Slack, as a JSON object.',
-          ),
-          tip: t(
-            'Workers pick up a change within a few seconds. Runs already in progress keep the old value.',
-          ),
-        },
-        {
           key: 'toolSearchEnabled',
           title: t('Tool search for AI agents'),
           description: t(

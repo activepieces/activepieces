@@ -151,10 +151,6 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
             type: String,
             nullable: true,
         },
-        appWebhookSecrets: {
-            type: 'jsonb',
-            nullable: true,
-        },
     },
     indices: [
         {
@@ -206,5 +202,4 @@ export type PlatformSettingsColumns = {
     auditLogRetentionPaused: boolean | null
     toolSearchEnabled: boolean | null
     piecesSyncMode: PieceSyncMode | null
-    appWebhookSecrets: EncryptedObject | null
 }

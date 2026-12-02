@@ -4234,8 +4234,6 @@
   "Keep the list of official pieces up to date automatically.": "Keep the list of official pieces up to date automatically.",
   "Match connections to their piece": "Match connections to their piece",
   "A step can only use a connection created for the same piece.": "A step can only use a connection created for the same piece.",
-  "App webhook secrets": "App webhook secrets",
-  "Signing secrets for app triggers such as Slack, as a JSON object.": "Signing secrets for app triggers such as Slack, as a JSON object.",
   "Tool search for AI agents": "Tool search for AI agents",
   "Let agents connected through MCP search piece actions and triggers.": "Let agents connected through MCP search piece actions and triggers.",
   "Select": "Select",

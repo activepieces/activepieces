@@ -24,7 +24,7 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         LOG_LEVEL: system.getOrThrow(AppSystemProp.LOG_LEVEL),
         LOG_PRETTY: system.getOrThrow(AppSystemProp.LOG_PRETTY),
         ENVIRONMENT: system.getOrThrow(AppSystemProp.ENVIRONMENT),
-        APP_WEBHOOK_SECRETS: platformSettings.getString('appWebhookSecrets') ?? '{}',
+        APP_WEBHOOK_SECRETS: system.getOrThrow(AppSystemProp.APP_WEBHOOK_SECRETS),
         MAX_FLOW_RUN_LOG_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FLOW_RUN_LOG_SIZE_MB),
         FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB: platformSettings.getNumberOrThrow('flowRunLogInputTruncateThresholdKb'),
         FLOW_RUN_LOG_SLICE_THRESHOLD_KB: platformSettings.getNumberOrThrow('flowRunLogSliceThresholdKb'),

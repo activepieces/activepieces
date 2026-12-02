@@ -33,7 +33,6 @@ export const PlatformSettingsUpdate = z.object({
     auditLogRetentionPaused: Nullable(z.boolean()),
     toolSearchEnabled: Nullable(z.boolean()),
     piecesSyncMode: Nullable(z.enum(PieceSyncMode)),
-    appWebhookSecrets: Nullable(z.string().min(1, formErrors.required)),
 })
 export type PlatformSettingsUpdate = z.infer<typeof PlatformSettingsUpdate>
 
