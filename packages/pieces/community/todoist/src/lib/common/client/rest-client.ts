@@ -370,11 +370,5 @@ const dueDateParams = (dueDate?: string) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
     return { due_date: dueDate };
   }
-  const parsedDate = Date.parse(dueDate);
-  if (ISO_DATETIME_WITH_OFFSET.test(dueDate) && !isNaN(parsedDate)) {
-    return { due_datetime: new Date(parsedDate).toISOString() };
-  }
   return { due_string: dueDate };
 };
-
-const ISO_DATETIME_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i;
