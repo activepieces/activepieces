@@ -12,11 +12,11 @@ import { userInteractionWatcher } from '../../workers/user-interaction-watcher'
 import { mcpUtils, PropertyResolutionResult, PropSummary } from './mcp-utils'
 import { pieceExpertise } from './piece-expertise'
 
-async function describeComponent({ mcp, request, platformId, connectionPieces, pieces, log }: {
+async function describeComponent({ mcp, request, platformId, connectionLookup, pieces, log }: {
     mcp: ProjectScopedMcpServer
     request: ComponentRequest
     platformId: string
-    connectionPieces: ConnectionPieces | null
+    connectionLookup: ConnectionPiecesLookup
     pieces: LoadedPieces
     log: FastifyBaseLogger
 }): Promise<ComponentDescription> {
@@ -36,7 +36,7 @@ async function describeComponent({ mcp, request, platformId, connectionPieces, p
 
     const hasRealProject = mcpUtils.isProjectScoped(mcp)
     if (hasRealProject && requiresAuth && auth) {
-        const authOwnership = validateAuthOwnership({ auth, pieceName: normalized, connectionPieces })
+        const authOwnership = validateAuthOwnership({ auth, pieceName: normalized, connectionLookup })
         if (authOwnership) {
             return authOwnership
         }
@@ -155,10 +155,10 @@ export const apGetPiecePropsTool = (mcp: ProjectScopedMcpServer, log: FastifyBas
                 const parsed = getPiecePropsInput.parse(args)
                 const platformId = await mcpUtils.resolvePlatformId({ mcp, log })
                 const requests = !isNil(parsed.items) && parsed.items.length > 0 ? parsed.items : [parsed]
-                const connectionPieces = await loadConnectionPieces({ mcp, auths: requests.map((request) => request.auth), platformId, log })
+                const connectionLookup = await loadConnectionPieces({ mcp, auths: requests.map((request) => request.auth), platformId, log })
                 const pieces = await loadPieces({ mcp, pieceNames: requests.map((request) => request.pieceName), platformId, log })
                 if (!isNil(parsed.items) && parsed.items.length > 0) {
-                    const results = await Promise.all(parsed.items.map((item) => describeComponent({ mcp, request: item, platformId, connectionPieces, pieces, log })))
+                    const results = await Promise.all(parsed.items.map((item) => describeComponent({ mcp, request: item, platformId, connectionLookup, pieces, log })))
                     return {
                         content: [{ type: 'text', text: results.map(resultText).join('\n\n---\n\n') }],
                         structuredContent: { results: results.map((result) => result.structuredContent ?? { error: resultText(result) }) },
@@ -168,7 +168,7 @@ export const apGetPiecePropsTool = (mcp: ProjectScopedMcpServer, log: FastifyBas
                 if (!single.success) {
                     return { content: [{ type: 'text', text: '❌ Pass pieceName, actionOrTriggerName and type for one action, or a list of them as items.' }] }
                 }
-                return await describeComponent({ mcp, request: single.data, platformId, connectionPieces, pieces, log })
+                return await describeComponent({ mcp, request: single.data, platformId, connectionLookup, pieces, log })
             }
             catch (err) {
                 return mcpUtils.mcpToolError('Failed to get piece props', err)
@@ -251,10 +251,10 @@ async function loadConnectionPieces({ mcp, auths, platformId, log }: {
     auths: Array<string | undefined>
     platformId: string
     log: FastifyBaseLogger
-}): Promise<ConnectionPieces | null> {
+}): Promise<ConnectionPiecesLookup> {
     const externalIds = unique(auths.filter((auth): auth is string => !isNil(auth) && auth.length > 0))
     if (!mcpUtils.isProjectScoped(mcp) || externalIds.length === 0) {
-        return null
+        return { pieces: null, failed: false }
     }
     const { data: connections, error } = await tryCatch(() => appConnectionService(log).list({
         projectId: mcp.projectId,
@@ -269,20 +269,31 @@ async function loadConnectionPieces({ mcp, auths, platformId, log }: {
     }))
     if (error) {
         log.warn({ project: { id: mcp.projectId }, error }, '[apGetPiecePropsTool] connection ownership lookup failed')
-        return null
+        return { pieces: null, failed: true }
     }
-    return new Map(externalIds.map((externalId): [string, string[]] => [
-        externalId,
-        connections.data.filter((connection) => connection.externalId === externalId).map((connection) => connection.pieceName),
-    ]))
+    return {
+        pieces: new Map(externalIds.map((externalId): [string, string[]] => [
+            externalId,
+            connections.data.filter((connection) => connection.externalId === externalId).map((connection) => connection.pieceName),
+        ])),
+        failed: false,
+    }
 }
 
-function validateAuthOwnership({ auth, pieceName, connectionPieces }: {
+function validateAuthOwnership({ auth, pieceName, connectionLookup }: {
     auth: string
     pieceName: string
-    connectionPieces: ConnectionPieces | null
+    connectionLookup: ConnectionPiecesLookup
 }): { content: [{ type: 'text', text: string }] } | null {
-    if (isNil(connectionPieces) || connectionPieces.get(auth)?.includes(pieceName)) {
+    if (connectionLookup.failed) {
+        return {
+            content: [{
+                type: 'text',
+                text: `⚠️ Could not verify that connection "${auth}" belongs to piece "${pieceName}": the connection lookup failed, so ownership is unknown. Nothing was resolved with this connection; retry when the connection service is available.`,
+            }],
+        }
+    }
+    if (isNil(connectionLookup.pieces) || connectionLookup.pieces.get(auth)?.includes(pieceName)) {
         return null
     }
     return {
@@ -333,6 +344,16 @@ type ResolvePropertyOptionsParams = {
 type ComponentRequest = z.infer<typeof componentRequest>
 
 type ConnectionPieces = Map<string, string[]>
+
+/**
+ * Three-valued ownership lookup result: `pieces` is null when there is nothing to
+ * check (platform-scoped server, or no auth argument), and `failed` keeps a failed
+ * query distinct from that case so ownership is never treated as not required.
+ */
+type ConnectionPiecesLookup = {
+    pieces: ConnectionPieces | null
+    failed: boolean
+}
 
 type LoadedPieces = Map<string, PieceMetadataModel | undefined>
 
