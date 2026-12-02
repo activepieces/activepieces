@@ -35,6 +35,7 @@ import {
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
+    UserEmailChangedEvent,
     UserInvitationEvent,
     UserSignedInEvent,
     VariableEvent,
@@ -303,6 +304,14 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                 ...baseEnvelope,
                 action: event,
                 data: { user },
+            }
+            return mock
+        }
+        case ApplicationEventName.USER_EMAIL_CHANGED: {
+            const mock: UserEmailChangedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.USER_EMAIL_CHANGED,
+                data: { user, previousEmail: 'old@example.com', newEmail: 'new@example.com' },
             }
             return mock
         }
