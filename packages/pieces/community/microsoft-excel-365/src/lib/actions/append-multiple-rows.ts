@@ -161,7 +161,7 @@ export const appendMultipleRowsAction = createAction({
 		const drivePath =
 			storageSource === 'onedrive' ? '/me/drive' : `/sites/${siteId}/drives/${documentId}`;
 
-		const { headers } = await getHeaders({
+		const { headers, startColumnIndex } = await getHeaders({
 			accessToken: auth.access_token,
 			drivePath,
 			workbookId,
@@ -229,9 +229,10 @@ export const appendMultipleRowsAction = createAction({
 			cloud
 		);
 
-		const lastUsedColumn = numberToColumnName(columnCount);
+		const firstColumn = numberToColumnName(startColumnIndex + 1);
+		const lastUsedColumn = numberToColumnName(startColumnIndex + columnCount);
 
-		const rangeFrom = `A${lastUsedRow + 1}`;
+		const rangeFrom = `${firstColumn}${lastUsedRow + 1}`;
 		const rangeTo = `${lastUsedColumn}${lastUsedRow + formattedValues.length}`;
 
 		const client = createMSGraphClient(auth.access_token, cloud);

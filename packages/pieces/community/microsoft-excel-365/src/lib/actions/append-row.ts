@@ -1,8 +1,8 @@
-import { createAction, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
+import { createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 import { objectToArray } from '../common/common';
 import { commonProps } from '../common/props';
-import { createMSGraphClient, getLastUsedRow, numberToColumnName } from '../common/helpers';
+import { createMSGraphClient, getHeaders, getLastUsedRow, numberToColumnName } from '../common/helpers';
 import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 
 export const appendRowAction = createAction({
@@ -60,9 +60,21 @@ export const appendRowAction = createAction({
 			cloud
 		);
 
-		const lastUsedColumn = numberToColumnName(Object.values(values).length);
+		const startColumnIndex = propsValue.isFirstRowHeaders
+			? (
+					await getHeaders({
+						accessToken: auth.access_token,
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex
+			: 0;
+		const firstColumn = numberToColumnName(startColumnIndex + 1);
+		const lastUsedColumn = numberToColumnName(startColumnIndex + Object.values(values).length);
 
-		const rangeFrom = `A${lastUsedRow + 1}`;
+		const rangeFrom = `${firstColumn}${lastUsedRow + 1}`;
 		const rangeTo = `${lastUsedColumn}${lastUsedRow + 1}`;
 		const insertedRowNumber = lastUsedRow + 1;
 

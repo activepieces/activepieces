@@ -1,7 +1,7 @@
 import { createAction, MarkdownVariant, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
-import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { getDrivePath, createMSGraphClient, getHeaders } from '../common/helpers';
 import { excelCommon, objectToArray } from '../common/common';
 
 export const updateRowAction = createAction({
@@ -10,7 +10,7 @@ export const updateRowAction = createAction({
 	classification: 'WRITE',
 	description: 'Overwrite a worksheet row, starting at column A.',
 	audience: 'both',
-	aiMetadata: { description: 'Overwrite the cells of a specific worksheet row, identified by its row number, with the provided values starting at column A. Use to edit an existing row in place; to add a new row use the append actions, or Delete Row to remove one. Idempotent for a given row number and values — re-running writes the same cells. Values can be keyed by header when the first row holds headers.', idempotent: true },
+	aiMetadata: { description: 'Overwrite the cells of a specific worksheet row, identified by its row number, with the provided values starting at column A, or at the first header column when the first row holds headers. Use to edit an existing row in place; to add a new row use the append actions, or Delete Row to remove one. Idempotent for a given row number and values — re-running writes the same cells. Values can be keyed by header when the first row holds headers.', idempotent: true },
 	displayName: 'Update Row',
 	propertyGroups: [
 		{
@@ -70,9 +70,21 @@ export const updateRowAction = createAction({
 			values: [values],
 		};
 
-		const lastUsedColumn = excelCommon.numberToColumnName(Object.values(values).length);
+		const startColumnIndex = propsValue.isFirstRowHeaders
+			? (
+					await getHeaders({
+						accessToken: auth['access_token'],
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex
+			: 0;
+		const firstColumn = excelCommon.numberToColumnName(startColumnIndex + 1);
+		const lastUsedColumn = excelCommon.numberToColumnName(startColumnIndex + Object.values(values).length);
 
-		const rangeFrom = `A${rowNumber}`;
+		const rangeFrom = `${firstColumn}${rowNumber}`;
 		const rangeTo = `${lastUsedColumn}${rowNumber}`;
 
 		const client = createMSGraphClient(auth['access_token'], cloud);
