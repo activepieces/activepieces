@@ -184,10 +184,18 @@ describe('largeResultUtils.boundToolResult', () => {
         const stored: unknown = JSON.parse(saved[0])
 
         expect(stored).toEqual({ content: JSON.stringify(comments), status: 200 })
-        expect(noticeOf(bounded)).toContain('(an object {content: array(500), status: number})')
+        expect(noticeOf(bounded)).toContain('(an object {content: array(500), status: number}). Its list of 500 items is at path "content". To count or find items, filter by field values, e.g. ap_read_result({"fileId":"file_1","path":"content","where":{"postId":1},"limit":1}); the header gives the number of matching items. To page, call again with the offset given in the [More: …] footer. Do not repeat this call to get it.]')
+        expect(largeResultUtils.savedFileIdOf(bounded)).toBe('file_1')
         expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', where: { postId: 37 }, fields: ['id', 'email'] })).toBe('Items 1–5 of 5 matching {"postId":37} at "content":\n[{"id":181,"email":"user181@site.biz"},{"id":182,"email":"user182@site.com"},{"id":183,"email":"user183@site.com"},{"id":184,"email":"user184@site.biz"},{"id":185,"email":"user185@site.com"}]')
         const biz = toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz"', fields: ['id'], limit: 3 })
         expect(biz).toContain('Items 1–3 of 167 matching ".biz\"" at "content":\n[{"id":1},{"id":4},{"id":7}]')
+    })
+
+    it('gives a paging example for a saved root list of plain values', async () => {
+        const bounded = await bound(Array.from({ length: 5000 }, (_, index) => `value ${index} ${'v'.repeat(20)}`), saveInto([]))
+
+        expect(noticeOf(bounded)).toContain('(an array of 5000 items). Its list of 5000 items is at the root. Read a page with ap_read_result({"fileId":"file_1","offset":0,"limit":20}). To page, call again with the offset given in the [More: …] footer.')
+        expect(largeResultUtils.savedFileIdOf(bounded)).toBe('file_1')
     })
 
     it('saves a JSON string field byte-identical so large ids are not rounded', async () => {

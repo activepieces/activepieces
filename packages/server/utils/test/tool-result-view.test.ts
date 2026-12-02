@@ -150,10 +150,16 @@ describe('toolResultView', () => {
         const matches = toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', search: 'row', limit: 500 })
 
         for (const read of [page, matches]) {
-            expect(read).toContain('[More: ap_read_result(')
+            expect(read).toContain(' left — next call: ap_read_result(')
             expect(Buffer.byteLength(read, 'utf8')).toBeLessThanOrEqual(24 * 1024)
             expect(Buffer.byteLength(read, 'utf8')).toBeGreaterThan(23 * 1024)
         }
+    })
+
+    it('treats an empty where as no filter and names the next offset in the More footer', () => {
+        const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', where: {}, fields: ['id'], limit: 2 })
+
+        expect(text).toBe('Items 1–2 of 50 at "records":\n[{"id":"r0"},{"id":"r1"}]\n\n[More: 48 left — next call: ap_read_result({"fileId":"f1","path":"records","fields":["id"],"offset":2,"limit":2})]')
     })
 
     it('reads a JSON string leaf as the list it holds', () => {

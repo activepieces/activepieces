@@ -714,7 +714,7 @@ describe('agentWorkerTools', () => {
             const rows = Array.from({ length: 30 }, (_, index) => ({ id: index, status: index % 2 === 0 ? 'open' : 'closed', owner: { name: `owner ${index}` } }))
             const tools = agentWorkerTools.createResultTools({ readFile: async () => Buffer.from(JSON.stringify({ rows }), 'utf8'), taintState: { tainted: false } })
             const result = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', fields: ['id'], where: { status: 'open' }, search: 'owner 1', offset: 1, limit: 2 }, callOptions)
-            expect(result).toBe('Items 2–3 of 5 matching {"status":"open"} and "owner 1" at "rows":\n[{"id":12},{"id":14}]\n\n[More: ap_read_result({"fileId":"f1","path":"rows","fields":["id"],"where":{"status":"open"},"search":"owner 1","offset":3,"limit":2})]')
+            expect(result).toBe('Items 2–3 of 5 matching {"status":"open"} and "owner 1" at "rows":\n[{"id":12},{"id":14}]\n\n[More: 2 left — next call: ap_read_result({"fileId":"f1","path":"rows","fields":["id"],"where":{"status":"open"},"search":"owner 1","offset":3,"limit":2})]')
         })
     })
 

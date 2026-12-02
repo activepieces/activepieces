@@ -9,7 +9,8 @@ function modelVisibleBytes(result: unknown): number | null {
     return largeResultUtils.byteSizeOf(textOf(result) ?? result)
 }
 
-function read({ stored, fileId, path, fields, where, offset = 0, limit, search }: ReadParams): string {
+function read({ stored, fileId, path, fields, where: rawWhere, offset = 0, limit, search }: ReadParams): string {
+    const where = isNil(rawWhere) || Object.keys(rawWhere).length === 0 ? undefined : rawWhere
     const { text, json, textIsJson } = payloadOf(stored)
     const wantsJson = json !== null && (isNil(text) || textIsJson || !isNil(path) || (fields?.length ?? 0) > 0 || !isNil(where))
     if (!wantsJson) {
@@ -65,7 +66,7 @@ function readText({ text, fileId, path, offset, limit, search, budget }: { text:
 
 function framedLines({ lines, offset, limit, budget, header, footer }: { lines: string[], offset: number, limit: number, budget: number, header: (end: number) => string, footer: (page: { end: number, total: number }) => string }): string {
     const widestEnd = Math.min(offset + limit, lines.length)
-    const frameBytes = Buffer.byteLength(`${header(widestEnd)}\n${footer({ end: widestEnd, total: widestEnd + 1 })}`, 'utf8')
+    const frameBytes = Buffer.byteLength(`${header(widestEnd)}\n${footer({ end: widestEnd, total: widestEnd + lines.length + 1 })}`, 'utf8')
     const kept = linesWithinBudget({ lines, start: offset, maxLines: limit, budget: budget - frameBytes })
     const end = offset + kept.length
     return `${header(end)}\n${kept.join('\n')}${footer({ end, total: lines.length })}`
@@ -157,7 +158,7 @@ function more({ fileId, path, fields, where, search, offset, total, limit }: { f
         offset,
         ...spreadIfDefined('limit', limit),
     }
-    return `\n\n[More: ${READ_RESULT_TOOL_NAME}(${JSON.stringify(args)})]`
+    return `\n\n[More: ${total - offset} left — next call: ${READ_RESULT_TOOL_NAME}(${JSON.stringify(args)})]`
 }
 
 function valueAt({ value: raw, path }: { value: unknown, path: string }): unknown {

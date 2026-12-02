@@ -135,7 +135,7 @@ export function createResultTools({ readFile, taintState }: {
     const loaded = new Map<string, unknown>()
     return {
         [READ_RESULT_TOOL_NAME]: tool({
-            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Pick a JSON path and fields, keep list items by exact field values with where, search for text, or page with offset/limit; pass limit:1 to just count items. Use this instead of calling the tool again.',
+            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Use this instead of calling the tool again.\nCount or find items with where, e.g. {"fileId":"…","path":"content","where":{"albumId":37},"limit":1}: the header says how many match.\nTo page, follow the offset in the [More: …] footer; repeating the same offset returns the same items.',
             inputSchema: z.object({
                 fileId: z.string().describe('The fileId from the "Output cut" notice'),
                 path: z.string().optional().describe('Where to read in a JSON result, e.g. "records", "messages[3].payload.headers". Omit for the root.'),

@@ -8,7 +8,12 @@ async function boundToolResult({ result, toolName, saveFullOutput }: { result: u
     const { parts, kept } = splitResult(result)
     const { fullData, largestPart } = fullDataOf({ result, parts })
     const fileId = await saveFullData({ fullData, fileName: `${toolName}-result.json`, saveFullOutput })
-    const saved = fileId === null ? null : { fileId, shape: `${describeShape(expandJson({ value: fullData }))}${largestPart === null ? '' : `; the largest part is [${largestPart}]`}` }
+    const expanded = expandJson({ value: fullData })
+    const saved = fileId === null ? null : {
+        fileId,
+        shape: `${describeShape(expanded)}${largestPart === null ? '' : `; the largest part is [${largestPart}]`}`,
+        howToRead: largestPart === null ? listHint({ value: expanded, fileId }) : null,
+    }
     return fitOutput({
         parts: mapData({ parts, map: (value) => expandJson({ value }) }),
         kept,
@@ -229,12 +234,55 @@ async function saveFullData({ fullData, fileName, saveFullOutput }: { fullData: 
     return data ?? null
 }
 
-function cutNotice({ shown, total, saved }: { shown: number, total: number, saved: { fileId: string, shape: string } | null }): string {
+function cutNotice({ shown, total, saved }: { shown: number, total: number, saved: { fileId: string, shape: string, howToRead: string | null } | null }): string {
     const head = `${CUT_NOTICE_PREFIX} showing about ${shown} of ${total} chars. Shortened values are marked "…[N chars omitted]". This is not the full data.`
     if (saved === null) {
         return `${head} Not saved: narrow the request (filter, fewer fields, a page).]`
     }
-    return `${head} ${SAVED_FILE_PREFIX} ${saved.fileId} (${saved.shape}). Read only the part you need with ${READ_RESULT_TOOL_NAME}: fileId plus path, fields, where, search, or offset/limit. Do not repeat this call to get it.]`
+    const howToRead = saved.howToRead ?? `Read only the part you need with ${READ_RESULT_TOOL_NAME}: fileId plus path, fields, where, search, or offset/limit.`
+    return `${head} ${SAVED_FILE_PREFIX} ${saved.fileId} (${saved.shape}). ${howToRead} Do not repeat this call to get it.]`
+}
+
+function listHint({ value, fileId }: { value: unknown, fileId: string }): string | null {
+    const list = largestList(value)
+    if (list === null) {
+        return null
+    }
+    const location = list.path === null ? 'the root' : `path "${list.path}"`
+    const example = exampleFilter(list.items[0])
+    const args = {
+        fileId,
+        ...(list.path === null ? {} : { path: list.path }),
+        ...(example === null ? { offset: 0, limit: 20 } : { where: example, limit: 1 }),
+    }
+    const call = `${READ_RESULT_TOOL_NAME}(${JSON.stringify(args)})`
+    const purpose = example === null
+        ? `Its list of ${list.items.length} items is at ${location}. Read a page with ${call}.`
+        : `Its list of ${list.items.length} items is at ${location}. To count or find items, filter by field values, e.g. ${call}; the header gives the number of matching items.`
+    return `${purpose} To page, call again with the offset given in the [More: …] footer.`
+}
+
+function largestList(value: unknown): { path: string | null, items: unknown[] } | null {
+    if (Array.isArray(value)) {
+        return value.length === 0 ? null : { path: null, items: value }
+    }
+    if (!isObject(value)) {
+        return null
+    }
+    const lists = Object.entries(value).flatMap(([key, item]) => Array.isArray(item) && item.length > 0 ? [{ path: key, items: item }] : [])
+    return lists.reduce<{ path: string | null, items: unknown[] } | null>((largest, list) => largest === null || list.items.length > largest.items.length ? list : largest, null)
+}
+
+function exampleFilter(item: unknown): Record<string, string | number | boolean> | null {
+    if (!isObject(item)) {
+        return null
+    }
+    const field = Object.entries(item).find(([key, value]) => key.length <= SHAPE_KEY_CHARS && (typeof value === 'number' || typeof value === 'boolean' || (typeof value === 'string' && value.length <= EXAMPLE_VALUE_CHARS)))
+    if (field === undefined) {
+        return null
+    }
+    const [key, value] = field
+    return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string' ? { [key]: value } : null
 }
 
 function describeShape(value: unknown): string {
@@ -299,6 +347,7 @@ const SMALL_FIELD_CHARS = 200
 const KEPT_FIELDS_CHARS = 1_000
 const SHAPE_FIELD_LIMIT = 8
 const SHAPE_KEY_CHARS = 40
+const EXAMPLE_VALUE_CHARS = 40
 const SAVED_FILE_PREFIX = 'Full output is saved as file'
 const SAVED_FILE_PATTERN = new RegExp(`${SAVED_FILE_PREFIX} ([^\\s:"\\\\]+)`)
 const ENVELOPE_KEYS = ['content', 'structuredContent']
