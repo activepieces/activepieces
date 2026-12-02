@@ -237,7 +237,7 @@ function evaluateFilters({
 	columnOffset,
 }: {
 	filters: ColumnFilter[];
-	row: any[];
+	row: unknown[];
 	columnOffset: number;
 }): boolean {
 	return filters.every((filter) => {
@@ -324,9 +324,9 @@ function equalsText(value: any, search: string): boolean {
 	return String(value).toLowerCase() === search.toLowerCase();
 }
 
-function toNumber(value: string): number | string {
+function toNumber(value: unknown): number | string {
 	const num = Number(value);
-	return isNaN(num) ? value : num;
+	return isNaN(num) ? String(value) : num;
 }
 
 function isValidDate(date: unknown): boolean {

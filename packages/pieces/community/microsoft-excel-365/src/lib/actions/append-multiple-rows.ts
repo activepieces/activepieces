@@ -151,8 +151,8 @@ export const appendMultipleRowsAction = createAction({
 			filterType: filterCondition,
 		} = propsValue;
 		const rawFilterValue = propsValue.filterValue?.['value'];
-		const inputValues: Array<Record<string, any>> = (propsValue.values['values'] ?? []).map(
-			(row: unknown) => (typeof row === 'object' && row !== null ? row : { 0: row })
+		const inputValues: Array<Record<string, unknown>> = (propsValue.values['values'] ?? []).map(
+			(row: unknown) => (isRecord(row) ? row : { 0: row })
 		);
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
@@ -263,6 +263,10 @@ export const appendMultipleRowsAction = createAction({
 		return rest;
 	},
 });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
 
 function getRowWidth(row: Record<string, unknown>): number {
 	const indexes = Object.keys(row).filter((key) => /^\d+$/.test(key)).map(Number);
