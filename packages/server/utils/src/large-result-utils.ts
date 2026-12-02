@@ -6,9 +6,9 @@ async function boundToolResult({ result, toolName, saveFullOutput, maxChars = MA
         return result
     }
     const { parts, kept } = splitResult(result)
-    const fullData = fullDataOf({ result, parts })
+    const { fullData, largestPart } = fullDataOf({ result, parts })
     const fileId = await saveFullData({ fullData, fileName: `${toolName}-result.json`, saveFullOutput })
-    const saved = fileId === null ? null : { fileId, shape: describeShape(expandJson({ value: fullData })) }
+    const saved = fileId === null ? null : { fileId, shape: `${describeShape(expandJson({ value: fullData }))}${largestPart === null ? '' : `; the largest part is [${largestPart}]`}` }
     return fitOutput({
         parts: mapData({ parts, map: (value) => expandJson({ value }) }),
         kept,
@@ -116,19 +116,20 @@ function toPart(contentPart: unknown): Part {
     return { kind: 'data', value: isText ? contentPart['text'] : contentPart }
 }
 
-function fullDataOf({ result, parts }: { result: unknown, parts: Part[] }): unknown {
+function fullDataOf({ result, parts }: { result: unknown, parts: Part[] }): { fullData: unknown, largestPart: number | null } {
     if (isObject(result) && !Array.isArray(result['content'])) {
-        return result
+        return { fullData: result, largestPart: null }
     }
     const values = parts.flatMap((part) => part.kind === 'data' ? [part.value] : [])
-    if (values.length === 2 && isSummaryLine(values[0])) {
-        return values[1]
+    if (values.length < 2) {
+        return { fullData: values.length === 1 ? values[0] : values, largestPart: null }
     }
-    return values.length === 1 ? values[0] : values
+    return { fullData: values, largestPart: largestIndexOf(values) }
 }
 
-function isSummaryLine(value: unknown): boolean {
-    return typeof value === 'string' && value.length <= SUMMARY_LINE_CHARS && !value.includes('\n') && parseJsonText(value) === value
+function largestIndexOf(values: unknown[]): number {
+    const sizes = values.map((value) => render(value).length)
+    return sizes.indexOf(Math.max(...sizes))
 }
 
 function expandJson({ value, depth = 0, ancestors = new Set<object>() }: { value: unknown, depth?: number, ancestors?: Set<object> }): unknown {
@@ -293,7 +294,6 @@ function serialize(value: unknown): string | null {
 
 const HEAD_SHARE = 0.8
 const CUT_MARGIN_CHARS = 100
-const SUMMARY_LINE_CHARS = 500
 const MAX_DEPTH = 32
 const TOO_DEEP = '…[nested too deep]'
 const SMALL_FIELD_CHARS = 200

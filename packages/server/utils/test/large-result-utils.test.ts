@@ -231,14 +231,26 @@ describe('largeResultUtils.boundToolResult', () => {
         expect(bounded).not.toHaveProperty('other')
     })
 
-    it('saves the payload of a summary line plus payload, and every part otherwise', async () => {
+    it('saves every text part of a multi-part result in order', async () => {
         const saved: string[] = []
         const payload = { rows: Array.from({ length: 2_000 }, (_, id) => ({ id, body: 'b'.repeat(40) })) }
         await bound({ content: [{ type: 'text', text: '✅ List Rows completed (run r1).' }, { type: 'text', text: JSON.stringify(payload) }] }, saveInto(saved))
         await bound({ content: [{ type: 'text', text: 'a'.repeat(30_000) }, { type: 'text', text: 'b'.repeat(30_000) }] }, saveInto(saved))
 
-        expect(JSON.parse(saved[0])).toBe(JSON.stringify(payload))
+        expect(JSON.parse(saved[0])).toEqual(['✅ List Rows completed (run r1).', JSON.stringify(payload)])
         expect(JSON.parse(saved[1])).toEqual(['a'.repeat(30_000), 'b'.repeat(30_000)])
+    })
+
+    it('keeps a leading cursor part and still reads the large payload at [1]', async () => {
+        const saved: string[] = []
+        const items = Array.from({ length: 1_000 }, (_, index) => ({ n: index, label: 'l'.repeat(60) }))
+        const bounded = await bound({ content: [{ type: 'text', text: 'cursor: abc123' }, { type: 'text', text: JSON.stringify({ items }) }] }, saveInto(saved))
+        const stored: unknown = JSON.parse(saved[0])
+
+        expect(stored).toEqual(['cursor: abc123', JSON.stringify({ items })])
+        expect(noticeOf(bounded)).toContain('(an array of 2 items; the largest part is [1])')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: '[0]' })).toContain('cursor: abc123')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: '[1].items', fields: ['n'], offset: 10, limit: 2 })).toContain('[{"n":10},{"n":11}]')
     })
 
     it('saves an MCP text part as its exact original text and still reads its items', async () => {
