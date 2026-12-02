@@ -94,6 +94,7 @@ describe('ManualModelList', () => {
           suggestedModelIds={suggestedModelIds}
           tiersByModel={tiersByModel}
           modelTypes={modelTypes}
+          emptyMessage="No models yet"
           onChange={onChange}
         />,
       );

@@ -1,4 +1,7 @@
 {
+  "No models added by hand.": "No models added by hand.",
+  "For models LiteLLM does not list, like an embedding model on an older proxy.": "For models LiteLLM does not list, like an embedding model on an older proxy.",
+  "Models you add by hand": "Models you add by hand",
   "...": "...",
   "required": "Required",
   "invalidGitRepoSlug": "Slug may only contain letters, numbers, dot, dash and underscore (up to 128 characters)",
