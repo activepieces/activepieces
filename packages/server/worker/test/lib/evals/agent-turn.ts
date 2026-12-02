@@ -19,7 +19,8 @@ async function run({ evalCase, recordedToolCalls, mcp, modelId, auth, mode, seed
     const user = isNil(live) ? null : scriptedUser.create({ answers: live.answers, listConnections: (pieceName) => evalToolSet.listConnections({ mcp, pieceName }), projectId: mcp.projectId })
     const recorder = runMetrics.createRecorder()
     const notes: string[] = []
-    const tools = recorder.timeTools(evalToolSet.build({ mcp, caseReplay, auth, mode, user, onNote: (note) => {
+    const resultStore = evalToolSet.createResultStore()
+    const tools = recorder.timeTools(evalToolSet.build({ mcp, caseReplay, auth, mode, user, resultStore, onNote: (note) => {
         notes.push(note)
     } }))
     const phaseState: { phase: AgentPhase } = { phase: 'discovery' }
@@ -61,6 +62,7 @@ async function run({ evalCase, recordedToolCalls, mcp, modelId, auth, mode, seed
             error: () => {},
         },
         stopWhen,
+        saveFullOutput: resultStore.saveFullOutput,
     }))
 
     const timedOut = abortSignal.aborted
