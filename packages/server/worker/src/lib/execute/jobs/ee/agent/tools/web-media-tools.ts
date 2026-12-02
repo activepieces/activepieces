@@ -164,7 +164,7 @@ export function createScrapeTools({ scraping, taintState }: { scraping: Resolved
                     toolName: 'ap_scrape_url',
                     timeoutMs: SCRAPE_TIMEOUT_MS + 5_000,
                     fn: async (signal) => {
-                        const { data: scraped, error } = await tryCatch(() => scrapeWith({ provider: scraping.provider, url: toolInput.url, apiKey: scraping.apiKey, signal }))
+                        const { data: scraped, error } = await tryCatch(() => scrapeWith({ provider: scraping.provider, url: toolInput.url, apiKey: scraping.apiKey ?? '', signal }))
                         if (error) {
                             return { content: [{ type: 'text', text: `Failed to scrape ${toolInput.url}: ${error instanceof Error ? error.message : String(error)}` }] }
                         }

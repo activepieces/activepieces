@@ -68,6 +68,59 @@ describe('AI Tools API', () => {
             expect(tools.webScraping).toMatchObject({ provider: AiToolProvider.FIRECRAWL, apiKey: 'firecrawl-key' })
         })
 
+        it('saves SearXNG without a key and chat gets its base URL', async () => {
+            const response = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(testConnection).toHaveBeenCalledWith({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } })
+            expect((await ctx.get('/v1/ai-tools'))?.json()[0]).toMatchObject({ provider: AiToolProvider.SEARXNG, hasApiKey: false })
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toEqual({ provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+        })
+
+        it('keeps the saved SearXNG key when only the base URL changes', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.SEARXNG, auth: { apiKey: 'proxy-key' }, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.6:8080' } })
+
+            expect(testConnection).toHaveBeenLastCalledWith({ tool: { provider: AiToolProvider.SEARXNG, apiKey: 'proxy-key', config: { baseUrl: 'http://10.0.0.6:8080' } } })
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toMatchObject({ apiKey: 'proxy-key', config: { baseUrl: 'http://10.0.0.6:8080' } })
+        })
+
+        it('never sends a Tavily key to SearXNG when switching', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+
+            const response = await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(testConnection).toHaveBeenLastCalledWith({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } })
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch?.apiKey).toBeUndefined()
+        })
+
+        it('needs a new key to switch from SearXNG to Tavily', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.SEARXNG, auth: { apiKey: 'proxy-key' }, config: { baseUrl: 'http://10.0.0.5:8080' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+
+            const response = await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.TAVILY })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toMatchObject({ provider: AiToolProvider.SEARXNG, apiKey: 'proxy-key' })
+        })
+
+        it('refuses SearXNG without a valid base URL', async () => {
+            testConnection.mockRestore()
+
+            const response = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.SEARXNG, config: { baseUrl: 'not a url' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(response?.json().params.message).toBe('SearXNG needs a valid base URL.')
+            expect((await ctx.get('/v1/ai-tools'))?.json()).toHaveLength(0)
+        })
+
         it('skips a saved row whose service this build does not know', async () => {
             await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
             const [config] = (await ctx.get('/v1/ai-tools'))?.json()

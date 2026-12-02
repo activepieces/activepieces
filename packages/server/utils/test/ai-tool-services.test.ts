@@ -81,6 +81,39 @@ describe('aiToolServices.search', () => {
     })
 })
 
+describe('aiToolServices with SearXNG', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('checks the connection with one search', async () => {
+        const get = vi.spyOn(safeHttp.axios, 'get').mockResolvedValue({ data: { results: [] } })
+
+        await aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080/' } } })
+
+        expect(get).toHaveBeenCalledWith('http://10.0.0.5:8080/search', expect.objectContaining({ params: { q: 'activepieces', format: 'json' } }))
+    })
+
+    it('says to turn on JSON when SearXNG answers with HTML', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockResolvedValue({ data: '<html></html>' })
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('search.formats')
+    })
+
+    it('points at the limiter on 429', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status: 429 }))
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('limiter.toml')
+    })
+
+    it('refuses a config without a valid base URL', async () => {
+        const get = vi.spyOn(safeHttp.axios, 'get')
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'not a url' } } }))).toBe('SearXNG needs a valid base URL.')
+        expect(get).not.toHaveBeenCalled()
+    })
+})
+
 function httpError({ status }: { status: number }): AxiosError {
     return new AxiosError('failed', String(status), undefined, undefined, {
         status,
