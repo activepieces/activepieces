@@ -106,11 +106,23 @@ describe('aiToolServices with SearXNG', () => {
         expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('limiter.toml')
     })
 
-    it('refuses a config without a valid base URL', async () => {
+    it.each(['not a url', 'file:///etc/passwd', 'http://user:pass@10.0.0.5:8080'])('refuses %s as the base URL', async (baseUrl) => {
         const get = vi.spyOn(safeHttp.axios, 'get')
 
-        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'not a url' } } }))).toBe('SearXNG needs a valid base URL.')
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl } } }))).toBe('SearXNG needs a valid base URL.')
         expect(get).not.toHaveBeenCalled()
+    })
+
+    it('names AP_SSRF_ALLOW_LIST when the address is blocked', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(new Error('DNS lookup 10.0.0.5(family:4, host:10.0.0.5) is not allowed. Because, It is private IP address.'))
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).toContain('AP_SSRF_ALLOW_LIST')
+    })
+
+    it.each([httpError({ status: 403 }), httpError({ status: 429 }), new AxiosError('connect ECONNREFUSED 10.0.0.5:8080', 'ECONNREFUSED')])('never shows the base URL in its errors', async (error) => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(error)
+
+        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } } }))).not.toContain('10.0.0.5')
     })
 })
 

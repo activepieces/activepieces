@@ -111,6 +111,9 @@ export const AI_TOOL_SERVICES: Record<AiToolService, AiToolServiceSpec> = {
 }
 
 export const AiToolServiceConfig = z.object({
-    baseUrl: z.url(),
+    baseUrl: z.url({ protocol: /^https?$/, abort: true }).refine((url) => {
+        const { username, password } = new URL(url)
+        return username === '' && password === ''
+    }),
 })
 export type AiToolServiceConfig = z.infer<typeof AiToolServiceConfig>
