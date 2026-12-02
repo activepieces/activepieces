@@ -4724,5 +4724,6 @@
   "<b>{name}</b> refreshed": "<b>{name}</b> refreshed",
   "<b>{name}</b> cleared": "<b>{name}</b> cleared",
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
-  "<b>{name}</b> reset": "<b>{name}</b> reset"
+  "<b>{name}</b> reset": "<b>{name}</b> reset",
+  "This table was not found": "This table was not found"
 }
