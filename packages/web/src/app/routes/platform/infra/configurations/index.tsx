@@ -73,6 +73,7 @@ export const ConfigurationsPage = () => {
 
   return (
     <ConfigurationsContent
+      key={isNil(settingsResponse) ? 'settings-missing' : 'settings-loaded'}
       configuration={configuration}
       settings={settingsResponse?.settings ?? []}
       settingsError={isSettingsError && isNil(settingsResponse)}
@@ -175,6 +176,7 @@ const ConfigurationsContent = ({
           footer={
             <SaveBar
               width="content"
+              floating
               dirty={form.formState.isDirty || settingsForm.formState.isDirty}
               saving={isPending}
               onDiscard={() => {

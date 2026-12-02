@@ -13,6 +13,7 @@
   "atLeastOne": "Must be at least 1",
   "wholeNumber": "Must be a whole number",
   "atMostTenThousand": "Must be at most 10,000",
+  "invalidPort": "Must be a port between 1 and 65535",
   "tierNameTooLong": "Tier name must be 40 characters or fewer",
   "tierDescriptionTooLong": "Description must be 120 characters or fewer",
   "invalidEmoji": "Pick an emoji",

@@ -67,10 +67,18 @@ describe('SMTP settings saved in Platform Admin', () => {
         expect(configurationResponse!.json().smtpPassword).toBeUndefined()
     })
 
-    it('refuses a setting of the wrong shape', async () => {
-        const response = await ctx.post('/v1/platform-configurations', { settings: { smtpPort: 0 } })
+    it('refuses a port outside 1 to 65535', async () => {
+        const tooLow = await ctx.post('/v1/platform-configurations', { settings: { smtpPort: 0 } })
+        const tooHigh = await ctx.post('/v1/platform-configurations', { settings: { smtpPort: 70000 } })
 
-        expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        expect(tooLow?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        expect(tooHigh?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+    })
+
+    it('reports TLS verification as on when nothing sets it, matching what the sender uses', async () => {
+        const tls = settingOf({ settings: await listSettings(), key: 'smtpTlsRejectUnauthorized' })
+
+        expect(tls.value).toBe(true)
     })
 
     it('lets only an admin list the SMTP settings', async () => {

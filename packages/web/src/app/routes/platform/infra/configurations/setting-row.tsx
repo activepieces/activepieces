@@ -17,6 +17,7 @@ export const SettingRow = ({
   description,
   tip,
   placeholder,
+  max,
   control,
   onReset,
   disabled,
@@ -73,6 +74,7 @@ export const SettingRow = ({
                 }
                 autoComplete={view.kind === 'SECRET' ? 'new-password' : 'off'}
                 min={view.kind === 'NUMBER' ? 1 : undefined}
+                max={view.kind === 'NUMBER' ? max : undefined}
                 className={view.kind === 'NUMBER' ? 'w-28' : 'w-56'}
                 placeholder={
                   view.kind === 'SECRET'
@@ -135,6 +137,7 @@ type SettingRowProps = {
   description: string;
   tip?: string;
   placeholder?: string;
+  max?: number;
   control: Control<SettingsFormValues>;
   onReset: (view: PlatformSettingView) => void;
   disabled: boolean;

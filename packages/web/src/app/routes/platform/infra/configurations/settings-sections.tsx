@@ -38,6 +38,7 @@ export const SettingsSections = ({
                 description={row.description}
                 tip={row.tip}
                 placeholder={row.placeholder}
+                max={row.max}
                 control={control}
                 onReset={onReset}
                 disabled={disabled}
@@ -66,6 +67,7 @@ function getSections(): SectionDefinition[] {
         {
           key: 'smtpPort',
           placeholder: '587',
+          max: 65535,
           title: t('SMTP port'),
           description: t('Port your mail server listens on.'),
         },
@@ -123,5 +125,6 @@ type SectionDefinition = {
     description: string;
     tip?: string;
     placeholder?: string;
+    max?: number;
   }[];
 };

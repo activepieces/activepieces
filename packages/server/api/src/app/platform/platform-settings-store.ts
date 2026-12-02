@@ -15,6 +15,8 @@ const CACHE_TTL_MS = 60 * 60 * 1000
 const INVALIDATION_CHANNEL = 'platform-settings-invalidation'
 
 let refreshTimer: NodeJS.Timeout | undefined
+let startedLoads = 0
+let appliedLoad = 0
 
 export const platformSettingsStore = {
     async init({ log }: { log: FastifyBaseLogger }): Promise<void> {
@@ -44,11 +46,17 @@ export const platformSettingsStore = {
         if (!isEditable()) {
             return
         }
+        startedLoads += 1
+        const load = startedLoads
         const { data, error } = await tryCatch(loadSavedValues)
         if (error) {
             log.warn({ error }, '[platformSettingsStore#refresh] Failed to load saved settings, keeping the previous values')
             return
         }
+        if (load < appliedLoad) {
+            return
+        }
+        appliedLoad = load
         platformSettings.replaceSavedValues({ values: data })
     },
     async invalidate({ log }: { log: FastifyBaseLogger }): Promise<void> {
@@ -106,5 +114,5 @@ function warnAboutEnvOnlySettings({ log }: { log: FastifyBaseLogger }): void {
     if (envOnly.length === 0) {
         return
     }
-    log.warn({ envVars: envOnly }, '[platformSettingsStore#init] These settings are read from environment variables. Save them in Platform Admin: the environment variables stop being read in the next release.')
+    log.warn({ envVars: envOnly }, '[platformSettingsStore#init] These settings are read from environment variables. Values saved in Platform Admin override the matching environment variables.')
 }

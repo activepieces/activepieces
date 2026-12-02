@@ -4,7 +4,7 @@ import { formErrors } from '../../form-errors'
 
 export const PlatformSettingsUpdate = z.object({
     smtpHost: Nullable(nonEmptyText()),
-    smtpPort: Nullable(wholeNumberAtLeastOne()),
+    smtpPort: Nullable(wholeNumberAtLeastOne().max(65_535, formErrors.invalidPort)),
     smtpUsername: Nullable(nonEmptyText()),
     smtpPassword: Nullable(z.string().min(1, formErrors.required)),
     smtpSenderEmail: Nullable(nonEmptyText()),

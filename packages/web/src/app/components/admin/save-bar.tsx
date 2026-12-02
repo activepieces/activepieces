@@ -23,18 +23,32 @@ export function SaveBar({
   saveControl,
   locked,
   width = 'full',
+  floating = false,
   children,
 }: SaveBarProps) {
   const showSave = !locked || locked.canSaveRest === true;
   return (
     <div
       data-slot="save-bar"
-      className={cn(adminSurface.saveBar, 'sticky bottom-0 z-20 mt-auto')}
+      className={cn(
+        'sticky bottom-0 z-20 mt-auto',
+        floating
+          ? cn(
+              'w-full px-4 pb-4 md:px-6',
+              width === 'content' && adminLayout.contentWidth,
+            )
+          : adminSurface.saveBar,
+      )}
     >
       <div
         className={cn(
-          'flex w-full flex-wrap items-center justify-end gap-2 px-4 py-3 md:px-6',
-          width === 'content' && adminLayout.contentWidth,
+          'flex w-full flex-wrap items-center justify-end gap-2',
+          floating
+            ? 'rounded-xl border bg-(--admin-surface) px-4 py-3 shadow-lg'
+            : cn(
+                'px-4 py-3 md:px-6',
+                width === 'content' && adminLayout.contentWidth,
+              ),
         )}
       >
         <div role="status" className="flex min-w-0 flex-1 items-center">
@@ -96,6 +110,7 @@ type SaveBarProps = {
   saveControl?: AdminControl;
   locked?: SaveBarLock;
   width?: 'full' | 'content';
+  floating?: boolean;
   children?: ReactNode;
 };
 
