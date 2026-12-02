@@ -75,6 +75,22 @@ describe.each([
     expect(body['due_date']).toBeUndefined();
     expect(body['due_datetime']).toBeUndefined();
   });
+
+  test('a date-time in UTC is sent as due_datetime', async () => {
+    const body = await send('2026-12-31T15:00:00Z');
+    expect(body['due_datetime']).toBe('2026-12-31T15:00:00.000Z');
+    expect(body['due_string']).toBeUndefined();
+  });
+
+  test.each(['Dec 25', 'every day at 9', 'aug 1 2027', '2026/12/31', '12/31/2026', '2026-12-31T15:00'])(
+    '%s is left for Todoist to read as due_string',
+    async (text) => {
+      const body = await send(text);
+      expect(body['due_string']).toBe(text);
+      expect(body['due_date']).toBeUndefined();
+      expect(body['due_datetime']).toBeUndefined();
+    },
+  );
 });
 
 type Seen = { url: string; body: string | null };
