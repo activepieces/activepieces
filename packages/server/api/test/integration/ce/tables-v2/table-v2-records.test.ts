@@ -232,6 +232,28 @@ describe('Tables v2 records', () => {
         expect(tableV2Errors.toRecordsError(new QueryFailedError('TRUNCATE', [], driverError))).toMatchObject({ error: { code: expected } })
     })
 
+    it('stores and returns empty text and null as sent', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [empty, nullText, missing, spaces, filled] = await insert({ project, tableExternalId, records: [
+            { [fields.name]: '' },
+            { [fields.name]: null },
+            { [fields.amount]: 1 },
+            { [fields.name]: '  ' },
+            { [fields.name]: 'x' },
+        ] })
+        const storedName = (recordId: string) => storedValue({ tableExternalId, fieldExternalId: fields.name, recordId })
+        expect([empty, nullText, missing, spaces].map((record) => record.fields[fields.name])).toEqual(['', null, null, '  '])
+        expect(await Promise.all([empty, nullText, missing, spaces].map((record) => storedName(record.id)))).toEqual(['', null, null, '  '])
+
+        await updateRecords({ project, tableExternalId, records: [{ id: filled.id, fields: { [fields.name]: '' } }, { id: empty.id, fields: { [fields.name]: null } }] })
+        const readBack = (recordId: string) => tableV2RecordService.getOne({ projectId: project.id, tableExternalId, recordId })
+
+        expect((await readBack(filled.id)).fields[fields.name]).toBe('')
+        expect((await readBack(empty.id)).fields[fields.name]).toBeNull()
+        expect(await storedName(filled.id)).toBe('')
+        expect(await storedName(empty.id)).toBeNull()
+    })
+
     it('clears a Table and sets its counter to 0', async () => {
         const { project, tableExternalId, fields } = await setupTable()
         await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
@@ -281,6 +303,16 @@ async function isUpdatedAfterCreated({ tableExternalId, recordId }: { tableExter
         [recordId],
     )
     return rows[0].isUpdatedAfterCreated
+}
+
+async function storedValue({ tableExternalId, fieldExternalId, recordId }: { tableExternalId: string, fieldExternalId: string, recordId: string }): Promise<unknown> {
+    const tables: { id: string }[] = await databaseConnection().query('SELECT "id" FROM "table_v2" WHERE "externalId" = $1', [tableExternalId])
+    const storedFields: { id: string }[] = await databaseConnection().query('SELECT "id" FROM "table_v2_field" WHERE "tableId" = $1 AND "externalId" = $2', [tables[0].id, fieldExternalId])
+    const rows: { value: unknown }[] = await databaseConnection().query(
+        `SELECT ${sqlNames.field(storedFields[0].id)} AS "value" FROM ${sqlNames.dataTable(tables[0].id)} WHERE "id" = $1`,
+        [recordId],
+    )
+    return rows[0].value
 }
 
 async function recordCount(tableExternalId: string): Promise<number> {
