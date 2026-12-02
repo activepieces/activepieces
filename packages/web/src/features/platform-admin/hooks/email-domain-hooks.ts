@@ -9,6 +9,8 @@ import { api } from '@/lib/api';
 
 import { emailDomainApi } from '../api/email-domain-api';
 
+import { ssoProviderKeys } from './sso-provider-hooks';
+
 export const emailDomainKeys = {
   all: ['email-domains'] as const,
 };
@@ -113,6 +115,7 @@ export const emailDomainMutations = {
       onSettled: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: emailDomainKeys.all }),
+          queryClient.invalidateQueries({ queryKey: ssoProviderKeys.all }),
           refetchPlatform(),
         ]);
       },

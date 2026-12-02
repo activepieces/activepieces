@@ -73,6 +73,8 @@ export enum ApplicationEventName {
     SAML_CONNECTED = 'sso.saml.connected',
     SAML_CONNECTION_REPLACED = 'sso.saml.replaced',
     SSO_DISABLED = 'sso.saml.disabled',
+    SAML_ENABLED = 'sso.saml.enabled',
+    SAML_SETUP_REMOVED = 'sso.saml.removed',
     PROJECT_ROLE_CREATED = 'project.role.created',
     PROJECT_ROLE_DELETED = 'project.role.deleted',
     PROJECT_ROLE_UPDATED = 'project.role.updated',
@@ -571,6 +573,8 @@ export const AuthenticationSettingEvent = z.object({
         z.literal(ApplicationEventName.SAML_CONNECTED),
         z.literal(ApplicationEventName.SAML_CONNECTION_REPLACED),
         z.literal(ApplicationEventName.SSO_DISABLED),
+        z.literal(ApplicationEventName.SAML_ENABLED),
+        z.literal(ApplicationEventName.SAML_SETUP_REMOVED),
     ]),
     data: z.object({}),
 })
@@ -907,7 +911,11 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
             return 'SAML identity provider connection replaced'
         case ApplicationEventName.SSO_DISABLED:
-            return 'Single sign-on disabled'
+            return 'Single sign-on turned off'
+        case ApplicationEventName.SAML_ENABLED:
+            return 'Single sign-on turned on'
+        case ApplicationEventName.SAML_SETUP_REMOVED:
+            return 'SAML setup deleted'
         case ApplicationEventName.USER_INVITATION_SENT:
             return `Invited ${event.data.invitation.email}`
         case ApplicationEventName.USER_INVITATION_ACCEPTED:
