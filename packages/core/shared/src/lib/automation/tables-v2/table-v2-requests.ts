@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TableV2FilterOperator, TableV2Record } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
 const RecordFields = z.record(z.string(), z.unknown())
@@ -16,7 +16,7 @@ const DropdownSettings = z.object({
 })
 const FilterValue = z.union([z.string(), z.number()])
 const ValueCondition = z.object({
-    fieldId: z.string(),
+    fieldExternalId: z.string(),
     operator: z.enum([
         TableV2FilterOperator.EQ,
         TableV2FilterOperator.NEQ,
@@ -32,7 +32,7 @@ const ValueCondition = z.object({
     value: FilterValue,
 })
 const PresenceCondition = z.object({
-    fieldId: z.string(),
+    fieldExternalId: z.string(),
     operator: z.enum([TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]),
 })
 const CreateFieldBase = z.object({
@@ -101,11 +101,21 @@ export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCon
 
 export type TableV2FilterCondition = z.infer<typeof TableV2FilterCondition>
 
+export const TableV2SortKey = z.object({
+    fieldExternalId: z.string(),
+    order: z.enum(TableV2SortOrder),
+})
+
+export type TableV2SortKey = z.infer<typeof TableV2SortKey>
+
 export const ListTableV2RecordsRequest = z.object({
     limit: z.number().optional(),
     filters: z.array(z.array(TableV2FilterCondition))
         .refine((groups) => groups.flat().length <= TABLE_V2_FILTER_LIMITS.maxConditions, formErrors.tooManyFilterConditions)
         .optional(),
+    sort: z.array(TableV2SortKey).max(TABLE_V2_SORT_LIMITS.maxKeys, formErrors.tooManySortKeys).optional(),
+    fieldExternalIds: z.array(z.string()).optional(),
+    cursor: z.string().optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>

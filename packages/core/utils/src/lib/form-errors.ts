@@ -42,6 +42,7 @@ export const formErrors = {
     optionTooLong: translationKey('optionTooLong'),
     tooManyOptions: translationKey('tooManyOptions'),
     tooManyFilterConditions: translationKey('tooManyFilterConditions'),
+    tooManySortKeys: translationKey('tooManySortKeys'),
 } as const
 
 export const SAFE_EXTERNAL_ID_PATTERN = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/

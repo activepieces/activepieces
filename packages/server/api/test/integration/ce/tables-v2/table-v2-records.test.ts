@@ -5,6 +5,7 @@ import { databaseConnection } from '../../../../src/app/database/database-connec
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { TableV2ValueErrorReason } from '../../../../src/app/tables-v2/record/record-values'
 import { tableV2RecordService } from '../../../../src/app/tables-v2/record/table-v2-record.service'
+import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
 import { tableV2Errors } from '../../../../src/app/tables-v2/table-v2-errors'
 import { createTestContext } from '../../../helpers/test-context'
@@ -53,7 +54,7 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
 
         await expect(insert({ project, tableExternalId, records: [{ [fields.amount]: 1 }, { [fields.amount]: 'N/A' }] })).rejects.toMatchObject({
-            error: { code: ErrorCode.TABLES_VALIDATION, params: { fieldId: fields.amount, value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER, recordIndex: 1 } },
+            error: { code: ErrorCode.TABLES_VALIDATION, params: { fieldExternalId: fields.amount, value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER, recordIndex: 1 } },
         })
         expect(await recordCount(tableExternalId)).toBe(0)
     })
@@ -65,7 +66,7 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
 
         await expect(insert({ project, tableExternalId, typecast, records: [{ [fields.due]: '2026-11-14' }, { [fields.due]: value }] })).rejects.toMatchObject({
-            error: { code: ErrorCode.TABLES_VALIDATION, params: { fieldId: fields.due, value, reason: TableV2ValueErrorReason.NOT_A_DATE, recordIndex: 1 } },
+            error: { code: ErrorCode.TABLES_VALIDATION, params: { fieldExternalId: fields.due, value, reason: TableV2ValueErrorReason.NOT_A_DATE, recordIndex: 1 } },
         })
         expect(await recordCount(tableExternalId)).toBe(0)
     })
@@ -105,14 +106,16 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const [added] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann', [fields.amount]: 1 }] })
         const update = (values: Record<string, unknown>) => tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: added.id, fields: values, typecast: false, log: app!.log })
+        expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(false)
 
         const changed = await update({ [fields.amount]: '2' })
+        expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(true)
         const same = await update({ [fields.amount]: 2.0, [fields.name]: 'Ann' })
 
         expect(changed.changed).toBe(true)
         expect(changed.record.fields).toMatchObject({ [fields.name]: 'Ann', [fields.amount]: 2 })
         expect(same.changed).toBe(false)
-        expect(same.record.updated).toBe(changed.record.updated)
+        expect(same.record.updated).toEqual(changed.record.updated)
         await expect(tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: 'missing', fields: { [fields.name]: 'x' }, typecast: false, log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
@@ -176,6 +179,15 @@ async function optionId({ fieldExternalId, value }: { fieldExternalId: string, v
         [fieldExternalId, value],
     )
     return rows[0].id
+}
+
+async function isUpdatedAfterCreated({ tableExternalId, recordId }: { tableExternalId: string, recordId: string }): Promise<boolean> {
+    const tables: { id: string }[] = await databaseConnection().query('SELECT "id" FROM "table_v2" WHERE "externalId" = $1', [tableExternalId])
+    const rows: { isUpdatedAfterCreated: boolean }[] = await databaseConnection().query(
+        `SELECT "updated" > "created" AS "isUpdatedAfterCreated" FROM ${sqlNames.dataTable(tables[0].id)} WHERE "id" = $1`,
+        [recordId],
+    )
+    return rows[0].isUpdatedAfterCreated
 }
 
 async function recordCount(tableExternalId: string): Promise<number> {

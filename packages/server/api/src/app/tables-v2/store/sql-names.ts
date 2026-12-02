@@ -16,8 +16,12 @@ function dataTableCreatedSeqIndex(tableId: string): string {
     return quoteIdentifier(`${dataTableName(tableId)}_created_seq`)
 }
 
-function fieldColumn(fieldId: string): string {
-    return quoteIdentifier(`${FIELD_COLUMN_PREFIX}${assertServerId(fieldId)}`)
+function field(fieldId: string): string {
+    return quoteIdentifier(`${FIELD_NAME_PREFIX}${assertServerId(fieldId)}`)
+}
+
+function optionJoinAlias(fieldId: string): string {
+    return quoteIdentifier(`o_${assertServerId(fieldId)}`)
 }
 
 function escapeLikePattern(text: string): string {
@@ -44,8 +48,9 @@ function assertServerId(id: string): string {
 }
 
 const DATA_TABLE_SCHEMA = 'public'
+const DATA_ROW_ALIAS = 'r'
 const DATA_TABLE_PREFIX = 'ut_'
-const FIELD_COLUMN_PREFIX = 'c_'
+const FIELD_NAME_PREFIX = 'c_'
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
 
 export const sqlNames = {
@@ -54,9 +59,11 @@ export const sqlNames = {
     dataTable,
     dataTablePath,
     dataTableCreatedSeqIndex,
-    fieldColumn,
+    field,
+    optionJoinAlias,
     isDataTableName,
     tableIdOfDataTableName,
     DATA_TABLE_SCHEMA,
     DATA_TABLE_PREFIX,
+    DATA_ROW_ALIAS,
 }

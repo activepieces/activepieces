@@ -8,7 +8,7 @@ import { DataRow } from '../store/data-table-dml'
 
 dayjs.extend(utc)
 
-async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<ColumnValues[]> {
+async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<FieldValues[]> {
     if (manager.queryRunner?.isTransactionActive !== true) {
         throw new Error('recordValues.validateAndCast must run inside the write transaction, so added options roll back with a failed write')
     }
@@ -29,13 +29,13 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
     return validateAndCastWithOptions({ fields, options: allOptions, records, typecast })
 }
 
-function validateAndCastWithOptions({ fields, options, records, typecast }: ValidateAndCastWithOptionsParams): ColumnValues[] {
+function validateAndCastWithOptions({ fields, options, records, typecast }: ValidateAndCastWithOptionsParams): FieldValues[] {
     return records.map((record, recordIndex) => Object.fromEntries(
         fields
             .filter((field) => Object.hasOwn(record, field.externalId))
             .map((field) => {
                 const value = record[field.externalId]
-                const result = toColumnValue({ field, options, value, typecast })
+                const result = toFieldValue({ field, options, value, typecast })
                 if (isNil(result.error)) {
                     return [field.id, result.data]
                 }
@@ -49,7 +49,7 @@ function valueError({ field, value, reason, recordIndex }: ValueErrorParams): Ac
         code: ErrorCode.TABLES_VALIDATION,
         params: {
             message: `Record ${recordIndex}, Field "${field.name}": ${valueErrorMessage(reason)}`,
-            fieldId: field.externalId,
+            fieldExternalId: field.externalId,
             value,
             reason,
             recordIndex,
@@ -88,7 +88,7 @@ function assertOptionsFit({ field, existingCount, values }: MissingOptions): voi
     }
 }
 
-function toColumnValue({ field, options, value, typecast }: ToColumnValueParams): ColumnValueResult {
+function toFieldValue({ field, options, value, typecast }: ToFieldValueParams): FieldValueResult {
     if (isNil(value)) {
         return { data: null, error: null }
     }
@@ -106,7 +106,7 @@ function toColumnValue({ field, options, value, typecast }: ToColumnValueParams)
     }
 }
 
-function toText({ value, typecast }: { value: unknown, typecast: boolean }): ColumnValueResult {
+function toText({ value, typecast }: { value: unknown, typecast: boolean }): FieldValueResult {
     if (typeof value === 'string') {
         return withinTextLimit(value)
     }
@@ -116,7 +116,7 @@ function toText({ value, typecast }: { value: unknown, typecast: boolean }): Col
     return { data: null, error: TableV2ValueErrorReason.NOT_TEXT }
 }
 
-function withinTextLimit(text: string): ColumnValueResult {
+function withinTextLimit(text: string): FieldValueResult {
     return fitsLength({ text, max: MAX_TEXT_LENGTH }) ? { data: text, error: null } : { data: null, error: TableV2ValueErrorReason.TEXT_TOO_LONG }
 }
 
@@ -124,7 +124,7 @@ function fitsLength({ text, max }: { text: string, max: number }): boolean {
     return text.length <= max || [...text].length <= max
 }
 
-function toNumber(value: unknown): ColumnValueResult {
+function toNumber(value: unknown): FieldValueResult {
     if (value === '') {
         return { data: null, error: null }
     }
@@ -145,7 +145,7 @@ function toNumber(value: unknown): ColumnValueResult {
     return { data: String(number), error: null }
 }
 
-function toDate({ value, typecast, dateOnly }: ToDateParams): ColumnValueResult {
+function toDate({ value, typecast, dateOnly }: ToDateParams): FieldValueResult {
     if (value === '') {
         return { data: null, error: null }
     }
@@ -168,7 +168,7 @@ function parseTypecastDate(text: string): string | null {
     return date.isValid() ? date.toISOString() : null
 }
 
-function toOptionId({ value, options }: { value: unknown, options: TableV2FieldOption[] }): ColumnValueResult {
+function toOptionId({ value, options }: { value: unknown, options: TableV2FieldOption[] }): FieldValueResult {
     if (value === '') {
         return { data: null, error: null }
     }
@@ -182,38 +182,13 @@ function isOptionIdRef(value: unknown): value is { id: string } {
     return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
 }
 
-function toRecords({ rows, fields }: ToRecordsParams): TableV2Record[] {
+function keyByExternalId({ rows, fields }: KeyByExternalIdParams): TableV2Record[] {
     return rows.map((row) => ({
         id: row.id,
-        created: toIsoDate(row.created),
-        updated: toIsoDate(row.updated),
-        fields: Object.fromEntries(fields.map((field) => [field.externalId, toReadValue({ field, value: row[field.id] })])),
+        created: row.created,
+        updated: row.updated,
+        fields: Object.fromEntries(fields.map((field) => [field.externalId, row[field.id] ?? null])),
     }))
-}
-
-function toReadValue({ field, value }: ToReadValueParams): unknown {
-    if (isNil(value)) {
-        return null
-    }
-    switch (field.type) {
-        case FieldType.TEXT:
-        case FieldType.STATIC_DROPDOWN:
-            return value
-        case FieldType.NUMBER:
-            return Number(value)
-        case FieldType.DATE:
-            return toIsoDay(value)
-        case FieldType.DATETIME:
-            return toIsoDate(value)
-    }
-}
-
-function toIsoDate(value: unknown): string {
-    return (value instanceof Date ? value : new Date(String(value))).toISOString()
-}
-
-function toIsoDay(value: unknown): string {
-    return value instanceof Date ? value.toISOString().slice(0, ISO_DAY_LENGTH) : String(value).slice(0, ISO_DAY_LENGTH)
 }
 
 function valueErrorMessage(reason: TableV2ValueErrorReason): string {
@@ -251,8 +226,8 @@ const ISO_DAY_LENGTH = 'YYYY-MM-DD'.length
 export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
-    toRecords,
-    toColumnValue,
+    keyByExternalId,
+    toFieldValue,
     valueErrorMessage,
 }
 
@@ -267,9 +242,9 @@ export enum TableV2ValueErrorReason {
     TOO_MANY_OPTIONS = 'TOO_MANY_OPTIONS',
 }
 
-export type ColumnValues = Record<string, string | null>
+export type FieldValues = Record<string, string | null>
 
-type ColumnValueResult = Result<string | null, TableV2ValueErrorReason>
+type FieldValueResult = Result<string | null, TableV2ValueErrorReason>
 
 type ValidateAndCastParams = {
     manager: EntityManager
@@ -287,7 +262,7 @@ type ValidateAndCastWithOptionsParams = {
 
 type FindMissingOptionsParams = Omit<ValidateAndCastWithOptionsParams, 'typecast'>
 
-type ToColumnValueParams = {
+type ToFieldValueParams = {
     field: TableV2Field
     options: TableV2FieldOption[]
     value: unknown
@@ -313,12 +288,7 @@ type ValueErrorParams = {
     recordIndex: number
 }
 
-type ToRecordsParams = {
+type KeyByExternalIdParams = {
     rows: DataRow[]
     fields: TableV2Field[]
-}
-
-type ToReadValueParams = {
-    field: TableV2Field
-    value: unknown
 }

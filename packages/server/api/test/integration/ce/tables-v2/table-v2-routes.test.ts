@@ -144,7 +144,33 @@ describe('Tables v2 routes', () => {
             const response = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [amount]: 1 } }, { fields: { [amount]: 'N/A' } }] }, { query: { projectId: ctx.project.id } })
 
             expect(response.statusCode).toBe(StatusCodes.CONFLICT)
-            expect(response.json().params).toMatchObject({ fieldId: amount, value: 'N/A', recordIndex: 1 })
+            expect(response.json().params).toMatchObject({ fieldExternalId: amount, value: 'N/A', recordIndex: 1 })
+        })
+
+        it('returns a Date as YYYY-MM-DD and a Date and time as ISO in UTC, whatever the server time zone', async () => {
+            const serverTimeZone = process.env.TZ
+            process.env.TZ = 'Asia/Amman'
+            try {
+                const ctx = await createTestContext(app!)
+                const query = { projectId: ctx.project.id }
+                await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+                await ctx.post('/v1/tables-v2/orders/fields', { name: 'Due', type: FieldType.DATE, externalId: 'due' }, { query })
+                await ctx.post('/v1/tables-v2/orders/fields', { name: 'At', type: FieldType.DATETIME, externalId: 'at' }, { query })
+
+                const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { due: '2026-02-01', at: '2026-02-01T00:30:00+02:00' } }] }, { query })
+                const [record] = inserted.json().records
+                const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
+                const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
+
+                expect(record.fields).toEqual({ due: '2026-02-01', at: '2026-01-31T22:30:00.000Z' })
+                expect(record.created).toMatch(ISO_DATE_TIME)
+                expect(record.updated).toMatch(ISO_DATE_TIME)
+                expect(listed.json().data).toEqual([record])
+                expect(got.json()).toEqual(record)
+            }
+            finally {
+                process.env.TZ = serverTimeZone
+            }
         })
     })
 
@@ -204,7 +230,7 @@ describe('Tables v2 routes', () => {
             expect(handleWebhook).toHaveBeenCalledTimes(1)
             const [{ flowId, data }] = handleWebhook.mock.calls[0]
             expect(flowId).toBe(flow.id)
-            expect((await data(ctx.project.id)).body).toEqual({ record })
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record })
         })
 
         it('refuses a flow of another project, and deletes a webhook', async () => {
@@ -235,3 +261,5 @@ async function setupTable(ctx: TestContext): Promise<{ name: string, amount: str
     await ctx.post('/v1/tables-v2/orders/fields', { name: 'Amount', type: FieldType.NUMBER, externalId: 'amount' }, { query })
     return { name: 'name', amount: 'amount' }
 }
+
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/

@@ -44,7 +44,7 @@ export const tableV2FieldService = {
                     position,
                 })))
             }
-            await dataTableDdl.addColumn({ manager, tableId: table.id, fieldId: field.id, type: definition.type })
+            await dataTableDdl.addField({ manager, tableId: table.id, fieldId: field.id, type: definition.type })
             return field
         }))
         if (error !== null) {
@@ -131,7 +131,7 @@ export const tableV2FieldService = {
                 throw fieldNotFound(fieldExternalId)
             }
             await fieldRepo(manager).delete({ id: field.id, tableId: table.id })
-            await dataTableDdl.dropColumn({ manager, tableId: table.id, fieldId: field.id })
+            await dataTableDdl.dropField({ manager, tableId: table.id, fieldId: field.id })
         }))
         if (error !== null) {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id already exists in this Table.' })

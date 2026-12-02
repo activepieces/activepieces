@@ -36,6 +36,7 @@
   "optionTooLong": "An option must be 255 characters or fewer",
   "tooManyOptions": "A Field can have at most 1,000 options",
   "tooManyFilterConditions": "Filters can have at most 300 conditions",
+  "tooManySortKeys": "Sort can have at most 10 Fields",
   "Actions": "Actions",
   "Support": "Support",
   "Runs": "Runs",

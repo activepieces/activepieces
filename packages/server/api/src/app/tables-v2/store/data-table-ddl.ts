@@ -13,15 +13,15 @@ async function createDataTable({ manager, tableId }: DataTableParams): Promise<v
     await manager.query(`CREATE UNIQUE INDEX ${sqlNames.dataTableCreatedSeqIndex(tableId)} ON ${table} ("created", "seq")`)
 }
 
-async function addColumn({ manager, tableId, fieldId, type }: AddColumnParams): Promise<void> {
-    await assertColumnSlotLeft({ manager, tableId })
-    await setColumnChangeLockTimeout(manager)
-    await manager.query(`ALTER TABLE ${sqlNames.dataTable(tableId)} ADD COLUMN ${sqlNames.fieldColumn(fieldId)} ${columnTypeOf(type)}`)
+async function addField({ manager, tableId, fieldId, type }: AddFieldParams): Promise<void> {
+    await assertFieldSlotLeft({ manager, tableId })
+    await setFieldChangeLockTimeout(manager)
+    await manager.query(`ALTER TABLE ${sqlNames.dataTable(tableId)} ADD COLUMN ${sqlNames.field(fieldId)} ${sqlTypeOf(type)}`)
 }
 
-async function dropColumn({ manager, tableId, fieldId }: DropColumnParams): Promise<void> {
-    await setColumnChangeLockTimeout(manager)
-    await manager.query(`ALTER TABLE ${sqlNames.dataTable(tableId)} DROP COLUMN ${sqlNames.fieldColumn(fieldId)}`)
+async function dropField({ manager, tableId, fieldId }: DropFieldParams): Promise<void> {
+    await setFieldChangeLockTimeout(manager)
+    await manager.query(`ALTER TABLE ${sqlNames.dataTable(tableId)} DROP COLUMN ${sqlNames.field(fieldId)}`)
 }
 
 async function listOrphanDataTableIds({ manager, afterTableId, limit }: ListOrphanDataTableIdsParams): Promise<string[]> {
@@ -46,12 +46,12 @@ async function dropDataTable({ manager, tableId }: DataTableParams): Promise<voi
     await manager.query(`DROP TABLE IF EXISTS ${sqlNames.dataTable(tableId)}`)
 }
 
-async function assertColumnSlotLeft({ manager, tableId }: DataTableParams): Promise<void> {
+async function assertFieldSlotLeft({ manager, tableId }: DataTableParams): Promise<void> {
     const rows: { slots: number }[] = await manager.query(
         'SELECT count(*)::int AS slots FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0',
         [sqlNames.dataTable(tableId)],
     )
-    if (rows[0].slots >= MAX_COLUMN_SLOTS) {
+    if (rows[0].slots >= MAX_FIELD_SLOTS) {
         throw new ActivepiecesError({
             code: ErrorCode.VALIDATION,
             params: { message: 'This Table cannot take more Fields: deleted Fields still use database columns until the Table is rebuilt.' },
@@ -59,11 +59,11 @@ async function assertColumnSlotLeft({ manager, tableId }: DataTableParams): Prom
     }
 }
 
-async function setColumnChangeLockTimeout(manager: EntityManager): Promise<void> {
-    await manager.query(`SET LOCAL lock_timeout = '${COLUMN_CHANGE_LOCK_TIMEOUT}'`)
+async function setFieldChangeLockTimeout(manager: EntityManager): Promise<void> {
+    await manager.query(`SET LOCAL lock_timeout = '${FIELD_CHANGE_LOCK_TIMEOUT}'`)
 }
 
-function columnTypeOf(type: FieldType): string {
+function sqlTypeOf(type: FieldType): string {
     switch (type) {
         case FieldType.TEXT:
         case FieldType.STATIC_DROPDOWN:
@@ -77,14 +77,14 @@ function columnTypeOf(type: FieldType): string {
     }
 }
 
-const COLUMN_CHANGE_LOCK_TIMEOUT = '3s'
+const FIELD_CHANGE_LOCK_TIMEOUT = '3s'
 const DROP_LOCK_TIMEOUT = '2s'
-const MAX_COLUMN_SLOTS = 1400
+const MAX_FIELD_SLOTS = 1400
 
 export const dataTableDdl = {
     createDataTable,
-    addColumn,
-    dropColumn,
+    addField,
+    dropField,
     listOrphanDataTableIds,
     dropDataTable,
 }
@@ -94,7 +94,7 @@ type DataTableParams = {
     tableId: string
 }
 
-type AddColumnParams = DataTableParams & {
+type AddFieldParams = DataTableParams & {
     fieldId: string
     type: FieldType
 }
@@ -105,6 +105,6 @@ type ListOrphanDataTableIdsParams = {
     limit: number
 }
 
-type DropColumnParams = DataTableParams & {
+type DropFieldParams = DataTableParams & {
     fieldId: string
 }

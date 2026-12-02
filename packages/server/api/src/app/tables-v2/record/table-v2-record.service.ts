@@ -1,11 +1,15 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterCondition, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterCondition, TableV2Record, TableV2SortKey, TableWebhookEventType, tryCatch } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
+import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { dataTableDml } from '../store/data-table-dml'
+import { DataSortKey } from '../store/data-table-order'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
+import { tableV2Errors } from '../table-v2-errors'
+import { recordCursor } from './record-cursor'
 import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
 import { tableV2RecordEvents } from './table-v2-record-events'
@@ -17,7 +21,7 @@ export const tableV2RecordService = {
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const columnValues = await recordValues.validateAndCast({ manager, fields, records: records.map((record) => record.fields), typecast })
+                const fieldValues = await recordValues.validateAndCast({ manager, fields, records: records.map((record) => record.fields), typecast })
                 const limit = await tableV2LimitsHooks.get(log).getRecordsPerTableLimit({ platformId, manager })
                 if (!await dataTableDml.increaseRecordCount({ manager, tableId: table.id, count: records.length, limit })) {
                     throw new ActivepiecesError({
@@ -25,18 +29,18 @@ export const tableV2RecordService = {
                         params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: limit ?? undefined, message: `This Table can hold at most ${limit} records.` },
                     })
                 }
-                const ids = columnValues.map(() => apId())
+                const ids = fieldValues.map(() => apId())
                 const rows = await dataTableDml.insertRows({
                     manager,
                     tableId: table.id,
-                    fieldIds: [...new Set(columnValues.flatMap((values) => Object.keys(values)))],
-                    returnColumns: fields,
-                    rows: columnValues.map((values, index) => ({ id: ids[index], values })),
+                    fieldIds: [...new Set(fieldValues.flatMap((values) => Object.keys(values)))],
+                    returnFields: fields,
+                    rows: fieldValues.map((values, index) => ({ id: ids[index], values })),
                 })
                 const rowsById = new Map(rows.map((row) => [row.id, row]))
                 const ordered = ids.flatMap((id) => {
                     const row = rowsById.get(id)
-                    return isNil(row) ? [] : recordValues.toRecords({ rows: [row], fields })
+                    return isNil(row) ? [] : recordValues.keyByExternalId({ rows: [row], fields })
                 })
                 return { tableId: table.id, added: ordered }
             },
@@ -50,25 +54,40 @@ export const tableV2RecordService = {
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const row = await dataTableDml.getRow({ manager, tableId: table.id, columns: fields, recordId })
+                const row = await dataTableDml.getRow({ manager, tableId: table.id, fields, recordId })
                 if (isNil(row)) {
                     throw recordNotFound(recordId)
                 }
-                const [record] = recordValues.toRecords({ rows: [row], fields })
+                const [record] = recordValues.keyByExternalId({ rows: [row], fields })
                 return record
             },
         })
     },
 
-    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters }: ListParams): Promise<SeekPage<TableV2Record>> {
+    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters = [], sort = [], fieldExternalIds, cursor }: ListParams): Promise<SeekPage<TableV2Record>> {
         assertCountWithinRange({ count: limit, max: MAX_PAGE_SIZE })
         return tablesDatabase.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const filter = recordFilters.toColumnFilter({ filters: filters ?? [], fields })
-                const rows = await dataTableDml.listRows({ manager, tableId: table.id, columns: fields, limit, filter })
-                return { data: recordValues.toRecords({ rows, fields }), next: null, previous: null }
+                const returnFields = pickReturnedFields({ fieldExternalIds, fields })
+                const cursorRequest = { tableExternalId, sort }
+                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: cursorRequest })
+                const { data: pageRows, error } = await tryCatch(() => dataTableDml.listRows({
+                    manager,
+                    tableId: table.id,
+                    fields,
+                    returnFields,
+                    filters: recordFilters.withInternalFieldIds({ filters, fields }),
+                    sort: sortWithInternalFieldIds({ sort, fields }),
+                    position,
+                    limit: limit + 1,
+                }))
+                if (error !== null) {
+                    throw !isNil(position) && tableV2Errors.isDataException(error) ? tableV2Errors.invalidCursor() : error
+                }
+                const page = recordCursor.toPage({ pageRows, limit, position, request: cursorRequest })
+                return paginationHelper.createPage(recordValues.keyByExternalId({ rows: page.rows, fields: returnFields }), page.cursor)
             },
         })
     },
@@ -78,15 +97,15 @@ export const tableV2RecordService = {
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const [columnValues] = await recordValues.validateAndCast({ manager, fields, records: [values], typecast })
-                const changedRow = Object.keys(columnValues).length === 0
+                const [fieldValues] = await recordValues.validateAndCast({ manager, fields, records: [values], typecast })
+                const changedRow = Object.keys(fieldValues).length === 0
                     ? null
-                    : await dataTableDml.updateRow({ manager, tableId: table.id, columns: fields, recordId, values: columnValues })
-                const row = changedRow ?? await dataTableDml.getRow({ manager, tableId: table.id, columns: fields, recordId })
+                    : await dataTableDml.updateRow({ manager, tableId: table.id, fields, recordId, values: fieldValues })
+                const row = changedRow ?? await dataTableDml.getRow({ manager, tableId: table.id, fields, recordId })
                 if (isNil(row)) {
                     throw recordNotFound(recordId)
                 }
-                const [record] = recordValues.toRecords({ rows: [row], fields })
+                const [record] = recordValues.keyByExternalId({ rows: [row], fields })
                 return { tableId: table.id, result: { record, changed: !isNil(changedRow) } }
             },
         })
@@ -102,11 +121,11 @@ export const tableV2RecordService = {
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, columns: fields, recordIds })
+                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields, recordIds })
                 if (rows.length > 0) {
                     await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
                 }
-                return { tableId: table.id, deleted: recordValues.toRecords({ rows, fields }) }
+                return { tableId: table.id, deleted: recordValues.keyByExternalId({ rows, fields }) }
             },
         })
         await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, log })
@@ -128,6 +147,29 @@ async function loadTable({ manager, projectId, tableExternalId }: LoadTableParam
     const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
     const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
     return { table, fields }
+}
+
+function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): DataSortKey[] {
+    return sort.map((key) => {
+        const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId })
+        return { fieldId: field.id, type: field.type, order: key.order }
+    })
+}
+
+function pickReturnedFields({ fieldExternalIds, fields }: { fieldExternalIds: string[] | undefined, fields: TableV2Field[] }): TableV2Field[] {
+    if (isNil(fieldExternalIds)) {
+        return fields
+    }
+    const requestedFieldIdsToBeInResponse = new Set(fieldExternalIds.map((externalId) => getFieldByExternalIdOrThrow({ fields, externalId }).id))
+    return fields.filter((field) => requestedFieldIdsToBeInResponse.has(field.id))
+}
+
+function getFieldByExternalIdOrThrow({ fields, externalId }: { fields: TableV2Field[], externalId: string }): TableV2Field {
+    const field = fields.find((candidate) => candidate.externalId === externalId)
+    if (isNil(field)) {
+        throw tableV2Errors.invalidListRequest(`The Field "${externalId}" is not in this Table.`)
+    }
+    return field
 }
 
 function assertCountWithinRange({ count, max }: { count: number, max: number }): void {
@@ -172,6 +214,9 @@ type ListParams = {
     tableExternalId: string
     limit?: number
     filters?: TableV2FilterCondition[][]
+    sort?: TableV2SortKey[]
+    fieldExternalIds?: string[]
+    cursor?: string
 }
 
 type UpdateParams = {

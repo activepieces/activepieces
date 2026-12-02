@@ -56,7 +56,7 @@ export type ApErrorParams =
     | TablesValidationErrorParams
     | TablesBusyErrorParams
     | TablesLimitExceededErrorParams
-    | TablesInvalidFilterErrorParams
+    | TablesInvalidListRequestErrorParams
     | AgentRunSupersededErrorParams
     | AgentRunBusyErrorParams
     | RequiredActionsMissingErrorParams
@@ -356,7 +356,7 @@ ErrorCode.VALIDATION,
 export type TablesValidationErrorParams = BaseErrorParams<
 ErrorCode.TABLES_VALIDATION,
 ValidationErrorParams['params'] & {
-    fieldId: string
+    fieldExternalId: string
     value: unknown
     reason: string
     recordIndex: number
@@ -377,8 +377,8 @@ ErrorCode.TABLES_LIMIT_EXCEEDED,
 }
 >
 
-export type TablesInvalidFilterErrorParams = BaseErrorParams<
-ErrorCode.TABLES_INVALID_FILTER,
+export type TablesInvalidListRequestErrorParams = BaseErrorParams<
+ErrorCode.TABLES_INVALID_LIST_REQUEST,
 {
     message: string
 }
@@ -701,7 +701,7 @@ export enum ErrorCode {
     TABLES_VALIDATION = 'TABLES_VALIDATION',
     TABLES_BUSY = 'TABLES_BUSY',
     TABLES_LIMIT_EXCEEDED = 'TABLES_LIMIT_EXCEEDED',
-    TABLES_INVALID_FILTER = 'TABLES_INVALID_FILTER',
+    TABLES_INVALID_LIST_REQUEST = 'TABLES_INVALID_LIST_REQUEST',
     AGENT_RUN_SUPERSEDED = 'AGENT_RUN_SUPERSEDED',
     AGENT_RUN_BUSY = 'AGENT_RUN_BUSY',
     REQUIRED_ACTIONS_MISSING = 'REQUIRED_ACTIONS_MISSING',

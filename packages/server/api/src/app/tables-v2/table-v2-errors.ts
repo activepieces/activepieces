@@ -1,4 +1,4 @@
-import { ActivepiecesError, ErrorCode } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/shared'
 import { QueryFailedError } from 'typeorm'
 
 function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unknown {
@@ -43,6 +43,19 @@ function postgresCodeOf(error: unknown): string | undefined {
     return undefined
 }
 
+function isDataException(error: unknown): boolean {
+    const code = postgresCodeOf(error)
+    return !isNil(code) && DATA_EXCEPTION_CODES.includes(code)
+}
+
+function invalidListRequest(message: string): ActivepiecesError {
+    return new ActivepiecesError({ code: ErrorCode.TABLES_INVALID_LIST_REQUEST, params: { message } })
+}
+
+function invalidCursor(): ActivepiecesError {
+    return invalidListRequest('This cursor does not fit this request. Use the same Table and sort as the page it came from, or start again without a cursor.')
+}
+
 function conflict(message: string): ActivepiecesError {
     return new ActivepiecesError({
         code: ErrorCode.VALIDATION,
@@ -54,12 +67,21 @@ const LOCK_NOT_AVAILABLE = '55P03'
 const TOO_MANY_COLUMNS = '54011'
 const UNIQUE_VIOLATION = '23505'
 const QUERY_CANCELED = '57014'
+const INVALID_TEXT_REPRESENTATION = '22P02'
+const NUMERIC_VALUE_OUT_OF_RANGE = '22003'
+const INVALID_DATETIME_FORMAT = '22007'
+const DATETIME_FIELD_OVERFLOW = '22008'
 
 export const tableV2Errors = {
     toTableV2Error,
     toRecordsError,
     isLockNotAvailable,
+    isDataException,
+    invalidListRequest,
+    invalidCursor,
 }
+
+export const DATA_EXCEPTION_CODES = [INVALID_TEXT_REPRESENTATION, NUMERIC_VALUE_OUT_OF_RANGE, INVALID_DATETIME_FORMAT, DATETIME_FIELD_OVERFLOW]
 
 type ToTableV2ErrorParams = {
     error: unknown

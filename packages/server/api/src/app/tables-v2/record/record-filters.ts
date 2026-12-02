@@ -1,18 +1,20 @@
-import { ActivepiecesError, ErrorCode, FieldType, isNil, TableV2Field, TableV2FilterCondition, TableV2FilterOperator } from '@activepieces/shared'
+import { ActivepiecesError, FieldType, isNil, TableV2Field, TableV2FilterCondition, TableV2FilterOperator } from '@activepieces/shared'
+import { DataFilterCondition } from '../store/data-table-filter'
+import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
 
-function toColumnFilter({ filters, fields }: ToColumnFilterParams): TableV2FilterCondition[][] {
+function withInternalFieldIds({ filters, fields }: WithInternalFieldIdsParams): DataFilterCondition[][] {
     const fieldsByExternalId = new Map(fields.map((field) => [field.externalId, field]))
     return filters.filter((group) => group.length > 0).map((group) => group.map((condition) => {
-        const field = fieldsByExternalId.get(condition.fieldId)
+        const field = fieldsByExternalId.get(condition.fieldExternalId)
         if (isNil(field)) {
-            throw invalidFilter(`filters name the Field "${condition.fieldId}", which is not in this Table.`)
+            throw tableV2Errors.invalidListRequest(`The Field "${condition.fieldExternalId}" is not in this Table.`)
         }
         return buildCondition({ condition, field })
     }))
 }
 
-function buildCondition({ condition, field }: { condition: TableV2FilterCondition, field: TableV2Field }): TableV2FilterCondition {
+function buildCondition({ condition, field }: { condition: TableV2FilterCondition, field: TableV2Field }): DataFilterCondition {
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
         case TableV2FilterOperator.NOT_EXISTS:
@@ -23,16 +25,16 @@ function buildCondition({ condition, field }: { condition: TableV2FilterConditio
         case TableV2FilterOperator.NEQ_MATCH_CASE:
         case TableV2FilterOperator.CO:
         case TableV2FilterOperator.CO_MATCH_CASE:
-            return { fieldId: field.id, operator: condition.operator, value: buildTextOperator({ field, operator: condition.operator, value: condition.value }) }
+            return { fieldId: field.id, operator: condition.operator, value: toTextFilterValue({ field, operator: condition.operator, value: condition.value }) }
         case TableV2FilterOperator.GT:
         case TableV2FilterOperator.GTE:
         case TableV2FilterOperator.LT:
         case TableV2FilterOperator.LTE:
-            return { fieldId: field.id, operator: condition.operator, value: buildComparisonOperator({ field, operator: condition.operator, value: condition.value }) }
+            return { fieldId: field.id, operator: condition.operator, value: toComparableFilterValue({ field, operator: condition.operator, value: condition.value }) }
     }
 }
 
-function buildTextOperator({ field, operator, value }: OperatorParams): string {
+function toTextFilterValue({ field, operator, value }: OperatorParams): string {
     switch (field.type) {
         case FieldType.TEXT:
         case FieldType.STATIC_DROPDOWN:
@@ -41,13 +43,13 @@ function buildTextOperator({ field, operator, value }: OperatorParams): string {
         case FieldType.DATE:
         case FieldType.DATETIME:
             if (operator === TableV2FilterOperator.EQ || operator === TableV2FilterOperator.NEQ) {
-                return buildComparisonOperator({ field, operator, value })
+                return toComparableFilterValue({ field, operator, value })
             }
             throw unsupportedOperator({ field, operator })
     }
 }
 
-function buildComparisonOperator({ field, operator, value }: OperatorParams): string {
+function toComparableFilterValue({ field, operator, value }: OperatorParams): string {
     switch (field.type) {
         case FieldType.TEXT:
         case FieldType.STATIC_DROPDOWN:
@@ -55,12 +57,12 @@ function buildComparisonOperator({ field, operator, value }: OperatorParams): st
         case FieldType.NUMBER:
         case FieldType.DATE:
         case FieldType.DATETIME: {
-            const result = recordValues.toColumnValue({ field, options: [], value, typecast: false })
+            const result = recordValues.toFieldValue({ field, options: [], value, typecast: false })
             if (!isNil(result.error)) {
-                throw invalidFilter(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
+                throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
             }
             if (isNil(result.data)) {
-                throw invalidFilter(`filter on Field "${field.name}": the value is empty. Use exists or not_exists to find empty values.`)
+                throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the value is empty. Use exists or not_exists to find empty values.`)
             }
             return result.data
         }
@@ -68,18 +70,14 @@ function buildComparisonOperator({ field, operator, value }: OperatorParams): st
 }
 
 function unsupportedOperator({ field, operator }: { field: TableV2Field, operator: TableV2FilterOperator }): ActivepiecesError {
-    return invalidFilter(`filter on Field "${field.name}": the operator ${operator} does not work on a ${field.type} Field.`)
-}
-
-function invalidFilter(message: string): ActivepiecesError {
-    return new ActivepiecesError({ code: ErrorCode.TABLES_INVALID_FILTER, params: { message } })
+    return tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the operator ${operator} does not work on a ${field.type} Field.`)
 }
 
 export const recordFilters = {
-    toColumnFilter,
+    withInternalFieldIds,
 }
 
-type ToColumnFilterParams = {
+type WithInternalFieldIdsParams = {
     filters: TableV2FilterCondition[][]
     fields: TableV2Field[]
 }

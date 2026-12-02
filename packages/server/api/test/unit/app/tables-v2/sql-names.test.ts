@@ -8,7 +8,7 @@ describe('sqlNames', () => {
         const fieldId = apId()
         expect(sqlNames.dataTable(tableId)).toBe(`"public"."ut_${tableId}"`)
         expect(sqlNames.dataTablePath(tableId)).toBe(`public.ut_${tableId}`)
-        expect(sqlNames.fieldColumn(fieldId)).toBe(`"c_${fieldId}"`)
+        expect(sqlNames.field(fieldId)).toBe(`"c_${fieldId}"`)
     })
 
     it('doubles every double quote inside a name', () => {
@@ -28,7 +28,7 @@ describe('sqlNames', () => {
     ])('refuses an id that is not a server id: %j', (id) => {
         expect(() => sqlNames.dataTable(id)).toThrow()
         expect(() => sqlNames.dataTablePath(id)).toThrow()
-        expect(() => sqlNames.fieldColumn(id)).toThrow()
+        expect(() => sqlNames.field(id)).toThrow()
     })
 
     it('matches only data table names', () => {

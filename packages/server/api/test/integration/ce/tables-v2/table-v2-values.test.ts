@@ -98,7 +98,7 @@ describe('Tables v2 values', () => {
             expect(run).toThrow(expect.objectContaining({
                 error: {
                     code: ErrorCode.TABLES_VALIDATION,
-                    params: expect.objectContaining({ fieldId: amount.externalId, value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER, recordIndex: 1 }),
+                    params: expect.objectContaining({ fieldExternalId: amount.externalId, value: 'N/A', reason: TableV2ValueErrorReason.NOT_A_NUMBER, recordIndex: 1 }),
                 },
             }))
         })

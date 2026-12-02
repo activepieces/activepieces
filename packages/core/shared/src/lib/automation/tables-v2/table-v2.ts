@@ -73,8 +73,17 @@ export enum TableV2FilterOperator {
     CO_MATCH_CASE = 'co_cs',
 }
 
+export enum TableV2SortOrder {
+    ASC = 'ASC',
+    DESC = 'DESC',
+}
+
 export const TABLE_V2_FILTER_LIMITS = {
     maxConditions: 300,
+} as const
+
+export const TABLE_V2_SORT_LIMITS = {
+    maxKeys: 10,
 } as const
 
 export const TABLE_V2_OPTION_LIMITS = {
