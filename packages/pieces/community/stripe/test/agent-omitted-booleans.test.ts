@@ -312,4 +312,18 @@ describe('values saved by Stripe 0.9.0 and earlier', () => {
     });
     expect(sentBody()).toEqual({ cancel_at_period_end: false });
   });
+
+  test('mapped text true and false still map to true and false', async () => {
+    await runAction({
+      action: stripeUpdatePrice,
+      propsValue: { price_id: 'price_1', active: 'false' },
+    });
+    expect(sentBody()).toEqual({ active: false });
+
+    await runAction({
+      action: stripeFinalizeInvoice,
+      propsValue: { invoice_id: 'in_1', auto_advance: 'true' },
+    });
+    expect(sentBody()).toEqual({ auto_advance: true });
+  });
 });

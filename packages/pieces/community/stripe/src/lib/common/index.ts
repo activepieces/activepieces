@@ -523,8 +523,8 @@ export const stripeCommon = {
     }),
 
   triStateValue: (value: unknown): boolean | undefined => {
-    if (value === true || value === 'yes') return true;
-    if (value === false || value === 'no') return false;
+    if (value === true || value === 'yes' || value === 'true') return true;
+    if (value === false || value === 'no' || value === 'false') return false;
     return undefined;
   },
 };
