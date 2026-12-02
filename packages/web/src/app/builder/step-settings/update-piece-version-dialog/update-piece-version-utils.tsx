@@ -1,10 +1,17 @@
 import { isNil } from '@activepieces/core-utils';
-import { OAuth2Props, PiecePropertyMap } from '@activepieces/pieces-framework';
+import {
+  OAuth2Props,
+  PieceMetadataModel,
+  PiecePropertyMap,
+} from '@activepieces/pieces-framework';
 import {
   FlowActionType,
   FlowOperationRequest,
   FlowOperationType,
+  flowPieceUtil,
+  flowStructureUtil,
   FlowTriggerType,
+  FlowVersion,
   PieceAction,
   PieceAudienceFilter,
   PieceTrigger,
@@ -12,8 +19,10 @@ import {
 import { t } from 'i18next';
 import { AlertTriangle, ArrowUp, Info } from 'lucide-react';
 import semver from 'semver';
+import { toast } from 'sonner';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formUtils, pieceSelectorUtils, piecesApi } from '@/features/pieces';
 
 function getVersionChangeType({
@@ -93,8 +102,54 @@ function getLatestVersion({
   versions: { version: string }[];
 }): string | undefined {
   const latest = versions[0]?.version;
-  if (!latest || !semver.gt(latest, currentVersion)) return undefined;
+  if (
+    !latest ||
+    !semver.valid(latest) ||
+    !semver.valid(currentVersion) ||
+    !semver.gt(latest, currentVersion)
+  ) {
+    return undefined;
+  }
   return latest;
+}
+
+function getOtherStepsToUpdate({
+  flowVersion,
+  step,
+  targetVersion,
+}: {
+  flowVersion: FlowVersion;
+  step: PieceAction | PieceTrigger;
+  targetVersion: string;
+}): (PieceAction | PieceTrigger)[] {
+  return flowStructureUtil.getAllSteps(flowVersion.trigger).filter(
+    (candidate): candidate is PieceAction | PieceTrigger =>
+      (candidate.type === FlowActionType.PIECE ||
+        candidate.type === FlowTriggerType.PIECE) &&
+      candidate.name !== step.name &&
+      candidate.settings.pieceName === step.settings.pieceName &&
+      isPatchUpgrade({
+        currentVersion: flowPieceUtil.getExactVersion(
+          candidate.settings.pieceVersion,
+        ),
+        targetVersion,
+      }),
+  );
+}
+
+function showUpdateResult({ updatedCount, skippedCount }: UpdateResult) {
+  if (updatedCount < 2 && skippedCount === 0) {
+    return;
+  }
+  toast.success(t('Steps updated: {count}', { count: updatedCount }), {
+    description:
+      skippedCount > 0
+        ? t(
+            'Steps skipped: {count}. This version does not include their action or trigger.',
+            { count: skippedCount },
+          )
+        : undefined,
+  });
 }
 
 export function LatestVersionAvailableAlert({
@@ -143,6 +198,39 @@ export function PatchUpgradeInfoAlert() {
   );
 }
 
+export function UpdateOtherStepsCheckbox({
+  steps,
+  checked,
+  onCheckedChange,
+}: UpdateOtherStepsCheckboxProps) {
+  if (steps.length === 0) {
+    return null;
+  }
+  return (
+    <label
+      htmlFor="update-other-steps"
+      className="flex items-start gap-2.5 rounded-md border p-3 text-sm cursor-pointer"
+    >
+      <Checkbox
+        id="update-other-steps"
+        className="mt-0.5"
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <span className="flex flex-col gap-0.5 min-w-0">
+        <span>
+          {t('Also update other steps that use this piece ({count})', {
+            count: steps.length,
+          })}
+        </span>
+        <span className="text-xs text-gray-11 truncate">
+          {steps.map((other) => other.displayName).join(', ')}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 export function PatchDowngradeInfoAlert() {
   return (
     <Alert>
@@ -161,40 +249,78 @@ async function applyPieceVersionChange({
   targetVersion,
   currentVersion,
   applyOperation,
+  otherSteps = [],
 }: {
   step: PieceAction | PieceTrigger;
   targetVersion: string;
   currentVersion: string;
   applyOperation: (operation: FlowOperationRequest) => void;
-}) {
-  const pieceName = step.settings.pieceName;
-  const actionOrTriggerName =
-    step.type === FlowTriggerType.PIECE
-      ? step.settings.triggerName ?? ''
-      : step.settings.actionName ?? '';
-
+  otherSteps?: (PieceAction | PieceTrigger)[];
+}): Promise<UpdateResult> {
   const piece = await piecesApi.get({
-    name: pieceName,
+    name: step.settings.pieceName,
     version: targetVersion,
     audience: PieceAudienceFilter.ALL,
   });
-  const changeType = getVersionChangeType({
-    currentVersion,
-    selectedVersion: targetVersion,
-  });
 
-  const actionOrTriggerDef =
-    step.type === FlowTriggerType.PIECE
-      ? piece.triggers[actionOrTriggerName]
-      : piece.actions[actionOrTriggerName];
-
-  if (isNil(actionOrTriggerDef)) {
+  if (isNil(getActionOrTriggerDef({ piece, step }))) {
     throw new Error(
       t(
         'The selected version does not include the current action or trigger. Please choose a different version.',
       ),
     );
   }
+
+  const updatableOtherSteps = otherSteps.filter(
+    (other) => !isNil(getActionOrTriggerDef({ piece, step: other })),
+  );
+
+  applyStepVersionChange({
+    step,
+    piece,
+    targetVersion,
+    currentVersion,
+    applyOperation,
+  });
+  updatableOtherSteps.forEach((other) =>
+    applyStepVersionChange({
+      step: other,
+      piece,
+      targetVersion,
+      currentVersion: flowPieceUtil.getExactVersion(
+        other.settings.pieceVersion,
+      ),
+      applyOperation,
+    }),
+  );
+
+  return {
+    updatedCount: 1 + updatableOtherSteps.length,
+    skippedCount: otherSteps.length - updatableOtherSteps.length,
+  };
+}
+
+function applyStepVersionChange({
+  step,
+  piece,
+  targetVersion,
+  currentVersion,
+  applyOperation,
+}: {
+  step: PieceAction | PieceTrigger;
+  piece: PieceMetadataModel;
+  targetVersion: string;
+  currentVersion: string;
+  applyOperation: (operation: FlowOperationRequest) => void;
+}) {
+  const actionOrTriggerDef = getActionOrTriggerDef({ piece, step });
+  if (isNil(actionOrTriggerDef)) {
+    return;
+  }
+  const changeType = getVersionChangeType({
+    currentVersion,
+    selectedVersion: targetVersion,
+  });
 
   const input = getInputAfterVersionChange({
     versionChangeType: changeType,
@@ -250,12 +376,42 @@ async function applyPieceVersionChange({
   }
 }
 
+function getActionOrTriggerDef({
+  piece,
+  step,
+}: {
+  piece: PieceMetadataModel;
+  step: PieceAction | PieceTrigger;
+}) {
+  return step.type === FlowTriggerType.PIECE
+    ? piece.triggers[step.settings.triggerName ?? '']
+    : piece.actions[step.settings.actionName ?? ''];
+}
+
+function isPatchUpgrade({
+  currentVersion,
+  targetVersion,
+}: {
+  currentVersion: string;
+  targetVersion: string;
+}): boolean {
+  return (
+    !isNil(semver.valid(currentVersion)) &&
+    !isNil(semver.valid(targetVersion)) &&
+    semver.lt(currentVersion, targetVersion) &&
+    getVersionChangeType({ currentVersion, selectedVersion: targetVersion }) ===
+      VersionChangeType.PATCH_UPGRADE
+  );
+}
+
 export const changeVersionUtils = {
   getVersionChangeType,
   getInputAfterVersionChange,
   getLatestMinorOrMajorUpgrade,
   getLatestVersion,
+  getOtherStepsToUpdate,
   applyPieceVersionChange,
+  showUpdateResult,
 };
 
 export enum VersionChangeType {
@@ -266,4 +422,15 @@ export enum VersionChangeType {
 
 type LatestVersionAvailableAlertProps = {
   isLatestMinorOrMajor: boolean;
+};
+
+type UpdateOtherStepsCheckboxProps = {
+  steps: (PieceAction | PieceTrigger)[];
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+};
+
+type UpdateResult = {
+  updatedCount: number;
+  skippedCount: number;
 };
