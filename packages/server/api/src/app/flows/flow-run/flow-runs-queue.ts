@@ -278,6 +278,7 @@ export async function markParentRunAsFailed({
                 status: childStatus,
                 link: childRunUrl,
             },
+            runId: childRunId,
         },
         headers: {},
         queryParams: {},

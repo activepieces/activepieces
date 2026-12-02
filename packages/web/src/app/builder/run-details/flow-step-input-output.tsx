@@ -44,7 +44,7 @@ import { BatchBreadcrumb, BatchBrowser } from './batch-browser';
 import { BatchLogsPanel, EmptyStatePanel } from './batch-logs-panel';
 import { batchUtils } from './batch-utils';
 import { runStepHeaderStatus } from './run-step-header-status';
-import { SubflowRunLink } from './subflow-run-link';
+import { SubflowRunCard } from './subflow-run-card';
 import { truncatedInputUtils } from './truncated-input-utils';
 import { useStepOutputInRun } from './use-step-output-in-run';
 
@@ -229,7 +229,11 @@ export const FlowStepInputOutput = () => {
         viewMode="run"
       />
       <BatchBreadcrumb stepName={selectedStep.name} />
-      <SubflowRunLink step={selectedStep} output={selectedStepOutput.output} />
+      <SubflowRunCard
+        step={selectedStep}
+        output={selectedStepOutput.output}
+        errorMessage={selectedStepOutput.errorMessage}
+      />
       <ScrollArea className="flex-1 p-3">
         <Tabs
           value={activeTab}
