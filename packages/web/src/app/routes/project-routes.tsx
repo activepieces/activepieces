@@ -63,6 +63,10 @@ const ApTableEditorPage = lazyWithRetry(
   () => import('./tables/id').then((m) => ({ default: m.ApTableEditorPage })),
   'table-editor',
 );
+const TableV2Page = lazyWithRetry(
+  () => import('./tables-v2/id').then((m) => ({ default: m.TableV2Page })),
+  'table-v2',
+);
 
 const SettingsRerouter = () => {
   const { hash } = useLocation();
@@ -195,6 +199,21 @@ export const projectRoutes = [
     handle: shellHandles.projectWithHeader,
     element: (
       <RedirectKeepingHash to={routesThatRequireProjectId.automations} />
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.singleTableV2,
+    handle: shellHandles.builder,
+    element: (
+      <HideTablesGuard>
+        <RoutePermissionGuard requiredPermissions={Permission.READ_TABLE}>
+          <PageTitle title="Table">
+            <SuspenseWrapper>
+              <TableV2Page />
+            </SuspenseWrapper>
+          </PageTitle>
+        </RoutePermissionGuard>
+      </HideTablesGuard>
     ),
   }),
   ...ProjectRouterWrapper({
