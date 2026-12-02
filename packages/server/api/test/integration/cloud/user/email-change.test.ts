@@ -421,7 +421,7 @@ describe('Email change on Cloud', () => {
             expect((await db.findBy<{ activation_email: string }>('appsumo', { activation_email: address }))).toHaveLength(1)
             expect((await db.findBy<{ receiver: string }>('alert', { projectId: ctx.project.id }))[0].receiver).toBe(address)
             expect(await db.findBy('user_invitation', { email: oldEmail })).toHaveLength(0)
-            expect(await db.findBy('user_invitation', { email: address, platformId: ctx.platform.id })).toHaveLength(0)
+            expect(await db.findBy('user_invitation', { email: address, platformId: ctx.platform.id })).toHaveLength(1)
             expect(await db.findBy('user', { identityId: ctx.userIdentity.id, platformId: acceptedElsewhere.mockPlatform.id })).toHaveLength(1)
             expect(updateCustomerEmail).toHaveBeenCalledWith({ platformId: ctx.platform.id, previousEmail: oldEmail, email: address })
             expect(sendSpy.mock.calls.find(([args]) => args.templateData.name === 'email-changed')?.[0]).toMatchObject({ emails: [oldEmail], platformId: ctx.platform.id })

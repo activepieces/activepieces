@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { ActivepiecesError, EmailChangeTooManyCodesErrorParams, ErrorCode, isNil, Result, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AlertChannel, AuthenticationResponse, CheckEmailChangeAddressRequestBody, ConfirmEmailChangeRequestBody, EmailChangeAddressCheck, EmailChangeAddressRefusal, EmailChangeAddressRefusalReason, EmailChangeEligibility, InvitationStatus, OtpType, RequestEmailChangeCodeRequestBody, UserIdentity } from '@activepieces/shared'
+import { AlertChannel, AuthenticationResponse, CheckEmailChangeAddressRequestBody, ConfirmEmailChangeRequestBody, EmailChangeAddressCheck, EmailChangeAddressRefusal, EmailChangeAddressRefusalReason, EmailChangeEligibility, OtpType, RequestEmailChangeCodeRequestBody, UserIdentity } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { nanoid } from 'nanoid'
 import { EntityManager } from 'typeorm'
@@ -139,12 +139,6 @@ async function applyChange({ context, address, previousEmail, entityManager, log
     if (platformIds.length === 0) {
         return
     }
-    await userInvitationRepo(entityManager).createQueryBuilder()
-        .delete()
-        .where('LOWER("email") = :email', { email: address })
-        .andWhere('"status" = :status', { status: InvitationStatus.PENDING })
-        .andWhere('"platformId" IN (:...platformIds)', { platformIds })
-        .execute()
     await alertRepo(entityManager).createQueryBuilder()
         .delete()
         .where('LOWER("receiver") = :email', { email: previousAddress })
