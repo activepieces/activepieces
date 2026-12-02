@@ -1,4 +1,5 @@
-import { AIProviderName } from '@activepieces/core-utils'
+import { ActivepiecesError, AIProviderName, ErrorCode } from '@activepieces/core-utils'
+import { aiToolServices } from '@activepieces/server-utils'
 import { AiToolCapability, AiToolProvider, DefaultProjectRole } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
@@ -10,6 +11,7 @@ import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/
 
 let app: FastifyInstance | null = null
 let ctx: TestContext
+let testConnection: ReturnType<typeof vi.spyOn<typeof aiToolServices, 'testConnection'>>
 
 beforeAll(async () => {
     app = await setupTestEnvironment()
@@ -21,9 +23,74 @@ afterAll(async () => {
 
 beforeEach(async () => {
     ctx = await createTestContext(app!)
+    testConnection = vi.spyOn(aiToolServices, 'testConnection').mockResolvedValue()
+})
+
+afterEach(() => {
+    vi.restoreAllMocks()
 })
 
 describe('AI Tools API', () => {
+    describe('services', () => {
+        it('checks the key with the service before saving', async () => {
+            const response = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SCRAPING, provider: AiToolProvider.APIFY, auth: { apiKey: 'apify-key' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(testConnection).toHaveBeenCalledWith({ tool: { provider: AiToolProvider.APIFY, apiKey: 'apify-key' } })
+        })
+
+        it('saves nothing when the service rejects the key', async () => {
+            testConnection.mockRejectedValue(new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Tavily rejected the API key.' } }))
+
+            const response = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'bad-key' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(response?.json().params.message).toBe('Tavily rejected the API key.')
+            expect((await ctx.get('/v1/ai-tools'))?.json()).toHaveLength(0)
+        })
+
+        it('refuses a service under a capability it does not provide', async () => {
+            const response = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.FAL, auth: { apiKey: 'fal-key' } })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(testConnection).not.toHaveBeenCalled()
+            expect((await ctx.get('/v1/ai-tools'))?.json()).toHaveLength(0)
+        })
+
+        it('needs a new key to switch from Firecrawl to Apify', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SCRAPING, provider: AiToolProvider.FIRECRAWL, auth: { apiKey: 'firecrawl-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+
+            const response = await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.APIFY })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webScraping).toMatchObject({ provider: AiToolProvider.FIRECRAWL, apiKey: 'firecrawl-key' })
+        })
+
+        it('skips a saved row whose service this build does not know', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+            await db.update('ai_tool_config', config.id, { provider: 'brave' })
+
+            const response = await ctx.get('/v1/ai-tools')
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(response?.json()).toHaveLength(0)
+            expect(await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })).toEqual({})
+        })
+
+        it('refuses to update a saved row whose service this build does not know', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+            await db.update('ai_tool_config', config.id, { provider: 'brave' })
+
+            const response = await ctx.post(`/v1/ai-tools/${config.id}`, { enabled: false })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+        })
+    })
+
     describe('POST /v1/ai-tools (upsert)', () => {
         it('should create a capability config and encrypt the api key', async () => {
             const response = await ctx.post('/v1/ai-tools', {
