@@ -32,10 +32,11 @@ async function onPlan({ platformId, plan }: { platformId: string, plan: string }
     await distributedStore.put(`platform_plan:self-serve-trial:${platformId}`, { dates: null }, 60)
 }
 
-function stubBilling({ outcome }: { outcome: SelfServeTrialStartOutcome }) {
+function stubBilling({ outcome, hasHadTrial = false }: { outcome: SelfServeTrialStartOutcome, hasHadTrial?: boolean }) {
     vi.spyOn(autumnUtils, 'ensureEnrolled').mockResolvedValue(undefined)
     vi.spyOn(autumnConsole, 'getCreds').mockResolvedValue({ autumnCustomerId: 'cus_trial', autumnApiKey: 'am_sk_trial' })
     vi.spyOn(autumnUtils, 'refreshEntitlements').mockResolvedValue(undefined)
+    vi.spyOn(autumnUtils, 'hasHadSelfServeTrial').mockResolvedValue(hasHadTrial)
     const startTrial = vi.spyOn(autumnConsole, 'startSelfServeTrial').mockResolvedValue(outcome)
     return { startTrial }
 }
@@ -76,6 +77,18 @@ describe('Self-serve trial API', () => {
 
         expect(status.json().selfServeTrial).toEqual(INELIGIBLE)
         expect(start.json()).toEqual(INELIGIBLE)
+        expect(startTrial).not.toHaveBeenCalled()
+    })
+
+    it('refuses to start a trial on a platform whose billing account already had one, even when it was cancelled early', async () => {
+        const ctx = await createTestContext(app!)
+        await onPlan({ platformId: ctx.platform.id, plan: PlanName.FREE })
+        const { startTrial } = stubBilling({ outcome: { result: SelfServeTrialStartResult.STARTED, ...STARTED }, hasHadTrial: true })
+
+        const response = await ctx.post('/v1/platform-billing/self-serve-trial')
+
+        expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(response.json().code).toBe(ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED)
         expect(startTrial).not.toHaveBeenCalled()
     })
 
