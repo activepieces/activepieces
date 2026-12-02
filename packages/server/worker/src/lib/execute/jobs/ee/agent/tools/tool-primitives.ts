@@ -205,7 +205,7 @@ export const TASK_TOOL_NAME = 'ap_run_task'
 export const RESEARCH_TOOL_NAME = 'ap_deep_research'
 export const SHAPED_OUTPUT_TOOL_NAMES = [TASK_TOOL_NAME, RESEARCH_TOOL_NAME]
 
-export type ResolvedToolConfig = { provider: string, apiKey: string, config?: Record<string, unknown> }
+export type ResolvedToolConfig = { provider: string, apiKey?: string, config?: Record<string, unknown> }
 export type ImageStyle = 'realistic' | 'graphic_text' | 'brand_vector' | 'abstract'
 export type ImageAspect = 'square' | 'landscape' | 'portrait'
 export type ScrapedPage = { markdown: string, metadata: Record<string, unknown> }

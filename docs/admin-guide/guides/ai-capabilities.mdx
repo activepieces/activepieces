@@ -24,7 +24,7 @@ The page has two groups.
 
 | Capability | What it does | Works with |
 | --- | --- | --- |
-| **Web Search** | Searches the live web for current information. | A Tavily API key, or an AI provider key whose provider has built-in web search. |
+| **Web Search** | Searches the live web for current information. | A Tavily API key, your own SearXNG, or an AI provider key whose provider has built-in web search. |
 | **Web Scraping** | Reads any web page as clean text, including JavaScript pages. | A Firecrawl or Apify API key. |
 | **Image Generation** | Creates images, from photos to graphics with text. | A fal.ai API key, or an AI provider key plus the image model to use. |
 
@@ -58,7 +58,7 @@ When you haven't set a capability up, it may still work through your chat key. W
     For an outside service, paste its API key. The dialog links to where you get one. For an AI provider key, pick the **Image model** or **Embedding model** when the capability needs one.
   </Step>
   <Step title="Save">
-    Click **Save**.
+    Click **Save**. For an outside service, Activepieces first checks the key with the service (Tavily, Firecrawl and Apify; fal.ai has no free check). If the service rejects it, the dialog says so and nothing is saved.
   </Step>
 </Steps>
 
@@ -67,6 +67,17 @@ If no key can serve **Embeddings**, the card shows **Connect a provider** instea
 <Warning>
   Changing the Embeddings key or model doesn't re-index files. Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.
 </Warning>
+
+## Use your own SearXNG
+
+Web Search can run through your own self-hosted [SearXNG](https://docs.searxng.org) instance. SearXNG's configured search engines may still receive your queries.
+
+1. In SearXNG's `settings.yml`, add `json` under `search.formats`. Without it SearXNG answers with HTML and the save fails.
+2. If SearXNG runs on a private or internal address, add that IP or CIDR range to `AP_SSRF_ALLOW_LIST` on **both** the app and the worker, for example `AP_SSRF_ALLOW_LIST=10.0.0.5/32`. Use the IP in the base URL rather than `localhost`: `localhost` often resolves to the IPv6 address `::1`, which an IPv4 range doesn't cover.
+3. If the SearXNG limiter is on (the official Docker setup turns it on), add the Activepieces server IP to `pass_ip` in `limiter.toml`, or turn the limiter off.
+4. On the **Web Search** card, pick **SearXNG**, enter its **Base URL** (for example `http://searxng.internal:8080`), and save. The API key is optional: when set, it is sent as `Authorization: Bearer <key>`, for a SearXNG behind a proxy.
+
+Saving runs one test search. If it fails, the dialog says why.
 
 ## Reset a capability
 
