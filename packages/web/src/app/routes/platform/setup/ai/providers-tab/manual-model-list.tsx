@@ -19,10 +19,12 @@ export function ManualModelList({
   suggestedModelIds = [],
   tiersByModel = new Map(),
   modelTypes,
+  emptyMessage,
   onChange,
 }: {
   models: ProviderModelConfig[];
   modelTypes: AIProviderModelType[];
+  emptyMessage: string;
   suggestedModelIds?: string[];
   tiersByModel?: Map<string, string[]>;
   onChange: (models: ProviderModelConfig[]) => void;
@@ -93,9 +95,7 @@ export function ManualModelList({
       </div>
       {models.length === 0 ? (
         <p className="border-t border-gray-6 p-4 text-sm text-gray-11">
-          {t(
-            'This provider cannot list models automatically — add the model ids you want to expose.',
-          )}
+          {emptyMessage}
         </p>
       ) : (
         <div className="flex flex-col border-t border-gray-6">

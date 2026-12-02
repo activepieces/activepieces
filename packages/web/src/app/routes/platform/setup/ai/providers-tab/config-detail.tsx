@@ -111,6 +111,16 @@ export function ConfigDetail({
     provider: config.provider,
   });
   const syncsModels = config.provider === AIProviderName.LITELLM;
+  const handAddedModels = draft.models.filter(
+    (model) => model.discovered !== true,
+  );
+  const modelTypes = [
+    AIProviderModelType.TEXT,
+    AIProviderModelType.IMAGE,
+    ...(AI_PROVIDER_CAPABILITIES[config.provider].typedEmbeddingModels
+      ? [AIProviderModelType.EMBEDDING]
+      : []),
+  ];
   const { mutate: refreshModels, isPending: isRefreshing } =
     aiProviderMutations.useRefreshAiProviderModels({
       onSuccess: async () => {
@@ -204,9 +214,10 @@ export function ConfigDetail({
   };
 
   const save = async (): Promise<boolean> => {
-    const manualConfigParse = manualModels
-      ? ManualProviderConfig.safeParse(config.config)
-      : undefined;
+    const manualConfigParse =
+      manualModels || (syncsModels && modelsChanged({ draft, config }))
+        ? ManualProviderConfig.safeParse(config.config)
+        : undefined;
     const manualConfig = manualConfigParse?.success
       ? manualConfigParse.data
       : undefined;
@@ -300,45 +311,70 @@ export function ConfigDetail({
                 models={draft.models}
                 suggestedModelIds={suggestedModelIds}
                 tiersByModel={tiersByModel}
-                modelTypes={[
-                  AIProviderModelType.TEXT,
-                  AIProviderModelType.IMAGE,
-                  ...(AI_PROVIDER_CAPABILITIES[config.provider]
-                    .typedEmbeddingModels
-                    ? [AIProviderModelType.EMBEDDING]
-                    : []),
-                ]}
+                modelTypes={modelTypes}
+                emptyMessage={t(
+                  'This provider cannot list models automatically — add the model ids you want to expose.',
+                )}
                 onChange={(models) => setDraft({ ...draft, models })}
               />
             </SettingsPanel>
           ) : (
-            <KeyModelList
-              config={config}
-              models={draft.modelScope === 'all' ? models : selectableModels}
-              staleIds={staleIds}
-              tiersByModel={tiersByModel}
-              selection={{
-                modelScope: draft.modelScope,
-                modelIds: draft.modelIds,
-              }}
-              isLoading={isLoadingModels || isRefreshing}
-              action={
-                syncsModels && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={isRefreshing}
-                    disabled={dirty}
-                    title={dirty ? t('Save your changes first') : undefined}
-                    onClick={() => refreshModels(config.id)}
-                  >
-                    <RefreshCw className="size-4" />
-                    {t('Refresh models')}
-                  </Button>
-                )
-              }
-              onChange={(selection) => setDraft({ ...draft, ...selection })}
-            />
+            <div className="flex flex-col gap-4">
+              <KeyModelList
+                config={config}
+                models={draft.modelScope === 'all' ? models : selectableModels}
+                staleIds={staleIds}
+                tiersByModel={tiersByModel}
+                selection={{
+                  modelScope: draft.modelScope,
+                  modelIds: draft.modelIds,
+                }}
+                isLoading={isLoadingModels || isRefreshing}
+                action={
+                  syncsModels && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={isRefreshing}
+                      disabled={dirty}
+                      title={dirty ? t('Save your changes first') : undefined}
+                      onClick={() => refreshModels(config.id)}
+                    >
+                      <RefreshCw className="size-4" />
+                      {t('Refresh models')}
+                    </Button>
+                  )
+                }
+                onChange={(selection) => setDraft({ ...draft, ...selection })}
+              />
+              {syncsModels && (
+                <SettingsPanel flush>
+                  <PanelHeader
+                    title={t('Models you add by hand')}
+                    description={t(
+                      'For models LiteLLM does not list, like an embedding model on an older proxy.',
+                    )}
+                  />
+                  <ManualModelList
+                    models={handAddedModels}
+                    tiersByModel={tiersByModel}
+                    modelTypes={modelTypes}
+                    emptyMessage={t('No models added by hand.')}
+                    onChange={(models) =>
+                      setDraft({
+                        ...draft,
+                        models: [
+                          ...draft.models.filter(
+                            (model) => model.discovered === true,
+                          ),
+                          ...models,
+                        ],
+                      })
+                    }
+                  />
+                </SettingsPanel>
+              )}
+            </div>
           )}
         </TabsContent>
 
@@ -628,15 +664,28 @@ function draftOf(config: AIProviderWithoutSensitiveData): ConfigDraft {
   const manualModels = providerCredentials.usesManualModels({
     provider: config.provider,
   });
+  const editsModels =
+    manualModels || config.provider === AIProviderName.LITELLM;
   return {
     name: config.name,
     modelScope: config.modelScope,
     modelIds: manualModels ? [] : config.modelIds,
     models:
-      manualModels && 'models' in config.config ? config.config.models : [],
+      editsModels && 'models' in config.config ? config.config.models : [],
     projectScope: config.projectScope,
     projectIds: config.projectIds,
   };
+}
+
+function modelsChanged({
+  draft,
+  config,
+}: {
+  draft: ConfigDraft;
+  config: AIProviderWithoutSensitiveData;
+}): boolean {
+  const savedModels = 'models' in config.config ? config.config.models : [];
+  return JSON.stringify(draft.models) !== JSON.stringify(savedModels);
 }
 
 function manualModelIdsToSave({
