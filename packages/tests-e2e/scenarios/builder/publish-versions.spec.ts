@@ -6,7 +6,7 @@ import { AutomationsPage } from '../../pages/automations.page';
 import { BuilderPage } from '../../pages/builder.page';
 import { VersionsPage } from '../../pages/versions.page';
 
-test.describe('Publish and versions', { tag: ['@feature:publish', '@no-staging'] }, () => {
+test.describe('Publish and versions', { tag: ['@feature:publish'] }, () => {
   test.describe.configure({ timeout: 120000 });
 
   test('republish runs the new version on the same webhook', async ({ page, request, session, seed }) => {
@@ -70,6 +70,20 @@ test.describe('Publish and versions', { tag: ['@feature:publish', '@no-staging']
     expect(flow.version.state).toBe('DRAFT');
     expect(publishVersions.responseBodyOf(flow.version.trigger)).toBe(firstBody);
     await new BuilderPage(page).expectSyncWebhookResponse({ url: `${webhookUrl}/sync?value=v1`, expected: { version: 'v2' } });
+  });
+
+  test('the version history scrolls to the first version', async ({ page, request, session, seed }) => {
+    const { flowId } = await seed.flow({ template: webhookEcho, publish: true });
+    for (const version of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      await publishVersions.publishResponseBody({ request, session, flowId, body: `{"version": "v${version}"}` });
+    }
+    const versionsPage = new VersionsPage(page);
+
+    await versionsPage.visitFlow(flowId);
+    await versionsPage.openVersions();
+    await versionsPage.scrollVersionsDownFrom(12);
+
+    await expect(versionsPage.versionCard(1)).toBeInViewport({ ratio: 1 });
   });
 
   test('a publish that the trigger refuses shows the reason', async ({ page, request, session, seed }) => {
