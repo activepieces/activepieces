@@ -87,3 +87,21 @@ export type AiProviderToolChoices = {
     imageGeneration?: AiProviderToolConfig
     embeddings?: AiProviderToolConfig
 }
+
+export function isAiToolService(provider: string): provider is AiToolService {
+    return Object.hasOwn(AI_TOOL_SERVICES, provider)
+}
+
+export type AiToolService = Exclude<AiToolProvider, AiToolProvider.AI_PROVIDER>
+
+export type AiToolServiceSpec = {
+    name: string
+    capability: AiToolCapability
+}
+
+export const AI_TOOL_SERVICES: Record<AiToolService, AiToolServiceSpec> = {
+    [AiToolProvider.TAVILY]: { name: 'Tavily', capability: AiToolCapability.WEB_SEARCH },
+    [AiToolProvider.FIRECRAWL]: { name: 'Firecrawl', capability: AiToolCapability.WEB_SCRAPING },
+    [AiToolProvider.APIFY]: { name: 'Apify', capability: AiToolCapability.WEB_SCRAPING },
+    [AiToolProvider.FAL]: { name: 'fal.ai', capability: AiToolCapability.IMAGE_GENERATION },
+}
