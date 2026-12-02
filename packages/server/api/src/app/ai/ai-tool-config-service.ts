@@ -152,8 +152,9 @@ function assertProviderKindFits({ capability, provider }: { capability: AiToolCa
     if (capability === AiToolCapability.EMBEDDINGS && provider !== AiToolProvider.AI_PROVIDER) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Embeddings must use one of your AI provider keys' } })
     }
-    if (provider !== AiToolProvider.AI_PROVIDER && AI_TOOL_SERVICES[provider].capability !== capability) {
-        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `${AI_TOOL_SERVICES[provider].name} does not provide this capability` } })
+    const serviceFits = provider === AiToolProvider.AI_PROVIDER || (isAiToolService(provider) && AI_TOOL_SERVICES[provider].capability === capability)
+    if (!serviceFits) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'This service does not provide this capability' } })
     }
 }
 

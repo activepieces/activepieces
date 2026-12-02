@@ -79,6 +79,16 @@ describe('AI Tools API', () => {
             expect(response?.json()).toHaveLength(0)
             expect(await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })).toEqual({})
         })
+
+        it('refuses to update a saved row whose service this build does not know', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+            await db.update('ai_tool_config', config.id, { provider: 'brave' })
+
+            const response = await ctx.post(`/v1/ai-tools/${config.id}`, { enabled: false })
+
+            expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+        })
     })
 
     describe('POST /v1/ai-tools (upsert)', () => {
