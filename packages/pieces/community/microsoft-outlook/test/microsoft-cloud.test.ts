@@ -138,7 +138,11 @@ describe('connection check request', () => {
 				throw new Error('auth.validate missing');
 			}
 			const result = await validate({ auth, server: SERVER });
-			expect(result).toEqual({ valid: false, error: expect.stringContaining('US Government (DoD)') });
+			expect(result).toEqual({
+				valid: false,
+				error: `Cloud Environment and Access Mode do not match. With the ${mismatch.cloud} Cloud Environment, pick App-only — ${mismatch.cloud} for app-only access, or the Delegated option to sign in as a user.`,
+			});
+			expect(scopeValue(`App-only — ${mismatch.cloud}`)).not.toBe(scopeValue(mismatch.accessMode));
 			expect(captured).toHaveLength(0);
 		});
 	}

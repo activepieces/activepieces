@@ -61,11 +61,14 @@ export function getGraphBaseUrl(cloudLoginHost: string | undefined | null): stri
 }
 
 export function getDodAccessModeMismatch(auth: OAuth2PropertyValue): string | null {
-  const isDodCloud = getMicrosoftCloudFromAuth(auth) === DOD_LOGIN_HOST;
+  const cloud = getMicrosoftCloudFromAuth(auth);
+  const isDodCloud = cloud === DOD_LOGIN_HOST;
   const accessMode = auth.props?.['accessMode'];
   const isOtherAppOnly = accessMode === APP_ONLY_COMMERCIAL_SCOPE || accessMode === APP_ONLY_GOV_SCOPE;
   if ((isDodCloud && isOtherAppOnly) || (!isDodCloud && accessMode === APP_ONLY_DOD_SCOPE)) {
-    return 'Cloud Environment and Access Mode do not match. For a DoD tenant, set both to the US Government (DoD) options.';
+    const cloudLabel =
+      microsoftCloudProperty.options.options.find((option) => option.value === cloud)?.label ?? 'Commercial (Global)';
+    return `Cloud Environment and Access Mode do not match. With the ${cloudLabel} Cloud Environment, pick App-only — ${cloudLabel} for app-only access, or the Delegated option to sign in as a user.`;
   }
   return null;
 }
