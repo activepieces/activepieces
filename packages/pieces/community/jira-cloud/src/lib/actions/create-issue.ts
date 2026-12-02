@@ -80,18 +80,13 @@ export const createIssueAction = createAction({
 				const fields = await getFields(authValue, projectIdValue, issueTypeIdValue);
 
 				for (const field of fields) {
-					// skip invalid custom fields
-					if (field.schema.custom) {
-						const customFieldType = field.schema.custom.split(':')[1];
-						if (!VALID_CUSTOM_FIELD_TYPES.includes(customFieldType)) {
-							continue;
-						}
-					}
 					if (['project', 'issuetype'].includes(field.key)) {
 						continue;
 					}
-
-					props[field.key] = await createPropertyDefinition(authValue, field, field.required);
+					const customFieldType = field.schema.custom?.split(':')[1];
+					const supported = isNil(customFieldType) || VALID_CUSTOM_FIELD_TYPES.includes(customFieldType);
+					const prop = supported ? await createPropertyDefinition(authValue, field, field.required) : null;
+					props[field.key] = prop ?? (field.required ? requiredJsonFieldProp({ displayName: field.name }) : null);
 				}
 				// Remove null props
 				return Object.fromEntries(Object.entries(props).filter(([_, prop]) => prop !== null));
@@ -184,3 +179,12 @@ export const createIssueAction = createAction({
 		};
 	},
 });
+
+function requiredJsonFieldProp({ displayName }: { displayName: string }) {
+	return Property.Json({
+		displayName,
+		description:
+			'Required by Jira. Enter the value as Jira REST API JSON, e.g. {"value": "Parent", "child": {"value": "Child"}} for a cascading select.',
+		required: true,
+	});
+}

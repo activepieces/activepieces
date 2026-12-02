@@ -669,6 +669,9 @@ export function formatIssueFields(
 				}
 				break;
 			}
+			default:
+				fieldsOutput[key] = fieldInputValue;
+				break;
 		}
 	}
 
