@@ -11,13 +11,13 @@ const FEED_SCRIPT = join(import.meta.dir, 'release-feed.ts')
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const ACCESS_KEY_ID = 'test-key-id'
 const SECRET = 'test-secret-access-key'
-const BUCKET = 'cdn'
-const FEED_PATH = `/${BUCKET}/releases/releases.json`
+const BUCKET = 'activepieces-releases'
+const FEED_PATH = `/${BUCKET}/releases.json`
 const SIGNATURE_PATH = `${FEED_PATH}.sig`
 const SIGNING_KEY = generateKeyPairSync('ed25519')
 const SIGNING_KEY_PEM = SIGNING_KEY.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
 const SIGNING_KEY_ID = 'test-current'
-const CONDITIONAL_AND_UPLOAD_HEADERS = ['if-match', 'if-none-match', 'x-amz-acl', 'cache-control', 'content-type']
+const CONDITIONAL_AND_UPLOAD_HEADERS = ['if-match', 'if-none-match', 'cache-control', 'content-type']
 
 const fake: FakeS3 = { store: new Map(), requests: [], feedPuts: 0, races: 0, signatureRaces: 0, putError: undefined, signaturePutError: undefined }
 let server: ReturnType<typeof Bun.serve>
@@ -135,9 +135,9 @@ describe('release-feed.ts publish', () => {
     })
 
     it('fails without any request when the bucket credentials are missing', async () => {
-        const { exitCode, output } = await publish({ env: { AWS_SECRET_ACCESS_KEY: '' } })
+        const { exitCode, output } = await publish({ env: { RELEASE_FEED_R2_SECRET_ACCESS_KEY: '' } })
         expect(exitCode).toBe(1)
-        expect(output).toContain('AWS_SECRET_ACCESS_KEY is required.')
+        expect(output).toContain('RELEASE_FEED_R2_SECRET_ACCESS_KEY is required.')
         expect(fake.requests).toHaveLength(0)
     })
 
@@ -155,7 +155,7 @@ describe('release-feed.ts publish', () => {
         fake.signaturePutError = 'AccessDenied'
         const { exitCode, output } = await publish({})
         expect(exitCode).toBe(1)
-        expect(output).toContain('Writing releases/releases.json.sig returned HTTP 403.')
+        expect(output).toContain('Writing releases.json.sig returned HTTP 403.')
         expect(output).toContain('<Code>AccessDenied</Code>')
         expect(fake.store.has(SIGNATURE_PATH)).toBe(false)
     })
@@ -223,7 +223,7 @@ describe('release-feed.ts publish', () => {
         fake.concurrent = undefined
         const { exitCode, output } = await publish({})
         expect(exitCode).toBe(1)
-        expect(output).toContain('Writing releases/releases.json returned HTTP 403.')
+        expect(output).toContain('Writing releases.json returned HTTP 403.')
         expect(output).toContain('<Code>AccessDenied</Code>')
         expect(feedPuts()).toHaveLength(1)
         expect(signaturePuts()).toHaveLength(0)
@@ -232,9 +232,9 @@ describe('release-feed.ts publish', () => {
 
     it('stops on a read error that is not a 404', async () => {
         seedPublished({ tags: ['0.93.0'] })
-        const { exitCode, output } = await publish({ env: { BUCKET: 'other-bucket' } })
+        const { exitCode, output } = await publish({ env: { RELEASE_FEED_R2_BUCKET: 'other-bucket' } })
         expect(exitCode).toBe(1)
-        expect(output).toContain('Reading releases/releases.json returned HTTP 400.')
+        expect(output).toContain('Reading releases.json returned HTTP 400.')
         expect(fake.requests.filter((request) => request.method === 'PUT')).toHaveLength(0)
     })
 
@@ -245,7 +245,7 @@ describe('release-feed.ts publish', () => {
         for (const request of fake.requests) {
             expect(request.signatureValid).toBe(true)
             expect(request.headers.authorization).toStartWith(`AWS4-HMAC-SHA256 Credential=${ACCESS_KEY_ID}/`)
-            expect(request.headers.authorization).toContain('/us-east-1/s3/aws4_request')
+            expect(request.headers.authorization).toContain('/auto/s3/aws4_request')
             const signed = signedHeaderNames({ authorization: request.headers.authorization })
             for (const name of [...CONDITIONAL_AND_UPLOAD_HEADERS, 'x-amz-date', 'x-amz-content-sha256', 'host'].filter((header) => header === 'host' || request.headers[header] !== undefined)) {
                 expect(signed).toContain(name)
@@ -256,21 +256,21 @@ describe('release-feed.ts publish', () => {
         for (const put of [feedPuts()[0], signaturePuts()[0]]) {
             expect(put.headers['content-type']).toBe('application/json')
             expect(put.headers['cache-control']).toBe('max-age=300')
-            expect(put.headers['x-amz-acl']).toBe('public-read')
+            expect(put.headers['x-amz-acl']).toBeUndefined()
         }
         expect(signaturePuts()[0].headers['if-match']).toBeUndefined()
         expect(signaturePuts()[0].headers['if-none-match']).toBeUndefined()
     })
 
     it('writes to FEED_KEY and reads the notes from NOTES_REF', async () => {
-        const { exitCode } = await publish({ env: { FEED_KEY: 'releases/test/feed.json', NOTES_REF: 'notes-branch' } })
+        const { exitCode } = await publish({ env: { FEED_KEY: 'test-sre-350/releases.json', NOTES_REF: 'notes-branch' } })
         expect(exitCode).toBe(0)
         expect(fake.store.has(FEED_PATH)).toBe(false)
-        const stored = releaseFeed.parseFeed({ text: fake.store.get(`/${BUCKET}/releases/test/feed.json`)?.toString('utf-8') ?? '', source: 'store' })
+        const stored = releaseFeed.parseFeed({ text: fake.store.get(`/${BUCKET}/test-sre-350/releases.json`)?.toString('utf-8') ?? '', source: 'store' })
         expect(stored.map((stored) => stored.tag)).toEqual(['0.94.0'])
         expect(stored[0].avoid).toBeUndefined()
         expect(stored[0].releaseNotes).toBe('Notes from the branch.')
-        expect(fake.store.has(`/${BUCKET}/releases/test/feed.json.sig`)).toBe(true)
+        expect(fake.store.has(`/${BUCKET}/test-sre-350/releases.json.sig`)).toBe(true)
     })
 })
 
@@ -288,7 +288,7 @@ describe('release-feed.ts pull', () => {
         fake.store.clear()
         const missing = await pull({ out })
         expect(missing.exitCode).toBe(1)
-        expect(missing.output).toContain('Reading releases/releases.json returned HTTP 404.')
+        expect(missing.output).toContain('Reading releases.json returned HTTP 404.')
     })
 })
 
@@ -301,7 +301,7 @@ async function handle(request: Request): Promise<Response> {
     if (!recorded.signatureValid) {
         return error({ status: 403, code: 'SignatureDoesNotMatch' })
     }
-    if (!url.pathname.startsWith(`/${BUCKET}/releases/`)) {
+    if (!url.pathname.startsWith(`/${BUCKET}/`)) {
         return error({ status: 400, code: 'WrongUrl' })
     }
     const isSignature = url.pathname.endsWith('.sig')
@@ -358,7 +358,7 @@ function signatureMatches({ method, url, headers, body }: { method: string, url:
         headers: Object.fromEntries(signed.map((name) => [name, headers[name] ?? ''])),
         body,
         credentials: { accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET },
-        region: 'us-east-1',
+        region: 'auto',
         service: 's3',
         now,
     })
@@ -412,10 +412,10 @@ async function runScript({ args, env }: { args: string[], env: Record<string, st
         stderr: 'pipe',
         env: {
             ...process.env,
-            BUCKET,
-            ENDPOINT: `http://127.0.0.1:${server.port}`,
-            AWS_ACCESS_KEY_ID: ACCESS_KEY_ID,
-            AWS_SECRET_ACCESS_KEY: SECRET,
+            RELEASE_FEED_R2_BUCKET: BUCKET,
+            RELEASE_FEED_R2_ENDPOINT: `http://127.0.0.1:${server.port}`,
+            RELEASE_FEED_R2_ACCESS_KEY_ID: ACCESS_KEY_ID,
+            RELEASE_FEED_R2_SECRET_ACCESS_KEY: SECRET,
             WORK_DIR: join(root, 'work'),
             RETRY_DELAY: '0',
             RELEASE_FEED_PUBLIC_KEYS_FILE: join(root, 'keys.json'),

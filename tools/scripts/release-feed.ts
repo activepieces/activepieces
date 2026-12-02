@@ -295,8 +295,8 @@ const USAGE = [
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts verify --file <feed> --sig <feed>.sig [--keys <json list of { keyId, publicKeyPem }>]   exit 0 verified, 3 missing or mismatched, 4 invalid',
-    `  BUCKET= ENDPOINT= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= ${SIGNING_KEY_ENV}= ${SIGNING_KEY_ID_ENV}= [FEED_KEY=releases/releases.json] [NOTES_REF=main] bun tools/scripts/release-feed.ts publish [--file releases.json] [--keys <json>]`,
-    '  BUCKET= ENDPOINT= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= [FEED_KEY=releases/releases.json] bun tools/scripts/release-feed.ts pull --out <file> [--keys <json>]   exit 0 verified, 3 missing or mismatched .sig, 4 invalid',
+    `  RELEASE_FEED_R2_ENDPOINT= RELEASE_FEED_R2_BUCKET= RELEASE_FEED_R2_ACCESS_KEY_ID= RELEASE_FEED_R2_SECRET_ACCESS_KEY= ${SIGNING_KEY_ENV}= ${SIGNING_KEY_ID_ENV}= [FEED_KEY=releases.json] [NOTES_REF=main] bun tools/scripts/release-feed.ts publish [--file releases.json] [--keys <json>]`,
+    '  RELEASE_FEED_R2_ENDPOINT= RELEASE_FEED_R2_BUCKET= RELEASE_FEED_R2_ACCESS_KEY_ID= RELEASE_FEED_R2_SECRET_ACCESS_KEY= [FEED_KEY=releases.json] bun tools/scripts/release-feed.ts pull --out <file> [--keys <json>]   exit 0 verified, 3 missing or mismatched .sig, 4 invalid',
     `  ${SIGNING_KEY_ENV}=<pem> ${SIGNING_KEY_ID_ENV}=<id> bun tools/scripts/release-feed.ts sign --file <feed> > <feed>.sig`,
 ].join('\n')
 

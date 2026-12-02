@@ -41,10 +41,10 @@ jobs:
       - name: Publish release feed
         uses: ./.github/actions/publish-release-feed
         with:
-          access-key-id: ${{ secrets.CDN_S3_ACCESS_KEY_ID }}
-          secret-access-key: ${{ secrets.CDN_S3_SECRET_ACCESS_KEY }}
-          bucket: ${{ secrets.CDN_S3_BUCKET }}
-          endpoint: ${{ secrets.CDN_S3_ENDPOINT }}
+          r2-endpoint: ${{ secrets.RELEASE_FEED_R2_ENDPOINT }}
+          r2-bucket: ${{ vars.RELEASE_FEED_R2_BUCKET }}
+          r2-access-key-id: ${{ secrets.RELEASE_FEED_R2_ACCESS_KEY_ID }}
+          r2-secret-access-key: ${{ secrets.RELEASE_FEED_R2_SECRET_ACCESS_KEY }}
           signing-key: ${{ secrets.RELEASE_FEED_SIGNING_KEY }}
           signing-key-id: ${{ secrets.RELEASE_FEED_SIGNING_KEY_ID }}
 

@@ -42,15 +42,15 @@ describe('s3Client.signedHeaders against the AWS Signature Version 4 examples fo
         expect(headers.authorization).toBe(`AWS4-HMAC-SHA256 Credential=${SCOPE}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7`)
     })
 
-    it('signs every header it sends, including the conditional and ACL headers, and never sends the secret', () => {
+    it('signs every header it sends, including the conditional ones, and never sends the secret', () => {
         const headers = sign({
             method: 'PUT',
-            url: 'https://fra1.digitaloceanspaces.com/cdn/releases/releases.json',
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300', 'x-amz-acl': 'public-read', 'If-Match': '"abc"' },
+            url: 'https://1c441b119970086c90b78ad3be4a478f.r2.cloudflarestorage.com/activepieces-releases/releases.json',
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300', 'If-None-Match': '*' },
             body: '[]\n',
         })
 
-        expect(headers.authorization).toContain('SignedHeaders=cache-control;content-type;host;if-match;x-amz-acl;x-amz-content-sha256;x-amz-date,')
+        expect(headers.authorization).toContain('SignedHeaders=cache-control;content-type;host;if-none-match;x-amz-content-sha256;x-amz-date,')
         expect(Object.keys(headers)).not.toContain('host')
         expect(JSON.stringify(headers)).not.toContain(CREDENTIALS.secretAccessKey)
     })

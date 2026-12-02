@@ -1,6 +1,6 @@
-import { createHash, generateKeyPairSync, KeyObject, sign } from 'node:crypto'
+import { createHash, createPublicKey, generateKeyPairSync, KeyObject, sign } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { ReleaseFeedPublicKey } from '../../../../src/app/release-feed/release-feed-keys'
+import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../../../src/app/release-feed/release-feed-keys'
 import { releaseFeedSignature, ReleaseFeedSignatureCheck } from '../../../../src/app/release-feed/release-feed-signature'
 
 const current = generateKeyPairSync('ed25519')
@@ -57,6 +57,23 @@ describe('releaseFeedSignature.check', () => {
     it('takes the retry path when the signature file is missing or not a signature', () => {
         expect(releaseFeedSignature.check({ feed: FEED, signatureFile: null, keys: KEYS })).toBe(ReleaseFeedSignatureCheck.MISMATCH)
         expect(releaseFeedSignature.check({ feed: FEED, signatureFile: Buffer.from('<Error>NoSuchKey</Error>'), keys: KEYS })).toBe(ReleaseFeedSignatureCheck.MISMATCH)
+    })
+})
+
+describe('RELEASE_FEED_PUBLIC_KEYS', () => {
+    it('embeds the current and next production keys as Ed25519 public keys', () => {
+        expect(RELEASE_FEED_PUBLIC_KEYS.map((key) => key.keyId)).toEqual(['feed-2026-12', 'feed-next-2026-12'])
+        for (const key of RELEASE_FEED_PUBLIC_KEYS) {
+            const parsed = createPublicKey(key.publicKeyPem)
+            expect(parsed.type).toBe('public')
+            expect(parsed.asymmetricKeyType).toBe('ed25519')
+        }
+    })
+
+    it('rejects a feed signed by a key generated in the test, since it is not a production key', () => {
+        const signatureFile = signatureFor({ feed: FEED, keyId: 'feed-2026-12', privateKey: current.privateKey })
+
+        expect(releaseFeedSignature.check({ feed: FEED, signatureFile, keys: RELEASE_FEED_PUBLIC_KEYS })).toBe(ReleaseFeedSignatureCheck.INVALID)
     })
 })
 

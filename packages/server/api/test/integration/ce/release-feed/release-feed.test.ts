@@ -19,8 +19,8 @@ embeddedKeys.list.push({ keyId: 'test-current', publicKeyPem: signingKey.publicK
 
 let app: FastifyInstance | null = null
 let clockOffsetMs = 0
-let feedResponse: () => Promise<{ data: unknown }> = () => Promise.reject(new Error('ENOTFOUND cdn.activepieces.com'))
-let signatureResponse: () => Promise<{ data: unknown }> = () => Promise.reject(new Error('ENOTFOUND cdn.activepieces.com'))
+let feedResponse: () => Promise<{ data: unknown }> = () => Promise.reject(new Error('ENOTFOUND releases.activepieces.com'))
+let signatureResponse: () => Promise<{ data: unknown }> = () => Promise.reject(new Error('ENOTFOUND releases.activepieces.com'))
 const fetchedUrls: string[] = []
 
 const realNow = Date.now.bind(Date)
