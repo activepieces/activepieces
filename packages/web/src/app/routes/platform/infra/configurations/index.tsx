@@ -31,7 +31,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { api } from '@/lib/api';
 
-import { LimitsSection } from './limits-section';
+import { BarrierLimitRow } from './limits-section';
 import { settingsFormUtils, SettingsFormValues } from './settings-form';
 import { SettingsSections } from './settings-sections';
 import { TelemetrySection } from './telemetry-section';
@@ -187,7 +187,6 @@ const ConfigurationsContent = ({
         >
           <ConfigurationsHeader />
           <TelemetrySection control={form.control} disabled={isPending} />
-          <LimitsSection control={form.control} disabled={isPending} />
           {settingsError ? (
             <DataFetchErrorState
               entity={t('settings')}
@@ -200,6 +199,16 @@ const ConfigurationsContent = ({
                 control={settingsForm.control}
                 onReset={handleReset}
                 disabled={isPending}
+                extraRows={{
+                  limits: (
+                    <Form {...form}>
+                      <BarrierLimitRow
+                        control={form.control}
+                        disabled={isPending}
+                      />
+                    </Form>
+                  ),
+                }}
               />
             </Form>
           )}

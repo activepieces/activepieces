@@ -12,6 +12,7 @@ export const SettingsSections = ({
   control,
   onReset,
   disabled,
+  extraRows,
 }: SettingsSectionsProps) => {
   return (
     <>
@@ -43,6 +44,7 @@ export const SettingsSections = ({
                 disabled={disabled}
               />
             ))}
+            {extraRows?.[section.id]}
           </SettingsPanel>
         );
       })}
@@ -329,6 +331,7 @@ type SettingsSectionsProps = {
   control: Control<SettingsFormValues>;
   onReset: (view: PlatformSettingView) => void;
   disabled: boolean;
+  extraRows?: Partial<Record<string, React.ReactNode>>;
 };
 
 type SectionDefinition = {
