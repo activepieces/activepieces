@@ -1,6 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
   AI_TOOL_SERVICES,
   AIProviderModelType,
   AiProviderToolConfig,
@@ -132,7 +132,7 @@ function CapabilityForm({
   const firstEmbeddingModel = (sourceId: string): string => {
     const provider = aiProviders.find((p) => p.id === sourceId);
     return isEmbeddings && !isNil(provider)
-      ? AI_PROVIDER_CAPABILITIES[provider.provider].embeddingModels[0] ?? ''
+      ? aiProviderUtils.embeddingModelIds(provider)[0] ?? ''
       : '';
   };
   const savedServiceConfig = AiToolServiceConfig.safeParse(
@@ -199,9 +199,9 @@ function CapabilityForm({
   const modelOptions = isNil(selectedAiProvider)
     ? []
     : isEmbeddings
-    ? AI_PROVIDER_CAPABILITIES[selectedAiProvider.provider].embeddingModels.map(
-        (id) => ({ id, name: id }),
-      )
+    ? aiProviderUtils
+        .embeddingModelIds(selectedAiProvider)
+        .map((id) => ({ id, name: id }))
     : models.filter(
         (model) =>
           model.type === AIProviderModelType.IMAGE &&
@@ -394,7 +394,7 @@ function CapabilityForm({
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-gray-11">
                 {t(
-                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.',
+                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.',
                 )}
               </p>
               <Button asChild variant="outline" size="sm">

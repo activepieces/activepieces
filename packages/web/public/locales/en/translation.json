@@ -2343,7 +2343,7 @@
   "Image model": "Image model",
   "Choose a model": "Choose a model",
   "Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.": "Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.",
-  "Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.": "Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.",
+  "Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.": "Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.",
   "Add a provider key": "Add a provider key",
   "Base URL": "Base URL",
   "API Key (optional)": "API Key (optional)",

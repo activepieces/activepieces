@@ -81,6 +81,10 @@ describe('ManualModelList', () => {
     models: ProviderModelConfig[],
     suggestedModelIds?: string[],
     tiersByModel?: Map<string, string[]>,
+    modelTypes: AIProviderModelType[] = [
+      AIProviderModelType.TEXT,
+      AIProviderModelType.IMAGE,
+    ],
   ) => {
     onChange = vi.fn();
     act(() => {
@@ -89,6 +93,7 @@ describe('ManualModelList', () => {
           models={models}
           suggestedModelIds={suggestedModelIds}
           tiersByModel={tiersByModel}
+          modelTypes={modelTypes}
           onChange={onChange}
         />,
       );
@@ -196,6 +201,54 @@ describe('ManualModelList', () => {
     ]);
   });
 
+  it('adds an embedding model when the provider can embed', () => {
+    render([], undefined, undefined, ALL_TYPES);
+    typeModelId('nomic-embed');
+    act(() => {
+      selectMock.onValueChange?.(AIProviderModelType.EMBEDDING);
+    });
+    clickButton('Add');
+
+    expect(container.textContent).toContain('Embedding');
+    expect(onChange).toHaveBeenCalledWith([
+      {
+        modelId: 'nomic-embed',
+        modelName: 'nomic-embed',
+        modelType: AIProviderModelType.EMBEDDING,
+      },
+    ]);
+  });
+
+  it('never offers Embedding to a provider that cannot embed', () => {
+    render([]);
+
+    expect(container.textContent).not.toContain('Embedding');
+  });
+
+  it('cycles an embedding model back to text', () => {
+    render(
+      [
+        {
+          modelId: 'nomic-embed',
+          modelName: 'nomic-embed',
+          modelType: AIProviderModelType.EMBEDDING,
+        },
+      ],
+      undefined,
+      undefined,
+      ALL_TYPES,
+    );
+    act(() => {
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.title === 'Model Type')
+        ?.click();
+    });
+
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ modelType: AIProviderModelType.TEXT }),
+    ]);
+  });
+
   it('keeps a model a tier uses: labelled, and its remove button disabled', () => {
     render(
       [
@@ -216,3 +269,9 @@ describe('ManualModelList', () => {
     expect(remove?.disabled).toBe(true);
   });
 });
+
+const ALL_TYPES = [
+  AIProviderModelType.TEXT,
+  AIProviderModelType.IMAGE,
+  AIProviderModelType.EMBEDDING,
+];

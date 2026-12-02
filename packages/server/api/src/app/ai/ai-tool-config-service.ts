@@ -1,6 +1,7 @@
-import { ActivepiecesError, AIProviderName, apId, ErrorCode, isNil, PlatformId, spreadIfDefined } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformId, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiToolServices, aiUtils } from '@activepieces/server-utils'
-import { AI_PROVIDER_CAPABILITIES, AI_TOOL_SERVICES, AIProviderModelType, AiProviderToolChoices, AiProviderToolConfig, AiToolAuthConfig, AiToolCapability, AiToolConfigWithoutSensitiveData, AiToolProvider, AiToolProviderConfig, AiToolService, CreateAiToolConfigRequest, GetEnabledAiToolsResponse, isAiToolService, ResolvedAiTool, UpdateAiToolConfigRequest } from '@activepieces/shared'
+import { AI_TOOL_SERVICES, AIProviderModelType, aiProviderUtils, AIProviderWithoutSensitiveData, AiProviderToolChoices, AiProviderToolConfig, AiToolAuthConfig, AiToolCapability, AiToolConfigWithoutSensitiveData, AiToolProvider, AiToolProviderConfig, AiToolService, CreateAiToolConfigRequest, GetEnabledAiToolsResponse, isAiToolService, ResolvedAiTool, UpdateAiToolConfigRequest } from '@activepieces/shared'
+import { embed } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { repoFactory } from '../core/db/repo-factory'
@@ -134,10 +135,29 @@ async function assertProviderChoice({ platformId, capability, config, log }: { p
     const choice = AiProviderToolConfig.safeParse(config)
     const configs = choice.success ? await aiProviderService(log).listConfigs(platformId) : []
     const aiProvider = choice.success ? configs.find((row) => row.id === choice.data.aiProviderId) : undefined
-    if (choice.success && !isNil(aiProvider) && await providerCovers({ platformId, capability, aiProvider, modelId: choice.data.modelId, log })) {
+    if (!choice.success || isNil(aiProvider) || !await providerCovers({ platformId, capability, aiProvider, modelId: choice.data.modelId, log })) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'This AI provider cannot be used for this capability' } })
+    }
+    if (capability === AiToolCapability.EMBEDDINGS) {
+        await assertEmbeddingModelWorks({ platformId, aiProvider, modelId: choice.data.modelId, log })
+    }
+}
+
+async function assertEmbeddingModelWorks({ platformId, aiProvider, modelId, log }: { platformId: PlatformId, aiProvider: AIProviderWithoutSensitiveData, modelId: string | undefined, log: FastifyBaseLogger }): Promise<void> {
+    const embeddingModelId = modelId ?? aiProviderUtils.embeddingModelIds({ provider: aiProvider.provider, config: aiProvider.config })[0]
+    const builtIn = aiProviderUtils.builtInEmbeddingModels({ provider: aiProvider.provider }).includes(embeddingModelId)
+    const credentials = builtIn ? null : await aiProviderService(log).findKeyConfig({ platformId, configId: aiProvider.id, scope: { type: 'platform' } })
+    if (isNil(credentials)) {
         return
     }
-    throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'This AI provider cannot be used for this capability' } })
+    const { error } = await tryCatch(async () => {
+        const { model, providerOptions } = aiUtils.createEmbeddingModel({ credentials, modelId: embeddingModelId, billing: null })
+        const { embedding } = await embed({ model, value: 'activepieces', providerOptions })
+        aiUtils.toStorageEmbedding(embedding)
+    })
+    if (!isNil(error)) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `The embedding model ${embeddingModelId} did not work: ${error.message}` } })
+    }
 }
 
 function assertProviderKindFits({ capability, provider }: { capability: AiToolCapability, provider: AiToolProvider }): void {
@@ -150,12 +170,12 @@ function assertProviderKindFits({ capability, provider }: { capability: AiToolCa
     }
 }
 
-async function providerCovers({ platformId, capability, aiProvider, modelId, log }: { platformId: PlatformId, capability: AiToolCapability, aiProvider: { id: string, provider: AIProviderName }, modelId: string | undefined, log: FastifyBaseLogger }): Promise<boolean> {
+async function providerCovers({ platformId, capability, aiProvider, modelId, log }: { platformId: PlatformId, capability: AiToolCapability, aiProvider: AIProviderWithoutSensitiveData, modelId: string | undefined, log: FastifyBaseLogger }): Promise<boolean> {
     if (capability === AiToolCapability.WEB_SEARCH) {
         return aiUtils.supportsWebSearch(aiProvider.provider)
     }
     if (capability === AiToolCapability.EMBEDDINGS) {
-        const embeddingModels = AI_PROVIDER_CAPABILITIES[aiProvider.provider].embeddingModels
+        const embeddingModels = aiProviderUtils.embeddingModelIds({ provider: aiProvider.provider, config: aiProvider.config })
         return embeddingModels.length > 0 && (isNil(modelId) || embeddingModels.includes(modelId))
     }
     if (capability !== AiToolCapability.IMAGE_GENERATION || isNil(modelId)) {
