@@ -1,4 +1,4 @@
-import { DefaultProjectRole, FieldType, TableWebhookEventType } from '@activepieces/shared'
+import { DefaultProjectRole, FieldType, TableV2FilterOperator, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { webhookService } from '../../../../src/app/webhooks/webhook.service'
@@ -83,7 +83,7 @@ describe('Tables v2 routes', () => {
                 expect(added.statusCode).toBe(StatusCodes.CREATED)
             }
 
-            const renamed = await ctx.post('/v1/tables-v2/orders/fields/c', { name: 'Charlie', position: 0 }, { query })
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/c', { type: FieldType.TEXT, name: 'Charlie', position: 0 }, { query })
             const deleted = await ctx.delete('/v1/tables-v2/orders/fields/a', query)
             const listed = await ctx.get('/v1/tables-v2/orders/fields', query)
 
@@ -98,9 +98,9 @@ describe('Tables v2 routes', () => {
             await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Email', type: FieldType.TEXT, externalId: 'email' }, { query })
 
-            const described = await ctx.post('/v1/tables-v2/orders/fields/email', { description: 'Work email of the buyer' }, { query })
-            const renamed = await ctx.post('/v1/tables-v2/orders/fields/email', { name: 'Buyer email' }, { query })
-            const cleared = await ctx.post('/v1/tables-v2/orders/fields/email', { description: null }, { query })
+            const described = await ctx.post('/v1/tables-v2/orders/fields/email', { type: FieldType.TEXT, description: 'Work email of the buyer' }, { query })
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/email', { type: FieldType.TEXT, name: 'Buyer email' }, { query })
+            const cleared = await ctx.post('/v1/tables-v2/orders/fields/email', { type: FieldType.TEXT, description: null }, { query })
 
             expect(described.json()).toMatchObject({ name: 'Email', description: 'Work email of the buyer' })
             expect(renamed.json()).toMatchObject({ name: 'Buyer email', description: 'Work email of the buyer' })
@@ -115,7 +115,7 @@ describe('Tables v2 routes', () => {
             const renamedTable = await ctx.post('/v1/tables-v2/orders', { name: '' }, { query })
             const blankField = await ctx.post('/v1/tables-v2/orders/fields', { name: '', type: FieldType.TEXT, externalId: 'email' }, { query })
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Email', type: FieldType.TEXT, externalId: 'email' }, { query })
-            const renamedField = await ctx.post('/v1/tables-v2/orders/fields/email', { name: '   ' }, { query })
+            const renamedField = await ctx.post('/v1/tables-v2/orders/fields/email', { type: FieldType.TEXT, name: '   ' }, { query })
 
             expect(blankTable.statusCode).toBe(StatusCodes.BAD_REQUEST)
             expect(table.json()).toMatchObject({ name: 'Orders' })
@@ -139,6 +139,72 @@ describe('Tables v2 routes', () => {
             expect(tooMany.statusCode).toBe(StatusCodes.BAD_REQUEST)
             expect(tooLong.statusCode).toBe(StatusCodes.BAD_REQUEST)
             expect(atLimits.statusCode).toBe(StatusCodes.CREATED)
+        })
+
+        it('lists the options of a Dropdown Field in order, and no options key on other Fields', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Name', type: FieldType.TEXT, externalId: 'name' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open', 'Done'] } }, { query })
+
+            const [name, status] = (await ctx.get('/v1/tables-v2/orders/fields', query)).json()
+
+            expect(name).not.toHaveProperty('options')
+            expect(status.options).toEqual([
+                { id: expect.any(String), value: 'Open', color: null },
+                { id: expect.any(String), value: 'Done', color: null },
+            ])
+        })
+
+        it('renames, swaps, recolours, reorders, adds and deletes options, and clears the cells of a deleted option', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            const created = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open', 'Done', 'Blocked'] } }, { query })
+            const [open, done, blocked] = created.json().options
+            await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { status: 'Open' } }, { fields: { status: 'Done' } }, { fields: { status: 'Blocked' } }] }, { query })
+
+            const updated = await ctx.post('/v1/tables-v2/orders/fields/status', {
+                type: FieldType.STATIC_DROPDOWN,
+                options: [
+                    { id: done.id, value: 'Open', color: 'green' },
+                    { id: open.id, value: 'Done' },
+                    { value: 'Waiting' },
+                ],
+            }, { query })
+            const records = (await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })).json().data
+            const withStatus = await ctx.post('/v1/tables-v2/orders/records/count', { filters: [[{ fieldExternalId: 'status', operator: TableV2FilterOperator.EXISTS }]] }, { query })
+
+            expect(updated.statusCode).toBe(StatusCodes.OK)
+            expect(updated.json().options).toEqual([
+                { id: done.id, value: 'Open', color: 'green' },
+                { id: open.id, value: 'Done', color: null },
+                { id: expect.any(String), value: 'Waiting', color: null },
+            ])
+            expect(updated.json().options.map((option: { id: string }) => option.id)).not.toContain(blocked.id)
+            expect(records.map((record: { fields: Record<string, unknown> }) => record.fields.status)).toEqual(['Done', 'Open', null])
+            expect(withStatus.json()).toEqual({ count: 2 })
+        })
+
+        it('refuses a type that is not the Field\'s own, and an option id from another Field', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Name', type: FieldType.TEXT, externalId: 'name' }, { query })
+            const other = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Size', type: FieldType.STATIC_DROPDOWN, externalId: 'size', settings: { options: ['S'] } }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open'] } }, { query })
+
+            const wrongType = await ctx.post('/v1/tables-v2/orders/fields/name', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'A' }] }, { query })
+            const noType = await ctx.post('/v1/tables-v2/orders/fields/name', { name: 'Full name' }, { query })
+            const foreignOption = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: other.json().options[0].id, value: 'S' }] }, { query })
+            const duplicateValue = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'Open' }, { value: 'Open' }] }, { query })
+
+            expect(wrongType.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(noType.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(foreignOption.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(duplicateValue.statusCode).toBe(StatusCodes.CONFLICT)
+            expect((await ctx.get('/v1/tables-v2/orders/fields', query)).json()[2].options.map((option: { value: string }) => option.value)).toEqual(['Open'])
         })
     })
 

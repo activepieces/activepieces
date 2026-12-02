@@ -51,6 +51,16 @@ const CreateFieldBase = z.object({
     externalId: ExternalId.optional(),
     description: Nullable(z.string()),
 })
+const UpdateFieldBase = z.object({
+    name: Name.optional(),
+    description: Nullable(z.string()),
+    position: z.number().int().min(0).optional(),
+})
+const DropdownOptionUpdate = z.object({
+    id: z.string().optional(),
+    value: OptionValue,
+    color: Nullable(z.string()),
+})
 
 export const TableV2ProjectQuery = z.object({
     projectId: z.string().optional(),
@@ -101,11 +111,16 @@ export const CreateTableV2FieldRequest = z.discriminatedUnion('type', [
 
 export type CreateTableV2FieldRequest = z.infer<typeof CreateTableV2FieldRequest>
 
-export const UpdateTableV2FieldRequest = z.object({
-    name: Name.optional(),
-    description: Nullable(z.string()),
-    position: z.number().int().min(0).optional(),
-})
+export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
+    UpdateFieldBase.extend({ type: z.literal(FieldType.TEXT) }),
+    UpdateFieldBase.extend({ type: z.literal(FieldType.NUMBER) }),
+    UpdateFieldBase.extend({ type: z.literal(FieldType.DATE) }),
+    UpdateFieldBase.extend({ type: z.literal(FieldType.DATETIME) }),
+    UpdateFieldBase.extend({
+        type: z.literal(FieldType.STATIC_DROPDOWN),
+        options: z.array(DropdownOptionUpdate).max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions).optional(),
+    }),
+])
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 

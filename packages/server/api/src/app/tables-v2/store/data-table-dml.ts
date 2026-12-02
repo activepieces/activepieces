@@ -124,6 +124,14 @@ async function clearRows({ manager, tableId }: DataTableParams): Promise<number>
     return recordCount ?? 0
 }
 
+async function clearFieldValues({ manager, tableId, fieldId, values }: ClearFieldValuesParams): Promise<void> {
+    const field = sqlNames.field(fieldId)
+    await manager.query(
+        `UPDATE ${sqlNames.dataTable(tableId)} SET ${field} = NULL, "updated" = now() WHERE ${field} = ANY($1::text[])`,
+        [values],
+    )
+}
+
 async function recountRecords({ manager, tableId }: DataTableParams): Promise<RecountResult | null> {
     await setLockTimeout({ manager, timeout: RECOUNT_LOCK_TIMEOUT })
     const before = await lockRecordCount({ manager, tableId })
@@ -221,6 +229,7 @@ export const dataTableDml = {
     updateRows,
     deleteRows,
     clearRows,
+    clearFieldValues,
     recountRecords,
 }
 
@@ -238,6 +247,11 @@ export type DataPageRow = {
 type DataTableParams = {
     manager: EntityManager
     tableId: string
+}
+
+type ClearFieldValuesParams = DataTableParams & {
+    fieldId: string
+    values: string[]
 }
 
 type ListRowsParams = DataTableParams & {
