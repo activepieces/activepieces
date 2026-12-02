@@ -517,9 +517,9 @@ export async function createPropertyDefinition(
 				  });
 		}
 		case 'date':
-			return Property.DateTime({
+			return Property.ShortText({
 				displayName: field.name,
-				description: 'Only the date is sent; the time is ignored.',
+				description: 'Date as YYYY-MM-DD. A date-time is cut to its date as written; the time is ignored.',
 				required: isRequired,
 			});
 
@@ -633,7 +633,7 @@ export function formatIssueFields(
 				break;
 
 			case 'date':
-				fieldsOutput[key] = dayjs(fieldInputValue).format('YYYY-MM-DD');
+				fieldsOutput[key] = toJiraDate({ value: fieldInputValue });
 				break;
 
 			case 'datetime':
@@ -691,6 +691,11 @@ export function transformCustomFields(
 	}
 
 	return result;
+}
+
+function toJiraDate({ value }: { value: unknown }): string {
+	const writtenDate = String(value).trim().match(/^\d{4}-\d{2}-\d{2}/);
+	return writtenDate ? writtenDate[0] : dayjs(String(value)).format('YYYY-MM-DD');
 }
 
 const ISSUE_OPTIONS_LIMIT = 1000;
