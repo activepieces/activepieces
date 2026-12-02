@@ -1,6 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils';
 import { ProjectCreditUsage } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { Coins } from 'lucide-react';
@@ -8,6 +7,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
+  DataTableColumnDef,
   CURSOR_QUERY_PARAM,
   DataTable,
   LIMIT_QUERY_PARAM,
@@ -112,7 +112,10 @@ function ProjectNameLink({
   );
 }
 
-const COLUMNS: ColumnDef<RowDataWithActions<ProjectUsageRow>, unknown>[] = [
+const COLUMNS: DataTableColumnDef<
+  RowDataWithActions<ProjectUsageRow>,
+  unknown
+>[] = [
   {
     accessorKey: 'projectName',
     header: () => <span className="text-sm">{t('Project')}</span>,

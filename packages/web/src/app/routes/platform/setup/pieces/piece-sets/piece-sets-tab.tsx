@@ -1,5 +1,4 @@
 import { PieceSelectionMode, PieceSet } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   CheckIcon,
@@ -22,6 +21,7 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import {
+  DataTableColumnDef,
   CURSOR_QUERY_PARAM,
   RowDataWithActions,
 } from '@/components/custom/data-table';
@@ -64,7 +64,7 @@ export const PieceSetsTab = () => {
 
   const pieceSets = useMemo(() => pieceSetsPage?.data ?? [], [pieceSetsPage]);
 
-  const columns: ColumnDef<RowDataWithActions<PieceSet>>[] = useMemo(
+  const columns: DataTableColumnDef<RowDataWithActions<PieceSet>>[] = useMemo(
     () => [
       {
         accessorKey: 'name',

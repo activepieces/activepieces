@@ -1,4 +1,4 @@
-import { Column } from '@tanstack/react-table';
+import { Column, RowData } from '@tanstack/react-table';
 import * as React from 'react';
 import { DateRange } from 'react-day-picker';
 import { useSearchParams } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { dataTableFilterUtils } from './data-table-filter-utils';
 import { DataTableInputPopover } from './data-table-input-popover';
 import { DataTableSelectPopover } from './data-table-select-popover';
 
+import type { DataTableFeatures } from '.';
 import { CURSOR_QUERY_PARAM } from '.';
 
 type DropdownFilterProps = {
@@ -46,16 +47,15 @@ export type DataTableFilterProps = {
   | CheckboxjhFilterProps
 );
 
-export function DataTableFilter<TData, TValue>({
+export function DataTableFilter<TData extends RowData, TValue>({
   title,
   column,
   accessorKey,
   ...props
 }: DataTableFilterProps & {
-  column?: Column<TData, TValue>;
+  column?: Column<DataTableFeatures, TData, TValue>;
   accessorKey: string;
 }) {
-  const facets = column?.getFacetedUniqueValues();
   const [searchParams, setSearchParams] = useSearchParams();
   const defaultValues =
     props.type === 'select' ? props.defaultValues : undefined;
@@ -141,7 +141,6 @@ export function DataTableFilter<TData, TValue>({
           selectedValues={selectedValues}
           options={props.options}
           handleFilterChange={handleFilterChange}
-          facets={facets}
         />
       );
     }

@@ -1,9 +1,11 @@
 import { McpOAuthGrant } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Clock, FolderOpen, Plug, User } from 'lucide-react';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -22,7 +24,7 @@ export function buildGrantsColumns({
 }: {
   currentUserId: string | undefined;
   onRevoke: (ids: string[]) => Promise<void>;
-}): ColumnDef<RowDataWithActions<McpOAuthGrant>, unknown>[] {
+}): DataTableColumnDef<RowDataWithActions<McpOAuthGrant>, unknown>[] {
   return [
     {
       accessorKey: 'client',

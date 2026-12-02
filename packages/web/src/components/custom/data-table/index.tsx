@@ -3,16 +3,33 @@
 import { apId, isNil, SeekPage } from '@activepieces/core-utils';
 import {
   CellContext,
-  ColumnDef as TanstackColumnDef,
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   HeaderContext,
+  TableFeatures,
+  ColumnDef,
+  Row,
   RowData,
+  columnFilteringFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFn_arrIncludes,
+  filterFn_equals,
+  filterFn_inDateRange,
+  filterFn_includesString,
+  filterFn_inNumberRange,
+  filterFn_weakEquals,
+  flexRender,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_datetime,
+  sortFn_text,
   SortingState,
-  useReactTable,
+  tableFeatures,
+  useTable,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from 'i18next';
@@ -64,16 +81,8 @@ type DataTableAction<TData extends DataWithId> = (
   row: RowDataWithActions<TData>,
 ) => React.ReactNode;
 
-type ColumnDef<TData, TValue> = TanstackColumnDef<TData, TValue> & {
-  notClickable?: boolean;
-};
-
-interface DataTableProps<
-  TData extends DataWithId,
-  TValue,
-  Keys extends string,
-> {
-  columns: ColumnDef<RowDataWithActions<TData>, TValue>[];
+interface DataTableProps<TData extends DataWithId, Keys extends string> {
+  columns: DataTableColumnDef<RowDataWithActions<TData>>[];
   page: SeekPage<TData> | undefined;
   onRowClick?: (
     row: RowDataWithActions<TData>,
@@ -121,11 +130,7 @@ export type BulkAction<TData extends DataWithId> = {
   ) => React.ReactNode;
 };
 
-export function DataTable<
-  TData extends DataWithId,
-  TValue,
-  Keys extends string,
->({
+export function DataTable<TData extends DataWithId, Keys extends string>({
   columns: columnsInitial,
   page,
   onRowClick,
@@ -157,14 +162,14 @@ export function DataTable<
   virtualizeRows = false,
   syncPagingWithPage = false,
   firstPageCursor,
-}: DataTableProps<TData, TValue, Keys>) {
+}: DataTableProps<TData, Keys>) {
   const hasActions = actions.length > 0;
   const columns = useMemo(() => {
     const columnsWithSelect = selectColumn
-      ? [selectColumnDef<TData, TValue>(), ...columnsInitial]
+      ? [selectColumnDef<TData>(), ...columnsInitial]
       : columnsInitial;
     return hasActions
-      ? [...columnsWithSelect, actionsColumnDef<TData, TValue>()]
+      ? [...columnsWithSelect, actionsColumnDef<TData>()]
       : columnsWithSelect;
   }, [columnsInitial, selectColumn, hasActions]);
 
@@ -231,7 +236,8 @@ export function DataTable<
     setTableData(enrichPageData(page?.data ?? []));
   }, [page?.data]);
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: tableData,
     columns,
     meta: { rowActions: actions },
@@ -240,15 +246,10 @@ export function DataTable<
       : undefined,
     manualPagination: virtualizeRows ? false : !clientPagination,
     manualFiltering: !clientFiltering,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    ...(clientFiltering && { getFilteredRowModel: getFilteredRowModel() }),
-    ...((clientPagination || virtualizeRows) && {
-      getPaginationRowModel: getPaginationRowModel(),
-    }),
     getRowId: getRowId ?? (() => apId()),
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize: virtualizeRows
           ? tableData.length || 1000
           : parseInt(startingLimit),
@@ -280,7 +281,7 @@ export function DataTable<
     });
   }, []);
 
-  const rowSelection = table.getState().rowSelection;
+  const rowSelection = table.state.rowSelection;
   const selectedRowOriginals = React.useMemo(
     () => table.getSelectedRowModel().rows.map((row) => row.original),
     [rowSelection, tableData],
@@ -311,7 +312,7 @@ export function DataTable<
         } else {
           newParams.delete('cursor');
         }
-        const pageSize = table.getState().pagination.pageSize;
+        const pageSize = table.state.pagination.pageSize;
         if (pageSize) {
           newParams.set('limit', `${pageSize}`);
         }
@@ -319,7 +320,7 @@ export function DataTable<
       },
       { replace: true },
     );
-  }, [currentCursor, table.getState().pagination.pageSize, hidePagination]);
+  }, [currentCursor, table.state.pagination.pageSize, hidePagination]);
 
   useEffect(() => {
     setTableData(
@@ -682,7 +683,7 @@ export function DataTable<
               {t('Rows per page')}
             </span>
             <Select
-              value={`${table.getState().pagination.pageSize}`}
+              value={`${table.state.pagination.pageSize}`}
               onValueChange={(value) => {
                 table.setPageSize(Number(value));
                 if (!clientPagination) {
@@ -691,9 +692,7 @@ export function DataTable<
               }}
             >
               <SelectTrigger size="sm" className="w-[70px]">
-                <SelectValue
-                  placeholder={table.getState().pagination.pageSize}
-                />
+                <SelectValue placeholder={table.state.pagination.pageSize} />
               </SelectTrigger>
               <SelectContent side="top">
                 {PAGE_SIZE_OPTIONS.map((pageSize) => (
@@ -762,11 +761,44 @@ const STICKY_HEADER_CLASS_NAME =
 
 export const PAGE_SIZE_OPTIONS = [10, 30, 50];
 
+const dataTableFeatures = tableFeatures({
+  columnFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns: {
+    arrIncludes: filterFn_arrIncludes,
+    equals: filterFn_equals,
+    inDateRange: filterFn_inDateRange,
+    includesString: filterFn_includesString,
+    inNumberRange: filterFn_inNumberRange,
+    weakEquals: filterFn_weakEquals,
+  },
+  columnSizingFeature,
+  columnVisibilityFeature,
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    datetime: sortFn_datetime,
+    text: sortFn_text,
+  },
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
+export type DataTableColumnDef<
+  TData extends RowData,
+  TValue = unknown,
+> = ColumnDef<DataTableFeatures, TData, TValue> & {
+  notClickable?: boolean;
+};
+
 export type { DataTableProps };
 
-function selectColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
-  RowDataWithActions<TData>,
-  TValue
+function selectColumnDef<TData extends DataWithId>(): DataTableColumnDef<
+  RowDataWithActions<TData>
 > {
   return {
     id: 'select',
@@ -780,9 +812,8 @@ function selectColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
   };
 }
 
-function actionsColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
-  RowDataWithActions<TData>,
-  TValue
+function actionsColumnDef<TData extends DataWithId>(): DataTableColumnDef<
+  RowDataWithActions<TData>
 > {
   return {
     accessorKey: '__actions',
@@ -794,9 +825,9 @@ function actionsColumnDef<TData extends DataWithId, TValue>(): ColumnDef<
   };
 }
 
-function SelectAllHeader<TData, TValue>({
+function SelectAllHeader<TData extends RowData, TValue>({
   table,
-}: HeaderContext<TData, TValue>) {
+}: HeaderContext<DataTableFeatures, TData, TValue>) {
   return (
     <div className="flex items-center h-full">
       <Checkbox
@@ -809,7 +840,9 @@ function SelectAllHeader<TData, TValue>({
   );
 }
 
-function SelectRowCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
+function SelectRowCell<TData extends RowData, TValue>({
+  row,
+}: CellContext<DataTableFeatures, TData, TValue>) {
   return (
     <div className="flex items-center h-full">
       <Checkbox
@@ -821,16 +854,16 @@ function SelectRowCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
   );
 }
 
-function RowActionsHeader<TData, TValue>({
+function RowActionsHeader<TData extends RowData, TValue>({
   column,
-}: HeaderContext<TData, TValue>) {
+}: HeaderContext<DataTableFeatures, TData, TValue>) {
   return <DataTableColumnHeader column={column} title="" />;
 }
 
-function RowActionsCell<TData, TValue>({
+function RowActionsCell<TData extends RowData, TValue>({
   row,
   table,
-}: CellContext<TData, TValue>) {
+}: CellContext<DataTableFeatures, TData, TValue>) {
   return (
     <div className="flex justify-end gap-4">
       {table.options.meta?.rowActions?.map((action, index) => (
@@ -841,7 +874,12 @@ function RowActionsCell<TData, TValue>({
 }
 
 declare module '@tanstack/react-table' {
-  interface TableMeta<TData extends RowData> {
-    rowActions?: ((row: TData) => React.ReactNode)[];
+  interface TableMeta<
+    in out TFeatures extends TableFeatures,
+    in out TData extends RowData,
+  > {
+    rowActions?: ((
+      row: Row<TFeatures, TData>['original'],
+    ) => React.ReactNode)[];
   }
 }

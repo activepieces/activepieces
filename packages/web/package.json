@@ -24,7 +24,7 @@
     "@tanstack/query-db-collection": "1.0.12",
     "@tanstack/react-db": "0.1.60",
     "@tanstack/react-query": "5.51.1",
-    "@tanstack/react-table": "8.19.2",
+    "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.13.11",
     "@tiptap/core": "3.30.5",
     "@tiptap/extension-bold": "3.30.5",

@@ -1,6 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
 import { ProjectRelease, ProjectReleaseType } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   ChevronDown,
@@ -16,7 +15,11 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  DataTable,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
@@ -50,7 +53,7 @@ const ProjectReleasesPage = () => {
   const { data, isLoading, isError, refetch } =
     projectReleaseQueries.useProjectReleases();
   const { data: projects } = projectCollectionUtils.useAll();
-  const columns: ColumnDef<RowDataWithActions<ProjectRelease>>[] = [
+  const columns: DataTableColumnDef<RowDataWithActions<ProjectRelease>>[] = [
     {
       accessorKey: 'name',
       size: 200,
