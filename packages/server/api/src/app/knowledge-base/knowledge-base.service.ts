@@ -5,7 +5,7 @@ import { SharedV3ProviderOptions } from '@ai-sdk/provider'
 import { EmbeddingModel, embedMany } from 'ai'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { FastifyBaseLogger } from 'fastify'
-import { In, IsNull, Not } from 'typeorm'
+import { And, In, IsNull, Not } from 'typeorm'
 import { aiProviderService } from '../ai/ai-provider-service'
 import { aiToolConfigService } from '../ai/ai-tool-config-service'
 import { repoFactory } from '../core/db/repo-factory'
@@ -402,7 +402,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     },
 
     async hasStaleChunks({ projectId, knowledgeBaseFileId, embeddedWith }: { projectId: string, knowledgeBaseFileId: string, embeddedWith: string }): Promise<boolean> {
-        return (await staleFileIdsOf({ projectId, embeddedWith })).has(knowledgeBaseFileId)
+        return kbChunkRepo().exists({ where: { projectId, knowledgeBaseFileId, embedding: Not(IsNull()), embeddedWith: And(Not(IsNull()), Not(embeddedWith)) } })
     },
 
     async extractChunks(params: { projectId: string, knowledgeBaseFileId: string }): Promise<string[]> {
