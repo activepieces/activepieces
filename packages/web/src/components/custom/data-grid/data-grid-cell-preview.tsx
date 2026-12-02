@@ -72,6 +72,7 @@ export function DataGridCellPreview<TData extends RowData>({
       aria-readonly={readOnly || undefined}
       data-slot="data-grid-cell"
       data-preview=""
+      data-testid={`data-grid-cell-${cell.row.id}-${columnId}`}
       data-row-id={cell.row.id}
       data-column-id={columnId}
       className={cn(

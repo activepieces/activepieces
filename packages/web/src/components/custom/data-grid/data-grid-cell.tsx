@@ -153,6 +153,7 @@ export function DataGridCell<TData extends RowData>({
       {...props}
       ref={composedRef}
       data-slot="data-grid-cell"
+      data-testid={`data-grid-cell-${rowId}-${columnId}`}
       data-row-id={rowId}
       data-column-id={columnId}
       data-editing={isEditing ? '' : undefined}
