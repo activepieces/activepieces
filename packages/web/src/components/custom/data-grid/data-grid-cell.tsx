@@ -171,16 +171,14 @@ export function DataGridCell<TData extends RowData>({
           "border-s": showStartBorder,
           "border-e": showEndBorder,
           "ring-1 ring-inset": isFocused || !!presence,
-          "ring-ring": isFocused,
-          "bg-background": !isTinted,
+          "ring-gray-8": isFocused,
+          "bg-gray-1": !isTinted,
           [CELL_TINTS.tinted]: isTinted,
           [CELL_TINTS.selected]: isSelectionTinted,
           [CELL_TINTS.activeSearchMatch]:
             isActiveSearchMatch && !isSelectionTinted,
           [CELL_TINTS.searchMatch]:
             isSearchMatch && !isActiveSearchMatch && !isSelectionTinted,
-          [CELL_TINTS.darkActiveSearchMatch]: isActiveSearchMatch,
-          [CELL_TINTS.darkSearchMatch]: isSearchMatch && !isActiveSearchMatch,
           "cursor-default": !isEditing,
           "pointer-coarse:text-base": isEditing,
           "**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:block **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:truncate":

@@ -38,7 +38,7 @@ const BADGE_CLASS_NAME = cn(
 );
 const OVERFLOW_BADGE_CLASS_NAME = cn(
   badgeVariants({ variant: "outline" }),
-  "mt-0.5 mb-px h-4.25 px-1.5 py-0 text-muted-foreground",
+  "mt-0.5 mb-px h-4.25 px-1.5 py-0 text-gray-11",
 );
 const BADGE_LIST_CLASS_NAME =
   "flex flex-wrap content-start items-center gap-x-1 overflow-hidden";
@@ -108,14 +108,12 @@ export function DataGridCellPreview<TData extends RowData>({
           grow,
           "border-s": showStartBorder,
           "border-e": showEndBorder,
-          "bg-background": !isTinted,
+          "bg-gray-1": !isTinted,
           [CELL_TINTS.tinted]: isTinted,
           [CELL_TINTS.selected]: isSelected,
           [CELL_TINTS.activeSearchMatch]: isActiveSearchMatch && !isSelected,
           [CELL_TINTS.searchMatch]:
             isSearchMatch && !isActiveSearchMatch && !isSelected,
-          [CELL_TINTS.darkActiveSearchMatch]: isActiveSearchMatch,
-          [CELL_TINTS.darkSearchMatch]: isSearchMatch && !isActiveSearchMatch,
         },
       )}
       style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
@@ -153,9 +151,9 @@ function getPreviewContent<TData extends RowData>({
             <span
               data-checked={isChecked ? "" : undefined}
               data-unchecked={isChecked ? undefined : ""}
-              className="group inline-flex h-[14px] w-[24px] shrink-0 items-center rounded-full border border-transparent data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80"
+              className="group inline-flex h-[14px] w-[24px] shrink-0 items-center rounded-full border border-transparent data-checked:bg-accent-9 data-unchecked:bg-gray-8"
             >
-              <span className="block size-3 rounded-full bg-background group-data-checked:translate-x-[calc(100%-2px)] rtl:group-data-checked:-translate-x-[calc(100%-2px)] dark:group-data-checked:bg-primary-foreground dark:group-data-unchecked:bg-foreground" />
+              <span className="block size-3 rounded-full bg-gray-1 group-data-checked:translate-x-[calc(100%-2px)] group-data-checked:bg-on-accent rtl:group-data-checked:-translate-x-[calc(100%-2px)]" />
             </span>
           ),
         };
@@ -166,7 +164,7 @@ function getPreviewContent<TData extends RowData>({
         content: (
           <span
             data-checked={isChecked ? "" : undefined}
-            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-primary dark:bg-input/30 data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary [&>svg]:size-3.5"
+            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-accent-9 data-checked:bg-accent-9 data-checked:text-on-accent [&>svg]:size-3.5"
           >
             {isChecked ? (
               <Check />
@@ -285,7 +283,7 @@ function getPreviewContent<TData extends RowData>({
           <div
             dir="auto"
             data-invalid={date && !parseLocalDate(date) ? "" : undefined}
-            className={cn(lineClampClassName, "data-invalid:text-destructive")}
+            className={cn(lineClampClassName, "data-invalid:text-danger-11")}
           >
             {formatDateForDisplay(date)}
           </div>
@@ -304,7 +302,7 @@ function getPreviewContent<TData extends RowData>({
           >
             <span
               data-invalid={getUrlHref(url) ? undefined : ""}
-              className="truncate text-primary underline decoration-primary/30 underline-offset-2 data-invalid:text-destructive data-invalid:decoration-destructive/50"
+              className="truncate text-accent-11 underline decoration-accent-7 underline-offset-2 data-invalid:text-danger-11 data-invalid:decoration-danger-7"
             >
               {url}
             </span>

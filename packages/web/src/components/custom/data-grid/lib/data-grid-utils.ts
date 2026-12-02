@@ -600,22 +600,17 @@ export function getColumnPinningStyle<TData extends RowData>(
     insetInlineEnd:
       isPinned === "end" ? `${column.getAfter("end")}px` : undefined,
     position: isPinned ? "sticky" : "relative",
-    background: "var(--background)",
+    background: "var(--gray-1)",
     width: column.getSize(),
     zIndex: isPinned ? 20 : undefined,
   };
 }
 
 export const CELL_TINTS = {
-  tinted: "bg-(--cell-tint,var(--background))",
-  selected:
-    "[--cell-tint:color-mix(in_srgb,var(--color-primary)_10%,var(--background))]",
-  activeSearchMatch: "[--cell-tint:var(--color-orange-200)]",
-  searchMatch: "[--cell-tint:var(--color-yellow-100)]",
-  darkActiveSearchMatch:
-    "dark:[--cell-tint:color-mix(in_srgb,var(--color-orange-900)_50%,var(--background))]",
-  darkSearchMatch:
-    "dark:[--cell-tint:color-mix(in_srgb,var(--color-yellow-900)_30%,var(--background))]",
+  tinted: "bg-(--cell-tint,var(--gray-1))",
+  selected: "[--cell-tint:var(--accent-3)]",
+  activeSearchMatch: "[--cell-tint:var(--warning-5)]",
+  searchMatch: "[--cell-tint:var(--warning-3)]",
 } as const;
 
 export function getCellLayoutStyle({

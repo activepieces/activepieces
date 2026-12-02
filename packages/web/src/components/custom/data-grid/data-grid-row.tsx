@@ -391,10 +391,10 @@ function DataGridUtilityCellImpl<TData extends RowData>({
         grow,
         "border-s": showStartBorder,
         "border-e": showEndBorder,
-        "bg-background": !isRowSelected,
+        "bg-gray-1": !isRowSelected,
         [CELL_TINTS.tinted]: isRowSelected,
         [CELL_TINTS.selected]: isRowSelected,
-        "ring-1 ring-ring ring-inset": isFocused,
+        "ring-1 ring-gray-8 ring-inset": isFocused,
       })}
       style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
     >

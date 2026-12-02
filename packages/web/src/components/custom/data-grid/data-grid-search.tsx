@@ -152,7 +152,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
     <div
       role="search"
       data-slot="data-grid-search"
-      className="absolute inset-e-4 top-4 z-50 flex animate-in flex-col gap-2 rounded-lg border bg-background p-2 shadow-lg fade-in-0 slide-in-from-top-2"
+      className="absolute inset-e-4 top-4 z-50 flex animate-in flex-col gap-2 rounded-lg border bg-panel p-2 shadow-lg fade-in-0 slide-in-from-top-2"
     >
       <div className="flex items-center gap-2">
         <Input
@@ -206,7 +206,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
       </div>
       <div
         role="status"
-        className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"
+        className="flex items-center gap-1 text-xs whitespace-nowrap text-gray-11"
       >
         {matchCount > 0 ? (
           <span>{`${matchIndex + 1} of ${matchCount}`}</span>

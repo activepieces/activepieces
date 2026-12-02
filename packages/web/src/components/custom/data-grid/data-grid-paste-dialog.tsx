@@ -98,7 +98,7 @@ function PasteDialogImpl<TData extends RowData>({
               <span className="text-sm leading-none font-medium">
                 Create new rows
               </span>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-gray-11">
                 Add {pasteDialog.rowsNeeded} new row
                 {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to the table and paste
                 all data
@@ -111,7 +111,7 @@ function PasteDialogImpl<TData extends RowData>({
               <span className="text-sm leading-none font-medium">
                 Keep current rows
               </span>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-gray-11">
                 Paste only what fits in the existing rows
               </span>
             </div>
@@ -133,11 +133,10 @@ function RadioItem({ className, ...props }: React.ComponentProps<"input">) {
     <input
       type="radio"
       className={cn(
-        "relative size-4 shrink-0 appearance-none rounded-full border border-input bg-background shadow-xs transition-[color,box-shadow] outline-none",
-        "text-primary focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "relative size-4 shrink-0 appearance-none rounded-full border border-gray-7 bg-field shadow-xs transition-[color,box-shadow] outline-none",
+        "text-accent-11 focus-visible:border-gray-8 focus-visible:ring-[3px] focus-visible:ring-gray-8/50",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        "checked:before:absolute checked:before:inset-s-1/2 checked:before:top-1/2 checked:before:size-2 checked:before:-translate-x-1/2 checked:before:-translate-y-1/2 checked:before:rounded-full checked:before:bg-primary checked:before:content-['']",
-        "dark:bg-input/30",
+        "checked:before:absolute checked:before:inset-s-1/2 checked:before:top-1/2 checked:before:size-2 checked:before:-translate-x-1/2 checked:before:-translate-y-1/2 checked:before:rounded-full checked:before:bg-accent-9 checked:before:content-['']",
         className,
       )}
       {...props}

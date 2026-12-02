@@ -104,7 +104,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         <DropdownMenuTrigger
           tabIndex={-1}
           className={cn(
-            "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-[state=open]:bg-accent/40 [&_svg]:size-4",
+            "flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset data-[state=open]:bg-gray-3 [&_svg]:size-4",
             isAnyColumnResizing && "pointer-events-none",
             className,
           )}
@@ -116,18 +116,18 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
               (columnVariant ? (
                 <Tooltip delayDuration={100}>
                   <TooltipTrigger asChild>
-                    <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <ColumnIcon className="size-3.5 shrink-0 text-gray-11" />
                   </TooltipTrigger>
                   <TooltipContent side="top">
                     <p>{columnVariant.label}</p>
                   </TooltipContent>
                 </Tooltip>
               ) : (
-                <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <ColumnIcon className="size-3.5 shrink-0 text-gray-11" />
               ))}
             <span className="truncate">{label}</span>
           </div>
-          <ChevronDownIcon className="shrink-0 text-muted-foreground" />
+          <ChevronDownIcon className="shrink-0 text-gray-11" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" sideOffset={1} className="w-60">
           <DataGridColumnMenuItems column={column} />
@@ -181,7 +181,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
       {canSort && (
         <DropdownMenuGroup>
           <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-gray-11 [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
             checked={sortDirection === "asc"}
             onSelect={() => onSortingChange("asc")}
           >
@@ -189,7 +189,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             Sort ascending
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-gray-11 [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
             checked={sortDirection === "desc"}
             onSelect={() => onSortingChange("desc")}
           >
@@ -198,7 +198,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           </DropdownMenuCheckboxItem>
           {sortDirection && (
             <DropdownMenuItem
-              className="[&_svg]:text-muted-foreground"
+              className="[&_svg]:text-gray-11"
               onSelect={() => column.clearSorting()}
             >
               <XIcon />
@@ -222,7 +222,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               return (
                 <DropdownMenuItem
                   key={side}
-                  className="[&_svg]:text-muted-foreground"
+                  className="[&_svg]:text-gray-11"
                   onSelect={() => column.pin(isPinned ? false : position)}
                 >
                   {isPinned ? (
@@ -242,7 +242,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           {(canSort || canPin) && <DropdownMenuSeparator />}
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="[&_svg]:text-muted-foreground"
+              className="[&_svg]:text-gray-11"
               disabled={!column.getCanMove(leftStep)}
               onSelect={() => column.move(leftStep)}
             >
@@ -250,7 +250,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
               Move left
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="[&_svg]:text-muted-foreground"
+              className="[&_svg]:text-gray-11"
               disabled={!column.getCanMove(-leftStep)}
               onSelect={() => column.move(-leftStep)}
             >
@@ -264,7 +264,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
         <>
           {(canSort || canPin || canOrder) && <DropdownMenuSeparator />}
           <DropdownMenuItem
-            className="[&_svg]:text-muted-foreground"
+            className="[&_svg]:text-gray-11"
             onSelect={() => column.toggleVisibility(false)}
           >
             <EyeOffIcon />
@@ -368,11 +368,11 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
       tabIndex={-1}
       className={cn(
-        "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-border transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-primary focus:bg-primary focus:outline-none",
+        "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-gray-6 transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-accent-9 focus:bg-accent-9 focus:outline-none",
         isNextColumnPinned
           ? "inset-e-0 after:-inset-s-4 after:inset-e-0"
           : "-inset-e-px after:-inset-x-2",
-        isResizing ? "z-30 bg-primary" : "z-10 opacity-0 hover:opacity-100",
+        isResizing ? "z-30 bg-accent-9" : "z-10 opacity-0 hover:opacity-100",
       )}
       onPointerDown={onPointerDown}
       onMouseDown={onResizeStart}

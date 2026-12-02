@@ -214,7 +214,7 @@ export function LongTextCell<TData extends RowData>(
         <Textarea
           aria-label={getColumnLabel(cell.column)}
           placeholder="Enter text..."
-          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
+          className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset dark:bg-transparent"
           ref={textareaRef}
           value={value}
           onBlur={onBlur}
@@ -418,7 +418,7 @@ export function UrlCell<TData extends RowData>(
             href={urlHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="truncate text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary/60 data-focused:text-foreground data-focused:decoration-foreground/50 data-focused:hover:decoration-foreground/70 data-invalid:cursor-not-allowed data-invalid:text-destructive data-invalid:decoration-destructive/50 data-invalid:hover:decoration-destructive/70"
+            className="truncate text-accent-11 underline decoration-accent-7 underline-offset-2 hover:decoration-accent-8 data-focused:text-gray-12 data-focused:decoration-gray-8 data-focused:hover:decoration-gray-9 data-invalid:cursor-not-allowed data-invalid:text-danger-11 data-invalid:decoration-danger-7 data-invalid:hover:decoration-danger-8"
             onClick={onLinkClick}
           >
             {displayValue}
@@ -520,7 +520,7 @@ export function BooleanCell<TData extends RowData>(
         <Checkbox
           aria-label={getColumnLabel(cell.column)}
           tabIndex={-1}
-          className="border-primary"
+          className="border-accent-9"
           checked={value}
           onCheckedChange={onCheckedChange}
           onClick={onControlClick}
@@ -798,7 +798,7 @@ export function MultiSelectCell<TData extends RowData>(
                 placeholder={
                   selectedValues.length > 0 ? undefined : "Search..."
                 }
-                className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
+                className="p-0! placeholder:text-gray-11 pointer-coarse:text-base"
               />
             </div>
             <CommandList className="max-h-full">
@@ -825,7 +825,7 @@ export function MultiSelectCell<TData extends RowData>(
                   <CommandGroup className="p-1.5">
                     <CommandItem
                       onSelect={clearAll}
-                      className="justify-center text-muted-foreground"
+                      className="justify-center text-gray-11"
                     >
                       Clear all
                     </CommandItem>
@@ -908,7 +908,7 @@ export function DateCell<TData extends RowData>(
         data-slot="data-grid-cell-content"
         dir="auto"
         data-invalid={isInvalidDate ? "" : undefined}
-        className="data-invalid:text-destructive"
+        className="data-invalid:text-danger-11"
       >
         {formatDateForDisplay(value)}
       </span>
@@ -1211,7 +1211,7 @@ export function FileCell<TData extends RowData>(
       onCancel={onCancel}
       onKeyDown={onWrapperKeyDown}
       className={cn({
-        "ring-1 ring-primary/80 ring-inset": isDraggingOver,
+        "ring-1 ring-accent-8 ring-inset": isDraggingOver,
       })}
     >
       {isEditing ? (
@@ -1240,22 +1240,22 @@ export function FileCell<TData extends RowData>(
               data-invalid={error ? "" : undefined}
               data-disabled={isPending ? "" : undefined}
               tabIndex={isDragging || isPending ? -1 : 0}
-              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-accent/30 focus-visible:border-ring/50 data-dragging:border-primary/30 data-dragging:bg-accent/30 data-invalid:border-destructive data-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50"
+              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-6 transition-colors outline-none hover:bg-gray-3 focus-visible:border-gray-8 data-dragging:border-accent-7 data-dragging:bg-gray-3 data-invalid:border-danger-9 data-invalid:ring-danger-9/20 data-disabled:pointer-events-none data-disabled:opacity-50"
               ref={dropzoneRef}
               onClick={onDropzoneClick}
               {...dropzoneDropProps}
               onKeyDown={onDropzoneKeyDown}
             >
-              <Upload className="size-8 text-muted-foreground" />
+              <Upload className="size-8 text-gray-11" />
               <div className="text-center text-sm">
                 <p className="font-medium">
                   {isDragging ? "Drop files here" : "Drag files here"}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-gray-11">
                   or click to browse
                 </p>
               </div>
-              <p id={descriptionId} className="text-xs text-muted-foreground">
+              <p id={descriptionId} className="text-xs text-gray-11">
                 {maxFileSize
                   ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
                   : maxFiles
@@ -1276,13 +1276,13 @@ export function FileCell<TData extends RowData>(
             {files.length > 0 && (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="text-xs font-medium text-gray-11">
                     {files.length} {files.length === 1 ? "file" : "files"}
                   </p>
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-6 text-xs text-muted-foreground"
+                    className="h-6 text-xs text-gray-11"
                     onClick={() =>
                       void deleteFiles(cellValue.map((file) => file.id))
                     }
@@ -1302,14 +1302,14 @@ export function FileCell<TData extends RowData>(
                       <div
                         key={file.id}
                         data-pending={isFilePending ? "" : undefined}
-                        className="flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5 data-pending:opacity-60"
+                        className="flex items-center gap-2 rounded-md border bg-gray-2 px-2 py-1.5 data-pending:opacity-60"
                       >
                         {FileIcon && (
-                          <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+                          <FileIcon className="size-4 shrink-0 text-gray-11" />
                         )}
                         <div className="flex-1 overflow-hidden">
                           <p className="truncate text-sm">{file.name}</p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-xs text-gray-11">
                             {isFileUploading
                               ? "Uploading..."
                               : isFileDeleting
@@ -1338,7 +1338,7 @@ export function FileCell<TData extends RowData>(
         </CellEditorPopover>
       ) : null}
       {isDraggingOver ? (
-        <div className="flex items-center justify-center gap-2 text-sm text-primary">
+        <div className="flex items-center justify-center gap-2 text-sm text-accent-11">
           <Upload className="size-4" />
           <span>Drop files here</span>
         </div>
@@ -1543,7 +1543,7 @@ function OverflowBadge({ count }: OverflowBadgeProps) {
     <Badge
       variant="outline"
       dir="ltr"
-      className={cn(CELL_BADGE_CLASS_NAME, "text-muted-foreground")}
+      className={cn(CELL_BADGE_CLASS_NAME, "text-gray-11")}
     >
       +{count}
     </Badge>

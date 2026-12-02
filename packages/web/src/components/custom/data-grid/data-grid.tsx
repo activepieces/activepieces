@@ -549,7 +549,7 @@ function DataGridViewport<TData extends RowData>({
           role="rowgroup"
           data-slot="data-grid-footer"
           ref={footerRef}
-          className="sticky bottom-0 z-30 grid border-t bg-background"
+          className="sticky bottom-0 z-30 grid border-t bg-gray-1"
         >
           <div
             role="row"
@@ -561,7 +561,7 @@ function DataGridViewport<TData extends RowData>({
             <div
               role="gridcell"
               tabIndex={0}
-              className="relative flex h-9 grow items-center bg-muted/30 transition-colors hover:bg-muted/50 focus:bg-muted/50 focus:outline-none"
+              className="relative flex h-9 grow items-center bg-gray-2 transition-colors hover:bg-gray-3 focus:bg-gray-3 focus:outline-none"
               style={{
                 width: table.getTotalSize(),
                 minWidth: table.getTotalSize(),
@@ -569,7 +569,7 @@ function DataGridViewport<TData extends RowData>({
               onClick={onRowAdd}
               onKeyDown={onFooterCellKeyDown}
             >
-              <div className="sticky inset-s-0 flex items-center gap-2 px-3 text-muted-foreground">
+              <div className="sticky inset-s-0 flex items-center gap-2 px-3 text-gray-11">
                 <Plus className="size-3.5" />
                 <span className="text-sm">Add row</span>
               </div>
@@ -758,7 +758,7 @@ function DataGridHeaderImpl<TData extends RowData>({
           role="rowgroup"
           data-slot="data-grid-header"
           ref={headerRef}
-          className="sticky top-0 z-30 grid border-b bg-background"
+          className="sticky top-0 z-30 grid border-b bg-gray-1"
         >
           {headerGroups.map((headerGroup, rowIndex) => (
             <div
@@ -837,7 +837,7 @@ function DataGridHeaderImpl<TData extends RowData>({
                         typeof header.column.columnDef.header !== "string" ? (
                         <div
                           className={cn(
-                            "size-full px-3 py-1.5 group-focus-within/header:ring-1 group-focus-within/header:ring-ring group-focus-within/header:ring-inset",
+                            "size-full px-3 py-1.5 group-focus-within/header:ring-1 group-focus-within/header:ring-gray-8 group-focus-within/header:ring-inset",
                             cornerClassName,
                           )}
                         >
