@@ -86,7 +86,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const canDrag = column.getCanOrder();
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
-  const [isDropTarget, setIsDropTarget] = React.useState(false);
+  const [dropSide, setDropSide] = React.useState<DropSide | null>(null);
 
   const onDragStart = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
@@ -105,9 +105,15 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
       }
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
-      setIsDropTarget(true);
+      if (isDragging) {
+        return;
+      }
+      const { left, width } = event.currentTarget.getBoundingClientRect();
+      setDropSide(
+        event.clientX < left + width / 2 ? DropSide.BEFORE : DropSide.AFTER,
+      );
     },
-    [canDrag],
+    [canDrag, isDragging],
   );
 
   const onDragLeave = React.useCallback(
@@ -118,16 +124,16 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
       ) {
         return;
       }
-      setIsDropTarget(false);
+      setDropSide(null);
     },
     [],
   );
 
   const onDrop = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
-      setIsDropTarget(false);
+      setDropSide(null);
       const draggedColumnId = event.dataTransfer.getData(COLUMN_DRAG_TYPE);
-      if (!draggedColumnId || draggedColumnId === column.id) {
+      if (!draggedColumnId || draggedColumnId === column.id || !dropSide) {
         return;
       }
       event.preventDefault();
@@ -136,10 +142,11 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           columnIds: getOrderedLeafColumnIds({ table, previous }),
           draggedColumnId,
           targetColumnId: column.id,
+          side: dropSide,
         }),
       );
     },
-    [table, column.id],
+    [table, column.id, dropSide],
   );
 
   const onTriggerPointerDown = React.useCallback(
@@ -182,11 +189,14 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           className={cn(
-            'flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset [&_svg]:size-4',
+            'relative flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset [&_svg]:size-4',
             isMenuOpen && 'bg-gray-3',
             isAnyColumnResizing && 'pointer-events-none',
             isDragging && 'opacity-50',
-            isDropTarget && 'bg-gray-4',
+            dropSide &&
+              'before:absolute before:inset-y-0 before:w-0.5 before:bg-accent-9',
+            dropSide === DropSide.BEFORE && 'before:left-0',
+            dropSide === DropSide.AFTER && 'before:right-0',
             className,
           )}
           onPointerDown={onTriggerPointerDown}
@@ -438,18 +448,26 @@ function moveColumnTo({
   columnIds,
   draggedColumnId,
   targetColumnId,
+  side,
 }: {
   columnIds: string[];
   draggedColumnId: string;
   targetColumnId: string;
+  side: DropSide;
 }): string[] {
-  const targetIndex = columnIds.indexOf(targetColumnId);
   const others = columnIds.filter((id) => id !== draggedColumnId);
+  const insertIndex =
+    others.indexOf(targetColumnId) + (side === DropSide.AFTER ? 1 : 0);
   return [
-    ...others.slice(0, targetIndex),
+    ...others.slice(0, insertIndex),
     draggedColumnId,
-    ...others.slice(targetIndex),
+    ...others.slice(insertIndex),
   ];
+}
+
+enum DropSide {
+  BEFORE = 'BEFORE',
+  AFTER = 'AFTER',
 }
 
 const COLUMN_DRAG_TYPE = 'application/x-data-grid-column';
