@@ -5,7 +5,7 @@ import { FastifyBaseLogger } from 'fastify'
 import pLimit from 'p-limit'
 import { ArrayContains, In, IsNull, Not, Repository, SelectQueryBuilder } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
-import { distributedLock } from '../../database/redis-connections'
+import { distributedLock, distributedStore } from '../../database/redis-connections'
 import { fileCompressor } from '../../file/file-compressor'
 import { fileService, getEffectiveExecutionDataRetentionDays } from '../../file/file.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
@@ -16,6 +16,7 @@ import { AppSystemProp } from '../../helper/system/system-props'
 import { assertRunCreditsNotExceeded, CreditCheckSpeed, shouldBlockRunOnCredits } from '../../platform/billing-provider'
 import { projectService } from '../../project/project-service'
 import { waitpointService } from '../../waitpoints/waitpoint-service'
+import { redisMetadataKey, RunsMetadataUpsertData } from '../../workers/job'
 import { jobQueue, JobType } from '../../workers/job-queue/job-queue'
 import { payloadOffloader } from '../../workers/payload-offloader'
 import { flowService } from '../flow/flow.service'
@@ -272,8 +273,16 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             throw canceChildlPromises.find(r => r.status === 'rejected')!.reason
         }
     },
-    async existsBy({ id, projectId }: ExistsByParams): Promise<boolean> {
-        return flowRunRepo().existsBy({ id, projectId })
+    async existsBy(runId: FlowRunId): Promise<boolean> {
+        return flowRunRepo().existsBy({ id: runId })
+    },
+    async getLatestStatus({ id, projectId }: GetLatestStatusParams): Promise<FlowRunStatus | null> {
+        const pendingMetadata = await distributedStore.hgetJson<RunsMetadataUpsertData>(redisMetadataKey({ projectId, runId: id }))
+        if (!isNil(pendingMetadata?.status)) {
+            return pendingMetadata.status
+        }
+        const flowRun = await flowRunRepo().findOne({ where: { id, projectId }, select: { status: true } })
+        return flowRun?.status ?? null
     },
     async bulkArchive(params: BulkArchiveActionParams): Promise<void> {
         const filteredFlowRuns = await filterFlowRunsAndApplyFilters(params)
@@ -967,7 +976,7 @@ type StartParams = {
 
 
 
-type ExistsByParams = {
+type GetLatestStatusParams = {
     id: FlowRunId
     projectId: ProjectId
 }

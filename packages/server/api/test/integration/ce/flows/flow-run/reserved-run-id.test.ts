@@ -1,7 +1,11 @@
 import { apId } from '@activepieces/core-utils'
-import { Flow, FlowStatus, FlowVersion, FlowVersionState, PARENT_RUN_ID_HEADER, RunEnvironment, StreamStepProgress } from '@activepieces/shared'
+import { Flow, FlowRunStatus, FlowStatus, FlowVersion, FlowVersionState, PARENT_RUN_ID_HEADER, RunEnvironment, StreamStepProgress, SubmitPayloadsRequest } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { flowRunService } from '../../../../../src/app/flows/flow-run/flow-run-service'
+import { runsMetadataQueue } from '../../../../../src/app/flows/flow-run/flow-runs-queue'
+import { QueueName } from '../../../../../src/app/workers/job'
+import { jobQueue } from '../../../../../src/app/workers/job-queue/job-queue'
 import { createHandlers } from '../../../../../src/app/workers/rpc/worker-rpc-service'
 import { db } from '../../../../helpers/db'
 import { createMockFlow, createMockFlowVersion } from '../../../../helpers/mocks'
@@ -51,29 +55,42 @@ describe('Reserved run id for a subflow call', () => {
         expect(response.json()).toEqual({})
     })
 
-    it('starts the first payload under the reserved id, and only once', async () => {
+    it('does not start the reserved run again after a worker took its job', async () => {
         const { flowVersion } = await createPublishedFlow({ projectId: ctx.project.id })
-        const parentRunId = apId()
         const reservedRunId = apId()
         const handlers = createHandlers(app.log)
-        const request = {
-            flowVersionId: flowVersion.id,
-            projectId: ctx.project.id,
-            payloads: [{ data: { item: 1 } }],
-            environment: RunEnvironment.TESTING,
-            streamStepProgress: StreamStepProgress.NONE,
-            parentRunId,
-            failParentOnFailure: false,
-            reservedRunId,
+        const request = productionRequest({ flowVersionId: flowVersion.id, projectId: ctx.project.id, reservedRunId })
+        const metadataQueue = runsMetadataQueue(app.log).get()
+
+        await metadataQueue.pause()
+        try {
+            const firstRuns = await handlers.submitPayloads(request)
+            await runsMetadataQueue(app.log).add({ id: reservedRunId, projectId: ctx.project.id, status: FlowRunStatus.RUNNING })
+            const retriedRuns = await handlers.submitPayloads(request)
+
+            expect(firstRuns.map((run) => run.id)).toEqual([reservedRunId])
+            expect(retriedRuns).toEqual([])
+            expect(await flowRunService(app.log).getLatestStatus({ id: reservedRunId, projectId: ctx.project.id })).toBe(FlowRunStatus.RUNNING)
         }
+        finally {
+            await metadataQueue.resume()
+        }
+    })
 
-        const firstRuns = await handlers.submitPayloads(request)
-        const secondRuns = await handlers.submitPayloads(request)
+    it('queues the job again when a retry finds the reserved run still queued without a job', async () => {
+        const { flowVersion } = await createPublishedFlow({ projectId: ctx.project.id })
+        const reservedRunId = apId()
+        const handlers = createHandlers(app.log)
+        const request = productionRequest({ flowVersionId: flowVersion.id, projectId: ctx.project.id, reservedRunId })
+        const queue = await jobQueue(app.log).getOrCreateQueue({ queueName: QueueName.WORKER_JOBS })
 
-        expect(firstRuns.map((run) => run.id)).toEqual([reservedRunId])
-        expect(secondRuns).toEqual([])
-        const children = await db.findBy<{ id: string }>('flow_run', { parentRunId, projectId: ctx.project.id })
-        expect(children.map((run) => run.id)).toEqual([reservedRunId])
+        await handlers.submitPayloads(request)
+        expect(await queue.getJob(reservedRunId)).toBeDefined()
+        await queue.remove(reservedRunId)
+        const retriedRuns = await handlers.submitPayloads(request)
+
+        expect(retriedRuns.map((run) => run.id)).toEqual([reservedRunId])
+        expect(await queue.getJob(reservedRunId)).toBeDefined()
     })
 
     it('gives the reserved id to the first payload only', async () => {
@@ -96,6 +113,19 @@ describe('Reserved run id for a subflow call', () => {
     })
 })
 
+function productionRequest({ flowVersionId, projectId, reservedRunId }: ProductionRequestParams): SubmitPayloadsRequest {
+    return {
+        flowVersionId,
+        projectId,
+        payloads: [{ data: { item: 1 } }],
+        environment: RunEnvironment.PRODUCTION,
+        streamStepProgress: StreamStepProgress.NONE,
+        parentRunId: apId(),
+        failParentOnFailure: false,
+        reservedRunId,
+    }
+}
+
 async function createPublishedFlow({ projectId }: { projectId: string }): Promise<{ flow: Flow, flowVersion: FlowVersion }> {
     const flow = createMockFlow({ projectId, status: FlowStatus.ENABLED })
     await db.save('flow', flow)
@@ -103,4 +133,10 @@ async function createPublishedFlow({ projectId }: { projectId: string }): Promis
     await db.save('flow_version', flowVersion)
     await db.update('flow', flow.id, { publishedVersionId: flowVersion.id })
     return { flow, flowVersion }
+}
+
+type ProductionRequestParams = {
+    flowVersionId: string
+    projectId: string
+    reservedRunId: string
 }

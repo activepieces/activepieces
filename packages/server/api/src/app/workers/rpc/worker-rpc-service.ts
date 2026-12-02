@@ -1,11 +1,11 @@
 import { assertNotNullOrUndefined, isNil, spreadIfDefined } from '@activepieces/core-utils'
 import { apVersionUtil, onCallService, UNKNOWN_VERSION } from '@activepieces/server-utils'
-import { AgentRunSource, ExecutionType, FileCompression, FileLocation, FileType, FlowOperationType, FlowStatus, WebsocketClientEvent, WorkerToApiContract } from '@activepieces/shared'
+import { AgentRunSource, ExecutionType, FileCompression, FileLocation, FileType, FlowOperationType, FlowRun, FlowRunStatus, FlowStatus, SubmitPayloadsRequest, WebsocketClientEvent, WorkerToApiContract } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { Socket } from 'socket.io'
 import { aiRpcHandlers } from '../../ai/ai-rpc-handlers'
 import { websocketService } from '../../core/websockets.service'
-import { distributedStore, redisConnections } from '../../database/redis-connections'
+import { distributedLock, distributedStore, redisConnections } from '../../database/redis-connections'
 import { agentHelpers } from '../../ee/agent/agent-helpers'
 import { agentRpcHandlers } from '../../ee/agent/agent-rpc-handlers'
 import { chatPersonalizationService } from '../../ee/agent/personalization/chat-personalization-service'
@@ -102,58 +102,14 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         },
 
         async submitPayloads(input) {
-            const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure, reservedRunId } = input
-
-            const flowVersion = await flowVersionService(log).getOne(flowVersionId)
-            if (!flowVersion) {
-                return []
+            if (isNil(input.reservedRunId)) {
+                return startRunsForPayloads({ input, log })
             }
-
-            const platformId = await projectService(log).getPlatformId(projectId)
-            const filterPayloads = await dedupeService.filterUniquePayloads(flowVersionId, payloads)
-            const reservedRunAlreadyStarted = !isNil(reservedRunId) && await flowRunService(log).existsBy({ id: reservedRunId, projectId })
-            const payloadsToStart = reservedRunAlreadyStarted ? filterPayloads.slice(1) : filterPayloads
-            const firstRunId = reservedRunAlreadyStarted ? undefined : reservedRunId
-
-            const creditsExhausted = await shouldBlockRunOnCredits({
-                platformId,
-                environment,
-                creditCheckSpeed: CreditCheckSpeed.BACKGROUND,
-                log: log.child({ rpc: 'submitPayloads', flowVersion: { id: flowVersionId } }),
+            return distributedLock(log).runExclusive({
+                key: `reserved_run_${input.reservedRunId}`,
+                timeoutInSeconds: 60,
+                fn: () => startRunsForPayloads({ input, log }),
             })
-
-            const flowRuns = await Promise.all(
-                payloadsToStart.map((payload, index) =>
-                    creditsExhausted
-                        ? flowRunService(log).createQuotaExceededRun({
-                            id: index === 0 ? firstRunId : undefined,
-                            flowVersion,
-                            payload,
-                            projectId,
-                            environment,
-                            parentRunId,
-                            failParentOnFailure,
-                            shouldExecuteTriggerOnRetry: false,
-                        })
-                        : flowRunService(log).start({
-                            id: index === 0 ? firstRunId : undefined,
-                            flowId: flowVersion.flowId,
-                            environment,
-                            flowVersionId,
-                            payload,
-                            projectId,
-                            platformId,
-                            httpRequestId,
-                            workerHandlerId: undefined,
-                            executionType: ExecutionType.BEGIN,
-                            streamStepProgress,
-                            executeTrigger: false,
-                            parentRunId,
-                            failParentOnFailure,
-                        }),
-                ),
-            )
-            return flowRuns
         },
 
         async savePayloads(input) {
@@ -477,6 +433,62 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
     }
 }
 
+async function startRunsForPayloads({ input, log }: StartRunsForPayloadsParams): Promise<FlowRun[]> {
+    const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure, reservedRunId } = input
+
+    const flowVersion = await flowVersionService(log).getOne(flowVersionId)
+    if (!flowVersion) {
+        return []
+    }
+
+    const platformId = await projectService(log).getPlatformId(projectId)
+    const filterPayloads = await dedupeService.filterUniquePayloads(flowVersionId, payloads)
+    const reservedRunStatus = isNil(reservedRunId) ? null : await flowRunService(log).getLatestStatus({ id: reservedRunId, projectId })
+    const reservedRunAlreadyStarted = !isNil(reservedRunStatus) && reservedRunStatus !== FlowRunStatus.QUEUED
+    const payloadsToStart = reservedRunAlreadyStarted ? filterPayloads.slice(1) : filterPayloads
+    const firstRunId = reservedRunAlreadyStarted ? undefined : reservedRunId
+
+    const creditsExhausted = await shouldBlockRunOnCredits({
+        platformId,
+        environment,
+        creditCheckSpeed: CreditCheckSpeed.BACKGROUND,
+        log: log.child({ rpc: 'submitPayloads', flowVersion: { id: flowVersionId } }),
+    })
+
+    const flowRuns = await Promise.all(
+        payloadsToStart.map((payload, index) =>
+            creditsExhausted
+                ? flowRunService(log).createQuotaExceededRun({
+                    id: index === 0 ? firstRunId : undefined,
+                    flowVersion,
+                    payload,
+                    projectId,
+                    environment,
+                    parentRunId,
+                    failParentOnFailure,
+                    shouldExecuteTriggerOnRetry: false,
+                })
+                : flowRunService(log).start({
+                    id: index === 0 ? firstRunId : undefined,
+                    flowId: flowVersion.flowId,
+                    environment,
+                    flowVersionId,
+                    payload,
+                    projectId,
+                    platformId,
+                    httpRequestId,
+                    workerHandlerId: undefined,
+                    executionType: ExecutionType.BEGIN,
+                    streamStepProgress,
+                    executeTrigger: false,
+                    parentRunId,
+                    failParentOnFailure,
+                }),
+        ),
+    )
+    return flowRuns
+}
+
 // Binds conversation/run/platform/user to the per-call logger so every chat RPC
 // log line correlates with the worker turn and the analyze-logs timeline.
 function agentRpcLog(log: FastifyBaseLogger, ids: { conversationId?: string, runId?: string, platformId?: string, userId?: string }): FastifyBaseLogger {
@@ -493,4 +505,9 @@ type WorkerVersionGateParams = {
     workerVersion: string | undefined
     workerId?: string
     rpcMethod: string
+}
+
+type StartRunsForPayloadsParams = {
+    input: SubmitPayloadsRequest
+    log: FastifyBaseLogger
 }
