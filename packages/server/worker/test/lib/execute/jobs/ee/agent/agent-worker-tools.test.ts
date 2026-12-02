@@ -710,11 +710,34 @@ describe('agentWorkerTools', () => {
             expect(result).toEqual({ error: 'Could not read file missing. Use the fileId from an "Output cut" notice in this conversation.' })
         })
 
+        it('prefixes an identical consecutive call and not a call with a changed offset', async () => {
+            const taintState = { tainted: false }
+            const readFile = vi.fn(async () => Buffer.from(JSON.stringify({ rows: Array.from({ length: 50 }, (_, id) => ({ id })) }), 'utf8'))
+            const tools = agentWorkerTools.createResultTools({ readFile, taintState })
+            const first = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', limit: 10 }, callOptions)
+            taintState.tainted = false
+            const repeat = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', limit: 10 }, callOptions)
+            const next = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', offset: 10, limit: 10 }, callOptions)
+            expect(taintState.tainted).toBe(true)
+            expect(first).not.toContain('Same call as before')
+            expect(repeat).toBe(`Same call as before, same answer. Change where, search or offset.\n${first}`)
+            expect(next).not.toContain('Same call as before')
+        })
+
+        it('names the single loaded file when the fileId is a placeholder', async () => {
+            const readFile = vi.fn(async () => Buffer.from(JSON.stringify({ rows: [{ id: 1 }] }), 'utf8'))
+            const tools = agentWorkerTools.createResultTools({ readFile, taintState: { tainted: false } })
+            await tools.ap_read_result.execute?.({ fileId: 'file_7' }, callOptions)
+            expect(await tools.ap_read_result.execute?.({ fileId: '<fileId>' }, callOptions)).toEqual({ error: 'fileId "<fileId>" is not a saved file. Use fileId "file_7".' })
+            expect(await tools.ap_read_result.execute?.({ fileId: '' }, callOptions)).toEqual({ error: 'fileId "" is not a saved file. Use fileId "file_7".' })
+            expect(readFile).toHaveBeenCalledTimes(1)
+        })
+
         it('passes path, fields, where, search, offset and limit through to the reader', async () => {
             const rows = Array.from({ length: 30 }, (_, index) => ({ id: index, status: index % 2 === 0 ? 'open' : 'closed', owner: { name: `owner ${index}` } }))
             const tools = agentWorkerTools.createResultTools({ readFile: async () => Buffer.from(JSON.stringify({ rows }), 'utf8'), taintState: { tainted: false } })
             const result = await tools.ap_read_result.execute?.({ fileId: 'f1', path: 'rows', fields: ['id'], where: { status: 'open' }, search: 'owner 1', offset: 1, limit: 2 }, callOptions)
-            expect(result).toBe('Items 2–3 of 5 matching {"status":"open"} and "owner 1" at "rows":\n[{"id":12},{"id":14}]\n\n[More: 2 left — next call: ap_read_result({"fileId":"f1","path":"rows","fields":["id"],"where":{"status":"open"},"search":"owner 1","offset":3,"limit":2})]')
+            expect(result).toBe('5 items match {"status":"open"} and "owner 1" at "rows". Showing 2–3:\n[{"id":12},{"id":14}]\n\n[More: 2 left — next call: ap_read_result({"fileId":"f1","path":"rows","fields":["id"],"where":{"status":"open"},"search":"owner 1","offset":3,"limit":2})]')
         })
     })
 

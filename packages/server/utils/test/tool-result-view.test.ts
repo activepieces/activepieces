@@ -116,15 +116,15 @@ describe('toolResultView', () => {
         const stored = { rows: [{ id: 1, status: 'open', owner: { id: 7 } }, { id: 2, status: 'closed', owner: { id: 7 } }, { id: 3, status: 'open', owner: { id: 8 } }] }
 
         const open = toolResultView.read({ stored, fileId: 'f1', path: 'rows', where: { status: 'open' }, fields: ['id'] })
-        expect(open).toContain('Items 1–2 of 2 matching {"status":"open"} at "rows":\n[{"id":1},{"id":3}]')
+        expect(open).toContain('2 items match {"status":"open"} at "rows". Showing 1–2:\n[{"id":1},{"id":3}]')
         expect(toolResultView.read({ stored, fileId: 'f1', path: 'rows', where: { 'owner.id': 7, status: 'open' }, fields: ['id'] })).toContain('[{"id":1}]')
     })
 
     it('combines where with search and keeps both in the next-page call', () => {
         const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', where: { 'properties.notes': 'x'.repeat(500) }, search: 'lead1', fields: ['id'], limit: 2 })
 
-        expect(text).toContain('of 11 matching {"properties.notes":"')
-        expect(text).toContain('and "lead1" at "records"')
+        expect(text.startsWith('11 items match {"properties.notes":"')).toBe(true)
+        expect(text).toContain('and "lead1" at "records". Showing 1–2:')
         expect(text).toContain('"where":{"properties.notes":"')
         expect(text).toContain('"search":"lead1","offset":2,"limit":2')
     })
@@ -156,17 +156,24 @@ describe('toolResultView', () => {
         }
     })
 
-    it('treats an empty where as no filter and names the next offset in the More footer', () => {
+    it('answers an empty where with guidance naming the first item\'s keys and no items', () => {
         const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', where: {}, fields: ['id'], limit: 2 })
 
-        expect(text).toBe('Items 1–2 of 50 at "records":\n[{"id":"r0"},{"id":"r1"}]\n\n[More: 48 left — next call: ap_read_result({"fileId":"f1","path":"records","fields":["id"],"offset":2,"limit":2})]')
+        expect(text).toBe('where is empty, so nothing was filtered. Put a field and value in it, e.g. {"where":{"id":"r0"}}, or leave where out and use search or offset. Keys: id, name, properties.')
+    })
+
+    it('leads a search header with the match count', () => {
+        const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', search: 'lead1', fields: ['id'], limit: 2 })
+
+        expect(text.startsWith('11 items match "lead1" at "records". Showing 1–2:\n[{"id":"r1"},{"id":"r10"}]')).toBe(true)
+        expect(text).toContain('[More: 9 left — next call: ap_read_result(')
     })
 
     it('reads a JSON string leaf as the list it holds', () => {
         const rows = [{ id: 1, tag: 'a' }, { id: 2, tag: 'b' }, { id: 3, tag: 'a' }]
         const stored = { response: { body: JSON.stringify(rows) } }
 
-        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body', where: { tag: 'a' }, fields: ['id'] })).toContain('Items 1–2 of 2 matching {"tag":"a"} at "response.body":\n[{"id":1},{"id":3}]')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body', where: { tag: 'a' }, fields: ['id'] })).toContain('2 items match {"tag":"a"} at "response.body". Showing 1–2:\n[{"id":1},{"id":3}]')
         expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body[1].tag' })).toContain('b')
     })
 })

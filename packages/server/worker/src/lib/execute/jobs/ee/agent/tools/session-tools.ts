@@ -133,25 +133,34 @@ export function createResultTools({ readFile, taintState }: {
     taintState: TaintState
 }): ToolSet {
     const loaded = new Map<string, unknown>()
+    const previous = { args: '' }
     return {
         [READ_RESULT_TOOL_NAME]: tool({
-            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Use this instead of calling the tool again.\nCount or find items with where, e.g. {"fileId":"…","path":"content","where":{"albumId":37},"limit":1}: the header says how many match.\nTo page, follow the offset in the [More: …] footer; repeating the same offset returns the same items.',
+            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Use this instead of calling the tool again.\nCount or find items with where, e.g. {"fileId":"…","path":"content","where":{"albumId":37},"limit":1}: the header says how many match.\nText match (e.g. emails ending ".biz"): use search.\nTo page, follow the offset in the [More: …] footer; repeating the same offset returns the same items.',
             inputSchema: z.object({
                 fileId: z.string().describe('The fileId from the "Output cut" notice'),
                 path: z.string().optional().describe('Where to read in a JSON result, e.g. "records", "messages[3].payload.headers". Omit for the root.'),
                 fields: z.array(z.string()).optional().describe('Keys to keep from each item or the object, dotted for nested ones, e.g. ["id", "name", "properties.email"]'),
-                where: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('Keep only list items whose fields equal these values, dotted keys allowed, e.g. {"status": "open", "owner.id": 7}'),
+                where: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('At least one field and value; keeps list items whose fields equal them, dotted keys allowed, e.g. {"status": "open", "owner.id": 7}. Leave it out to keep all items.'),
                 search: z.string().optional().describe('Only items or lines containing this text, case-insensitive'),
                 offset: z.number().int().min(0).optional().describe('First item (JSON list) or line (text) to return, 0-based'),
                 limit: z.number().int().min(1).max(500).optional().describe('How many items or lines (default 20 items / 200 lines)'),
             }),
             execute: async ({ fileId, path, fields, where, search, offset, limit }) => {
                 taintState.tainted = true
+                const knownIds = [...loaded.keys()]
+                if (isPlaceholderFileId(fileId) && knownIds.length === 1) {
+                    return { error: `fileId "${fileId}" is not a saved file. Use fileId "${knownIds[0]}".` }
+                }
                 const { data: stored, error } = await tryCatch(() => cachedResultFile({ loaded, readFile, fileId }))
                 if (error || isNil(stored)) {
                     return { error: `Could not read file ${fileId}. Use the fileId from an "Output cut" notice in this conversation.` }
                 }
-                return toolResultView.read({ stored, fileId, ...spreadIfDefined('path', path), ...spreadIfDefined('fields', fields), ...spreadIfDefined('where', where), ...spreadIfDefined('search', search), ...spreadIfDefined('offset', offset), ...spreadIfDefined('limit', limit) })
+                const args = JSON.stringify({ fileId, path, fields, where, search, offset, limit })
+                const repeated = args === previous.args
+                previous.args = args
+                const output = toolResultView.read({ stored, fileId, ...spreadIfDefined('path', path), ...spreadIfDefined('fields', fields), ...spreadIfDefined('where', where), ...spreadIfDefined('search', search), ...spreadIfDefined('offset', offset), ...spreadIfDefined('limit', limit) })
+                return repeated ? `${REPEATED_CALL_NOTE}\n${output}` : output
             },
         }),
     }
@@ -268,6 +277,10 @@ export function createStructuredOutputTool({ fields, capture }: {
     }
 }
 
+function isPlaceholderFileId(fileId: string): boolean {
+    return fileId.trim().length === 0 || fileId.trim().startsWith('<')
+}
+
 async function cachedResultFile({ loaded, readFile, fileId }: { loaded: Map<string, unknown>, readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
     if (loaded.has(fileId)) {
         return loaded.get(fileId)
@@ -363,6 +376,7 @@ function readableLabel(name: string): string {
     return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
 }
 
+const REPEATED_CALL_NOTE = 'Same call as before, same answer. Change where, search or offset.'
 const FIRST_CARD_FIELDS_NOTE = 'No build card is showing yet, so this first call needs flowName, tagline, iconName and steps. Send them all once; later calls only need what changed.'
 const MISSING_CARD_NOTE = 'No build card is showing. Call ap_set_build_plan now with phase "building", a short flowName, tagline and iconName; its rows fill in from what you build.'
 

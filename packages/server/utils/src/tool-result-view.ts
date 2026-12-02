@@ -9,8 +9,7 @@ function modelVisibleBytes(result: unknown): number | null {
     return largeResultUtils.byteSizeOf(textOf(result) ?? result)
 }
 
-function read({ stored, fileId, path, fields, where: rawWhere, offset = 0, limit, search }: ReadParams): string {
-    const where = isNil(rawWhere) || Object.keys(rawWhere).length === 0 ? undefined : rawWhere
+function read({ stored, fileId, path, fields, where, offset = 0, limit, search }: ReadParams): string {
     const { text, json, textIsJson } = payloadOf(stored)
     const wantsJson = json !== null && (isNil(text) || textIsJson || !isNil(path) || (fields?.length ?? 0) > 0 || !isNil(where))
     if (!wantsJson) {
@@ -87,6 +86,9 @@ function readJson({ payload, fileId, path, fields, where, offset, limit, search,
     if (!Array.isArray(target)) {
         return fitted({ header: `Value at ${location}:`, value: pick({ value: target, fields }), footer: missingFieldsNote({ values: [target], fields }), budget })
     }
+    if (!isNil(where) && Object.keys(where).length === 0) {
+        return emptyWhereGuidance({ first: target[0] })
+    }
     const needle = search?.toLowerCase()
     const matching = target.filter((item) => matchesWhere({ item, where }) && matchesSearch({ item, needle }))
     if (offset >= matching.length && matching.length > 0) {
@@ -95,7 +97,10 @@ function readJson({ payload, fileId, path, fields, where, offset, limit, search,
     const items = matching.slice(offset, offset + (limit ?? DEFAULT_ITEM_LIMIT))
     const page = pageThatFits({ items: items.map((item) => pick({ value: item, fields })), budget: budget - PAGE_FRAME_BYTES })
     const end = offset + page.length
-    const header = `Items ${offset + 1}–${end} of ${matching.length}${filterLabel({ where, search })} at ${location}:`
+    const filter = filterLabel({ where, search })
+    const header = isNil(filter)
+        ? `Items ${offset + 1}–${end} of ${matching.length} at ${location}:`
+        : `${matching.length} items match ${filter} at ${location}. Showing ${offset + 1}–${end}:`
     const footer = `${missingFieldsNote({ values: items.slice(0, page.length), fields })}${more({ fileId, path, fields, where, search, offset: end, total: matching.length, limit })}`
     return fitted({ header, value: page, footer, budget })
 }
@@ -117,12 +122,23 @@ function matchesWhere({ item, where }: { item: unknown, where?: WhereFilter }): 
     return isNil(where) || Object.entries(where).every(([key, value]) => valueAt({ value: item, path: key }) === value)
 }
 
-function filterLabel({ where, search }: { where?: WhereFilter, search?: string }): string {
+function emptyWhereGuidance({ first }: { first: unknown }): string {
+    const entries = isObject(first) ? Object.entries(first) : []
+    const example = entries.find(([, value]) => isShortScalar(value)) ?? ['<field>', '<value>']
+    const keys = entries.length === 0 ? '' : ` Keys: ${entries.slice(0, 40).map(([key]) => key).join(', ')}.`
+    return `where is empty, so nothing was filtered. Put a field and value in it, e.g. {"where":${JSON.stringify({ [example[0]]: example[1] })}}, or leave where out and use search or offset.${keys}`
+}
+
+function isShortScalar(value: unknown): boolean {
+    return typeof value === 'number' || typeof value === 'boolean' || (typeof value === 'string' && value.length > 0 && value.length <= MAX_EXAMPLE_CHARS)
+}
+
+function filterLabel({ where, search }: { where?: WhereFilter, search?: string }): string | null {
     const filters = [
         ...(isNil(where) || Object.keys(where).length === 0 ? [] : [JSON.stringify(where)]),
         ...(isNil(search) ? [] : [`"${search}"`]),
     ]
-    return filters.length === 0 ? '' : ` matching ${filters.join(' and ')}`
+    return filters.length === 0 ? null : filters.join(' and ')
 }
 
 function pastEnd({ offset, total }: { offset: number, total: number }): string {
@@ -236,6 +252,7 @@ const LEADING_SEPARATORS = /^[.[\]]+/
 const DEFAULT_LINE_LIMIT = 200
 const DEFAULT_ITEM_LIMIT = 20
 const MAX_LINE_CHARS = 2_000
+const MAX_EXAMPLE_CHARS = 40
 const READ_BYTES = 24 * 1024
 const PAGE_FRAME_BYTES = 1024
 

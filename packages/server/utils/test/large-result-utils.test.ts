@@ -186,9 +186,9 @@ describe('largeResultUtils.boundToolResult', () => {
         expect(stored).toEqual({ content: JSON.stringify(comments), status: 200 })
         expect(noticeOf(bounded)).toContain('(an object {content: array(500), status: number}). Its list of 500 items is at path "content". To count or find items, filter by field values, e.g. ap_read_result({"fileId":"file_1","path":"content","where":{"postId":1},"limit":1}); the header gives the number of matching items. To page, call again with the offset given in the [More: …] footer. Do not repeat this call to get it.]')
         expect(largeResultUtils.savedFileIdOf(bounded)).toBe('file_1')
-        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', where: { postId: 37 }, fields: ['id', 'email'] })).toBe('Items 1–5 of 5 matching {"postId":37} at "content":\n[{"id":181,"email":"user181@site.biz"},{"id":182,"email":"user182@site.com"},{"id":183,"email":"user183@site.com"},{"id":184,"email":"user184@site.biz"},{"id":185,"email":"user185@site.com"}]')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', where: { postId: 37 }, fields: ['id', 'email'] })).toBe('5 items match {"postId":37} at "content". Showing 1–5:\n[{"id":181,"email":"user181@site.biz"},{"id":182,"email":"user182@site.com"},{"id":183,"email":"user183@site.com"},{"id":184,"email":"user184@site.biz"},{"id":185,"email":"user185@site.com"}]')
         const biz = toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz"', fields: ['id'], limit: 3 })
-        expect(biz).toContain('Items 1–3 of 167 matching ".biz\"" at "content":\n[{"id":1},{"id":4},{"id":7}]')
+        expect(biz).toContain('167 items match ".biz\"" at "content". Showing 1–3:\n[{"id":1},{"id":4},{"id":7}]')
     })
 
     it('gives a paging example for a saved root list of plain values', async () => {
@@ -210,7 +210,7 @@ describe('largeResultUtils.boundToolResult', () => {
     it('reads a fetched JSON string as items from a file saved before structure was kept', () => {
         const stored = { content: JSON.stringify([{ id: 9, email: 'a@x.biz' }, { id: 10, email: 'b@x.com' }]), status: 200 }
 
-        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz' })).toContain('Items 1–1 of 1 matching ".biz" at "content":\n[{"id":9,"email":"a@x.biz"}]')
+        expect(toolResultView.read({ stored, fileId: 'file_1', path: 'content', search: '.biz' })).toContain('1 items match ".biz" at "content". Showing 1–1:\n[{"id":9,"email":"a@x.biz"}]')
     })
 
     it('names no file when there is no save or the save fails', async () => {
