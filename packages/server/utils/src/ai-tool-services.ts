@@ -49,7 +49,11 @@ async function searchTavily({ tool, query, maxResults, timeoutMs, signal }: Sear
 
 function getWithKey({ url }: { url: string }): (request: { tool: AiToolCall }) => Promise<void> {
     return async ({ tool }) => {
-        await safeHttp.axios.get(url, { timeout: TEST_TIMEOUT_MS, headers: bearer({ tool }) })
+        const { error } = await tryCatch(() => safeHttp.axios.get(url, { timeout: TEST_TIMEOUT_MS, headers: bearer({ tool }) }))
+        const keyRejected = isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)
+        if (keyRejected) {
+            throw error
+        }
     }
 }
 

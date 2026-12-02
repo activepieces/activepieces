@@ -36,10 +36,16 @@ describe('aiToolServices.testConnection', () => {
         expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.TAVILY, apiKey: 'bad' } }))).toBe('Tavily rejected the API key.')
     })
 
-    it('names AP_SSRF_ALLOW_LIST when the address is blocked', async () => {
-        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(new Error('DNS lookup 10.0.0.5(family:4, host:10.0.0.5) is not allowed. Because, It is private IP address.'))
+    it.each([503, 429])('saves the key when the service answers %s', async (status) => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(httpError({ status }))
 
-        expect(await errorMessageOf(aiToolServices.testConnection({ tool: { provider: AiToolProvider.APIFY, apiKey: 'key-1' } }))).toContain('AP_SSRF_ALLOW_LIST')
+        await expect(aiToolServices.testConnection({ tool: { provider: AiToolProvider.APIFY, apiKey: 'key-1' } })).resolves.toBeUndefined()
+    })
+
+    it('saves the key when the service cannot be reached', async () => {
+        vi.spyOn(safeHttp.axios, 'get').mockRejectedValue(new AxiosError('timeout', 'ECONNABORTED'))
+
+        await expect(aiToolServices.testConnection({ tool: { provider: AiToolProvider.FIRECRAWL, apiKey: 'key-1' } })).resolves.toBeUndefined()
     })
 
     it('refuses a provider it does not know', async () => {
