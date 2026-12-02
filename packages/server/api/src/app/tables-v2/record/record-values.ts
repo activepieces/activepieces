@@ -1,12 +1,7 @@
-import { ActivepiecesError, ErrorCode, FieldType, isNil, Result, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record } from '@activepieces/shared'
-import dayjs from 'dayjs'
-import utc from 'dayjs/plugin/utc'
+import { ActivepiecesError, ErrorCode, FieldType, isNil, TABLE_V2_OPTION_LIMITS, TABLE_V2_VALUE_LIMITS, TableV2Field, TableV2FieldOption, TableV2Record, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
-import { z } from 'zod'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { DataRow } from '../store/data-table-dml'
-
-dayjs.extend(utc)
 
 async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<FieldValues[]> {
     if (manager.queryRunner?.isTransactionActive !== true) {
@@ -35,7 +30,8 @@ function validateAndCastWithOptions({ fields, options, records, typecast }: Vali
             .filter((field) => Object.hasOwn(record, field.externalId))
             .map((field) => {
                 const value = record[field.externalId]
-                const result = toFieldValue({ field, options, value, typecast })
+                const fieldOptions = options.filter((option) => option.fieldId === field.id)
+                const result = tableV2Values.toFieldValue({ type: field.type, options: fieldOptions, value, typecast })
                 if (isNil(result.error)) {
                     return [field.id, result.data]
                 }
@@ -78,7 +74,7 @@ function findMissingOptions({ fields, options, records }: FindMissingOptionsPara
 }
 
 function assertOptionsFit({ field, existingCount, values }: MissingOptions): void {
-    const tooLong = values.find(({ value }) => !fitsLength({ text: value, max: TABLE_V2_OPTION_LIMITS.maxLength }))
+    const tooLong = values.find(({ value }) => !tableV2Values.fitsLength({ text: value, max: TABLE_V2_OPTION_LIMITS.maxLength }))
     if (!isNil(tooLong)) {
         throw valueError({ field, value: tooLong.value, reason: TableV2ValueErrorReason.OPTION_TOO_LONG, recordIndex: tooLong.recordIndex })
     }
@@ -86,100 +82,6 @@ function assertOptionsFit({ field, existingCount, values }: MissingOptions): voi
     if (!isNil(firstOverLimit)) {
         throw valueError({ field, value: firstOverLimit.value, reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: firstOverLimit.recordIndex })
     }
-}
-
-function toFieldValue({ field, options, value, typecast }: ToFieldValueParams): FieldValueResult {
-    if (isNil(value)) {
-        return { data: null, error: null }
-    }
-    switch (field.type) {
-        case FieldType.TEXT:
-            return toText({ value, typecast })
-        case FieldType.NUMBER:
-            return toNumber(value)
-        case FieldType.DATE:
-            return toDate({ value, typecast, dateOnly: true })
-        case FieldType.DATETIME:
-            return toDate({ value, typecast, dateOnly: false })
-        case FieldType.STATIC_DROPDOWN:
-            return toOptionId({ value, options: options.filter((option) => option.fieldId === field.id) })
-    }
-}
-
-function toText({ value, typecast }: { value: unknown, typecast: boolean }): FieldValueResult {
-    if (typeof value === 'string') {
-        return withinTextLimit(value)
-    }
-    if (typecast && (typeof value === 'number' || typeof value === 'boolean')) {
-        return { data: String(value), error: null }
-    }
-    return { data: null, error: TableV2ValueErrorReason.NOT_TEXT }
-}
-
-function withinTextLimit(text: string): FieldValueResult {
-    return fitsLength({ text, max: MAX_TEXT_LENGTH }) ? { data: text, error: null } : { data: null, error: TableV2ValueErrorReason.TEXT_TOO_LONG }
-}
-
-function fitsLength({ text, max }: { text: string, max: number }): boolean {
-    return text.length <= max || [...text].length <= max
-}
-
-function toNumber(value: unknown): FieldValueResult {
-    if (value === '') {
-        return { data: null, error: null }
-    }
-    if (typeof value === 'number') {
-        return Number.isFinite(value) ? { data: String(value), error: null } : { data: null, error: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
-    }
-    if (typeof value !== 'string') {
-        return { data: null, error: TableV2ValueErrorReason.NOT_A_NUMBER }
-    }
-    const text = value.trim()
-    if (!NUMBER_PATTERN.test(text)) {
-        return { data: null, error: TableV2ValueErrorReason.NOT_A_NUMBER }
-    }
-    const number = Number(text)
-    if (!Number.isFinite(number)) {
-        return { data: null, error: TableV2ValueErrorReason.NUMBER_TOO_LARGE }
-    }
-    return { data: String(number), error: null }
-}
-
-function toDate({ value, typecast, dateOnly }: ToDateParams): FieldValueResult {
-    if (value === '') {
-        return { data: null, error: null }
-    }
-    if (typeof value !== 'string' || YEAR_ZERO.test(value.trim())) {
-        return { data: null, error: TableV2ValueErrorReason.NOT_A_DATE }
-    }
-    const text = value.trim()
-    if (ISO_DATE.safeParse(text).success) {
-        return { data: dateOnly ? text.slice(0, ISO_DAY_LENGTH) : new Date(ISO_LOCAL_TIME.test(text) ? `${text}Z` : text).toISOString(), error: null }
-    }
-    const parsed = typecast ? parseTypecastDate(text) : null
-    if (isNil(parsed)) {
-        return { data: null, error: TableV2ValueErrorReason.NOT_A_DATE }
-    }
-    return { data: dateOnly ? parsed.slice(0, ISO_DAY_LENGTH) : parsed, error: null }
-}
-
-function parseTypecastDate(text: string): string | null {
-    const date = dayjs.utc(text)
-    return date.isValid() ? date.toISOString() : null
-}
-
-function toOptionId({ value, options }: { value: unknown, options: TableV2FieldOption[] }): FieldValueResult {
-    if (value === '') {
-        return { data: null, error: null }
-    }
-    const option = typeof value === 'string'
-        ? options.find((candidate) => candidate.value === value.trim())
-        : options.find((candidate) => isOptionIdRef(value) && candidate.id === value.id)
-    return isNil(option) ? { data: null, error: TableV2ValueErrorReason.NOT_AN_OPTION } : { data: option.id, error: null }
-}
-
-function isOptionIdRef(value: unknown): value is { id: string } {
-    return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
 }
 
 function keyByExternalId({ rows, fields }: KeyByExternalIdParams): TableV2Record[] {
@@ -196,7 +98,7 @@ function valueErrorMessage(reason: TableV2ValueErrorReason): string {
         case TableV2ValueErrorReason.NOT_TEXT:
             return 'the value must be text.'
         case TableV2ValueErrorReason.TEXT_TOO_LONG:
-            return `the text is too long. A Text Field holds up to ${MAX_TEXT_LENGTH.toLocaleString('en-US')} characters.`
+            return `the text is too long. A Text Field holds up to ${TABLE_V2_VALUE_LIMITS.maxTextLength.toLocaleString('en-US')} characters.`
         case TableV2ValueErrorReason.NOT_A_NUMBER:
             return 'the value must be a number.'
         case TableV2ValueErrorReason.NUMBER_TOO_LARGE:
@@ -212,39 +114,14 @@ function valueErrorMessage(reason: TableV2ValueErrorReason): string {
     }
 }
 
-const MAX_TEXT_LENGTH = 10_000
-const NUMBER_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
-const ISO_DATE = z.union([
-    z.iso.date(),
-    z.iso.datetime({ offset: true, local: true }),
-    z.iso.datetime({ offset: true, local: true, precision: -1 }),
-])
-const ISO_LOCAL_TIME = /T[\d:.]+$/
-const YEAR_ZERO = /^0000-/
-const ISO_DAY_LENGTH = 'YYYY-MM-DD'.length
-
 export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
     keyByExternalId,
-    toFieldValue,
     valueErrorMessage,
 }
 
-export enum TableV2ValueErrorReason {
-    NOT_TEXT = 'NOT_TEXT',
-    TEXT_TOO_LONG = 'TEXT_TOO_LONG',
-    NOT_A_NUMBER = 'NOT_A_NUMBER',
-    NUMBER_TOO_LARGE = 'NUMBER_TOO_LARGE',
-    NOT_A_DATE = 'NOT_A_DATE',
-    NOT_AN_OPTION = 'NOT_AN_OPTION',
-    OPTION_TOO_LONG = 'OPTION_TOO_LONG',
-    TOO_MANY_OPTIONS = 'TOO_MANY_OPTIONS',
-}
-
 export type FieldValues = Record<string, string | null>
-
-type FieldValueResult = Result<string | null, TableV2ValueErrorReason>
 
 type ValidateAndCastParams = {
     manager: EntityManager
@@ -261,19 +138,6 @@ type ValidateAndCastWithOptionsParams = {
 }
 
 type FindMissingOptionsParams = Omit<ValidateAndCastWithOptionsParams, 'typecast'>
-
-type ToFieldValueParams = {
-    field: TableV2Field
-    options: TableV2FieldOption[]
-    value: unknown
-    typecast: boolean
-}
-
-type ToDateParams = {
-    value: unknown
-    typecast: boolean
-    dateOnly: boolean
-}
 
 type MissingOptions = {
     field: TableV2Field

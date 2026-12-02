@@ -1,4 +1,4 @@
-import { ActivepiecesError, FieldType, isNil, TableV2Field, TableV2FilterCondition, TableV2FilterOperator } from '@activepieces/shared'
+import { ActivepiecesError, FieldType, isNil, TableV2Field, TableV2FilterCondition, TableV2FilterOperator, tableV2Values } from '@activepieces/shared'
 import { DataFilterCondition } from '../store/data-table-filter'
 import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
@@ -49,7 +49,7 @@ function toFilterValue({ field, value }: { field: TableV2Field, value: string | 
         case FieldType.NUMBER:
         case FieldType.DATE:
         case FieldType.DATETIME: {
-            const result = recordValues.toFieldValue({ field, options: [], value, typecast: false })
+            const result = tableV2Values.toFieldValue({ type: field.type, options: [], value, typecast: false })
             if (!isNil(result.error)) {
                 throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
             }
