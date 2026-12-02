@@ -1,6 +1,6 @@
 import { aiProviderCredentials, AIProviderName, isNil, isObject, tryCatch } from '@activepieces/core-utils'
 import { AgentRunSource, agentToolClassification } from '@activepieces/shared'
-import { aiUtils } from '@activepieces/server-utils'
+import { aiUtils, SaveFullOutput } from '@activepieces/server-utils'
 import { ToolExecutionOptions, ToolSet } from 'ai'
 import Fastify from 'fastify'
 import { z } from 'zod'
@@ -35,7 +35,25 @@ async function connect({ conversationId, projectId, projectName, ...mcpCredentia
     }
 }
 
-function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp: McpTools, caseReplay: Replay, auth: Record<string, unknown>, mode: ReplayMode, user: ScriptedUser | null, onNote?: (note: string) => void }): ToolSet {
+function createResultStore(): EvalResultStore {
+    const files = new Map<string, string>()
+    return {
+        saveFullOutput: async ({ json }) => {
+            const fileId = `${EVAL_FILE_PREFIX}${files.size + 1}`
+            files.set(fileId, json)
+            return fileId
+        },
+        readFile: async (fileId) => {
+            const json = files.get(fileId)
+            if (isNil(json)) {
+                throw new Error(`no saved eval file ${fileId}`)
+            }
+            return Buffer.from(json, 'utf8')
+        },
+    }
+}
+
+function build({ mcp, caseReplay, auth, mode, user, resultStore, onNote = ignoreNote }: { mcp: McpTools, caseReplay: Replay, auth: Record<string, unknown>, mode: ReplayMode, user: ScriptedUser | null, resultStore: EvalResultStore, onNote?: (note: string) => void }): ToolSet {
     const taintState = agentWorkerTools.createTaintState({ carried: false })
     const eventEmitter = agentWorkerTools.createEventEmitter({ sendEvent: async () => {}, userId: EVAL_USER_ID, conversationId: mcp.conversationId })
     const declaredReadOnly = readOnlyLookup({ mcp })
@@ -75,7 +93,7 @@ function build({ mcp, caseReplay, auth, mode, user, onNote = ignoreNote }: { mcp
         source: AgentRunSource.CHAT,
         groups: {
             local: agentWorkerTools.createLocalTools({ onSetProjectContext: async () => ({ success: true }), projects: [project] }),
-            result: {},
+            result: agentWorkerTools.createResultTools({ readFile: resultStore.readFile, taintState }),
             display: agentWorkerTools.createDisplayTools({ waitForApproval: user?.waitForApproval ?? dismissCard, displayToolTimeoutMs: DISPLAY_TOOL_TIMEOUT_MS, onConnectionSelected: storeSelectedConnection, onGateOpened: user?.onGateOpened ?? noop }),
             crossProject: agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: approve, onGateOpened: noop, actionRequiresAuth, taintState, progressGuard }),
             web: replayed({
@@ -193,6 +211,7 @@ function isTool(value: unknown): value is ToolSet[string] {
 const DISPLAY_TOOL_TIMEOUT_MS = 1_000
 const SEARCH_MODEL_ID = 'google/gemini-2.5-flash'
 const EVAL_USER_ID = 'eval-user'
+const EVAL_FILE_PREFIX = 'evalfile_'
 
 const ExecuteToolResponse = z.object({ result: z.unknown() })
 const LIST_CONNECTIONS_TOOL = 'ap_list_connections'
@@ -209,6 +228,7 @@ export const evalToolSet = {
     connectMcp,
     connect,
     build,
+    createResultStore,
     readOnlyLookup,
     projectOf,
     call,
@@ -230,4 +250,9 @@ export type McpTools = {
     projectId: string
     projectName: string
     conversationId: string
+}
+
+export type EvalResultStore = {
+    saveFullOutput: SaveFullOutput
+    readFile: (fileId: string) => Promise<Buffer>
 }
