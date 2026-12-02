@@ -3,11 +3,13 @@ import {
   PopulatedMcpActivity,
   ProjectType,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Check, Clock, FolderOpen, Plug, User, Wrench, X } from 'lucide-react';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -181,7 +183,7 @@ export function buildActivityColumns({
   return [when, client, ...(showMember ? [member] : []), ran, project, result];
 }
 
-type ActivityColumn = ColumnDef<
+type ActivityColumn = DataTableColumnDef<
   RowDataWithActions<PopulatedMcpActivity>,
   unknown
 >;
