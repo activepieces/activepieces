@@ -4,7 +4,6 @@ import {
   type Cell,
   type CellSelectionBounds,
   type Column,
-  type ColumnPinningPosition,
   flexRender,
   type Row,
   type RowData,
@@ -26,7 +25,7 @@ import type {
 import {
   CELL_TINTS,
   getCellLayoutStyle,
-  getColumnBorderVisibility,
+  getColumnSizeVar,
   getFocusedCellPosition,
   getIsDataColumn,
   getRowCellSelectionKey,
@@ -39,7 +38,6 @@ const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = [];
 
 interface DataGridRowContextValue {
   stretchColumns: boolean;
-  adjustLayout: boolean;
   readOnlyColumnIds: Set<string>;
   rowMapRef: React.RefObject<Map<number, HTMLDivElement>>;
   headerRowCount: number;
@@ -99,7 +97,6 @@ function DataGridRowImpl<TData extends RowData>({
 
 interface RowState<TData extends RowData> {
   visibleCells: Cell<DataGridFeatures, TData>[];
-  columnSizing: TableState<DataGridFeatures>['columnSizing'];
   rowHeight: RowHeightValue;
   focusedColumnId: string | null;
   editingColumnId: string | null;
@@ -132,7 +129,6 @@ function selectRowState<TData extends RowData>(
       ? currentRow
       : row
     ).getVisibleCells(),
-    columnSizing: state.columnSizing,
     rowHeight: state.rowHeight,
     focusedColumnId:
       state.focusedHeaderColumnId === null && activeRange?.anchorRowId === rowId
@@ -173,7 +169,6 @@ function DataGridRowContent<TData extends RowData>({
 }: DataGridRowContentProps<TData>) {
   const {
     stretchColumns,
-    adjustLayout,
     readOnlyColumnIds,
     rowMapRef,
     headerRowCount,
@@ -218,9 +213,7 @@ function DataGridRowContent<TData extends RowData>({
       className={cn('absolute flex w-full border-b', className)}
       style={{
         height: `${getRowHeightValue(rowHeight)}px`,
-        ...(adjustLayout
-          ? { top: `${virtualItem.start}px` }
-          : { transform: `translateY(${virtualItem.start}px)` }),
+        transform: `translateY(${virtualItem.start}px)`,
         ...style,
       }}
     >
@@ -247,20 +240,6 @@ function DataGridRowContent<TData extends RowData>({
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
         const isActiveSearchMatch = activeSearchColumnId === columnId;
 
-        const nextCell = visibleCells[columnIndex + 1];
-        const { showEndBorder, showStartBorder } = getColumnBorderVisibility({
-          column: cell.column,
-          nextColumn: nextCell?.column,
-        });
-
-        const pinned = cell.column.getIsPinned();
-        const pinnedOffset =
-          pinned === 'start'
-            ? cell.column.getStart('start')
-            : pinned === 'end'
-            ? cell.column.getAfter('end')
-            : 0;
-
         if (isUtilityCell) {
           const isSelectColumn = columnId === 'select';
 
@@ -269,14 +248,11 @@ function DataGridRowContent<TData extends RowData>({
               key={columnId}
               cell={cell}
               columnIndex={columnIndex}
-              width={cell.column.getSize()}
+              width={getColumnSizeVar(columnId)}
               isFocused={isCellFocused}
               isRowSelected={isRowSelected}
-              pinned={pinned}
-              pinnedOffset={pinnedOffset}
               grow={stretchColumns && !isSelectColumn}
-              showStartBorder={showStartBorder && !isSelectColumn}
-              showEndBorder={showEndBorder && !isSelectColumn}
+              showEndBorder={!isSelectColumn}
             />
           );
         }
@@ -286,7 +262,7 @@ function DataGridRowContent<TData extends RowData>({
             key={columnId}
             cell={cell}
             columnIndex={columnIndex}
-            width={cell.column.getSize()}
+            width={getColumnSizeVar(columnId)}
             rowHeight={rowHeight}
             isFocused={isCellFocused}
             isEditing={isCellEditing}
@@ -295,11 +271,7 @@ function DataGridRowContent<TData extends RowData>({
             isActiveSearchMatch={isActiveSearchMatch}
             presence={presenceColumns?.get(columnId) ?? null}
             readOnly={readOnlyColumnIds.has(columnId)}
-            pinned={pinned}
-            pinnedOffset={pinnedOffset}
             grow={stretchColumns}
-            showStartBorder={showStartBorder}
-            showEndBorder={showEndBorder}
             isScrolling={isScrolling}
           />
         );
@@ -319,13 +291,10 @@ function useDataGridRowContext() {
 interface DataGridUtilityCellProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>;
   columnIndex: number;
-  width: number;
+  width: string;
   isFocused: boolean;
   isRowSelected: boolean;
-  pinned: ColumnPinningPosition;
-  pinnedOffset: number;
   grow: boolean;
-  showStartBorder: boolean;
   showEndBorder: boolean;
 }
 
@@ -339,10 +308,7 @@ function DataGridUtilityCellImpl<TData extends RowData>({
   width,
   isFocused,
   isRowSelected,
-  pinned,
-  pinnedOffset,
   grow,
-  showStartBorder,
   showEndBorder,
 }: DataGridUtilityCellProps<TData>) {
   // Utility renderers read row state, like selection, through the stable `cell`.
@@ -384,14 +350,13 @@ function DataGridUtilityCellImpl<TData extends RowData>({
       onFocus={onFocus}
       className={cn('h-full px-3 pt-1.75 pb-2 outline-none', {
         grow,
-        'border-s': showStartBorder,
         'border-e': showEndBorder,
         'bg-gray-1': !isRowSelected,
         [CELL_TINTS.tinted]: isRowSelected,
         [CELL_TINTS.selected]: isRowSelected,
         'ring-1 ring-gray-8 ring-inset': isFocused,
       })}
-      style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
+      style={getCellLayoutStyle({ width })}
     >
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
     </div>

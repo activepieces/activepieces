@@ -1,30 +1,20 @@
-import type {
-  Cell,
-  ColumnPinningPosition,
-  RowData,
-} from '@tanstack/react-table';
-import { Check } from 'lucide-react';
+import type { Cell, RowData } from '@tanstack/react-table';
 import * as React from 'react';
 
 import { useCellValue } from '@/components/custom/data-grid/data-grid-cell';
-import { getBadgeOverflow } from '@/components/custom/data-grid/hooks/use-badge-overflow';
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type { RowHeightValue } from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   CELL_TINTS,
   formatDateForDisplay,
+  formatDateTimeForDisplay,
   formatNumberForDisplay,
-  getBooleanCellValue,
   getCellLayoutStyle,
   getDateCellValue,
-  getFileIcon,
-  getFilesCellValue,
-  getLineCount,
   getNumberCellValue,
   getOptionCellValue,
-  getOptionsCellValue,
   getTextCellValue,
-  getUrlHref,
+  parseDateTime,
   parseLocalDate,
 } from '@/components/custom/data-grid/lib/data-grid-utils';
 import { badgeVariants } from '@/components/ui/badge';
@@ -34,12 +24,6 @@ const BADGE_CLASS_NAME = cn(
   badgeVariants({ variant: 'secondary' }),
   'mt-0.5 mb-px h-4.25 px-1.5 py-0',
 );
-const OVERFLOW_BADGE_CLASS_NAME = cn(
-  badgeVariants({ variant: 'outline' }),
-  'mt-0.5 mb-px h-4.25 px-1.5 py-0 text-gray-11',
-);
-const BADGE_LIST_CLASS_NAME =
-  'flex flex-wrap content-start items-center gap-x-1 overflow-hidden';
 
 const LINE_CLAMP_CLASS_NAMES: Record<RowHeightValue, string> = {
   short: 'block truncate',
@@ -51,17 +35,13 @@ const LINE_CLAMP_CLASS_NAMES: Record<RowHeightValue, string> = {
 interface DataGridCellPreviewProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>;
   columnIndex: number;
-  width: number;
+  width: string;
   rowHeight: RowHeightValue;
   isSelected: boolean;
   isSearchMatch: boolean;
   isActiveSearchMatch: boolean;
   readOnly: boolean;
-  pinned: ColumnPinningPosition;
-  pinnedOffset: number;
   grow: boolean;
-  showStartBorder: boolean;
-  showEndBorder: boolean;
 }
 
 export function DataGridCellPreview<TData extends RowData>({
@@ -73,17 +53,12 @@ export function DataGridCellPreview<TData extends RowData>({
   isSearchMatch,
   isActiveSearchMatch,
   readOnly,
-  pinned,
-  pinnedOffset,
   grow,
-  showStartBorder,
-  showEndBorder,
 }: DataGridCellPreviewProps<TData>) {
   const value = useCellValue(cell);
   const { className, content } = getPreviewContent({
     cell,
     value,
-    width,
     rowHeight,
   });
   const columnId = cell.column.id;
@@ -100,12 +75,10 @@ export function DataGridCellPreview<TData extends RowData>({
       data-row-id={cell.row.id}
       data-column-id={columnId}
       className={cn(
-        'h-full cursor-default px-2 pt-1.75 pb-2 text-start text-sm',
+        'h-full cursor-default border-e px-2 pt-1.75 pb-2 text-start text-sm',
         className,
         {
           grow,
-          'border-s': showStartBorder,
-          'border-e': showEndBorder,
           'bg-gray-1': !isTinted,
           [CELL_TINTS.tinted]: isTinted,
           [CELL_TINTS.selected]: isSelected,
@@ -114,7 +87,7 @@ export function DataGridCellPreview<TData extends RowData>({
             isSearchMatch && !isActiveSearchMatch && !isSelected,
         },
       )}
-      style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
+      style={getCellLayoutStyle({ width })}
     >
       {content}
     </div>
@@ -124,9 +97,8 @@ export function DataGridCellPreview<TData extends RowData>({
 function getPreviewContent<TData extends RowData>({
   cell,
   value,
-  width,
   rowHeight,
-}: Pick<DataGridCellPreviewProps<TData>, 'cell' | 'width' | 'rowHeight'> & {
+}: Pick<DataGridCellPreviewProps<TData>, 'cell' | 'rowHeight'> & {
   value: unknown;
 }): {
   className?: string;
@@ -139,36 +111,6 @@ function getPreviewContent<TData extends RowData>({
   );
 
   switch (meta?.variant) {
-    case 'boolean': {
-      const isChecked = getBooleanCellValue(value);
-
-      if (meta.control === 'switch') {
-        return {
-          className: 'flex justify-center pt-2.5',
-          content: (
-            <span
-              data-checked={isChecked ? '' : undefined}
-              data-unchecked={isChecked ? undefined : ''}
-              className="group inline-flex h-[14px] w-[24px] shrink-0 items-center rounded-full border border-transparent data-checked:bg-accent-9 data-unchecked:bg-gray-8"
-            >
-              <span className="block size-3 rounded-full bg-gray-1 group-data-checked:translate-x-[calc(100%-2px)] group-data-checked:bg-on-accent rtl:group-data-checked:-translate-x-[calc(100%-2px)]" />
-            </span>
-          ),
-        };
-      }
-
-      return {
-        className: 'flex justify-center pt-2.5',
-        content: (
-          <span
-            data-checked={isChecked ? '' : undefined}
-            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-accent-9 data-checked:bg-accent-9 data-checked:text-on-accent [&>svg]:size-3.5"
-          >
-            {isChecked ? <Check /> : null}
-          </span>
-        ),
-      };
-    }
     case 'select': {
       const selectedValue = getOptionCellValue(value);
       const label =
@@ -190,85 +132,17 @@ function getPreviewContent<TData extends RowData>({
         ) : null,
       };
     }
-    case 'multi-select': {
-      const values = getOptionsCellValue(value);
-      if (values.length === 0) return { content: null };
-
-      const labels = values.map(
-        (item) =>
-          meta.options.find((option) => option.value === item)?.label ?? item,
-      );
-      const { visibleItems, hiddenCount } = getBadgeOverflow({
-        items: labels,
-        getLabel: (label) => label,
-        containerWidth: width,
-        lineCount: getLineCount(rowHeight),
-      });
-
+    case 'datetime': {
+      const dateTime = parseDateTime(value);
       return {
-        className: BADGE_LIST_CLASS_NAME,
         content: (
-          <>
-            {visibleItems.map((label, index) => (
-              <span
-                key={values[index]}
-                className={cn(
-                  BADGE_CLASS_NAME,
-                  'max-w-full',
-                  hiddenCount > 0 &&
-                    index === visibleItems.length - 1 &&
-                    'max-w-[calc(100%-2.75rem)]',
-                )}
-              >
-                <span dir="auto" className="truncate">
-                  {label}
-                </span>
-              </span>
-            ))}
-            {hiddenCount > 0 && (
-              <span dir="ltr" className={OVERFLOW_BADGE_CLASS_NAME}>
-                +{hiddenCount}
-              </span>
-            )}
-          </>
-        ),
-      };
-    }
-    case 'file': {
-      const files = getFilesCellValue(value);
-      if (files.length === 0) return { content: null };
-
-      const { visibleItems, hiddenCount } = getBadgeOverflow({
-        items: files,
-        getLabel: (file) => file.name,
-        containerWidth: width,
-        lineCount: getLineCount(rowHeight),
-        cacheKeyPrefix: 'file',
-        iconSize: 12,
-        maxWidth: 100,
-      });
-
-      return {
-        className: BADGE_LIST_CLASS_NAME,
-        content: (
-          <>
-            {visibleItems.map((file) => {
-              const FileIcon = getFileIcon(file.type);
-              return (
-                <span key={file.id} className={cn(BADGE_CLASS_NAME, 'gap-1')}>
-                  {FileIcon && <FileIcon className="size-3 shrink-0" />}
-                  <span dir="auto" className="max-w-25 truncate">
-                    {file.name}
-                  </span>
-                </span>
-              );
-            })}
-            {hiddenCount > 0 && (
-              <span dir="ltr" className={OVERFLOW_BADGE_CLASS_NAME}>
-                +{hiddenCount}
-              </span>
-            )}
-          </>
+          <div
+            dir="auto"
+            data-invalid={value && !dateTime ? '' : undefined}
+            className={cn(lineClampClassName, 'data-invalid:text-danger-11')}
+          >
+            {formatDateTimeForDisplay(value)}
+          </div>
         ),
       };
     }
@@ -282,26 +156,6 @@ function getPreviewContent<TData extends RowData>({
             className={cn(lineClampClassName, 'data-invalid:text-danger-11')}
           >
             {formatDateForDisplay(date)}
-          </div>
-        ),
-      };
-    }
-    case 'url': {
-      const url = getTextCellValue(value);
-      if (!url) return { content: null };
-
-      return {
-        content: (
-          <div
-            dir="auto"
-            className={cn('size-full overflow-hidden', lineClampClassName)}
-          >
-            <span
-              data-invalid={getUrlHref(url) ? undefined : ''}
-              className="truncate text-accent-11 underline decoration-accent-7 underline-offset-2 data-invalid:text-danger-11 data-invalid:decoration-danger-7"
-            >
-              {url}
-            </span>
           </div>
         ),
       };

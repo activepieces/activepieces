@@ -1,8 +1,4 @@
-import type {
-  Cell,
-  ColumnPinningPosition,
-  RowData,
-} from '@tanstack/react-table';
+import type { Cell, RowData } from '@tanstack/react-table';
 import type * as React from 'react';
 
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
@@ -36,7 +32,7 @@ export interface ColumnSelectOption {
   icon?: React.ComponentType<React.ComponentProps<'svg'>>;
 }
 
-export type PlainColumnVariant = 'text' | 'long-text' | 'url' | 'date';
+export type PlainColumnVariant = 'long-text' | 'date' | 'datetime';
 
 export interface ColumnVariantOptions {
   number: {
@@ -45,20 +41,8 @@ export interface ColumnVariantOptions {
     step?: number;
     format?: Intl.NumberFormatOptions;
   };
-  boolean: {
-    control?: 'checkbox' | 'switch';
-  };
   select: {
     options: ColumnSelectOption[];
-  };
-  'multi-select': {
-    options: ColumnSelectOption[];
-  };
-  file: {
-    maxFileSize?: number;
-    maxFiles?: number;
-    accept?: string;
-    multiple?: boolean;
   };
 }
 
@@ -88,14 +72,6 @@ export interface CellEditorProps {
   onValueChange: (value: unknown) => void;
   onCommit: () => void;
   onCancel: () => void;
-}
-
-export interface FileCellData {
-  id: string;
-  name: string;
-  size: number;
-  type: string;
-  url?: string;
 }
 
 export interface CellPosition {
@@ -186,14 +162,12 @@ export interface ColumnValueReader<TData extends RowData = RowData> {
 
 export interface ColumnWindowItem {
   index: number;
-  start: number;
-  end: number;
+  gapBefore: number;
 }
 
 export interface ColumnWindow {
   items: ColumnWindowItem[];
-  centerStart: number;
-  centerEnd: number;
+  gapAfter: number;
   startCount: number;
   centerCount: number;
 }
@@ -201,7 +175,7 @@ export interface ColumnWindow {
 export interface DataGridCellProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>;
   columnIndex: number;
-  width: number;
+  width: string;
   rowHeight: RowHeightValue;
   isEditing: boolean;
   isFocused: boolean;
@@ -210,11 +184,7 @@ export interface DataGridCellProps<TData extends RowData> {
   isActiveSearchMatch: boolean;
   presence: CellPresence | null;
   readOnly: boolean;
-  pinned: ColumnPinningPosition;
-  pinnedOffset: number;
   grow: boolean;
-  showStartBorder: boolean;
-  showEndBorder: boolean;
 }
 
 export interface PasteResult {

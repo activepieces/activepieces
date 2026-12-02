@@ -36,11 +36,7 @@ export function DataGridCell<TData extends RowData>({
   readOnly,
   rowHeight,
   width,
-  pinned,
-  pinnedOffset,
   grow,
-  showStartBorder,
-  showEndBorder,
   onCommit,
   onCancel,
   onKeyDown: onKeyDownProp,
@@ -164,11 +160,9 @@ export function DataGridCell<TData extends RowData>({
       data-selected={isSelected ? '' : undefined}
       tabIndex={isFocused && !isEditing ? 0 : -1}
       className={cn(
-        'h-full px-2 pt-1.75 pb-2 text-start text-sm outline-none has-data-[slot=checkbox]:pt-2.5 has-data-[slot=switch]:pt-2.5 **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:w-fit **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:max-w-full **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:wrap-anywhere',
+        'h-full border-e px-2 pt-1.75 pb-2 text-start text-sm outline-none has-data-[slot=checkbox]:pt-2.5 has-data-[slot=switch]:pt-2.5 **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:w-fit **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:max-w-full **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:wrap-anywhere',
         {
           grow,
-          'border-s': showStartBorder,
-          'border-e': showEndBorder,
           'ring-1 ring-inset': isFocused || !!presence,
           'ring-gray-8': isFocused,
           'bg-gray-1': !isTinted,
@@ -192,11 +186,7 @@ export function DataGridCell<TData extends RowData>({
         className,
       )}
       style={{
-        ...getCellLayoutStyle({
-          width,
-          pinned,
-          pinnedOffset,
-        }),
+        ...getCellLayoutStyle({ width }),
         ...(presence && !isFocused
           ? ({ '--tw-ring-color': presence.color } as React.CSSProperties)
           : null),

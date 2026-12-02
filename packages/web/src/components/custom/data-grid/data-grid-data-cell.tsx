@@ -6,16 +6,11 @@ import * as React from 'react';
 import { DataGridCell } from '@/components/custom/data-grid/data-grid-cell';
 import { DataGridCellPreview } from '@/components/custom/data-grid/data-grid-cell-preview';
 import {
-  BooleanCell,
   DateCell,
   EditorCell,
-  FileCell,
   LongTextCell,
-  MultiSelectCell,
   NumberCell,
   SelectCell,
-  ShortTextCell,
-  UrlCell,
 } from '@/components/custom/data-grid/data-grid-cell-variants';
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type { DataGridCellProps } from '@/components/custom/data-grid/lib/data-grid-types';
@@ -45,11 +40,7 @@ export const DataGridDataCell = React.memo(
     if (prev.readOnly !== next.readOnly) return false;
     if (prev.rowHeight !== next.rowHeight) return false;
     if (prev.width !== next.width) return false;
-    if (prev.pinned !== next.pinned) return false;
-    if (prev.pinnedOffset !== next.pinnedOffset) return false;
     if (prev.grow !== next.grow) return false;
-    if (prev.showStartBorder !== next.showStartBorder) return false;
-    if (prev.showEndBorder !== next.showEndBorder) return false;
     if (prev.cell.row.id !== next.cell.row.id) return false;
     if (prev.cell.column.id !== next.cell.column.id) return false;
     if (prev.cell.column.columnDef.cell !== next.cell.column.columnDef.cell) {
@@ -111,11 +102,7 @@ function DataGridDataCellImpl<TData extends RowData>({
         isSearchMatch={props.isSearchMatch}
         isActiveSearchMatch={props.isActiveSearchMatch}
         readOnly={props.readOnly}
-        pinned={props.pinned}
-        pinnedOffset={props.pinnedOffset}
         grow={props.grow}
-        showStartBorder={props.showStartBorder}
-        showEndBorder={props.showEndBorder}
       />
     );
   }
@@ -128,41 +115,23 @@ function DataGridDataCellImpl<TData extends RowData>({
     );
   }
 
-  const variant = cell.column.columnDef.meta?.variant ?? 'text';
+  const variant = cell.column.columnDef.meta?.variant ?? 'long-text';
 
   let Comp: React.ComponentType<DataGridCellProps<TData>>;
 
   switch (variant) {
-    case 'text':
-      Comp = ShortTextCell;
-      break;
-    case 'long-text':
-      Comp = LongTextCell;
-      break;
     case 'number':
       Comp = NumberCell;
-      break;
-    case 'url':
-      Comp = UrlCell;
-      break;
-    case 'boolean':
-      Comp = BooleanCell;
       break;
     case 'select':
       Comp = SelectCell;
       break;
-    case 'multi-select':
-      Comp = MultiSelectCell;
-      break;
     case 'date':
+    case 'datetime':
       Comp = DateCell;
       break;
-    case 'file':
-      Comp = FileCell;
-      break;
-
-    default:
-      Comp = ShortTextCell;
+    case 'long-text':
+      Comp = LongTextCell;
       break;
   }
 

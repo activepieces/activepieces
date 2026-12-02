@@ -15,20 +15,16 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   EyeOffIcon,
-  PinIcon,
-  PinOffIcon,
   XIcon,
 } from 'lucide-react';
 import * as React from 'react';
 
-import { getBadgeListWidth } from '@/components/custom/data-grid/hooks/use-badge-overflow';
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import {
   getColumnFitSize,
   getColumnLabel,
   getColumnVariantLabel,
   getIsEventOnScrollbar,
-  getIsFileCellData,
 } from '@/components/custom/data-grid/lib/data-grid-utils';
 import {
   DropdownMenu,
@@ -87,6 +83,64 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const meta = column.columnDef.meta;
   const columnVariant = getColumnVariantLabel(meta);
   const ColumnIcon = meta?.icon ?? columnVariant?.icon;
+  const canDrag = column.getCanOrder();
+  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const [isDropTarget, setIsDropTarget] = React.useState(false);
+
+  const onDragStart = React.useCallback(
+    (event: React.DragEvent<HTMLElement>) => {
+      event.dataTransfer.setData(COLUMN_DRAG_TYPE, column.id);
+      event.dataTransfer.effectAllowed = 'move';
+      setIsMenuOpen(false);
+      setIsDragging(true);
+    },
+    [column.id],
+  );
+
+  const onDragOver = React.useCallback(
+    (event: React.DragEvent<HTMLElement>) => {
+      if (!canDrag || !event.dataTransfer.types.includes(COLUMN_DRAG_TYPE)) {
+        return;
+      }
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      setIsDropTarget(true);
+    },
+    [canDrag],
+  );
+
+  const onDragLeave = React.useCallback(
+    (event: React.DragEvent<HTMLElement>) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        event.currentTarget.contains(event.relatedTarget)
+      ) {
+        return;
+      }
+      setIsDropTarget(false);
+    },
+    [],
+  );
+
+  const onDrop = React.useCallback(
+    (event: React.DragEvent<HTMLElement>) => {
+      setIsDropTarget(false);
+      const draggedColumnId = event.dataTransfer.getData(COLUMN_DRAG_TYPE);
+      if (!draggedColumnId || draggedColumnId === column.id) {
+        return;
+      }
+      event.preventDefault();
+      table.setColumnOrder((previous) =>
+        moveColumnTo({
+          columnIds: getOrderedLeafColumnIds({ table, previous }),
+          draggedColumnId,
+          targetColumnId: column.id,
+        }),
+      );
+    },
+    [table, column.id],
+  );
 
   const onTriggerPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -97,24 +151,46 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         event.preventDefault();
         return;
       }
-
-      if (event.button !== 0) return;
-      table.selectColumnCells(column.id);
     },
-    [table, column.id, onPointerDown],
+    [onPointerDown],
   );
+
+  const onTriggerClick = React.useCallback(() => {
+    table.selectColumnCells(column.id);
+    setIsMenuOpen((open) => !open);
+  }, [table, column.id]);
 
   return (
     <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
+      <DropdownMenu
+        modal={false}
+        open={isMenuOpen}
+        onOpenChange={setIsMenuOpen}
+      >
+        <DropdownMenuTrigger asChild>
+          <span aria-hidden className="pointer-events-none absolute inset-0" />
+        </DropdownMenuTrigger>
+        <button
+          type="button"
           tabIndex={-1}
+          aria-haspopup="menu"
+          aria-expanded={isMenuOpen}
+          draggable={canDrag}
+          onDragStart={onDragStart}
+          onDragEnd={() => setIsDragging(false)}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
           className={cn(
-            'flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset data-[state=open]:bg-gray-3 [&_svg]:size-4',
+            'flex size-full items-center justify-between gap-2 p-2 text-sm outline-none hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset [&_svg]:size-4',
+            isMenuOpen && 'bg-gray-3',
             isAnyColumnResizing && 'pointer-events-none',
+            isDragging && 'opacity-50',
+            isDropTarget && 'bg-gray-4',
             className,
           )}
           onPointerDown={onTriggerPointerDown}
+          onClick={onTriggerClick}
           {...props}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -134,7 +210,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
             <span className="truncate">{label}</span>
           </div>
           <ChevronDownIcon className="shrink-0 text-gray-11" />
-        </DropdownMenuTrigger>
+        </button>
         <DropdownMenuContent align="start" sideOffset={1} className="w-60">
           <DataGridColumnMenuItems column={column} />
         </DropdownMenuContent>
@@ -145,7 +221,6 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           header={header}
           label={label}
           isResizing={resizingColumnId === column.id}
-          isNextColumnPinned={getIsNextColumnPinned(header)}
         />
       )}
     </>
@@ -161,15 +236,11 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
 }: DataGridColumnMenuItemsProps<TData, TValue>) {
   const { table } = column;
   const canSort = column.getCanSort();
-  const canPin = column.getCanPin();
   const canOrder = column.getCanOrder();
   const sortDirection = column.getIsSorted();
-  const pinnedPosition = column.getIsPinned();
 
   const isRtl = table.options.dir === 'rtl';
   const leftStep = isRtl ? 1 : -1;
-  const leftPosition = isRtl ? 'end' : 'start';
-  const rightPosition = isRtl ? 'start' : 'end';
 
   function onSortingChange(direction: SortDirection) {
     table.setSorting((prev) => {
@@ -213,35 +284,9 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           )}
         </DropdownMenuGroup>
       )}
-      {canPin && (
-        <>
-          {canSort && <DropdownMenuSeparator />}
-          <DropdownMenuGroup>
-            {(
-              [
-                ['left', leftPosition],
-                ['right', rightPosition],
-              ] as const
-            ).map(([side, position]) => {
-              const isPinned = pinnedPosition === position;
-
-              return (
-                <DropdownMenuItem
-                  key={side}
-                  className="[&_svg]:text-gray-11"
-                  onSelect={() => column.pin(isPinned ? false : position)}
-                >
-                  {isPinned ? <PinOffIcon /> : <PinIcon />}
-                  {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuGroup>
-        </>
-      )}
       {canOrder && (
         <>
-          {(canSort || canPin) && <DropdownMenuSeparator />}
+          {canSort && <DropdownMenuSeparator />}
           <DropdownMenuGroup>
             <DropdownMenuItem
               className="[&_svg]:text-gray-11"
@@ -264,7 +309,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
       )}
       {column.getCanHide() && (
         <>
-          {(canSort || canPin || canOrder) && <DropdownMenuSeparator />}
+          {(canSort || canOrder) && <DropdownMenuSeparator />}
           <DropdownMenuItem
             className="[&_svg]:text-gray-11"
             onSelect={() => column.toggleVisibility(false)}
@@ -282,15 +327,12 @@ interface DataGridColumnResizerProps<TData extends RowData, TValue>
   extends DataGridColumnHeaderProps<TData, TValue> {
   label: string;
   isResizing: boolean;
-  isNextColumnPinned: boolean;
 }
 
 const DataGridColumnResizer = React.memo(
   DataGridColumnResizerImpl,
   (prev, next) =>
-    prev.isResizing === next.isResizing &&
-    prev.isNextColumnPinned === next.isNextColumnPinned &&
-    prev.label === next.label,
+    prev.isResizing === next.isResizing && prev.label === next.label,
 ) as typeof DataGridColumnResizerImpl;
 
 function DataGridColumnResizerImpl<TData extends RowData, TValue>({
@@ -298,7 +340,6 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   header,
   label,
   isResizing,
-  isNextColumnPinned,
 }: DataGridColumnResizerProps<TData, TValue>) {
   const defaultColumnDef = table.getDefaultColumnDef();
   const minSize =
@@ -344,7 +385,6 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
             columnId: column.id,
             minSize,
             maxSize,
-            wrapperContentSize: getBadgeColumnContentSize(column, table),
           })
         : null;
 
@@ -369,9 +409,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
       tabIndex={-1}
       className={cn(
         "absolute top-0 h-full w-0.5 cursor-ew-resize touch-none bg-gray-6 transition-opacity select-none after:absolute after:inset-y-0 after:content-[''] hover:bg-accent-9 focus:bg-accent-9 focus:outline-none",
-        isNextColumnPinned
-          ? 'inset-e-0 after:-inset-s-4 after:inset-e-0'
-          : '-inset-e-px after:-inset-x-2',
+        '-inset-e-px after:-inset-x-2',
         isResizing ? 'z-30 bg-accent-9' : 'z-10 opacity-0 hover:opacity-100',
       )}
       onPointerDown={onPointerDown}
@@ -382,50 +420,36 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   );
 }
 
-function getBadgeColumnContentSize<TData extends RowData, TValue>(
-  column: Column<DataGridFeatures, TData, TValue>,
-  table: Table<DataGridFeatures, TData>,
-): number {
-  const meta = column.columnDef.meta;
-  if (meta?.variant !== 'multi-select' && meta?.variant !== 'file') {
-    return 0;
-  }
-
-  const labelByValue = new Map(
-    meta.variant === 'multi-select'
-      ? meta.options.map((option) => [option.value, option.label])
-      : [],
-  );
-
-  let contentSize = 0;
-  for (const row of table.getRowModel().rows) {
-    const value = row.getValue(column.id);
-    if (!Array.isArray(value)) continue;
-
-    const rowContentSize =
-      meta.variant === 'multi-select'
-        ? getBadgeListWidth({
-            items: value
-              .filter((item): item is string => typeof item === 'string')
-              .map((item) => labelByValue.get(item) ?? item)
-              .filter(Boolean),
-            getLabel: (label) => label,
-          })
-        : getBadgeListWidth({
-            items: value.filter(getIsFileCellData),
-            getLabel: (file) => file.name,
-            cacheKeyPrefix: 'file',
-            iconSize: 12,
-            maxWidth: 100,
-          });
-    contentSize = Math.max(contentSize, rowContentSize);
-  }
-
-  return contentSize;
+function getOrderedLeafColumnIds<TData extends RowData>({
+  table,
+  previous,
+}: {
+  table: Table<DataGridFeatures, TData>;
+  previous: string[];
+}): string[] {
+  const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id);
+  return [
+    ...previous.filter((id) => leafColumnIds.includes(id)),
+    ...leafColumnIds.filter((id) => !previous.includes(id)),
+  ];
 }
 
-function getIsNextColumnPinned<TData extends RowData, TValue>(
-  header: Header<DataGridFeatures, TData, TValue>,
-) {
-  return !!header.headerGroup?.headers[header.index + 1]?.column.getIsPinned();
+function moveColumnTo({
+  columnIds,
+  draggedColumnId,
+  targetColumnId,
+}: {
+  columnIds: string[];
+  draggedColumnId: string;
+  targetColumnId: string;
+}): string[] {
+  const targetIndex = columnIds.indexOf(targetColumnId);
+  const others = columnIds.filter((id) => id !== draggedColumnId);
+  return [
+    ...others.slice(0, targetIndex),
+    draggedColumnId,
+    ...others.slice(targetIndex),
+  ];
 }
+
+const COLUMN_DRAG_TYPE = 'application/x-data-grid-column';

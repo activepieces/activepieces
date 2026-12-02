@@ -51,7 +51,6 @@ import type {
   DataGridColumnMeta,
   Direction,
   EditingCell,
-  FileCellData,
   NavigationDirection,
   PasteDialogState,
   RowHeightValue,
@@ -159,16 +158,6 @@ interface TableOptions_DataGridData<TData extends RowData> {
   enableUndoRedo?: boolean;
   maxHistory?: number;
   onUndoRedoChange?: OnChangeFn<UndoRedoState>;
-  uploadFiles?: (params: {
-    files: File[];
-    rowId: string;
-    columnId: string;
-  }) => Promise<FileCellData[]>;
-  deleteFiles?: (params: {
-    fileIds: string[];
-    rowId: string;
-    columnId: string;
-  }) => void | Promise<void>;
 }
 
 interface Table_DataGridData<TData extends RowData> {
@@ -633,11 +622,7 @@ const dataGridColumnOrderingFeature: TableFeature = {
 
 function getMoveTarget(column: DataGridColumnInstance, step: number) {
   if (!column.getCanOrder()) return null;
-  const position = column.getIsPinned() || 'center';
-  const target =
-    column.table.getPinnedVisibleLeafColumns(position)[
-      column.getIndex(position) + step
-    ];
+  const target = column.table.getVisibleLeafColumns()[column.getIndex() + step];
   return target?.getCanOrder() ? target : null;
 }
 
@@ -645,16 +630,6 @@ function moveColumn(column: DataGridColumnInstance, step: number) {
   const target = getMoveTarget(column, step);
   if (!target) return;
   const { table } = column;
-  const position = column.getIsPinned();
-
-  if (position) {
-    table.setColumnPinning((prev) => ({
-      ...prev,
-      [position]: swapItems(prev[position] ?? [], column.id, target.id),
-    }));
-    return;
-  }
-
   const leafColumnIds = table.getAllLeafColumns().map(({ id }) => id);
   table.setColumnOrder((prev) =>
     swapItems(

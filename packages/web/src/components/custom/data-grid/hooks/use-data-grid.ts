@@ -52,11 +52,11 @@ import {
   getRowDisplayIndex,
   getSelectionEdgePosition,
   renderDefaultCell,
-  revokeFileObjectUrls,
   scrollCellIntoView,
 } from '@/components/custom/data-grid/lib/data-grid-utils';
 
 const OVERSCAN = 6;
+const ROWS_END_REACHED_DISTANCE = 20;
 const VIEWPORT_OFFSET = 1;
 const MIN_COLUMN_SIZE = 60;
 const MAX_COLUMN_SIZE = 800;
@@ -89,6 +89,7 @@ interface UseDataGridProps<TData extends RowData>
   overscan?: number;
   autoFocus?: boolean | Partial<CellPosition>;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onRowsEndReached?: () => void;
   messages?: Partial<DataGridMessages>;
 }
 
@@ -98,6 +99,7 @@ function useDataGrid<TData extends RowData>({
   overscan = OVERSCAN,
   dir: dirProp,
   onEscapeKeyDown,
+  onRowsEndReached,
   messages,
   ...props
 }: UseDataGridProps<TData>) {
@@ -245,7 +247,6 @@ function useDataGrid<TData extends RowData>({
         scrollCellIntoView({
           container,
           targetCell: cellElement,
-          tableRef,
           viewportOffset: VIEWPORT_OFFSET,
           isRtl: dir === 'rtl',
         });
@@ -680,6 +681,7 @@ function useDataGrid<TData extends RowData>({
       onRowSelectionChange,
       onColumnVisibilityChange,
       columnResizeMode: 'onChange',
+      enableColumnPinning: false,
       columnResizeDirection: dir,
       dir,
     };
@@ -708,9 +710,8 @@ function useDataGrid<TData extends RowData>({
       const currentTable = tableRef.current;
       if (!currentTable) return;
       currentTable.commitCellUpdates();
-      revokeFileObjectUrls(currentTable, dataPropRef.current);
     },
-    [dataPropRef],
+    [],
   );
 
   if (tableRef.current === null) {
@@ -736,24 +737,25 @@ function useDataGrid<TData extends RowData>({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the table is stable, so its columns and sizing state invalidate the sizes
   }, [tableColumns, table.state.columnResizing, table.state.columnSizing]);
 
-  const isFirefox = React.useSyncExternalStore(
-    React.useCallback(() => () => {}, []),
-    React.useCallback(() => navigator.userAgent.includes('Firefox'), []),
-    React.useCallback(() => false, []),
-  );
-
-  const adjustLayout = React.useMemo(() => {
-    const columnPinning = table.state.columnPinning;
-    return (
-      isFirefox &&
-      ((columnPinning.start?.length ?? 0) > 0 ||
-        (columnPinning.end?.length ?? 0) > 0)
-    );
-  }, [isFirefox, table.state.columnPinning]);
-
+  const onRowsEndReachedRef = useValueAsRef(onRowsEndReached);
   const rowVirtualizerOptions = React.useMemo<
-    Pick<VirtualizerOptions<HTMLDivElement, Element>, 'overscan'>
-  >(() => ({ overscan }), [overscan]);
+    Pick<VirtualizerOptions<HTMLDivElement, Element>, 'overscan' | 'onChange'>
+  >(
+    () => ({
+      overscan,
+      onChange: (virtualizer) => {
+        const lastVisibleRow = virtualizer.getVirtualItems().at(-1);
+        if (
+          lastVisibleRow &&
+          lastVisibleRow.index >=
+            virtualizer.options.count - 1 - ROWS_END_REACHED_DISTANCE
+        ) {
+          onRowsEndReachedRef.current?.();
+        }
+      },
+    }),
+    [overscan, onRowsEndReachedRef],
+  );
 
   const skipDataGridTabStop = React.useCallback(() => {
     const container = dataGridRef.current;
@@ -1622,7 +1624,7 @@ function useDataGrid<TData extends RowData>({
         ? tableRef.current?.getColumn(editingCell.columnId)
         : undefined;
       editSessionRef.current =
-        editingCell && editingColumn?.columnDef.meta?.variant !== 'boolean'
+        editingCell && editingColumn
           ? { rowId: editingCell.rowId, columnId: editingCell.columnId }
           : null;
       if (
@@ -2097,10 +2099,10 @@ function useDataGrid<TData extends RowData>({
     () => ({
       ...dataGridBodyEventHandlers,
       style: {
-        contain: adjustLayout ? 'layout paint' : 'strict',
+        contain: 'strict',
       } satisfies React.CSSProperties,
     }),
-    [dataGridBodyEventHandlers, adjustLayout],
+    [dataGridBodyEventHandlers],
   );
 
   return React.useMemo(
@@ -2116,7 +2118,6 @@ function useDataGrid<TData extends RowData>({
       dataGridBodyProps,
       columnSizeVars,
       dir,
-      adjustLayout,
       onRowAdd: hasRowAdd ? onRowAdd : undefined,
     }),
     [
@@ -2125,7 +2126,6 @@ function useDataGrid<TData extends RowData>({
       dataGridBodyProps,
       columnSizeVars,
       dir,
-      adjustLayout,
       hasRowAdd,
       onRowAdd,
     ],

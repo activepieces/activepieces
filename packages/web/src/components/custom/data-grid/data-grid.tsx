@@ -31,8 +31,7 @@ import { useValueAsRef } from '@/components/custom/data-grid/hooks/use-value-as-
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type { ColumnWindow } from '@/components/custom/data-grid/lib/data-grid-types';
 import {
-  getColumnBorderVisibility,
-  getColumnPinningStyle,
+  getColumnHeaderStyle,
   getHeaderSizeVar,
   getRowDisplayIndex,
   getWindowedColumns,
@@ -63,7 +62,6 @@ export function DataGrid<TData extends RowData>({
   dataGridBodyProps,
   columnSizeVars,
   dir,
-  adjustLayout,
   height = 600,
   stretchColumns = false,
   actionBar,
@@ -96,7 +94,6 @@ export function DataGrid<TData extends RowData>({
         dataGridBodyProps={dataGridBodyProps}
         columnSizeVars={columnSizeVars}
         dir={dir}
-        adjustLayout={adjustLayout}
         height={height}
         stretchColumns={stretchColumns}
         onRowAdd={onRowAdd}
@@ -136,7 +133,6 @@ type DataGridViewportProps<TData extends RowData> = Pick<
   | 'dataGridBodyProps'
   | 'columnSizeVars'
   | 'dir'
-  | 'adjustLayout'
   | 'onRowAdd'
   | 'aria-label'
   | 'aria-labelledby'
@@ -156,7 +152,6 @@ function DataGridViewport<TData extends RowData>({
   dataGridBodyProps,
   columnSizeVars,
   dir,
-  adjustLayout,
   height,
   stretchColumns,
   onRowAdd: onRowAddProp,
@@ -419,7 +414,6 @@ function DataGridViewport<TData extends RowData>({
   const rowContext = React.useMemo(
     () => ({
       stretchColumns,
-      adjustLayout,
       readOnlyColumnIds,
       rowMapRef,
       headerRowCount,
@@ -427,7 +421,6 @@ function DataGridViewport<TData extends RowData>({
     }),
     [
       stretchColumns,
-      adjustLayout,
       readOnlyColumnIds,
       rowMapRef,
       headerRowCount,
@@ -676,28 +669,28 @@ function getColumnWindowKey(params: {
     params;
   const items = virtualizer.getVirtualItems();
   if (centerCount > 0 && items.length === 0) return '';
-  let key = `${startCount}|${centerCount}|${centerStart}|${centerEnd}|`;
+  let offset = centerStart;
+  let itemsKey = '';
   for (const item of items) {
-    key += `${item.index}:${item.start}:${item.end},`;
+    itemsKey += `${item.index}:${item.start - offset},`;
+    offset = item.end;
   }
-  return key;
+  return `${startCount}|${centerCount}|${centerEnd - offset}|${itemsKey}`;
 }
 
 function parseColumnWindowKey(key: string): ColumnWindow | null {
   if (!key) return null;
-  const [startCount, centerCount, centerStart, centerEnd, items = ''] =
-    key.split('|');
+  const [startCount, centerCount, gapAfter, items = ''] = key.split('|');
   return {
     startCount: Number(startCount),
     centerCount: Number(centerCount),
-    centerStart: Number(centerStart),
-    centerEnd: Number(centerEnd),
+    gapAfter: Number(gapAfter),
     items: items
       .split(',')
       .filter(Boolean)
       .map((item) => {
-        const [index, start, end] = item.split(':').map(Number);
-        return { index: index ?? 0, start: start ?? 0, end: end ?? 0 };
+        const [index, gapBefore] = item.split(':').map(Number);
+        return { index: index ?? 0, gapBefore: gapBefore ?? 0 };
       }),
   };
 }
@@ -781,15 +774,8 @@ function DataGridHeaderImpl<TData extends RowData>({
                   const primarySort =
                     sorting[0]?.id === header.column.id ? sorting[0] : null;
 
-                  const nextHeader = headerGroup.headers[columnIndex + 1];
                   const isLastColumn =
                     columnIndex === headerGroup.headers.length - 1;
-
-                  const { showEndBorder, showStartBorder } =
-                    getColumnBorderVisibility({
-                      column: header.column,
-                      nextColumn: nextHeader?.column,
-                    });
 
                   const cornerClassName = cn(
                     rowIndex === 0 && {
@@ -817,13 +803,10 @@ function DataGridHeaderImpl<TData extends RowData>({
                       onMouseDown={onHeaderCellMouseDown}
                       className={cn('group/header relative', {
                         grow: stretchColumns && header.column.id !== 'select',
-                        'border-e':
-                          showEndBorder && header.column.id !== 'select',
-                        'border-s':
-                          showStartBorder && header.column.id !== 'select',
+                        'border-e': header.column.id !== 'select',
                       })}
                       style={{
-                        ...getColumnPinningStyle(header.column),
+                        ...getColumnHeaderStyle(),
                         width: getHeaderSizeVar(header.id),
                       }}
                     >

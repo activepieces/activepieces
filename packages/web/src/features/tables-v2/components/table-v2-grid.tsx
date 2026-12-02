@@ -97,10 +97,11 @@ function toColumnMeta(field: TableV2Field): DataGridColumnMeta {
       return { label: field.name, variant: 'number' };
     case FieldType.DATE:
       return { label: field.name, variant: 'date' };
-    case FieldType.TEXT:
     case FieldType.DATETIME:
+      return { label: field.name, variant: 'datetime' };
+    case FieldType.TEXT:
     case FieldType.STATIC_DROPDOWN:
-      return { label: field.name, variant: 'text' };
+      return { label: field.name, variant: 'long-text' };
   }
 }
 
