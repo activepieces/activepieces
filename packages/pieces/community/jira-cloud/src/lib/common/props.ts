@@ -50,7 +50,8 @@ export function getIssueIdDropdown(data?: DropdownParams) {
 		description: data?.description,
 		required: data?.required ?? true,
 		refreshers: data?.refreshers ?? [],
-		options: async ({ auth, projectId }) => {
+		refreshOnSearch: true,
+		options: async ({ auth, projectId }, { searchValue }) => {
 			if (!auth || !projectId) {
 				return {
 					disabled: true,
@@ -58,38 +59,13 @@ export function getIssueIdDropdown(data?: DropdownParams) {
 					placeholder: auth ? 'Select a project first' : 'Please connect your account first',
 				};
 			}
-			let hasMore = true
-			let nextPageToken:string|undefined;
-			const options: DropdownOption<string>[] = [];
-			do {
-				const response = await sendJiraRequest({
-					method: HttpMethod.POST,
-					url: 'search/jql',
-					auth: auth as JiraAuth,
-					body: {
-						fields: ['summary'],
-						jql: `project=${projectId}`,
-						nextPageToken,
-						maxResults: 100,
-					},
-				});
-				const issueList = response.body as SearchIssuesResponse;
-				options.push(
-					...issueList.issues.map((issue) => {
-						return {
-							label: `[${issue.key}] ${issue.fields.summary}`,
-							value: issue.id,
-						};
-					}),
-				);
-
-				nextPageToken = issueList.nextPageToken;
-				hasMore = !issueList.isLast
-			} while (hasMore);
-
 			return {
 				disabled: false,
-				options,
+				options: await searchIssueOptions({
+					auth: auth as JiraAuth,
+					scopeJql: `project = "${projectId}"`,
+					searchValue,
+				}),
 			};
 		},
 	});
@@ -317,8 +293,9 @@ export const issueIdOrKeyProp = (displayName: string, required = true) =>
 		auth: jiraCloudAuth,
 		displayName,
 		refreshers: [],
+		refreshOnSearch: true,
 		required,
-		options: async ({ auth }) => {
+		options: async ({ auth }, { searchValue }) => {
 			if (!auth) {
 				return {
 					disabled: true,
@@ -326,33 +303,9 @@ export const issueIdOrKeyProp = (displayName: string, required = true) =>
 					placeholder: 'Please connect your account first',
 				};
 			}
-			const options: DropdownOption<string>[] = [];
-			let nextPageToken: string | undefined;
-			do {
-				const response = await sendJiraRequest({
-					method: HttpMethod.POST,
-					url: 'search/jql',
-					auth: auth as JiraAuth,
-					body: {
-						fields: ['summary'],
-						jql: 'created <= now() ORDER BY updated DESC',
-						nextPageToken,
-						maxResults: 100,
-					},
-				});
-				const issueList = response.body as SearchIssuesResponse;
-				options.push(
-					...issueList.issues.map((issue) => ({
-						value: issue.id,
-						label: `[${issue.key}] ${issue.fields.summary}`,
-					})),
-				);
-				nextPageToken = issueList.isLast ? undefined : issueList.nextPageToken;
-			} while (nextPageToken && options.length < ISSUE_OPTIONS_LIMIT);
-
 			return {
 				disabled: false,
-				options,
+				options: await searchIssueOptions({ auth: auth as JiraAuth, searchValue }),
 			};
 		},
 	});
@@ -702,4 +655,44 @@ function toJiraDate({ value }: { value: unknown }): string {
 	return writtenDate ? writtenDate[0] : dayjs(String(value)).format('YYYY-MM-DD');
 }
 
-const ISSUE_OPTIONS_LIMIT = 1000;
+async function searchIssueOptions({
+	auth,
+	scopeJql,
+	searchValue,
+}: {
+	auth: JiraAuth;
+	scopeJql?: string;
+	searchValue?: string;
+}): Promise<DropdownOption<string>[]> {
+	const response = await sendJiraRequest({
+		method: HttpMethod.POST,
+		url: 'search/jql',
+		auth,
+		body: {
+			fields: ['summary'],
+			jql: issueSearchJql({ scopeJql, searchValue }),
+			maxResults: ISSUE_OPTIONS_LIMIT,
+		},
+	});
+	return (response.body as SearchIssuesResponse).issues.map((issue) => ({
+		value: issue.id,
+		label: `[${issue.key}] ${issue.fields.summary}`,
+	}));
+}
+
+function issueSearchJql({ scopeJql, searchValue }: { scopeJql?: string; searchValue?: string }): string {
+	const text = searchValue?.trim();
+	const textCondition = text ? `(${issueTextCondition({ text })})` : undefined;
+	const conditions = [scopeJql, textCondition].filter((condition) => !isNil(condition));
+	const filter = conditions.length > 0 ? conditions.join(' AND ') : 'created <= now()';
+	return `${filter} ORDER BY updated DESC`;
+}
+
+function issueTextCondition({ text }: { text: string }): string {
+	const quoted = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+	const summaryCondition = `summary ~ "${quoted}*"`;
+	return ISSUE_KEY_PATTERN.test(text) ? `key = "${quoted}" OR ${summaryCondition}` : summaryCondition;
+}
+
+const ISSUE_OPTIONS_LIMIT = 100;
+const ISSUE_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
