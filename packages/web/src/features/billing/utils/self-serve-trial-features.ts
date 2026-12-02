@@ -135,7 +135,7 @@ function featureNames() {
     ENVIRONMENT: t('Environments'),
     DEDICATED_WORKERS: t('Worker groups'),
     AGENTS: t('Agents'),
-    ANALYTICS: t('Impact analytics'),
+    ANALYTICS: t('Analytics'),
   } satisfies Partial<Record<FeatureKey, string>>;
 }
 
