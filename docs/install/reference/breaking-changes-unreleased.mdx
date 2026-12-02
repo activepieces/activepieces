@@ -8,6 +8,18 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### HubSpot 0.15.0: New Form Submission keys answers of fields that share a label separately, and List Lists returns only contact lists
+
+This only affects forms where two fields share a label. Before, those flows lost an answer or failed on every poll. In **New Form Submission**, when two or more fields on a form share a label, the first field in form order keeps the label as its key and each later field gets the key `Label (internal_name)`. Before, the last answer overwrote the earlier ones, or the trigger failed on every poll when a checkbox shared its label with another field. Labels such as `constructor` or `toString` no longer make the trigger fail. Forms without shared labels give the same output as before.
+
+**List Lists** and the **Contact List** dropdown of **New Contact in List** now show only contact lists. Company, deal and custom-object lists are left out. A List Lists page can now hold fewer lists than **Limit**, and `total` still counts lists of every object type.
+
+#### What you need to do
+
+If a flow reads the answer of a field whose label is shared with another field, map the `Label (internal_name)` key for the later fields. If a flow used List Lists to find a non-contact list, use the HubSpot Custom API Call action instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
