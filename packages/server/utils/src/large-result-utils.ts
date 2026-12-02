@@ -245,7 +245,7 @@ function cutNotice({ shown, total, saved }: { shown: number, total: number, save
 
 function listHint({ value, fileId }: { value: unknown, fileId: string }): string | null {
     const list = largestList(value)
-    if (list === null) {
+    if (list === null || (list.path !== null && list.path.length > SHAPE_KEY_CHARS)) {
         return null
     }
     const location = list.path === null ? 'the root' : `path "${list.path}"`

@@ -162,6 +162,14 @@ describe('toolResultView', () => {
         expect(text).toBe('where is empty, so nothing was filtered. Put a field and value in it, e.g. {"where":{"id":"r0"}}, or leave where out and use search or offset. Keys: id, name, properties.')
     })
 
+    it('keeps empty-where guidance small when item keys are huge', () => {
+        const hugeKey = 'k'.repeat(25_000)
+        const text = toolResultView.read({ stored: { records: [{ [hugeKey]: 1, id: 'r0' }] }, fileId: 'f1', path: 'records', where: {}, limit: 2 })
+
+        expect(text.length).toBeLessThan(1_000)
+        expect(text).not.toContain(hugeKey)
+    })
+
     it('leads a search header with the match count', () => {
         const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', search: 'lead1', fields: ['id'], limit: 2 })
 

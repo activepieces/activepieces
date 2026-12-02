@@ -124,8 +124,9 @@ function matchesWhere({ item, where }: { item: unknown, where?: WhereFilter }): 
 
 function emptyWhereGuidance({ first }: { first: unknown }): string {
     const entries = isObject(first) ? Object.entries(first) : []
-    const example = entries.find(([, value]) => isShortScalar(value)) ?? ['<field>', '<value>']
-    const keys = entries.length === 0 ? '' : ` Keys: ${entries.slice(0, 40).map(([key]) => key).join(', ')}.`
+    const example = entries.find(([key, value]) => key.length <= MAX_KEY_CHARS && isShortScalar(value)) ?? ['<field>', '<value>']
+    const shortKeys = entries.map(([key]) => key).filter((key) => key.length <= MAX_KEY_CHARS)
+    const keys = shortKeys.length === 0 ? '' : ` Keys: ${shortKeys.slice(0, MAX_LISTED_KEYS).join(', ')}${shortKeys.length > MAX_LISTED_KEYS || shortKeys.length < entries.length ? ', …' : ''}.`
     return `where is empty, so nothing was filtered. Put a field and value in it, e.g. {"where":${JSON.stringify({ [example[0]]: example[1] })}}, or leave where out and use search or offset.${keys}`
 }
 
@@ -253,6 +254,8 @@ const DEFAULT_LINE_LIMIT = 200
 const DEFAULT_ITEM_LIMIT = 20
 const MAX_LINE_CHARS = 2_000
 const MAX_EXAMPLE_CHARS = 40
+const MAX_KEY_CHARS = 40
+const MAX_LISTED_KEYS = 20
 const READ_BYTES = 24 * 1024
 const PAGE_FRAME_BYTES = 1024
 
