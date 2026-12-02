@@ -60,6 +60,12 @@ describe('keyRowByHeaders', () => {
     expect(keyRowByHeaders({ headers: ['Tag', 'Tag'], row: [1, 2], startColumnIndex: 2 })).toEqual({ 'Tag (C)': 1, Tag: 2 });
   });
 
+  it('never names a column the same as another header', () => {
+    expect(
+      keyRowByHeaders({ headers: ['Tag', 'Tag', 'Tag (A)', '', '', 'D'], row: [1, 2, 3, 4, 5, 6], startColumnIndex: 0 }),
+    ).toEqual({ 'Tag (A) (A)': 1, Tag: 2, 'Tag (A)': 3, 'D (D)': 4, '': 5, D: 6 });
+  });
+
   it('keeps a column headed __proto__', () => {
     const record = keyRowByHeaders({ headers: ['__proto__'], row: ['kept'], startColumnIndex: 0 });
     expect(Object.keys(record)).toEqual(['__proto__']);
