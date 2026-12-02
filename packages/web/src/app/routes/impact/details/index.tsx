@@ -4,7 +4,6 @@ import {
   ProjectType,
   ProjectWithLimits,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   AlertCircle,
@@ -22,7 +21,11 @@ import {
 import { useMemo } from 'react';
 
 import { ApAvatar } from '@/components/custom/ap-avatar';
-import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  DataTable,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -75,7 +78,7 @@ export function FlowsDetails({
   const filters = useDetailsFilters(flowDetails, uniqueOwners);
 
   const columns = useMemo(
-    (): ColumnDef<RowDataWithActions<FlowDetailRow>>[] => [
+    (): DataTableColumnDef<RowDataWithActions<FlowDetailRow>>[] => [
       {
         accessorKey: 'flowName',
         header: ({ column }) => (

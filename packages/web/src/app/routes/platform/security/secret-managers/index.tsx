@@ -3,7 +3,6 @@ import {
   SecretManagerConnectionScope,
   SecretManagerConnectionWithStatus,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   KeyRound,
@@ -22,7 +21,10 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { PlusIcon } from '@/components/icons/plus';
@@ -62,7 +64,7 @@ const SecretManagersPage = () => {
   const rows = isSample ? sampleData.secretManagers() : connections;
   const page = rows ? { data: rows, next: null, previous: null } : undefined;
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<SecretManagerConnectionWithStatus>,
     unknown
   >[] = [

@@ -1,6 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
 import { VariableWithoutSensitiveData } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Link2,
@@ -15,6 +14,7 @@ import { useMemo, useState } from 'react';
 import { VariableDialog } from '@/app/variables/variable-dialog';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import {
+  DataTableColumnDef,
   BulkAction,
   DataTable,
   DataTableFilters,
@@ -118,7 +118,7 @@ function VariablesPage() {
       owners,
     );
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<VariableWithoutSensitiveData>,
     unknown
   >[] = ownerColumnHooks.useOwnerColumn<VariableWithoutSensitiveData>(

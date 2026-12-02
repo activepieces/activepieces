@@ -1,6 +1,5 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import { isPieceVisible, PieceSet } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   CheckIcon,
@@ -14,7 +13,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { AdminDataTable } from '@/app/components/admin';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
 import { Badge } from '@/components/ui/badge';
@@ -96,155 +98,151 @@ export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
     });
   }, [pieces, pieceSet, selectedStatuses]);
 
-  const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] =
-    useMemo(
-      () => [
-        {
-          accessorKey: 'displayName',
-          size: 300,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Name')}
-              icon={Puzzle}
-            />
-          ),
-          cell: ({ row }) => {
-            return (
-              <div className="flex items-center gap-2">
-                <PieceIcon
-                  size={'sm'}
-                  border={true}
-                  displayName={row.original.displayName}
-                  logoUrl={row.original.logoUrl}
-                  showTooltip={false}
-                />
-                <span>{row.original.displayName}</span>
-              </div>
-            );
-          },
+  const columns: DataTableColumnDef<
+    RowDataWithActions<PieceMetadataModelSummary>
+  >[] = useMemo(
+    () => [
+      {
+        accessorKey: 'displayName',
+        size: 300,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Name')}
+            icon={Puzzle}
+          />
+        ),
+        cell: ({ row }) => {
+          return (
+            <div className="flex items-center gap-2">
+              <PieceIcon
+                size={'sm'}
+                border={true}
+                displayName={row.original.displayName}
+                logoUrl={row.original.logoUrl}
+                showTooltip={false}
+              />
+              <span>{row.original.displayName}</span>
+            </div>
+          );
         },
-        {
-          accessorKey: 'packageName',
-          size: 250,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Package Name')}
-              icon={Hash}
-            />
-          ),
-          cell: ({ row }) => (
-            <div className="text-left">{row.original.name}</div>
-          ),
+      },
+      {
+        accessorKey: 'packageName',
+        size: 250,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Package Name')}
+            icon={Hash}
+          />
+        ),
+        cell: ({ row }) => <div className="text-left">{row.original.name}</div>,
+      },
+      {
+        accessorKey: 'version',
+        size: 80,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Version')}
+            icon={GitBranch}
+          />
+        ),
+        cell: ({ row }) => (
+          <div className="text-left">{row.original.version}</div>
+        ),
+      },
+      {
+        id: 'actionsAndTriggers',
+        size: 240,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Actions & triggers')}
+            icon={SlidersHorizontal}
+          />
+        ),
+        cell: ({ row }) => {
+          const included = isPieceVisible({
+            pieces: pieceSet.config.pieces,
+            name: row.original.name,
+          });
+          const selectedActions =
+            pieceSet.config.selectedActions[row.original.name];
+          const selectedTriggers =
+            pieceSet.config.selectedTriggers[row.original.name];
+          const curated =
+            row.original.name in pieceSet.config.selectedActions ||
+            row.original.name in pieceSet.config.selectedTriggers;
+          const total = row.original.actions + row.original.triggers;
+          const selectedCount =
+            (selectedActions?.length ?? row.original.actions) +
+            (selectedTriggers?.length ?? row.original.triggers);
+          const requiredCount =
+            pieceSet.config.requiredActions.actions[row.original.name]
+              ?.length ?? 0;
+          return (
+            <div className="flex items-center gap-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    {...adminControl(
+                      included
+                        ? AdminControl.PIECE_SETS_COMPONENTS_OPEN
+                        : undefined,
+                    )}
+                    type="button"
+                    className={cn('cursor-pointer', !included && 'opacity-50')}
+                  >
+                    <Badge variant="secondary">
+                      {curated
+                        ? t('{count} of {total} included', {
+                            count: selectedCount,
+                            total,
+                          })
+                        : t('All actions')}
+                    </Badge>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {t('Manage actions & triggers')}
+                </TooltipContent>
+              </Tooltip>
+              {requiredCount > 0 && (
+                <Badge variant="outline">
+                  {t('requiredCount', { count: requiredCount })}
+                </Badge>
+              )}
+            </div>
+          );
         },
-        {
-          accessorKey: 'version',
-          size: 80,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Version')}
-              icon={GitBranch}
-            />
-          ),
-          cell: ({ row }) => (
-            <div className="text-left">{row.original.version}</div>
-          ),
+      },
+      {
+        id: 'actions',
+        size: 80,
+        notClickable: true,
+        cell: ({ row }) => {
+          const included = isPieceVisible({
+            pieces: pieceSet.config.pieces,
+            name: row.original.name,
+          });
+          return (
+            <div className="flex items-center justify-end">
+              <Switch
+                {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                data-testid="piece-set-piece-toggle"
+                aria-label={row.original.displayName}
+                checked={included}
+                onCheckedChange={() => togglePiece(row.original.name)}
+              />
+            </div>
+          );
         },
-        {
-          id: 'actionsAndTriggers',
-          size: 240,
-          header: ({ column }) => (
-            <DataTableColumnHeader
-              column={column}
-              title={t('Actions & triggers')}
-              icon={SlidersHorizontal}
-            />
-          ),
-          cell: ({ row }) => {
-            const included = isPieceVisible({
-              pieces: pieceSet.config.pieces,
-              name: row.original.name,
-            });
-            const selectedActions =
-              pieceSet.config.selectedActions[row.original.name];
-            const selectedTriggers =
-              pieceSet.config.selectedTriggers[row.original.name];
-            const curated =
-              row.original.name in pieceSet.config.selectedActions ||
-              row.original.name in pieceSet.config.selectedTriggers;
-            const total = row.original.actions + row.original.triggers;
-            const selectedCount =
-              (selectedActions?.length ?? row.original.actions) +
-              (selectedTriggers?.length ?? row.original.triggers);
-            const requiredCount =
-              pieceSet.config.requiredActions.actions[row.original.name]
-                ?.length ?? 0;
-            return (
-              <div className="flex items-center gap-1.5">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      {...adminControl(
-                        included
-                          ? AdminControl.PIECE_SETS_COMPONENTS_OPEN
-                          : undefined,
-                      )}
-                      type="button"
-                      className={cn(
-                        'cursor-pointer',
-                        !included && 'opacity-50',
-                      )}
-                    >
-                      <Badge variant="secondary">
-                        {curated
-                          ? t('{count} of {total} included', {
-                              count: selectedCount,
-                              total,
-                            })
-                          : t('All actions')}
-                      </Badge>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('Manage actions & triggers')}
-                  </TooltipContent>
-                </Tooltip>
-                {requiredCount > 0 && (
-                  <Badge variant="outline">
-                    {t('requiredCount', { count: requiredCount })}
-                  </Badge>
-                )}
-              </div>
-            );
-          },
-        },
-        {
-          id: 'actions',
-          size: 80,
-          notClickable: true,
-          cell: ({ row }) => {
-            const included = isPieceVisible({
-              pieces: pieceSet.config.pieces,
-              name: row.original.name,
-            });
-            return (
-              <div className="flex items-center justify-end">
-                <Switch
-                  {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                  data-testid="piece-set-piece-toggle"
-                  aria-label={row.original.displayName}
-                  checked={included}
-                  onCheckedChange={() => togglePiece(row.original.name)}
-                />
-              </div>
-            );
-          },
-        },
-      ],
-      [pieceSet, togglePiece],
-    );
+      },
+    ],
+    [pieceSet, togglePiece],
+  );
 
   const openPieceOrPromptInclude = (piece: PieceMetadataModelSummary) => {
     const isIncluded = isPieceVisible({

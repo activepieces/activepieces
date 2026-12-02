@@ -4,7 +4,6 @@ import {
   ProjectWithLimits,
   ProjectType,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Lock,
@@ -17,7 +16,10 @@ import {
   Link2,
 } from 'lucide-react';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { Badge } from '@/components/ui/badge';
@@ -29,10 +31,10 @@ import {
 
 export const projectsTableColumns = ({
   platform,
-}: ProjectsTableColumnsProps): ColumnDef<
+}: ProjectsTableColumnsProps): DataTableColumnDef<
   RowDataWithActions<ProjectWithLimits & { globalConnectionsCount: number }>
 >[] => {
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<ProjectWithLimits & { globalConnectionsCount: number }>
   >[] = [
     {

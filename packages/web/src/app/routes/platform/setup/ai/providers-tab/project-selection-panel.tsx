@@ -3,12 +3,15 @@ import {
   Project,
   ProjectType,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FolderOpen, Search } from 'lucide-react';
 import { useState } from 'react';
 
-import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  DataTable,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { InputWithIcon } from '@/components/custom/input-with-icon';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
@@ -61,7 +64,7 @@ export function ProjectSelectionPanel({
     );
   };
 
-  const columns: ColumnDef<RowDataWithActions<Project>>[] = [
+  const columns: DataTableColumnDef<RowDataWithActions<Project>>[] = [
     {
       accessorKey: 'name',
       header: () => (

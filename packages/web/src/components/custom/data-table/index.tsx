@@ -2,14 +2,30 @@
 
 import { apId, isNil, SeekPage } from '@activepieces/core-utils';
 import {
-  ColumnDef as TanstackColumnDef,
+  ColumnDef,
+  RowData,
+  columnFilteringFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFn_arrIncludes,
+  filterFn_equals,
+  filterFn_inDateRange,
+  filterFn_includesString,
+  filterFn_inNumberRange,
+  filterFn_weakEquals,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_datetime,
+  sortFn_text,
   SortingState,
-  useReactTable,
+  tableFeatures,
+  useTable,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from 'i18next';
@@ -60,16 +76,8 @@ type DataTableAction<TData extends DataWithId> = (
   row: RowDataWithActions<TData>,
 ) => React.ReactNode;
 
-type ColumnDef<TData, TValue> = TanstackColumnDef<TData, TValue> & {
-  notClickable?: boolean;
-};
-
-interface DataTableProps<
-  TData extends DataWithId,
-  TValue,
-  Keys extends string,
-> {
-  columns: ColumnDef<RowDataWithActions<TData>, TValue>[];
+interface DataTableProps<TData extends DataWithId, Keys extends string> {
+  columns: DataTableColumnDef<RowDataWithActions<TData>>[];
   page: SeekPage<TData> | undefined;
   onRowClick?: (
     row: RowDataWithActions<TData>,
@@ -115,11 +123,7 @@ export type BulkAction<TData extends DataWithId> = {
   ) => React.ReactNode;
 };
 
-export function DataTable<
-  TData extends DataWithId,
-  TValue,
-  Keys extends string,
->({
+export function DataTable<TData extends DataWithId, Keys extends string>({
   columns: columnsInitial,
   page,
   onRowClick,
@@ -149,8 +153,8 @@ export function DataTable<
   getRowClassName,
   isRowSelectionDisabled,
   virtualizeRows = false,
-}: DataTableProps<TData, TValue, Keys>) {
-  const selectColumnDef: ColumnDef<RowDataWithActions<TData>, TValue> = {
+}: DataTableProps<TData, Keys>) {
+  const selectColumnDef: DataTableColumnDef<RowDataWithActions<TData>> = {
     id: 'select',
     accessorKey: 'select',
     notClickable: true,
@@ -262,7 +266,8 @@ export function DataTable<
     setTableData(enrichPageData(page?.data ?? []));
   }, [page?.data]);
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: tableData,
     columns,
     enableRowSelection: isRowSelectionDisabled
@@ -270,15 +275,10 @@ export function DataTable<
       : undefined,
     manualPagination: virtualizeRows ? false : !clientPagination,
     manualFiltering: !clientFiltering,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    ...(clientFiltering && { getFilteredRowModel: getFilteredRowModel() }),
-    ...((clientPagination || virtualizeRows) && {
-      getPaginationRowModel: getPaginationRowModel(),
-    }),
     getRowId: getRowId ?? (() => apId()),
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize: virtualizeRows
           ? tableData.length || 1000
           : parseInt(startingLimit),
@@ -302,7 +302,7 @@ export function DataTable<
     });
   }, []);
 
-  const rowSelection = table.getState().rowSelection;
+  const rowSelection = table.state.rowSelection;
   const selectedRowOriginals = React.useMemo(
     () => table.getSelectedRowModel().rows.map((row) => row.original),
     [rowSelection],
@@ -324,7 +324,7 @@ export function DataTable<
         } else {
           newParams.delete('cursor');
         }
-        const pageSize = table.getState().pagination.pageSize;
+        const pageSize = table.state.pagination.pageSize;
         if (pageSize) {
           newParams.set('limit', `${pageSize}`);
         }
@@ -332,7 +332,7 @@ export function DataTable<
       },
       { replace: true },
     );
-  }, [currentCursor, table.getState().pagination.pageSize, hidePagination]);
+  }, [currentCursor, table.state.pagination.pageSize, hidePagination]);
 
   useEffect(() => {
     setTableData(
@@ -687,7 +687,7 @@ export function DataTable<
               {t('Rows per page')}
             </span>
             <Select
-              value={`${table.getState().pagination.pageSize}`}
+              value={`${table.state.pagination.pageSize}`}
               onValueChange={(value) => {
                 table.setPageSize(Number(value));
                 if (!clientPagination) {
@@ -696,9 +696,7 @@ export function DataTable<
               }}
             >
               <SelectTrigger size="sm" className="w-[70px]">
-                <SelectValue
-                  placeholder={table.getState().pagination.pageSize}
-                />
+                <SelectValue placeholder={table.state.pagination.pageSize} />
               </SelectTrigger>
               <SelectContent side="top">
                 {[10, 30, 50].map((pageSize) => (
@@ -764,5 +762,39 @@ export function DataTable<
 
 const STICKY_HEADER_CLASS_NAME =
   'sticky top-0 z-10 border-t-0 bg-[color-mix(in_srgb,var(--gray-3)_70%,var(--gray-1))] shadow-[inset_0_1px_0_var(--gray-6),inset_0_-1px_0_var(--gray-6)] [&>tr]:border-b-0';
+
+const dataTableFeatures = tableFeatures({
+  columnFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns: {
+    arrIncludes: filterFn_arrIncludes,
+    equals: filterFn_equals,
+    inDateRange: filterFn_inDateRange,
+    includesString: filterFn_includesString,
+    inNumberRange: filterFn_inNumberRange,
+    weakEquals: filterFn_weakEquals,
+  },
+  columnSizingFeature,
+  columnVisibilityFeature,
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    datetime: sortFn_datetime,
+    text: sortFn_text,
+  },
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
+export type DataTableColumnDef<
+  TData extends RowData,
+  TValue = unknown,
+> = ColumnDef<DataTableFeatures, TData, TValue> & {
+  notClickable?: boolean;
+};
 
 export type { DataTableProps };

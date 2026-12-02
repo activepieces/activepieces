@@ -6,7 +6,6 @@ import {
 } from '@activepieces/core-utils';
 import { ApFlagId, EventDestination } from '@activepieces/shared';
 import { useQueries } from '@tanstack/react-query';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Globe, ListChecks, Radio } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
@@ -20,7 +19,10 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
@@ -108,84 +110,85 @@ const EventDestinationsPage = () => {
     [flowDisplayNameById, webhookPrefixUrl],
   );
 
-  const columns: ColumnDef<RowDataWithActions<EventDestination>>[] = useMemo(
-    () => [
-      {
-        id: 'destination',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Destination')}
-            icon={Globe}
-          />
-        ),
-        cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <TextWithTooltip tooltipMessage={destinationTitle(row.original)}>
-              <span className="truncate text-sm font-medium">
-                {destinationTitle(row.original)}
-              </span>
-            </TextWithTooltip>
-            <TextWithTooltip tooltipMessage={row.original.url}>
-              <span className="truncate font-mono text-xs text-gray-11">
-                {row.original.url}
-              </span>
-            </TextWithTooltip>
-          </div>
-        ),
-      },
-      {
-        id: 'events',
-        size: 120,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Events')}
-            icon={ListChecks}
-          />
-        ),
-        cell: ({ row }) => (
-          <span className="text-sm text-gray-11">
-            {row.original.events.length === totalEventCount
-              ? t('All {total}', { total: totalEventCount })
-              : t('{count} of {total}', {
-                  count: row.original.events.length,
-                  total: totalEventCount,
-                })}
-          </span>
-        ),
-      },
-      {
-        id: 'enabled',
-        size: 100,
-        notClickable: true,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Enabled')} />
-        ),
-        cell: ({ row }) => (
-          <Switch
-            checked={row.original.enabled}
-            aria-label={t('Enable {destination}', {
-              destination: destinationTitle(row.original),
-            })}
-            onCheckedChange={(enabled) =>
-              toggleDestination({ destinationId: row.original.id, enabled })
-            }
-          />
-        ),
-      },
-      {
-        id: 'actions',
-        size: 60,
-        notClickable: true,
-        header: () => null,
-        cell: ({ row }) => (
-          <EventDestinationActions destination={row.original} />
-        ),
-      },
-    ],
-    [destinationTitle, totalEventCount],
-  );
+  const columns: DataTableColumnDef<RowDataWithActions<EventDestination>>[] =
+    useMemo(
+      () => [
+        {
+          id: 'destination',
+          header: ({ column }) => (
+            <DataTableColumnHeader
+              column={column}
+              title={t('Destination')}
+              icon={Globe}
+            />
+          ),
+          cell: ({ row }) => (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <TextWithTooltip tooltipMessage={destinationTitle(row.original)}>
+                <span className="truncate text-sm font-medium">
+                  {destinationTitle(row.original)}
+                </span>
+              </TextWithTooltip>
+              <TextWithTooltip tooltipMessage={row.original.url}>
+                <span className="truncate font-mono text-xs text-gray-11">
+                  {row.original.url}
+                </span>
+              </TextWithTooltip>
+            </div>
+          ),
+        },
+        {
+          id: 'events',
+          size: 120,
+          header: ({ column }) => (
+            <DataTableColumnHeader
+              column={column}
+              title={t('Events')}
+              icon={ListChecks}
+            />
+          ),
+          cell: ({ row }) => (
+            <span className="text-sm text-gray-11">
+              {row.original.events.length === totalEventCount
+                ? t('All {total}', { total: totalEventCount })
+                : t('{count} of {total}', {
+                    count: row.original.events.length,
+                    total: totalEventCount,
+                  })}
+            </span>
+          ),
+        },
+        {
+          id: 'enabled',
+          size: 100,
+          notClickable: true,
+          header: ({ column }) => (
+            <DataTableColumnHeader column={column} title={t('Enabled')} />
+          ),
+          cell: ({ row }) => (
+            <Switch
+              checked={row.original.enabled}
+              aria-label={t('Enable {destination}', {
+                destination: destinationTitle(row.original),
+              })}
+              onCheckedChange={(enabled) =>
+                toggleDestination({ destinationId: row.original.id, enabled })
+              }
+            />
+          ),
+        },
+        {
+          id: 'actions',
+          size: 60,
+          notClickable: true,
+          header: () => null,
+          cell: ({ row }) => (
+            <EventDestinationActions destination={row.original} />
+          ),
+        },
+      ],
+      [destinationTitle, totalEventCount],
+    );
 
   return (
     <AdminPage>

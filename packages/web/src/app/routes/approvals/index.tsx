@@ -3,13 +3,13 @@ import {
   FlowApprovalRequestState,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { CircleCheck, CircleX, Eye, ShieldAlert } from 'lucide-react';
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
+  DataTableColumnDef,
   CURSOR_QUERY_PARAM,
   DataTable,
   LIMIT_QUERY_PARAM,
@@ -67,7 +67,7 @@ export function ApprovalsPage() {
       ),
     );
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<PopulatedFlowApprovalRequest>,
     unknown
   >[] = [

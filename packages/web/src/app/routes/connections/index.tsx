@@ -5,7 +5,6 @@ import {
   AppConnectionWithoutSensitiveData,
   PlatformRole,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   CheckIcon,
@@ -26,6 +25,7 @@ import { ReplaceConnectionForProjectDialog } from '@/app/connections/replace-con
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
 import {
+  DataTableColumnDef,
   BulkAction,
   CURSOR_QUERY_PARAM,
   DataTable,
@@ -165,7 +165,7 @@ function AppConnectionsPage() {
       owners,
     );
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
     unknown
   >[] = ownerColumnHooks.useOwnerColumn<AppConnectionWithoutSensitiveData>(

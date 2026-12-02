@@ -1,5 +1,4 @@
 import { TriggerStatusReport } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
 import {
@@ -19,7 +18,10 @@ import {
   AdminPageHeader,
   adminPageResources,
 } from '@/app/components/admin';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  DataTableColumnDef,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import {
   Tooltip,
@@ -141,7 +143,7 @@ export default function TriggerHealthPage() {
     return STATUS_TOOLTIPS[statusType] || 'Unknown status';
   };
 
-  const columns: ColumnDef<RowDataWithActions<TriggerHealthRow>>[] = [
+  const columns: DataTableColumnDef<RowDataWithActions<TriggerHealthRow>>[] = [
     {
       accessorKey: 'pieceDisplayName',
       size: 220,
