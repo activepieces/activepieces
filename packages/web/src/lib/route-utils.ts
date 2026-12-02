@@ -15,6 +15,7 @@ export const routesThatRequireProjectId = {
   singleAgentRuns: '/agents/:agentId/runs',
   tables: '/tables',
   singleTable: '/tables/:tableId',
+  singleTableV2: '/tables-v2/:tableExternalId',
   settings: '/settings',
   releases: '/releases',
   singleRelease: '/releases/:releaseId',
