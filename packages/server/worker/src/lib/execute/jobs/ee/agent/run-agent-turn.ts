@@ -3,7 +3,7 @@ import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, large
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
-import { cardTitleFields, isMissingConnectionResult, SHAPED_OUTPUT_TOOL_NAMES } from './tools/tool-primitives'
+import { cardTitleFields, isMissingConnectionResult, receiptTitleFields, SHAPED_OUTPUT_TOOL_NAMES } from './tools/tool-primitives'
 
 const MAX_AUTO_CONTINUATIONS = 3
 const MAX_EMPTY_CONTINUATIONS = 2
@@ -518,7 +518,7 @@ function withoutCardTitles({ toolName, input }: { toolName: string, input: unkno
 }
 
 function withoutTitleKeys(record: Record<string, unknown>): Record<string, unknown> {
-    return Object.fromEntries(Object.entries(record).filter(([key]) => !Object.hasOwn(cardTitleFields, key)))
+    return Object.fromEntries(Object.entries(record).filter(([key]) => !Object.hasOwn(cardTitleFields, key) && !Object.hasOwn(receiptTitleFields, key)))
 }
 
 export function jsonInputFrom(text: string): string | undefined {

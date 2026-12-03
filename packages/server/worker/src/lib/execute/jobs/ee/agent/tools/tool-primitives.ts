@@ -20,6 +20,9 @@ export const cardTitleFields = {
     activeTitle: z.string().optional().describe('Label while running, -ing form.'),
     doneTitle: z.string().optional().describe('Same label, past tense.'),
 }
+export const receiptTitleFields = {
+    resultTitle: z.string().optional().describe('Short summary of what this call did, past tense, in the user\'s words, e.g. "Added 6 leads to the Leads sheet".'),
+}
 export const richOptionSchema = z.object({
     label: z.string().describe('The choice label'),
     piece: z.string().optional().describe('When this option IS an app/integration, set its piece name (e.g. "google-sheets", "hubspot", "@activepieces/piece-airtable") to show the real app logo. Prefer this over icon whenever the option is an app — use the exact piece names returned by ap_research_pieces.'),
