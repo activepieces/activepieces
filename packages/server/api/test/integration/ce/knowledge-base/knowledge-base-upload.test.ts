@@ -205,6 +205,28 @@ describe('POST /v1/knowledge-base/files/upload', () => {
     })
 })
 
+describe('POST /v1/knowledge-base/files/search with a user token', () => {
+    it('searches when the body names the project', async () => {
+        const ctx = await contextWithProvider()
+        const billing = await upload({ ctx, form: textFile({ name: 'billing.txt', content: 'Every invoice is due in thirty days.' }) })
+
+        const response = await ctx.post('/v1/knowledge-base/files/search', { projectId: ctx.project.id, knowledgeBaseFileIds: [billing.json().id], queryEmbedding: vectorFor('invoice').slice(0, 768), limit: 1 })
+
+        expect(response?.statusCode).toBe(StatusCodes.OK)
+        expect(response?.json().map((row: { content: string }) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+    })
+
+    it('refuses a user from another platform', async () => {
+        const ctx = await contextWithProvider()
+        const outsider = await createTestContext(app)
+        const billing = await upload({ ctx, form: textFile({ name: 'billing.txt', content: 'Every invoice is due in thirty days.' }) })
+
+        const response = await outsider.post('/v1/knowledge-base/files/search', { projectId: ctx.project.id, knowledgeBaseFileIds: [billing.json().id], queryEmbedding: vectorFor('invoice').slice(0, 768), limit: 1 })
+
+        expect(response?.statusCode).toBe(StatusCodes.FORBIDDEN)
+    })
+})
+
 describe('knowledge base embedding model switch', () => {
     it('stamps uploaded chunks with the key and model that embedded them', async () => {
         const ctx = await contextWithProvider()

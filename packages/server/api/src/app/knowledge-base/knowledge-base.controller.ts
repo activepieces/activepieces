@@ -126,6 +126,7 @@ const CreateKnowledgeBaseFileRequest = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         description: 'Register a file for knowledge base ingestion',
         body: z.object({
+            projectId: z.string().optional(),
             fileId: z.string(),
             displayName: z.string(),
         }),
@@ -303,6 +304,7 @@ const SearchKnowledgeBaseRequest = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         description: 'Search knowledge base using vector similarity',
         body: z.object({
+            projectId: z.string().optional(),
             knowledgeBaseFileIds: z.array(z.string()),
             queryEmbedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
             limit: z.number().int().min(1).max(100).optional().default(5),
