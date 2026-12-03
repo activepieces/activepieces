@@ -97,7 +97,7 @@ function withoutPath({ value, keys }: { value: unknown, keys: string[] }): unkno
 }
 
 function renderPageIndex(): string {
-    const lines = pageDocs().map((doc) => {
+    const lines = platformAdminApi.docs().map((doc) => {
         const { title, description } = readPlatformDoc(doc)
         return `- ${doc}: ${title}. ${description}`
     })
@@ -105,7 +105,7 @@ function renderPageIndex(): string {
 }
 
 function renderPage(page: string): string {
-    if (!pageDocs().includes(page)) {
+    if (!platformAdminApi.docs().includes(page)) {
         return `Unknown page "${page}". Call ap_platform_guide without a page to list them.`
     }
     const { title, body } = readPlatformDoc(page)
@@ -121,10 +121,6 @@ function describeEndpoint({ method, url, schema, writableFields }: { method: str
         return line
     }
     return `${line} Only these fields may be sent: ${writableFields.length === 0 ? 'none' : writableFields.join(', ')}.`
-}
-
-function pageDocs(): string[] {
-    return [...new Set(platformAdminApi.exposedRoutes().map((route) => route.doc))].sort()
 }
 
 function frontmatterField({ frontmatter, key }: { frontmatter: string, key: string }): string | undefined {

@@ -244,8 +244,9 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const history = resumedHistory ?? conversation
         const previousMessages = history.messages as ModelMessage[]
         const onboardingNote = agentSurfaceNotes.onboardingNote({ source: conversation.source, ...spreadIfDefined('messageSource', input.messageSource) })
-        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext, userId, log })
-        if (!isNil(pageNote)) {
+        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.adminPageContext, userId, log })
+        const pageNoteReadsData = !isNil(pageNote) && !isNil(input.pageContext)
+        if (pageNoteReadsData) {
             await markTurnAsHavingRead({ conversationId, ...spreadIfDefined('runId', input.runId) })
         }
         const pageNoteIsNew = !isNil(pageNote) && !agentPageContextNote.isLatestIn({ note: pageNote, messages: previousMessages })
@@ -384,7 +385,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             messages: messagesForLlm,
             allMessages,
             previousUiMessages: uiMessagesWithUser,
-            ...spreadIfDefined('readsData', isNil(pageNote) ? undefined : true),
+            ...spreadIfDefined('readsData', pageNoteReadsData ? true : undefined),
             tier: { id: tier.id, thinkingBudget: tier.thinkingBudget, modelId: tier.modelId },
             mcpCredentials: scopedMcpCredentials.mcpServerUrl && scopedMcpCredentials.mcpToken
                 ? { mcpServerUrl: scopedMcpCredentials.mcpServerUrl, mcpToken: scopedMcpCredentials.mcpToken }

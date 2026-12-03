@@ -8,6 +8,7 @@ import { AxiosError } from 'axios';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { ChatStoreProvider } from '@/features/chat/lib/chat-store-context';
 import { useAgentChat } from '@/features/chat/lib/use-chat';
@@ -86,6 +87,45 @@ describe('useAgentChat sendMessage result', () => {
 
     expect(started).toBe(false);
     expect(chatApi.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('useAgentChat page context on the admin page', () => {
+  afterEach(() => {
+    adminPageDismissal.reset();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('sends the admin page with a plain send', async () => {
+    window.history.pushState({}, '', '/platform/users');
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+
+    await act(async () => {
+      await result.current.sendMessage('Skip these questions');
+    });
+
+    expect(chatApi.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pageContext: {
+          kind: 'platform-admin',
+          doc: 'admin-guide/guides/permissions',
+        },
+      }),
+    );
+  });
+
+  it('sends no page with a plain send once the admin page chip is removed', async () => {
+    window.history.pushState({}, '', '/platform/users');
+    adminPageDismissal.dismiss('/platform/users');
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+
+    await act(async () => {
+      await result.current.sendMessage('Skip these questions');
+    });
+
+    expect(chatApi.sendMessage).toHaveBeenCalledWith(
+      expect.not.objectContaining({ pageContext: expect.anything() }),
+    );
   });
 });
 

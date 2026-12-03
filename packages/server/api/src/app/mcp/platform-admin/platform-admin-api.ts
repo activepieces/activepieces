@@ -68,6 +68,10 @@ function exposedRoutes(): ExposedRoute[] {
     return exposedRoutesCache
 }
 
+function docs(): string[] {
+    return [...new Set(exposedRoutes().map((route) => route.doc))].sort()
+}
+
 function exposedDoc({ mcp, method }: { mcp: McpRouteConfig | undefined, method: string }): string | null {
     const doc = mcp?.doc
     const isReadOrAllowlistedWrite = method === 'GET' || !isNil(mcp?.writableFields)
@@ -137,6 +141,7 @@ export const platformAdminApi = {
     page,
     routes,
     exposedRoutes,
+    docs,
     call,
 }
 
