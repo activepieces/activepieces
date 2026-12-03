@@ -158,7 +158,8 @@ export const updatedRowTrigger = createTrigger({
     },
 
     test: async (context) => {
-        return await pollingHelper.test(polling, context);
+        const items = await getChangedRows({ auth: context.auth, propsValue: context.propsValue, store: context.store });
+        return items.slice(-5).reverse().map((item) => item.data);
     },
 });
 
