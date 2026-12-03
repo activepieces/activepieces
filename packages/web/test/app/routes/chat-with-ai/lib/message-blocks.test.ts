@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildMessageBlocks,
+  findShowingApprovalId,
   getLastThinkingSegment,
   MessageBlock,
 } from '@/app/routes/chat-with-ai/lib/message-blocks';
@@ -315,6 +316,48 @@ describe('buildMessageBlocks — one accordion per segment', () => {
       claimedBuildIds: new Set(),
     }).blocks;
     expect(blocks.map((b) => b.kind)).toEqual(['thinking', 'card-skeleton']);
+  });
+
+  it('skips the skeleton for the approval that is showing, not for an earlier gated action', () => {
+    const preview = (id: string): Record<string, ToolCallMeta> => ({
+      [id]: {
+        actionPreview: {
+          toolCallId: id,
+          actionDisplayName: 'Send email',
+          pieceName: 'gmail',
+          input: {},
+        } as NonNullable<ToolCallMeta['actionPreview']>,
+      },
+    });
+    const parts = [
+      status('Sending two emails'),
+      tool({
+        name: 'ap_execute_action',
+        id: 'first',
+        state: 'input-available',
+      }),
+      tool({
+        name: 'ap_execute_action',
+        id: 'second',
+        state: 'input-available',
+      }),
+    ];
+    const blocks = buildMessageBlocks({
+      parts,
+      isStreaming: true,
+      toolCallMeta: { ...preview('first'), ...preview('second') },
+      claimedBuildIds: new Set(),
+    }).blocks;
+    const skeletonIds = blocks.flatMap((b) =>
+      b.kind === 'card-skeleton' ? [b.toolCallId] : [],
+    );
+    expect(skeletonIds).toEqual(['first']);
+    expect(
+      findShowingApprovalId({
+        parts,
+        toolCallMeta: { ...preview('first'), ...preview('second') },
+      }),
+    ).toBe('second');
   });
 
   it('drops the skeleton once an action finishes without a receipt, as a declared read does', () => {
