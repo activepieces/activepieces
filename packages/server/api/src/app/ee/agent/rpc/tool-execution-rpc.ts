@@ -74,11 +74,18 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
         const { projectId, platformId } = conversation
         const file = await knowledgeBaseService(log).getFileOrThrow({ projectId, id: input.knowledgeBaseFileId })
-        const source = await knowledgeBaseService(log).embeddingModelFor({
+        const { data: source, error: sourceError } = await tryCatch(() => knowledgeBaseService(log).embeddingModelFor({
             platformId,
             projectId,
             billing: { source: ActivepiecesAiConsumerSource.CHAT, platformId, projectId, conversationId: input.conversationId, context: { origin: AiUsageOrigin.KNOWLEDGE_BASE, environment: AiUsageEnvironment.PRODUCTION } },
-        })
+        }))
+        if (isNil(source)) {
+            const state = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith: '' })
+            if (state === KnowledgeBaseIndexState.NOT_INDEXED) {
+                return notIndexedResult({ displayName: file.displayName })
+            }
+            throw sourceError
+        }
         const { embeddedWith } = source
         const { error: backfillError } = await tryCatch(() => knowledgeBaseService(log).embedMissingChunks({
             projectId,
@@ -98,7 +105,7 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         }
         if (indexState === KnowledgeBaseIndexState.NOT_INDEXED) {
             log.warn({ conversation: { id: input.conversationId }, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] The file has no searchable text, so the search was not run')
-            return { result: `"${file.displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+            return notIndexedResult({ displayName: file.displayName })
         }
         const { embedding } = await embed({ model: source.model, value: input.query, providerOptions: source.providerOptions })
         const results = await knowledgeBaseService(log).search({
@@ -332,6 +339,10 @@ const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
 const UNATTENDED_FORBIDDEN_TOOLS = ['ap_run_code', 'ap_execute_action', 'ap_explore_data', 'ap_list_across_projects', ...AGENT_SURFACE_TOOLS]
 const KNOWLEDGE_BASE_SEARCH_LIMIT = 5
 const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
+
+function notIndexedResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+}
 
 function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
     return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
