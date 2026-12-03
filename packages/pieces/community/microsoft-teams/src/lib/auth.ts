@@ -1,7 +1,7 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { microsoftTeamsClient } from './common/client';
 
-const cloudProperty = Property.StaticDropdown({
+export const cloudProperty = Property.StaticDropdown({
   displayName: 'Cloud Environment',
   description: 'Select your Microsoft cloud environment.',
   required: true,
@@ -11,6 +11,7 @@ const cloudProperty = Property.StaticDropdown({
     options: [
       { label: 'Commercial (Global)', value: 'login.microsoftonline.com' },
       { label: 'US Government (GCC High)', value: 'login.microsoftonline.us' },
+      { label: 'US Government (DoD)', value: 'login.microsoftonline.us:443' },
     ],
   },
 });

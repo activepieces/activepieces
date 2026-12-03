@@ -1,6 +1,7 @@
 import { OAuth2PropertyValue, Property, TriggerStrategy, WebhookHandshakeStrategy, createTrigger } from '@activepieces/pieces-framework';
 import { getTaskListsDropdown, createTodoClient } from '../common';
 import { microsoftToDoAuth } from '../auth';
+import { isCommercialCloud } from '../common/microsoft-cloud';
 import { taskCompletedOutputSchema } from '../output-schemas';
 import dayjs from 'dayjs';
 import { TodoTask } from '@microsoft/microsoft-graph-types';
@@ -62,6 +63,9 @@ export const taskCompletedTrigger = createTrigger({
     },
 
     async onEnable(context) {
+        if (!isCommercialCloud(context.auth)) {
+            throw new Error('Task Completed works only with the Commercial (Global) cloud, because Microsoft offers To Do webhooks only there. Use the New or Updated Task trigger instead.');
+        }
         try {
             const client = createTodoClient(context.auth);
 
