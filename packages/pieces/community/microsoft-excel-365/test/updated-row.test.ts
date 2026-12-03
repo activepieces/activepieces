@@ -58,6 +58,31 @@ describe('Updated Row startup', () => {
   });
 });
 
+describe('Updated Row sample data', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('offers the newest rows, bottom row first', async () => {
+    fakeSheet({ rows: Array.from({ length: 8 }, (_, i) => [`Person ${i + 1}`, i + 1]) });
+
+    const samples = await updatedRowTrigger.test(triggerContext({ store: new Map(), isRepublish: false }));
+
+    expect(samples).toEqual([8, 7, 6, 5, 4].map((n) => ({ rowIndex: n, values: { A: `Person ${n}`, B: n }, changeType: 'added' })));
+  });
+
+  it('offers every row when the sheet has fewer than five', async () => {
+    fakeSheet({ rows: [['Ada', 1], ['Linus', 2]] });
+
+    const samples = await updatedRowTrigger.test(triggerContext({ store: new Map(), isRepublish: false }));
+
+    expect(samples).toEqual([
+      { rowIndex: 2, values: { A: 'Linus', B: 2 }, changeType: 'added' },
+      { rowIndex: 1, values: { A: 'Ada', B: 1 }, changeType: 'added' },
+    ]);
+  });
+});
+
 function fakeSheet({ rows }: { rows: (string | number | boolean)[][] }) {
   let current = rows;
   vi.spyOn(excelCommon, 'getAllRows').mockImplementation(async () => current);

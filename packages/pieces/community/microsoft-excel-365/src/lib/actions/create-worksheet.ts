@@ -11,7 +11,7 @@ export const createWorksheetAction = createAction({
   displayName: 'Create Worksheet',
   description: 'Add a worksheet, optionally with a header row.',
   audience: 'both',
-  aiMetadata: { description: 'Add a new worksheet (tab) to an existing workbook, optionally writing a header row and creating an Excel table from it. Use to provision a sheet for new data; to add data to an existing sheet use the append/update actions. Not idempotent — re-running creates another worksheet (Excel auto-assigns a default name like Sheet1 when none is given).', idempotent: false },
+  aiMetadata: { description: 'Add a new worksheet (tab) to an existing workbook, optionally writing a header row and creating an Excel table from it. Use to provision a sheet for new data; to add data to an existing sheet use the append/update actions. Returns the new worksheet; when headers are given, the created table is under `table`. Not idempotent — re-running creates another worksheet (Excel auto-assigns a default name like Sheet1 when none is given).', idempotent: false },
   propertyGroups: [
     {
       key: 'workbook',
@@ -77,7 +77,7 @@ export const createWorksheetAction = createAction({
         .api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(newWorksheetName)}/tables/add`)
         .post({ address: address, hasHeaders: true });
 
-      return createTableResponse;
+      return { ...createWorksheetResponse, table: createTableResponse };
     }
 
     return createWorksheetResponse;
