@@ -54,7 +54,6 @@ export const knowledgeBaseSchema = {
                     CONSTRAINT "fk_kb_chunk_kb_file_id" FOREIGN KEY ("knowledgeBaseFileId") REFERENCES "knowledge_base_file"("id") ON DELETE CASCADE
                 )
             `)
-            await entityManager.query('ALTER TABLE "knowledge_base_chunk" ADD COLUMN IF NOT EXISTS "embeddedWith" character varying')
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_project_file" ON "knowledge_base_chunk" ("projectId", "knowledgeBaseFileId")')
             if (!isPGlite) {
                 await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_embedding" ON "knowledge_base_chunk" USING hnsw ("embedding" vector_cosine_ops)')
