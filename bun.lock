@@ -7486,6 +7486,20 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/postwith": {
+      "name": "@activepieces/piece-postwith",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/predict-leads": {
       "name": "@activepieces/piece-predict-leads",
       "version": "0.2.2",
@@ -12697,6 +12711,8 @@
     "@activepieces/piece-postiz": ["@activepieces/piece-postiz@workspace:packages/pieces/community/postiz"],
 
     "@activepieces/piece-postmark": ["@activepieces/piece-postmark@workspace:packages/pieces/community/postmark"],
+
+    "@activepieces/piece-postwith": ["@activepieces/piece-postwith@workspace:packages/pieces/community/postwith"],
 
     "@activepieces/piece-predict-leads": ["@activepieces/piece-predict-leads@workspace:packages/pieces/community/predict-leads"],
 
