@@ -8,6 +8,8 @@ import {
   ImageGeneratedEvent,
   SubagentActivity,
 } from '@activepieces/shared';
+import { t } from 'i18next';
+import { toast } from 'sonner';
 import { StoreApi, create } from 'zustand';
 
 import { chatApi } from './chat-api';
@@ -18,16 +20,49 @@ import {
 } from './chat-store-types';
 import { AnyToolPart, ChatUIMessage, chatPartUtils } from './chat-types';
 
-function sendApprovalDecision({
-  gateId,
-  approved,
-  payload,
-}: {
-  gateId: string;
-  approved: boolean;
-  payload?: Record<string, unknown>;
-}): void {
-  void chatApi.approveToolCall({ gateId, approved, payload });
+function decideGate(
+  store: {
+    get: () => ChatStoreState;
+    set: (update: (prev: ChatStoreState) => Partial<ChatStoreState>) => void;
+  },
+  {
+    gateId,
+    approved,
+    payload,
+    restoreOnFailure,
+  }: {
+    gateId: string;
+    approved: boolean;
+    payload?: Record<string, unknown>;
+    restoreOnFailure: boolean;
+  },
+): void {
+  const before = store.get();
+  const meta = before.toolCallMeta[gateId];
+  const { conversationId, interactionEpoch } = before;
+  store.set((prev) => dismissAndCleanup(prev, gateId));
+  void chatApi.approveToolCall({ gateId, approved, payload }).catch(() => {
+    const now = store.get();
+    const sameSession =
+      now.conversationId === conversationId &&
+      now.interactionEpoch === interactionEpoch;
+    if (restoreOnFailure && meta?.actionPreview && sameSession) {
+      store.set((prev) => restoreGate(prev, gateId, meta));
+      toast.error(t("Couldn't send your decision. Try again."));
+    }
+  });
+}
+
+function restoreGate(
+  prev: ChatStoreState,
+  gateId: string,
+  meta: ToolCallMeta,
+): Partial<ChatStoreState> {
+  if (prev.toolCallMeta[gateId]) return {};
+  return {
+    dismissedGateIds: omit(prev.dismissedGateIds, [gateId]),
+    toolCallMeta: { ...prev.toolCallMeta, [gateId]: meta },
+  };
 }
 
 function extractQuestionsFromInput(part: AnyToolPart | null): MultiQuestion[] {
@@ -66,10 +101,14 @@ export type ChatStoreState = {
   taskPanelToolCallId: string | null;
   taskPanelAutoOpen: boolean;
   chatAreaWidth: number;
+  interactionEpoch: number;
 
   setConversationId: (conversationId: string | null) => void;
   approveGate: (gateId: string, payload?: Record<string, unknown>) => void;
-  rejectGate: (gateId: string) => void;
+  rejectGate: (
+    gateId: string,
+    options?: { restoreOnFailure?: boolean },
+  ) => void;
   dismissGate: (gateId: string) => void;
   dismissForm: (messageId: string) => void;
   resetInteractions: () => void;
@@ -92,7 +131,7 @@ function dismissAndCleanup(
 }
 
 export const createChatStore = () =>
-  create<ChatStoreState>((set) => ({
+  create<ChatStoreState>((set, get) => ({
     conversationId: null,
     quickReplies: [],
     offerRecurringAutomation: false,
@@ -103,14 +142,23 @@ export const createChatStore = () =>
     taskPanelToolCallId: null,
     taskPanelAutoOpen: true,
     chatAreaWidth: 0,
+    interactionEpoch: 0,
 
     approveGate: (gateId: string, payload?: Record<string, unknown>) => {
-      set((prev) => dismissAndCleanup(prev, gateId));
-      sendApprovalDecision({ gateId, approved: true, payload });
+      decideGate(
+        { get, set },
+        { gateId, approved: true, payload, restoreOnFailure: true },
+      );
     },
-    rejectGate: (gateId: string) => {
-      set((prev) => dismissAndCleanup(prev, gateId));
-      sendApprovalDecision({ gateId, approved: false });
+    rejectGate: (gateId: string, options?: { restoreOnFailure?: boolean }) => {
+      decideGate(
+        { get, set },
+        {
+          gateId,
+          approved: false,
+          restoreOnFailure: options?.restoreOnFailure ?? true,
+        },
+      );
     },
     dismissGate: (gateId: string) => {
       set((prev) => dismissAndCleanup(prev, gateId));
@@ -126,14 +174,15 @@ export const createChatStore = () =>
       );
     },
     resetInteractions: () => {
-      set({
+      set((prev) => ({
+        interactionEpoch: prev.interactionEpoch + 1,
         quickReplies: [],
         offerRecurringAutomation: false,
         toolCallMeta: {},
         dismissedGateIds: {},
         lastDismissedFormId: null,
         taskPanelToolCallId: null,
-      });
+      }));
     },
     resetBuilds: () => {
       set({ builds: {} });

@@ -1,242 +1,217 @@
 import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
-import { InteractiveCardShell } from './interactive-card-shell';
-import { HtmlPreview } from './previews/html-preview';
+import { BatchApprovalTable } from './chat-ui/batch-approval-table';
+import { CardEnter } from './chat-ui/card-enter';
+import { cardMeta } from './chat-ui/card-meta';
+import {
+  StatusCard,
+  StatusCardHeader,
+  StatusCardTile,
+} from './chat-ui/status-card';
+import { KeyValueWell } from './chat-ui/value-well';
 
-export function ActionPreviewCard({
+export function ActionPreviewCard(props: ActionPreviewCardProps) {
+  return (
+    <CardEnter>
+      <ActionPreviewBody {...props} />
+    </CardEnter>
+  );
+}
+
+function ActionPreviewBody({
   preview,
   onRun,
   onCancel,
-  onDismiss,
-}: {
+}: ActionPreviewCardProps) {
+  const [submitted, setSubmitted] = useState(false);
+  const submittedRef = useRef(false);
+  const [showAll, setShowAll] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const tableId = useId();
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(preview.pieceName),
+  });
+
+  const samples = preview.batchSamples ?? [];
+  const totalCount = preview.batchCount ?? samples.length;
+  const canExpand = preview.isBatch && samples.length > COLLAPSED_ROWS;
+  const shownCount = showAll
+    ? samples.length
+    : Math.min(samples.length, COLLAPSED_ROWS);
+  const showCount = preview.isBatch && totalCount > shownCount;
+  const approveText = approveLabel(preview);
+  const entries = Object.entries(preview.input).filter(
+    ([key]) => key !== 'auth',
+  );
+
+  const submit = (action: () => void) => {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
+    setSubmitted(true);
+    action();
+  };
+
+  return (
+    <StatusCard className="chat-question-gradient-border border-transparent shadow-glow-primary motion-safe:animate-none">
+      <StatusCardHeader
+        tile={
+          preview.pieceName ? (
+            <StatusCardTile kind="app" summary={summary} />
+          ) : undefined
+        }
+        title={
+          preview.isBatch && preview.batchCount !== undefined
+            ? t(
+                '{actionDisplayName} · {count, plural, =1 {1 item} other {# items}}',
+                {
+                  actionDisplayName: preview.actionDisplayName,
+                  count: preview.batchCount,
+                },
+              )
+            : preview.actionDisplayName
+        }
+        meta={cardMeta.join([
+          summary?.displayName,
+          preview.connectionLabel,
+          preview.taskTitle &&
+            t('Asked by {taskTitle}', { taskTitle: preview.taskTitle }),
+        ])}
+      />
+
+      {preview.isBatch
+        ? samples.length > 0 && (
+            <BatchApprovalTable
+              samples={samples}
+              open={showAll}
+              foldedRows={COLLAPSED_ROWS}
+              contentId={tableId}
+              scrollRef={scrollRef}
+            />
+          )
+        : entries.length > 0 && (
+            <KeyValueWell
+              entries={entries}
+              className="max-h-[min(50vh,24rem)]"
+            />
+          )}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
+        {showCount || canExpand ? (
+          <div className="flex items-center gap-3">
+            {showCount && (
+              <span className="text-[13px] leading-5 text-gray-11">
+                {t('{shown} of {total} items', {
+                  shown: shownCount,
+                  total: totalCount,
+                })}
+              </span>
+            )}
+            {canExpand && (
+              <button
+                type="button"
+                aria-expanded={showAll}
+                aria-controls={tableId}
+                onClick={() => {
+                  if (showAll && scrollRef.current) {
+                    scrollRef.current.scrollTop = 0;
+                    scrollRef.current.scrollLeft = 0;
+                  }
+                  setShowAll((open) => !open);
+                }}
+                className="rounded-sm text-sm font-medium text-accent-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
+              >
+                {showAll ? t('Show less') : t('Show all')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <span />
+        )}
+        <div className="ms-auto flex min-w-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 px-3.5 font-normal"
+            disabled={submitted}
+            onClick={() => submit(onCancel)}
+            type="button"
+          >
+            {t('Cancel')}
+          </Button>
+          <Button
+            size="sm"
+            className="min-w-0 px-3.5 font-medium"
+            disabled={submitted}
+            onClick={() => submit(onRun)}
+            type="button"
+          >
+            {approveText}
+          </Button>
+        </div>
+      </div>
+    </StatusCard>
+  );
+}
+
+function approveLabel(preview: ActionPreviewEvent): string {
+  const title = preview.actionDisplayName;
+  const firstWord = title.split(' ')[0]?.toLowerCase() ?? '';
+  const isShortVerb =
+    Boolean(preview.pieceName) &&
+    title.length <= MAX_VERB_LENGTH &&
+    !/[_:—]/.test(title) &&
+    APPROVE_VERBS.has(firstWord);
+  return isShortVerb ? title : t('Run');
+}
+
+const COLLAPSED_ROWS = 3;
+const MAX_VERB_LENGTH = 24;
+const APPROVE_VERBS = new Set([
+  'add',
+  'edit',
+  'insert',
+  'mark',
+  'merge',
+  'set',
+  'start',
+  'submit',
+  'trigger',
+  'append',
+  'archive',
+  'assign',
+  'book',
+  'cancel',
+  'close',
+  'comment',
+  'copy',
+  'create',
+  'delete',
+  'download',
+  'duplicate',
+  'invite',
+  'label',
+  'move',
+  'post',
+  'publish',
+  'remove',
+  'rename',
+  'reply',
+  'schedule',
+  'send',
+  'share',
+  'tag',
+  'update',
+  'upload',
+]);
+type ActionPreviewCardProps = {
   preview: ActionPreviewEvent;
   onRun: () => void;
   onCancel: () => void;
-  onDismiss: () => void;
-}) {
-  const pieceName = normalizePieceName(preview.pieceName);
-  const inputParams = buildInputParams(preview.input);
-
-  const batchSamples = preview.batchSamples ?? [];
-  const totalBatchCount = preview.batchCount ?? batchSamples.length;
-  const hasMoreThanSamples = totalBatchCount > batchSamples.length;
-
-  return (
-    <InteractiveCardShell
-      onDismiss={onDismiss}
-      title={
-        preview.isBatch && preview.batchCount !== undefined
-          ? t('{actionDisplayName} · {count} items', {
-              actionDisplayName: preview.actionDisplayName,
-              count: preview.batchCount,
-            })
-          : preview.actionDisplayName
-      }
-    >
-      {preview.taskTitle && (
-        <p className="truncate pb-2 text-xs text-gray-11">
-          {t('Asked by {taskTitle}', { taskTitle: preview.taskTitle })}
-        </p>
-      )}
-      {preview.pieceName && (
-        <div className="flex items-center gap-2 pb-3">
-          <PieceIconWithPieceName
-            pieceName={pieceName}
-            size="sm"
-            border={false}
-            showTooltip={false}
-          />
-          {preview.connectionLabel && (
-            <span className="text-xs text-gray-11">
-              {t('Using: {connectionLabel}', {
-                connectionLabel: preview.connectionLabel,
-              })}
-            </span>
-          )}
-        </div>
-      )}
-
-      {preview.isBatch ? (
-        <BatchParamsSection
-          samples={batchSamples}
-          totalCount={totalBatchCount}
-          hasMore={hasMoreThanSamples}
-        />
-      ) : (
-        inputParams.length > 0 && <ParamsSection params={inputParams} />
-      )}
-
-      <div className="flex items-center gap-2 pt-3 border-t">
-        <Button size="sm" onClick={onRun} className="gap-1.5" type="button">
-          <Check className="size-3.5" />
-          {t('Run')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={onCancel} type="button">
-          {t('Cancel')}
-        </Button>
-      </div>
-    </InteractiveCardShell>
-  );
-}
-
-function ParamsSection({ params }: { params: InputParam[] }) {
-  return (
-    <div className="pb-3">
-      <div className="rounded-xl border bg-gray-3/20 divide-y overflow-hidden">
-        {params.map((param) => (
-          <ParamRow key={param.key} param={param} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ParamRow({ param }: { param: InputParam }) {
-  if (param.kind === 'scalar') {
-    return (
-      <div className="flex items-start gap-3 px-3 py-2">
-        <ParamLabel>{param.key}</ParamLabel>
-        <span className="text-xs text-gray-12 break-words min-w-0 flex-1">
-          {param.text}
-        </span>
-      </div>
-    );
-  }
-  return <ExpandableParamRow param={param} />;
-}
-
-function ExpandableParamRow({ param }: { param: RichInputParam }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="px-3 py-2">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 text-left"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <ParamLabel>{param.key}</ParamLabel>
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-gray-11 hover:text-gray-12 transition-colors duration-(--dur-micro) ease-[ease]">
-          {t('Preview')}
-          {open ? (
-            <ChevronUp className="size-3" />
-          ) : (
-            <ChevronDown className="size-3" />
-          )}
-        </span>
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{
-              opacity: 1,
-              transition: { duration: MOTION.base, ease: MOTION.easeOut },
-            }}
-            exit={{
-              opacity: 0,
-              transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-            }}
-            className="overflow-hidden"
-          >
-            {param.kind === 'html' ? (
-              <HtmlPreview html={param.value} label={param.key} />
-            ) : (
-              <pre className="mt-2 rounded-xl bg-gray-3/40 px-3 py-2 text-xs text-gray-12 overflow-auto max-h-60 whitespace-pre-wrap break-words">
-                {param.value}
-              </pre>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function BatchParamsSection({
-  samples,
-  totalCount,
-  hasMore,
-}: {
-  samples: Record<string, unknown>[];
-  totalCount: number;
-  hasMore: boolean;
-}) {
-  if (samples.length === 0) return null;
-
-  return (
-    <div className="pb-3 space-y-1.5">
-      <p className="text-xs text-gray-11">
-        {t('{count, plural, =1 {1 item} other {# items}}', {
-          count: totalCount,
-        })}
-      </p>
-      <div className="rounded-xl border bg-gray-3/20 divide-y overflow-hidden">
-        {samples.map((sample, i) => (
-          <div key={i} className="px-1 py-1 space-y-1">
-            {buildInputParams(sample).map((param) => (
-              <ParamRow key={param.key} param={param} />
-            ))}
-          </div>
-        ))}
-      </div>
-      {hasMore && (
-        <p className="text-xs text-gray-11">
-          {t('and {count} more', {
-            count: totalCount - samples.length,
-          })}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ParamLabel({ children }: { children: string }) {
-  return (
-    <span className="text-xs text-gray-11 shrink-0 min-w-[80px] pt-0.5">
-      {children}
-    </span>
-  );
-}
-
-const INLINE_VALUE_MAX_LENGTH = 120;
-
-function buildInputParams(input: Record<string, unknown>): InputParam[] {
-  return Object.entries(input)
-    .filter(([key]) => key !== 'auth')
-    .map(([key, value]) => classifyParam(key, value));
-}
-
-function classifyParam(key: string, value: unknown): InputParam {
-  if (value == null) return { kind: 'scalar', key, text: '' };
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return { kind: 'scalar', key, text: String(value) };
-  }
-  if (typeof value === 'string') {
-    if (looksLikeHtml(value)) return { kind: 'html', key, value };
-    if (value.length > INLINE_VALUE_MAX_LENGTH || value.includes('\n')) {
-      return { kind: 'text', key, value };
-    }
-    return { kind: 'scalar', key, text: value };
-  }
-  return { kind: 'text', key, value: JSON.stringify(value, null, 2) };
-}
-
-function looksLikeHtml(value: string): boolean {
-  const trimmed = value.trimStart();
-  return trimmed.startsWith('<') && /<\/?[a-z!][\s\S]*>/i.test(trimmed);
-}
-
-type ScalarInputParam = { kind: 'scalar'; key: string; text: string };
-type RichInputParam = { kind: 'html' | 'text'; key: string; value: string };
-type InputParam = ScalarInputParam | RichInputParam;
+};

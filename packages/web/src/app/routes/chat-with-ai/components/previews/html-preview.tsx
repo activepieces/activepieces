@@ -7,6 +7,7 @@ import { DownloadButton } from '@/components/custom/download-button';
 import { CodeBlockCode } from '@/components/prompt-kit/code-block';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
+import { lockedHtmlPage } from './locked-html-page';
 import { PreviewCard, PreviewIconButton } from './preview-card';
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -52,7 +53,9 @@ export function HtmlPreview({
 
   const openInNewTab = () => {
     if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-    const blob = new Blob([html], { type: 'text/html' });
+    const blob = new Blob([lockedHtmlPage(html, t('HTML preview'))], {
+      type: 'text/html',
+    });
     blobUrlRef.current = URL.createObjectURL(blob);
     window.open(blobUrlRef.current, '_blank', 'noopener,noreferrer');
   };
