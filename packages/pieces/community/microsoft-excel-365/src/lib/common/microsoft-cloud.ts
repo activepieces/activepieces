@@ -2,10 +2,12 @@ import { OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 
 const COMMERCIAL_LOGIN_HOST = 'login.microsoftonline.com';
 const GOV_LOGIN_HOST = 'login.microsoftonline.us';
+const DOD_LOGIN_HOST = 'login.microsoftonline.us:443';
 
 const GRAPH_BASE_URLS: Record<string, string> = {
   [COMMERCIAL_LOGIN_HOST]: 'https://graph.microsoft.com',
   [GOV_LOGIN_HOST]: 'https://graph.microsoft.us',
+  [DOD_LOGIN_HOST]: 'https://dod-graph.microsoft.us',
 };
 
 export const microsoftCloudProperty = Property.StaticDropdown({
@@ -18,6 +20,7 @@ export const microsoftCloudProperty = Property.StaticDropdown({
     options: [
       { label: 'Commercial (Global)', value: COMMERCIAL_LOGIN_HOST },
       { label: 'US Government (GCC High)', value: GOV_LOGIN_HOST },
+      { label: 'US Government (DoD)', value: DOD_LOGIN_HOST },
     ],
   },
 });

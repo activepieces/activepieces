@@ -114,6 +114,7 @@ const ALLOWED_HOST_SUFFIXES = [
   '.microsoftpersonalcontent.com',
   '.sharepoint.com',
   '.sharepoint.us',
+  '.sharepoint-mil.us',
   '.sharepoint-df.com',
 ];
 

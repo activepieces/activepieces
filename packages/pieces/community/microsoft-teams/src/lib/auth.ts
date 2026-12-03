@@ -11,6 +11,7 @@ const cloudProperty = Property.StaticDropdown({
     options: [
       { label: 'Commercial (Global)', value: 'login.microsoftonline.com' },
       { label: 'US Government (GCC High)', value: 'login.microsoftonline.us' },
+      { label: 'US Government (DoD)', value: 'login.microsoftonline.us:443' },
     ],
   },
 });

@@ -57,4 +57,5 @@ const COMMERCIAL_LOGIN_HOST = 'login.microsoftonline.com';
 const GRAPH_BASE_URLS: Record<string, string> = {
   [COMMERCIAL_LOGIN_HOST]: 'https://graph.microsoft.com',
   'login.microsoftonline.us': 'https://graph.microsoft.us',
+  'login.microsoftonline.us:443': 'https://dod-graph.microsoft.us',
 };
