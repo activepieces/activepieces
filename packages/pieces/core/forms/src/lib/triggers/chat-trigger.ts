@@ -65,9 +65,6 @@ export const onChatSubmission = createTrigger({
     if (!item.chatId) {
       throw new Error('Chat ID is required');
     }
-    if (!item.message) {
-      throw new Error('Message is required');
-    }
     const files = Object.entries(item)
       .filter(([key]) => key.startsWith('file'))
       .map(([key, value]) => {
@@ -76,10 +73,13 @@ export const onChatSubmission = createTrigger({
       })
       .sort(([indexA], [indexB]) => indexA - indexB)
       .map(([_, value]) => value);
+    if (!item.message && files.length === 0) {
+      throw new Error('Message is required');
+    }
 
     const response: ChatFormResponse = {
       sessionId: item.chatId,
-      message: item.message,
+      message: item.message ?? '',
       files,
     }
     return [response];
