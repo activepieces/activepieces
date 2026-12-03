@@ -85,6 +85,28 @@ export async function getHeaders({
 	};
 }
 
+export function createRowKeyer({
+	headers,
+	startColumnIndex,
+}: {
+	headers: unknown[];
+	startColumnIndex: number;
+}): (row: unknown[]) => Record<string, unknown> {
+	const names = headers.map((header) => String(header ?? ''));
+	const keys = names.reduce<string[]>((taken, name, index) => {
+		const isLastWithName = names.lastIndexOf(name) === index;
+		const columnLetter = numberToColumnName(startColumnIndex + index + 1);
+		const key = isLastWithName ? name : uniqueColumnKey({ name, columnLetter, taken: [...names, ...taken] });
+		return [...taken, key];
+	}, []);
+	return (row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? null]));
+}
+
+function uniqueColumnKey({ name, columnLetter, taken }: { name: string; columnLetter: string; taken: string[] }): string {
+	const key = name === '' ? columnLetter : `${name} (${columnLetter})`;
+	return taken.includes(key) ? uniqueColumnKey({ name: key, columnLetter, taken }) : key;
+}
+
 export function normalizeRangeAddress(range: string): string {
 	const address = range.trim().toUpperCase();
 	if (!RANGE_ADDRESS.test(address)) {

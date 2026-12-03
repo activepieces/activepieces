@@ -7,7 +7,7 @@ import {
 import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { excelCommon } from '../common/common';
 import { commonProps } from '../common/props';
-import { getDrivePath } from '../common/helpers';
+import { createRowKeyer, getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
 import {
     DedupeStrategy,
@@ -23,9 +23,9 @@ function createRowHash(rowData: unknown[]): string {
     return createHmac('sha1', 'activepieces').update(rowString).digest('hex');
 }
 
-async function getWorksheetRows(auth: ExcelAuthValue, workbookId: string, worksheetId: string, drivePath: string): Promise<(string | number | boolean)[][]> {
+async function getWorksheetRows(auth: ExcelAuthValue, workbookId: string, worksheetId: string, drivePath: string): Promise<{ values?: (string | number | boolean)[][]; columnIndex?: number }> {
     try {
-        return await excelCommon.getAllRows(workbookId, worksheetId, auth.access_token, drivePath, auth.props?.['cloud']);
+        return await excelCommon.getUsedRange({ workbookId, worksheetId, accessToken: auth.access_token, drivePath, cloudProp: auth.props?.['cloud'] });
     } catch (error) {
         throw new Error(`Failed to fetch worksheet rows: ${error}`);
     }
@@ -34,7 +34,8 @@ async function getWorksheetRows(auth: ExcelAuthValue, workbookId: string, worksh
 async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValue; propsValue: UpdatedRowProps; store: Store }): Promise<Array<{ epochMilliSeconds: number; data: unknown }>> {
     const { storageSource, siteId, documentId, workbookId, worksheetId } = propsValue;
     const drivePath = getDrivePath(storageSource, siteId, documentId);
-    const allRows = await getWorksheetRows(auth, workbookId, worksheetId, drivePath);
+    const usedRange = await getWorksheetRows(auth, workbookId, worksheetId, drivePath);
+    const allRows = usedRange.values ?? [];
 
     if (allRows.length === 0) {
         return [];
@@ -45,6 +46,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
     const headers = (propsValue.has_headers && allRows.length > 0) ? allRows[0] : [];
     const dataRows = (propsValue.has_headers && allRows.length > 0) ? allRows.slice(1) : allRows;
 
+    const keyRow = createRowKeyer({ headers, startColumnIndex: usedRange.columnIndex ?? 0 });
     const currentHashes: Record<number, string> = {};
     const changedItems: Array<{ epochMilliSeconds: number; data: unknown }> = [];
     const currentTime = Date.now();
@@ -60,9 +62,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
             const formattedRow: Record<string, unknown> = {};
 
             if (propsValue.has_headers && headers.length > 0) {
-                headers.forEach((header, colIndex) => {
-                    formattedRow[String(header)] = row[colIndex] ?? null;
-                });
+                Object.assign(formattedRow, keyRow(row));
             } else {
                 row.forEach((cell, colIndex) => {
                     formattedRow[excelCommon.numberToColumnName(colIndex + 1)] = cell;

@@ -85,7 +85,7 @@ describe('Updated Row sample data', () => {
 
 function fakeSheet({ rows }: { rows: (string | number | boolean)[][] }) {
   let current = rows;
-  vi.spyOn(excelCommon, 'getAllRows').mockImplementation(async () => current);
+  vi.spyOn(excelCommon, 'getUsedRange').mockImplementation(async () => ({ values: current, columnIndex: 0 }));
   return {
     set: ({ rows: next }: { rows: (string | number | boolean)[][] }) => {
       current = next;
