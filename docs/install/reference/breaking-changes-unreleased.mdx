@@ -10,18 +10,6 @@ Each entry is a file in `docs/install/reference/breaking-changes/entries/`. Entr
 
 ## What has changed?
 
-#### Acuity Scheduling 0.3.0: trigger filters now match, and Reschedule keeps the calendar when none is picked
-
-From Acuity Scheduling 0.3.0:
-
-- **New Appointment** and **Appointment Canceled** with a **Calendar** or **Appointment Type** filter now run the flow for matching appointments. Before, a set filter never matched, so these flows never ran.
-- **Reschedule Appointment** with an empty **New Calendar** keeps the appointment on its current calendar. Before, a cleared calendar was sent as empty and Acuity could move the appointment to another available calendar.
-- **Create Appointment** now applies the chosen **Label**. Before, the label was sent under a field name Acuity ignores.
-
-#### What you need to do
-
-If a flow uses one of the two triggers with a filter and was left on, expect it to start running for matching appointments; turn it off if you do not want those runs. No change is needed for Reschedule Appointment or Create Appointment.
-
 #### Workers run one flow at a time by default
 
 `AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
@@ -33,58 +21,6 @@ If you do not set `AP_WORKER_CONCURRENCY`, choose one before you upgrade:
 - Keep today's behaviour: set `AP_WORKER_CONCURRENCY=5` on every worker.
 - Move to the recommended setup: leave it unset and run five times as many workers, each sized for one flow (about 0.5 vCPU and 1 GB).
 
-#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
-
-**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
-
-After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
-
-#### What you need to do
-
-- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
-
-#### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
-
-**Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
-
-#### What you need to do
-
-- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
-
-**Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.
-
-#### What you need to do
-
-- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### Drupal 1.2.0: List Entities now returns at most Limit entities
-
-**List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
-
-#### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
-
-The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
-
-#### What you need to do
-
-- If a flow has the toggle on but expects the subscriber to be active straight away, turn the toggle off.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### TimelinesAI 0.3.0: Find Chat without filters returns every chat
-
-**Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.
-
-#### What you need to do
-
-- Find Chat steps that relied on that narrower result: add the filters you need. Each of the four flags now narrows to chats where it is on (for example, only closed chats).
-
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
@@ -93,49 +29,6 @@ Steps keep running on the version they were built with until you upgrade them.
 
 - If you set `AP_PREWARM_CACHE_ON_STARTUP=true`, set `AP_ENABLE_PREWARM_PIECES=true` on your workers instead. Without it, workers start with a cold cache.
 - Remove `AP_PREWARM_CACHE_ON_STARTUP` and `AP_SKIP_PREWARM_CODES`.
-
-#### Zoho CRM 0.5.0: Custom API Call verifies TLS and hides request bodies in errors
-
-The **Custom API Call** action now checks the TLS certificate of the Zoho CRM API and no longer includes the request body in error messages. Before, certificates were not verified and a failed request could show the body you sent.
-
-#### What you need to do
-
-- Nothing for standard Zoho CRM endpoints. If a step called a Zoho CRM host that uses an untrusted or self-signed certificate, it now fails; point it at the official Zoho API host instead.
-- If a flow read the request body out of a Custom API Call error, read it from the step input instead.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### NocoDB 0.7.0: Update a Record no longer clears the fields you leave empty
-
-Before, **Update a Record** sent every field of the table, so each field left empty in the step was cleared on the record. Now only the fields that have a value are sent, and empty fields keep their current value. Checkboxes are still always sent as shown.
-
-#### VBOUT 0.2.0: Update Contact no longer clears the fields you leave empty
-
-Before, **Update Contact** sent every field in the step, so an IP address or custom field left empty was sent as an empty value. Now only the fields that have a value are sent, and empty fields keep their current value. The contact is also looked up in the email list you pick, instead of in whichever list VBOUT returned first for that email.
-
-#### What you need to do
-
-- If a step relied on an empty field to clear a value in VBOUT, clear it in VBOUT directly or with a separate step.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### Spotify 0.8.0: Custom API Call only sends to Spotify
-
-The **Custom API Call** action now accepts only `https://api.spotify.com` URLs, or a path relative to it. Before, any full URL was accepted and the Spotify access token was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Spotify's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### OpenPhone 0.2.0: Update Contact keeps fields whose value is empty
-
-Before OpenPhone 0.2.0, an **Update Contact** field (first name, last name, company, role, source, source URL, external ID) whose value was empty, either typed and cleared or mapped from a step that returned nothing, was sent as empty and cleared that value on the contact. From 0.2.0, an empty field leaves the current value unchanged, and a step where every field is empty fails with "At least one field must be provided to update".
-
-#### What you need to do
-
-If a flow relies on Update Contact to clear one of these fields, clear it in OpenPhone instead, or keep the step on 0.1.7.
 
 #### `AP_CACHE_BASE_PATH` is removed
 
@@ -153,26 +46,6 @@ If you set `AP_CACHE_BASE_PATH`, remove it. If you mount a volume for the cache,
 
 Remove `AP_QUEUE_UI_ENABLED`. If you set a username and password but kept the UI off, remove `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` to keep it off.
 
-#### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
-
-The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Beehiiv's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### Buffer 0.2.3: Custom API Call only sends to Buffer
-
-The **Custom API Call** action now accepts only `https://api.buffer.com` URLs, or a path relative to it. Before, any full URL was accepted and the Buffer API key was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Buffer's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
 #### `ap_get_piece_props` no longer returns the project's connections
 
 External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).
@@ -180,18 +53,3 @@ External MCP clients connected to a project's MCP server no longer get the proje
 #### What you need to do
 
 If an MCP client or prompt reads connections from `ap_get_piece_props`, call `ap_list_connections` instead, or let the user pick one in the connection picker.
-
-#### Microsoft Excel 365 0.10.0: trigger outputs and Get Worksheets change
-
-- **New Row in Table** now keys `values` by the table's header names when Use Header Names is on. Before, the header lookup failed silently and the keys were column letters. The trigger also stops re-sending rows it has already sent.
-- **Updated Row** no longer sends every existing row as `added` on its first check after you turn the flow on.
-- **New Row** names columns past Z as `AA`, `AB` and so on, instead of `[`, `\` and other characters.
-- **Get Worksheets** with an empty Limit now returns every worksheet, instead of none.
-
-#### What you need to do
-
-- If a later step reads New Row in Table values by column letter, map the header names instead.
-- If a later step reads New Row columns past Z, remap them to the new keys.
-- If you relied on an empty Limit in Get Worksheets returning nothing, set the Limit you want.
-
-Steps keep running on the version they were built with until you upgrade them.
