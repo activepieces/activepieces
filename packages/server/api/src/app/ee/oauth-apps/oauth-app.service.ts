@@ -31,6 +31,13 @@ export const oauthAppService = {
         })
         return deleteProps(connection, ['clientSecret'])
     },
+    async listForPiece({ platformId, pieceName }: { platformId: string, pieceName: string }): Promise<OAuthAppSummary[]> {
+        const apps = await oauthRepo().find({
+            select: { id: true, pieceName: true },
+            where: { platformId, pieceName },
+        })
+        return apps.map((app) => ({ id: app.id, pieceName: app.pieceName }))
+    },
     async getWithSecret({
         platformId,
         pieceName,
@@ -90,4 +97,9 @@ export const oauthAppService = {
         }
         await oauthRepo().delete({ platformId, id })
     },
+}
+
+type OAuthAppSummary = {
+    id: string
+    pieceName: string
 }
