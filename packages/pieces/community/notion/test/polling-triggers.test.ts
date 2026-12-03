@@ -6,13 +6,16 @@ const fake = vi.hoisted(() => ({
   seq: 0,
   requests: 0,
   reads: 0,
+  cursorGeneration: 0,
   searchBodies: [] as unknown[],
 }));
 
 vi.mock('@notionhq/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@notionhq/client')>();
   class Client {
-    databases = { query: async (args: QueryArgs) => queryDatabase(args) };
+    databases = {
+      query: async (args: QueryArgs) => queryDatabase({ args, actual }),
+    };
     comments = { list: async (args: ListArgs) => listComments(args) };
     search = async (args: SearchArgs) => search({ args, actual });
   }
@@ -118,6 +121,29 @@ describe('Updated Database Item, edge cases from review', () => {
     expect(new Set(delivered).size).toBe(15000);
     expect(idle).toEqual([]);
     expect(fake.requests).toBe(1);
+    expect(await ctx.store.get('notion_checkpoint_seen_1')).toBeNull();
+  });
+
+  it('a rejected cursor after the import minute settles does not send rows again', async () => {
+    const ids = Array.from({ length: 2500 }, (_, i) => `row-${i}`);
+    ids.forEach((id) => addPage({ id, at: '08:00:00', status: 'Todo' }));
+    const ctx = makeCtx({ database_id: 'db' });
+    await hook(updatedDatabaseItem.onEnable, ctx);
+
+    ids.forEach((id) => editPage({ id, at: '10:00:30', status: 'Done' }));
+    const first = await poll(updatedDatabaseItem, ctx);
+    vi.setSystemTime(at('10:05:00'));
+    const settled = await poll(updatedDatabaseItem, ctx);
+    fake.cursorGeneration++;
+    const rest: Emitted[] = [...settled];
+    for (let check = 0; check < 5; check++) {
+      rest.push(...(await poll(updatedDatabaseItem, ctx)));
+    }
+    const delivered = [...first, ...rest].map(id);
+
+    expect(first).toHaveLength(1000);
+    expect(delivered).toHaveLength(2500);
+    expect(new Set(delivered).size).toBe(2500);
   });
 
   it('turning on after an old bulk edit reads only the newest row', async () => {
@@ -343,6 +369,7 @@ beforeEach(() => {
   fake.seq = 0;
   fake.requests = 0;
   fake.reads = 0;
+  fake.cursorGeneration = 0;
   fake.searchBodies = [];
 });
 
@@ -539,8 +566,24 @@ function paginate<T>({
   };
 }
 
-function queryDatabase(args: QueryArgs) {
+function queryDatabase({
+  args,
+  actual,
+}: {
+  args: QueryArgs;
+  actual: typeof import('@notionhq/client');
+}) {
   fake.requests++;
+  const [generation, offset] = (args.start_cursor ?? '').split(':');
+  if (args.start_cursor && Number(generation) !== fake.cursorGeneration) {
+    throw new actual.APIResponseError({
+      code: actual.APIErrorCode.ValidationError,
+      status: 400,
+      message: 'start_cursor is invalid',
+      headers: {},
+      rawBodyText: '',
+    });
+  }
   const sort = args.sorts?.[0];
   const field = sort?.timestamp === 'created_time' ? 'created' : 'edited';
   const tie = field === 'created' ? 'seq' : 'editSeq';
@@ -562,10 +605,16 @@ function queryDatabase(args: QueryArgs) {
     );
   const page = paginate({
     rows,
-    cursor: args.start_cursor,
+    cursor: args.start_cursor ? offset : undefined,
     size: args.page_size,
   });
-  return { ...page, results: page.results.map(pageToApi) };
+  return {
+    ...page,
+    next_cursor: page.next_cursor
+      ? `${fake.cursorGeneration}:${page.next_cursor}`
+      : null,
+    results: page.results.map(pageToApi),
+  };
 }
 
 function listComments(args: ListArgs) {

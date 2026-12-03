@@ -7,7 +7,20 @@ async function load({
 }: {
   store: Store;
 }): Promise<NotionCheckpoint | null> {
-  return store.get<NotionCheckpoint>(CHECKPOINT_KEY);
+  const stored = await store.get<StoredCheckpoint>(CHECKPOINT_KEY);
+  if (isNil(stored)) {
+    return null;
+  }
+  const extraParts = await Promise.all(
+    Array.from({ length: stored.extraSeenParts ?? 0 }, (_, index) =>
+      store.get<Record<string, string>>(seenPartKey(index + 1))
+    )
+  );
+  return {
+    since: stored.since,
+    seen: Object.assign({}, stored.seen, ...extraParts),
+    ...(isNil(stored.resume) ? {} : { resume: stored.resume }),
+  };
 }
 
 async function save({
@@ -17,7 +30,35 @@ async function save({
   store: Store;
   checkpoint: NotionCheckpoint;
 }): Promise<void> {
-  await store.put(CHECKPOINT_KEY, compact(checkpoint));
+  const { seen, ...rest } = compact(checkpoint);
+  const entries = Object.entries(seen);
+  const parts = Array.from(
+    { length: Math.max(1, Math.ceil(entries.length / SEEN_PART_SIZE)) },
+    (_, index) =>
+      Object.fromEntries(
+        entries.slice(index * SEEN_PART_SIZE, (index + 1) * SEEN_PART_SIZE)
+      )
+  );
+  const previous = await store.get<StoredCheckpoint>(CHECKPOINT_KEY);
+  await Promise.all(
+    parts.slice(1).map((part, index) => store.put(seenPartKey(index + 1), part))
+  );
+  await store.put(CHECKPOINT_KEY, {
+    ...rest,
+    seen: parts[0],
+    extraSeenParts: parts.length - 1,
+  });
+  await Promise.all(
+    Array.from(
+      {
+        length: Math.max(
+          0,
+          (previous?.extraSeenParts ?? 0) - (parts.length - 1)
+        ),
+      },
+      (_, index) => store.delete(seenPartKey(parts.length + index))
+    )
+  );
 }
 
 async function enable({
@@ -81,12 +122,8 @@ function advance({
 }
 
 function compact(checkpoint: NotionCheckpoint): NotionCheckpoint {
-  const oversized = Object.keys(checkpoint.seen).length > MAX_SEEN;
-  if (!isSettled(checkpoint.since) && !oversized) {
+  if (!isNil(checkpoint.resume) || !isSettled(checkpoint.since)) {
     return checkpoint;
-  }
-  if (!isNil(checkpoint.resume)) {
-    return { ...checkpoint, seen: {} };
   }
   return {
     since: dayjs(checkpoint.since).add(1, 'minute').startOf('minute').valueOf(),
@@ -98,6 +135,10 @@ function isSettled(time: number): boolean {
   return (
     dayjs(time).add(SETTLE_AFTER_MINUTES, 'minute').valueOf() <= Date.now()
   );
+}
+
+function seenPartKey(index: number): string {
+  return `${CHECKPOINT_KEY}_seen_${index}`;
 }
 
 function fingerprint(parts: string[]): string {
@@ -145,7 +186,7 @@ function fromLegacyLastItem(lastItem: unknown): NotionCheckpoint | null {
 const CHECKPOINT_KEY = 'notion_checkpoint';
 const LEGACY_KEY = 'lastItem';
 const SETTLE_AFTER_MINUTES = 3;
-const MAX_SEEN = 10000;
+const SEEN_PART_SIZE = 5000;
 
 export const notionCheckpoint = {
   load,
@@ -168,3 +209,5 @@ export type CheckpointItem = {
   time: number;
   data: unknown;
 };
+
+type StoredCheckpoint = NotionCheckpoint & { extraSeenParts?: number };
