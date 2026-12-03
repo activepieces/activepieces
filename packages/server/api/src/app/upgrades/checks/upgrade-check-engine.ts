@@ -33,7 +33,10 @@ export const upgradeCheckEngine = (log: FastifyBaseLogger) => ({
 })
 
 async function evaluateNode({ raw, checkId, context }: { raw: unknown, checkId: string, context: EvaluationContext }): Promise<NodeResult> {
-    if (isRecord(raw) && (raw.kind === UpgradeCheckKind.ALL_OF || raw.kind === UpgradeCheckKind.ANY_OF) && Array.isArray(raw.checks) && raw.checks.length > 0) {
+    if (isRecord(raw) && (raw.kind === UpgradeCheckKind.ALL_OF || raw.kind === UpgradeCheckKind.ANY_OF)) {
+        if (!isKnownComposite({ composite: raw }) || !Array.isArray(raw.checks)) {
+            return unsupported({ checkId, context })
+        }
         const children: NodeResult[] = []
         for (const [index, child] of raw.checks.entries()) {
             children.push(await evaluateNode({ raw: child, checkId: `${checkId}.checks.${index}`, context }))
@@ -119,11 +122,18 @@ function messageOf({ error }: { error: unknown }): string {
     return message.slice(0, MAX_ERROR_LENGTH)
 }
 
+function isKnownComposite({ composite }: { composite: Record<string, unknown> }): boolean {
+    const knownFields = Object.keys(composite).every((field) => COMPOSITE_FIELDS.includes(field))
+    const knownVersion = composite.schemaVersion === undefined || composite.schemaVersion === UPGRADE_CHECK_SCHEMA_VERSION
+    return knownFields && knownVersion && Array.isArray(composite.checks) && composite.checks.length > 0
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 const ROOT_CHECK_ID = 'check'
+const COMPOSITE_FIELDS = ['kind', 'schemaVersion', 'checks']
 const MAX_ERROR_LENGTH = 500
 
 type EvaluatedNote = {

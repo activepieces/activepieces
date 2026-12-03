@@ -127,6 +127,30 @@ describe('Upgrade check engine', () => {
             expect((await evaluate({ platformId, check: { ...range, versionRange: '>=1.0.0' } })).status).toBe(UpgradeCheckStatus.PASS)
         })
 
+        it('walks the branches of a flow version saved before routers replaced branches', async () => {
+            const { platformId, projectId } = await setupPlatform()
+            const flow = createMockFlow({ projectId, status: FlowStatus.DISABLED })
+            await databaseConnection().getRepository('flow').save(flow)
+            const legacyBranch = {
+                type: 'BRANCH',
+                name: 'step_1',
+                displayName: 'Branch',
+                valid: true,
+                settings: { conditions: [[]] },
+                onSuccessAction: pieceAction({ name: 'step_2', actionName: 'send_message', version: '0.9.0' }),
+                onFailureAction: null,
+            }
+            await databaseConnection().getRepository('flow_version').save({
+                ...createMockFlowVersion({ flowId: flow.id, state: FlowVersionState.DRAFT }),
+                schemaVersion: null,
+                trigger: { ...emptyTrigger({ next: codeAction({ name: 'step_0', code: 'return 1' }) }), nextAction: legacyBranch },
+            })
+
+            const result = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0' } })
+
+            expect(sortedSubjects({ result })).toEqual([{ flowId: flow.id, stepName: 'step_2', pieceName: SLACK }])
+        })
+
         it('pages through more flows than one batch', async () => {
             const { platformId, projectId } = await setupPlatform()
             const flowIds = await saveFlows({ projectId, count: 130, trigger: pieceTrigger({ triggerName: 'new_message', version: '0.9.0' }) })
@@ -143,6 +167,7 @@ describe('Upgrade check engine', () => {
             const other = await setupPlatform()
             const nodeFlow = await saveFlow({ projectId, published: emptyTrigger({ next: codeAction({ name: 'step_1', code: 'const fs = require("fs")', useDeno: false }) }) })
             const denoFlow = await saveFlow({ projectId, draft: emptyTrigger({ next: codeAction({ name: 'step_1', code: 'const fs = REQUIRE("fs")', useDeno: true }) }) })
+            const defaultDenoFlow = await saveFlow({ projectId, draft: emptyTrigger({ next: codeAction({ name: 'step_1', code: 'const fs = require("fs")' }) }) })
             await saveFlow({ projectId, draft: emptyTrigger({ next: codeAction({ name: 'step_1', code: 'return 1', useDeno: false }) }) })
             await saveFlow({ projectId: other.projectId, published: emptyTrigger({ next: codeAction({ name: 'step_1', code: 'require("fs")', useDeno: false }) }) })
 
@@ -150,7 +175,10 @@ describe('Upgrade check engine', () => {
             expect(sortedSubjects({ result: nodeOnly })).toEqual([{ flowId: nodeFlow, stepName: 'step_1' }])
 
             const anyCase = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'code', pattern: 'require\\(.fs.\\)', ignoreCase: true } })
-            expect(sortedSubjects({ result: anyCase })).toEqual(sortSubjects([{ flowId: nodeFlow, stepName: 'step_1' }, { flowId: denoFlow, stepName: 'step_1' }]))
+            expect(sortedSubjects({ result: anyCase })).toEqual(sortSubjects([{ flowId: nodeFlow, stepName: 'step_1' }, { flowId: denoFlow, stepName: 'step_1' }, { flowId: defaultDenoFlow, stepName: 'step_1' }]))
+
+            const denoOnly = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'code', pattern: 'require\\(.fs.\\)', runtime: 'deno' } })
+            expect(sortedSubjects({ result: denoOnly })).toEqual([{ flowId: defaultDenoFlow, stepName: 'step_1' }])
         })
     })
 
@@ -228,6 +256,25 @@ describe('Upgrade check engine', () => {
             expect(nested.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
             expect(nested.runnableFrom).toBe(RELEASE)
             expect(nested.findings.map((finding) => finding.checkId)).toEqual(['check.checks.1'])
+        })
+
+        it('reports a composite with fields or a schemaVersion this image does not know as unsupported, and still runs its known siblings', async () => {
+            const { platformId, ownerId } = await setupPlatform()
+            await databaseConnection().getRepository('app_connection').save(createMockConnection({ platformId, pieceName: SLACK }, ownerId))
+            const noSteps = { kind: 'steps', pieceName: SLACK, versionRange: '*' }
+            const matching = { kind: 'connections', pieceName: SLACK }
+
+            const extraField = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'allOf', checks: [noSteps], atLeast: 2 } })
+            expect(extraField.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+            expect(extraField.runnableFrom).toBe(RELEASE)
+
+            const nestedVersion = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'anyOf', checks: [noSteps, { kind: 'allOf', schemaVersion: 2, checks: [noSteps] }] } })
+            expect(nestedVersion.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+            expect(nestedVersion.findings.map((finding) => finding.checkId)).toEqual(['check.checks.1'])
+
+            const knownSibling = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'anyOf', checks: [matching, { kind: 'anyOf', checks: [noSteps], atLeast: 2 }] } })
+            expect(knownSibling.status).toBe(UpgradeCheckStatus.AFFECTED)
+            expect(knownSibling.findings.map((finding) => finding.level)).toEqual([UpgradeFindingLevel.AFFECTED, UpgradeFindingLevel.UNSUPPORTED])
         })
 
         it('lets a known check that does not match settle allOf even when a sibling is unsupported', async () => {
@@ -324,14 +371,14 @@ function pieceAction({ name, actionName, version }: { name: string, actionName: 
     }
 }
 
-function codeAction({ name, code, useDeno }: { name: string, code: string, useDeno: boolean }): FlowAction {
+function codeAction({ name, code, useDeno }: { name: string, code: string, useDeno?: boolean }): FlowAction {
     return {
         type: FlowActionType.CODE,
         name,
         displayName: 'Code',
         valid: true,
         lastUpdatedDate: dayjs().toISOString(),
-        settings: { sourceCode: { code, packageJson: '{}' }, input: {}, errorHandlingOptions: {}, useDeno },
+        settings: { sourceCode: { code, packageJson: '{}' }, input: {}, errorHandlingOptions: {}, ...(useDeno === undefined ? {} : { useDeno }) },
     }
 }
 
