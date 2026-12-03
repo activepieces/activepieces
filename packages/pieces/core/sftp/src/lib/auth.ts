@@ -59,7 +59,7 @@ export const sftpAuth = PieceAuth.CustomAuth({
     }),
     hostKeyFingerprint: Property.ShortText({
       displayName: 'Host Key Fingerprint',
-      description: 'SFTP only. The server host key SHA256 fingerprint, e.g. SHA256:abc... (run `ssh-keyscan <host> | ssh-keygen -lf -`). When set, a server with any other host key is refused before the password, key or files are sent.',
+      description: 'SHA256 fingerprints of the SFTP server host key, e.g. the output of: ssh-keyscan HOST | ssh-keygen -lf -. Any other host key is refused. Empty accepts any key.',
       required: false,
     }),
     algorithm: Property.StaticMultiSelectDropdown({
