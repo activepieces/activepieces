@@ -81,7 +81,7 @@ describe('SFTP host key check', () => {
   test('refuses a fingerprint it cannot read instead of turning the check off', async () => {
     const server = await startSftpServer(impostorKey.private);
 
-    const outcomes = await Promise.all(['SHA256:', `SHA256:${'ab12'.repeat(16)}`, 'MD5:aa:bb:cc'].map((hostKeyFingerprint) => runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint } })));
+    const outcomes = await Promise.all(['SHA256:', `SHA256:${'ab12'.repeat(16)}`, 'MD5:aa:bb:cc', '""', '-'].map((hostKeyFingerprint) => runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint } })));
 
     expect(server.passwords).toEqual([]);
     expect(outcomes).toEqual(outcomes.map(() => ({ error: expect.stringContaining('Host Key Fingerprint must hold SHA256 fingerprints') })));

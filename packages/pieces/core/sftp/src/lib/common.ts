@@ -141,11 +141,12 @@ async function connectSftp({ sftp, options, expectedFingerprints }: { sftp: Clie
 }
 
 function parseFingerprints(value: string): string[] {
-  const tokens = value.replace(/SHA256:\s+/gi, 'SHA256:').split(/[^A-Za-z0-9+/=:]+/).filter((token) => token !== '');
-  if (tokens.length === 0) {
+  if (value.trim() === '') {
     return [];
   }
-  const fingerprints = tokens
+  const fingerprints = value
+    .replace(/SHA256:\s+/gi, 'SHA256:')
+    .split(/[^A-Za-z0-9+/=:]+/)
     .map((token) => token.replace(/^SHA256:/i, '').replace(/=+$/, ''))
     .filter((token) => /^[A-Za-z0-9+/]{43}$/.test(token));
   if (fingerprints.length === 0) {
