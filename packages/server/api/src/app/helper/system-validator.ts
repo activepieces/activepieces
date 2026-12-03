@@ -223,7 +223,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB]: envValidators.integer({ min: 1 }),
     [AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB]: envValidators.integer({ min: 1 }),
     [AppSystemProp.SANDBOX_MEMORY_LIMIT]: envValidators.integer({ min: 1 }),
-    [AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS]: envValidators.listOf(envValidators.pattern({ regex: /^[A-Za-z_][A-Za-z0-9_]*$/, message: 'Every entry must be an environment variable name' })),
+    [AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS]: envValidators.listOf(envValidators.nonEmpty),
     [AppSystemProp.SENTRY_DSN]: envValidators.httpUrl,
     [AppSystemProp.FRONTEND_SENTRY_DSN]: envValidators.httpUrl,
     [AppSystemProp.RUNS_METADATA_UPDATE_CONCURRENCY]: envValidators.integer({ min: 1 }),
