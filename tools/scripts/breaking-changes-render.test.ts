@@ -33,8 +33,28 @@ describe('parseEntryFile', () => {
         expect(() => file({ fileName: 'beta.md', frontMatter: 'id: alpha\ntitle: "x"\nadded: \'2026-11-20\'' })).toThrow('must match the file name')
     })
 
-    it('rejects unknown fields, including check before the check engine exists', () => {
-        expect(() => file({ fileName: 'alpha.md', frontMatter: 'id: alpha\ntitle: "x"\nadded: \'2026-11-20\'\ncheck: { kind: env }' })).toThrow()
+    it('rejects unknown fields', () => {
+        expect(() => file({ fileName: 'alpha.md', frontMatter: 'id: alpha\ntitle: "x"\nadded: \'2026-11-20\'\nfix: { run: rm }' })).toThrow('fix')
+    })
+
+    it('reads a check, composed with allOf', () => {
+        const parsed = file({ fileName: 'alpha.md', frontMatter: 'id: alpha\ntitle: "x"\nadded: \'2026-12-03\'\ncheck:\n  schemaVersion: 1\n  kind: allOf\n  checks:\n    - { kind: env, name: AP_EXECUTION_MODE, op: in, values: [UNSANDBOXED] }\n    - { kind: code, pattern: "require\\\\(.fs.\\\\)", runtime: node }' })
+        expect(parsed.meta.check).toEqual({
+            schemaVersion: 1,
+            kind: 'allOf',
+            checks: [
+                { kind: 'env', name: 'AP_EXECUTION_MODE', op: 'in', values: ['UNSANDBOXED'] },
+                { kind: 'code', pattern: 'require\\(.fs.\\)', runtime: 'node' },
+            ],
+        })
+    })
+
+    it('rejects a check that is not data the image can evaluate', () => {
+        const withCheck = (check: string) => () => file({ fileName: 'alpha.md', frontMatter: `id: alpha\ntitle: "x"\nadded: '2026-12-03'\ncheck: ${check}` })
+        expect(withCheck('{ kind: env, name: AP_X, op: present }')).toThrow('schemaVersion')
+        expect(withCheck('{ schemaVersion: 1, kind: env }')).toThrow('check')
+        expect(withCheck('{ schemaVersion: 1, kind: env, name: AP_X, op: present, sql: "select 1" }')).toThrow('check')
+        expect(withCheck('{ schemaVersion: 1, kind: script, run: "rm -rf /" }')).toThrow('check')
     })
 
     it('rejects an unknown impact', () => {

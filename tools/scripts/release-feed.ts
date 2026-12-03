@@ -36,6 +36,7 @@ function breakingChangesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag:
         title: entry.meta.title,
         impact: entry.meta.impact,
         affects: entry.meta.affects,
+        check: entry.meta.check,
         body: entry.body,
     }))
 }
