@@ -111,9 +111,6 @@ export function ConfigDetail({
     provider: config.provider,
   });
   const syncsModels = config.provider === AIProviderName.LITELLM;
-  const handAddedModels = draft.models.filter(
-    (model) => model.discovered !== true,
-  );
   const modelTypes = [
     AIProviderModelType.TEXT,
     AIProviderModelType.IMAGE,
@@ -240,7 +237,10 @@ export function ConfigDetail({
         projectIds: draft.projectIds,
         ...(manualConfig
           ? {
-              config: { ...manualConfig, models: draft.models },
+              config: {
+                ...manualConfig,
+                models: [...draft.models, ...syncedModelsOf(config)],
+              },
             }
           : {}),
       });
@@ -356,21 +356,11 @@ export function ConfigDetail({
                     )}
                   />
                   <ManualModelList
-                    models={handAddedModels}
+                    models={draft.models}
                     tiersByModel={tiersByModel}
                     modelTypes={modelTypes}
                     emptyMessage={t('No models added by hand.')}
-                    onChange={(models) =>
-                      setDraft({
-                        ...draft,
-                        models: [
-                          ...draft.models.filter(
-                            (model) => model.discovered === true,
-                          ),
-                          ...models,
-                        ],
-                      })
-                    }
+                    onChange={(models) => setDraft({ ...draft, models })}
                   />
                 </SettingsPanel>
               )}
@@ -664,14 +654,14 @@ function draftOf(config: AIProviderWithoutSensitiveData): ConfigDraft {
   const manualModels = providerCredentials.usesManualModels({
     provider: config.provider,
   });
-  const editsModels =
-    manualModels || config.provider === AIProviderName.LITELLM;
   return {
     name: config.name,
     modelScope: config.modelScope,
     modelIds: manualModels ? [] : config.modelIds,
     models:
-      editsModels && 'models' in config.config ? config.config.models : [],
+      manualModels || config.provider === AIProviderName.LITELLM
+        ? savedModelsOf(config).filter((model) => model.discovered !== true)
+        : [],
     projectScope: config.projectScope,
     projectIds: config.projectIds,
   };
@@ -684,8 +674,21 @@ function modelsChanged({
   draft: ConfigDraft;
   config: AIProviderWithoutSensitiveData;
 }): boolean {
-  const savedModels = 'models' in config.config ? config.config.models : [];
-  return JSON.stringify(draft.models) !== JSON.stringify(savedModels);
+  return (
+    JSON.stringify(draft.models) !== JSON.stringify(draftOf(config).models)
+  );
+}
+
+function savedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return 'models' in config.config ? config.config.models : [];
+}
+
+function syncedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return savedModelsOf(config).filter((model) => model.discovered === true);
 }
 
 function manualModelIdsToSave({
