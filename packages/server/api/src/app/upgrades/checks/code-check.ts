@@ -18,7 +18,7 @@ function matchesIn({ check, pattern, walked }: { check: UpgradeCodeCheck, patter
         if (step.type !== FlowActionType.CODE) {
             return []
         }
-        const runtime = step.settings.useDeno === true ? UpgradeCheckCodeRuntime.DENO : UpgradeCheckCodeRuntime.NODE
+        const runtime = step.settings.useDeno === false ? UpgradeCheckCodeRuntime.NODE : UpgradeCheckCodeRuntime.DENO
         if ((check.runtime !== undefined && check.runtime !== runtime) || !pattern.test(step.settings.sourceCode.code)) {
             return []
         }

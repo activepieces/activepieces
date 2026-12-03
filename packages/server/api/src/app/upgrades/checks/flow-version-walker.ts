@@ -1,7 +1,9 @@
+import { isNil } from '@activepieces/core-utils'
 import { FlowVersion } from '@activepieces/shared'
 import { SelectQueryBuilder } from 'typeorm'
 import { flowRepo } from '../../flows/flow/flow.repo'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
+import { migrateBranchToRouter } from '../../flows/flow-version/migrations/migrate-v0-branch-to-router'
 
 async function* walk({ platformId }: { platformId: string }): AsyncGenerator<WalkedFlowVersion[]> {
     let cursor: string | null = null
@@ -44,11 +46,16 @@ async function versionsOf({ platformId, flows }: { platformId: string, flows: Fl
         ? []
         : await platformVersions({ platformId }).andWhere('fv.id IN (:...publishedIds)', { publishedIds }).getMany()
     const publishedVersionIds = new Set(flows.flatMap((flow) => flow.publishedVersionId === null ? [] : [flow.publishedVersionId]))
-    return [...published, ...latest].map((version) => ({
+    const versions = await Promise.all([...published, ...latest].map((version) => withRouterBranches({ version })))
+    return versions.map((version) => ({
         flowId: version.flowId,
         version,
         state: publishedVersionIds.has(version.id) ? 'published' : 'draft',
     }))
+}
+
+async function withRouterBranches({ version }: { version: FlowVersion }): Promise<FlowVersion> {
+    return isNil(version.schemaVersion) ? migrateBranchToRouter.migrate(version) : version
 }
 
 function platformVersions({ platformId }: { platformId: string }): SelectQueryBuilder<FlowVersion> {
