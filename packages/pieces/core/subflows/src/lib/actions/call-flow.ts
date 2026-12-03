@@ -87,11 +87,14 @@ export const callFlow = createAction({
       const response = context.resumePayload.body as CallableFlowResponse;
       const shouldFailParentRun = response.status === 'error' && context.propsValue.waitForResponse
       if (shouldFailParentRun) {
-        throw new Error(JSON.stringify(response.data, null, 2))
+        throw Object.assign(new Error(JSON.stringify(response.data, null, 2)), {
+          response: { body: response },
+        })
       }
       return {
         status: response.status,
-        data: response.data
+        data: response.data,
+        runId: response.runId,
       }
     }
     const payload = context.propsValue.flowProps['payload'];
