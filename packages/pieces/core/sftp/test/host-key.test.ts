@@ -70,13 +70,21 @@ describe('SFTP host key check', () => {
     expect(outcome).toEqual({ result: { status: 'success' } });
   }, 70_000);
 
+  test('accepts fingerprints separated by commas or wrapped in quotes', async () => {
+    const server = await startSftpServer(realServerKey.private);
+
+    const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: `"${fingerprint(realServerRsaKey.public)}","${fingerprint(realServerKey.public)}"` } });
+
+    expect(outcome).toEqual({ result: { status: 'success' } });
+  }, 70_000);
+
   test('refuses a fingerprint it cannot read instead of turning the check off', async () => {
     const server = await startSftpServer(impostorKey.private);
 
-    const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: `SHA256:${'ab12'.repeat(16)}` } });
+    const outcomes = await Promise.all(['SHA256:', `SHA256:${'ab12'.repeat(16)}`, 'MD5:aa:bb:cc'].map((hostKeyFingerprint) => runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint } })));
 
     expect(server.passwords).toEqual([]);
-    expect(outcome).toEqual({ error: expect.stringContaining('Host Key Fingerprint must hold SHA256 fingerprints') });
+    expect(outcomes).toEqual(outcomes.map(() => ({ error: expect.stringContaining('Host Key Fingerprint must hold SHA256 fingerprints') })));
   }, 70_000);
 
   test('keeps working without a fingerprint, as before', async () => {

@@ -141,7 +141,7 @@ async function connectSftp({ sftp, options, expectedFingerprints }: { sftp: Clie
 }
 
 function parseFingerprints(value: string): string[] {
-  const tokens = value.replace(/SHA256:\s+/gi, 'SHA256:').split(/\s+/).filter((token) => token !== '');
+  const tokens = value.replace(/SHA256:\s+/gi, 'SHA256:').split(/[^A-Za-z0-9+/=:]+/).filter((token) => token !== '');
   if (tokens.length === 0) {
     return [];
   }
