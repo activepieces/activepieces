@@ -15,6 +15,9 @@ vi.mock('ai', async (importOriginal) => {
     return {
         ...actual,
         embedMany: async ({ values }: { values: string[] }) => {
+            if (embedding.fails) {
+                throw new Error('embedding provider is down')
+            }
             embedded.push(...values)
             return { embeddings: values.map((value) => vectorFor(value)) }
         },
@@ -23,6 +26,7 @@ vi.mock('ai', async (importOriginal) => {
 
 let app: FastifyInstance
 const embedded: string[] = []
+const embedding = { fails: false }
 
 function vectorFor(text: string): number[] {
     const topic = text.includes('invoice') ? 1 : 0
@@ -250,6 +254,22 @@ describe('knowledge base embedding model switch', () => {
         expect(chunks.sort((a, b) => a.chunkIndex - b.chunkIndex).map((chunk) => chunk.embeddedWith)).toEqual([current, current])
         const listed = await knowledgeBaseService(app.log).listFiles({ projectId: ctx.project.id, platformId: ctx.platform.id })
         expect(listed.find((item) => item.id === file.id)?.updating).toBe(false)
+    })
+})
+
+describe('knowledge base re-embed failures', () => {
+    afterEach(() => {
+        embedding.fails = false
+    })
+
+    it('reports a file it could not re-embed so the job is retried', async () => {
+        const ctx = await contextWithProvider()
+        await fileWithChunks({ ctx, chunks: [{ content: 'Every invoice is due in thirty days.', embeddedWith: 'old-key:old-model' }] })
+        embedding.fails = true
+
+        const outcome = await knowledgeBaseService(app.log).reembedStaleChunks({ platformId: ctx.platform.id })
+
+        expect(outcome).toEqual({ reembedded: 0, failed: 1 })
     })
 })
 
