@@ -84,3 +84,13 @@ export async function getHeaders({
 		startColumnIndex: response.columnIndex ?? 0,
 	};
 }
+
+export function normalizeRangeAddress(range: string): string {
+	const address = range.trim().toUpperCase();
+	if (!RANGE_ADDRESS.test(address)) {
+		throw new Error('Invalid range format. Use A1 notation, such as "A1", "A1:C5", "A:C" or "2:5".');
+	}
+	return address;
+}
+
+const RANGE_ADDRESS = /^(\$?[A-Z]+\$?[1-9]\d*(:\$?[A-Z]+\$?[1-9]\d*)?|\$?[A-Z]+:\$?[A-Z]+|\$?[1-9]\d*:\$?[1-9]\d*)$/;
