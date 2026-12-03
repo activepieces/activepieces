@@ -99,7 +99,7 @@ export const todoistRestClient = {
       const body: TodoistUpdateTaskRequest = {
         content: params.content,
         description: params.description,
-        labels: params.labels?.length === 0 ? undefined : params.labels,
+        labels: params.clear_labels ? [] : params.labels?.length === 0 ? undefined : params.labels,
         priority: params.priority,
         ...dueDateParams(params.due_date),
       };
@@ -307,6 +307,7 @@ type TasksCreateParams = {
 type TasksUpdateParams = {
   token: string;
   task_id: string;
+  clear_labels?: boolean;
 } & TodoistUpdateTaskRequest;
 
 type TasksListParams = {
