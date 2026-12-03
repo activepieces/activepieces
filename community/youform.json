@@ -48,8 +48,9 @@
   "actions.youform_list_submissions.props.sortOrder.displayName": "Sort Order",
   "actions.youform_list_submissions.props.sortOrder.options.options[value=asc].label": "Oldest first",
   "actions.youform_list_submissions.props.sortOrder.options.options[value=desc].label": "Newest first",
-  "auth.description": "You can obtain API token from [Account Settings](https://app.youform.com/account).",
-  "triggers.new-submission.description": "Triggers When a new submission is recieved.",
+  "auth.description": "Find your API token in Youform under [Account Settings](https://app.youform.com/account).",
+  "triggers.new-submission.description": "Triggers when a form receives a new submission.",
   "triggers.new-submission.displayName": "New Submission",
+  "triggers.new-submission.props.formId.description": "New submissions to this form start the flow.",
   "triggers.new-submission.props.formId.displayName": "Form"
 }
