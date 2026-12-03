@@ -115,6 +115,7 @@ const ALLOWED_HOST_SUFFIXES = [
   '.sharepoint.com',
   '.sharepoint.us',
   '.sharepoint-mil.us',
+  '.dps.mil',
   '.sharepoint-df.com',
 ];
 

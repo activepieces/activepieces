@@ -7,7 +7,7 @@ If you’d like to use your own custom Azure app instead of the default app, fol
  - Notes.ReadWrite
  - offline_access`;
 
-const microsoftCloudProperty = Property.StaticDropdown({
+export const microsoftCloudProperty = Property.StaticDropdown({
   displayName: 'Cloud Environment',
   description: 'Select your Microsoft cloud environment.',
   required: true,

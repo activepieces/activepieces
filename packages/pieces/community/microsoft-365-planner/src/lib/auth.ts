@@ -8,7 +8,7 @@ If you'd like to use your own custom Azure app instead of the default app, follo
  - User.Read
  - User.ReadBasic.All`;
 
-const microsoftCloudProperty = Property.StaticDropdown({
+export const microsoftCloudProperty = Property.StaticDropdown({
   displayName: 'Cloud Environment',
   description: 'Select your Microsoft cloud environment.',
   required: true,

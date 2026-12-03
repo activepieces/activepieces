@@ -68,9 +68,11 @@ describe('DoD requests', () => {
     ).rejects.toThrow(/not a Microsoft Graph URL for this connection/);
   });
 
-  test('Get Copy Status accepts a monitor URL on a DoD SharePoint host', async () => {
+  test.each([
+    'https://contoso-my.sharepoint-mil.us/_api/v2.0/monitor/abc',
+    'https://contoso.dps.mil/_api/v2.0/monitor/abc',
+  ])('Get Copy Status accepts a monitor URL on the DoD SharePoint host %s', async (monitorUrl) => {
     sendRequest.mockResolvedValue({ status: 200, headers: {}, body: { status: 'inProgress', percentageComplete: 40 } });
-    const monitorUrl = 'https://contoso-my.sharepoint-mil.us/_api/v2.0/monitor/abc';
     const context: CopyStatusContext = {
       ...createMockActionContext<typeof onedriveGetCopyStatus.props>({ propsValue: { monitorUrl } }),
       auth: {

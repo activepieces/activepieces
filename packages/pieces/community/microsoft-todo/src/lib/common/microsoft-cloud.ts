@@ -37,3 +37,7 @@ export function getGraphBaseUrl(cloudLoginHost: string | undefined | null): stri
   const host = resolveCloudHost(cloudLoginHost);
   return GRAPH_BASE_URLS[host] ?? GRAPH_BASE_URLS[COMMERCIAL_LOGIN_HOST];
 }
+
+export function isCommercialCloud(auth: OAuth2PropertyValue): boolean {
+  return getMicrosoftCloudFromAuth(auth) === COMMERCIAL_LOGIN_HOST;
+}
