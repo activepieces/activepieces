@@ -67,6 +67,7 @@ import { inviteRewardService } from './ee/invite-reward/invite-reward.service'
 import { licenseKeyUsageReportModule } from './ee/license-key-usage-report/license-key-usage-report-module'
 import { managedAuthnModule } from './ee/managed-authn/managed-authn-module'
 import { oauthAppModule } from './ee/oauth-apps/oauth-app.module'
+import { oauthAppService } from './ee/oauth-apps/oauth-app.service'
 import { pieceSetRequiredActions } from './ee/pieces/piece-set/piece-set-required-actions'
 import { pieceSetModule } from './ee/pieces/piece-set/piece-set.module'
 import { platformPieceModule } from './ee/pieces/platform-piece-module'
@@ -141,6 +142,7 @@ import { templateModule } from './template/template.module'
 import { toolSearchReindexJob } from './tool-search/tool-search-reindex.job'
 import { appEventRoutingModule } from './trigger/app-event-routing/app-event-routing.module'
 import { triggerModule } from './trigger/trigger.module'
+import { upgradeCheckHooks } from './upgrades/checks/upgrade-check-hooks'
 import { platformUserModule } from './user/platform/platform-user-module'
 import { userHooks } from './user/user-hooks'
 import { userInvitationHooks } from './user-invitations/user-invitation-hooks'
@@ -426,6 +428,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             flowPublishHooks.set((log) => ({ assertReferencesResolve: assertAgentsResolveInProject, findMissingRequiredActions: (params) => pieceSetRequiredActions(log).findMissing(params) }))
             aiUsageHooks.set(agentConversationCreditsHooks)
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
+            upgradeCheckHooks.set(() => ({ listOAuthApps: (params) => oauthAppService.listForPiece(params) }))
             exceptionHandler.initializeSentry(system.get(AppSystemProp.SENTRY_DSN))
             systemJobHandlers.registerJobHandler(SystemJobName.HARD_DELETE_PLATFORM, (data) => platformTeardownJobs(app.log).hardDeletePlatformHandler(data))
             userInvitationHooks.set((log) => ({ onInvitedUserJoined: (params) => inviteRewardService(log).grantOnJoin(params) }))
@@ -481,6 +484,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
             emailDomainHooks.set(emailDomainService)
             ssoProviderHooks.set(ssoProviderService)
+            upgradeCheckHooks.set(() => ({ listOAuthApps: (params) => oauthAppService.listForPiece(params) }))
             break
         case ApEdition.COMMUNITY:
             await app.register(denoMigrationModule)
