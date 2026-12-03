@@ -1,9 +1,8 @@
 import { environmentMigrations, EnvValidator, envValidators } from '@activepieces/server-utils'
 import { ExecutionMode, WorkerGroupScope } from '@activepieces/shared'
 
-function env(prop: string): string | undefined {
-    const value = environmentMigrations.migrate(prop)
-    return value === '' ? undefined : value
+function env(prop: string) {
+    return environmentMigrations.migrate(prop)
 }
 
 function getApiUrl(): string {
@@ -94,7 +93,10 @@ export const system = {
 function validateWorkerEnv(): void {
     const errors = envValidators.collectErrors({
         validators: workerPropValidators,
-        read: env,
+        read: (name) => {
+            const value = env(name)
+            return value === '' ? undefined : value
+        },
     })
     const lines = Object.entries(errors).map(([name, error]) => `${name}: ${error}`)
     if (lines.length > 0) {
@@ -106,7 +108,7 @@ const workerPropValidators: Partial<Record<WorkerSystemProp, EnvValidator>> = {
     [WorkerSystemProp.CONTAINER_TYPE]: envValidators.enumOf(['WORKER', 'APP', 'WORKER_AND_APP']),
     [WorkerSystemProp.PORT]: envValidators.port,
     [WorkerSystemProp.EXECUTION_MODE]: envValidators.enumOf(Object.values(ExecutionMode)),
-    [WorkerSystemProp.LOG_LEVEL]: envValidators.enumOf(['error', 'warn', 'info', 'debug', 'trace']),
+    [WorkerSystemProp.LOG_LEVEL]: envValidators.enumOf(['fatal', 'error', 'warn', 'info', 'debug', 'trace']),
     [WorkerSystemProp.LOG_PRETTY]: envValidators.boolean,
     [WorkerSystemProp.LOG_FILE]: envValidators.boolean,
     [WorkerSystemProp.LOG_SAMPLE_RATE_INFO]: envValidators.integer({ min: 0, max: 100 }),

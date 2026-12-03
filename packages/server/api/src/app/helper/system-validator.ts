@@ -106,7 +106,7 @@ function aboveWarning({ lower, upper }: AboveParams): string[] {
 function assertGroupsAreComplete(): void {
     const databaseType = system.get(AppSystemProp.DB_TYPE)
     assertRequired({
-        props: [AppSystemProp.POSTGRES_HOST, AppSystemProp.POSTGRES_PORT, AppSystemProp.POSTGRES_DATABASE, AppSystemProp.POSTGRES_USERNAME],
+        props: [AppSystemProp.POSTGRES_HOST, AppSystemProp.POSTGRES_PORT, AppSystemProp.POSTGRES_DATABASE, AppSystemProp.POSTGRES_USERNAME, AppSystemProp.POSTGRES_PASSWORD],
         when: databaseType === DatabaseType.POSTGRES && !isSet(AppSystemProp.POSTGRES_URL),
         reason: 'when AP_POSTGRES_URL is not set',
     })
@@ -206,7 +206,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     // AppSystemProp
     [AppSystemProp.ALLOW_OPEN_SIGN_UP]: envValidators.boolean,
     [AppSystemProp.EXECUTION_MODE]: envValidators.enumOf(Object.values(ExecutionMode)),
-    [AppSystemProp.LOG_LEVEL]: envValidators.enumOf(['error', 'warn', 'info', 'debug', 'trace']),
+    [AppSystemProp.LOG_LEVEL]: envValidators.enumOf(['fatal', 'error', 'warn', 'info', 'debug', 'trace']),
     [AppSystemProp.LOG_PRETTY]: envValidators.boolean,
     [AppSystemProp.LOG_FILE]: envValidators.boolean,
     [AppSystemProp.ENVIRONMENT]: envValidators.enumOf(Object.values(ApEnvironment)),
@@ -371,10 +371,15 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
 
 function propsIgnoredInCurrentMode(): SystemProp[] {
     const redisType = system.get(AppSystemProp.REDIS_TYPE)
+    const redisUsesUrl = redisType === RedisType.STANDALONE && isSet(AppSystemProp.REDIS_URL)
     return [
         ...(system.get(AppSystemProp.DB_TYPE) === DatabaseType.PGLITE ? POSTGRES_PROPS : []),
+        ...(isSet(AppSystemProp.POSTGRES_URL) ? POSTGRES_FIELD_PROPS : []),
+        ...(system.get(AppSystemProp.POSTGRES_USE_SSL) === 'true' ? [] : [AppSystemProp.POSTGRES_SSL_CA]),
         ...(redisType === RedisType.MEMORY ? [...REDIS_CONNECTION_PROPS, ...REDIS_SENTINEL_PROPS] : []),
         ...(redisType === RedisType.STANDALONE ? REDIS_SENTINEL_PROPS : []),
+        ...(redisUsesUrl ? REDIS_FIELD_PROPS : []),
+        ...(redisType === RedisType.SENTINEL ? REDIS_PROPS_UNUSED_BY_SENTINEL : []),
         ...(system.get(AppSystemProp.FILE_STORAGE_LOCATION) === FileLocation.DB ? S3_PROPS : []),
     ]
 }
@@ -383,7 +388,7 @@ function validateSystemPropTypes(): Partial<Record<SystemProp, string>> {
     const ignoredProps = propsIgnoredInCurrentMode()
     return Object.fromEntries(Object.values(AppSystemProp).flatMap((prop) => {
         const value = system.get(prop)
-        if (isNil(value) || ignoredProps.includes(prop)) {
+        if (isNil(value) || value === '' || ignoredProps.includes(prop)) {
             return []
         }
         const result = systemPropValidators[prop](value)
@@ -489,6 +494,32 @@ const POSTGRES_PROPS: SystemProp[] = [
     AppSystemProp.POSTGRES_SSL_CA,
     AppSystemProp.POSTGRES_POOL_SIZE,
     AppSystemProp.POSTGRES_IDLE_TIMEOUT_MS,
+]
+
+const POSTGRES_FIELD_PROPS: SystemProp[] = [
+    AppSystemProp.POSTGRES_HOST,
+    AppSystemProp.POSTGRES_PORT,
+    AppSystemProp.POSTGRES_DATABASE,
+    AppSystemProp.POSTGRES_USERNAME,
+    AppSystemProp.POSTGRES_PASSWORD,
+    AppSystemProp.POSTGRES_IDLE_TIMEOUT_MS,
+]
+
+const REDIS_FIELD_PROPS: SystemProp[] = [
+    AppSystemProp.REDIS_HOST,
+    AppSystemProp.REDIS_PORT,
+    AppSystemProp.REDIS_USER,
+    AppSystemProp.REDIS_PASSWORD,
+    AppSystemProp.REDIS_DB,
+    AppSystemProp.REDIS_USE_SSL,
+    AppSystemProp.REDIS_SSL_CA_FILE,
+]
+
+const REDIS_PROPS_UNUSED_BY_SENTINEL: SystemProp[] = [
+    AppSystemProp.REDIS_URL,
+    AppSystemProp.REDIS_HOST,
+    AppSystemProp.REDIS_PORT,
+    AppSystemProp.REDIS_DB,
 ]
 
 const REDIS_CONNECTION_PROPS: SystemProp[] = [

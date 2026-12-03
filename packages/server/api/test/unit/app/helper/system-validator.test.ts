@@ -136,16 +136,28 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
         await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
     })
 
-    it('starts with Postgres fields and no password, for trust authentication', async () => {
+    it.each([
+        ['a Postgres port while AP_POSTGRES_URL is set', { [AppSystemProp.DB_TYPE]: 'POSTGRES', [AppSystemProp.POSTGRES_URL]: 'postgres://user:pass@db:5432/activepieces', [AppSystemProp.POSTGRES_PORT]: '5432/tcp' }],
+        ['an SSL CA while Postgres SSL is off', { [AppSystemProp.DB_TYPE]: 'POSTGRES', [AppSystemProp.POSTGRES_URL]: 'postgres://user:pass@db:5432/activepieces', [AppSystemProp.POSTGRES_USE_SSL]: 'false', [AppSystemProp.POSTGRES_SSL_CA]: '/path/ca.pem' }],
+        ['a Redis port while AP_REDIS_URL is set', { [AppSystemProp.REDIS_TYPE]: 'STANDALONE', [AppSystemProp.REDIS_URL]: 'redis://redis:6379', [AppSystemProp.REDIS_PORT]: 'six' }],
+    ])('starts when the invalid value sits next to the setting that replaces it: %s', async (_name, values) => {
+        stubProps(values)
+
+        await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
+    })
+
+    it('does not refuse a variable that is set to an empty value', async () => {
         stubProps({
-            [AppSystemProp.DB_TYPE]: 'POSTGRES',
-            [AppSystemProp.POSTGRES_URL]: undefined,
-            [AppSystemProp.POSTGRES_HOST]: 'db',
-            [AppSystemProp.POSTGRES_PORT]: '5432',
-            [AppSystemProp.POSTGRES_DATABASE]: 'activepieces',
-            [AppSystemProp.POSTGRES_USERNAME]: 'postgres',
-            [AppSystemProp.POSTGRES_PASSWORD]: undefined,
+            [AppSystemProp.SMTP_USERNAME]: '',
+            [AppSystemProp.TELEMETRY_ENABLED]: '',
+            [AppSystemProp.QUEUE_UI_PASSWORD]: '',
         })
+
+        await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
+    })
+
+    it('accepts the fatal log level', async () => {
+        stubProps({ [AppSystemProp.LOG_LEVEL]: 'fatal' })
 
         await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
     })
@@ -156,10 +168,16 @@ describe('system.get', () => {
         vi.unstubAllEnvs()
     })
 
-    it('uses the default when the variable is set to an empty value', () => {
-        vi.stubEnv('AP_FLOW_TIMEOUT_SECONDS', '')
+    it('returns an empty value as an empty string, as it always did', () => {
+        vi.stubEnv('AP_SMTP_USERNAME', '')
 
-        expect(system.get(AppSystemProp.FLOW_TIMEOUT_SECONDS)).toBe('600')
+        expect(system.get(AppSystemProp.SMTP_USERNAME)).toBe('')
+    })
+
+    it('drops empty entries from a comma list', () => {
+        vi.stubEnv('AP_ALLOWED_EMBED_ORIGINS', 'https://a.example.com,,https://b.example.com,')
+
+        expect(system.getList(AppSystemProp.ALLOWED_EMBED_ORIGINS)).toEqual(['https://a.example.com', 'https://b.example.com'])
     })
 
     it('returns a value exactly as set, without trimming', () => {
