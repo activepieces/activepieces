@@ -1,18 +1,17 @@
 import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
-import {
   createTrigger,
+  isNil,
+  Store,
   TriggerStrategy,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
+import { isFullPage } from '@notionhq/client';
+import { PageObjectResponse } from '@notionhq/client/build/src/api-endpoints';
 import { getPages, NotionAuthValue } from '../common';
 import { notionAuth } from '../auth';
 import { updatedPageTriggerOutputSchema } from '../output-schemas';
 import { enrichPage } from '../common/enrich-page';
+import { CheckpointItem, notionCheckpoint } from '../common/checkpoint';
+import { notionDatabasePolling } from '../common/database-polling';
 
 export const updatedPage = createTrigger({
   auth: notionAuth,
@@ -138,54 +137,72 @@ export const updatedPage = createTrigger({
 
   type: TriggerStrategy.POLLING,
   async test(ctx) {
-    return await pollingHelper.test(polling, ctx);
+    const pages = await getPages(ctx.auth);
+    return pages.filter(isFullPage).slice(0, SAMPLE_SIZE).map(enrichPage);
   },
   async onEnable(ctx) {
-    await pollingHelper.onEnable(polling, ctx);
+    await enable({
+      auth: ctx.auth,
+      store: ctx.store,
+      isRepublish: ctx.isRepublish,
+    });
   },
-  async onDisable(ctx) {
-    await pollingHelper.onDisable(polling, ctx);
+  async onDisable() {
+    return;
   },
   async run(ctx) {
-    return await pollingHelper.poll(polling, ctx);
+    const checkpoint = await notionCheckpoint.load({ store: ctx.store });
+    if (isNil(checkpoint)) {
+      await enable({ auth: ctx.auth, store: ctx.store });
+      return [];
+    }
+    const { fresh, checkpoint: advanced } = notionCheckpoint.advance({
+      checkpoint,
+      items: await editedSince({ auth: ctx.auth, since: checkpoint.since }),
+    });
+    await notionCheckpoint.save({ store: ctx.store, checkpoint: advanced });
+    return fresh.map((item) => item.data);
   },
 });
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof notionAuth>,
-  Record<string, never>
-> = {
-  strategy: DedupeStrategy.LAST_ITEM,
-  items: async ({ auth, lastItemId }) => {
-    const lastItem = lastItemId as string;
-    let lastEditedDate: Date | undefined;
+async function enable({
+  auth,
+  store,
+  isRepublish,
+}: {
+  auth: NotionAuthValue;
+  store: Store;
+  isRepublish?: boolean;
+}): Promise<void> {
+  await notionCheckpoint.enable({
+    store,
+    isRepublish,
+    fetchLatest: async () => {
+      const [latest] = (await getPages(auth)).filter(isFullPage).map(toItem);
+      if (isNil(latest) || notionCheckpoint.isSettled(latest.time)) {
+        return isNil(latest) ? [] : [latest];
+      }
+      return editedSince({ auth, since: latest.time });
+    },
+  });
+}
 
-    if (lastItem) {
-      const lastUpdatedEpochMS = Number(lastItem.split('|')[1]);
-      lastEditedDate = dayjs(lastUpdatedEpochMS).toDate();
-    }
+async function editedSince({
+  auth,
+  since,
+}: {
+  auth: NotionAuthValue;
+  since: number;
+}): Promise<CheckpointItem[]> {
+  const pages = await getPages(auth, { editedSince: new Date(since) });
+  return pages
+    .filter(isFullPage)
+    .map(toItem)
+    .filter((item) => item.time >= since);
+}
 
-    const items = await getUpdatedPages(auth, lastEditedDate);
-    return items.map((item: any) => {
-      const page = item as { last_edited_time: string; id: string };
-      return {
-        id: page.id + '|' + dayjs(page.last_edited_time).valueOf(),
-        data: enrichPage(item),
-      };
-    });
-  },
-};
+function toItem(page: PageObjectResponse): CheckpointItem {
+  return notionDatabasePolling.toItem({ page, timestamp: 'last_edited_time' });
+}
 
-const getUpdatedPages = async (
-  authentication: NotionAuthValue,
-  startDate?: Date
-) => {
-  const pages = await getPages(authentication, { editedSince: startDate });
-  if (!startDate) {
-    return pages;
-  }
-  return pages.filter(
-    (page: { last_edited_time: string }) =>
-      !dayjs(page.last_edited_time).isBefore(startDate)
-  );
-};
+const SAMPLE_SIZE = 5;

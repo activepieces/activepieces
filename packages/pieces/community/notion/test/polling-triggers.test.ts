@@ -5,6 +5,7 @@ const fake = vi.hoisted(() => ({
   comments: [] as FakeComment[],
   seq: 0,
   requests: 0,
+  reads: 0,
   searchBodies: [] as unknown[],
 }));
 
@@ -80,6 +81,62 @@ describe('Updated Database Item', () => {
 });
 
 describe('Updated Database Item, edge cases from review', () => {
+  it('a file link Notion refreshes on every read does not start the flow again', async () => {
+    addPage({ id: 'doc', at: '10:00:05', status: 'Draft', file: 'f1' });
+    const ctx = makeCtx({ database_id: 'db' });
+    await hook(updatedDatabaseItem.onEnable, ctx);
+
+    editPage({ id: 'doc', at: '10:01:10', status: 'Review' });
+    const edited = await poll(updatedDatabaseItem, ctx);
+    const reread = [
+      ...(await poll(updatedDatabaseItem, ctx)),
+      ...(await poll(updatedDatabaseItem, ctx)),
+    ];
+    editPage({ id: 'doc', at: '10:01:40', status: 'Review', file: 'f2' });
+    const replaced = await poll(updatedDatabaseItem, ctx);
+
+    expect(edited.map(status)).toEqual(['Review']);
+    expect(reread).toEqual([]);
+    expect(replaced.map(id)).toEqual(['doc']);
+  });
+
+  it('a bulk edit too big for one saved checkpoint is delivered once and then stops re-reading', async () => {
+    const ids = Array.from({ length: 15000 }, (_, i) => `row-${i}`);
+    ids.forEach((id) => addPage({ id, at: '08:00:00', status: 'Todo' }));
+    const ctx = makeCtx({ database_id: 'db' });
+    await hook(updatedDatabaseItem.onEnable, ctx);
+
+    ids.forEach((id) => editPage({ id, at: '10:00:30', status: 'Done' }));
+    const delivered: string[] = [];
+    for (let check = 1; check <= 17; check++) {
+      vi.setSystemTime(at('10:00:30') + check * 60000);
+      delivered.push(...(await poll(updatedDatabaseItem, ctx)).map(id));
+    }
+    const idle = await poll(updatedDatabaseItem, ctx);
+
+    expect(delivered).toHaveLength(15000);
+    expect(new Set(delivered).size).toBe(15000);
+    expect(idle).toEqual([]);
+    expect(fake.requests).toBe(1);
+  });
+
+  it('turning on after an old bulk edit reads only the newest row', async () => {
+    Array.from({ length: 250 }, (_, i) =>
+      addPage({ id: `row-${i}`, at: '09:00:00', status: 'Todo' })
+    );
+    vi.setSystemTime(at('12:00:00'));
+    const ctx = makeCtx({ database_id: 'db' });
+    fake.requests = 0;
+    await hook(updatedDatabaseItem.onEnable, ctx);
+    const enableRequests = fake.requests;
+
+    editPage({ id: 'row-7', at: '12:00:20', status: 'Done' });
+    const delivered = await poll(updatedDatabaseItem, ctx);
+
+    expect(enableRequests).toBe(1);
+    expect(delivered.map(idAndStatus)).toEqual(['row-7:Done']);
+  });
+
   it('delivers an edit that returns a row to an earlier value in the same minute', async () => {
     addPage({ id: 'inv', at: '09:00:00', status: 'Draft' });
     const ctx = makeCtx({ database_id: 'db' });
@@ -232,6 +289,21 @@ describe('New Comment', () => {
 });
 
 describe('Updated Page', () => {
+  it('delivers a second edit of the same page made in the same minute after a check', async () => {
+    addPage({ id: 'p1', at: '09:00:00', status: 'Draft' });
+    const ctx = makeCtx({});
+    await hook(updatedPage.onEnable, ctx);
+
+    editPage({ id: 'p1', at: '10:03:10', status: 'Review' });
+    const first = await poll(updatedPage, ctx);
+    editPage({ id: 'p1', at: '10:03:40', status: 'Done' });
+    const second = await poll(updatedPage, ctx);
+    const idle = await poll(updatedPage, ctx);
+
+    expect([...first, ...second].map(status)).toEqual(['Review', 'Done']);
+    expect(idle).toEqual([]);
+  });
+
   it('delivers every page edited between checks, not only the newest 100', async () => {
     Array.from({ length: 300 }, (_, i) =>
       addPage({ id: `p-${i}`, at: '09:00:00', status: '' })
@@ -270,6 +342,7 @@ beforeEach(() => {
   fake.comments = [];
   fake.seq = 0;
   fake.requests = 0;
+  fake.reads = 0;
   fake.searchBodies = [];
 });
 
@@ -286,6 +359,9 @@ function makeCtx(propsValue: Record<string, string>) {
     store: {
       get: async (key: string) => (data.has(key) ? data.get(key) : null),
       put: async (key: string, value: unknown) => {
+        if (JSON.stringify(value).length > STORE_VALUE_MAX_SIZE) {
+          throw new Error(`store value for ${key} is too large`);
+        }
         data.set(key, value);
         return value;
       },
@@ -355,15 +431,19 @@ function addPage({
   id,
   at: time,
   status,
+  file,
 }: {
   id: string;
   at: string;
   status: string;
+  file?: string;
 }): void {
+  vi.setSystemTime(at(time));
   fake.seq++;
   fake.pages.push({
     id,
     status,
+    file,
     created: at(time),
     edited: at(time),
     seq: fake.seq,
@@ -375,26 +455,32 @@ function editPage({
   id,
   at: time,
   status,
+  file,
 }: {
   id: string;
   at: string;
   status: string;
+  file?: string;
 }): void {
+  vi.setSystemTime(at(time));
   fake.seq++;
   const page = fake.pages.find((p) => p.id === id);
   if (page) {
     page.status = status;
+    page.file = file ?? page.file;
     page.edited = at(time);
     page.editSeq = fake.seq;
   }
 }
 
 function addComment({ id, at: time }: { id: string; at: string }): void {
+  vi.setSystemTime(at(time));
   fake.seq++;
   fake.comments.push({ id, created: at(time), seq: fake.seq });
 }
 
 function pageToApi(page: FakePage) {
+  fake.reads++;
   return {
     object: 'page',
     id: page.id,
@@ -406,6 +492,29 @@ function pageToApi(page: FakePage) {
     properties: {
       Name: { id: 'title', type: 'title', title: [{ plain_text: page.id }] },
       Status: { id: 's', type: 'select', select: { name: page.status } },
+      Attachment: {
+        id: 'f',
+        type: 'files',
+        files: page.file
+          ? [
+              {
+                name: 'brief.pdf',
+                type: 'file',
+                file: {
+                  url: `https://files.notion.test/${page.file}/brief.pdf?sig=${fake.reads}`,
+                  expiry_time: new Date(
+                    at('13:00:00') + fake.reads
+                  ).toISOString(),
+                },
+              },
+            ]
+          : [],
+      },
+      Age: {
+        id: 'a',
+        type: 'formula',
+        formula: { type: 'number', number: fake.reads },
+      },
     },
   };
 }
@@ -510,6 +619,7 @@ function search({
 type FakePage = {
   id: string;
   status: string;
+  file?: string;
   created: number;
   edited: number;
   seq: number;
@@ -537,3 +647,5 @@ type SearchArgs = {
   filter?: Record<string, string>;
   start_cursor?: string;
 };
+
+const STORE_VALUE_MAX_SIZE = 512 * 1024;

@@ -33,6 +33,10 @@ async function enable({
       if (isNil(latest)) {
         return [];
       }
+      const latestItem = toItem({ page: latest, timestamp });
+      if (notionCheckpoint.isSettled(latestItem.time)) {
+        return [latestItem];
+      }
       const pages = await collectPaginatedAPI(notion.databases.query, {
         database_id: databaseId,
         filter: timestampFilter({
@@ -161,11 +165,27 @@ function toItem({
         : notionCheckpoint.fingerprint([
             page.id,
             page.last_edited_time,
-            JSON.stringify(page.properties),
+            JSON.stringify(stableProperties(page.properties)),
           ]),
     time: dayjs(page[timestamp]).valueOf(),
     data: enrichPage(page),
   };
+}
+
+function stableProperties(
+  properties: PageObjectResponse['properties']
+): [string, unknown][] {
+  return Object.entries(properties)
+    .filter(([, property]) => !READ_TIME_TYPES.includes(property.type))
+    .map(([name, property]) => [
+      name,
+      property.type === 'files' ? property.files.map(stableFile) : property,
+    ]);
+}
+
+function stableFile(file: NotionFile): string {
+  const url = 'file' in file ? file.file.url.split('?')[0] : file.external.url;
+  return `${file.name}|${url}`;
 }
 
 function isInvalidCursor(error: unknown): boolean {
@@ -185,8 +205,14 @@ function client(auth: NotionAuthValue): Client {
 const PAGE_SIZE = 100;
 const SAMPLE_SIZE = 5;
 const MAX_PAGES_PER_POLL = 10;
+const READ_TIME_TYPES: string[] = ['formula', 'rollup'];
 
-export const notionDatabasePolling = { enable, poll, sample };
+export const notionDatabasePolling = { enable, poll, sample, toItem };
+
+type NotionFile = Extract<
+  PageObjectResponse['properties'][string],
+  { type: 'files' }
+>['files'][number];
 
 type DatabaseTimestamp = 'created_time' | 'last_edited_time';
 

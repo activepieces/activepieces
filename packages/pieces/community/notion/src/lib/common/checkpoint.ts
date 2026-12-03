@@ -17,7 +17,7 @@ async function save({
   store: Store;
   checkpoint: NotionCheckpoint;
 }): Promise<void> {
-  await store.put(CHECKPOINT_KEY, checkpoint);
+  await store.put(CHECKPOINT_KEY, compact(checkpoint));
 }
 
 async function enable({
@@ -80,6 +80,26 @@ function advance({
   };
 }
 
+function compact(checkpoint: NotionCheckpoint): NotionCheckpoint {
+  const oversized = Object.keys(checkpoint.seen).length > MAX_SEEN;
+  if (!isSettled(checkpoint.since) && !oversized) {
+    return checkpoint;
+  }
+  if (!isNil(checkpoint.resume)) {
+    return { ...checkpoint, seen: {} };
+  }
+  return {
+    since: dayjs(checkpoint.since).add(1, 'minute').startOf('minute').valueOf(),
+    seen: {},
+  };
+}
+
+function isSettled(time: number): boolean {
+  return (
+    dayjs(time).add(SETTLE_AFTER_MINUTES, 'minute').valueOf() <= Date.now()
+  );
+}
+
 function fingerprint(parts: string[]): string {
   return createHash('sha256')
     .update(JSON.stringify(parts))
@@ -124,6 +144,8 @@ function fromLegacyLastItem(lastItem: unknown): NotionCheckpoint | null {
 
 const CHECKPOINT_KEY = 'notion_checkpoint';
 const LEGACY_KEY = 'lastItem';
+const SETTLE_AFTER_MINUTES = 3;
+const MAX_SEEN = 10000;
 
 export const notionCheckpoint = {
   load,
@@ -131,6 +153,7 @@ export const notionCheckpoint = {
   enable,
   advance,
   fingerprint,
+  isSettled,
 };
 
 export type NotionCheckpoint = {
