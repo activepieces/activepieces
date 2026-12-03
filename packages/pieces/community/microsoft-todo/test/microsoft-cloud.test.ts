@@ -5,8 +5,6 @@ import { createTodoClient } from '../src/lib/common';
 import { getGraphBaseUrl, isCommercialCloud, microsoftCloudProperty } from '../src/lib/common/microsoft-cloud';
 import { taskCompletedTrigger } from '../src/lib/triggers/task-completed';
 
-type TaskCompletedContext = Parameters<typeof taskCompletedTrigger.onEnable>[0];
-
 const DOD_CLOUD = 'login.microsoftonline.us:443';
 const TOKEN = 'test-token';
 const captured: { url: string; method: string; authorization: string | null }[] = [];
@@ -104,3 +102,5 @@ describe('Task Completed on national clouds', () => {
     ]);
   });
 });
+
+type TaskCompletedContext = Parameters<typeof taskCompletedTrigger.onEnable>[0];
