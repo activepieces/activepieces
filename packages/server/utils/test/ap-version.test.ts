@@ -186,6 +186,16 @@ describe('apVersionUtil.getHotfixOnLine', () => {
         expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-hotfix.10' })).toBeNull()
     })
 
+    it('skips hotfixes marked avoid and offers the next one', async () => {
+        const apVersionUtil = await loadApVersionUtil()
+        const entries = [
+            feedEntry({ tag: '0.92.3-hotfix.1', kind: ReleaseKind.HOTFIX }),
+            { ...feedEntry({ tag: '0.92.3-hotfix.2', kind: ReleaseKind.HOTFIX }), avoid: { reason: 'Use 0.92.3-hotfix.1.' } },
+        ]
+        expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3' })).toBe('0.92.3-hotfix.1')
+        expect(apVersionUtil.getHotfixOnLine({ entries, running: '0.92.3-hotfix.1' })).toBeNull()
+    })
+
     it('returns null when the only hotfixes on the line are older than the running release', async () => {
         const apVersionUtil = await loadApVersionUtil()
         const entries = [feedEntry({ tag: '0.92.1-hotfix.1', kind: ReleaseKind.HOTFIX })]
