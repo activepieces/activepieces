@@ -41,6 +41,7 @@ export type ActionPreviewEvent = {
 export type ActionReceiptEvent = {
     toolCallId: string
     actionDisplayName: string
+    title?: string
     pieceName: string
     connectionLabel?: string
     status: 'success' | 'failed'
@@ -79,6 +80,7 @@ export type BuildPlanStep = {
     id: string
     label: string
     status: BuildPlanStepStatus
+    error?: string
 }
 
 export type BuildPlanEvent = {
