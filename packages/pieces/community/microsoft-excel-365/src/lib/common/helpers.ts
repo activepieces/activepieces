@@ -1,5 +1,6 @@
 import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 import { tryCatch } from '@activepieces/pieces-framework';
+import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 import { getGraphBaseUrl } from './microsoft-cloud';
 
 export function createMSGraphClient(accessToken: string, cloud?: string | null): Client {
@@ -21,24 +22,24 @@ export function numberToColumnName(num: number): string {
 	return columnName;
 }
 
-export async function getLastUsedRow(
-	accessToken: string,
-	drivePath: string,
-	workbookId: string,
-	worksheetId: string,
-	cloud?: string | null,
-): Promise<number> {
-	const client = createMSGraphClient(accessToken, cloud);
-
-	const response = await client
-		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange`)
-		.get();
-
-	const usedRange = response.address.split('!')[1];
-	const lastCell = usedRange.indexOf(':') != -1 ? usedRange.split(':')[1] : usedRange;
-	const lastRow = parseInt(lastCell.match(/\d+/)[0], 10);
-
-	return lastRow;
+export async function appendRowsBelowUsedRange({
+	client,
+	worksheetPath,
+	firstColumn,
+	lastColumn,
+	values,
+}: {
+	client: Client;
+	worksheetPath: string;
+	firstColumn: string;
+	lastColumn: string;
+	values: unknown[][];
+}): Promise<WorkbookRange> {
+	return client
+		.api(
+			`${worksheetPath}/usedRange(valuesOnly=true)/rowsBelow(count=${values.length})/entireRow/intersection(anotherRange='${firstColumn}:${lastColumn}')`,
+		)
+		.patch({ values });
 }
 
 export function getDrivePath(storageSource: string, siteId?: string, documentId?: string): string {

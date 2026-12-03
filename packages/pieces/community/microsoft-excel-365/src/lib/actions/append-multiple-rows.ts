@@ -1,10 +1,9 @@
 import { createAction, DynamicPropsValue, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import { MarkdownVariant } from '@activepieces/pieces-framework';
-import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 import {
+	appendRowsBelowUsedRange,
 	createMSGraphClient,
 	getHeaders,
-	getLastUsedRow,
 	numberToColumnName,
 } from '../common/helpers';
 import { commonProps } from '../common/props';
@@ -228,29 +227,17 @@ export const appendMultipleRowsAction = createAction({
 			);
 		}
 
-		const lastUsedRow = await getLastUsedRow(
-			auth.access_token,
-			drivePath,
-			workbookId,
-			worksheetId,
-			cloud
-		);
-
 		const firstColumn = numberToColumnName(firstColumnIndex + 1);
 		const lastUsedColumn = numberToColumnName(firstColumnIndex + columnCount);
 
-		const rangeFrom = `${firstColumn}${lastUsedRow + 1}`;
-		const rangeTo = `${lastUsedColumn}${lastUsedRow + formattedValues.length}`;
-
 		const client = createMSGraphClient(auth.access_token, cloud);
-
-		const url = `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${rangeFrom}:${rangeTo}')`;
-
-		const requestBody = {
+		const res = await appendRowsBelowUsedRange({
+			client,
+			worksheetPath: `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`,
+			firstColumn,
+			lastColumn: lastUsedColumn,
 			values: formattedValues,
-		};
-
-		const res: WorkbookRange = await client.api(url).update(requestBody);
+		});
 
 		const {
 			numberFormat,
