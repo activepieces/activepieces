@@ -136,6 +136,18 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
         await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
     })
 
+    it.each(['x-real-ip', 'X-Real-IP', 'X_Real_IP', 'cf.connecting.ip'])('starts when AP_CLIENT_REAL_IP_HEADER is the valid header name %s', async (header) => {
+        stubProps({ [AppSystemProp.CLIENT_REAL_IP_HEADER]: header })
+
+        await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
+    })
+
+    it('refuses an AP_CLIENT_REAL_IP_HEADER that cannot be a header name', async () => {
+        stubProps({ [AppSystemProp.CLIENT_REAL_IP_HEADER]: 'x real ip:' })
+
+        await expect(validateEnvPropsOnStartup(log)).rejects.toThrow(AppSystemProp.CLIENT_REAL_IP_HEADER)
+    })
+
     it('starts with Postgres fields and no password, for trust authentication', async () => {
         stubProps({
             [AppSystemProp.DB_TYPE]: 'POSTGRES',
