@@ -14,8 +14,8 @@ export function KeyValueWell({ entries, className }: KeyValueWellProps) {
         className,
       )}
     >
-      {entries.map(([key, value]) => (
-        <ValueRow key={key} label={key} value={value} />
+      {entries.map(([key, value], index) => (
+        <ValueRow key={`${key}-${index}`} label={key} value={value} />
       ))}
     </div>
   );

@@ -21,6 +21,7 @@ import {
   isConnectionPickerData,
   ProjectPickerData,
 } from '../lib/message-parsers';
+import { platformWriteRoutes } from '../lib/platform-write-routes';
 import { skippedLabelOf } from '../lib/skipped-label';
 
 import { ActionPreviewCard } from './action-preview-card';
@@ -94,7 +95,10 @@ export function ChatBottomBar({
     const toolCallId = pendingActionPreview.toolCallId;
     skip = {
       label: t('Skipped running {name}', {
-        name: pendingActionPreview.actionDisplayName,
+        name:
+          pendingActionPreview.actionName === 'ap_platform_write'
+            ? platformWriteRoutes.match(pendingActionPreview.input).title
+            : pendingActionPreview.actionDisplayName,
       }),
       run: () => rejectGate(toolCallId, { restoreOnFailure: false }),
       blocked: false,

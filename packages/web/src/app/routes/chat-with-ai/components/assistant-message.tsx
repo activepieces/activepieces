@@ -59,6 +59,7 @@ import { GeneratedImageCard } from './generated-image-card';
 import { LiveReasoning } from './live-reasoning';
 import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
 import { MessageSources } from './message-sources';
+import { PlatformWriteResult } from './platform-write-result';
 import { DocumentPreview } from './previews/document-preview';
 import { markdownPreviewComponents } from './previews/markdown-preview-components';
 import { previewUtils } from './previews/preview-utils';
@@ -508,6 +509,16 @@ function MessageBlocks({
                 <OutcomeCard
                   block={block}
                   toolCallMeta={toolCallMeta}
+                  animate={isStreaming}
+                />
+              </div>
+            );
+          case 'platform-write':
+            return (
+              <div key={`platform-write-${i}`} className="py-2">
+                <PlatformWriteResult
+                  part={block.part}
+                  outcome={block.outcome}
                   animate={isStreaming}
                 />
               </div>
