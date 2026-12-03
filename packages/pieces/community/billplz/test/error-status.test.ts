@@ -6,6 +6,7 @@ import {
   createMockActionContext,
   SecretTextProperty,
 } from '@activepieces/pieces-framework';
+import { billplz } from '../src';
 import { createBill } from '../src/lib/actions/create-bill';
 import { getBill } from '../src/lib/actions/get-bill';
 
@@ -26,6 +27,11 @@ afterEach(() => {
 });
 
 describe('Billplz failed steps keep the vendor HTTP status', () => {
+  it('registers Create Bill and Get Bill on the piece', () => {
+    expect(billplz.getAction('create_bill')).toBe(createBill);
+    expect(billplz.getAction('get_bill')).toBe(getBill);
+  });
+
   it('Create Bill rethrows the HttpError with its status and body', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError({}, { status: 429, responseBody: rateLimitBody }),
