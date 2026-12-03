@@ -1,9 +1,9 @@
 import { chunk, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentToolClassification, apErrorOf, BatchItemResult, ExecutePieceToolResponse, KnowledgeBaseSourceType, ResolvedAgentFlowTool } from '@activepieces/shared'
+import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentReceiptTitle, agentToolClassification, apErrorOf, BatchItemResult, ExecutePieceToolResponse, KnowledgeBaseSourceType, ResolvedAgentFlowTool } from '@activepieces/shared'
 import { jsonSchema, JSONSchema7, tool, ToolSet } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
-import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard } from './tool-primitives'
+import { AgentEventEmitter, extractUserFacingError, isSuccessResult, receiptTitleFields, TaintState, truncateForCard } from './tool-primitives'
 
 export const MAX_BATCH_SIZE = 100
 const MAX_CONFIGURED_TOOL_CALLS = 50
@@ -123,8 +123,9 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
             description: `Run the "${configured.pieceMetadata.actionName}" action of ${configured.pieceMetadata.pieceName.replace('@activepieces/piece-', '')}. Describe what it should do, including any values it needs; the inputs are worked out from that. Fields the flow author pinned keep their value whatever you ask for. Returns the action's own output, or why it failed.`,
             inputSchema: z.object({
                 instruction: z.string().describe('What this action should do, including any values it needs, in plain language'),
+                ...receiptTitleFields,
             }),
-            execute: async ({ instruction }, options) => {
+            execute: async ({ instruction, resultTitle }, options) => {
                 callsMade += 1
                 if (callsMade > MAX_CONFIGURED_TOOL_CALLS) {
                     log.warn({ tool: { name: configured.toolName }, callsMade }, '[configuredPieceTool] Refused, this run has already run enough actions')
@@ -144,6 +145,7 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
                     eventEmitter.emitActionReceipt({
                         toolCallId: options.toolCallId,
                         actionDisplayName: data.actionDisplayName ?? configured.pieceMetadata.actionName,
+                        ...spreadIfDefined('title', agentReceiptTitle.of(resultTitle)),
                         pieceName: configured.pieceMetadata.pieceName,
                         ...spreadIfDefined('connectionLabel', data.connectionLabel),
                         status: succeeded ? 'success' : 'failed',
