@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { isNil, tryCatch } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
 import { ServerHostKeyAlgorithm } from 'ssh2';
@@ -10,11 +11,12 @@ export async function getProtocolBackwardCompatibility(protocol: string | undefi
   return protocol;
 }
 
-export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined }): Promise<T> {
-  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm } = auth;
+export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined, hostKeyFingerprint?: string }): Promise<T> {
+  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm, hostKeyFingerprint } = auth;
   const protocolBackwardCompatibility = await getProtocolBackwardCompatibility(protocol);
   if (protocolBackwardCompatibility === 'sftp') {
     const sftp = new Client();
+    const hostVerifier = buildHostVerifier(hostKeyFingerprint);
 
     if (privateKey) {
       // Handle literal \n strings (from users who manually escaped newlines)
@@ -63,6 +65,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
         username,
         privateKey: processedKey,
         timeout: 10000,
+        hostVerifier,
       };
       if (password) {
         connectOptions.passphrase = password;
@@ -81,6 +84,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
         username,
         password,
         timeout: 10000,
+        hostVerifier,
       });
     }
 
@@ -112,4 +116,16 @@ export async function endClient(client: Client | FTPClient, protocol: string | u
   } else {
     (client as FTPClient).close();
   }
+}
+
+function buildHostVerifier(hostKeyFingerprint: string | undefined) {
+  const expected = normalizeFingerprint(hostKeyFingerprint ?? '');
+  if (expected === '') {
+    return undefined;
+  }
+  return (key: Buffer) => normalizeFingerprint(createHash('sha256').update(key).digest('base64')) === expected;
+}
+
+function normalizeFingerprint(fingerprint: string) {
+  return fingerprint.trim().replace(/^SHA256:/i, '').replace(/=+$/, '');
 }
