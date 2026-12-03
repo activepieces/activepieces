@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
-import { AddressInfo } from 'net';
 import { Server, utils } from 'ssh2';
 import { afterEach, describe, expect, test } from 'vitest';
+import { AppConnectionType, AppConnectionValueForAuthProperty, createMockActionContext } from '@activepieces/pieces-framework';
+import { sftpAuth } from '../src/lib/auth';
 import { createFile } from '../src/lib/actions/create-file';
 
 const realServerKey = utils.generateKeyPairSync('ed25519');
@@ -53,14 +54,15 @@ describe('SFTP host key check', () => {
   }, 70_000);
 });
 
-async function runCreateFile({ port, credentials }: { port: number; credentials: Record<string, string> }) {
+async function runCreateFile({ port, credentials }: { port: number; credentials: { password?: string; privateKey?: string; hostKeyFingerprint?: string } }) {
+  const auth: AppConnectionValueForAuthProperty<typeof sftpAuth> = {
+    type: AppConnectionType.CUSTOM_AUTH,
+    props: { protocol: 'sftp', host: '127.0.0.1', port, username: 'ops', allow_unauthorized_certificates: false, allow_anonymous_login: false, algorithm: [], password: credentials.password, privateKey: credentials.privateKey, hostKeyFingerprint: credentials.hostKeyFingerprint },
+  };
   const context = {
-    auth: {
-      type: 'CUSTOM_AUTH',
-      props: { protocol: 'sftp', host: '127.0.0.1', port, username: 'ops', ...credentials },
-    },
-    propsValue: { fileName: 'outbox/payroll.csv', fileContent: 'name,iban\nAda,DE89370400440532013000' },
-  } as never;
+    ...createMockActionContext<typeof createFile.props>({ propsValue: { fileName: 'outbox/payroll.csv', fileContent: 'name,iban\nAda,DE89370400440532013000' } }),
+    auth,
+  };
   return createFile.run(context).then(
     (result) => ({ result }),
     (err: Error) => ({ error: err.message }),
@@ -121,6 +123,6 @@ async function startSftpServer(hostKey: string) {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const address = server.address();
-  seen.port = typeof address === 'object' && address !== null ? (address satisfies AddressInfo).port : 0;
+  seen.port = typeof address === 'object' && address !== null ? address.port : 0;
   return seen;
 }
