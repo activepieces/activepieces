@@ -1,5 +1,5 @@
 import { AuthenticationType, HttpMethod } from '@activepieces/pieces-common';
-import { createMockActionContext } from '@activepieces/pieces-framework';
+import { AppConnectionType, createMockActionContext } from '@activepieces/pieces-framework';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { onedriveGetCopyStatus } from '../src/lib/actions/onedrive-get-copy-status';
 import { oneDriveApi } from '../src/lib/common/graph-api';
@@ -71,10 +71,23 @@ describe('DoD requests', () => {
   test('Get Copy Status accepts a monitor URL on a DoD SharePoint host', async () => {
     sendRequest.mockResolvedValue({ status: 200, headers: {}, body: { status: 'inProgress', percentageComplete: 40 } });
     const monitorUrl = 'https://contoso-my.sharepoint-mil.us/_api/v2.0/monitor/abc';
-    const context = {
-      ...createMockActionContext({ propsValue: { monitorUrl } }),
-      auth: { access_token: 'test-token', props: { cloud: DOD_CLOUD } },
-    } as unknown as CopyStatusContext;
+    const context: CopyStatusContext = {
+      ...createMockActionContext<typeof onedriveGetCopyStatus.props>({ propsValue: { monitorUrl } }),
+      auth: {
+        type: AppConnectionType.OAUTH2,
+        client_id: 'client-id',
+        client_secret: 'client-secret',
+        redirect_url: 'https://example.invalid/redirect',
+        token_type: 'Bearer',
+        access_token: 'test-token',
+        refresh_token: 'refresh-token',
+        claimed_at: 0,
+        scope: '',
+        token_url: `https://${DOD_CLOUD}/common/oauth2/v2.0/token`,
+        data: {},
+        props: { cloud: DOD_CLOUD },
+      },
+    };
     const result = await onedriveGetCopyStatus.run(context);
     expect(sendRequest.mock.calls[0][0].url).toBe(monitorUrl);
     expect(result).toMatchObject({ status: 'inProgress', percentageComplete: 40 });
