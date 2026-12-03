@@ -1,13 +1,10 @@
 import { isNil } from '@activepieces/core-utils';
 import { AgentPageContext } from '@activepieces/shared';
 import { t } from 'i18next';
-import { CircleSlash, Info } from 'lucide-react';
+import { CircleSlash } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 
-import {
-  NoteStrip,
-  NoteStripButton,
-} from '@/features/chat/components/note-strip';
+import { NoteStrip } from '@/features/chat/components/note-strip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
@@ -92,7 +89,6 @@ export function ChatBottomBar({
 
   let activeCard: ReactNode = null;
   let skip: { label: string; run: () => void; blocked: boolean } | null = null;
-  let showAskStrip = false;
 
   if (pendingActionPreview) {
     const toolCallId = pendingActionPreview.toolCallId;
@@ -119,12 +115,6 @@ export function ChatBottomBar({
       run: () => rejectGate(toolCallId),
       blocked: false,
     };
-    showAskStrip =
-      rendersCard(activeDisplayTool) &&
-      !(
-        chatPartUtils.getToolPartName(activeDisplayTool) ===
-          'ap_show_questions' && activeQuestions.length === 0
-      );
     activeCard = (
       <BlockingDisplayCard
         toolPart={activeDisplayTool}
@@ -143,7 +133,6 @@ export function ChatBottomBar({
       },
       blocked: sendBlocked,
     };
-    showAskStrip = true;
     activeCard = (
       <MultiQuestionForm
         key={lastMessageId}
@@ -209,23 +198,6 @@ export function ChatBottomBar({
       <NoteStrip key="skipped" icon={CircleSlash}>
         {skipped.label}
       </NoteStrip>
-    ) : showAskStrip ? (
-      <NoteStrip
-        key="ask"
-        icon={Info}
-        trailing={
-          <NoteStripButton
-            onClick={() => skipCard(skip)}
-            disabledReason={
-              skip?.blocked === true ? sendBlockedReason : undefined
-            }
-          >
-            {t('Skip')}
-          </NoteStripButton>
-        }
-      >
-        {t('Answer above, or reply')}
-      </NoteStrip>
     ) : null;
 
   return (
@@ -243,7 +215,11 @@ export function ChatBottomBar({
         minimal={minimal}
         minimalUntilFocus={recede === true && !activeCard}
         onFocusChange={setComposerEngaged}
-        placeholder={placeholder ?? t('Reply...')}
+        placeholder={
+          activeCard
+            ? t('Answer above, or reply')
+            : placeholder ?? t('Reply...')
+        }
         leftActions={modelPicker}
         sendBlockedReason={sendBlockedReason}
         blockedNote={blockedNote}
@@ -255,21 +231,6 @@ export function ChatBottomBar({
       />
     </div>
   );
-}
-
-function rendersCard(toolPart: AnyToolPart): boolean {
-  if (toolPart.state === 'input-streaming') return false;
-  switch (chatPartUtils.getToolPartName(toolPart)) {
-    case 'ap_show_questions':
-    case 'ap_show_mcp_reconnect':
-    case 'ap_show_project_picker':
-      return true;
-    case 'ap_show_connection_required':
-    case 'ap_show_connection_picker':
-      return isConnectionPickerData(toolPart.input as Record<string, unknown>);
-    default:
-      return false;
-  }
 }
 
 function BlockingDisplayCard({
