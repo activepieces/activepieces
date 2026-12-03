@@ -141,12 +141,13 @@ async function connectSftp({ sftp, options, expectedFingerprints }: { sftp: Clie
 }
 
 function parseFingerprints(value: string): string[] {
-  const trimmed = value.trim();
-  if (trimmed === '') {
+  const tokens = value.replace(/SHA256:\s+/gi, 'SHA256:').split(/\s+/).filter((token) => token !== '');
+  if (tokens.length === 0) {
     return [];
   }
-  const prefixed = [...trimmed.matchAll(/SHA256:\s*([A-Za-z0-9+/]{43})/gi)].map((match) => match[1]);
-  const fingerprints = prefixed.length > 0 ? prefixed : [trimmed.replace(/=+$/, '')].filter((fingerprint) => /^[A-Za-z0-9+/]{43}$/.test(fingerprint));
+  const fingerprints = tokens
+    .map((token) => token.replace(/^SHA256:/i, '').replace(/=+$/, ''))
+    .filter((token) => /^[A-Za-z0-9+/]{43}$/.test(token));
   if (fingerprints.length === 0) {
     throw new Error('Host Key Fingerprint must hold SHA256 fingerprints, as printed by ssh-keygen -lf (e.g. SHA256:...).');
   }

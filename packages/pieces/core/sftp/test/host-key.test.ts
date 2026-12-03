@@ -53,7 +53,19 @@ describe('SFTP host key check', () => {
       `256 SHA256: ${fingerprint(realServerKey.public).slice(7)}= 127.0.0.1 (ED25519)`,
     ].join('\n');
 
+    const rsaOnlyServer = await startSftpServer(realServerRsaKey.private);
+
     const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: keygenOutput } });
+    const rsaOutcome = await runCreateFile({ port: rsaOnlyServer.port, credentials: { password: 's3cret', hostKeyFingerprint: keygenOutput } });
+
+    expect(outcome).toEqual({ result: { status: 'success' } });
+    expect(rsaOutcome).toEqual({ result: { status: 'success' } });
+  }, 70_000);
+
+  test('accepts a bare fingerprint without the SHA256: prefix', async () => {
+    const server = await startSftpServer(realServerKey.private);
+
+    const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: `${fingerprint(realServerKey.public).slice(7)}=` } });
 
     expect(outcome).toEqual({ result: { status: 'success' } });
   }, 70_000);
@@ -61,7 +73,7 @@ describe('SFTP host key check', () => {
   test('refuses a fingerprint it cannot read instead of turning the check off', async () => {
     const server = await startSftpServer(impostorKey.private);
 
-    const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: 'SHA256:' } });
+    const outcome = await runCreateFile({ port: server.port, credentials: { password: 's3cret', hostKeyFingerprint: `SHA256:${'ab12'.repeat(16)}` } });
 
     expect(server.passwords).toEqual([]);
     expect(outcome).toEqual({ error: expect.stringContaining('Host Key Fingerprint must hold SHA256 fingerprints') });
