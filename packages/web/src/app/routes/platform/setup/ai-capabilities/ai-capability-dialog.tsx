@@ -348,7 +348,7 @@ function CapabilityForm({
                     onValueChange={field.onChange}
                   >
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="ai-capability-model">
                         <SelectValue placeholder={t('Choose a model')}>
                           {selectedModel && (
                             <span className="flex min-w-0 items-baseline gap-2">
