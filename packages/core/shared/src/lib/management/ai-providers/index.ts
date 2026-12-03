@@ -213,6 +213,26 @@ export const AIProviderModel = z.object({
 })
 export type AIProviderModel = z.infer<typeof AIProviderModel>
 
+export const AIProviderSuggestedModel = z.object({
+    id: z.string(),
+    shutdownDate: z.string().optional(),
+})
+export type AIProviderSuggestedModel = z.infer<typeof AIProviderSuggestedModel>
+
+export const AIProviderTestModelResult = z.object({
+    ok: z.boolean(),
+    latencyMs: z.number(),
+    reply: z.string().optional(),
+    statusCode: z.number().optional(),
+    message: z.string().optional(),
+})
+export type AIProviderTestModelResult = z.infer<typeof AIProviderTestModelResult>
+
+export const TestAIProviderModelRequest = z.object({
+    modelId: z.string().min(1),
+})
+export type TestAIProviderModelRequest = z.infer<typeof TestAIProviderModelRequest>
+
 export const CreateAIProviderRequest = ProviderConfigUnion
 export type CreateAIProviderRequest = z.infer<typeof CreateAIProviderRequest>
 

@@ -1,6 +1,8 @@
 import {
   AiProviderKeyStatus,
   AIProviderModel,
+  AIProviderSuggestedModel,
+  AIProviderTestModelResult,
   AIProviderWithoutSensitiveData,
   CreateAIProviderRequest,
   ModelOptions,
@@ -26,8 +28,14 @@ export const aiProviderApi = {
     );
   },
   listSuggestedModelsForConfig(configId: string) {
-    return api.get<string[]>(
+    return api.get<AIProviderSuggestedModel[]>(
       `/v1/ai-providers/configs/${configId}/suggested-models`,
+    );
+  },
+  testModel(configId: string, modelId: string) {
+    return api.post<AIProviderTestModelResult>(
+      `/v1/ai-providers/configs/${configId}/test-model`,
+      { modelId },
     );
   },
   listPlatformModelOptions({ surface }: { surface: ModelOptionsSurface }) {

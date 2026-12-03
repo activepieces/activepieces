@@ -130,10 +130,11 @@ export function ConfigDetail({
     queryFn: () => aiProviderApi.listModelsForConfig(config.id),
     enabled: !manualModels,
   });
-  const { data: suggestedModelIds = [] } = useQuery({
-    queryKey: [...aiProviderKeys.configModels(config.id), 'suggested'],
+  const { data: suggestedModels = [] } = useQuery({
+    queryKey: [...aiProviderKeys.configModels(config.id), 'suggested-models'],
     queryFn: () => aiProviderApi.listSuggestedModelsForConfig(config.id),
     enabled: manualModels,
+    retry: false,
   });
   const selectableModels = [
     ...models,
@@ -296,8 +297,11 @@ export function ConfigDetail({
                 description={t('Model ids exposed through this key.')}
               />
               <ManualModelList
+                configId={config.id}
                 models={draft.models}
-                suggestedModelIds={suggestedModelIds}
+                suggestedModels={suggestedModels}
+                canLoadFromServer={config.provider === AIProviderName.CUSTOM}
+                canTestModel={config.provider === AIProviderName.CUSTOM}
                 tiersByModel={tiersByModel}
                 onChange={(models) => setDraft({ ...draft, models })}
               />
