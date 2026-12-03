@@ -32,6 +32,7 @@ function notesFor({ entries, tag }: { entries: Entry[], tag: string }): ReleaseN
         title: entry.meta.title,
         impact: entry.meta.impact,
         affects: entry.meta.affects,
+        check: entry.meta.check,
         body: entry.body,
     }))
 }
