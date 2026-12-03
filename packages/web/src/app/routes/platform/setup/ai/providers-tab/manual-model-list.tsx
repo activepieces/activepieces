@@ -53,9 +53,11 @@ export function ManualModelList({
   };
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col" data-testid="ai-provider-manual-models">
       <div className="flex items-center gap-2 p-4">
         <Input
+          data-testid="ai-provider-manual-model-id"
+          aria-label={t('Model id')}
           className="max-w-xs"
           list={suggestionListId}
           value={draftId}
@@ -77,7 +79,11 @@ export function ManualModelList({
           value={draftType}
           onValueChange={(value) => setDraftType(modelTypeOf(value))}
         >
-          <SelectTrigger className="w-32 shrink-0" aria-label={t('Model Type')}>
+          <SelectTrigger
+            className="w-32 shrink-0"
+            aria-label={t('Model Type')}
+            data-testid="ai-provider-manual-model-type"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -88,7 +94,13 @@ export function ManualModelList({
             ))}
           </SelectContent>
         </Select>
-        <Button type="button" variant="outline" size="sm" onClick={add}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={add}
+          data-testid="ai-provider-manual-model-add"
+        >
           <Plus className="size-4" />
           {t('Add')}
         </Button>

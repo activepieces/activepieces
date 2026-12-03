@@ -27,6 +27,8 @@ on:
       - benchmark/docker-compose.mail.yml
       - benchmark/docker-compose.searxng.yml
       - benchmark/searxng-fake/**
+      - benchmark/docker-compose.litellm.yml
+      - benchmark/litellm-fake/**
       - packages/tests-e2e/**
       - packages/pieces/community/mcp/**
       - packages/pieces/core/approval/**
@@ -159,6 +161,7 @@ jobs:
       E2E_PIECES_MANIFEST: ${{ github.workspace }}/e2e-pieces/pieces.json
       E2E_MAIL_URL: ${{ matrix.edition == 'ee' && 'http://mailpit:8025' || '' }}
       E2E_SEARXNG_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.12:8080' || '' }}
+      E2E_LITELLM_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.13:4000' || '' }}
       # Global setup activates this key on the new platform; the app reads no license from its env.
       E2E_LICENSE_KEY: ${{ matrix.edition == 'ee' && secrets.E2E_LICENSE_KEY || '' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/packages/tests-e2e/test-results/results.json
@@ -167,6 +170,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Add the fake LiteLLM when this commit has it
+        if: matrix.edition == 'ee' && hashFiles('benchmark/docker-compose.litellm.yml') != ''
+        run: echo "COMPOSE_FILE=$COMPOSE_FILE:benchmark/docker-compose.litellm.yml" >> "$GITHUB_ENV"
 
       # The Playwright image ships Chromium and its system libraries, so no apt mirror is involved.
       # Its pull runs in the background while the app image loads and the stack boots.

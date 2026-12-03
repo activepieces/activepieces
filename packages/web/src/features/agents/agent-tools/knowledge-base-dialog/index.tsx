@@ -223,6 +223,7 @@ function KnowledgeBaseDialogContent({
               <input
                 ref={fileInputRef}
                 type="file"
+                data-testid="agent-knowledge-base-file-input"
                 accept=".pdf,.txt,.csv,.docx"
                 className="hidden"
                 onChange={handleFileUpload}
