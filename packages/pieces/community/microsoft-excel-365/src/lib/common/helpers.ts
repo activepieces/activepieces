@@ -85,15 +85,13 @@ export async function getHeaders({
 	};
 }
 
-export function keyRowByHeaders({
+export function createRowKeyer({
 	headers,
-	row,
 	startColumnIndex,
 }: {
 	headers: unknown[];
-	row: unknown[];
 	startColumnIndex: number;
-}): Record<string, unknown> {
+}): (row: unknown[]) => Record<string, unknown> {
 	const names = headers.map((header) => String(header ?? ''));
 	const keys = names.reduce<string[]>((taken, name, index) => {
 		const isLastWithName = names.lastIndexOf(name) === index;
@@ -101,7 +99,7 @@ export function keyRowByHeaders({
 		const key = isLastWithName ? name : uniqueColumnKey({ name, columnLetter, taken: [...names, ...taken] });
 		return [...taken, key];
 	}, []);
-	return Object.fromEntries(keys.map((key, index) => [key, row[index] ?? null]));
+	return (row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? null]));
 }
 
 function uniqueColumnKey({ name, columnLetter, taken }: { name: string; columnLetter: string; taken: string[] }): string {

@@ -6,7 +6,7 @@ import {
 	Property,
 } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
-import { getDrivePath, keyRowByHeaders } from '../common/helpers';
+import { createRowKeyer, getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
@@ -203,6 +203,7 @@ dayjs.extend(isSameOrBefore);
 		const headerIdx = headerRow ? headerRow - 1 : -1;
 		const dataStartIdx = firstDataRow ? firstDataRow - 1 : headerIdx + 1;
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
+		const keyRow = headers ? createRowKeyer({ headers, startColumnIndex: response.columnIndex ?? 0 }) : null;
 
 		const result = [];
 
@@ -212,8 +213,8 @@ dayjs.extend(isSameOrBefore);
 			if (hasFilters && !evaluateFilters({ filters, row, rawRow: rawRows[i] ?? [], columnOffset })) {
 				continue;
 			}
-			if (headers) {
-				result.push(keyRowByHeaders({ headers, row, startColumnIndex: response.columnIndex ?? 0 }));
+			if (keyRow) {
+				result.push(keyRow(row));
 			} else {
 				result.push(row);
 			}

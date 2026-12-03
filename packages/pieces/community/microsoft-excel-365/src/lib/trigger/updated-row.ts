@@ -7,7 +7,7 @@ import {
 import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { excelCommon } from '../common/common';
 import { commonProps } from '../common/props';
-import { getDrivePath, keyRowByHeaders } from '../common/helpers';
+import { createRowKeyer, getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
 import {
     DedupeStrategy,
@@ -46,6 +46,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
     const headers = (propsValue.has_headers && allRows.length > 0) ? allRows[0] : [];
     const dataRows = (propsValue.has_headers && allRows.length > 0) ? allRows.slice(1) : allRows;
 
+    const keyRow = createRowKeyer({ headers, startColumnIndex: usedRange.columnIndex ?? 0 });
     const currentHashes: Record<number, string> = {};
     const changedItems: Array<{ epochMilliSeconds: number; data: unknown }> = [];
     const currentTime = Date.now();
@@ -61,7 +62,7 @@ async function getChangedRows({ auth, propsValue, store }: { auth: ExcelAuthValu
             const formattedRow: Record<string, unknown> = {};
 
             if (propsValue.has_headers && headers.length > 0) {
-                Object.assign(formattedRow, keyRowByHeaders({ headers, row, startColumnIndex: usedRange.columnIndex ?? 0 }));
+                Object.assign(formattedRow, keyRow(row));
             } else {
                 row.forEach((cell, colIndex) => {
                     formattedRow[excelCommon.numberToColumnName(colIndex + 1)] = cell;

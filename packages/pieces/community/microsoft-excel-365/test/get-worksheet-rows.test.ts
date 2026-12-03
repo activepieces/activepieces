@@ -2,7 +2,7 @@ import { AppConnectionType } from '@activepieces/pieces-framework';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockActionContext } from '../../../framework/src/lib/test';
 import { getWorksheetRowsAction } from '../src/lib/actions/get-worksheet-rows';
-import { keyRowByHeaders } from '../src/lib/common/helpers';
+import { createRowKeyer } from '../src/lib/common/helpers';
 
 vi.mock('@microsoft/microsoft-graph-client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@microsoft/microsoft-graph-client')>();
@@ -52,25 +52,25 @@ describe('Get Worksheet Rows', () => {
   });
 });
 
-describe('keyRowByHeaders', () => {
+describe('createRowKeyer', () => {
   it('keeps every column when headers repeat or are blank', () => {
     expect(
-      keyRowByHeaders({ headers: ['Name', 'Tag', 'Tag', '', ''], row: ['Ann', 't1', 't2', 'x', 'y'], startColumnIndex: 0 }),
+      createRowKeyer({ headers: ['Name', 'Tag', 'Tag', '', ''], startColumnIndex: 0 })(['Ann', 't1', 't2', 'x', 'y']),
     ).toEqual({ Name: 'Ann', 'Tag (B)': 't1', Tag: 't2', D: 'x', '': 'y' });
   });
 
   it('uses the sheet column letters when the range starts after column A', () => {
-    expect(keyRowByHeaders({ headers: ['Tag', 'Tag'], row: [1, 2], startColumnIndex: 2 })).toEqual({ 'Tag (C)': 1, Tag: 2 });
+    expect(createRowKeyer({ headers: ['Tag', 'Tag'], startColumnIndex: 2 })([1, 2])).toEqual({ 'Tag (C)': 1, Tag: 2 });
   });
 
   it('never names a column the same as another header', () => {
     expect(
-      keyRowByHeaders({ headers: ['Tag', 'Tag', 'Tag (A)', '', '', 'D'], row: [1, 2, 3, 4, 5, 6], startColumnIndex: 0 }),
+      createRowKeyer({ headers: ['Tag', 'Tag', 'Tag (A)', '', '', 'D'], startColumnIndex: 0 })([1, 2, 3, 4, 5, 6]),
     ).toEqual({ 'Tag (A) (A)': 1, Tag: 2, 'Tag (A)': 3, 'D (D)': 4, '': 5, D: 6 });
   });
 
   it('keeps a column headed __proto__', () => {
-    const record = keyRowByHeaders({ headers: ['__proto__'], row: ['kept'], startColumnIndex: 0 });
+    const record = createRowKeyer({ headers: ['__proto__'], startColumnIndex: 0 })(['kept']);
     expect(Object.keys(record)).toEqual(['__proto__']);
   });
 });
