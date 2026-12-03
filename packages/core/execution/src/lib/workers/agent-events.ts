@@ -81,6 +81,7 @@ export type BuildPlanStep = {
     label: string
     status: BuildPlanStepStatus
     error?: string
+    flowName?: string
 }
 
 export type BuildPlanEvent = {
