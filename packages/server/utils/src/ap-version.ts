@@ -47,7 +47,7 @@ export const apVersionUtil = {
     },
     getHotfixOnLine({ entries, running }: { entries: ReleaseFeedEntry[], running: string }): string | null {
         const line = running.split('.').slice(0, 2).join('.')
-        return highestTag({ entries: entries.filter((entry) => entry.kind === ReleaseKind.HOTFIX && entry.line === line && releaseVersion.compare({ a: entry.tag, b: running }) > 0) })
+        return highestTag({ entries: entries.filter((entry) => entry.kind === ReleaseKind.HOTFIX && isNil(entry.avoid) && entry.line === line && releaseVersion.compare({ a: entry.tag, b: running }) > 0) })
     },
     //could be null if the other is running on something older than 0.85.0
     versionsAreCompatible({ versionA, versionB }: { versionA: string | undefined, versionB: string | undefined }): boolean {
