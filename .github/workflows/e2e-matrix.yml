@@ -245,7 +245,7 @@ jobs:
           docker pull -q "$PLAYWRIGHT_IMAGE"
           docker run --rm --ipc=host --network benchmark_bench \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE/packages/tests-e2e" \
-            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_SEARXNG_URL -e E2E_LICENSE_KEY -e E2E_GREP_INVERT -e PLAYWRIGHT_JSON_OUTPUT_FILE \
+            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_SEARXNG_URL -e E2E_LITELLM_URL -e E2E_LICENSE_KEY -e E2E_GREP_INVERT -e PLAYWRIGHT_JSON_OUTPUT_FILE \
             "$PLAYWRIGHT_IMAGE" \
             npx playwright test --config=playwright.config.ts --reporter=github,json
 
