@@ -267,38 +267,54 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         })
     },
 
-    async adoptUnstampedChunks({ projectId, embeddedWith }: { projectId: string, embeddedWith: string }): Promise<void> {
-        await databaseConnection().query(
-            'UPDATE knowledge_base_chunk SET "embeddedWith" = $2 WHERE "projectId" = $1 AND "embeddedWith" IS NULL AND embedding IS NOT NULL',
-            [projectId, embeddedWith],
-        )
-    },
-
-    async reembedStaleChunks({ platformId }: { platformId: string }): Promise<void> {
+    async reembedStaleChunks({ platformId }: { platformId: string }): Promise<ReembedOutcome> {
         const projects: { projectId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId" FROM knowledge_base_chunk kbc
              JOIN project p ON p.id = kbc."projectId"
              WHERE p."platformId" = $1`,
             [platformId],
         )
-        for (const { projectId } of projects) {
-            const { data: embedder, error } = await tryCatch(() => this.embedderFor({ projectId, platformId }))
+        const resolved = await Promise.all(projects.map(async ({ projectId }) => ({
+            projectId,
+            embedder: (await tryCatch(() => this.embedderFor({ projectId, platformId }))).data,
+        })))
+        const embedderByProject = new Map<string, Embedder>()
+        for (const { projectId, embedder } of resolved) {
+            if (!isNil(embedder)) {
+                embedderByProject.set(projectId, embedder)
+            }
+        }
+        if (embedderByProject.size === 0) {
+            return { reembedded: 0, failed: 0 }
+        }
+        const current = [[...embedderByProject.keys()], [...embedderByProject.values()].map((embedder) => embedder.embeddedWith)]
+        await databaseConnection().query(
+            `UPDATE knowledge_base_chunk AS kbc SET "embeddedWith" = current."embeddedWith"
+             FROM unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith")
+             WHERE kbc."projectId" = current."projectId" AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
+            current,
+        )
+        const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
+            `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
+             JOIN unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith") ON kbc."projectId" = current."projectId"
+             WHERE ${needsEmbeddingSql({ alias: 'kbc.', embeddedWith: 'current."embeddedWith"', includeStale: 'true' })}`,
+            current,
+        )
+        const outcomes: { count: number, failed: boolean }[] = []
+        for (const { projectId, knowledgeBaseFileId } of files) {
+            const embedder = embedderByProject.get(projectId)
             if (isNil(embedder)) {
-                log.warn({ error, project: { id: projectId } }, '[knowledgeBaseService#reembedStaleChunks] No embedding model for this project, skipped')
                 continue
             }
-            await this.adoptUnstampedChunks({ projectId, embeddedWith: embedder.embeddedWith })
-            const files: { knowledgeBaseFileId: string }[] = await databaseConnection().query(
-                `SELECT DISTINCT "knowledgeBaseFileId" FROM knowledge_base_chunk
-                 WHERE "projectId" = $1 AND ${needsEmbeddingSql({ alias: '', embeddedWith: '$2', includeStale: 'true' })}`,
-                [projectId, embedder.embeddedWith],
-            )
-            for (const { knowledgeBaseFileId } of files) {
-                const { error: embedError } = await tryCatch(() => this.embedMissingChunks({ projectId, knowledgeBaseFileId, embedder, includeStale: true }))
-                if (!isNil(embedError)) {
-                    log.warn({ error: embedError, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not re-embed the file')
-                }
+            const { data: count, error } = await tryCatch(() => this.embedMissingChunks({ projectId, knowledgeBaseFileId, embedder, includeStale: true }))
+            if (!isNil(error)) {
+                log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not re-embed the file')
             }
+            outcomes.push({ count: count ?? 0, failed: !isNil(error) })
+        }
+        return {
+            reembedded: outcomes.reduce((sum, outcome) => sum + outcome.count, 0),
+            failed: outcomes.filter((outcome) => outcome.failed).length,
         }
     },
 
@@ -566,6 +582,11 @@ type EmbedFn = (texts: string[]) => Promise<number[][]>
 type Embedder = {
     embeddedWith: string
     embedFn: EmbedFn
+}
+
+type ReembedOutcome = {
+    reembedded: number
+    failed: number
 }
 
 type EmbedMissingChunksParams = {

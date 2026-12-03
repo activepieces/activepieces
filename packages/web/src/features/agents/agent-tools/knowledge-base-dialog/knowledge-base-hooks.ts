@@ -19,6 +19,10 @@ export const useKnowledgeBaseFiles = () => {
   return useQuery<KnowledgeBaseFileListItem[]>({
     queryKey: ['knowledge-base-files', projectId],
     queryFn: () => knowledgeBaseApi.list(),
+    refetchInterval: (query) =>
+      query.state.data?.some((file) => file.updating)
+        ? UPDATING_POLL_MS
+        : false,
   });
 };
 
@@ -76,3 +80,5 @@ function uploadErrorMessage(error: unknown): string {
   }
   return t('Failed to upload file');
 }
+
+const UPDATING_POLL_MS = 5000;
