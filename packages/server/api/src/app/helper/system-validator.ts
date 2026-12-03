@@ -269,7 +269,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.POSTGRES_HOST]: envValidators.nonEmpty,
     [AppSystemProp.POSTGRES_PASSWORD]: envValidators.nonEmpty,
     [AppSystemProp.POSTGRES_PORT]: envValidators.port,
-    [AppSystemProp.POSTGRES_SSL_CA]: envValidators.pattern({ regex: /-----BEGIN CERTIFICATE-----/, message: 'Value must contain a PEM certificate' }),
+    [AppSystemProp.POSTGRES_SSL_CA]: envValidators.nonEmpty,
     [AppSystemProp.POSTGRES_URL]: envValidators.urlWithProtocol(['postgres:', 'postgresql:']),
     [AppSystemProp.POSTGRES_MIGRATION_URL]: envValidators.urlWithProtocol(['postgres:', 'postgresql:']),
     [AppSystemProp.POSTGRES_USERNAME]: envValidators.nonEmpty,
@@ -375,7 +375,6 @@ function propsIgnoredInCurrentMode(): SystemProp[] {
     return [
         ...(system.get(AppSystemProp.DB_TYPE) === DatabaseType.PGLITE ? POSTGRES_PROPS : []),
         ...(isSet(AppSystemProp.POSTGRES_URL) ? POSTGRES_FIELD_PROPS : []),
-        ...(system.get(AppSystemProp.POSTGRES_USE_SSL) === 'true' ? [] : [AppSystemProp.POSTGRES_SSL_CA]),
         ...(redisType === RedisType.MEMORY ? [...REDIS_CONNECTION_PROPS, ...REDIS_SENTINEL_PROPS] : []),
         ...(redisType === RedisType.STANDALONE ? REDIS_SENTINEL_PROPS : []),
         ...(redisUsesUrl ? REDIS_FIELD_PROPS : []),

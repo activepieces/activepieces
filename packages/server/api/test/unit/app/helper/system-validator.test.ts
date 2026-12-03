@@ -138,7 +138,6 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
 
     it.each([
         ['a Postgres port while AP_POSTGRES_URL is set', { [AppSystemProp.DB_TYPE]: 'POSTGRES', [AppSystemProp.POSTGRES_URL]: 'postgres://user:pass@db:5432/activepieces', [AppSystemProp.POSTGRES_PORT]: '5432/tcp' }],
-        ['an SSL CA while Postgres SSL is off', { [AppSystemProp.DB_TYPE]: 'POSTGRES', [AppSystemProp.POSTGRES_URL]: 'postgres://user:pass@db:5432/activepieces', [AppSystemProp.POSTGRES_USE_SSL]: 'false', [AppSystemProp.POSTGRES_SSL_CA]: '/path/ca.pem' }],
         ['a Redis port while AP_REDIS_URL is set', { [AppSystemProp.REDIS_TYPE]: 'STANDALONE', [AppSystemProp.REDIS_URL]: 'redis://redis:6379', [AppSystemProp.REDIS_PORT]: 'six' }],
     ])('starts when the invalid value sits next to the setting that replaces it: %s', async (_name, values) => {
         stubProps(values)
