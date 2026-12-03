@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { isNil, tryCatch } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
 import { ServerHostKeyAlgorithm } from 'ssh2';
@@ -10,11 +11,12 @@ export async function getProtocolBackwardCompatibility(protocol: string | undefi
   return protocol;
 }
 
-export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined }): Promise<T> {
-  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm } = auth;
+export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined, hostKeyFingerprint?: string }): Promise<T> {
+  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm, hostKeyFingerprint } = auth;
   const protocolBackwardCompatibility = await getProtocolBackwardCompatibility(protocol);
   if (protocolBackwardCompatibility === 'sftp') {
     const sftp = new Client();
+    const expectedFingerprints = parseFingerprints(hostKeyFingerprint ?? '');
 
     if (privateKey) {
       // Handle literal \n strings (from users who manually escaped newlines)
@@ -72,15 +74,19 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
           serverHostKey: algorithm as ServerHostKeyAlgorithm[]
         };
       }
-      await sftp.connect(connectOptions);
+      await connectSftp({ sftp, options: connectOptions, expectedFingerprints });
     }
     else if (password) {
-      await sftp.connect({
-        host,
-        port,
-        username,
-        password,
-        timeout: 10000,
+      await connectSftp({
+        sftp,
+        options: {
+          host,
+          port,
+          username,
+          password,
+          timeout: 10000,
+        },
+        expectedFingerprints,
       });
     }
 
@@ -112,4 +118,39 @@ export async function endClient(client: Client | FTPClient, protocol: string | u
   } else {
     (client as FTPClient).close();
   }
+}
+
+async function connectSftp({ sftp, options, expectedFingerprints }: { sftp: Client, options: Client.ConnectOptions, expectedFingerprints: string[] }) {
+  if (expectedFingerprints.length === 0) {
+    await sftp.connect(options);
+    return;
+  }
+  let presented: string | undefined;
+  const hostVerifier = (key: Buffer) => {
+    presented = createHash('sha256').update(key).digest('base64').replace(/=+$/, '');
+    return expectedFingerprints.includes(presented);
+  };
+  const { error } = await tryCatch(() => sftp.connect({ ...options, hostVerifier }));
+  if (isNil(error)) {
+    return;
+  }
+  if (!isNil(presented) && !expectedFingerprints.includes(presented)) {
+    throw new Error(`Host denied: the server's host key is SHA256:${presented}, which does not match the Host Key Fingerprint on the connection.`);
+  }
+  throw error;
+}
+
+function parseFingerprints(value: string): string[] {
+  if (value.trim() === '') {
+    return [];
+  }
+  const fingerprints = value
+    .replace(/SHA256:\s+/gi, 'SHA256:')
+    .split(/[^A-Za-z0-9+/=:]+/)
+    .map((token) => token.replace(/^SHA256:/i, '').replace(/=+$/, ''))
+    .filter((token) => /^[A-Za-z0-9+/]{43}$/.test(token));
+  if (fingerprints.length === 0) {
+    throw new Error('Host Key Fingerprint must hold SHA256 fingerprints, as printed by ssh-keygen -lf (e.g. SHA256:...).');
+  }
+  return fingerprints;
 }
