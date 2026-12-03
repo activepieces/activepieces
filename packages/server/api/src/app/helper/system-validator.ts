@@ -253,7 +253,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.API_RATE_LIMIT_AUTHN_MAX]: envValidators.integer({ min: 1 }),
     [AppSystemProp.API_RATE_LIMIT_AUTHN_WINDOW]: envValidators.nonEmpty,
     [AppSystemProp.API_RATE_LIMIT_EMAIL_CODE_MAX]: envValidators.integer({ min: 1 }),
-    [AppSystemProp.CLIENT_REAL_IP_HEADER]: envValidators.pattern({ regex: /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/, message: 'Value must be an HTTP header name' }),
+    [AppSystemProp.CLIENT_REAL_IP_HEADER]: envValidators.nonEmpty,
     [AppSystemProp.CLOUD_AUTH_ENABLED]: envValidators.boolean,
     [AppSystemProp.CONFIG_PATH]: envValidators.nonEmpty,
     [AppSystemProp.DB_TYPE]: envValidators.enumOf(Object.values(DatabaseType)),
