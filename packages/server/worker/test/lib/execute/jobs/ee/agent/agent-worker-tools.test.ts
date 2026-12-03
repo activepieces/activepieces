@@ -1160,6 +1160,7 @@ describe('buildPlanSync', () => {
         const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [flow], plannedRows })
 
         expect(rows(next)).toEqual(['Morning digest flow=done', 'Midday check-in flow=pending', 'Evening recap flow=pending'])
+        expect(next.steps.slice(1).map((step) => step.flowName)).toEqual(['Midday check-in flow', 'Evening recap flow'])
     })
 
     it('shows a planned flow once when two rows name it', () => {

@@ -866,14 +866,14 @@ export function useAgentChat({
           type: 'error',
           message: `File "${oversized.name}" exceeds 10 MB limit`,
         });
-        return;
+        return false;
       }
       const gen = sessionGenRef.current;
       const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
       await pickSaveQueueRef.current;
       if (isStale() || isSendCancelled({ statusRef: sendStatusRef })) {
-        return;
+        return false;
       }
 
       const fileParts = filesToFileParts(files ?? []);
@@ -910,14 +910,14 @@ export function useAgentChat({
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
-        if (isStale()) return;
+        if (isStale()) return false;
         if (fileError) {
           dropOptimisticSend();
           updateSendStatus({
             type: 'error',
             message: fileError.message ?? 'Failed to read attached files',
           });
-          return;
+          return false;
         }
         pendingFilesRef.current = encodedFiles;
       } else {
@@ -932,7 +932,7 @@ export function useAgentChat({
             gen,
           }),
         );
-        if (isStale()) return;
+        if (isStale()) return false;
         if (convError) {
           dropOptimisticSend();
           updateSendStatus({
@@ -942,12 +942,12 @@ export function useAgentChat({
               'Failed to start conversation',
             ),
           });
-          return;
+          return false;
         }
         onConversationCreatedRef.current?.(conv.id);
         if (isSendCancelled({ statusRef: sendStatusRef })) {
           dropOptimisticSend();
-          return;
+          return false;
         }
       }
 
@@ -958,7 +958,7 @@ export function useAgentChat({
           type: 'error',
           message: 'No conversation ID',
         });
-        return;
+        return false;
       }
 
       const runId = apId();
@@ -1011,6 +1011,7 @@ export function useAgentChat({
           });
         }
       }
+      return !sendError;
     },
     [
       createConversation,
