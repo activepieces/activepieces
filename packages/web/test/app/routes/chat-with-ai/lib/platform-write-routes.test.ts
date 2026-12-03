@@ -45,13 +45,14 @@ describe('platformWriteRoutes.match', () => {
     });
   });
 
-  it('falls back to a plain card for an endpoint it does not know', () => {
+  it('falls back to a plain card for an endpoint it does not know, and names the page', () => {
     expect(match('DELETE /users/u1')).toMatchObject({
       matched: false,
       destructive: true,
       title: 'Change a setting',
       label: 'Run',
-      meta: 'Platform Admin',
+      page: '/platform/users',
+      meta: 'Platform Admin · Users',
     });
   });
 });

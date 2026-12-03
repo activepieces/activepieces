@@ -11,7 +11,7 @@ import { AnyToolPart } from '@/features/chat/lib/chat-types';
 import { ChatStatus, LabelledChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
-import { PlatformWriteOutcome } from '../lib/platform-write-outcome';
+import { PlatformWriteCardOutcome } from '../lib/platform-write-outcome';
 import { platformWriteRoutes } from '../lib/platform-write-routes';
 
 import { CardEnter } from './chat-ui/card-enter';
@@ -24,7 +24,7 @@ import {
 } from './chat-ui/status-card';
 import { TextWell } from './chat-ui/value-well';
 
-const STATUS: Record<PlatformWriteOutcome['kind'], LabelledChatStatus> = {
+const STATUS: Record<PlatformWriteCardOutcome['kind'], LabelledChatStatus> = {
   done: ChatStatus.DONE,
   failed: ChatStatus.FAILED,
   stopped: ChatStatus.STOPPED,
@@ -36,7 +36,7 @@ export function PlatformWriteResult({
   animate = false,
 }: {
   part: AnyToolPart;
-  outcome: PlatformWriteOutcome;
+  outcome: PlatformWriteCardOutcome;
   animate?: boolean;
 }) {
   const route = platformWriteRoutes.match(part.input);

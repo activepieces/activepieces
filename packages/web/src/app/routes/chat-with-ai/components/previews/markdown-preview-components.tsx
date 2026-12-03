@@ -5,6 +5,10 @@ import {
   INITIAL_COMPONENTS,
   extractLanguage,
 } from '@/components/prompt-kit/markdown';
+import { markdownTextUtils } from '@/components/prompt-kit/markdown-text-utils';
+import { adminPageUtils } from '@/features/chat/lib/admin-pages';
+
+import { LinkRow } from '../chat-ui/link-row';
 
 import { CodeFilePreview } from './code-file-preview';
 import { DocumentPreview } from './document-preview';
@@ -17,6 +21,9 @@ import { SvgPreview } from './svg-preview';
 
 const DefaultCode = INITIAL_COMPONENTS.code as
   | React.ComponentType<MarkdownCodeProps>
+  | undefined;
+const DefaultParagraph = INITIAL_COMPONENTS.p as
+  | React.ComponentType<MarkdownParagraphProps>
   | undefined;
 const DefaultTable = INITIAL_COMPONENTS.table as
   | React.ComponentType<MarkdownTableProps>
@@ -72,8 +79,36 @@ function PreviewTable(props: MarkdownTableProps) {
   return <DefaultTable {...props} />;
 }
 
+function adminLinkRoute(node: LinkNode | undefined): string | null {
+  const significant =
+    node?.children?.filter((c) => !(c.type === 'text' && !c.value?.trim())) ??
+    [];
+  if (significant.length !== 1) return null;
+  const [only] = significant;
+  const href = only.properties?.href;
+  if (only.tagName !== 'a' || typeof href !== 'string') return null;
+  const link = markdownTextUtils.classifyLink({
+    href,
+    origin: window.location.origin,
+  });
+  return link.kind === 'app' && adminPageUtils.match(link.route) !== null
+    ? link.route
+    : null;
+}
+
+function PreviewParagraph(props: MarkdownParagraphProps) {
+  const route = adminLinkRoute(props.node);
+  if (route !== null) return <LinkRow route={route} />;
+  return DefaultParagraph ? (
+    <DefaultParagraph {...props} />
+  ) : (
+    <p>{props.children}</p>
+  );
+}
+
 export const markdownPreviewComponents: Partial<Components> = {
   ...INITIAL_COMPONENTS,
+  p: PreviewParagraph as Components['p'],
   code: PreviewCode as Components['code'],
   table: PreviewTable as Components['table'],
 };
@@ -82,6 +117,20 @@ type MarkdownCodeProps = {
   className?: string;
   children?: React.ReactNode;
   node?: HastNode;
+};
+
+type LinkNode = {
+  children?: Array<{
+    type: string;
+    tagName?: string;
+    value?: string;
+    properties?: { href?: unknown };
+  }>;
+};
+
+type MarkdownParagraphProps = {
+  children?: React.ReactNode;
+  node?: LinkNode;
 };
 
 type MarkdownTableProps = {
