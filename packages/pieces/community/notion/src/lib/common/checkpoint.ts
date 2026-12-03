@@ -1,6 +1,6 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import dayjs from 'dayjs';
-import { isNil, Store } from '@activepieces/pieces-framework';
+import { isNil, Store, tryCatch } from '@activepieces/pieces-framework';
 
 async function load({
   store,
@@ -12,8 +12,8 @@ async function load({
     return null;
   }
   const extraParts = await Promise.all(
-    Array.from({ length: stored.extraSeenParts ?? 0 }, (_, index) =>
-      store.get<Record<string, string>>(seenPartKey(index + 1))
+    extraPartKeys(stored.extraSeen).map((key) =>
+      store.get<Record<string, string>>(key)
     )
   );
   return {
@@ -39,25 +39,28 @@ async function save({
         entries.slice(index * SEEN_PART_SIZE, (index + 1) * SEEN_PART_SIZE)
       )
   );
+  const extraSeen =
+    parts.length > 1
+      ? { id: randomUUID(), count: parts.length - 1 }
+      : undefined;
   const previous = await store.get<StoredCheckpoint>(CHECKPOINT_KEY);
-  await Promise.all(
-    parts.slice(1).map((part, index) => store.put(seenPartKey(index + 1), part))
-  );
-  await store.put(CHECKPOINT_KEY, {
-    ...rest,
-    seen: parts[0],
-    extraSeenParts: parts.length - 1,
+  const keys = extraPartKeys(extraSeen);
+  const written = await tryCatch(async () => {
+    await Promise.all(
+      keys.map((key, index) => store.put(key, parts[index + 1]))
+    );
+    await store.put(CHECKPOINT_KEY, {
+      ...rest,
+      seen: parts[0],
+      ...(isNil(extraSeen) ? {} : { extraSeen }),
+    });
   });
-  await Promise.all(
-    Array.from(
-      {
-        length: Math.max(
-          0,
-          (previous?.extraSeenParts ?? 0) - (parts.length - 1)
-        ),
-      },
-      (_, index) => store.delete(seenPartKey(parts.length + index))
-    )
+  if (written.error) {
+    await Promise.allSettled(keys.map((key) => store.delete(key)));
+    throw written.error;
+  }
+  await Promise.allSettled(
+    extraPartKeys(previous?.extraSeen).map((key) => store.delete(key))
   );
 }
 
@@ -137,8 +140,11 @@ function isSettled(time: number): boolean {
   );
 }
 
-function seenPartKey(index: number): string {
-  return `${CHECKPOINT_KEY}_seen_${index}`;
+function extraPartKeys(extraSeen: ExtraSeen | undefined): string[] {
+  return Array.from(
+    { length: extraSeen?.count ?? 0 },
+    (_, index) => `${CHECKPOINT_KEY}_seen_${extraSeen?.id}_${index + 1}`
+  );
 }
 
 function fingerprint(parts: string[]): string {
@@ -210,4 +216,6 @@ export type CheckpointItem = {
   data: unknown;
 };
 
-type StoredCheckpoint = NotionCheckpoint & { extraSeenParts?: number };
+type StoredCheckpoint = NotionCheckpoint & { extraSeen?: ExtraSeen };
+
+type ExtraSeen = { id: string; count: number };

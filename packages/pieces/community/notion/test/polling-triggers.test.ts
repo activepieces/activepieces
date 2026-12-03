@@ -7,6 +7,7 @@ const fake = vi.hoisted(() => ({
   requests: 0,
   reads: 0,
   cursorGeneration: 0,
+  failNextCheckpointSave: false,
   searchBodies: [] as unknown[],
 }));
 
@@ -121,7 +122,29 @@ describe('Updated Database Item, edge cases from review', () => {
     expect(new Set(delivered).size).toBe(15000);
     expect(idle).toEqual([]);
     expect(fake.requests).toBe(1);
-    expect(await ctx.store.get('notion_checkpoint_seen_1')).toBeNull();
+    expect(ctx.store.keys()).toEqual(['notion_checkpoint']);
+  });
+
+  it('a check whose checkpoint save fails loses no rows of a large import', async () => {
+    const ids = Array.from({ length: 7000 }, (_, i) => `row-${i}`);
+    ids.forEach((id) => addPage({ id, at: '08:00:00', status: 'Todo' }));
+    const ctx = makeCtx({ database_id: 'db' });
+    await hook(updatedDatabaseItem.onEnable, ctx);
+
+    ids.forEach((id) => editPage({ id, at: '10:00:30', status: 'Done' }));
+    const delivered: string[] = [];
+    for (let check = 1; check <= 6; check++) {
+      delivered.push(...(await poll(updatedDatabaseItem, ctx)).map(id));
+    }
+    fake.failNextCheckpointSave = true;
+    await expect(poll(updatedDatabaseItem, ctx)).rejects.toThrow();
+    for (let check = 1; check <= 3; check++) {
+      delivered.push(...(await poll(updatedDatabaseItem, ctx)).map(id));
+    }
+
+    expect(delivered).toHaveLength(7000);
+    expect(new Set(delivered).size).toBe(7000);
+    expect(ctx.store.keys()).toHaveLength(2);
   });
 
   it('a rejected cursor after the import minute settles does not send rows again', async () => {
@@ -370,6 +393,7 @@ beforeEach(() => {
   fake.requests = 0;
   fake.reads = 0;
   fake.cursorGeneration = 0;
+  fake.failNextCheckpointSave = false;
   fake.searchBodies = [];
 });
 
@@ -386,6 +410,10 @@ function makeCtx(propsValue: Record<string, string>) {
     store: {
       get: async (key: string) => (data.has(key) ? data.get(key) : null),
       put: async (key: string, value: unknown) => {
+        if (key === 'notion_checkpoint' && fake.failNextCheckpointSave) {
+          fake.failNextCheckpointSave = false;
+          throw new Error('store is unavailable');
+        }
         if (JSON.stringify(value).length > STORE_VALUE_MAX_SIZE) {
           throw new Error(`store value for ${key} is too large`);
         }
@@ -395,6 +423,7 @@ function makeCtx(propsValue: Record<string, string>) {
       delete: async (key: string) => {
         data.delete(key);
       },
+      keys: () => [...data.keys()],
     },
   };
 }
