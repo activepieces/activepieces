@@ -154,7 +154,7 @@ export function toolHasExecute(tool: Record<string, unknown>): tool is Record<st
 }
 
 export type AgentEventEmitter = {
-    emitToolProgress(data: ToolProgressEvent): void
+    emitToolProgress(data: ToolProgressEvent & { pieceName?: string }): void
     emitActionPreview(data: ActionPreviewEvent): void
     emitActionReceipt(data: ActionReceiptEvent): void
     emitImageGenerated(data: ImageGeneratedEvent): void

@@ -86,7 +86,15 @@ export function buildMessageBlocks({
   // the resolved card once toolCallMeta has it, or a shape-matched skeleton
   // while it runs. Crucially this never closes the accordion: the segment's
   // thinking stays a single block above its cards.
-  function emitCardForTool(p: AnyToolPart, description: string | null) {
+  function emitCardForTool({
+    p,
+    description,
+    batchShown,
+  }: {
+    p: AnyToolPart;
+    description: string | null;
+    batchShown: boolean;
+  }) {
     const toolName = chatPartUtils.getToolPartName(p);
     const toolCallId = chatPartUtils.getToolCallId(p);
     if (!toolCallId) return;
@@ -124,16 +132,17 @@ export function buildMessageBlocks({
     // own live progress, so skip those too.
     const cardKind = chatPartUtils.getPendingCardKind(toolName);
     const finishedWithoutCard = p.state === 'output-available';
+    const hadBatch = !!toolCallMeta[toolCallId]?.batchProgress;
     if (
-      isStreaming &&
+      (isStreaming || hadBatch) &&
       cardKind &&
       !finishedWithoutCard &&
-      !toolCallMeta[toolCallId]?.batchProgress &&
+      !batchShown &&
       toolCallId !== approvalShowingId
     ) {
       const state = p.state;
       const phase: CardSkeletonPhase =
-        state === 'output-error' || state === 'output-denied'
+        !isStreaming || state === 'output-error' || state === 'output-denied'
           ? 'failed'
           : 'pending';
       result.push({
@@ -244,13 +253,23 @@ export function buildMessageBlocks({
         continue;
       }
       const description = pushToolStep(p);
-      if (toolName === 'ap_execute_action') {
-        const batchPart = chatPartUtils.extractBatchProgressFromOutput(p);
-        if (batchPart) {
-          result.push({ kind: 'batch-progress', data: batchPart });
-        }
+      const batchPart =
+        toolName === 'ap_execute_action'
+          ? pickBatchProgress({ part: p, isStreaming, toolCallMeta })
+          : undefined;
+      if (batchPart) {
+        result.push({
+          kind: 'batch-progress',
+          data: batchPart,
+          stopped:
+            !batchPart.done && !isLiveBatch({ state: p.state, isStreaming }),
+          toolCallId: chatPartUtils.getToolCallId(p),
+          pieceName: chatPartUtils.extractPieceNames(
+            isObject(p.input) ? p.input : undefined,
+          )[0],
+        });
       }
-      emitCardForTool(p, description);
+      emitCardForTool({ p, description, batchShown: !!batchPart });
     }
   }
 
@@ -296,6 +315,83 @@ export function findShowingApprovalId({
     if (toolCallMeta[toolCallId]?.actionPreview) return toolCallId;
   }
   return undefined;
+}
+
+export function countFailedReceipts({
+  cards,
+  toolCallMeta,
+}: {
+  cards: OutcomeCardBlock[];
+  toolCallMeta: Record<string, ToolCallMeta>;
+}): number {
+  return cards.filter(
+    (card) =>
+      card.kind === 'action-receipt' &&
+      toolCallMeta[card.toolCallId]?.actionReceipt?.status === 'failed',
+  ).length;
+}
+
+export function isLiveThinking({
+  blockIndex,
+  blockCount,
+  isStreaming,
+  isOpen,
+}: {
+  blockIndex: number;
+  blockCount: number;
+  isStreaming: boolean;
+  isOpen: boolean;
+}): boolean {
+  return isStreaming && !isOpen && blockIndex === blockCount - 1;
+}
+
+export function isCardGroupOpenByDefault({
+  cards,
+  toolCallMeta,
+}: {
+  cards: OutcomeCardBlock[];
+  toolCallMeta: Record<string, ToolCallMeta>;
+}): boolean {
+  return countFailedReceipts({ cards, toolCallMeta }) > 0;
+}
+
+function pickBatchProgress({
+  part,
+  isStreaming,
+  toolCallMeta,
+}: {
+  part: AnyToolPart;
+  isStreaming: boolean;
+  toolCallMeta: Record<string, ToolCallMeta>;
+}): BatchProgressData | undefined {
+  const fromOutput = chatPartUtils.extractBatchProgressFromOutput(part);
+  if (fromOutput) return fromOutput;
+  const toolCallId = chatPartUtils.getToolCallId(part);
+  const fromMeta = toolCallId
+    ? toolCallMeta[toolCallId]?.batchProgress
+    : undefined;
+  if (!fromMeta) return undefined;
+  if (isLiveBatch({ state: part.state, isStreaming })) return fromMeta;
+  const cutOff =
+    !fromMeta.done &&
+    part.state !== 'output-denied' &&
+    part.state !== 'output-available';
+  return cutOff ? fromMeta : undefined;
+}
+
+function isLiveBatch({
+  state,
+  isStreaming,
+}: {
+  state: AnyToolPart['state'];
+  isStreaming: boolean;
+}): boolean {
+  return (
+    isStreaming &&
+    state !== 'output-available' &&
+    state !== 'output-error' &&
+    state !== 'output-denied'
+  );
 }
 
 function taskRows({
@@ -459,7 +555,13 @@ export type MessageBlock =
   | { kind: 'text'; text: string }
   | { kind: 'display-tool'; part: AnyToolPart }
   | { kind: 'memory-saved'; memory: string }
-  | { kind: 'batch-progress'; data: BatchProgressData }
+  | {
+      kind: 'batch-progress';
+      data: BatchProgressData;
+      stopped?: boolean;
+      toolCallId?: string;
+      pieceName?: string;
+    }
   | {
       kind: 'tasks';
       tasks: TaskRow[];

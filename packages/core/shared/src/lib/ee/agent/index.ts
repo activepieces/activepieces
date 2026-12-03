@@ -78,6 +78,7 @@ const PersistedThinkingStatusPartSchema = z.object({
 
 const PersistedBatchProgressPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.BATCH_PROGRESS),
+    toolCallId: z.string().optional(),
     data: z.record(z.string(), z.unknown()),
 })
 
