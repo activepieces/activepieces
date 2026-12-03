@@ -195,14 +195,6 @@ export const system = {
 }
 
 const getEnvVarOrReturnDefaultValue = (prop: SystemProp): string | undefined => {
-    const raw = environmentVariables.getEnvironment(prop)
-    const value = UNTRIMMED_PROPS.includes(prop) ? raw : raw?.trim()
+    const value = environmentVariables.getEnvironment(prop)
     return isNil(value) || value === '' ? systemPropDefaultValues[prop] : value
 }
-
-const UNTRIMMED_PROPS: SystemProp[] = [
-    AppSystemProp.POSTGRES_PASSWORD,
-    AppSystemProp.REDIS_PASSWORD,
-    AppSystemProp.SMTP_PASSWORD,
-    AppSystemProp.QUEUE_UI_PASSWORD,
-]

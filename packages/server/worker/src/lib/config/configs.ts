@@ -1,8 +1,9 @@
 import { environmentMigrations, EnvValidator, envValidators } from '@activepieces/server-utils'
 import { ExecutionMode, WorkerGroupScope } from '@activepieces/shared'
 
-function env(prop: string) {
-    return environmentMigrations.migrate(prop)
+function env(prop: string): string | undefined {
+    const value = environmentMigrations.migrate(prop)
+    return value === '' ? undefined : value
 }
 
 function getApiUrl(): string {
@@ -93,10 +94,7 @@ export const system = {
 function validateWorkerEnv(): void {
     const errors = envValidators.collectErrors({
         validators: workerPropValidators,
-        read: (name) => {
-            const value = env(name)?.trim()
-            return value === '' ? undefined : value
-        },
+        read: env,
     })
     const lines = Object.entries(errors).map(([name, error]) => `${name}: ${error}`)
     if (lines.length > 0) {

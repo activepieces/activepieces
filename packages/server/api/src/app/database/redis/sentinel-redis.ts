@@ -18,7 +18,7 @@ export async function createSentinelRedisConnection(settings: RedisConnectionSet
 
 
     const sentinels = sentinelList.split(',').map((sentinel) => {
-        const [host, port] = sentinel.split(':')
+        const [host, port] = sentinel.trim().split(':')
         return { host, port: Number.parseInt(port, 10) }
     })
 

@@ -18,11 +18,12 @@ The checks are also stricter:
 - Booleans must be exactly `true` or `false`. `TRUE`, `1` and `yes` are refused.
 - Lists are checked entry by entry: `AP_ALLOWED_EMBED_ORIGINS` (exact origins, no trailing slash), `AP_REDIS_SENTINEL_HOSTS` (`host:port`), `AP_SANDBOX_PROPAGATED_ENV_VARS` (variable names).
 - `AP_POSTGRES_URL` must start with `postgres://` or `postgresql://`; `AP_INTERNAL_URL` and `AP_S3_ENDPOINT` must be http or https URLs; `AP_APP_WEBHOOK_SECRETS` must be a JSON object; `AP_REDIS_SENTINEL_ROLE` must be `master` or `slave`.
-- An empty value (`AP_X=`) now counts as not set, so the default applies. Values are trimmed, except passwords.
+- An empty value (`AP_X=`) now counts as not set, so the default applies. Values are not trimmed: a trailing space or newline makes a boolean, number or enum invalid.
 - On workers, an invalid `AP_WORKER_CONCURRENCY` no longer falls back to 1.
 
 #### What you need to do
 
+- If you set `AP_REDIS_TYPE=DEFAULT` (an older Helm values comment suggested it), nothing breaks: it is read as `STANDALONE`.
 - Before upgrading, search your current logs for `[validateEnvPropsOnStartup]`. Every variable listed there will stop the new version from starting; fix or remove it first.
 - Check the variables above against the stricter rules, in particular booleans written in upper case and numbers with units.
 

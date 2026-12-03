@@ -36,7 +36,7 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         FLOW_RUN_LOG_SLICE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB),
         MAX_FILE_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FILE_SIZE_MB),
         SANDBOX_MEMORY_LIMIT: system.getOrThrow(AppSystemProp.SANDBOX_MEMORY_LIMIT),
-        SANDBOX_PROPAGATED_ENV_VARS: system.get(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS)?.split(',').map(f => f.trim()) ?? [],
+        SANDBOX_PROPAGATED_ENV_VARS: system.getList(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS).filter((name) => name.length > 0),
         DEV_PIECES: system.getList(AppSystemProp.DEV_PIECES).filter((name) => name.length > 0),
         SENTRY_DSN: system.get(AppSystemProp.SENTRY_DSN),
         LOKI_PASSWORD: system.get(AppSystemProp.LOKI_PASSWORD),

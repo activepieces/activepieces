@@ -1003,7 +1003,7 @@ export const createPostgresDataSource = (): DataSource => {
 
     const database = system.getOrThrow(AppSystemProp.POSTGRES_DATABASE)
     const host = system.getOrThrow(AppSystemProp.POSTGRES_HOST)
-    const password = system.getOrThrow(AppSystemProp.POSTGRES_PASSWORD)
+    const password = system.get(AppSystemProp.POSTGRES_PASSWORD) ?? ''
     const serializedPort = system.getOrThrow(AppSystemProp.POSTGRES_PORT)
     const port = Number.parseInt(serializedPort, 10)
     const idleTimeoutMillis = system.getNumberOrThrow(AppSystemProp.POSTGRES_IDLE_TIMEOUT_MS)

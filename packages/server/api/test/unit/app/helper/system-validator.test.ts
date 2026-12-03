@@ -59,7 +59,6 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
     })
 
     it.each([
-        [AppSystemProp.POSTGRES_USE_SSL, 'TRUE'],
         [AppSystemProp.FLOW_TIMEOUT_SECONDS, '0'],
         [AppSystemProp.FLOW_TIMEOUT_SECONDS, '30s'],
         [AppSystemProp.MAX_FILE_SIZE_MB, '10.5'],
@@ -67,12 +66,31 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
         [AppSystemProp.NETWORK_MODE, 'strict'],
         [AppSystemProp.INTERNAL_URL, 'api:3000'],
         [AppSystemProp.ALLOWED_EMBED_ORIGINS, 'https://app.example.com/'],
-        [AppSystemProp.REDIS_SENTINEL_HOSTS, 'sentinel-1'],
         [AppSystemProp.LOG_SAMPLE_RATE_INFO, '50%'],
     ])('refuses to start when AP_%s is %s, and names the variable', async (prop, value) => {
         stubProps({ [prop]: value })
 
         await expect(validateEnvPropsOnStartup(log)).rejects.toThrow(prop)
+    })
+
+    it('refuses an upper-case boolean on a Postgres variable when the database is Postgres', async () => {
+        stubProps({
+            [AppSystemProp.DB_TYPE]: 'POSTGRES',
+            [AppSystemProp.POSTGRES_URL]: 'postgres://user:pass@db:5432/activepieces',
+            [AppSystemProp.POSTGRES_USE_SSL]: 'TRUE',
+        })
+
+        await expect(validateEnvPropsOnStartup(log)).rejects.toThrow(AppSystemProp.POSTGRES_USE_SSL)
+    })
+
+    it('refuses a Sentinel host without a port when Redis is Sentinel', async () => {
+        stubProps({
+            [AppSystemProp.REDIS_TYPE]: 'SENTINEL',
+            [AppSystemProp.REDIS_SENTINEL_NAME]: 'mymaster',
+            [AppSystemProp.REDIS_SENTINEL_HOSTS]: 'sentinel-1',
+        })
+
+        await expect(validateEnvPropsOnStartup(log)).rejects.toThrow(AppSystemProp.REDIS_SENTINEL_HOSTS)
     })
 
     it('does not print the value of a secret that fails validation', async () => {
@@ -106,5 +124,53 @@ describe('validateEnvPropsOnStartup with invalid values', () => {
         await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
 
         expect(JSON.stringify(warn.mock.calls)).toContain('AP_SMTP_PORT, AP_SMTP_USERNAME, AP_SMTP_PASSWORD is not set, so emails are not sent')
+    })
+
+    it.each([
+        ['a Sentinel role while Redis is not Sentinel', { [AppSystemProp.REDIS_TYPE]: 'MEMORY', [AppSystemProp.REDIS_SENTINEL_ROLE]: 'primary' }],
+        ['an S3 endpoint while files are stored in the database', { [AppSystemProp.FILE_STORAGE_LOCATION]: 'DB', [AppSystemProp.S3_ENDPOINT]: 'minio:9000' }],
+        ['a Postgres URL while the database is PGLite', { [AppSystemProp.DB_TYPE]: 'PGLITE', [AppSystemProp.POSTGRES_URL]: 'db:5432' }],
+    ])('starts when an invalid value is left on a variable the current mode never reads: %s', async (_name, values) => {
+        stubProps(values)
+
+        await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
+    })
+
+    it('starts with Postgres fields and no password, for trust authentication', async () => {
+        stubProps({
+            [AppSystemProp.DB_TYPE]: 'POSTGRES',
+            [AppSystemProp.POSTGRES_URL]: undefined,
+            [AppSystemProp.POSTGRES_HOST]: 'db',
+            [AppSystemProp.POSTGRES_PORT]: '5432',
+            [AppSystemProp.POSTGRES_DATABASE]: 'activepieces',
+            [AppSystemProp.POSTGRES_USERNAME]: 'postgres',
+            [AppSystemProp.POSTGRES_PASSWORD]: undefined,
+        })
+
+        await expect(validateEnvPropsOnStartup(log)).resolves.toBeUndefined()
+    })
+})
+
+describe('system.get', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs()
+    })
+
+    it('uses the default when the variable is set to an empty value', () => {
+        vi.stubEnv('AP_FLOW_TIMEOUT_SECONDS', '')
+
+        expect(system.get(AppSystemProp.FLOW_TIMEOUT_SECONDS)).toBe('600')
+    })
+
+    it('returns a value exactly as set, without trimming', () => {
+        vi.stubEnv('AP_JWT_SECRET', 'secret\n')
+
+        expect(system.get(AppSystemProp.JWT_SECRET)).toBe('secret\n')
+    })
+
+    it('reads the older AP_REDIS_TYPE=DEFAULT as STANDALONE', () => {
+        vi.stubEnv('AP_REDIS_TYPE', 'DEFAULT')
+
+        expect(system.get(AppSystemProp.REDIS_TYPE)).toBe('STANDALONE')
     })
 })

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { validateWorkerEnv } from '../../src/lib/config/configs'
+import { system, validateWorkerEnv, WorkerSystemProp } from '../../src/lib/config/configs'
 
 describe('validateWorkerEnv', () => {
     afterEach(() => {
@@ -18,6 +18,7 @@ describe('validateWorkerEnv', () => {
         ['AP_WORKER_CONCURRENCY', '0'],
         ['AP_WORKER_CONCURRENCY', 'five'],
         ['AP_REUSE_SANDBOX', 'TRUE'],
+        ['AP_LOG_PRETTY', 'true '],
         ['AP_PROJECT_WORKER', 'yes'],
         ['AP_EXECUTION_MODE', 'SANDBOX'],
         ['AP_CONTAINER_TYPE', 'worker'],
@@ -30,10 +31,11 @@ describe('validateWorkerEnv', () => {
         expect(() => validateWorkerEnv()).toThrow(name)
     })
 
-    it('treats an empty value as not set', () => {
+    it('treats an empty value as not set, for validation and for the reader', () => {
         vi.stubEnv('AP_WORKER_CONCURRENCY', '')
 
         expect(() => validateWorkerEnv()).not.toThrow()
+        expect(system.get(WorkerSystemProp.WORKER_CONCURRENCY)).toBe('5')
     })
 
     it('still accepts the retired SANDBOXED execution mode', () => {

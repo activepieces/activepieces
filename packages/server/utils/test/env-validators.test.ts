@@ -72,6 +72,10 @@ describe('envValidators.listOf', () => {
         expect(envValidators.listOf(envValidators.hostAndPort)('sentinel-1:26379, sentinel-2:26379')).toBe(true)
     })
 
+    it('ignores empty entries left by a trailing or doubled comma', () => {
+        expect(envValidators.listOf(envValidators.origin)('https://a.example.com,,https://b.example.com,')).toBe(true)
+    })
+
     it('returns the message of the first invalid entry', () => {
         expect(envValidators.listOf(envValidators.hostAndPort)('sentinel-1:26379,sentinel-2')).toBe('Value must be host:port')
     })

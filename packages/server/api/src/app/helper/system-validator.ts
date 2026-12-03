@@ -106,7 +106,7 @@ function aboveWarning({ lower, upper }: AboveParams): string[] {
 function assertGroupsAreComplete(): void {
     const databaseType = system.get(AppSystemProp.DB_TYPE)
     assertRequired({
-        props: [AppSystemProp.POSTGRES_HOST, AppSystemProp.POSTGRES_PORT, AppSystemProp.POSTGRES_DATABASE, AppSystemProp.POSTGRES_USERNAME, AppSystemProp.POSTGRES_PASSWORD],
+        props: [AppSystemProp.POSTGRES_HOST, AppSystemProp.POSTGRES_PORT, AppSystemProp.POSTGRES_DATABASE, AppSystemProp.POSTGRES_USERNAME],
         when: databaseType === DatabaseType.POSTGRES && !isSet(AppSystemProp.POSTGRES_URL),
         reason: 'when AP_POSTGRES_URL is not set',
     })
@@ -304,7 +304,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.SMTP_HOST]: envValidators.nonEmpty,
     [AppSystemProp.SMTP_PASSWORD]: envValidators.nonEmpty,
     [AppSystemProp.SMTP_PORT]: envValidators.port,
-    [AppSystemProp.SMTP_SENDER_EMAIL]: envValidators.pattern({ regex: /^[^\s@]+@[^\s@]+$/, message: 'Value must be a valid email address' }),
+    [AppSystemProp.SMTP_SENDER_EMAIL]: (value: string) => value.includes('@') ? true : 'Value must be a valid email address',
     [AppSystemProp.SMTP_SENDER_NAME]: envValidators.nonEmpty,
     [AppSystemProp.SMTP_TLS_REJECT_UNAUTHORIZED]: envValidators.boolean,
     [AppSystemProp.SMTP_USERNAME]: envValidators.nonEmpty,
@@ -369,10 +369,21 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
 
 
 
+function propsIgnoredInCurrentMode(): SystemProp[] {
+    const redisType = system.get(AppSystemProp.REDIS_TYPE)
+    return [
+        ...(system.get(AppSystemProp.DB_TYPE) === DatabaseType.PGLITE ? POSTGRES_PROPS : []),
+        ...(redisType === RedisType.MEMORY ? [...REDIS_CONNECTION_PROPS, ...REDIS_SENTINEL_PROPS] : []),
+        ...(redisType === RedisType.STANDALONE ? REDIS_SENTINEL_PROPS : []),
+        ...(system.get(AppSystemProp.FILE_STORAGE_LOCATION) === FileLocation.DB ? S3_PROPS : []),
+    ]
+}
+
 function validateSystemPropTypes(): Partial<Record<SystemProp, string>> {
+    const ignoredProps = propsIgnoredInCurrentMode()
     return Object.fromEntries(Object.values(AppSystemProp).flatMap((prop) => {
         const value = system.get(prop)
-        if (isNil(value)) {
+        if (isNil(value) || ignoredProps.includes(prop)) {
             return []
         }
         const result = systemPropValidators[prop](value)
@@ -465,6 +476,46 @@ export const validateEnvPropsOnStartup = async (log: FastifyBaseLogger): Promise
 }
 
 const ENV_DOCS_URL = 'https://www.activepieces.com/docs/install/configuration/environment-variables'
+
+const POSTGRES_PROPS: SystemProp[] = [
+    AppSystemProp.POSTGRES_URL,
+    AppSystemProp.POSTGRES_MIGRATION_URL,
+    AppSystemProp.POSTGRES_HOST,
+    AppSystemProp.POSTGRES_PORT,
+    AppSystemProp.POSTGRES_DATABASE,
+    AppSystemProp.POSTGRES_USERNAME,
+    AppSystemProp.POSTGRES_PASSWORD,
+    AppSystemProp.POSTGRES_USE_SSL,
+    AppSystemProp.POSTGRES_SSL_CA,
+    AppSystemProp.POSTGRES_POOL_SIZE,
+    AppSystemProp.POSTGRES_IDLE_TIMEOUT_MS,
+]
+
+const REDIS_CONNECTION_PROPS: SystemProp[] = [
+    AppSystemProp.REDIS_URL,
+    AppSystemProp.REDIS_HOST,
+    AppSystemProp.REDIS_PORT,
+    AppSystemProp.REDIS_USER,
+    AppSystemProp.REDIS_PASSWORD,
+    AppSystemProp.REDIS_DB,
+    AppSystemProp.REDIS_USE_SSL,
+    AppSystemProp.REDIS_SSL_CA_FILE,
+]
+
+const REDIS_SENTINEL_PROPS: SystemProp[] = [
+    AppSystemProp.REDIS_SENTINEL_HOSTS,
+    AppSystemProp.REDIS_SENTINEL_NAME,
+    AppSystemProp.REDIS_SENTINEL_ROLE,
+]
+
+const S3_PROPS: SystemProp[] = [
+    AppSystemProp.S3_BUCKET,
+    AppSystemProp.S3_REGION,
+    AppSystemProp.S3_ENDPOINT,
+    AppSystemProp.S3_ACCESS_KEY_ID,
+    AppSystemProp.S3_SECRET_ACCESS_KEY,
+    AppSystemProp.S3_USE_IRSA,
+]
 
 const SECRET_PROPS: SystemProp[] = [
     AppSystemProp.API_KEY,
