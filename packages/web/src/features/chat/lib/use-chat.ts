@@ -139,7 +139,7 @@ function buildToolCallMetaFromGate(
           ? gateInput.batchCount
           : undefined,
       batchSamples: Array.isArray(gateInput.items)
-        ? (gateInput.items as Record<string, unknown>[]).slice(0, 3)
+        ? (gateInput.items as Record<string, unknown>[])
         : undefined,
     };
   } else if (TOOL_GATES_WITHOUT_A_PIECE.has(gate.toolName)) {
