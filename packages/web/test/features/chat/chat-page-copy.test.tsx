@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { ErrorCode } from '@activepieces/core-utils';
+import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
 import { ChatUIResponse } from '@activepieces/shared';
 import { render, screen } from '@testing-library/react';
 import i18next from 'i18next';
@@ -44,7 +44,7 @@ describe('flow chat page copy', () => {
     await i18next.changeLanguage('en');
   });
 
-  it.each([
+  it.each<ErrorBubbleCase>([
     {
       name: 'no response, owner view',
       chatUI: OWNER_CHAT_UI,
@@ -128,3 +128,10 @@ function pseudoTranslation() {
     Object.entries(en).map(([key, value]) => [key, `«${value}»`]),
   );
 }
+
+type ErrorBubbleCase = {
+  name: string;
+  chatUI: ChatUIResponse | null;
+  error: ApErrorParams;
+  expected: string;
+};
