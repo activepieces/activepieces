@@ -20,6 +20,11 @@ export function InteractiveCardShell({
         'chat-question-gradient-border rounded-xl bg-panel p-4 @chat-sm/chat:p-5 shadow-glow-primary backdrop-blur-sm transition-[color,background-color,border-color,opacity] duration-(--dur-micro) ease-[ease]',
         !active && 'opacity-60',
       )}
+      onKeyDownCapture={(e) => {
+        if (e.key !== 'Enter' || !e.repeat) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       initial={{ opacity: 0, y: 4, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{

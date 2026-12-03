@@ -1,11 +1,9 @@
 import { format } from 'date-fns';
-import { t } from 'i18next';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect } from 'react';
 import { HexColorPicker } from 'react-colorful';
 import { DateRange } from 'react-day-picker';
 
-import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -190,60 +188,34 @@ export function RichQuestionInput({
   displayValue,
   value,
   onChange,
-  onSubmit,
-  onSkip,
-  isLastStep,
+  onDefault,
 }: {
   question: MultiQuestion;
   fieldId: string;
   displayValue: string;
   value: unknown;
   onChange: (next: { display: string; value: unknown }) => void;
-  onSubmit: () => void;
-  onSkip: () => void;
-  isLastStep: boolean;
+  onDefault: (next: { display: string; value: unknown }) => void;
 }) {
-  const hasAnswer = displayValue.trim().length > 0;
-
   useEffect(() => {
     if (value !== undefined) return;
     if (question.type === 'slider') {
       const initial =
         question.defaultValue ?? Math.round((question.min + question.max) / 2);
-      onChange({
+      onDefault({
         display: formatSliderDisplay(initial, question.unit),
         value: initial,
       });
     }
     if (question.type === 'color') {
       const initial = question.presets?.[0] ?? '#8142E3';
-      onChange({ display: initial, value: initial });
+      onDefault({ display: initial, value: initial });
     }
-  }, [question, value, onChange]);
+  }, [question, value, onDefault]);
 
   return (
     <div className="flex flex-col gap-4">
       {renderControl({ question, fieldId, displayValue, value, onChange })}
-
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onSkip}>
-          {t('Skip')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="gap-1.5"
-          disabled={!hasAnswer}
-          onClick={onSubmit}
-        >
-          {isLastStep ? t('Send') : t('Next')}
-          {isLastStep ? (
-            <ArrowRight className="size-4" />
-          ) : (
-            <ChevronRight className="size-4" />
-          )}
-        </Button>
-      </div>
     </div>
   );
 }

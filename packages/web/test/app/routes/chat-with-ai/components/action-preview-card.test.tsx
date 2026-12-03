@@ -1,0 +1,108 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { ActionPreviewEvent } from '@activepieces/shared';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ActionPreviewCard } from '@/app/routes/chat-with-ai/components/action-preview-card';
+
+vi.mock('i18next', () => ({
+  t: (key: string, vars?: Record<string, unknown>) =>
+    key.replace(/\{(\w+)\}/g, (_, name) => String(vars?.[name] ?? '')),
+}));
+vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
+  piecesHooks: { usePieceSummary: () => ({ summary: undefined }) },
+}));
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('ActionPreviewCard footer', () => {
+  it('rejects from the left Cancel without a spinner on the primary', () => {
+    const { onRun, onCancel } = renderCard({ actionDisplayName: 'Send email' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onRun).not.toHaveBeenCalled();
+    const primary = screen.getByRole('button', { name: 'Send email' });
+    expect(primary.getAttribute('aria-busy')).toBeNull();
+    expect(primary.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows the busy primary only after Run', () => {
+    const { onRun } = renderCard({ actionDisplayName: 'Send email' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+
+    expect(onRun).toHaveBeenCalledTimes(1);
+    const busy = screen.getByRole('button', { name: 'Send email' });
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it.each([
+    ['Remove access', 'Remove access', 'destructive'],
+    ['Remove member from project', 'Run', 'destructive'],
+    ['Revoke access', 'Revoke access', 'destructive'],
+    ['Delete: row', 'Run', 'destructive'],
+    ['delete_row', 'Run', 'destructive'],
+    ['Archive page', 'Archive page', 'default'],
+    ['Send email', 'Send email', 'default'],
+  ])('styles "%s" as %s', (title, label, variant) => {
+    renderCard({ actionDisplayName: title });
+
+    expect(
+      screen.getByRole('button', { name: label }).getAttribute('data-variant'),
+    ).toBe(variant);
+  });
+
+  it('keeps the destructive style on a batch verb and count', () => {
+    renderCard({
+      actionDisplayName: 'Delete row',
+      isBatch: true,
+      batchCount: 12,
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Delete 12' })
+        .getAttribute('data-variant'),
+    ).toBe('destructive');
+  });
+
+  it.each([
+    [12, 'Create 12'],
+    [1, 'Create row'],
+  ])('labels a batch of %s as "%s"', (batchCount, label) => {
+    renderCard({
+      actionDisplayName: 'Create row',
+      isBatch: true,
+      batchCount,
+    });
+
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
+  });
+});
+
+function renderCard(overrides: Partial<ActionPreviewEvent>) {
+  const onRun = vi.fn();
+  const onCancel = vi.fn();
+  render(
+    <ActionPreviewCard
+      preview={{
+        toolCallId: 'call-1',
+        pieceName: 'gmail',
+        actionName: 'send_email',
+        actionDisplayName: 'Send email',
+        input: {},
+        ...overrides,
+      } as ActionPreviewEvent}
+      onRun={onRun}
+      onCancel={onCancel}
+    />,
+  );
+  return { onRun, onCancel };
+}
