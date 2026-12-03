@@ -42,11 +42,24 @@ function isPieceOnly({ files }: { files: string[] }): boolean {
 function readEntry({ file }: { file: string }): CheckedEntry {
     try {
         const entry = breakingChangesRender.parseEntryFile({ fileName: basename(file), text: readFileSync(file, 'utf-8') })
-        return { file, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: ['impact', 'affects'].filter((field) => !(field in entry.meta)), error: undefined }
+        return { file, title: entry.meta.title, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: ['impact', 'affects'].filter((field) => !(field in entry.meta)), error: undefined }
     }
     catch (error) {
-        return { file, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
+        return { file, title: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
     }
+}
+
+function basePageAt({ baseRef }: { baseRef: string }): string {
+    try {
+        return execFileSync('git', ['show', `origin/${baseRef}:${UNRELEASED_DOC}`], { encoding: 'utf-8' })
+    }
+    catch {
+        return ''
+    }
+}
+
+function isConvertedFromPage({ title, basePage }: { title: string | undefined, basePage: string }): boolean {
+    return title !== undefined && basePage.split('\n').includes(`#### ${title}`)
 }
 
 function stalePages(): string[] {
@@ -67,7 +80,8 @@ function main(): void {
     const securityChoice = sectionChoice({ body, heading: /^#{2,3}\s*Security impact\?/im })
     const addedFiles = changedFiles({ baseRef, filter: 'A', path: `${ENTRIES_DIR}/` }).filter((file) => file.endsWith('.md'))
     const touchedEntries = changedFiles({ baseRef, filter: 'AM', path: `${ENTRIES_DIR}/` }).filter((file) => file.endsWith('.md') && existsSync(file)).map((file) => readEntry({ file }))
-    const addedEntries = touchedEntries.filter((entry) => addedFiles.includes(entry.file) && entry.isCurrent)
+    const basePage = basePageAt({ baseRef })
+    const addedEntries = touchedEntries.filter((entry) => addedFiles.includes(entry.file) && entry.isCurrent && !isConvertedFromPage({ title: entry.title, basePage }))
     const pieceOnly = isPieceOnly({ files: changedFiles({ baseRef, filter: 'ACDMR' }) })
 
     const errors: string[] = []
@@ -134,11 +148,15 @@ function runSelfCheck(): void {
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no — reviewed\n- [ ] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'no', 'a single ticked box is read')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no\n- [x] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'multiple', 'two ticked boxes are rejected')
     assert(ENTRIES_REQUIRING_IMPACT_FROM > '2026-11-09', 'converted entries stay exempt from impact and affects')
+    assert(isConvertedFromPage({ title: '`AP_X` is removed', basePage: '## What has changed?\n\n#### `AP_X` is removed\n\nBody.' }) === true, 'an entry whose heading the base page already had is a conversion, not a new breaking change')
+    assert(isConvertedFromPage({ title: 'New change', basePage: '## What has changed?\n\n#### Old change\n' }) === false, 'a new entry still needs the label')
+    assert(isConvertedFromPage({ title: undefined, basePage: '#### x' }) === false, 'an entry that does not parse is never a conversion')
     console.log('breaking-change-check self-check passed')
 }
 
 type CheckedEntry = {
     file: string
+    title: string | undefined
     isCurrent: boolean
     missing: string[]
     error: string | undefined
