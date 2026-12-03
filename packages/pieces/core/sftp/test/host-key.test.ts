@@ -79,7 +79,7 @@ function fingerprint(publicKey: string): string {
 }
 
 async function startSftpServer(hostKey: string) {
-  const seen = { port: 0, passwords: [] as string[], files: {} as Record<string, string> };
+  const seen: { port: number; passwords: string[]; files: Record<string, string> } = { port: 0, passwords: [], files: {} };
   const server = new Server({ hostKeys: [hostKey] }, (client) => {
     client.on('error', () => undefined);
     client.on('authentication', (ctx) => {
