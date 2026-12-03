@@ -29,6 +29,9 @@ export type FileUploadProps = {
   disabled?: boolean;
 };
 
+const hasFiles = (e: DragEvent) =>
+  Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
 function FileUpload({
   onFilesAdded,
   children,
@@ -54,23 +57,27 @@ function FileUpload({
 
   useEffect(() => {
     const handleDrag = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
     };
 
     const handleDragIn = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       handleDrag(e);
       dragCounter.current++;
       if (e.dataTransfer?.items.length) setIsDragging(true);
     };
 
     const handleDragOut = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       handleDrag(e);
       dragCounter.current--;
       if (dragCounter.current === 0) setIsDragging(false);
     };
 
     const handleDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       handleDrag(e);
       setIsDragging(false);
       dragCounter.current = 0;
