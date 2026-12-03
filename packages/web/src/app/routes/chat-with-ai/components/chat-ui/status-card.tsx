@@ -62,7 +62,7 @@ export function StatusCardTile(props: StatusCardTileProps) {
         alt={props.summary?.displayName ?? ''}
         size="lg"
         border
-        className="rounded-lg border-gray-5 bg-transparent"
+        className="rounded-[10px] border-gray-5 bg-transparent"
         fallback={
           props.summary?.logoUrl ? undefined : (
             <Plug aria-hidden className="size-4.5 text-gray-11" />
@@ -80,11 +80,11 @@ export function StatusCardTile(props: StatusCardTileProps) {
 }
 
 const TILE_CLASS =
-  'flex size-10 shrink-0 items-center justify-center rounded-lg';
+  'flex size-10 shrink-0 items-center justify-center rounded-[10px]';
 
 const TITLE_CLASS = 'truncate text-sm font-medium text-gray-12';
 
-const META_CLASS = 'truncate text-xs leading-5 text-gray-11';
+const META_CLASS = 'truncate text-[13px] leading-5 text-gray-11';
 
 type StatusCardProps = {
   className?: string;
