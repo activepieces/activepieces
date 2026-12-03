@@ -7,6 +7,7 @@ import {
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   AnimatePresence,
@@ -114,6 +115,7 @@ function ChatBoxContent({
     projectId: sessionProjectId,
   });
 
+  const queryClient = useQueryClient();
   const {
     session,
     conversationId,
@@ -140,7 +142,10 @@ function ChatBoxContent({
     projectId: sessionProjectId,
     onTitleUpdate,
     onConversationCreated,
-    onTurnEnd,
+    onTurnEnd: () => {
+      void queryClient.invalidateQueries({ queryKey: ['chat-card-flow'] });
+      onTurnEnd?.();
+    },
     onConversationMissing,
     onCreditsExhausted: () => credits.setCreditsExhausted(true),
   });
@@ -238,14 +243,14 @@ function ChatBoxContent({
         pageContext?: AgentPageContext | null;
       },
     ) => {
-      if (!text.trim() && (!files || files.length === 0)) return;
-      if (pickUnavailable || historyFailed || historyLoading) return;
+      if (!text.trim() && (!files || files.length === 0)) return false;
+      if (pickUnavailable || historyFailed || historyLoading) return false;
       if (isNil(conversationId) && isNil(modelPick) && !isNil(shownChoice)) {
         await setModelPick(chatUtils.pickOf({ choice: shownChoice }));
       }
       setHasSentMessage(true);
       scrollToBottomRef.current?.();
-      await sendMessage(text.trim(), files, options);
+      return sendMessage(text.trim(), files, options);
     },
     [
       sendMessage,
@@ -261,9 +266,15 @@ function ChatBoxContent({
 
   const handleSendRef = useRef(handleSend);
   handleSendRef.current = handleSend;
-  const sendPrompt = useCallback((text: string) => {
-    handleSendRef.current(text).catch(() => undefined);
+  const sendPrompt = useCallback((text: string): Promise<boolean> => {
+    return handleSendRef.current(text).catch(() => false);
   }, []);
+  const replyCount = useMemo(
+    () =>
+      messages.filter((m) => m.role === 'assistant' && m.parts.length > 0)
+        .length,
+    [messages],
+  );
 
   const [hasInput, setHasInput] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
@@ -474,6 +485,8 @@ function ChatBoxContent({
                     isStreaming && idx === messages.length - 1;
 
                   const isLastAssistant = idx === messages.length - 1;
+                  const claimedBuilds = claimedBuildIdsByMessage.get(msg.id);
+                  const hasBuild = !!claimedBuilds && claimedBuilds.size > 0;
 
                   return (
                     <AssistantMessage
@@ -483,7 +496,10 @@ function ChatBoxContent({
                       isResumed={isLastStreamingAssistant && isResumedStream}
                       isLastMessage={isLastAssistant}
                       onSendPrompt={sendPrompt}
-                      claimedBuildIds={claimedBuildIdsByMessage.get(msg.id)}
+                      replyCount={hasBuild ? replyCount : undefined}
+                      chatBusy={hasBuild ? isStreaming : undefined}
+                      chatFailed={hasBuild ? failed || wasCancelled : undefined}
+                      claimedBuildIds={claimedBuilds}
                       conversationId={conversationId}
                       messageIndex={idx}
                     />
