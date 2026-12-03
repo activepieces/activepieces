@@ -1,5 +1,6 @@
 import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 import { tryCatch } from '@activepieces/pieces-framework';
+import { WorkbookRange } from '@microsoft/microsoft-graph-types';
 import { getGraphBaseUrl } from './microsoft-cloud';
 
 export function createMSGraphClient(accessToken: string, cloud?: string | null): Client {
@@ -21,24 +22,24 @@ export function numberToColumnName(num: number): string {
 	return columnName;
 }
 
-export async function getLastUsedRow(
-	accessToken: string,
-	drivePath: string,
-	workbookId: string,
-	worksheetId: string,
-	cloud?: string | null,
-): Promise<number> {
-	const client = createMSGraphClient(accessToken, cloud);
-
-	const response = await client
-		.api(`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange`)
-		.get();
-
-	const usedRange = response.address.split('!')[1];
-	const lastCell = usedRange.indexOf(':') != -1 ? usedRange.split(':')[1] : usedRange;
-	const lastRow = parseInt(lastCell.match(/\d+/)[0], 10);
-
-	return lastRow;
+export async function appendRowsBelowUsedRange({
+	client,
+	worksheetPath,
+	firstColumn,
+	lastColumn,
+	values,
+}: {
+	client: Client;
+	worksheetPath: string;
+	firstColumn: string;
+	lastColumn: string;
+	values: unknown[][];
+}): Promise<WorkbookRange> {
+	return client
+		.api(
+			`${worksheetPath}/usedRange(valuesOnly=true)/rowsBelow(count=${values.length})/entireRow/intersection(anotherRange='${firstColumn}:${lastColumn}')`,
+		)
+		.patch({ values });
 }
 
 export function getDrivePath(storageSource: string, siteId?: string, documentId?: string): string {
@@ -84,3 +85,35 @@ export async function getHeaders({
 		startColumnIndex: response.columnIndex ?? 0,
 	};
 }
+
+export function createRowKeyer({
+	headers,
+	startColumnIndex,
+}: {
+	headers: unknown[];
+	startColumnIndex: number;
+}): (row: unknown[]) => Record<string, unknown> {
+	const names = headers.map((header) => String(header ?? ''));
+	const keys = names.reduce<string[]>((taken, name, index) => {
+		const isLastWithName = names.lastIndexOf(name) === index;
+		const columnLetter = numberToColumnName(startColumnIndex + index + 1);
+		const key = isLastWithName ? name : uniqueColumnKey({ name, columnLetter, taken: [...names, ...taken] });
+		return [...taken, key];
+	}, []);
+	return (row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? null]));
+}
+
+function uniqueColumnKey({ name, columnLetter, taken }: { name: string; columnLetter: string; taken: string[] }): string {
+	const key = name === '' ? columnLetter : `${name} (${columnLetter})`;
+	return taken.includes(key) ? uniqueColumnKey({ name: key, columnLetter, taken }) : key;
+}
+
+export function normalizeRangeAddress(range: string): string {
+	const address = range.trim().toUpperCase();
+	if (!RANGE_ADDRESS.test(address)) {
+		throw new Error('Invalid range format. Use A1 notation, such as "A1", "A1:C5", "A:C" or "2:5".');
+	}
+	return address;
+}
+
+const RANGE_ADDRESS = /^(\$?[A-Z]+\$?[1-9]\d*(:\$?[A-Z]+\$?[1-9]\d*)?|\$?[A-Z]+:\$?[A-Z]+|\$?[1-9]\d*:\$?[1-9]\d*)$/;

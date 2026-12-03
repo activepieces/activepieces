@@ -27,6 +27,14 @@ The checks are also stricter:
 - Before upgrading, search your current logs for `[validateEnvPropsOnStartup]`. Every variable listed there will stop the new version from starting; fix or remove it first.
 - Check the variables above against the stricter rules, in particular booleans written in upper case and numbers with units.
 
+#### TimelinesAI 0.3.0: Find Chat without filters returns every chat
+
+**Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.
+
+#### What you need to do
+
+- Find Chat steps that relied on that narrower result: add the filters you need. Each of the four flags now narrows to chats where it is on (for example, only closed chats).
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
