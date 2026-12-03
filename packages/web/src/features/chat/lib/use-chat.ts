@@ -59,11 +59,13 @@ function restoreReceiptsIntoStore({
   setState: SetChatStore;
 }): void {
   const receipts = chatUtils.extractReceiptsFromHistory(data);
+  const batches = chatUtils.extractBatchProgressFromHistory(data);
   const images = chatUtils.extractImagesFromHistory(data);
   const files = chatUtils.extractFilesFromHistory(data);
   const builds = chatUtils.extractBuildsFromHistory(data);
   if (
     Object.keys(receipts).length === 0 &&
+    Object.keys(batches).length === 0 &&
     Object.keys(images).length === 0 &&
     Object.keys(files).length === 0 &&
     Object.keys(builds).length === 0
@@ -74,6 +76,9 @@ function restoreReceiptsIntoStore({
     const merged = { ...prev.toolCallMeta };
     for (const [toolCallId, receipt] of Object.entries(receipts)) {
       merged[toolCallId] = { ...merged[toolCallId], actionReceipt: receipt };
+    }
+    for (const [toolCallId, batchProgress] of Object.entries(batches)) {
+      merged[toolCallId] = { ...merged[toolCallId], batchProgress };
     }
     for (const [toolCallId, image] of Object.entries(images)) {
       merged[toolCallId] = { ...merged[toolCallId], image };
