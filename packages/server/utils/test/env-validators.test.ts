@@ -76,6 +76,10 @@ describe('envValidators.listOf', () => {
         expect(envValidators.listOf(envValidators.origin)('https://a.example.com,,https://b.example.com,')).toBe(true)
     })
 
+    it.each([',', ' , ,'])('refuses %j because no entry is left', (value) => {
+        expect(envValidators.listOf(envValidators.hostAndPort)(value)).toBe('Value must list at least one entry')
+    })
+
     it('returns the message of the first invalid entry', () => {
         expect(envValidators.listOf(envValidators.hostAndPort)('sentinel-1:26379,sentinel-2')).toBe('Value must be host:port')
     })

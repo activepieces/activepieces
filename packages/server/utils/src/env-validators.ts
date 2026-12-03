@@ -38,9 +38,13 @@ function urlWithProtocol(protocols: string[]): EnvValidator {
 
 function listOf(itemValidator: EnvValidator): EnvValidator {
     return (value) => {
-        const failure = value.split(',')
+        const items = value.split(',')
             .map((item) => item.trim())
             .filter((item) => item.length > 0)
+        if (items.length === 0) {
+            return 'Value must list at least one entry'
+        }
+        const failure = items
             .map((item) => itemValidator(item))
             .find((result) => result !== true)
         return failure ?? true
