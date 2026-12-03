@@ -125,6 +125,7 @@ const CORE_TOOL_NAMES: Record<SkillSurface, readonly string[]> = {
         'ap_show_quick_replies',
         'ap_show_questions',
         'ap_show_connection_picker',
+        'ap_read_result',
         TASK_COMPLETION_TOOL_NAME,
     ],
 }

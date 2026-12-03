@@ -97,17 +97,17 @@ dayjs.extend(isSameOrBefore);
 				const fields: DynamicPropsValue = {};
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth['access_token'],
+				const { headers: firstRow } = await getHeaders({
+					accessToken: auth['access_token'],
 					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+					workbookId: String(workbookId),
+					worksheetId: String(worksheetId),
+					cloud,
+				});
 
 				const filterColumnOptions: DropdownOption<number>[] = firstRow.map(
-					(header:string, index:number) => ({
-						label: header as string,
+					(header, index) => ({
+						label: String(header),
 						value: index,
 					})
 				);
@@ -186,6 +186,17 @@ dayjs.extend(isSameOrBefore);
 
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
+		const columnOffset = hasFilters
+			? (
+					await getHeaders({
+						accessToken: auth.access_token,
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex - (response.columnIndex ?? 0)
+			: 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
 		const dataStartIdx = firstDataRow ? firstDataRow - 1 : 0;
@@ -196,7 +207,7 @@ dayjs.extend(isSameOrBefore);
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters(filters, row)) {
+			if (hasFilters && !evaluateFilters({ filters, row, columnOffset })) {
 				continue;
 			}
 			if (headers) {
@@ -220,7 +231,15 @@ type ColumnFilter = {
 	filterValue?: string;
 };
 
-function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
+function evaluateFilters({
+	filters,
+	row,
+	columnOffset,
+}: {
+	filters: ColumnFilter[];
+	row: unknown[];
+	columnOffset: number;
+}): boolean {
 	return filters.every((filter) => {
 		const { filterColumn: columnIndex, filterOperator: operator, filterValue: value } = filter;
 
@@ -228,7 +247,7 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			return true;
 		}
 
-		const cellValue = row[columnIndex];
+		const cellValue = row[Number(columnIndex) + columnOffset];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';
@@ -305,9 +324,9 @@ function equalsText(value: any, search: string): boolean {
 	return String(value).toLowerCase() === search.toLowerCase();
 }
 
-function toNumber(value: string): number | string {
+function toNumber(value: unknown): number | string {
 	const num = Number(value);
-	return isNaN(num) ? value : num;
+	return isNaN(num) ? String(value) : num;
 }
 
 function isValidDate(date: unknown): boolean {

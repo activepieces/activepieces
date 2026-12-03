@@ -113,6 +113,41 @@ describe('the history a turn leaves behind', () => {
         expect(rolesAndParts(turn.accumulatedResponseMessages).at(-1)).toBe('assistant:text')
         expect(JSON.stringify(turn.accumulatedResponseMessages)).toContain('Done, New agent now replies in Arabic.')
     })
+
+    it('shows the model cleared old tool output but saves the turn with the real results', async () => {
+        const prompts: string[] = []
+        const model = updateThenConfirm()
+        const doStream = model.doStream.bind(model)
+        model.doStream = async (options) => {
+            prompts.push(JSON.stringify(options.prompt))
+            return doStream(options)
+        }
+        const heavyHistory: ModelMessage[] = Array.from({ length: 4 }, (_, i): ModelMessage[] => [
+            { role: 'assistant', content: [{ type: 'tool-call', toolCallId: `read-${i}`, toolName: 'ap_explore_data', input: {} }] },
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: `read-${i}`, toolName: 'ap_explore_data', output: { type: 'text', value: 'r'.repeat(100_000) } }] },
+        ]).flat()
+
+        const turn = await runAgentTurn({
+            models: [{ model, provider: AIProviderName.OPENROUTER, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'Read the data, then change New agent.' }, ...heavyHistory],
+            tools: {
+                ap_update_agent: tool({ description: 'change an agent', inputSchema: z.object({ instructions: z.string() }), execute: async () => ({ saved: true, rows: 'r'.repeat(5_000) }) }),
+            },
+            allToolNames: ['ap_update_agent'],
+            tier: TIER,
+            phaseState: { phase: 'build' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            creditsLeft: async () => 100,
+            sinks: { drainStream: async (result) => { await result.consumeStream(); return undefined } },
+        })
+
+        const saved = JSON.stringify(turn.accumulatedResponseMessages)
+        expect(prompts.some((prompt) => prompt.includes('cleared to save context'))).toBe(true)
+        expect(saved).not.toContain('cleared to save context')
+        expect(saved).toContain('r'.repeat(5_000))
+    })
 })
 
 function rolesAndParts(messages: ModelMessage[]): string[] {

@@ -409,7 +409,7 @@ export const excelCommon = {
 };
 
 export function objectToArray(obj: { [x: string]: any }) {
-	const maxIndex = Math.max(...Object.keys(obj).map(Number));
+	const maxIndex = Math.max(-1, ...Object.keys(obj).map(Number));
 	const arr = new Array(maxIndex + 1).fill(null);
 	for (const key in obj) {
 		arr[Number(key)] = obj[key];
