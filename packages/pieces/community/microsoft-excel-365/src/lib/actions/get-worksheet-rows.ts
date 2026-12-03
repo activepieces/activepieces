@@ -370,7 +370,7 @@ function parseAndCoerceListAsArray(input: unknown): unknown[] {
 		if (Array.isArray(parsed)) {
 			return parsed
 		}
-		if (typeof parsed === 'string') {
+		if (parsed !== undefined) {
 			return [parsed]
 		}
 		return [input, ...input.split(',').map((item) => item.trim())]

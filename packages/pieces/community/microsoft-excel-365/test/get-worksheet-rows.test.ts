@@ -42,6 +42,8 @@ describe('Get Worksheet Rows', () => {
     ['TEXT_NOT_IN_LIST', 0, 'Ann, Cy', ['Bob']],
     ['TEXT_IN_LIST', 0, '"Ann"', ['Ann']],
     ['TEXT_NOT_IN_LIST', 0, '"Ann"', ['Cy', 'Bob']],
+    ['TEXT_IN_LIST', 2, '3.0', ['Ann']],
+    ['TEXT_NOT_IN_LIST', 2, '3.0', ['Cy', 'Bob']],
   ])('%s on column %i with %j', async (filterOperator, filterColumn, filterValue, expected) => {
     const rows = await getRows({
       headerRow: 1,
