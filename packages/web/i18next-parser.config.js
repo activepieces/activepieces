@@ -7,9 +7,9 @@ module.exports = {
   defaultValue: (locale, namespace, key) => (locale === 'en' ? key : ''), // en is the Crowdin source: value must equal the key, other locales stay empty until translated
   lexers: {
     js: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
-    jsx: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
+    jsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey'] }],
     ts: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
-    tsx: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
+    tsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey'] }],
   },
   keepRemoved: false,
   keySeparator: false, // Disable key separator
