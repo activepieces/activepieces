@@ -3,6 +3,7 @@ import { apId } from '@activepieces/core-utils'
 import {
     AppConnectionType,
     BreakingChangeImpact,
+    FlowOperationStatus,
     FlowStatus,
     FlowVersionState,
     MachineInformation,
@@ -111,6 +112,17 @@ describe('Upgrade check engine', () => {
             expect(merged?.detail).toContain('published and draft version')
             const published = result.findings.find((finding) => finding.subject.flowId === draftMovedOn)
             expect(published?.detail).toContain(', published version')
+        })
+
+        it('skips flows that are being deleted', async () => {
+            const { platformId, projectId } = await setupPlatform()
+            const kept = await saveFlow({ projectId, published: pieceTrigger({ triggerName: 'new_message', version: '0.3.0', next: pieceAction({ name: 'step_1', actionName: 'send_message', version: '0.9.0' }) }) })
+            const deleting = await saveFlow({ projectId, published: pieceTrigger({ triggerName: 'new_message', version: '0.3.0', next: pieceAction({ name: 'step_1', actionName: 'send_message', version: '0.9.0' }) }) })
+            await databaseConnection().getRepository('flow').update(deleting, { operationStatus: FlowOperationStatus.DELETING })
+
+            const result = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0', actions: ['send_message'] } })
+
+            expect(sortedSubjects({ result })).toEqual(sortSubjects([{ flowId: kept, stepName: 'step_1', pieceName: SLACK }]))
         })
 
         it('narrows to action or trigger names', async () => {
