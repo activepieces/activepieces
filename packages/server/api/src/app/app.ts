@@ -143,6 +143,7 @@ import { toolSearchReindexJob } from './tool-search/tool-search-reindex.job'
 import { appEventRoutingModule } from './trigger/app-event-routing/app-event-routing.module'
 import { triggerModule } from './trigger/trigger.module'
 import { upgradeCheckHooks } from './upgrades/checks/upgrade-check-hooks'
+import { upgradesModule } from './upgrades/upgrades.module'
 import { platformUserModule } from './user/platform/platform-user-module'
 import { userHooks } from './user/user-hooks'
 import { userInvitationHooks } from './user-invitations/user-invitation-hooks'
@@ -436,6 +437,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
         case ApEdition.ENTERPRISE:
             await app.register(denoMigrationModule)
             await app.register(releaseFeedModule)
+            await app.register(upgradesModule)
             await app.register(pieceUpgradeModule)
             await app.register(platformPlanModule)
             await app.register(platformProjectModule)
