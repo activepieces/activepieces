@@ -118,6 +118,7 @@ function turnResult(): AgentTurnResult {
         toolCalls: [],
         answeredBy: { model: 'test/model', provider: AIProviderName.OPENROUTER, modelId: 'test/model', thinkingBudget: 0 },
         allModelsFailed: false,
+        endedEmpty: false,
     }
 }
 

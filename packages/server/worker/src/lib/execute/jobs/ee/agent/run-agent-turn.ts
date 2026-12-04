@@ -1,5 +1,5 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, READ_RESULT_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
+import { activepiecesAiCost, agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, READ_RESULT_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
@@ -132,6 +132,13 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     const failedModelIds = new Set<string>()
     const current = (): BudgetedTurnModel => ranked[modelIndex]
     const hasNextModel = (): boolean => modelIndex < ranked.length - 1
+    const answeringModel = (): BudgetedTurnModel => lastStepUsedFast && !isNil(fast) ? fast : current()
+    const moveOnFrom = (failedModel: BudgetedTurnModel): void => {
+        if (failedModel !== fast) {
+            modelIndex++
+        }
+        fast = undefined
+    }
 
     const uiParts: PersistedAgentPart[] = []
     const toolCalls: AgentTurnToolCall[] = []
@@ -149,6 +156,11 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     let lastFinishReason = ''
     let budgetExceeded = false
     let clearBefore = 0
+    let endedEmpty = false
+    let stepToolInputs = new Map<string, string>()
+    let stepRawToolCalls = new Map<number, string>()
+    let stepCompletedToolCalls = 0
+    let lostToolNames: string[] = []
 
     const runStreamAttempt = (attemptMessages: ModelMessage[]): ReturnType<typeof streamText> => streamText({
         model: current().model,
@@ -271,10 +283,28 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             stepToolMs = 0
             uiParts.push(...agentAiUtils.buildStepParts({ content: content as ContentPartLike[], rawOutputs: rawToolOutputs }))
             rawToolOutputs.clear()
+            lostToolNames = unfinishedToolCalls({ fromInputs: stepToolInputs, fromRaw: stepRawToolCalls, completed: stepCompletedToolCalls })
+            stepToolInputs = new Map()
+            stepRawToolCalls = new Map()
+            stepCompletedToolCalls = 0
             currentAttemptMessages = [...currentAttemptMessages, ...agentAiUtils.collectStepMessages([{ response }])]
             const responseMessages = [...accumulatedResponseMessages, ...currentAttemptMessages]
             onProgress({ uiParts: [...uiParts], responseMessages })
             log.debug({ partCount: uiParts.length, phase: phaseState.phase }, 'Chat step finished')
+        },
+        includeRawChunks: true,
+        onChunk: ({ chunk }) => {
+            if (chunk.type === 'tool-input-start') {
+                stepToolInputs.set(chunk.id, chunk.toolName)
+            }
+            else if (chunk.type === 'tool-call') {
+                stepCompletedToolCalls++
+            }
+            else if (chunk.type === 'raw') {
+                for (const { index, name } of rawToolCallStarts(chunk.rawValue)) {
+                    stepRawToolCalls.set(index, name)
+                }
+            }
         },
         onError: ({ error }) => {
             log.error({ error }, 'Chat streamText error')
@@ -285,6 +315,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     for (;;) {
         log.debug({ phase: phaseState.phase, continuations, emptyContinuations, streamRetries }, 'Chat turn loop iteration')
         const uiPartsCountBefore = uiParts.length
+        lostToolNames = []
         currentAttemptMessages = []
         const result = runStreamAttempt(llmMessages)
         const drained = await drainStream(result)
@@ -298,7 +329,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         }
         if (streamError) {
             const signal = aiProviderSignal.fromError(streamError)
-            const failedModel = lastStepUsedFast && !isNil(fast) ? fast : current()
+            const failedModel = answeringModel()
             reportOutcome({ turnModel: failedModel, signal, onModelOutcome })
             const failedFast = failedModel === fast
             if (!failedFast) {
@@ -308,11 +339,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const dropsFast = failedFast && sentNothing
             const movesOn = !failedFast && sentNothing && isFallbackWorthy(signal) && hasNextModel()
             if (dropsFast || movesOn) {
-                if (!failedFast) {
-                    modelIndex++
-                }
+                moveOnFrom(failedModel)
                 log.warn({ error: streamError, failedModel: { id: failedModel.modelId, fast: failedFast }, model: { id: current().modelId }, candidateIndex: modelIndex }, 'Chat model failed before sending anything — continuing the turn on the next model')
-                fast = undefined
                 accumulatedResponseMessages.push(...currentAttemptMessages)
                 llmMessages = [...llmMessages, ...currentAttemptMessages]
                 streamError = null
@@ -343,7 +371,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         earlierAttemptToolCalls = [...earlierAttemptToolCalls, ...completedToolCalls(steps)]
         usage = attemptUsage
         lastFinishReason = finishReason
-        logTurnPerformance({ performance: finalStep.performance, modelId: current().modelId, stepCount: steps.length, log })
+        const upstreamProvider = activepiecesAiCost.openRouterUpstreamOf(finalStep.providerMetadata)
+        logTurnPerformance({ performance: finalStep.performance, modelId: current().modelId, upstreamProvider, stepCount: steps.length, log })
 
         if (creditsExhausted) {
             accumulatedResponseMessages.push(...stepMessages)
@@ -358,7 +387,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             break
         }
 
-        const endedWithReply = stepEndsWithReply({ text: finalStep.text, toolCallCount: finalStep.toolCalls.length })
+        const endedWithReply = lostToolNames.length === 0 && stepEndsWithReply({ text: finalStep.text, toolCallCount: finalStep.toolCalls.length })
         const decision = decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations })
 
         if (decision === 'finish') {
@@ -366,6 +395,10 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             if (finishReason === 'length') {
                 truncatedAfterRetries = true
                 log.error({ continuations }, 'Chat response still truncated after max auto-continuations')
+            }
+            else if (!endedWithReply) {
+                endedEmpty = true
+                log.warn({ emptyContinuations, finishReason, lostToolCalls: lostToolNames, model: { id: answeringModel().modelId, upstreamProvider } }, 'Chat turn ended with no reply after every retry')
             }
             break
         }
@@ -380,9 +413,13 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         }
 
         emptyContinuations++
-        log.warn({ emptyContinuations, finishReason }, 'Chat step produced no visible output — auto-continuing')
+        const emptyModel = answeringModel()
+        if (runsATier && (emptyModel === fast || hasNextModel())) {
+            moveOnFrom(emptyModel)
+        }
+        log.warn({ emptyContinuations, finishReason, lostToolCalls: lostToolNames, emptyModel: { id: emptyModel.modelId, upstreamProvider }, model: { id: current().modelId } }, 'Chat step produced no visible output — auto-continuing')
         accumulatedResponseMessages.push(...sanitizedTail)
-        llmMessages = [...llmMessages, ...sanitizedTail, { role: 'user', content: EMPTY_OUTPUT_NUDGE }]
+        llmMessages = [...llmMessages, ...sanitizedTail, { role: 'user', content: lostToolNames.length > 0 ? lostToolCallNudge({ toolNames: lostToolNames }) : EMPTY_OUTPUT_NUDGE }]
     }
 
     if (isNil(streamError) && !abortSignal.aborted && current().key?.status !== 'active') {
@@ -400,13 +437,14 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         truncatedAfterRetries,
         budgetExceeded,
         creditsExhausted,
+        endedEmpty,
         streamError,
         continuations,
         totalInputTokens,
         totalOutputTokens,
         toolDurationMs,
         toolCalls,
-        answeredBy: lastStepUsedFast && !isNil(fast) ? fast : current(),
+        answeredBy: answeringModel(),
         allModelsFailed: !isNil(streamError) && runsATier && failedModelIds.size === unique(ranked.map((candidate) => candidate.modelId)).length,
     }
 }
@@ -436,15 +474,17 @@ function reportOutcome({ turnModel, signal, onModelOutcome }: { turnModel: TurnM
 
 // timeToFirstOutputMs is the number the fast-model-first-step swap in prepareStep exists to buy;
 // without it that optimization was never measurable, only assumed.
-function logTurnPerformance({ performance, modelId, stepCount, log }: {
+function logTurnPerformance({ performance, modelId, upstreamProvider, stepCount, log }: {
     performance: StepResultPerformance
     modelId: string
+    upstreamProvider: string | undefined
     stepCount: number
     log: AgentTurnLogger
 }): void {
     log.info({
         model: {
             id: modelId,
+            ...spreadIfDefined('upstreamProvider', upstreamProvider),
             stepCount,
             stepTimeMs: performance.stepTimeMs,
             responseTimeMs: performance.responseTimeMs,
@@ -452,6 +492,30 @@ function logTurnPerformance({ performance, modelId, stepCount, log }: {
             ...spreadIfDefined('outputTokensPerSecond', performance.outputTokensPerSecond),
         },
     }, 'Agent turn model performance')
+}
+
+function unfinishedToolCalls({ fromInputs, fromRaw, completed }: { fromInputs: Map<string, string>, fromRaw: Map<number, string>, completed: number }): string[] {
+    const started = fromInputs.size >= fromRaw.size ? [...fromInputs.values()] : [...fromRaw.values()]
+    return started.slice(completed)
+}
+
+function rawToolCallStarts(rawValue: unknown): { index: number, name: string }[] {
+    if (!isObject(rawValue) || !Array.isArray(rawValue['choices'])) {
+        return []
+    }
+    return rawValue['choices'].flatMap((choice) => {
+        const toolCalls = isObject(choice) && isObject(choice['delta']) ? choice['delta']['tool_calls'] : undefined
+        if (!Array.isArray(toolCalls)) {
+            return []
+        }
+        return toolCalls.flatMap((call) => isObject(call) && typeof call['index'] === 'number' && isObject(call['function']) && typeof call['function']['name'] === 'string'
+            ? [{ index: call['index'], name: call['function']['name'] }]
+            : [])
+    })
+}
+
+function lostToolCallNudge({ toolNames }: { toolNames: string[] }): string {
+    return `[system note — not from the user] Your call to ${toolNames.join(', ')} was cut off before its input was complete, so it did not run and nothing changed. Re-issue it in full, or tell the user what you were about to do.`
 }
 
 export function delayWithJitter(baseMs: number): Promise<void> {
@@ -771,6 +835,7 @@ export type AgentTurnResult = {
     toolCalls: AgentTurnToolCall[]
     answeredBy: TurnModel
     allModelsFailed: boolean
+    endedEmpty: boolean
 }
 
 type AgentRunErrorClass = 'credit' | 'user' | 'provider' | 'internal'

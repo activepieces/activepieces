@@ -1,6 +1,7 @@
 import { AIProviderName, isObject } from '@activepieces/core-utils'
 import { SharedV3ProviderOptions } from '@ai-sdk/provider'
-import { APICallError, streamText, tool, toUIMessageStream } from 'ai'
+import { createOpenRouter } from '@openrouter/ai-sdk-provider'
+import { APICallError, LanguageModel, streamText, tool, toUIMessageStream } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -55,6 +56,61 @@ describe('a platform tier chat turn', () => {
         expect(search).toHaveBeenCalledTimes(1)
         expect(textOf(turn)).toBe('Looking.done')
         expect(JSON.stringify(backup.doStreamCalls[0].prompt)).toContain('found')
+    })
+
+    it('answers on the next model when the main model ends a step with no reply and no tool call', async () => {
+        const main = silentModel()
+
+        const turn = await runTurn({ models: [tierModel({ modelId: 'main', model: main }), tierModel({ modelId: 'backup', model: answeringModel('from backup') })] })
+
+        expect(main.doStreamCalls).toHaveLength(1)
+        expect(turn.answeredBy.modelId).toBe('backup')
+        expect(turn.endedEmpty).toBe(false)
+        expect(textOf(turn)).toBe('from backup')
+    })
+
+    it('treats a tool call that never arrived complete as no reply, and tells the next model it did not run', async () => {
+        const search = vi.fn(async () => ({ content: [] }))
+        const backup = answeringModel('done')
+
+        const turn = await runTurn({ models: [tierModel({ modelId: 'main', model: lostToolCallModel() }), tierModel({ modelId: 'backup', model: backup })], search })
+
+        expect(search).not.toHaveBeenCalled()
+        expect(turn.answeredBy.modelId).toBe('backup')
+        expect(JSON.stringify(backup.doStreamCalls[0].prompt)).toContain('ap_web_search was cut off')
+    })
+
+    it.each([
+        ['streamed in several chunks', ['{"query": "unter', 'minated']],
+        ['sent in one chunk', ['{"query": "unterminated']],
+    ])('moves on when OpenRouter ends with stop while a tool call %s is still incomplete', async (_name, argumentChunks) => {
+        const search = vi.fn(async () => ({ content: [] }))
+        const backup = answeringModel('done')
+
+        const turn = await runTurn({ models: [tierModel({ modelId: 'z-ai/glm-5.3', model: openRouterModel({ text: 'Doing it now.', argumentChunks }) }), tierModel({ modelId: 'backup', model: backup })], search })
+
+        expect(search).not.toHaveBeenCalled()
+        expect(turn.answeredBy.modelId).toBe('backup')
+        expect(textOf(turn)).toContain('done')
+    })
+
+    it('runs a complete OpenRouter tool call that ends with stop, without falling back', async () => {
+        const search = vi.fn(async () => ({ content: [{ type: 'text', text: 'found' }] }))
+        const main = openRouterModel({ text: 'Looking.', argumentChunks: ['{"query": ', '"x"}'] })
+        const backup = answeringModel('from backup')
+
+        const turn = await runTurn({ models: [tierModel({ modelId: 'z-ai/glm-5.3', model: main }), tierModel({ modelId: 'backup', model: backup })], search })
+
+        expect(search).toHaveBeenCalledTimes(1)
+        expect(turn.answeredBy.modelId).toBe('z-ai/glm-5.3')
+        expect(turn.endedEmpty).toBe(false)
+    })
+
+    it('ends the turn as empty instead of a normal reply when no model produces anything', async () => {
+        const turn = await runTurn({ models: [tierModel({ modelId: 'main', model: silentModel() }), tierModel({ modelId: 'backup', model: silentModel() })] })
+
+        expect(turn.streamError).toBeNull()
+        expect(turn.endedEmpty).toBe(true)
     })
 
     it('counts the tokens of a step that finished before a later step failed', async () => {
@@ -232,7 +288,7 @@ function sentContentAfter(chunkTypes: string[]): boolean {
     return drainOf({ state: chunkTypes.reduce((state, chunkType) => trackStepContent({ state, chunkType }), NO_STEP_CONTENT) }).lastStepSentContent
 }
 
-function tierModel({ modelId, model, provider = AIProviderName.OPENAI }: { modelId: string, model: MockLanguageModelV3, provider?: AIProviderName }): TurnModel {
+function tierModel({ modelId, model, provider = AIProviderName.OPENAI }: { modelId: string, model: LanguageModel, provider?: AIProviderName }): TurnModel {
     return { model, provider, modelId, thinkingBudget: 0, key: { providerConfigId: `key-${modelId}`, status: 'active' } }
 }
 
@@ -267,6 +323,50 @@ function answeringModel(text: string, sentOptions?: SharedV3ProviderOptions[]): 
             }
         },
     })
+}
+
+function silentModel(): MockLanguageModelV3 {
+    return new MockLanguageModelV3({
+        doStream: async () => ({
+            stream: convertArrayToReadableStream([
+                { type: 'stream-start' as const, warnings: [] },
+                { type: 'finish' as const, finishReason: 'stop' as const, usage: USAGE },
+            ]),
+        }),
+    })
+}
+
+function lostToolCallModel(): MockLanguageModelV3 {
+    return new MockLanguageModelV3({
+        doStream: async () => ({
+            stream: convertArrayToReadableStream([
+                { type: 'stream-start' as const, warnings: [] },
+                { type: 'text-start' as const, id: 't' },
+                { type: 'text-delta' as const, id: 't', delta: 'Doing it now.' },
+                { type: 'text-end' as const, id: 't' },
+                { type: 'tool-input-start' as const, id: 'call-1', toolName: 'ap_web_search' },
+                { type: 'tool-input-delta' as const, id: 'call-1', delta: '{"query": "unterminated' },
+                { type: 'finish' as const, finishReason: 'stop' as const, usage: USAGE },
+            ]),
+        }),
+    })
+}
+
+function openRouterModel({ text, argumentChunks }: { text: string, argumentChunks: string[] }): LanguageModel {
+    const toolCallDeltas = argumentChunks.map((args, i) => ({ index: 0, ...(i === 0 ? { id: 'call-1', type: 'function', function: { name: 'ap_web_search', arguments: args } } : { function: { arguments: args } }) }))
+    const events = [
+        { choices: [{ index: 0, delta: { role: 'assistant', content: text } }] },
+        ...toolCallDeltas.map((toolCall) => ({ choices: [{ index: 0, delta: { tool_calls: [toolCall] } }] })),
+        { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } },
+    ]
+    const answer = [{ choices: [{ index: 0, delta: { role: 'assistant', content: 'done' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }]
+    const responses = [events, answer]
+    const fetch = async (): Promise<Response> => new Response(sseBody(responses.shift() ?? answer), { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    return createOpenRouter({ apiKey: 'test', fetch }).chat('z-ai/glm-5.3')
+}
+
+function sseBody(events: Record<string, unknown>[]): string {
+    return events.map((event) => `data: ${JSON.stringify({ id: 'gen-1', provider: 'SomeHost', model: 'z-ai/glm-5.3', ...event })}\n\n`).join('') + 'data: [DONE]\n\n'
 }
 
 function searchingModel(): MockLanguageModelV3 {

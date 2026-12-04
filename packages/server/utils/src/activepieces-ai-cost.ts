@@ -240,6 +240,11 @@ function openRouterCostOf(providerMetadata: SharedV4ProviderMetadata | undefined
     return parseOrUndefined(OpenRouterUsage, usage)?.cost
 }
 
+function openRouterUpstreamOf(providerMetadata: SharedV4ProviderMetadata | undefined): string | undefined {
+    const upstream = providerMetadata?.['openrouter']?.['provider']
+    return typeof upstream === 'string' && upstream.length > 0 ? upstream : undefined
+}
+
 function gatewayHeaderCostOf({ provider, headers }: { provider: AIProviderName, headers: ResponseHeaders }): number | undefined {
     if (!LITELLM_COST_HEADER_PROVIDERS.has(provider) || isNil(headers)) {
         return undefined
@@ -340,6 +345,7 @@ export const activepiecesAiCost = {
     reportUsageOnly,
     reportProviderCost,
     openRouterCostOf,
+    openRouterUpstreamOf,
     gatewayHeaderCostOf,
 }
 
