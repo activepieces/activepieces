@@ -14,8 +14,10 @@ import { FastifyBaseLogger } from 'fastify'
 import { codeCheck } from './code-check'
 import { connectionsCheck } from './connections-check'
 import { envCheck } from './env-check'
+import { infraCheck } from './infra-check'
+import { rowsCheck } from './rows-check'
 import { stepsCheck } from './steps-check'
-import { UpgradeCheckMatch } from './upgrade-check-types'
+import { UnsupportedCheckError, UpgradeCheckMatch } from './upgrade-check-types'
 
 export const upgradeCheckEngine = (log: FastifyBaseLogger) => ({
     async evaluate({ platformId, note }: { platformId: string, note: EvaluatedNote }): Promise<UpgradeCheckResult> {
@@ -48,10 +50,10 @@ async function evaluateNode({ raw, checkId, context }: { raw: unknown, checkId: 
         return unsupported({ checkId, context })
     }
     const run = evaluatorFor({ leaf: parsed.data, context })
-    if (run === null) {
+    const { data: matches, error } = await tryCatch(run)
+    if (error instanceof UnsupportedCheckError) {
         return unsupported({ checkId, context })
     }
-    const { data: matches, error } = await tryCatch(run)
     if (error !== null) {
         context.log.warn({ error, note: { id: context.note.id }, check: { id: checkId } }, 'Upgrade check failed to run')
         return { status: UpgradeCheckStatus.ERROR, findings: [finding({ checkId, context, level: UpgradeFindingLevel.ERROR, subject: {}, detail: `The check failed to run: ${messageOf({ error })}` })] }
@@ -65,7 +67,7 @@ async function evaluateNode({ raw, checkId, context }: { raw: unknown, checkId: 
     }
 }
 
-function evaluatorFor({ leaf, context }: { leaf: UpgradeCheckLeaf, context: EvaluationContext }): (() => Promise<UpgradeCheckMatch[]>) | null {
+function evaluatorFor({ leaf, context }: { leaf: UpgradeCheckLeaf, context: EvaluationContext }): () => Promise<UpgradeCheckMatch[]> {
     const { platformId, log } = context
     switch (leaf.kind) {
         case UpgradeCheckKind.ENV:
@@ -77,8 +79,9 @@ function evaluatorFor({ leaf, context }: { leaf: UpgradeCheckLeaf, context: Eval
         case UpgradeCheckKind.CONNECTIONS:
             return () => connectionsCheck.evaluate({ check: leaf, platformId, log })
         case UpgradeCheckKind.ROWS:
+            return () => rowsCheck.evaluate({ check: leaf, platformId })
         case UpgradeCheckKind.INFRA:
-            return null
+            return () => infraCheck.evaluate({ check: leaf })
     }
 }
 
