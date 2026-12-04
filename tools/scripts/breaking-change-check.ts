@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'fs'
 import { basename } from 'path'
 import { BreakingChangeEdition, BreakingChangeEntry, BreakingChangeImpact, BreakingChangeInstallMethod } from '../../packages/core/shared/src/lib/core/breaking-change'
 import { ReleaseFeed } from '../../packages/core/shared/src/lib/core/release-feed'
+import { UpgradeCheckKind, UpgradeCheckNode, UpgradeRowsCheck } from '../../packages/core/shared/src/lib/core/upgrade-check/upgrade-check'
 import { upgradeCheckValidation } from '../../packages/core/shared/src/lib/core/upgrade-check/upgrade-check-validation'
 import { breakingChangesRender, ENTRIES_DIR, PUBLISHED_DOC, UNRELEASED_DOC } from './breaking-changes-render'
 import { RELEASE_NOTES_DIR, RELEASES_FILE, releaseFeed } from './release-feed'
@@ -14,6 +15,7 @@ const MAX_ADDED_AGE_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
 const LOCKFILE = 'bun.lock'
 const RELEASE_BOT_LOGIN = 'automated-commits-ap'
+const ROWS_CHECK_SCRIPT = 'tools/scripts/upgrade-rows-check.ts'
 
 type TemplateChoice = 'yes' | 'no' | 'unset' | 'multiple'
 
@@ -68,10 +70,11 @@ function readEntry({ file }: { file: string }): CheckedEntry {
             isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM,
             missing: missingFields({ meta: entry.meta }),
             error: checkProblems.length === 0 ? undefined : checkProblems.join('; '),
+            rows: entry.meta.check === undefined ? [] : rowsChecksOf({ fileName: basename(file), node: entry.meta.check, path: 'check' }),
         }
     }
     catch (error) {
-        return { file, meta: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
+        return { file, meta: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error), rows: [] }
     }
 }
 
@@ -111,6 +114,27 @@ function entryCheckProblems({ fileName, entry }: { fileName: string, entry: Brea
         return []
     }
     return upgradeCheckValidation.problems({ check: entry.check }).map((problem) => `${fileName}: ${problem}`)
+}
+
+function rowsChecksOf({ fileName, node, path }: { fileName: string, node: UpgradeCheckNode, path: string }): RowsCheckInput[] {
+    if (node.kind === UpgradeCheckKind.ALL_OF || node.kind === UpgradeCheckKind.ANY_OF) {
+        return node.checks.flatMap((child, index) => rowsChecksOf({ fileName, node: child, path: `${path}.checks.${index}` }))
+    }
+    return node.kind === UpgradeCheckKind.ROWS ? [{ label: `${fileName}: ${path}`, check: node }] : []
+}
+
+function rowsCheckProblems({ checks }: { checks: RowsCheckInput[] }): string[] {
+    if (checks.length === 0) {
+        return []
+    }
+    try {
+        const output = execFileSync('bun', [ROWS_CHECK_SCRIPT], { input: JSON.stringify(checks), encoding: 'utf-8' })
+        const problems: string[] = JSON.parse(output.trim().split('\n').pop() ?? '[]')
+        return problems
+    }
+    catch (error) {
+        return [`Could not check the rows checks against the entity metadata (${ROWS_CHECK_SCRIPT}): ${error instanceof Error ? error.message : String(error)}`]
+    }
 }
 
 function releaseFeedViolations({ baseHasFile, head, author }: { baseHasFile: boolean, head: ReleaseFeed, author: string }): string[] {
@@ -215,6 +239,7 @@ function main(): void {
             errors.push(entry.error)
         }
     }
+    errors.push(...rowsCheckProblems({ checks: touchedEntries.flatMap((entry) => entry.rows) }))
     for (const entry of touchedEntries) {
         const isNew = addedEntries.includes(entry)
         if ((entry.isCurrent || isNew) && !entry.error && entry.missing.length > 0) {
@@ -285,6 +310,8 @@ function runSelfCheck(): void {
     assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: flow, where: [{ op: like, column: status, value: x }], min: 1, subject: { field: flowId, column: id } }'), 'rows takes only eq, in, isNull and notNull')
     const rowsEntry = withCheck('{ schemaVersion: 1, kind: allOf, checks: [{ kind: rows, entity: app_connection, where: [{ op: eq, column: pieceName, value: "@activepieces/piece-slack" }], min: 1, subject: { field: connectionId, column: id } }] }')
     assert.deepStrictEqual(entryCheckProblems({ fileName: 'alpha.md', entry: rowsEntry }), [], 'a well-formed rows check passes, even nested')
+    assert.deepStrictEqual(rowsEntry.check === undefined ? [] : rowsChecksOf({ fileName: 'alpha.md', node: rowsEntry.check, path: 'check' }).map((rows) => rows.label), ['alpha.md: check.checks.0'], 'nested rows checks are sent to the entity metadata check')
+    assert.deepStrictEqual(rowsCheckProblems({ checks: [] }), [], 'entries without rows checks never load the server code')
     assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: "flow; drop table flow", where: [], min: 1, subject: { field: flowId, column: id } }'), 'a rows entity must be an identifier')
     const withBreakingChange = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: `sha256:${'b'.repeat(64)}`, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [{ meta: { ...envEntry, release: '0.95.0' }, body: 'Body.' }] })
     assert.deepStrictEqual(withBreakingChange.breakingChanges[0].check, envEntry.check, 'the check reaches the feed breaking change')
@@ -297,6 +324,12 @@ type CheckedEntry = {
     isCurrent: boolean
     missing: string[]
     error: string | undefined
+    rows: RowsCheckInput[]
+}
+
+type RowsCheckInput = {
+    label: string
+    check: UpgradeRowsCheck
 }
 
 if (process.argv.includes('--self-check')) {
