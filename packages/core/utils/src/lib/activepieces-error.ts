@@ -47,6 +47,10 @@ export type ApErrorParams =
     | SignUpDisabledParams
     | LastProjectParams
     | SelfServeTrialAlreadyUsedParams
+    | EmailChangeNotAllowedErrorParams
+    | EmailChangeAddressNotAllowedErrorParams
+    | EmailChangeBusyErrorParams
+    | EmailChangeTooManyCodesErrorParams
     | SystemInvalidErrorParams
     | SystemPropNotDefinedErrorParams
     | TestTriggerFailedErrorParams
@@ -473,6 +477,38 @@ ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED,
 Record<string, never>
 >
 
+export type EmailChangeNotAllowedErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_NOT_ALLOWED,
+{
+    blockedBy: {
+        platformId: string
+        platformName: string
+        reason: string
+    }[]
+}
+>
+
+export type EmailChangeAddressNotAllowedErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_ADDRESS_NOT_ALLOWED,
+{
+    reason: string
+    platformName?: string
+    domainToAdd?: string
+}
+>
+
+export type EmailChangeBusyErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_BUSY,
+Record<string, never>
+>
+
+export type EmailChangeTooManyCodesErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_TOO_MANY_CODES,
+{
+    limit: 'RESEND_COOLDOWN' | 'ADDRESS_HOURLY_LIMIT'
+}
+>
+
 export type AuthenticationParams = BaseErrorParams<
 ErrorCode.AUTHENTICATION,
 {
@@ -655,6 +691,10 @@ export enum ErrorCode {
     SIGN_UP_DISABLED = 'SIGN_UP_DISABLED',
     LAST_PROJECT = 'LAST_PROJECT',
     SELF_SERVE_TRIAL_ALREADY_USED = 'SELF_SERVE_TRIAL_ALREADY_USED',
+    EMAIL_CHANGE_NOT_ALLOWED = 'EMAIL_CHANGE_NOT_ALLOWED',
+    EMAIL_CHANGE_ADDRESS_NOT_ALLOWED = 'EMAIL_CHANGE_ADDRESS_NOT_ALLOWED',
+    EMAIL_CHANGE_BUSY = 'EMAIL_CHANGE_BUSY',
+    EMAIL_CHANGE_TOO_MANY_CODES = 'EMAIL_CHANGE_TOO_MANY_CODES',
     SYSTEM_PROP_INVALID = 'SYSTEM_PROP_INVALID',
     SYSTEM_PROP_NOT_DEFINED = 'SYSTEM_PROP_NOT_DEFINED',
     TEST_TRIGGER_FAILED = 'TEST_TRIGGER_FAILED',

@@ -99,7 +99,7 @@ export const todoistRestClient = {
       const body: TodoistUpdateTaskRequest = {
         content: params.content,
         description: params.description,
-        labels: params.labels?.length === 0 ? undefined : params.labels,
+        labels: params.clear_labels ? [] : params.labels?.length === 0 ? undefined : params.labels,
         priority: params.priority,
         ...dueDateParams(params.due_date),
       };
@@ -307,6 +307,7 @@ type TasksCreateParams = {
 type TasksUpdateParams = {
   token: string;
   task_id: string;
+  clear_labels?: boolean;
 } & TodoistUpdateTaskRequest;
 
 type TasksListParams = {
@@ -364,15 +365,11 @@ type CompletedByDatePage = {
 };
 
 const dueDateParams = (dueDate?: string) => {
-  if (dueDate) {
-    const parsedDate = Date.parse(dueDate);
-    if (isNaN(parsedDate)) {
-      return { due_string: dueDate };
-    } else if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
-      return { due_date: dueDate };
-    } else {
-      return { due_datetime: new Date(parsedDate).toISOString() };
-    }
+  if (!dueDate) {
+    return {};
   }
-  return {};
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return { due_date: dueDate };
+  }
+  return { due_string: dueDate };
 };

@@ -1,0 +1,10 @@
+{
+  "Send WhatsApp messages from your WhatsAble account": "從您的 WhatsAble 帳戶傳送 WhatsApp 訊息",
+  "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.": "若要取得您的 API 金鑰：\n1. 登入您的 WhatsAble 儀表板。\n2. 在側邊欄中開啟 **API keys**。\n3. 在金鑰上選擇 **Reveal**，或 **Create API key**，然後將其複製。\n\n您需要 Pro 或 Agency 方案，以及已連結的 WhatsApp 號碼。",
+  "Send Message": "Send Message",
+  "Send a WhatsApp text message to a phone number.": "傳送 WhatsApp 簡訊到電話號碼。",
+  "To": "To",
+  "Message": "Message",
+  "Phone number with country code, starting with +.": "帶國碼的電話號碼，請以 + 開頭。",
+  "Delivers only if the recipient messaged you in the last 24 hours.": "只有在收件者於過去 24 小時內傳訊息給您時才會送達。"
+}
