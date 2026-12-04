@@ -152,7 +152,7 @@ export type GetAgentConfigRequest = {
 
 export type ResolvedAiToolConfig = {
     provider: string
-    apiKey: string
+    apiKey?: string
     config?: Record<string, unknown>
 }
 
@@ -253,6 +253,7 @@ export type ReadAgentFileRequest = {
     projectId?: string
     conversationId: string
     fileId: string
+    markReadForRunId?: string
 }
 
 export type SaveAgentFileResponse = {

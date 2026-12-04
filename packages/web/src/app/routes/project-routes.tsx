@@ -29,7 +29,6 @@ const FlowBuilderPage = lazyWithRetry(
   () => import('./flows/id').then((m) => ({ default: m.FlowBuilderPage })),
   'flow-builder',
 );
-const AnalyticsPage = lazyWithRetry(() => import('./impact'), 'analytics');
 const McpServerPage = lazyWithRetry(() => import('./mcp-server'), 'mcp-server');
 const ProjectReleasesPage = lazyWithRetry(
   () =>
@@ -271,17 +270,6 @@ export const projectRoutes = [
     handle: shellHandles.projectWithHeader,
     element: <SettingsRerouter></SettingsRerouter>,
   }),
-  {
-    path: '/impact',
-    handle: shellHandles.project,
-    element: (
-      <PageTitle title="Impact">
-        <SuspenseWrapper>
-          <AnalyticsPage />
-        </SuspenseWrapper>
-      </PageTitle>
-    ),
-  },
   {
     path: '/mcp-server/pieces',
     handle: shellHandles.project,

@@ -20,6 +20,24 @@ describe('jobSummary.renameSummary', () => {
     })
 })
 
+describe('jobSummary.afterSyncSummary', () => {
+    it('lists the re-created strings and the pre-translation runs', () => {
+        const summary = jobSummary.afterSyncSummary({
+            journalEntries: [
+                { kind: 'restore', status: 'restored', pieceName: 'community/clearbit', fileId: 5, stringId: 1, textBefore: { identifier: 'Company', text: 'Company' }, textAfter: { identifier: 'Company, e.g. "Stripe".', text: 'Company, e.g. "Stripe".' } },
+                { kind: 'restore', status: 'kept-by-sync', pieceName: 'community/clearbit', fileId: 5, stringId: 2, textBefore: { identifier: 'Set to Yes.', text: 'Set to Yes.' }, textAfter: { identifier: 'Set to "Yes".', text: 'Set to "Yes".' } },
+                { kind: 'pre-translation', status: 'finished', pieceName: '', preTranslationMethod: 'ai', languages: ['ja', 'de'], fileIds: [5, 6] },
+            ],
+            totals: { restored: 1, keptBySync: 1, notSynced: 0, preTranslated: 1, failed: 0 },
+        })
+
+        expect(summary).toContain('Translations put back on re-created strings: 1. Kept by the sync: 1. Not synced yet: 0. Pre-translation runs finished: 1. Failed: 0.')
+        expect(summary).toContain('| community/clearbit | Company, e.g. "Stripe". | restored |')
+        expect(summary).not.toContain('Set to "Yes".')
+        expect(summary).toContain('| ai | ja, de | 2 | finished |')
+    })
+})
+
 describe('jobSummary.undoSummary', () => {
     it('says how many renames went back and how many failed', () => {
         expect(jobSummary.undoSummary({ totals: { undone: 2, failed: 1 } })).toBe('## Crowdin rename undo\n\n2 renamed back, 1 failed.\n')

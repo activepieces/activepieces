@@ -10,6 +10,7 @@ import {
 } from '@activepieces/shared';
 
 import {
+  ChatStatus,
   CreditsSeverity,
   DomainVerificationStatus,
   HandlerFlowStatus,
@@ -63,6 +64,7 @@ function colorsOf(status: Status): StatusColors {
     case HealthCheckStatus.FAILED:
     case SecretManagerStatus.DISCONNECTED:
     case BatchChildStatus.FAILED_TO_START:
+    case ChatStatus.FAILED:
       return DANGER;
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
@@ -74,6 +76,8 @@ function colorsOf(status: Status): StatusColors {
       return WARNING;
     case SaveBarStatus.LOCKED:
     case StepNodeBadgeStatus.TESTING:
+    case ChatStatus.WORKING:
+    case ChatStatus.NEEDS_YOU:
       return ACCENT;
     case FlowRunStatus.QUEUED:
     case FlowRunStatus.PAUSED:
@@ -91,6 +95,8 @@ function colorsOf(status: Status): StatusColors {
     case BatchChildStatus.NEVER_STARTED:
     case BatchChildStatus.DID_NOT_RUN:
     case BatchChildStatus.LOGS_UNAVAILABLE:
+    case ChatStatus.INTERRUPTED:
+    case ChatStatus.UNREAD:
       return NEUTRAL;
     case FlowRunStatus.RUNNING:
     case StepOutputStatus.RUNNING:
@@ -183,7 +189,8 @@ export type Status =
   | DomainVerificationStatus
   | SecretManagerStatus
   | SaveBarStatus
-  | BatchChildStatus;
+  | BatchChildStatus
+  | ChatStatus;
 
 export type StatusColors = {
   text: string;
