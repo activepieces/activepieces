@@ -9,7 +9,7 @@ export const cloroAuth = PieceAuth.SecretText({
 2. Go to **API Keys** and create a key.
 3. Copy the key and paste it here.
 
-The free plan includes 500 credits each month.`,
+The free plan has up to 3,000 free credits each month.`,
   required: true,
   validate: async ({ auth }) => {
     try {
