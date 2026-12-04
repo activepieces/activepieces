@@ -144,7 +144,7 @@
   ".xlsx is added if missing.": "新しいワークブックの名前です。.xlsx が付いていないときは、自動で付きます。",
   "1 is column A, 2 is column B.": "クリアする列の番号です（A列は1、B列は2のように、1から数えます）。",
   "Cleared cells cannot be restored.": "クリアされたセルは復元できません。",
-  "Cells in A1 notation, in capitals.": "A1 形式のセル、英大文字で。",
+  "Cells in A1 notation, such as A1:C10, A:C or 2:5.": "A1表記のセル。たとえば、A1:C10、A:C、または2:5。",
   "Rows below move up. This cannot be undone.": "下の行が上に移動します。これは元に戻せません。",
   "Empty lets Excel pick a name.": "空欄にすると Excel が名前を選択します。",
   "Written to row 1 and turned into a table.": "任意。1行目に入れる見出し（ヘッダー）の一覧です。この見出しからテーブルが作られます。",
