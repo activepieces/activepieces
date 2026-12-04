@@ -144,7 +144,7 @@
   ".xlsx is added if missing.": ".xlsx wordt toegevoegd als dit ontbreekt.",
   "1 is column A, 2 is column B.": "1 is kolom A, 2 is kolom B.",
   "Cleared cells cannot be restored.": "Gewiste cellen kunnen niet worden hersteld.",
-  "Cells in A1 notation, in capitals.": "Cellen in A1-notatie, in hoofdletters.",
+  "Cells in A1 notation, such as A1:C10, A:C or 2:5.": "Cellen in A1-notatie, zoals A1:C10, A:C of 2:5.",
   "Rows below move up. This cannot be undone.": "Rijen eronder schuiven omhoog. Dit kan niet ongedaan worden gemaakt.",
   "Empty lets Excel pick a name.": "Leeg laat Excel een naam kiezen.",
   "Written to row 1 and turned into a table.": "Geschreven naar rij 1 en omgezet in een tabel.",
