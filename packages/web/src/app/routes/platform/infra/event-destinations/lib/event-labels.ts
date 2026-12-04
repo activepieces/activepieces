@@ -32,6 +32,7 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.USER_SIGNED_IN]: t('User signed in'),
     [ApplicationEventName.USER_PASSWORD_RESET]: t('User password reset'),
     [ApplicationEventName.USER_EMAIL_VERIFIED]: t('User email verified'),
+    [ApplicationEventName.USER_EMAIL_CHANGED]: t('User email changed'),
     [ApplicationEventName.SIGNING_KEY_CREATED]: t('Signing key created'),
     [ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED]: t(
       'Audit log retention updated',
@@ -65,10 +66,15 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.SAML_CONNECTION_REPLACED]: t(
       'SAML connection replaced',
     ),
-    [ApplicationEventName.SSO_DISABLED]: t('Single sign-on disabled'),
+    [ApplicationEventName.SSO_DISABLED]: t('Single sign-on turned off'),
+    [ApplicationEventName.SAML_ENABLED]: t('Single sign-on turned on'),
+    [ApplicationEventName.SAML_SETUP_REMOVED]: t('SAML setup deleted'),
     [ApplicationEventName.PROJECT_ROLE_CREATED]: t('Project role created'),
     [ApplicationEventName.PROJECT_ROLE_UPDATED]: t('Project role updated'),
     [ApplicationEventName.PROJECT_ROLE_DELETED]: t('Project role deleted'),
+    [ApplicationEventName.USER_INVITATION_SENT]: t('Invitation sent'),
+    [ApplicationEventName.USER_INVITATION_ACCEPTED]: t('Invitation accepted'),
+    [ApplicationEventName.USER_INVITATION_DELETED]: t('Invitation deleted'),
     [ApplicationEventName.PROJECT_RELEASE_CREATED]: t(
       'Project release created',
     ),
@@ -83,6 +89,13 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.FLOW_APPROVAL_REJECTED]: t('Flow approval rejected'),
     [ApplicationEventName.FLOW_APPROVAL_WITHDRAWN]: t(
       'Flow approval withdrawn',
+    ),
+    [ApplicationEventName.OFFICIAL_PIECE_ADDED]: t('Official piece added'),
+    [ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED]: t(
+      'Official piece minor version added',
+    ),
+    [ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED]: t(
+      'Official piece patch version added',
     ),
   };
 };

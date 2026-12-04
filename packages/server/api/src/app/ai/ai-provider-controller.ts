@@ -7,10 +7,12 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiModelOptionsService } from './ai-model-options-service'
 import { aiProviderService } from './ai-provider-service'
 
 export const aiProviderController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/setup-ai-providers'))
     app.get('/', ListAIProvidersForProject, async (request) => {
         return aiProviderService(app.log).listForProject({
             platformId: request.principal.platform.id,
@@ -69,6 +71,12 @@ export const aiProviderController: FastifyPluginAsyncZod = async (app) => {
             providerId: request.params.id,
         })
         return { status }
+    })
+    app.post('/:id/refresh-models', RefreshAIProviderModels, async (request) => {
+        return aiProviderService(app.log).refreshModels({
+            platformId: request.principal.platform.id,
+            providerId: request.params.id,
+        })
     })
     app.post('/:id', UpdateAIProvider, async (request) => {
         const platformId = request.principal.platform.id
@@ -219,6 +227,7 @@ const ListModels = {
 const CreateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
     schema: {
@@ -232,8 +241,27 @@ const CreateAIProvider = {
     },
 }
 
+const RefreshAIProviderModels = {
+    config: {
+        mcp: { writableFields: [] },
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+    },
+    schema: {
+        tags: ['ai-providers'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Read the model list of an AI provider key again from the provider, save it, and return the models.',
+        params: z.object({
+            id: z.string(),
+        }),
+        response: {
+            [StatusCodes.OK]: z.array(AIProviderModel),
+        },
+    },
+}
+
 const RecheckAIProvider = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {
@@ -254,6 +282,7 @@ const RecheckAIProvider = {
 const UpdateAIProvider = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { writableFields: ['displayName', 'modelScope', 'modelIds'] },
     },
     schema: {
         tags: ['ai-providers'],
@@ -271,6 +300,7 @@ const UpdateAIProvider = {
 
 const DeleteAIProvider = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

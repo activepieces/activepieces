@@ -4,13 +4,14 @@ import { z } from 'zod'
 import * as zMini from 'zod/mini'
 import { UserIdentityProvider } from '../../core/authentication/user-identity'
 import { UserWithMetaInformation } from '../../core/user/user'
+import { UserInvitation } from '../../management/invitations'
 import { SigningKey } from '../signing-key'
 export const ListAuditEventsRequest = z.object({
     limit: z.coerce.number().optional(),
     cursor: z.string().optional(),
     action: OptionalArrayFromQuery(z.string()),
     projectId: OptionalArrayFromQuery(z.string()),
-    userId: z.string().optional(),
+    userId: OptionalArrayFromQuery(z.string()),
     createdBefore: z.string().optional(),
     createdAfter: z.string().optional(),
     order: z.enum(['ASC', 'DESC']).optional(),
@@ -51,6 +52,10 @@ export enum ApplicationEventName {
     USER_SIGNED_IN = 'user.signed.in',
     USER_PASSWORD_RESET = 'user.password.reset',
     USER_EMAIL_VERIFIED = 'user.email.verified',
+    USER_EMAIL_CHANGED = 'user.email.changed',
+    USER_INVITATION_SENT = 'user.invitation.sent',
+    USER_INVITATION_ACCEPTED = 'user.invitation.accepted',
+    USER_INVITATION_DELETED = 'user.invitation.deleted',
     SIGNING_KEY_CREATED = 'signing.key.created',
     AUDIT_LOG_RETENTION_UPDATED = 'audit.log.retention.updated',
     EMAIL_SIGN_IN_ENABLED = 'authentication.email.enabled',
@@ -69,6 +74,8 @@ export enum ApplicationEventName {
     SAML_CONNECTED = 'sso.saml.connected',
     SAML_CONNECTION_REPLACED = 'sso.saml.replaced',
     SSO_DISABLED = 'sso.saml.disabled',
+    SAML_ENABLED = 'sso.saml.enabled',
+    SAML_SETUP_REMOVED = 'sso.saml.removed',
     PROJECT_ROLE_CREATED = 'project.role.created',
     PROJECT_ROLE_DELETED = 'project.role.deleted',
     PROJECT_ROLE_UPDATED = 'project.role.updated',
@@ -78,6 +85,9 @@ export enum ApplicationEventName {
     FLOW_APPROVAL_GRANTED = 'flow.approval.granted',
     FLOW_APPROVAL_REJECTED = 'flow.approval.rejected',
     FLOW_APPROVAL_WITHDRAWN = 'flow.approval.withdrawn',
+    OFFICIAL_PIECE_ADDED = 'official_piece.added',
+    OFFICIAL_PIECE_MINOR_VERSION_ADDED = 'official_piece.minor_version.added',
+    OFFICIAL_PIECE_PATCH_VERSION_ADDED = 'official_piece.patch_version.added',
 }
 
 const BaseAuditEventProps = {
@@ -510,6 +520,16 @@ export const UserEmailVerifiedEvent = z.object({
 })
 export type UserEmailVerifiedEvent = z.infer<typeof UserEmailVerifiedEvent>
 
+export const UserEmailChangedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.USER_EMAIL_CHANGED),
+    data: AuthenticationEventData.extend({
+        previousEmail: z.string(),
+        newEmail: z.string(),
+    }),
+})
+export type UserEmailChangedEvent = z.infer<typeof UserEmailChangedEvent>
+
 export const SignUpEvent = z.object({
     ...BaseAuditEventProps,
     action: z.literal(ApplicationEventName.USER_SIGNED_UP),
@@ -564,6 +584,8 @@ export const AuthenticationSettingEvent = z.object({
         z.literal(ApplicationEventName.SAML_CONNECTED),
         z.literal(ApplicationEventName.SAML_CONNECTION_REPLACED),
         z.literal(ApplicationEventName.SSO_DISABLED),
+        z.literal(ApplicationEventName.SAML_ENABLED),
+        z.literal(ApplicationEventName.SAML_SETUP_REMOVED),
     ]),
     data: z.object({}),
 })
@@ -608,6 +630,30 @@ export const ProjectRoleEvent = z.object({
 })
 
 export type ProjectRoleEvent = z.infer<typeof ProjectRoleEvent>
+
+export const UserInvitationEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.union([
+        z.literal(ApplicationEventName.USER_INVITATION_SENT),
+        z.literal(ApplicationEventName.USER_INVITATION_ACCEPTED),
+        z.literal(ApplicationEventName.USER_INVITATION_DELETED),
+    ]),
+    data: z.object({
+        invitation: zMini.pick(UserInvitation, {
+            id: true,
+            email: true,
+            type: true,
+            platformRole: true,
+            projectId: true,
+        }),
+        projectRole: Nullable(zMini.pick(ProjectRole, {
+            id: true,
+            name: true,
+        })),
+    }),
+})
+
+export type UserInvitationEvent = z.infer<typeof UserInvitationEvent>
 
 export const ProjectReleaseEvent = z.object({
     ...BaseAuditEventProps,
@@ -686,6 +732,47 @@ export const FlowApprovalEvent = z.object({
 })
 export type FlowApprovalEvent = z.infer<typeof FlowApprovalEvent>
 
+export const PieceChangeType = z.enum(['new', 'minor', 'patch'])
+export type PieceChangeType = z.infer<typeof PieceChangeType>
+
+export const OfficialPieceEventData = z.object({
+    piece: z.object({
+        name: z.string(),
+        displayName: z.string(),
+        version: z.string(),
+        previousVersion: Nullable(z.string()),
+        changeType: PieceChangeType,
+        pieceType: z.enum(['OFFICIAL', 'CUSTOM']),
+        minimumSupportedRelease: Nullable(z.string()),
+        maximumSupportedRelease: Nullable(z.string()),
+        deprecated: z.boolean(),
+    }),
+})
+export type OfficialPieceEventData = z.infer<typeof OfficialPieceEventData>
+
+export const OfficialPieceAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPieceAddedEvent = z.infer<typeof OfficialPieceAddedEvent>
+
+export const OfficialPieceMinorVersionAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPieceMinorVersionAddedEvent = z.infer<typeof OfficialPieceMinorVersionAddedEvent>
+
+export const OfficialPiecePatchVersionAddedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED),
+    data: OfficialPieceEventData,
+})
+export type OfficialPiecePatchVersionAddedEvent = z.infer<typeof OfficialPiecePatchVersionAddedEvent>
+
+export type OfficialPieceEvent = OfficialPieceAddedEvent | OfficialPieceMinorVersionAddedEvent | OfficialPiecePatchVersionAddedEvent
+
 export const ApplicationEvent = z.union([
     AgentAuditEvent,
     AgentActionExecutedEvent,
@@ -702,6 +789,7 @@ export const ApplicationEvent = z.union([
     FlowRunEvent,
     AuthenticationEvent,
     UserSignedInEvent,
+    UserEmailChangedEvent,
     FolderEvent,
     SignUpEvent,
     SigningKeyEvent,
@@ -709,9 +797,13 @@ export const ApplicationEvent = z.union([
     AuthenticationSettingEvent,
     AuthenticationDomainEvent,
     ProjectRoleEvent,
+    UserInvitationEvent,
     ProjectReleaseEvent,
     ProjectReplacedEvent,
     FlowApprovalEvent,
+    OfficialPieceAddedEvent,
+    OfficialPieceMinorVersionAddedEvent,
+    OfficialPiecePatchVersionAddedEvent,
 ])
 
 export type ApplicationEvent = z.infer<typeof ApplicationEvent>
@@ -790,6 +882,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `User ${event.userEmail} reset password`
         case ApplicationEventName.USER_EMAIL_VERIFIED:
             return `User ${event.userEmail} verified email`
+        case ApplicationEventName.USER_EMAIL_CHANGED:
+            return `User changed their email from ${event.data.previousEmail} to ${event.data.newEmail}`
         case ApplicationEventName.USER_SIGNED_UP:
             return summarizeSignUp(event)
         case ApplicationEventName.SIGNING_KEY_CREATED:
@@ -831,7 +925,17 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
             return 'SAML identity provider connection replaced'
         case ApplicationEventName.SSO_DISABLED:
-            return 'Single sign-on disabled'
+            return 'Single sign-on turned off'
+        case ApplicationEventName.SAML_ENABLED:
+            return 'Single sign-on turned on'
+        case ApplicationEventName.SAML_SETUP_REMOVED:
+            return 'SAML setup deleted'
+        case ApplicationEventName.USER_INVITATION_SENT:
+            return `Invited ${event.data.invitation.email}`
+        case ApplicationEventName.USER_INVITATION_ACCEPTED:
+            return `${event.data.invitation.email} accepted the invitation`
+        case ApplicationEventName.USER_INVITATION_DELETED:
+            return `Deleted the invitation for ${event.data.invitation.email}`
         case ApplicationEventName.PROJECT_ROLE_CREATED:
             return `${event.data.projectRole.name} is created`
         case ApplicationEventName.PROJECT_ROLE_UPDATED:
@@ -855,6 +959,11 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `Approval rejected for flow ${event.data.flowDisplayName ?? event.data.flowId}${event.data['rejectionReason'] ? ` (${event.data['rejectionReason']})` : ''}`
         case ApplicationEventName.FLOW_APPROVAL_WITHDRAWN:
             return `Approval request withdrawn for flow ${event.data.flowDisplayName ?? event.data.flowId}`
+        case ApplicationEventName.OFFICIAL_PIECE_ADDED:
+            return `Piece ${event.data.piece.displayName} added`
+        case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED:
+        case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED:
+            return `Piece ${event.data.piece.displayName} updated ${event.data.piece.previousVersion} → ${event.data.piece.version}`
     }
 }
 
