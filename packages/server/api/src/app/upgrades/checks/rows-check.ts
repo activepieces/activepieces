@@ -51,8 +51,9 @@ function buildQuery({ check, entity, platformId }: { check: UpgradeRowsCheck, en
     const scoped = entity.scope === ReadableEntityScope.PLATFORM
         ? { from: `FROM ${table} t`, where: 't."platformId" = $1' }
         : { from: `FROM ${table} t INNER JOIN "project" p ON p."id" = t."projectId"`, where: 'p."platformId" = $1 AND p."deleted" IS NULL' }
+    const notDeleted = isNil(entity.deletedColumn) ? [] : [`t.${escape({ name: entity.deletedColumn })} IS NULL`]
     const conditions = check.where.map((condition) => conditionSql({ condition, target: column({ entity, name: condition.column }), bind }))
-    return { from: scoped.from, where: [scoped.where, ...conditions].join(' AND '), params }
+    return { from: scoped.from, where: [scoped.where, ...notDeleted, ...conditions].join(' AND '), params }
 }
 
 function conditionSql({ condition, target, bind }: { condition: UpgradeRowsCondition, target: string, bind: (value: unknown) => string }): string {

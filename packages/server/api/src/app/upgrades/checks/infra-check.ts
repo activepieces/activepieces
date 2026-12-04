@@ -65,7 +65,7 @@ async function privilegeMatches({ privilege }: { privilege: UpgradeCheckInfraPri
 }
 
 async function settingMatches({ check }: { check: Extract<UpgradeInfraCheck, { probe: 'setting' }> }): Promise<UpgradeCheckMatch[]> {
-    const row = await select<SettingRow>({ sql: 'SELECT setting AS "value" FROM pg_settings WHERE name = $1', params: [check.setting] })
+    const row = await select<SettingRow>({ sql: 'SELECT reset_val AS "value" FROM pg_settings WHERE name = $1', params: [check.setting] })
     if (isNil(row) || !comparisonMatches({ check, value: row.value })) {
         return []
     }
