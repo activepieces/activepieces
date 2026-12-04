@@ -63,7 +63,12 @@ An instance fetched a feed whose signature does not verify with its built-in key
 
    It prints `verified`, `mismatch` or `invalid`.
 2. If our published copy verifies, the customer is behind a mirror or proxy that changed the file. Ask them what serves `AP_RELEASE_FEED_URL`.
-3. If our published copy does not verify, someone changed the bucket. Rotate the R2 key (**R2 → Manage API tokens**, then update the `RELEASE_FEED_R2_*` secrets), then republish with **Actions → Publish Release Feed → Run workflow** on `main`.
+3. If our published copy does not verify, someone changed the bucket. The publisher refuses to merge a feed it cannot verify, so republishing alone stops with "not signed by any embedded release-feed key". Recover like this:
+   1. Rotate the R2 key: **R2 → Manage API tokens**, create a new Object Read & Write token for `activepieces-releases`, update the `RELEASE_FEED_R2_*` secrets in the `release-feed` environment, and delete the old token.
+   2. Delete the tampered files: **R2 → `activepieces-releases` → Objects**, delete `releases.json` and `releases.json.sig`.
+   3. Run **Actions → Publish Release Feed → Run workflow** on `main`. With no published copy, it publishes `releases.json` from `main`, signed.
+   4. Releases published since the last merged bot PR are not in `main`'s `releases.json` yet. Rerun **Add Release To Feed** for each of those tags (the bucket's copy of them can't be trusted).
+   5. If the signing key may also have leaked, rotate it too (below).
 
 "Unverified" on its own (the `.sig` was missing or did not match the feed) usually means a publish was in flight and clears on the next fetch.
 
