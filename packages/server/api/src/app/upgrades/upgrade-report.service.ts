@@ -31,11 +31,12 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
                 items.push(review({ note, reason: UpgradeReviewReason.NO_CHECK }))
                 continue
             }
-            if (checksRun >= MAX_CHECKS_PER_REPORT) {
+            const checks = leafCount({ node: note.check })
+            if (checksRun + checks > MAX_CHECKS_PER_REPORT) {
                 items.push(review({ note, reason: UpgradeReviewReason.CHECK_LIMIT }))
                 continue
             }
-            checksRun++
+            checksRun += checks
             const result = await upgradeCheckEngine(log).evaluate({ platformId, note: { id: note.id, release: note.release, impact: note.impact, check: note.check } })
             items.push(fromResult({ note, result }))
         }
@@ -53,6 +54,13 @@ function notesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[
         .sort((a, b) => releaseVersion.compare({ a: a.tag, b: b.tag }))
     const notes = inRange.flatMap((entry) => entry.notes.map((note) => ({ ...note, release: entry.tag })))
     return notes.filter((note, index) => notes.findIndex((other) => other.id === note.id) === index)
+}
+
+function leafCount({ node }: { node: unknown }): number {
+    if (typeof node !== 'object' || node === null || !('checks' in node) || !Array.isArray(node.checks)) {
+        return 1
+    }
+    return Math.max(1, node.checks.reduce((total: number, child: unknown) => total + leafCount({ node: child }), 0))
 }
 
 function fromResult({ note, result }: { note: ReportNote, result: UpgradeCheckResult }): UpgradeReportItem {

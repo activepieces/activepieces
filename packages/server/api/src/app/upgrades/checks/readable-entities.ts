@@ -22,8 +22,7 @@ function derive({ entities }: { entities: EntityShape[] }): ReadableEntityCatalo
     const classified = entities.map((entity) => ({ entity, scope: scopeOf({ entity }), exclusion: upgradeRowsRules.exclusionOf({ entity: entity.name }) }))
     return {
         readable: classified.flatMap(({ entity, scope, exclusion }) => isNil(scope) || !isNil(exclusion) ? [] : [{
-            name: entity.name,
-            tableName: entity.tableName,
+            ...entity,
             scope,
             columns: entity.columns.filter((column) => !upgradeRowsRules.isSecretColumn({ entity: entity.name, column: column.name })),
         }]),
@@ -89,6 +88,7 @@ function shapeOf({ metadata }: { metadata: EntityMetadata }): EntityShape {
     return {
         name: metadata.name,
         tableName: metadata.tableName,
+        deletedColumn: metadata.deleteDateColumn?.databaseName ?? null,
         columns: metadata.columns.map((column) => ({
             name: column.propertyName,
             databaseName: column.databaseName,
@@ -129,6 +129,7 @@ export type ReadableColumn = {
 export type EntityShape = {
     name: string
     tableName: string
+    deletedColumn: string | null
     columns: ReadableColumn[]
 }
 

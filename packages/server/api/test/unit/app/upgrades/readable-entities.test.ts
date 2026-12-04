@@ -58,5 +58,5 @@ describe('readable entities from the TypeORM metadata', () => {
 })
 
 function entity({ name, columns }: { name: string, columns: string[] }): EntityShape {
-    return { name, tableName: name, columns: columns.map((column) => ({ name: column, databaseName: column, kind: ReadableColumnKind.SCALAR })) }
+    return { name, tableName: name, deletedColumn: null, columns: columns.map((column) => ({ name: column, databaseName: column, kind: ReadableColumnKind.SCALAR })) }
 }
