@@ -144,7 +144,7 @@
   ".xlsx is added if missing.": ".xlsx est ajouté s'il manque.",
   "1 is column A, 2 is column B.": "1 correspond à la colonne A, 2 à la colonne B.",
   "Cleared cells cannot be restored.": "Les cellules effacées ne peuvent pas être restaurées.",
-  "Cells in A1 notation, in capitals.": "Cellules en notation A1, en majuscules.",
+  "Cells in A1 notation, such as A1:C10, A:C or 2:5.": "Cellules en notation A1, comme A1:C10, A:C ou 2:5.",
   "Rows below move up. This cannot be undone.": "Les lignes en dessous remontent. Cette action est irréversible.",
   "Empty lets Excel pick a name.": "Vide laisse Excel choisir un nom.",
   "Written to row 1 and turned into a table.": "Écrit à la ligne 1 et converti en table.",
