@@ -7,7 +7,7 @@ import { UpdateActionRequest } from './index'
 import { updateStepUtil } from './update-step-util'
 
 function _updateAction(flowVersion: FlowVersion, request: UpdateActionRequest): FlowVersion {
-    const next = flowStructureUtil.transferFlow(flowVersion, (stepToUpdate) => {
+    const next = flowStructureUtil.transferFlowInPlace(flowVersion, (stepToUpdate) => {
         if (stepToUpdate.name !== request.name) {
             return stepToUpdate
         }

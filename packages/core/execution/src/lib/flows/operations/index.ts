@@ -333,120 +333,125 @@ export const flowOperations = {
     getActionsForCopy: _getActionsForCopy,
     getOperationsForPaste: _getOperationsForPaste,
     apply(flowVersion: FlowVersion, operation: FlowOperationRequest): FlowVersion {
-        let clonedVersion: FlowVersion = JSON.parse(JSON.stringify(flowVersion))
-        switch (operation.type) {
-            case FlowOperationType.MOVE_ACTION: {
-                const operations: FlowOperationRequest[] = _moveAction(clonedVersion, operation.request)
-                operations.forEach((operation) => {
-                    clonedVersion = flowOperations.apply(clonedVersion, operation)
-                })
-                break
-            }
-            case FlowOperationType.CHANGE_NAME:
-                clonedVersion.displayName = operation.request.displayName
-                break
-            case FlowOperationType.DUPLICATE_BRANCH: {
-                const operations = _duplicateBranch(operation.request.stepName, operation.request.branchIndex, clonedVersion)
-                operations.forEach((operation) => {
-                    clonedVersion = flowOperations.apply(clonedVersion, operation)
-                })
-                break
-            }
-            case FlowOperationType.DUPLICATE_ACTION: {
-                const operations = _duplicateStep(operation.request.stepName, clonedVersion)
-                operations.forEach((operation) => {
-                    clonedVersion = flowOperations.apply(clonedVersion, operation)
-                })
-                break
-            }
-            case FlowOperationType.LOCK_FLOW:
-                clonedVersion.state = FlowVersionState.LOCKED
-                break
-            case FlowOperationType.ADD_ACTION: {
-                if (operation.request.action.type === FlowActionType.PIECE) {
-                    operation.request.action.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.action.settings.pieceVersion)
-                }
-                if (operation.request.action.type === FlowActionType.CODE) {
-                    operation.request.action.settings.useDeno = true
-                }
-                clonedVersion = _addAction(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.DELETE_ACTION: {
-                clonedVersion = _deleteAction(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.UPDATE_TRIGGER: {
-                if (operation.request.type === FlowTriggerType.PIECE) {
-                    operation.request.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.settings.pieceVersion)
-                }
-                clonedVersion = _updateTrigger(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.ADD_BRANCH: {
-                clonedVersion = _addBranch(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.DELETE_BRANCH: {
-                clonedVersion = _deleteBranch(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.UPDATE_ACTION: {
-                if (operation.request.type === FlowActionType.PIECE) {
-                    operation.request.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.settings.pieceVersion)
-                }
-                if (operation.request.type === FlowActionType.CODE) {
-                    operation.request.settings.useDeno = true
-                }
-                clonedVersion = _updateAction(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.IMPORT_FLOW: {
-                const operations = _importFlow(clonedVersion, operation.request)
-                operations.forEach((operation) => {
-                    clonedVersion = flowOperations.apply(clonedVersion, operation)
-                })
-                break
-            }
-            case FlowOperationType.SET_SKIP_ACTION: {
-                clonedVersion = _skipAction(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.MOVE_BRANCH: {
-                clonedVersion = _moveBranch(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.UPDATE_NOTE: {
-                clonedVersion = notesOperations.updateNote(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.DELETE_NOTE: {
-                clonedVersion = notesOperations.deleteNote(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.ADD_NOTE: {
-                clonedVersion = notesOperations.addNote(clonedVersion, operation.request)
-                break
-            }
-            case FlowOperationType.UPDATE_SAMPLE_DATA_INFO: {
-                clonedVersion = _updateSampleDataInfo(clonedVersion, operation.request)
-                break
-            }
-            default:
-                break
-        }
-        if (hasNestedBatch(clonedVersion) && !hasNestedBatch(flowVersion)) {
-            throw new ActivepiecesError({
-                code: ErrorCode.FLOW_OPERATION_INVALID,
-                params: {
-                    message: 'A Process in Batches step cannot be placed inside another Process in Batches step',
-                },
-            })
-        }
-        const skippedStepNames = flowStructureUtil.getSkippedStepNames({ trigger: clonedVersion.trigger })
-        clonedVersion.valid = flowStructureUtil.getAllSteps(clonedVersion.trigger).every((step) => step.valid || skippedStepNames.has(step.name))
-        return clonedVersion
+        return applyToOwnedVersion(JSON.parse(JSON.stringify(flowVersion)), operation)
     },
+}
+
+function applyToOwnedVersion(ownedVersion: FlowVersion, operation: FlowOperationRequest): FlowVersion {
+    const hadNestedBatch = hasNestedBatch(ownedVersion)
+    let updatedVersion: FlowVersion = ownedVersion
+    switch (operation.type) {
+        case FlowOperationType.MOVE_ACTION: {
+            const operations: FlowOperationRequest[] = _moveAction(updatedVersion, operation.request)
+            operations.forEach((operation) => {
+                updatedVersion = applyToOwnedVersion(updatedVersion, operation)
+            })
+            break
+        }
+        case FlowOperationType.CHANGE_NAME:
+            updatedVersion.displayName = operation.request.displayName
+            break
+        case FlowOperationType.DUPLICATE_BRANCH: {
+            const operations = _duplicateBranch(operation.request.stepName, operation.request.branchIndex, updatedVersion)
+            operations.forEach((operation) => {
+                updatedVersion = applyToOwnedVersion(updatedVersion, operation)
+            })
+            break
+        }
+        case FlowOperationType.DUPLICATE_ACTION: {
+            const operations = _duplicateStep(operation.request.stepName, updatedVersion)
+            operations.forEach((operation) => {
+                updatedVersion = applyToOwnedVersion(updatedVersion, operation)
+            })
+            break
+        }
+        case FlowOperationType.LOCK_FLOW:
+            updatedVersion.state = FlowVersionState.LOCKED
+            break
+        case FlowOperationType.ADD_ACTION: {
+            if (operation.request.action.type === FlowActionType.PIECE) {
+                operation.request.action.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.action.settings.pieceVersion)
+            }
+            if (operation.request.action.type === FlowActionType.CODE) {
+                operation.request.action.settings.useDeno = true
+            }
+            updatedVersion = _addAction(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.DELETE_ACTION: {
+            updatedVersion = _deleteAction(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.UPDATE_TRIGGER: {
+            if (operation.request.type === FlowTriggerType.PIECE) {
+                operation.request.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.settings.pieceVersion)
+            }
+            updatedVersion = _updateTrigger(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.ADD_BRANCH: {
+            updatedVersion = _addBranch(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.DELETE_BRANCH: {
+            updatedVersion = _deleteBranch(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.UPDATE_ACTION: {
+            if (operation.request.type === FlowActionType.PIECE) {
+                operation.request.settings.pieceVersion = flowPieceUtil.getExactVersion(operation.request.settings.pieceVersion)
+            }
+            if (operation.request.type === FlowActionType.CODE) {
+                operation.request.settings.useDeno = true
+            }
+            updatedVersion = _updateAction(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.IMPORT_FLOW: {
+            const operations = _importFlow(updatedVersion, operation.request)
+            operations.forEach((operation) => {
+                updatedVersion = applyToOwnedVersion(updatedVersion, operation)
+            })
+            break
+        }
+        case FlowOperationType.SET_SKIP_ACTION: {
+            updatedVersion = _skipAction(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.MOVE_BRANCH: {
+            updatedVersion = _moveBranch(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.UPDATE_NOTE: {
+            updatedVersion = notesOperations.updateNote(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.DELETE_NOTE: {
+            updatedVersion = notesOperations.deleteNote(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.ADD_NOTE: {
+            updatedVersion = notesOperations.addNote(updatedVersion, operation.request)
+            break
+        }
+        case FlowOperationType.UPDATE_SAMPLE_DATA_INFO: {
+            updatedVersion = _updateSampleDataInfo(updatedVersion, operation.request)
+            break
+        }
+        default:
+            break
+    }
+    if (hasNestedBatch(updatedVersion) && !hadNestedBatch) {
+        throw new ActivepiecesError({
+            code: ErrorCode.FLOW_OPERATION_INVALID,
+            params: {
+                message: 'A Process in Batches step cannot be placed inside another Process in Batches step',
+            },
+        })
+    }
+    const skippedStepNames = flowStructureUtil.getSkippedStepNames({ trigger: updatedVersion.trigger })
+    updatedVersion.valid = flowStructureUtil.getAllSteps(updatedVersion.trigger).every((step) => step.valid || skippedStepNames.has(step.name))
+    return updatedVersion
 }
 
 function hasNestedBatch(flowVersion: FlowVersion): boolean {

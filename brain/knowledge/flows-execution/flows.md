@@ -103,6 +103,11 @@ Flows are the core automation primitive: a versioned directed graph of trigger +
   the flow unchanged, shows no toast, and aborts `handleAddingOrUpdatingStep` before it closes the piece
   selector. Hide the option in the UI; the operation guard only protects the stored flow. The canvas drag layer
   has no such filter: a batch dropped into another batch's body hits the same throw, so the drop does nothing.
+- **Never deep-clone the whole flow inside an operation handler.** `flowOperations.apply` clones once, and the
+  composite operations (`IMPORT_FLOW`, `MOVE_ACTION`, `DUPLICATE_*`) replay one sub-operation per step on that copy,
+  so handlers use `flowStructureUtil.transferFlowInPlace`, not `transferFlow`. A per-step clone is quadratic in step
+  count, and it runs synchronously on the API: editing a published 1,300-step (7.5 MB) flow replays `IMPORT_FLOW` in
+  `createNewDraftIfVersionIsPublished` and froze an API container for 34 s (ENG-1652).
 
 - **A canvas widget must not own anything that has to outlive an orientation change.** `ReactFlow` is keyed by
   `canvasOrientation`, so the orientation toggle remounts every widget on the canvas, `TestFlowWidget` included. The

@@ -5,7 +5,7 @@ import { UpdateSampleDataInfoRequest } from '.'
 
 
 const _updateSampleDataInfo = (flowVersion: FlowVersion, request: UpdateSampleDataInfoRequest) => {
-    return flowStructureUtil.transferFlow(flowVersion, (step) => {
+    return flowStructureUtil.transferFlowInPlace(flowVersion, (step) => {
         if (step.name !== request.stepName) {
             return step
         }

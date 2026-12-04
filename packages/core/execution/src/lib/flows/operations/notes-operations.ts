@@ -4,26 +4,29 @@ import { Note } from '../note'
 import { AddNoteRequest, DeleteNoteRequest, UpdateNoteRequest } from '.'
 
 const _updateNote = (flowVersion: FlowVersion, request: UpdateNoteRequest): FlowVersion => {
-    const newFlowVersion = JSON.parse(JSON.stringify(flowVersion))
-    newFlowVersion.notes = newFlowVersion.notes.map((note: Note) => {
-        if (note.id === request.id) {
-            return { ...note, ...request, updatedAt: dayjs().toISOString() }
-        }
-        return note
-    })
-    return newFlowVersion
+    return {
+        ...flowVersion,
+        notes: flowVersion.notes.map((note: Note) => {
+            if (note.id === request.id) {
+                return { ...note, ...request, updatedAt: dayjs().toISOString() }
+            }
+            return note
+        }),
+    }
 }
 
 const _deleteNote = (flowVersion: FlowVersion, request: DeleteNoteRequest): FlowVersion => {
-    const newFlowVersion = JSON.parse(JSON.stringify(flowVersion))
-    newFlowVersion.notes = newFlowVersion.notes.filter((note: Note) => note.id !== request.id)
-    return newFlowVersion
+    return {
+        ...flowVersion,
+        notes: flowVersion.notes.filter((note: Note) => note.id !== request.id),
+    }
 }
 
 const _addNote = (flowVersion: FlowVersion, request: AddNoteRequest): FlowVersion => {
-    const newFlowVersion = JSON.parse(JSON.stringify(flowVersion))
-    newFlowVersion.notes.push({ ...request, createdAt: dayjs().toISOString(), updatedAt: dayjs().toISOString() })
-    return newFlowVersion
+    return {
+        ...flowVersion,
+        notes: [...flowVersion.notes, { ...request, createdAt: dayjs().toISOString(), updatedAt: dayjs().toISOString() }],
+    }
 }
 
 export const notesOperations = {
