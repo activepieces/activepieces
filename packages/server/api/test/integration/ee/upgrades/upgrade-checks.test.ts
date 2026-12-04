@@ -262,7 +262,7 @@ describe('Upgrade check engine', () => {
             expect((await evaluate({ platformId, check: { schemaVersion: 2, kind: 'env', name: TEST_ENV, op: 'absent' } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
             expect((await evaluate({ platformId, check: { kind: 'env', name: TEST_ENV, op: 'absent' } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
             expect((await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: TEST_ENV, op: 'matches', pattern: 'x' } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
-            expect((await evaluate({ platformId, check: { schemaVersion: 1, kind: 'rows', entity: 'flow', where: [], min: 1, subject: { field: 'flowId', column: 'id' } } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+            expect((await evaluate({ platformId, check: { schemaVersion: 1, kind: 'rows', entity: 'added_in_a_future_release', where: [], min: 1, subject: { field: 'flowId', column: 'id' } } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
 
             const nested = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'anyOf', checks: [{ kind: 'steps', pieceName: SLACK, versionRange: '*' }, { kind: 'egress', host: 'example.com' }] } })
             expect(nested.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
