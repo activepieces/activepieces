@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { FlowVersion } from '@activepieces/shared'
+import { FlowOperationStatus, FlowVersion } from '@activepieces/shared'
 import { SelectQueryBuilder } from 'typeorm'
 import { flowRepo } from '../../flows/flow/flow.repo'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
@@ -28,6 +28,7 @@ async function nextFlows({ platformId, cursor }: { platformId: string, cursor: s
         .innerJoin('project', 'project', 'project.id = flow."projectId"')
         .where('project."platformId" = :platformId', { platformId })
         .andWhere('project.deleted IS NULL')
+        .andWhere('flow."operationStatus" != :deleting', { deleting: FlowOperationStatus.DELETING })
     const paged = cursor === null ? query : query.andWhere('flow.id > :cursor', { cursor })
     return paged.orderBy('flow.id', 'ASC').limit(BATCH_SIZE).getRawMany<FlowRow>()
 }
