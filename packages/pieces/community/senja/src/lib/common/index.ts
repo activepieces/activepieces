@@ -197,9 +197,15 @@ function toMediaItem(item: unknown): Record<string, unknown> | null {
   if (!url) {
     return null;
   }
-  const { alt, ...rest } = value;
+  const { alt, type, ...rest } = value;
   const altText = typeof alt === 'string' ? alt.trim() : '';
-  return altText ? { ...rest, url, alt: altText } : { ...rest, url };
+  const mediaType = MEDIA_TYPES.find((option) => option === type);
+  return {
+    ...rest,
+    url,
+    ...(mediaType ? { type: mediaType } : {}),
+    ...(altText ? { alt: altText } : {}),
+  };
 }
 
 function parseMediaString(item: string): unknown {
@@ -216,6 +222,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const FETCH_ALL_PAGE_SIZE = 1000;
+
+const MEDIA_TYPES: SenjaMediaType[] = ['image', 'video'];
 
 const LINK_GROUPS: { group: string; type: SenjaLinkType }[] = [
   { group: 'forms', type: 'form' },
@@ -235,6 +243,11 @@ export const LINK_TYPE_OPTIONS: { label: string; value: SenjaLinkType }[] = [
   { label: 'Case Studies', value: 'case_study' },
   { label: 'Quick Links', value: 'quick_link' },
   { label: 'Sizzle Reels', value: 'sizzle_reel' },
+];
+
+export const MEDIA_TYPE_OPTIONS: { label: string; value: SenjaMediaType }[] = [
+  { label: 'Image', value: 'image' },
+  { label: 'Video', value: 'video' },
 ];
 
 export const INTEGRATION_OPTIONS = [
@@ -274,6 +287,8 @@ export const INTEGRATION_OPTIONS = [
   { label: 'YouTube', value: 'youtube' },
   { label: 'Zillow', value: 'zillow' },
 ];
+
+export type SenjaMediaType = 'image' | 'video';
 
 export type SenjaLinkType =
   | 'form'

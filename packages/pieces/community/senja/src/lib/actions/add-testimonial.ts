@@ -4,6 +4,7 @@ import { senjaAuth } from '../../';
 import {
   senjaApiCall,
   INTEGRATION_OPTIONS,
+  MEDIA_TYPE_OPTIONS,
   mapTestimonial,
   toMediaItems,
 } from '../common';
@@ -139,18 +140,26 @@ export const addTestimonialAction = createAction({
       required: false,
     }),
     media: Property.Array({
-      displayName: 'Media (Images)',
-      description: 'Images to attach to this testimonial. Add one entry per image.',
+      displayName: 'Media',
+      description: 'Images or videos to attach to this testimonial. Add one entry per file.',
       required: false,
       properties: {
         url: Property.ShortText({
-          displayName: 'Image URL',
-          description: 'Direct link to the image.',
+          displayName: 'Media URL',
+          description: 'Direct link to the image or video file.',
           required: true,
+        }),
+        type: Property.StaticDropdown({
+          displayName: 'Media Type',
+          description: 'Whether this file is an image or a video.',
+          required: false,
+          options: {
+            options: MEDIA_TYPE_OPTIONS,
+          },
         }),
         alt: Property.ShortText({
           displayName: 'Alt Text',
-          description: 'A short description of the image, read by screen readers.',
+          description: 'A short description of the image or video, read by screen readers.',
           required: false,
         }),
       },
