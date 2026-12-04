@@ -24,7 +24,7 @@ import { databaseConnection } from '../../../../src/app/database/database-connec
 import { rowsCheck } from '../../../../src/app/upgrades/checks/rows-check'
 import { upgradeCheckEngine } from '../../../../src/app/upgrades/checks/upgrade-check-engine'
 import { generateMockToken } from '../../../helpers/auth'
-import { createMockConnection, createMockFlow, createMockFlowVersion, mockAndSaveBasicSetup, mockBasicUser } from '../../../helpers/mocks'
+import { createMockConnection, createMockFlow, createMockFlowVersion, createMockProject, mockAndSaveBasicSetup, mockBasicUser } from '../../../helpers/mocks'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -77,6 +77,13 @@ describe('Upgrade checks part 2', () => {
             await databaseConnection().getRepository('flow').save([{ ...euFlow, metadata: { region: 'eu' } }, { ...otherEuFlow, metadata: { region: 'eu' } }, createMockFlow({ projectId, status: FlowStatus.DISABLED })])
             const byRegion = await evaluate({ platformId, check: { kind: 'rows', entity: 'flow', where: [{ op: 'eq', column: 'metadata', path: ['region'], value: 'eu' }], min: 1, subject: { field: 'flowId', column: 'id' } } })
             expect(byRegion.findings.map((finding) => finding.subject)).toEqual([{ flowId: euFlow.id }])
+
+            const byName = { kind: 'rows', entity: 'project', where: [{ op: 'eq', column: 'displayName', value: 'Removed project' }], min: 1, subject: { field: 'flowId', column: 'id' } }
+            const removed = createMockProject({ platformId, ownerId, displayName: 'Removed project' })
+            await databaseConnection().getRepository('project').save(removed)
+            expect((await evaluate({ platformId, check: byName })).status).toBe(UpgradeCheckStatus.AFFECTED)
+            await databaseConnection().getRepository('project').update(removed.id, { deleted: dayjs().toISOString() })
+            expect((await evaluate({ platformId, check: byName })).status).toBe(UpgradeCheckStatus.PASS)
         })
 
         it('refuses excluded entities and secret columns, and reports unknown columns as unsupported', async () => {
@@ -131,6 +138,9 @@ describe('Upgrade checks part 2', () => {
             expect(setting.status).toBe(UpgradeCheckStatus.AFFECTED)
             expect(setting.findings[0].detail).toMatch(/^Postgres setting statement_timeout is \d+$/)
             expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'setting', setting: 'statement_timeout', op: 'in', values: ['not-a-value'] } })).status).toBe(UpgradeCheckStatus.PASS)
+            const connectionTimeout: { value: string }[] = await databaseConnection().query('SELECT setting AS "value" FROM pg_settings WHERE name = $1', ['statement_timeout'])
+            expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'setting', setting: 'statement_timeout', op: 'in', values: [connectionTimeout[0].value] } })).status).toBe(UpgradeCheckStatus.AFFECTED)
+            expect(connectionTimeout[0].value).not.toBe('5000')
             expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'setting', setting: 'ap_not_a_setting', op: 'notIn', values: ['x'] } })).status).toBe(UpgradeCheckStatus.PASS)
 
             const extensionsBefore = await databaseConnection().query('SELECT count(*)::int AS "count" FROM pg_extension')
@@ -175,17 +185,18 @@ describe('Upgrade checks part 2', () => {
             expect(report.items[2]).toMatchObject({ runnableFrom: tagAt(1) })
         })
 
-        it('evaluates at most 200 checks and returns the rest as review', async () => {
+        it('evaluates at most 200 checks, counting each check inside a composite, and returns the rest as review', async () => {
             const ctx = await createTestContext(app!)
-            feed.entries = [entry({ tag: tagAt(1), notes: Array.from({ length: 203 }, (_, index) => note({ id: `note-${index}`, check: envPresent })) })]
+            const composite = note({ id: 'composite', check: { schemaVersion: 1, kind: 'anyOf', checks: [envPresent, envPresent, { kind: 'allOf', checks: [envPresent] }] } })
+            feed.entries = [entry({ tag: tagAt(1), notes: [composite, ...Array.from({ length: 199 }, (_, index) => note({ id: `note-${index}`, check: envPresent }))] })]
 
             const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report', { target: tagAt(1) }))?.json())
 
-            expect(report.items).toHaveLength(203)
+            expect(report.items).toHaveLength(200)
+            expect(report.items[0]).toMatchObject({ noteId: 'composite', status: UpgradeReportItemStatus.PASS })
             expect(report.items.filter((item) => item.status === UpgradeReportItemStatus.REVIEW).map((item) => [item.noteId, item.reviewReason])).toEqual([
-                ['note-200', UpgradeReviewReason.CHECK_LIMIT],
-                ['note-201', UpgradeReviewReason.CHECK_LIMIT],
-                ['note-202', UpgradeReviewReason.CHECK_LIMIT],
+                ['note-197', UpgradeReviewReason.CHECK_LIMIT],
+                ['note-198', UpgradeReviewReason.CHECK_LIMIT],
             ])
         })
 
