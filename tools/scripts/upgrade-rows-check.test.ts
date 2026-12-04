@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 import { execFileSync } from 'child_process'
+import { existsSync } from 'fs'
 
 const run = (checks: unknown[]): string[] => JSON.parse(execFileSync('bun', ['tools/scripts/upgrade-rows-check.ts'], { input: JSON.stringify(checks), encoding: 'utf-8' }).trim().split('\n').pop() ?? '[]')
+
+const serverPackagesBuilt = ['packages/core/utils/dist', 'packages/core/shared/dist', 'packages/server/utils/dist'].every((dir) => existsSync(dir))
 
 const rows = (fields: Record<string, unknown>) => ({ kind: 'rows', entity: 'app_connection', where: [], min: 1, subject: { field: 'connectionId', column: 'id' }, ...fields })
 
 describe('upgrade-rows-check', () => {
-    it('checks rows checks against the entity metadata of the server code', () => {
+    it.skipIf(!serverPackagesBuilt)('checks rows checks against the entity metadata of the server code', () => {
         expect(run([
             { label: 'ok.md: check', check: rows({ where: [{ op: 'eq', column: 'pieceName', value: '@activepieces/piece-slack' }] }) },
             { label: 'excluded.md: check', check: rows({ entity: 'flow_run' }) },
