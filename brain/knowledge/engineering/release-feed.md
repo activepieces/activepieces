@@ -4,6 +4,8 @@ icon: 📡
 
 # Release Feed
 
+Operating it (missing release, `avoid`, "Feed signature invalid", key rotation) is the [Release Feed playbook](https://www.activepieces.com/docs/handbook/engineering/playbooks/release-feed).
+
 `releases.json` is the list of published self-hosted releases, with their notes, `avoid` and migration counts. Instances read it to show the latest release and a hotfix on their line (SRE-350). The repo file is the source; the served copy is a signed, published copy of it.
 
 **Release feed**: `releases.json` plus `releases.json.sig`, served together. _Avoid_: "the CDN feed".
@@ -41,7 +43,8 @@ Only jobs in the GitHub environment `release-feed`. Its deployment rules allow b
 - **R2 has no object ACLs.** Don't send `x-amz-acl`; the custom domain makes the bucket public.
 - **SigV4 region is `auto`**, with path-style URLs on the account endpoint. Cloudflare documents `us-east-1` as an alias.
 - **A failed `.sig` upload repairs itself on the next publish**, but after 3 mismatched reads the publisher publishes from the repo file only. That drops tags whose bot PR has not merged, and the run's warning names them; rerun `add-release-to-feed.yml` for each.
-- **A throwaway branch cannot test against the real bucket**, because the environment rejects it. A real-bucket test needs a run from `main` or a release tag.
+- **R2 returns a weak ETag (`W/"…"`) on a compressed response, and `If-Match` never matches a weak ETag.** Over `fetch`'s default `Accept-Encoding`, every update of an existing feed got 412 until the publisher gave up. `s3-client.ts` sends and signs `Accept-Encoding: identity`, and the publisher stops with an error on a weak ETag. Found only by the real-bucket test: neither the fake S3 server nor DigitalOcean Spaces did this.
+- **A throwaway branch can test against the real bucket only through a temporary deployment rule.** The `release-feed` environment rejects every branch except `main` and release tags, so add a rule for that one branch, write only under a `test-…/` key with a key generated in the job, then remove the rule and the branch. See the [Release Feed playbook](https://www.activepieces.com/docs/handbook/engineering/playbooks/release-feed).
 
 ## Key files
 - `tools/scripts/release-feed.ts`: the `publish`, `pull`, `sign` and `verify` commands

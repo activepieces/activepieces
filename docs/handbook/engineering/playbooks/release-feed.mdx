@@ -1,0 +1,84 @@
+---
+title: 'Release Feed'
+icon: 'rss'
+---
+
+The release feed is the signed list of published self-hosted releases that every instance reads. It drives the System Health Version row ("Latest", "Hotfix available on your line") and, from the Upgrades page on, the notes and checks shown before an upgrade. This page is how to operate it. The design and its reasons are on the [Release Feed brain page](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/release-feed.md).
+
+## What it is
+
+- **`releases.json`**: one entry per published tag, with its kind (minor, patch, hotfix, rc), image digest, migration counts, breaking-change notes, written release notes and `avoid`.
+- **`releases.json.sig`**: an Ed25519 signature over the exact bytes of `releases.json`.
+- Both are served from `https://releases.activepieces.com/` (a dedicated Cloudflare R2 bucket, `activepieces-releases`). The repo's `releases.json` on `main` is the source; the served pair is its signed, published copy.
+- Instances fetch the pair every hour and only use a feed whose signature verifies with a key built into the image. Self-hosters who cannot reach the domain point `AP_RELEASE_FEED_URL` at a mirror (see [Environment variables](/install/reference/environment-variables)).
+
+## How a release reaches the feed
+
+Nothing to do by hand:
+
+1. A GitHub Release is published (by `release-self-hosted.yml`, by hand, or by the weekly workflow, which dispatches the feed workflow itself).
+2. `add-release-to-feed.yml` runs on `main`: it counts the tag's migrations, reads its image digest, collects the breaking-change entries and the release note file for that version, signs the feed and uploads it.
+3. It opens a bot PR, `chore(release): add <tag> to releases.json`, from `automated/release-feed`. **Merge it.** Until it merges, the repo's `releases.json` lacks the tag even though instances already see it.
+
+`publish-release-feed.yml` republishes the feed whenever `releases.json` or a release note file changes on `main`.
+
+Both workflows run in the `release-feed` GitHub environment, which only allows `main` and release tags. A failed run posts to the on-call Discord channel.
+
+## Common tasks
+
+### A release is missing from the feed
+
+Check the release's `add-release-to-feed.yml` run. Rerun it, or dispatch it from `main` with the tag (**Actions → Add Release To Feed → Run workflow**). A rerun replaces that tag's entry, so it is always safe.
+
+### Mark a release as one to skip
+
+Add or edit `docs/install/reference/releases/<version>.md` with an `avoid` reason in its front-matter, and merge the PR:
+
+```md
+---
+version: 0.97.0
+avoid: "Workers crash on Postgres 14. Upgrade to 0.97.1 instead."
+---
+
+<release notes>
+```
+
+The feed republishes on merge, and within the hour instances stop offering that release as "Latest". The reason is public: never describe a vulnerability in it. Security fixes are announced only through published GitHub security advisories.
+
+### Write the release notes
+
+Same file, body below the front-matter. It can be added or edited after the release is out; the feed republishes on merge.
+
+### System Health shows "Feed signature invalid"
+
+An instance fetched a feed whose signature does not verify with its built-in keys. The instance ignores it and keeps its last good copy, so nothing else breaks, but treat it as a possible tampering incident:
+
+1. Check our published copy from a checkout of `main`:
+
+   ```bash
+   curl -s -o /tmp/releases.json https://releases.activepieces.com/releases.json
+   curl -s -o /tmp/releases.json.sig https://releases.activepieces.com/releases.json.sig
+   bun tools/scripts/release-feed.ts verify --file /tmp/releases.json --sig /tmp/releases.json.sig
+   ```
+
+   It prints `verified`, `mismatch` or `invalid`.
+2. If our published copy verifies, the customer is behind a mirror or proxy that changed the file. Ask them what serves `AP_RELEASE_FEED_URL`.
+3. If our published copy does not verify, someone changed the bucket. Rotate the R2 key (**R2 → Manage API tokens**, then update the `RELEASE_FEED_R2_*` secrets), then republish with **Actions → Publish Release Feed → Run workflow** on `main`.
+
+"Unverified" on its own (the `.sig` was missing or did not match the feed) usually means a publish was in flight and clears on the next fetch.
+
+### Rotate the signing key
+
+Do this if the signing key may have leaked, or as routine hygiene.
+
+1. In the company password manager, open **"Activepieces release feed signing key, next (feed-next-2026-12)"**.
+2. In **Settings → Environments → `release-feed`**, set `RELEASE_FEED_SIGNING_KEY` to that private key and `RELEASE_FEED_SIGNING_KEY_ID` to `feed-next-2026-12`.
+3. Run **Publish Release Feed** from `main`. Every image since the feed shipped already trusts this key, so instances keep verifying.
+4. Generate a new spare pair offline (`openssl genpkey -algorithm ed25519`), store its private key in the password manager under a new entry, and in a PR add its public key to `packages/server/api/src/app/release-feed/release-feed-keys.ts` next to the key you now sign with.
+5. Do step 3 before merging step 4's PR: CI verifies the published copy against the keys on `main`.
+
+If the leaked key was the spare, skip steps 2 and 3 and only replace it (step 4).
+
+## Testing against the real bucket
+
+The `release-feed` environment rejects every branch except `main` and release tags, so a test workflow on a throwaway branch stops before it starts. To test a change to the publisher before merge, add a temporary deployment rule for that one branch in **Settings → Environments → `release-feed`**, write only to a key under `test-…/`, never `releases.json`, and remove the rule and the branch afterwards. Sign test runs with a key generated inside the job, never the production key.
