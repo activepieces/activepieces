@@ -115,6 +115,7 @@ type QueryBuilderMock = {
 }
 
 vi.mock('../../../../../src/app/ee/agent/agent-helpers', () => ({
+    isEvalConversationId: (id: string) => id.startsWith('evalconv'),
     agentHelpers: {
         assertProjectSwitchKeepsKey: mockAssertProjectSwitchKeepsKey,
         surfaceOf: () => 'flow',

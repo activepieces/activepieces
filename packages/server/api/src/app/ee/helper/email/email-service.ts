@@ -225,6 +225,8 @@ async function otpTemplateData({ type, otp, identityId }: OtpTemplateDataParams)
                 name: 'reset-password',
                 vars: { setupLink: await otpSetupLink({ path: 'reset-password', otp, identityId }) },
             }
+        case OtpType.EMAIL_CHANGE:
+            throw new Error('Email change codes are sent to the new address by the email change service')
     }
 }
 
