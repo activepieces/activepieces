@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 
 import {
   buildMessageBlocks,
+  findShowingApprovalId,
   getLastThinkingSegment,
   MessageBlock,
   OutcomeCardBlock,
@@ -286,6 +287,10 @@ function MessageBlocks({
 }) {
   const lastThinkingIdx = blocks.findLastIndex((b) => b.kind === 'thinking');
   const lastTextIdx = blocks.findLastIndex((b) => b.kind === 'text');
+  const approvalShowingId = findShowingApprovalId({
+    parts: message.parts,
+    toolCallMeta,
+  });
   const hasActiveDisplayCard = blocks.some(
     (b) => b.kind === 'display-tool' && b.part.state === 'input-available',
   );
@@ -329,7 +334,9 @@ function MessageBlocks({
             // The thought MUST come from this round's own block — never borrow
             // a previous round's thought (the segments are isolated by text).
             const lastSegment = getLastThinkingSegment(block.steps);
-            const lastSegmentToolSteps = lastSegment.toolSteps;
+            const lastSegmentToolSteps = lastSegment.toolSteps.filter(
+              (step) => step.part.toolCallId !== approvalShowingId,
+            );
             const lastThinkingStatus = lastSegment.thought;
             // One stable identity per thought group: constant while a segment
             // streams in more tools, changes on a new thought. When it changes

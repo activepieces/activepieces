@@ -32,13 +32,13 @@ export function ChatStatusText({ status, children }: ChatStatusTextProps) {
     <span
       className={cn(
         'flex shrink-0 items-center gap-1.5',
-        children === undefined && 'min-w-17',
+        children === undefined && 'min-w-19',
       )}
     >
       <ChatStatusIcon status={status} />
       <span
         className={cn(
-          'text-xs leading-5 font-medium',
+          'text-[13px] leading-5 font-medium',
           statusColors.of(status).text,
         )}
       >
