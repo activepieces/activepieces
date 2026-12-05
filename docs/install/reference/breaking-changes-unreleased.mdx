@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Activepieces Platform 0.5.6: List Projects returns every project
+
+**List Projects** now pages through all projects and returns them in one list. Before, it returned only the first 50 projects and a `next` cursor; now `next` is always empty.
+
+#### What you need to do
+
+- Nothing, unless a flow relied on getting at most 50 projects or read `next`: filter or slice the list in a later step instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Drupal 1.2.0: List Entities now returns at most Limit entities
 
 **List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
