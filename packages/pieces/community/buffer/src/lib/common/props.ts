@@ -3,6 +3,119 @@ import { bufferAuth } from './auth';
 import { bufferClient } from './client';
 import { bufferQueries as documents } from './queries';
 
+export const bufferProps = {
+  organizationId: () =>
+    Property.Dropdown<string, true, typeof bufferAuth>({
+      auth: bufferAuth,
+      displayName: 'Organization',
+      description: 'The Buffer organization that owns your channels.',
+      required: true,
+      refreshers: [],
+      options: async ({ auth }) => {
+        if (!auth) {
+          return {
+            disabled: true,
+            placeholder: 'Connect your Buffer account first.',
+            options: [],
+          };
+        }
+        try {
+          const organizations = await fetchOrganizations(auth.secret_text);
+          if (organizations.length === 0) {
+            return {
+              disabled: false,
+              placeholder: 'No organizations found.',
+              options: [],
+            };
+          }
+          return {
+            disabled: false,
+            options: organizations.map((org) => ({
+              label: org.name,
+              value: org.id,
+            })),
+          };
+        } catch (error) {
+          return {
+            disabled: true,
+            placeholder: `Failed to load organizations: ${reasonOf(error)}`,
+            options: [],
+          };
+        }
+      },
+    }),
+
+  channelIds: (required = true) =>
+    Property.MultiSelectDropdown<string, boolean, typeof bufferAuth>({
+      auth: bufferAuth,
+      displayName: 'Channels',
+      description: 'One post is created for each channel you pick.',
+      required,
+      refreshers: ['organizationId'],
+      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
+    }),
+
+  channelFilter: () =>
+    Property.MultiSelectDropdown<string, false, typeof bufferAuth>({
+      auth: bufferAuth,
+      displayName: 'Channels',
+      description: 'Leave empty to watch every channel.',
+      required: false,
+      refreshers: ['organizationId'],
+      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
+    }),
+
+  channelId: () =>
+    Property.Dropdown<string, true, typeof bufferAuth>({
+      auth: bufferAuth,
+      displayName: 'Channel',
+      description: 'The Buffer channel.',
+      required: true,
+      refreshers: ['organizationId'],
+      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
+    }),
+
+  ideaGroupId: () =>
+    Property.Dropdown<string, false, typeof bufferAuth>({
+      auth: bufferAuth,
+      displayName: 'Idea Group',
+      description: 'The column on the Ideas board to add the idea to. Leave empty to keep it out of any column.',
+      required: false,
+      refreshers: ['organizationId'],
+      options: async ({ auth, organizationId }) => {
+        if (!auth || typeof organizationId !== 'string' || organizationId === '') {
+          return {
+            disabled: true,
+            placeholder: 'Select an organization first.',
+            options: [],
+          };
+        }
+        try {
+          const groups = await fetchIdeaGroups({ accessToken: auth.secret_text, organizationId });
+          return {
+            disabled: false,
+            options: groups.map((group) => ({ label: group.name, value: group.id })),
+          };
+        } catch (error) {
+          return {
+            disabled: true,
+            placeholder: `Failed to load idea groups: ${reasonOf(error)}`,
+            options: [],
+          };
+        }
+      },
+    }),
+};
+
+export const bufferFetch = {
+  fetchOrganizations,
+  fetchChannels,
+  fetchIdeaGroups,
+  fetchNewPosts,
+  pollNewPosts,
+  startPolling,
+};
+
 async function fetchOrganizations(accessToken: string): Promise<Organization[]> {
   const data = await bufferClient.graphql<{
     account: { organizations: Organization[] };
@@ -171,6 +284,13 @@ async function channelOptions({ auth, organizationId }: { auth: { secret_text: s
   }
   try {
     const channels = await fetchChannels({ accessToken: auth.secret_text, organizationId });
+    if (channels.length === 0) {
+      return {
+        disabled: false,
+        placeholder: 'No channels found. Connect one in Buffer first.',
+        options: [],
+      };
+    }
     return {
       disabled: false,
       options: channels.map((channel) => ({
@@ -186,112 +306,6 @@ async function channelOptions({ auth, organizationId }: { auth: { secret_text: s
     };
   }
 }
-
-export const bufferProps = {
-  organizationId: () =>
-    Property.Dropdown<string, true, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Organization',
-      description: 'The Buffer organization to use.',
-      required: true,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            placeholder: 'Connect your Buffer account first.',
-            options: [],
-          };
-        }
-        try {
-          const organizations = await fetchOrganizations(auth.secret_text);
-          return {
-            disabled: false,
-            options: organizations.map((org) => ({
-              label: org.name,
-              value: org.id,
-            })),
-          };
-        } catch (error) {
-          return {
-            disabled: true,
-            placeholder: `Failed to load organizations: ${reasonOf(error)}`,
-            options: [],
-          };
-        }
-      },
-    }),
-
-  channelIds: (required = true) =>
-    Property.MultiSelectDropdown<string, boolean, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Channels',
-      description: 'The Buffer channels to publish to.',
-      required,
-      refreshers: ['organizationId'],
-      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
-    }),
-
-  channelFilter: () =>
-    Property.MultiSelectDropdown<string, false, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Channels',
-      description: 'Limit results to specific channels (optional).',
-      required: false,
-      refreshers: ['organizationId'],
-      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
-    }),
-
-  channelId: () =>
-    Property.Dropdown<string, true, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Channel',
-      description: 'The Buffer channel.',
-      required: true,
-      refreshers: ['organizationId'],
-      options: async ({ auth, organizationId }) => channelOptions({ auth, organizationId }),
-    }),
-
-  ideaGroupId: () =>
-    Property.Dropdown<string, false, typeof bufferAuth>({
-      auth: bufferAuth,
-      displayName: 'Idea Group',
-      description: 'The column on the Ideas board to add the idea to. Leave empty to keep it out of any column.',
-      required: false,
-      refreshers: ['organizationId'],
-      options: async ({ auth, organizationId }) => {
-        if (!auth || typeof organizationId !== 'string' || organizationId === '') {
-          return {
-            disabled: true,
-            placeholder: 'Select an organization first.',
-            options: [],
-          };
-        }
-        try {
-          const groups = await fetchIdeaGroups({ accessToken: auth.secret_text, organizationId });
-          return {
-            disabled: false,
-            options: groups.map((group) => ({ label: group.name, value: group.id })),
-          };
-        } catch (error) {
-          return {
-            disabled: true,
-            placeholder: `Failed to load idea groups: ${reasonOf(error)}`,
-            options: [],
-          };
-        }
-      },
-    }),
-};
-
-export const bufferFetch = {
-  fetchOrganizations,
-  fetchChannels,
-  fetchIdeaGroups,
-  fetchNewPosts,
-  pollNewPosts,
-  startPolling,
-};
 
 const TRIGGER_PAGE_SIZE = 100;
 const TEST_PAGE_SIZE = 10;

@@ -1,7 +1,7 @@
 {
-  "Start a flow on demand with a button click.": "Start a flow on demand with a button click.",
+  "Start a flow on demand with a button click.": "ボタンを押して、好きなときにフローを開始します。",
   "Manual Trigger": "手動トリガー",
-  "Start the flow on demand with the Run Flow button": "Start the flow on demand with the Run Flow button",
+  "Start the flow on demand with the Run Flow button": "「フローを実行」ボタンを押したときに、フローを開始します。",
   "Markdown": "Markdown",
-  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it."
+  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "フローを公開してから、編集画面の **フローを実行** を押すと、フローが始まります。\n\nこのトリガーはデータを渡さないため、後のステップでこのトリガーの値を選んで入れることはできません。"
 }

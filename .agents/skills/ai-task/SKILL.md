@@ -422,7 +422,7 @@ Runs on `/ai-task queue`, when Ship finds an approval, and inside Check.
    - state changes and kick-back comments through the Linear MCP;
    - the order with `node .agents/skills/ai-task/linear.mjs order AI-41 AI-57 AI-60` (top first);
    - no key: say where to drag each card in **Merge queue** ("drag AI-57 under AI-41").
-7. **Merging.** Only the owner of the top card merges, and only their own PR. If GitHub still blocks it (`mergeStateStatus` is `BLOCKED`) on a code-owner review, put the team still requested on the card ("needs @activepieces/platform"); the owner asks them, and the card keeps its place. Not on top? Wait, or ask in the channel. The one exception is an urgent fix (rule 4.1), which jumps the line and says so in the channel. After a merge, Linear moves it to Done; re-rank and tell the next owner if they need to rebase.
+7. **Merging.** Only the owner of the top card merges, and only their own PR. If GitHub still blocks it (`mergeStateStatus` is `BLOCKED`) on a missing approval or an open review thread, put that on the card ("needs an approval"); the owner asks for it, and the card keeps its place. Not on top? Wait, or ask in the channel. The one exception is an urgent fix (rule 4.1), which jumps the line and says so in the channel. After a merge, Linear moves it to Done; re-rank and tell the next owner if they need to rebase.
 
 Think the order is wrong? Say why in the ticket and re-run `/ai-task queue`, don't drag cards around it.
 

@@ -1,5 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils';
 import {
+  AI_TOOL_SERVICES,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
 } from '@activepieces/shared';
@@ -72,5 +73,28 @@ describe('the Embeddings capability', () => {
         }),
       }),
     ).toBe(false);
+  });
+});
+
+describe('AI_TOOL_CATALOG', () => {
+  it('lists every service from the shared spec under its own capability', () => {
+    const listed = AI_TOOL_CATALOG.flatMap((info) =>
+      info.providers.map((provider) => [
+        provider.id,
+        info.capability,
+        provider.name,
+      ]),
+    );
+
+    expect(listed).toEqual(
+      expect.arrayContaining(
+        Object.entries(AI_TOOL_SERVICES).map(([id, spec]) => [
+          id,
+          spec.capability,
+          spec.name,
+        ]),
+      ),
+    );
+    expect(listed).toHaveLength(Object.keys(AI_TOOL_SERVICES).length);
   });
 });
