@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
+
+**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
+
+After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
+
+#### What you need to do
+
+- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
+
 #### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
 
 **Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
