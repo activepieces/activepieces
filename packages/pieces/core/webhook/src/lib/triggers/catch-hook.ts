@@ -321,7 +321,9 @@ export function verifyHmacAuth(
   // Use timing-safe comparison to prevent timing attacks
   try {
     const expectedBuffer = Buffer.from(expectedSignature);
-    const receivedBuffer = Buffer.from(receivedSignature);
+    const receivedBuffer = Buffer.from(
+      encoding === 'hex' ? receivedSignature.toLowerCase() : receivedSignature
+    );
 
     if (expectedBuffer.length !== receivedBuffer.length) {
       return false;

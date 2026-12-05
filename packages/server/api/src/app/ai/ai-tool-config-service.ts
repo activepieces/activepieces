@@ -1,6 +1,6 @@
 import { ActivepiecesError, AIProviderName, apId, ErrorCode, isNil, PlatformId, spreadIfDefined } from '@activepieces/core-utils'
-import { aiUtils } from '@activepieces/server-utils'
-import { AI_PROVIDER_CAPABILITIES, AIProviderModelType, AiProviderToolChoices, AiProviderToolConfig, AiToolAuthConfig, AiToolCapability, AiToolConfigWithoutSensitiveData, AiToolProvider, AiToolProviderConfig, CreateAiToolConfigRequest, GetEnabledAiToolsResponse, ResolvedAiTool, UpdateAiToolConfigRequest } from '@activepieces/shared'
+import { aiToolServices, aiUtils } from '@activepieces/server-utils'
+import { AI_PROVIDER_CAPABILITIES, AI_TOOL_SERVICES, AIProviderModelType, AiProviderToolChoices, AiProviderToolConfig, AiToolAuthConfig, AiToolCapability, AiToolConfigWithoutSensitiveData, AiToolProvider, AiToolProviderConfig, AiToolService, CreateAiToolConfigRequest, GetEnabledAiToolsResponse, isAiToolService, ResolvedAiTool, UpdateAiToolConfigRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { repoFactory } from '../core/db/repo-factory'
@@ -17,7 +17,7 @@ const aiToolConfigRepo = repoFactory<AiToolConfigSchema>(AiToolConfigEntity)
 export const aiToolConfigService = (log: FastifyBaseLogger) => ({
     async list(platformId: PlatformId): Promise<AiToolConfigWithoutSensitiveData[]> {
         const configs = await aiToolConfigRepo().findBy({ platformId })
-        return configs.map(toWithoutSensitiveData)
+        return Promise.all(configs.filter((row) => row.provider === AiToolProvider.AI_PROVIDER || isAiToolService(row.provider)).map(toWithoutSensitiveData))
     },
 
     async upsert(platformId: PlatformId, request: CreateAiToolConfigRequest): Promise<void> {
@@ -26,10 +26,9 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
         if (request.provider === AiToolProvider.AI_PROVIDER) {
             await assertProviderChoice({ platformId, capability: request.capability, config: request.config, log })
         }
-        else if (isNil(request.auth)) {
-            throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'An API key is required for this service' } })
-        }
-        const encryptedAuth = await encryptUtils.encryptObject(request.auth ?? {})
+        const encryptedAuth = request.provider === AiToolProvider.AI_PROVIDER
+            ? await encryptUtils.encryptObject({})
+            : await checkedServiceAuth({ provider: request.provider, auth: request.auth, config: request.config, saved: existing })
         await saveUnderPlatformLock({
             platformId,
             capability: request.capability,
@@ -59,11 +58,10 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
         if (provider === AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config))) {
             await assertProviderChoice({ platformId, capability: config.capability, config: request.config ?? config.config, log })
         }
-        const leavesProviderWithoutKey = config.provider === AiToolProvider.AI_PROVIDER && provider !== AiToolProvider.AI_PROVIDER && isNil(request.auth)
-        if (leavesProviderWithoutKey) {
-            throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'An API key is required for this service' } })
-        }
-        const encryptedAuth = !isNil(request.auth) ? await encryptUtils.encryptObject(request.auth) : undefined
+        const changesService = provider !== AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config) || !isNil(request.auth))
+        const encryptedAuth = changesService
+            ? await checkedServiceAuth({ provider, auth: request.auth, config: request.config ?? config.config, saved: config })
+            : undefined
         await saveUnderPlatformLock({
             platformId,
             capability: config.capability,
@@ -84,7 +82,7 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
     async getEnabledTools({ platformId }: { platformId: PlatformId }): Promise<GetEnabledAiToolsResponse> {
         const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true })
         const result: GetEnabledAiToolsResponse = {}
-        for (const config of configs.filter((row) => row.provider !== AiToolProvider.AI_PROVIDER)) {
+        for (const config of configs.filter((row) => isAiToolService(row.provider))) {
             const resolved = await toResolvedTool(config)
             if (isNil(resolved)) {
                 continue
@@ -146,6 +144,10 @@ function assertProviderKindFits({ capability, provider }: { capability: AiToolCa
     if (capability === AiToolCapability.EMBEDDINGS && provider !== AiToolProvider.AI_PROVIDER) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Embeddings must use one of your AI provider keys' } })
     }
+    const serviceFits = provider === AiToolProvider.AI_PROVIDER || (isAiToolService(provider) && AI_TOOL_SERVICES[provider].capability === capability)
+    if (!serviceFits) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'This service does not provide this capability' } })
+    }
 }
 
 async function providerCovers({ platformId, capability, aiProvider, modelId, log }: { platformId: PlatformId, capability: AiToolCapability, aiProvider: { id: string, provider: AIProviderName }, modelId: string | undefined, log: FastifyBaseLogger }): Promise<boolean> {
@@ -163,25 +165,40 @@ async function providerCovers({ platformId, capability, aiProvider, modelId, log
     return models.some((model) => model.id === modelId && model.type === AIProviderModelType.IMAGE)
 }
 
-function toWithoutSensitiveData(config: AiToolConfigSchema): AiToolConfigWithoutSensitiveData {
+async function checkedServiceAuth({ provider, auth, config, saved }: { provider: AiToolService, auth: AiToolAuthConfig | undefined, config: AiToolProviderConfig | null | undefined, saved: AiToolConfigSchema | null }): Promise<AiToolConfigSchema['auth']> {
+    const keepsSavedKey = isNil(auth) && saved?.provider === provider && saved.config?.['baseUrl'] === config?.['baseUrl']
+    const apiKey = auth?.apiKey ?? (keepsSavedKey ? await savedApiKey(saved) : undefined)
+    if (isNil(apiKey) && !AI_TOOL_SERVICES[provider].keyOptional) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'An API key is required for this service' } })
+    }
+    await aiToolServices.testConnection({ tool: { provider, ...spreadIfDefined('apiKey', apiKey), ...spreadIfDefined('config', config ?? undefined) } })
+    return keepsSavedKey ? saved.auth : encryptUtils.encryptObject(auth ?? {})
+}
+
+async function savedApiKey(config: AiToolConfigSchema): Promise<string | undefined> {
+    const auth = await encryptUtils.decryptObject<Partial<AiToolAuthConfig>>(config.auth)
+    return isNil(auth?.apiKey) || auth.apiKey === '' ? undefined : auth.apiKey
+}
+
+async function toWithoutSensitiveData(config: AiToolConfigSchema): Promise<AiToolConfigWithoutSensitiveData> {
     return {
         id: config.id,
         capability: config.capability,
         provider: config.provider,
         config: config.config,
         enabled: config.enabled,
-        hasApiKey: config.provider !== AiToolProvider.AI_PROVIDER && !isNil(config.auth),
+        hasApiKey: config.provider !== AiToolProvider.AI_PROVIDER && !isNil(await savedApiKey(config)),
     }
 }
 
 async function toResolvedTool(config: AiToolConfigSchema): Promise<ResolvedAiTool | null> {
-    const auth = await encryptUtils.decryptObject<AiToolAuthConfig>(config.auth)
-    if (isNil(auth?.apiKey) || auth.apiKey === '') {
+    const apiKey = await savedApiKey(config)
+    if (isNil(apiKey) && !(isAiToolService(config.provider) && AI_TOOL_SERVICES[config.provider].keyOptional)) {
         return null
     }
     return {
         provider: config.provider,
-        apiKey: auth.apiKey,
+        ...spreadIfDefined('apiKey', apiKey),
         ...spreadIfDefined('config', config.config ?? undefined),
     }
 }
