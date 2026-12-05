@@ -24,6 +24,48 @@ export const createTaskAction = createAction({
     }),
     ...flowluProps.task,
   },
+  propertyGroups: [
+    {
+      key: 'task',
+      display: 'section',
+      label: 'Task',
+      icon: 'text',
+      props: ['name', 'description', 'priority', 'type'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: [
+        'plan_start_date',
+        'deadline',
+        'deadline_allowchange',
+        'task_checkbyowner',
+      ],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['responsible_id', 'owner_id'],
+    },
+    {
+      key: 'workflow',
+      display: 'section',
+      label: 'Workflow',
+      icon: 'sliders',
+      props: ['workflow_id', 'workflow_stage_id'],
+    },
+    {
+      key: 'links',
+      display: 'section',
+      label: 'Links',
+      icon: 'paperclip',
+      props: ['project_id', 'crm_account_id'],
+    },
+  ],
   outputSchema: taskEnvelopeOutputSchema,
   async run(context) {
     const client = makeClient(context.auth);
