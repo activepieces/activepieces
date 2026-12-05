@@ -16,10 +16,10 @@ export const sendy = createPiece({
   displayName: 'Sendy',
   description: 'Self-hosted email marketing software',
   auth: sendyAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/sendy.png',
   categories: [PieceCategory.MARKETING],
-  authors: ["joeworkman","kishanprmr","abuaboud"],
+  authors: ["joeworkman","kishanprmr","abuaboud","Talaljaber"],
   actions: [
     countAction,
     createCampaignAction,
@@ -34,5 +34,3 @@ export const sendy = createPiece({
   ],
   triggers: [],
 });
-
-// Sendy APi docs: https://sendy.co/api
