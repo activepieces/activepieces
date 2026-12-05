@@ -149,5 +149,16 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
-  "HEAD": "HEAD"
+  "HEAD": "HEAD",
+  "Message": "Nachricht",
+  "Settings": "Settings",
+  "Search in": "Suchen in",
+  "History": "Verlauf",
+  "Script": "Skript",
+  "Speaker": "Sprecher",
+  "Video": "Video",
+  "Output": "Ausgabe",
+  "Content": "Inhalt",
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten"
 }
