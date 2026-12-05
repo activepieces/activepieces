@@ -122,19 +122,9 @@ export const renderTemplate = createAction({
             token: auth['password'],
           },
         };
-        const { data: result, error } = await tryCatch(() =>
-          httpClient.sendRequest<GenerateBannersTemplateDetails>(request)
-        );
-        if (error) {
-          return {
-            generatebanners_fields_info: Property.MarkDown({
-              value: 'Could not load template fields. Check your connection.',
-              variant: MarkdownVariant.WARNING,
-            }),
-          };
-        }
+        const result = await httpClient.sendRequest<GenerateBannersTemplateDetails>(request);
         if (result.status !== 200) {
-          return {};
+          throw new Error('Could not load template fields. Check your connection.');
         }
         const visibleVariables = result.body.template.variables.filter(
           (variable) => !variable.hidden
