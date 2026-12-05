@@ -2,6 +2,7 @@ import { createCustomApiCallAction, httpClient, HttpMethod, toFailsafeOutput } f
 import { createAction } from '@activepieces/pieces-framework';
 import { googleSearchConsoleAuth } from '../auth';
 import { gscClient } from '../common/client';
+import { gscOutputSchemas } from '../output-schemas';
 
 const WEBMASTERS_BASE_URL = 'https://www.googleapis.com/webmasters/v3';
 const ALLOWED_ORIGINS = ['https://www.googleapis.com', 'https://searchconsole.googleapis.com'];
@@ -38,6 +39,7 @@ export const gscCustomApiCall = createAction({
   description: 'Make a request to any Search Console API endpoint, e.g. /sites. Your Google sign-in is added for you.',
   audience: 'human',
   classification: 'WRITE',
+  outputSchema: gscOutputSchemas.customApiCall,
   aiMetadata: {
     description:
       'Sends any request to the Google Search Console API (https://www.googleapis.com/webmasters/v3 or https://searchconsole.googleapis.com) with the connection token, for endpoints the other actions do not cover. Returns the status, headers and body. Can change data depending on the method.',
