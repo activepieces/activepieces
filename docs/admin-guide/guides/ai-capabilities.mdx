@@ -66,9 +66,9 @@ If no key can serve **Embeddings**, the card shows **Connect a provider** instea
 
 On a LiteLLM or OpenAI-compatible key, an embedding model is one with the type **Embedding**: LiteLLM keys pick them up from your proxy, and you can also add them by hand on the key. Saving runs one test embed. Knowledge bases store 768-dimension vectors, so a model that returns fewer (for example a 384-dimension one) is refused.
 
-<Warning>
-  Changing the Embeddings key or model doesn't re-index files. Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.
-</Warning>
+<Note>
+  Changing the Embeddings key or model re-indexes the files already in knowledge bases in the background. While a file is re-indexing, agents search only the parts that already use the new model, and the file shows **Updating index**. Re-indexing calls the new model, so it's billed like an upload.
+</Note>
 
 ## Use your own SearXNG
 
