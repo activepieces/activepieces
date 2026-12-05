@@ -132,7 +132,7 @@ jobs:
             grepInvert: Piece isolation|@quarantine|@surface
     env:
       # The EE configs add the mail catcher and a fake SearXNG. The CE configs keep no SMTP, so the invite dialog still shows the link.
-      COMPOSE_FILE: benchmark/docker-compose.yml${{ matrix.fileStorage == 'S3' && ':benchmark/docker-compose.minio.yml' || '' }}${{ matrix.edition == 'ee' && ':benchmark/docker-compose.mail.yml:benchmark/docker-compose.searxng.yml' || '' }}
+      COMPOSE_FILE: benchmark/docker-compose.yml${{ matrix.fileStorage == 'S3' && ':benchmark/docker-compose.minio.yml' || '' }}${{ matrix.edition == 'ee' && ':benchmark/docker-compose.mail.yml' || '' }}
       AP_EDITION: ${{ matrix.edition }}
       AP_CONTAINER_TYPE: ${{ matrix.containerType }}
       APP_REPLICAS: 1
@@ -167,6 +167,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Add the fake SearXNG when this commit has it
+        if: matrix.edition == 'ee' && hashFiles('benchmark/docker-compose.searxng.yml') != ''
+        run: echo "COMPOSE_FILE=$COMPOSE_FILE:benchmark/docker-compose.searxng.yml" >> "$GITHUB_ENV"
 
       # The Playwright image ships Chromium and its system libraries, so no apt mirror is involved.
       # Its pull runs in the background while the app image loads and the stack boots.
