@@ -1,9 +1,10 @@
 {
-  "Manage your WhatsApp business account": "Beheer je WhatsApp business account",
-  "The auth token for Whatsable": "De authenticatietoken voor Whatsable",
+  "Send WhatsApp messages from your WhatsAble account": "Stuur WhatsApp-berichten vanuit je WhatsAble-account",
+  "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.": "Om je API-sleutel te krijgen:\n1. Log in op je WhatsAble-dashboard.\n2. Open **API-sleutels** in de zijbalk.\n3. Selecteer **Weergeven** bij een sleutel, of **API-sleutel maken**, en kopieer deze.\n\nJe hebt een Pro- of Agency-abonnement en een verbonden WhatsApp-nummer nodig.",
   "Send Message": "Verstuur bericht",
+  "Send a WhatsApp text message to a phone number.": "Stuur een WhatsApp-tekstbericht naar een telefoonnummer.",
   "To": "tot",
   "Message": "bericht",
-  "The recipient of the message": "De ontvanger van het bericht",
-  "The message to send": "Het te verzenden bericht"
+  "Phone number with country code, starting with +.": "Telefoonnummer met landcode, beginnend met +.",
+  "Delivers only if the recipient messaged you in the last 24 hours.": "Wordt alleen afgeleverd als de ontvanger je in de afgelopen 24 uur heeft berichten gestuurd."
 }
