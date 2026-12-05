@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Attio 0.4.0: update and find steps no longer send untouched yes/no fields
+
+**Update Record** and **Update List Entry** no longer set yes/no (checkbox) attributes you leave untouched to "off", and **Find Record** and **Find List Entry** no longer filter on them. New steps show these attributes as a Checked / Unchecked dropdown that starts empty. **Find Record** and **Find List Entry** now page through results past 500 instead of repeating the first page, **List Tasks** returns every matching task instead of the first 500, and the **Record Created**, **List Entry Created**, **List Entry Updated** and **Call Recording Created** triggers run once per record or entry when Attio sends several events in one delivery.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored "off" value. Open each Update Record, Update List Entry, Find Record and Find List Entry step and clear any yes/no attribute you did not mean to set.
+
 #### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
 
 **Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.
