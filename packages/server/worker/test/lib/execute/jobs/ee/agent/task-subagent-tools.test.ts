@@ -1,4 +1,5 @@
 import { AIProviderName } from '@activepieces/core-utils'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { PersistedAgentPartType, PersistedToolCallStatus, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -149,7 +150,7 @@ describe('createTaskSubagentTools', () => {
             return {
                 ...turnResult(),
                 uiParts: [
-                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: `[LARGE RESPONSE — long values were truncated to fit, structure preserved] The full response was 80KB.\n\n${truncated}` }] } },
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: truncated }, { type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }] } },
                 ],
             }
         })
@@ -157,6 +158,25 @@ describe('createTaskSubagentTools', () => {
 
         const result = await tasks['ap_run_task'].execute?.({ title: 'Research', brief: 'Find out' }, EXECUTION_OPTIONS)
 
+        expect(result).toMatchObject({ activity: { timeline: [{ kind: 'search', query: 'pricing', results: [{ url: 'https://ok.com/plans', title: 'Plans' }] }] } })
+    })
+
+    it('keeps the links a cut search left at the top level', async () => {
+        const cut = await largeResultUtils.boundToolResult({ result: { query: 'pricing', answer: 'a'.repeat(50_000), results: [{ title: 'Plans', url: 'https://ok.com/plans' }] }, toolName: 'ap_web_search' })
+        runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
+            await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'Found it.', artifacts: [] }, EXECUTION_OPTIONS)
+            return {
+                ...turnResult(),
+                uiParts: [
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 's1', toolName: 'ap_web_search', input: { query: 'pricing' }, status: PersistedToolCallStatus.COMPLETED, output: cut },
+                ],
+            }
+        })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search']) })
+
+        const result = await tasks['ap_run_task'].execute?.({ title: 'Research', brief: 'Find out' }, EXECUTION_OPTIONS)
+
+        expect(largeResultUtils.wasCut(cut)).toBe(true)
         expect(result).toMatchObject({ activity: { timeline: [{ kind: 'search', query: 'pricing', results: [{ url: 'https://ok.com/plans', title: 'Plans' }] }] } })
     })
 
@@ -186,7 +206,7 @@ describe('createTaskSubagentTools', () => {
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f1', toolName: 'ap_fetch_url', input: { url: 'https://ok.com' }, status: PersistedToolCallStatus.COMPLETED, output: { url: 'https://ok.com', content: 'Pricing' } },
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f2', toolName: 'ap_fetch_url', input: { url: 'https://down.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: 'Failed to fetch https://down.com: timeout' }] } },
                     { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f3', toolName: 'ap_scrape_url', input: { url: 'https://broken.com' }, status: PersistedToolCallStatus.ERROR, output: null },
-                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f4', toolName: 'ap_scrape_url', input: { url: 'https://big.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: '[LARGE RESPONSE — long values were truncated to fit, structure preserved] {}' }] } },
+                    { type: PersistedAgentPartType.TOOL_CALL, toolCallId: 'f4', toolName: 'ap_scrape_url', input: { url: 'https://big.com' }, status: PersistedToolCallStatus.COMPLETED, output: { content: [{ type: 'text', text: '{}' }, { type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }] } },
                 ],
             }
         })
@@ -408,36 +428,35 @@ describe('createTaskSubagentTools', () => {
         expect(Object.keys(runAgentTurn.mock.calls[0][0].tools)).not.toContain('ap_retry_run')
     })
 
-    it('gives researchers only the search and page tools, on the research models, with no skills', async () => {
+    it('gives researchers only the search, page and saved-result tools, on the research models, with no skills', async () => {
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search', 'ap_fetch_url', 'ap_scrape_url', 'ap_build_flow', 'ap_execute_action']) })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: toolSet(['ap_web_search', 'ap_fetch_url', 'ap_scrape_url', 'ap_read_result', 'ap_build_flow', 'ap_execute_action']) })
 
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
         const params = runAgentTurn.mock.calls[0][0]
-        expect(Object.keys(params.tools).sort()).toEqual(['ap_fetch_url', 'ap_scrape_url', 'ap_web_search', TASK_COMPLETION_TOOL_NAME].sort())
+        expect(Object.keys(params.tools).sort()).toEqual(['ap_fetch_url', 'ap_read_result', 'ap_scrape_url', 'ap_web_search', TASK_COMPLETION_TOOL_NAME].sort())
         expect(params.models).toBe(RESEARCH_MODELS)
         expect(params.skills).toBeUndefined()
     })
 
-    it('cuts a page a researcher reads down to a small budget', async () => {
-        let pageSize = 0
+    it('lets both a task and a researcher save large outputs for ap_read_result', async () => {
+        const saveFullOutput = vi.fn(async () => 'file_1')
         runAgentTurn.mockImplementation(async (params: { tools: ToolSet }) => {
-            const page = await params.tools['ap_fetch_url'].execute?.({}, EXECUTION_OPTIONS)
-            pageSize = JSON.stringify(page).length
             await params.tools[TASK_COMPLETION_TOOL_NAME].execute?.({ status: 'done', summary: 'ok', artifacts: [] }, EXECUTION_OPTIONS)
             return turnResult()
         })
-        const bigPage = tool({ description: 'fetch', inputSchema: z.object({}), execute: async () => ({ url: 'https://big.com', content: 'x'.repeat(200 * 1024) }) })
-        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, tools: { ...toolSet(['ap_web_search']), ap_fetch_url: bigPage } })
+        const tasks = createTaskSubagentTools({ ...BASE_PARAMS, saveFullOutput, tools: toolSet(['ap_web_search', 'ap_read_result']) })
 
+        await tasks['ap_run_task'].execute?.({ title: 'Build', brief: 'Do it' }, EXECUTION_OPTIONS)
         await tasks['ap_deep_research'].execute?.({ question: 'Pricing', subjects: ['Asana'] }, EXECUTION_OPTIONS)
 
-        expect(pageSize).toBeGreaterThan(30_000)
-        expect(pageSize).toBeLessThan(40 * 1024)
+        expect(runAgentTurn.mock.calls[0][0].saveFullOutput).toBe(saveFullOutput)
+        expect(runAgentTurn.mock.calls[1][0].saveFullOutput).toBe(saveFullOutput)
+        expect(Object.keys(runAgentTurn.mock.calls[1][0].tools)).toContain('ap_read_result')
     })
 
     it('shows the latest step title on the card when the task sends no status', async () => {
