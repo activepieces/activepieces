@@ -9,7 +9,7 @@ function _deleteAction(
 ): FlowVersion {
     let clonedVersion: FlowVersion = flowVersion
     for (const name of request.names) {
-        clonedVersion = flowStructureUtil.transferFlow(clonedVersion, (parentStep) => {
+        clonedVersion = flowStructureUtil.transferFlowInPlace(clonedVersion, (parentStep) => {
             if (parentStep.nextAction && parentStep.nextAction.name === name) {
                 const stepToUpdate: FlowAction = parentStep.nextAction
                 parentStep.nextAction = stepToUpdate.nextAction
