@@ -36,7 +36,7 @@ export const newContactTrigger = createTrigger({
   props: {
     contact_type: Property.StaticDropdown({
       displayName: 'Contact Type',
-      description: 'Which new contacts should start the flow.',
+      description: 'Which new contacts start the flow.',
       required: false,
       defaultValue: 'any',
       options: {
