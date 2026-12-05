@@ -21,29 +21,50 @@ export const linkAccountToOpportunityAction = createAction({
   props: {
     opportunity_id: Property.ShortText({
       displayName: 'Opportunity ID',
-      description: 'Numeric opportunity ID, such as "42".',
+      description: 'Numeric ID, from Find Opportunities.',
+      placeholder: '42',
       required: true,
     }),
     account_id: Property.ShortText({
       displayName: 'Account ID',
       description:
-        'Numeric ID of the contact or organization to link, such as "17".',
+        'Numeric ID of the contact or organization, from Find CRM Accounts.',
+      placeholder: '17',
       required: true,
     }),
     account_type: Property.StaticDropdown({
       displayName: 'Account Type',
-      description:
-        'Whether the account is a contact (person) or an organization (company).',
+      description: 'Whether the account is a contact or an organization.',
       required: true,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Organization', value: 'organization' },
-          { label: 'Contact', value: 'contact' },
+          {
+            label: 'Organization',
+            value: 'organization',
+            icon: 'users',
+            description: 'A company',
+          },
+          {
+            label: 'Contact',
+            value: 'contact',
+            icon: 'user',
+            description: 'A person',
+          },
         ],
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'link',
+      display: 'section',
+      label: 'Link',
+      icon: 'paperclip',
+      props: ['opportunity_id', 'account_type', 'account_id'],
+    },
+  ],
   outputSchema: linkOutputSchema,
   async run(context) {
     const leadId = flowluInput.requireId({

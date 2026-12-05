@@ -10,6 +10,7 @@ export const flowluProps = {
     priority: Property.StaticDropdown({
       displayName: 'Priority',
       required: false,
+      width: 'half',
       options: {
         disabled: false,
         options: [
@@ -31,29 +32,33 @@ export const flowluProps = {
     plan_start_date: Property.DateTime({
       displayName: 'Start Date',
       required: false,
-      description: 'Please use YYYY-MM-DD HH:mm:ss format.',
+      width: 'half',
     }),
     deadline: Property.DateTime({
       displayName: 'End Date',
       required: false,
-      description: 'Please use YYYY-MM-DD HH:mm:ss format.',
+      width: 'half',
     }),
     deadline_allowchange: Property.Checkbox({
-      displayName: 'The assignee can change the end date for this task?',
+      displayName: 'Assignee Can Change End Date',
       required: false,
       defaultValue: false,
     }),
     task_checkbyowner: Property.Checkbox({
-      displayName: 'This task needs approval from the owner?',
+      displayName: 'Needs Owner Approval',
+      description: 'The owner must approve the task before it is completed.',
       required: false,
       defaultValue: false,
     }),
-    responsible_id: flowluCommon.user_id(false, 'Assignee ID'),
-    owner_id: flowluCommon.user_id(false, 'Owner ID'),
+    responsible_id: flowluCommon.halfWidth(
+      flowluCommon.user_id(false, 'Assignee')
+    ),
+    owner_id: flowluCommon.halfWidth(flowluCommon.user_id(false, 'Owner')),
     type: Property.StaticDropdown({
       displayName: 'Task Type',
       required: false,
       defaultValue: 0,
+      width: 'half',
       options: {
         disabled: false,
         options: [
@@ -76,8 +81,10 @@ export const flowluProps = {
         ],
       },
     }),
-    workflow_id: flowluCommon.workflow_id(false),
-    workflow_stage_id: flowluCommon.workflow_stage_id(false),
+    workflow_id: flowluCommon.halfWidth(flowluCommon.workflow_id(false)),
+    workflow_stage_id: flowluCommon.halfWidth(
+      flowluCommon.workflow_stage_id(false)
+    ),
     project_id: flowluCommon.project_id(
       false,
       'Project',
@@ -90,27 +97,35 @@ export const flowluProps = {
     ),
   },
   account: {
-    owner_id: flowluCommon.user_id(false, 'Assignee ID'),
-    account_category_id: flowluCommon.account_category_id(false),
-    industry_id: flowluCommon.industry_id(false),
+    owner_id: flowluCommon.user_id(false, 'Owner'),
+    account_category_id: flowluCommon.halfWidth(
+      flowluCommon.account_category_id(false)
+    ),
+    industry_id: flowluCommon.halfWidth(flowluCommon.industry_id(false)),
     web: Property.ShortText({
       displayName: 'Website',
       required: false,
+      placeholder: 'https://example.com',
+      width: 'half',
     }),
     email: Property.ShortText({
       displayName: 'Email',
       required: false,
+      placeholder: 'name@example.com',
+      width: 'half',
     }),
     phone: Property.ShortText({
-      displayName: 'Primary Phone Number',
+      displayName: 'Phone',
       required: false,
+      placeholder: '+1 555 123 4567',
+      width: 'half',
     }),
     description: Property.LongText({
       displayName: 'Description',
       required: false,
     }),
     vat: Property.ShortText({
-      displayName: 'VAT or TAX ID',
+      displayName: 'VAT or Tax ID',
       required: false,
     }),
     bank_details: Property.LongText({
@@ -120,44 +135,55 @@ export const flowluProps = {
     telegram: Property.ShortText({
       displayName: 'Telegram',
       required: false,
+      width: 'half',
     }),
     skype: Property.ShortText({
-      displayName: 'Skype Account ID',
+      displayName: 'Skype',
       required: false,
     }),
     link_google: Property.ShortText({
-      displayName: 'Link to Google+',
+      displayName: 'Google+',
       description:
-        'Google+ no longer exists and Flowlu has no field for it, so this value is not saved.',
+        'Not saved: Google+ was shut down and Flowlu has no field for it.',
       required: false,
+      advanced: true,
     }),
     link_facebook: Property.ShortText({
-      displayName: 'Link to Facebook',
+      displayName: 'Facebook',
       required: false,
+      placeholder: 'facebook.com/acme',
+      width: 'half',
     }),
     link_linkedin: Property.ShortText({
-      displayName: 'Link to Linkedin',
+      displayName: 'LinkedIn',
       required: false,
+      placeholder: 'linkedin.com/in/jane',
+      width: 'half',
     }),
     link_instagram: Property.ShortText({
-      displayName: 'Link to Instagram',
+      displayName: 'Instagram',
       required: false,
+      placeholder: 'https://instagram.com/acme',
     }),
     billing_country: Property.ShortText({
       displayName: 'Billing Country',
       required: false,
+      width: 'half',
     }),
     billing_state: Property.ShortText({
       displayName: 'Billing State',
       required: false,
+      width: 'half',
     }),
     billing_city: Property.ShortText({
       displayName: 'Billing City',
       required: false,
+      width: 'half',
     }),
     billing_zip: Property.ShortText({
-      displayName: 'Billing Postal code',
+      displayName: 'Billing Postal Code',
       required: false,
+      width: 'half',
     }),
     billing_address_line_1: Property.ShortText({
       displayName: 'Billing Address Line 1',
@@ -174,18 +200,22 @@ export const flowluProps = {
     shipping_country: Property.ShortText({
       displayName: 'Shipping Country',
       required: false,
+      width: 'half',
     }),
     shipping_state: Property.ShortText({
       displayName: 'Shipping State',
       required: false,
+      width: 'half',
     }),
     shipping_city: Property.ShortText({
       displayName: 'Shipping City',
       required: false,
+      width: 'half',
     }),
     shipping_zip: Property.ShortText({
-      displayName: 'Shipping Postal code',
+      displayName: 'Shipping Postal Code',
       required: false,
+      width: 'half',
     }),
     shipping_address_line_1: Property.ShortText({
       displayName: 'Shipping Address Line 1',
@@ -202,37 +232,42 @@ export const flowluProps = {
   },
   opportunity: {
     budget: Property.Number({
-      displayName: 'Opportunity Amount',
+      displayName: 'Amount',
       required: false,
+      width: 'half',
     }),
     description: Property.LongText({
       displayName: 'Description',
       required: false,
     }),
-    source_id: flowluCommon.source_id(false),
+    source_id: flowluCommon.halfWidth(flowluCommon.source_id(false)),
     start_date: Property.DateTime({
       displayName: 'Start Date',
       required: false,
-      description: 'Please use YYYY-MM-DD HH:mm:ss format.',
+      description: 'Only the date is saved.',
+      width: 'half',
     }),
     deadline: Property.DateTime({
       displayName: 'End Date',
       required: false,
-      description: 'Please use YYYY-MM-DD HH:mm:ss format.',
+      description: 'Only the date is saved.',
+      width: 'half',
     }),
-    assignee_id: flowluCommon.user_id(false, 'Assignee ID'),
+    assignee_id: flowluCommon.user_id(false, 'Assignee'),
     customer_id: flowluCommon.account_id(
       false,
-      'Customer ID',
-      `This is an id of the CRM company or contact which is needed to be linked with the opportunity. This allows you to link the client to the opportunity. If your client is a company, and you need to relate an opportunity to the person (contact) at this company, then enter his/her id in the contact_id field.`
+      'Customer',
+      'The organization or contact this opportunity is for.'
     ),
     contact_id: flowluCommon.contact_id(
       false,
-      'Contact ID',
-      `Id of the company-related contact (account_id).`
+      'Contact Person',
+      'The person to talk to at the customer organization.'
     ),
-    pipeline_id: flowluCommon.pipeline_id(false),
-    pipeline_stage_id: flowluCommon.pipeline_stage_id(false),
+    pipeline_id: flowluCommon.halfWidth(flowluCommon.pipeline_id(false)),
+    pipeline_stage_id: flowluCommon.halfWidth(
+      flowluCommon.pipeline_stage_id(false)
+    ),
   },
 };
 

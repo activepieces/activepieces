@@ -18,7 +18,10 @@ export const deleteTaskAction = createAction({
     idempotent: false,
   },
   props: {
-    task_id: flowluCommon.task_id(true),
+    task_id: {
+      ...flowluCommon.task_id(true),
+      description: 'The task to delete permanently.',
+    },
   },
   outputSchema: deletedEnvelopeOutputSchema,
   async run(context) {
