@@ -70,7 +70,7 @@ const ChatInput = React.forwardRef<HTMLTextAreaElement, ChatInputProps>(
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
         e.preventDefault();
         if (!disabled && (input || files.length > 0)) {
           handleSubmit(e as unknown as React.FormEvent);
@@ -92,7 +92,7 @@ const ChatInput = React.forwardRef<HTMLTextAreaElement, ChatInputProps>(
           <div className="rounded-xl border shadow-xs">
             {files.length > 0 && (
               <div
-                className="px-4 py-3 w-full transition-all overflow-hidden"
+                className="px-4 py-3 w-full overflow-hidden"
                 style={{
                   height: `${filesPreviewContainerSize.height}px`,
                 }}

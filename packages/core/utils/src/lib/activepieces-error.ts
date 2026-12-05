@@ -25,6 +25,7 @@ export type ApErrorParams =
     | ExistingUserErrorParams
     | FlowOperationErrorParams
     | FlowOperationInProgressErrorParams
+    | FlowRunNotRetryableErrorParams
     | FlowRunRetryOutsideRetentionErrorParams
     | InvalidApiKeyParams
     | InvalidAppConnectionParams
@@ -44,6 +45,12 @@ export type ApErrorParams =
     | QuotaExceededParams
     | FeatureDisabledErrorParams
     | SignUpDisabledParams
+    | LastProjectParams
+    | SelfServeTrialAlreadyUsedParams
+    | EmailChangeNotAllowedErrorParams
+    | EmailChangeAddressNotAllowedErrorParams
+    | EmailChangeBusyErrorParams
+    | EmailChangeTooManyCodesErrorParams
     | SystemInvalidErrorParams
     | SystemPropNotDefinedErrorParams
     | TestTriggerFailedErrorParams
@@ -59,6 +66,7 @@ export type ApErrorParams =
     | UserNotFoundOnPlatformErrorParams
     | DomainIsNotAllowedErrorParams
     | EmailAuthIsDisabledParams
+    | SignInMethodNotAllowedParams
     | ExistingAlertChannelErrorParams
     | EmailAlreadyHasActivationKey
     | AIProviderModelNotSupportedParams
@@ -161,6 +169,13 @@ export type ChatContextLimitExceededParams = BaseErrorParams<ErrorCode.CHAT_CONT
 
 export type EmailAuthIsDisabledParams = BaseErrorParams<ErrorCode.EMAIL_AUTH_DISABLED, Record<string, never>>
 
+export type SignInMethodNotAllowedParams = BaseErrorParams<ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED, {
+    platformName: string
+    allowedMethods: SignInMethod[]
+} | Record<string, never>>
+
+export type SignInMethod = 'EMAIL' | 'GOOGLE' | 'SAML'
+
 export type AuthorizationErrorParams = BaseErrorParams<
 ErrorCode.AUTHORIZATION,
 Record<string, string> &
@@ -193,6 +208,14 @@ export type SystemInvalidErrorParams = BaseErrorParams<
 ErrorCode.SYSTEM_PROP_INVALID,
 {
     prop: string
+}
+>
+
+export type FlowRunNotRetryableErrorParams = BaseErrorParams<
+ErrorCode.FLOW_RUN_NOT_RETRYABLE,
+{
+    flowRunId: FlowRunId
+    status: string
 }
 >
 
@@ -444,6 +467,48 @@ ErrorCode.SIGN_UP_DISABLED,
 Record<string, never>
 >
 
+export type LastProjectParams = BaseErrorParams<
+ErrorCode.LAST_PROJECT,
+Record<string, never>
+>
+
+export type SelfServeTrialAlreadyUsedParams = BaseErrorParams<
+ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED,
+Record<string, never>
+>
+
+export type EmailChangeNotAllowedErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_NOT_ALLOWED,
+{
+    blockedBy: {
+        platformId: string
+        platformName: string
+        reason: string
+    }[]
+}
+>
+
+export type EmailChangeAddressNotAllowedErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_ADDRESS_NOT_ALLOWED,
+{
+    reason: string
+    platformName?: string
+    domainToAdd?: string
+}
+>
+
+export type EmailChangeBusyErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_BUSY,
+Record<string, never>
+>
+
+export type EmailChangeTooManyCodesErrorParams = BaseErrorParams<
+ErrorCode.EMAIL_CHANGE_TOO_MANY_CODES,
+{
+    limit: 'RESEND_COOLDOWN' | 'ADDRESS_HOURLY_LIMIT'
+}
+>
+
 export type AuthenticationParams = BaseErrorParams<
 ErrorCode.AUTHENTICATION,
 {
@@ -595,12 +660,14 @@ export enum ErrorCode {
     SANDBOX_CAPACITY_EXCEEDED = 'SANDBOX_CAPACITY_EXCEEDED',
     TRIGGER_EXECUTION_FAILED = 'TRIGGER_EXECUTION_FAILED',
     EMAIL_AUTH_DISABLED = 'EMAIL_AUTH_DISABLED',
+    SIGN_IN_METHOD_NOT_ALLOWED = 'SIGN_IN_METHOD_NOT_ALLOWED',
     EXISTING_USER = 'EXISTING_USER',
     EXISTING_ALERT_CHANNEL = 'EXISTING_ALERT_CHANNEL',
     PROJECT_EXTERNAL_ID_ALREADY_EXISTS = 'PROJECT_EXTERNAL_ID_ALREADY_EXISTS',
     FLOW_EXTERNAL_ID_ALREADY_EXISTS = 'FLOW_EXTERNAL_ID_ALREADY_EXISTS',
     FLOW_OPERATION_INVALID = 'FLOW_OPERATION_INVALID',
     FLOW_OPERATION_IN_PROGRESS = 'FLOW_OPERATION_IN_PROGRESS',
+    FLOW_RUN_NOT_RETRYABLE = 'FLOW_RUN_NOT_RETRYABLE',
     FLOW_RUN_RETRY_OUTSIDE_RETENTION = 'FLOW_RUN_RETRY_OUTSIDE_RETENTION',
     INVALID_API_KEY = 'INVALID_API_KEY',
     INVALID_APP_CONNECTION = 'INVALID_APP_CONNECTION',
@@ -622,6 +689,12 @@ export enum ErrorCode {
     FEATURE_DISABLED = 'FEATURE_DISABLED',
     AI_CREDIT_LIMIT_EXCEEDED = 'AI_CREDIT_LIMIT_EXCEEDED',
     SIGN_UP_DISABLED = 'SIGN_UP_DISABLED',
+    LAST_PROJECT = 'LAST_PROJECT',
+    SELF_SERVE_TRIAL_ALREADY_USED = 'SELF_SERVE_TRIAL_ALREADY_USED',
+    EMAIL_CHANGE_NOT_ALLOWED = 'EMAIL_CHANGE_NOT_ALLOWED',
+    EMAIL_CHANGE_ADDRESS_NOT_ALLOWED = 'EMAIL_CHANGE_ADDRESS_NOT_ALLOWED',
+    EMAIL_CHANGE_BUSY = 'EMAIL_CHANGE_BUSY',
+    EMAIL_CHANGE_TOO_MANY_CODES = 'EMAIL_CHANGE_TOO_MANY_CODES',
     SYSTEM_PROP_INVALID = 'SYSTEM_PROP_INVALID',
     SYSTEM_PROP_NOT_DEFINED = 'SYSTEM_PROP_NOT_DEFINED',
     TEST_TRIGGER_FAILED = 'TEST_TRIGGER_FAILED',

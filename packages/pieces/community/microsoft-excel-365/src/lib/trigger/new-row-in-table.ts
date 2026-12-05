@@ -21,7 +21,6 @@ interface TableRow {
     values: [[string | number | boolean]];
 }
 
-// Helper function to get all rows from a specific table
 async function getTableRows(auth: OAuth2PropertyValue, workbookId: string, tableId: string, drivePath: string): Promise<TableRow[]> {
     try {
         const cloud = auth.props?.['cloud'] as string | undefined;
@@ -48,7 +47,7 @@ const polling: Polling<
     }
 > = {
     strategy: DedupeStrategy.LAST_ITEM,
-    items: async ({ auth, propsValue, lastItemId, store }) => {
+    items: async ({ auth, propsValue, lastItemId }) => {
         const { storageSource, siteId, documentId, workbookId, worksheetId, tableId } = propsValue;
         const drivePath = getDrivePath(storageSource, siteId, documentId);
         const rows = await getTableRows(auth, workbookId, tableId, drivePath);
@@ -57,38 +56,26 @@ const polling: Polling<
             return [];
         }
 
-        const cachedHeaders = await store.get<string[]>('table_headers');
-        let headers: string[] = [];
-
-        if (cachedHeaders && cachedHeaders.length > 0) {
-            headers = cachedHeaders
-        } else {
-            try {
-                headers = await excelCommon.getTableHeaders(
-                    drivePath,
-                    workbookId,
-                    auth.access_token,
-                    worksheetId,
-                    tableId
-                );
-                await store.put('table_headers', headers);
-            } catch (error) {
-                headers = []
-            }
-        }
-        
+        const headers = propsValue.has_headers
+            ? await excelCommon.getTableHeaders({
+                drivePath,
+                workbookId,
+                accessToken: auth.access_token,
+                worksheetId,
+                tableId,
+                cloud: auth.props?.['cloud'] as string | undefined,
+            })
+            : [];
 
         const processedRows = rows.map(row => {
             let rowData: Record<string, unknown> = {};
 
             if (propsValue.has_headers && headers.length > 0) {
-                // Map values to header keys
                 rowData = headers.reduce((acc, header, index) => {
                     acc[header] = row.values[0]?.[index] ?? null;
                     return acc;
                 }, {} as Record<string, unknown>);
             } else {
-                // Use default column letter keys (A, B, C...)
                 rowData = row.values[0]?.reduce((acc, value, index) => {
                     acc[excelCommon.numberToColumnName(index + 1)] = value;
                     return acc;
@@ -96,7 +83,7 @@ const polling: Polling<
             }
 
             return {
-                id: row.index, // The row's zero-based index is its unique ID
+                id: row.index,
                 data: {
                     rowIndex: row.index,
                     values: rowData
@@ -104,9 +91,9 @@ const polling: Polling<
             };
         });
 
-        // The polling helper will filter for new rows where the ID (row.index) is greater than lastItemId
-        const newItems = processedRows.filter(item => isNil(lastItemId) || item.id > (lastItemId as number));
-        return newItems;
+        return processedRows
+            .filter(item => isNil(lastItemId) || item.id > (lastItemId as number))
+            .sort((a, b) => b.id - a.id);
     }
 };
 
@@ -119,6 +106,22 @@ export const newRowInTableTrigger = createTrigger({
     aiMetadata: {
         description: 'Fires when a new row is appended to a specific Excel table inside a worksheet. Each event represents one newly detected table row, returning its zero-based row index and the cell values (keyed by the table header names when headers are enabled, otherwise by column letters). Use this to react to records added to a structured Excel table.',
     },
+    propertyGroups: [
+        {
+            key: 'workbook',
+            display: 'section',
+            label: 'Workbook',
+            icon: 'file',
+            props: ['storageSource', 'siteId', 'documentId', 'workbookId', 'worksheetId', 'tableId'],
+        },
+        {
+            key: 'rows',
+            display: 'section',
+            label: 'Rows',
+            icon: 'markdown',
+            props: ['has_headers'],
+        },
+    ],
     props: {
         storageSource: commonProps.storageSource,
         siteId: commonProps.siteId,
@@ -127,8 +130,8 @@ export const newRowInTableTrigger = createTrigger({
         worksheetId: commonProps.worksheetId,
         tableId: commonProps.tableId,
         has_headers: Property.Checkbox({
-            displayName: "My table has headers",
-            description: "Enable this if the first row of your table is a header row.",
+            displayName: "Use Header Names",
+            description: "When off, values are keyed by column letter.",
             required: true,
             defaultValue: true,
         })
@@ -148,36 +151,18 @@ export const newRowInTableTrigger = createTrigger({
         if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
             throw new Error('please select SharePoint site and document library.');
         }
-        await pollingHelper.onEnable(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-        });
+        await pollingHelper.onEnable(polling, context);
     },
 
     onDisable: async (context) => {
-        await pollingHelper.onDisable(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-        });
+        await pollingHelper.onDisable(polling, context);
     },
 
     run: async (context) => {
-        return await pollingHelper.poll(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-            files: context.files, 
-        });
+        return await pollingHelper.poll(polling, context);
     },
 
     test: async (context) => {
-        return await pollingHelper.test(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-            files: context.files, 
-        });
+        return await pollingHelper.test(polling, context);
     },
 });
