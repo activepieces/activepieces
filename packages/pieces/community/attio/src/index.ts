@@ -33,7 +33,7 @@ export const attio = createPiece({
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/attio.png',
 	categories: [PieceCategory.SALES_AND_CRM],
-	authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'onyedikachi-david'],
+	authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'onyedikachi-david', 'Talaljaber'],
 	actions: [
 		createRecordAction,
 		updateRecordAction,
