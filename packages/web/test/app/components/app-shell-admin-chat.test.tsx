@@ -10,6 +10,8 @@ import { AppShellRoute } from '@/app/components/app-shell';
 import { shellHandles } from '@/lib/shell-handle';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
+const session = vi.hoisted(() => ({ isAdmin: true }));
+
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 vi.mock('@/features/templates', () => ({
@@ -51,7 +53,7 @@ vi.mock('@/app/components/sidebar/app-sidebar', () => ({
 }));
 
 vi.mock('@/hooks/authorization-hooks', () => ({
-  useIsPlatformAdmin: () => true,
+  useIsPlatformAdmin: () => session.isAdmin,
 }));
 
 vi.mock(
@@ -130,18 +132,27 @@ vi.mock('@/hooks/use-session-project-id', () => ({
 
 describe('AppShellRoute chat on admin pages', () => {
   beforeEach(() => {
+    session.isAdmin = true;
     useChatPanel.setState({ open: false, mode: 'left' });
   });
 
   afterEach(cleanup);
 
-  it('renders no chat or notch on an admin route', () => {
-    useChatPanel.setState({ open: true, mode: 'right' });
+  it('shows the chat and notch to an admin on an admin route', () => {
     renderAt({ path: '/platform/projects' });
 
     expect(screen.getByText('Admin page')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByText('Chat notch')).toBeTruthy();
+  });
+
+  it('sends a member to the home page without mounting the chat', () => {
+    session.isAdmin = false;
+    renderAt({ path: '/platform/projects' });
+
+    expect(screen.getByText('Home page')).toBeTruthy();
+    expect(screen.queryByText('Admin page')).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByText('Chat notch')).toBeNull();
   });
 
   it('shows the chat and notch on a project page', () => {
@@ -156,9 +167,6 @@ describe('AppShellRoute chat on admin pages', () => {
     const router = renderAt({ path: '/flows' });
 
     await act(() => router.navigate('/platform/projects'));
-    expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByText('Chat notch')).toBeNull();
-
     await act(() => router.navigate('/flows'));
     const chat = screen.getByRole('complementary', { name: 'Chat' });
     expect(chat.getAttribute('data-open')).toBe('true');
@@ -170,6 +178,7 @@ describe('AppShellRoute chat on admin pages', () => {
 function renderAt({ path }: { path: string }) {
   const router = createMemoryRouter(
     [
+      { path: '/', element: <p>Home page</p> },
       {
         element: <AppShellRoute />,
         children: [
