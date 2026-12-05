@@ -50,9 +50,11 @@ A deep test for the shared DataTable is planned through ENG-1410. Each list need
 
 This section is the one set of E2E guidelines, for people and agents. Other pages link here instead of repeating it.
 
-Staging runs the CE specs in a shared, long-lived account after each deploy, and CI runs specs in parallel in one project, so a spec must pass whatever the project already holds: nothing, many flows, or another run's flows. It must never change data it did not create.
+Checkly runs the specs in a shared, long-lived account on Cloud, and CI runs specs in parallel in one project, so a spec must pass whatever the project already holds: nothing, many flows, or another run's flows. It must never change data it did not create.
 
 Start from `scenarios/project/automations-flows.spec.ts` when the spec seeds its data, and from `scenarios/flows/flow-journey.spec.ts` when the spec tests the builder. Locators and actions live in a page object under `pages/`; the spec holds the steps and the expected outcomes.
+
+A builder spec edits the canvas through `BuilderPage` and does not add canvas helpers of its own: `addStep` and `addStepAt` take a `StepSlot` (after a step, inside a loop, or inside a router branch), and `moveStep`, `duplicateStep`, `copyStep`, `pasteAfter`, `deleteStep` and `addNote` cover the rest. Playwright cannot scroll the canvas to an element, so these helpers click **Fit to view** first. A drag whose drop zone is outside the viewport makes the canvas scroll and the step lands in the wrong place, so `moveStep` fails there; a spec that moves steps sets a taller viewport with `test.use({ viewport })`, as `scenarios/builder/canvas.spec.ts` does. Check the result of a canvas edit in the saved flow (`GET /api/v1/flows/:id`), not only on the screen.
 
 ### The files of a feature
 
@@ -86,7 +88,9 @@ Many people and agents write specs at the same time, so a feature adds new files
 - A feature PR never edits `fixtures/index.ts`, `fixtures/api.ts` or another feature's page object. There is one exception: when a second feature needs a helper that the first feature wrote, a separate PR moves the helper into `fixtures/api.ts` first, and the second feature PR builds on it. A spec that imports another feature's fixture file as it is, alone or through `mergeTests`, moves nothing.
 - The page objects of the shared pages (`base.ts`, `builder.page.ts`, `automations.page.ts`, `runs.page.ts`) belong to no feature, and a feature PR does not edit them either. A feature puts the methods it needs in its own page object, which can create a shared one: `new BuilderPage(page)`. When a second feature needs the same method, a separate PR moves it into the shared page object first.
 
-Tag every test of the feature with `@feature:<slug>`, so a query can list which features have a passing spec: `test.describe('Variables', { tag: '@feature:variables' }, () => { … })`. When the ticket names a tier, such as `@surface`, add that tag too: `{ tag: ['@feature:variables', '@surface'] }`.
+Tag every test of the feature with `@feature:<slug>`, so a query can list which features have a passing spec: `test.describe('Variables', { tag: '@feature:variables' }, () => { … })`. When the ticket names a tier, such as `@surface`, add that tag too: `{ tag: ['@feature:variables', '@surface'] }`. The E2E matrix runs a `@surface` test in one cell per edition, so a page or CRUD spec does not load the slow process-sandbox cell.
+
+A test that changes the platform for every user, such as the platform name, a platform-wide piece or tool setting, or a plan flag, adds the `@platform-state` tag. Playwright runs these tests in the `platform-state` project, after all other tests of the run, with one worker. A test that changes only the data it created does not take the tag. When a test of the parallel project fails, Playwright skips the `platform-state` project. To run one `@platform-state` spec alone, add `--no-deps`; without it, Playwright runs every other spec first, and a CLI `--grep` or `--grep-invert` does not filter them. Put a skip pattern in `E2E_GREP_INVERT` instead, as `e2e-matrix.yml` does. Checkly runs the specs against a shared Cloud account and ignores `scenarios/ee/` and `scenarios/ce/` (`ignoreDirectoriesMatch` in `checkly.config.ts`), so a `@platform-state` test lives under one of them.
 
 Project roles, a second project and the mail catcher exist only in EE. A test that needs one of them lives under `scenarios/ee/`. The CE spec of the same feature does not branch on the edition; its ticket marks that check `no-e2e: EE only`.
 
@@ -106,7 +110,7 @@ For the role gate and project isolation, an EE spec imports `test` from `fixture
 - Create a flow that the spec does not test through the builder with the `seed` fixture: `await seed.flow({ template, publish: true })`. The template is the JSON that "Export" in the flow menu downloads, saved under `fixtures/templates/` and imported in the spec: `import webhookEcho from '../../fixtures/templates/webhook-echo.json'`. The seed call names the flow, uses the piece versions installed on the instance, tracks it for cleanup, and returns `{ flowId, flowName, webhookUrl }`. Pass `session` to seed the flow into a different project, such as `secondProject.session`. Build a flow in the builder only when the builder is what the spec tests.
 - Create a secret-text connection with `await seed.secretTextConnection({ pieceName, secret })`, and pass `session` for a different project. It is tracked for cleanup too.
 - An export keeps the connection id of the account that exported it, and the test instance has no connection with that id. Give each step that needs a connection the id of one the spec seeded, by step name: `seed.flow({ template, publish: true, connections: { step_1: connection.externalId } })`. A step name that is not in the template fails the call.
-- Pass the id of each record you create to `cleanup.track({ resource, id })`, where `resource` is the API path, such as `flows`, `app-connections` or `users`. The fixture deletes the records after the test, last one first, also when the test fails. A record that is already gone counts as deleted. A typo in `resource` fails the test, because the API answers `Route not found`. When one delete fails, the fixture still deletes the other records and then fails with every error.
+- Pass the id of each record you create to `cleanup.track({ resource, id })`, where `resource` is the API path, such as `flows`, `app-connections` or `users`. The fixture deletes the records after the test, last one first, also when the test fails. A record that is already gone counts as deleted. A typo in `resource` fails the test, because the API answers `Route not found`. When one delete fails, the fixture still deletes the other records and then fails with every error. A test whose page is signed in as a user it tracks ends with `await page.close()`: the fixture deletes the user before Playwright closes the page, and a page that loses its session at teardown loads `/sign-in` again and can hold the context close past the test timeout.
 - When the UI creates a record (duplicate, import), wait for the create call with `page.waitForResponse()`, read `id` from its body, and track it. `AutomationsPage.duplicateFlow` shows it.
 - Name any other record you create with `e2eApi.uniqueName()`. Global setup sweeps only old `E2E ` flows and connections, so a crashed run leaves other records behind.
 - Delete only by the ids your test created. Never delete by a query, a name, or a prefix.
@@ -168,15 +172,6 @@ A spec is flaky when it fails and then passes on a retry, or fails with no produ
 3. CI skips `@quarantine` specs, so the release gate does not wait for the fix. Local runs still run them.
 4. The fix removes the tag in the same PR.
 
-## New specs and staging
-
-After each deploy, staging runs every spec outside `scenarios/ee` and `scenarios/cloud`, and the Cloud release takes only a `main` commit that passed there. Staging serves `main`, so a new test cannot pass there before its PR merges, and one red test stops the release.
-
-1. Tag each new test outside `scenarios/ee` with `@no-staging`, on its `describe` or on the test. The staging job skips the tag; the E2E matrix still runs the test.
-2. After the PR reaches staging, run the spec there once: `E2E_INSTANCE_URL=https://stg.activepieces.com E2E_EMAIL=<staging user> E2E_PASSWORD=<password> npx playwright test <spec>`.
-3. When it passes, remove the tag in a one-line PR.
-4. A test that cannot pass on Cloud keeps the tag and says why in an annotation: `{ tag: '@no-staging', annotation: { type: 'no-staging', description: '<reason>' } }`.
-
 ## Running the tests
 
 ```bash
@@ -192,15 +187,15 @@ Required environment variables:
 - `E2E_EMAIL` — test user email
 - `E2E_PASSWORD` — test user password
 - `E2E_LICENSE_KEY` — an EE license key. Global setup activates it on the platform, so EE specs get the plan of the key (project roles, team projects) instead of the free plan a new platform starts on. The EE configs of `e2e-matrix.yml` set it from the secret of the same name. The app itself reads no license key from its environment. Without the key, `fixtures/access.ts` fails with a 402 and says to set it. A PR from a fork gets no repository secrets, so its EE access specs fail that way too.
+- `E2E_GREP_INVERT` — optional. A regular expression (case-insensitive); tests whose title or tags match it do not run. It filters every project, which a CLI `--grep-invert` does not do (see `@platform-state` above).
 - `E2E_MAIL_URL` — the web port of a [Mailpit](https://mailpit.axllent.org) catcher, such as `http://localhost:8025`. The specs that read mail need it. For a local run, start `docker run -d -p 1025:1025 -p 8025:8025 -e MP_SMTP_AUTH_ACCEPT_ANY=true -e MP_SMTP_AUTH_ALLOW_INSECURE=true axllent/mailpit`, and start the app with `AP_SMTP_HOST=localhost`, `AP_SMTP_PORT=1025`, `AP_SMTP_SENDER_EMAIL`, and any `AP_SMTP_USERNAME` and `AP_SMTP_PASSWORD`.
 
 ## CI
 
-PRs do not run E2E unless they change the suite or carry the `ready-for-e2e` label. Staging and the release candidate run it.
+PRs do not run E2E unless they change the suite or carry the `ready-for-e2e` label. The release candidate runs it.
 
 - `.github/workflows/e2e-matrix.yml` — the only E2E suite that gates a release: builds the image and runs the suite in four CE/EE configurations. Runs on PRs that touch `packages/tests-e2e/**`, and from the Cloud gate.
 - `.github/workflows/e2e.yml` — runs `e2e-matrix.yml` on a PR with the `ready-for-e2e` label, and again on each push while the label stays
-- `.github/workflows/continuous-delivery-stg.yml` — runs the CE specs against staging after each deploy
 - `.github/workflows/emergency-cloud-deploy.yml` — the only workflow that deploys the specs to Checkly, by hand. Nothing calls `e2e-tests-checkly.yml`, so Checkly runs the specs from its last deploy, not the specs on `main`.
 
 ## Related documentation
