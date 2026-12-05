@@ -16,6 +16,7 @@ import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
+import { cardMeta } from './chat-ui/card-meta';
 import { ChatStatusText } from './chat-ui/chat-status';
 import {
   StatusCard,
@@ -69,10 +70,13 @@ export function CardSkeleton({
     );
   }
 
-  const title = description ?? labelForCard({ cardKind, part });
-  const meta = joinMeta([
+  const title =
+    chatPartUtils.extractToolTitles(part).activeTitle ??
+    description ??
+    labelForCard({ cardKind, part });
+  const meta = cardMeta.join([
     summary?.displayName,
-    isLong ? t('Still working…') : undefined,
+    isLong && t('Still working…'),
   ]);
   const trailing = <ChatStatusText status={ChatStatus.WORKING} />;
 
@@ -146,11 +150,6 @@ function labelForCard({
   if (activeTitle) return activeTitle;
   if (cardKind === 'image') return t('Generating image…');
   return chatUtils.formatToolActionName({ part });
-}
-
-function joinMeta(values: Array<string | undefined>): string | undefined {
-  const parts = values.filter((value): value is string => Boolean(value));
-  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 const REVEAL_DELAY_MS = 250;

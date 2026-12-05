@@ -319,6 +319,7 @@ function buildStepParts({ content, rawOutputs }: {
                 if (toolName === 'ap_execute_action' && typeof cardOutput === 'object' && cardOutput !== null && 'batchProgress' in cardOutput) {
                     parts.push({
                         type: PersistedAgentPartType.BATCH_PROGRESS,
+                        toolCallId: part.toolCallId ?? '',
                         data: (cardOutput as Record<string, unknown>)['batchProgress'] as Record<string, unknown>,
                     })
                 }

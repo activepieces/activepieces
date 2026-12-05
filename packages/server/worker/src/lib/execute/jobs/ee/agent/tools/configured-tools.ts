@@ -26,6 +26,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     function pushProgress({ done }: { done: boolean }): void {
         eventEmitter.emitToolProgress({
             toolCallId,
+            pieceName,
             data: {
                 label,
                 total,
