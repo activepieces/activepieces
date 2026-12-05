@@ -324,6 +324,11 @@ function ModelBadges({
           {t('Image')}
         </Badge>
       )}
+      {model.type === AIProviderModelType.EMBEDDING && (
+        <Badge variant="secondary" className="shrink-0">
+          {t('Embedding')}
+        </Badge>
+      )}
       {stale && (
         <Badge variant="warning" className="shrink-0">
           {t('Not offered anymore')}
