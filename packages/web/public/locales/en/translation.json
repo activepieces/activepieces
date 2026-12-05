@@ -4218,5 +4218,14 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
-  "New response": "New response"
+  "New response": "New response",
+  "Load models from server": "Load models from server",
+  "Chat models this server lists for the key. Pick the ones to add.": "Chat models this server lists for the key. Pick the ones to add.",
+  "Shuts down on {date}": "Shuts down on {date}",
+  "Add selected": "Add selected",
+  "Test": "Test",
+  "Replied in {latency} ms: {reply}": "Replied in {latency} ms: {reply}",
+  "No reply": "No reply",
+  "The model did not answer.": "The model did not answer.",
+  "HTTP {status}: {message}": "HTTP {status}: {message}"
 }

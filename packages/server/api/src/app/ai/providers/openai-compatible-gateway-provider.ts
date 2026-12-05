@@ -1,9 +1,9 @@
 import { litellmAuth } from '@activepieces/ai-providers'
-import { ActivepiecesError, AIProviderModel, aiProviderUtils, ErrorCode, isNil, OpenAICompatibleProviderAuthConfig, OpenAICompatibleProviderConfig, spreadIfDefined, tryCatchSync } from '@activepieces/shared'
+import { ActivepiecesError, AIProviderModel, AIProviderSuggestedModel, AIProviderTestModelResult, aiProviderUtils, ErrorCode, isNil, OpenAICompatibleProviderAuthConfig, OpenAICompatibleProviderConfig, spreadIfDefined, tryCatchSync } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { AIProviderStrategy } from './ai-provider'
 import { litellmDiscovery } from './litellm-discovery'
-import { fetchOpenAiModelIds } from './openai-compatible-vendor'
+import { openAiCompatibleModels } from './openai-compatible-models'
 
 function assertUsableBaseUrl({ baseUrl }: { baseUrl: string }): void {
     const { data: parsed } = tryCatchSync(() => new URL(baseUrl))
@@ -46,12 +46,26 @@ export const openAICompatibleProvider: AIProviderStrategy<OpenAICompatibleProvid
             type: m.modelType,
         }))
     },
-    async suggestModels(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<string[]> {
-        const modelIds = await fetchOpenAiModelIds({
-            url: `${config.baseUrl.replace(/\/$/, '')}/models`,
-            headers: { ...(config.defaultHeaders ?? {}), [config.apiKeyHeader]: authConfig.apiKey },
+    async suggestModels(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<AIProviderSuggestedModel[]> {
+        const models = await openAiCompatibleModels.suggestModels({
+            baseUrl: config.baseUrl,
+            headers: customHeaders({ authConfig, config }),
         })
-        return modelIds.filter((modelId) => aiProviderUtils.isChatModelId({ modelId }))
+        return models.filter((model) => aiProviderUtils.isChatModelId({ modelId: model.id }))
+    },
+    async checkConnection(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<void> {
+        await openAiCompatibleModels.checkConnection({
+            baseUrl: config.baseUrl,
+            headers: customHeaders({ authConfig, config }),
+        })
+    },
+    async testModel({ authConfig, config, modelId }: { authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig, modelId: string }): Promise<AIProviderTestModelResult> {
+        return openAiCompatibleModels.testModel({
+            baseUrl: config.baseUrl,
+            headers: customHeaders({ authConfig, config }),
+            modelId,
+            apiStyle: config.apiStyle,
+        })
     },
 }
 
@@ -67,11 +81,33 @@ export const litellmProvider: AIProviderStrategy<OpenAICompatibleProviderAuthCon
             ...spreadIfDefined('metadata', m.metadata),
         }))
     },
-    async suggestModels(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<string[]> {
-        const modelIds = await fetchOpenAiModelIds({
-            url: `${config.baseUrl.replace(/\/$/, '')}/models`,
-            headers: litellmAuth.buildHeaders({ apiKeyHeader: config.apiKeyHeader, apiKey: authConfig.apiKey, defaultHeaders: config.defaultHeaders }),
+    async suggestModels(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<AIProviderSuggestedModel[]> {
+        const models = await openAiCompatibleModels.suggestModels({
+            baseUrl: config.baseUrl,
+            headers: litellmHeaders({ authConfig, config }),
         })
-        return modelIds.filter((modelId) => aiProviderUtils.isChatModelId({ modelId }))
+        return models.filter((model) => aiProviderUtils.isChatModelId({ modelId: model.id }))
     },
+    async checkConnection(authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig): Promise<void> {
+        await openAiCompatibleModels.checkConnection({
+            baseUrl: config.baseUrl,
+            headers: litellmHeaders({ authConfig, config }),
+        })
+    },
+    async testModel({ authConfig, config, modelId }: { authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig, modelId: string }): Promise<AIProviderTestModelResult> {
+        return openAiCompatibleModels.testModel({
+            baseUrl: config.baseUrl,
+            headers: litellmHeaders({ authConfig, config }),
+            modelId,
+            apiStyle: 'chat',
+        })
+    },
+}
+
+function customHeaders({ authConfig, config }: { authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig }): Record<string, string> {
+    return { ...(config.defaultHeaders ?? {}), [config.apiKeyHeader]: authConfig.apiKey }
+}
+
+function litellmHeaders({ authConfig, config }: { authConfig: OpenAICompatibleProviderAuthConfig, config: OpenAICompatibleProviderConfig }): Record<string, string> {
+    return litellmAuth.buildHeaders({ apiKeyHeader: config.apiKeyHeader, apiKey: authConfig.apiKey, defaultHeaders: config.defaultHeaders })
 }

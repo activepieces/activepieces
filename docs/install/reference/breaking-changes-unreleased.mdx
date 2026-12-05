@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### AI provider suggested models return objects instead of strings
+
+`GET /api/v1/ai-providers/configs/:id/suggested-models` now returns an array of objects (`{ id, shutdownDate? }`) instead of an array of model ID strings. `shutdownDate` is optional and set only for models with a known retirement date.
+
+#### What you need to do
+
+- API consumers reading the response as a list of strings: read the model ID from `item.id` on each object, and check `shutdownDate` if you show or act on retirement dates.
+- The web console is already updated for the new shape, so nothing changes there.
+
 #### TimelinesAI 0.3.0: Find Chat without filters returns every chat
 
 **Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.

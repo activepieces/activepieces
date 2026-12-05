@@ -1,6 +1,6 @@
 import { AiProviderKeyStatus, AIProviderName } from '@activepieces/core-utils'
 import { modelTierCatalog } from '@activepieces/server-utils'
-import { AIProviderModel, AIProviderWithoutSensitiveData, CreateAIProviderRequest, ModelOptions, ModelOptionsSurface, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, spreadIfDefined, UpdateAIProviderRequest } from '@activepieces/shared'
+import { AIProviderModel, AIProviderSuggestedModel, AIProviderTestModelResult, AIProviderWithoutSensitiveData, CreateAIProviderRequest, ModelOptions, ModelOptionsSurface, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, spreadIfDefined, TestAIProviderModelRequest, UpdateAIProviderRequest } from '@activepieces/shared'
 import { FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -32,6 +32,13 @@ export const aiProviderController: FastifyPluginAsyncZod = async (app) => {
         return aiProviderService(app.log).suggestModelsForConfig({
             platformId: request.principal.platform.id,
             configId: request.params.id,
+        })
+    })
+    app.post('/configs/:id/test-model', TestAIProviderModel, async (request) => {
+        return aiProviderService(app.log).testModelForConfig({
+            platformId: request.principal.platform.id,
+            configId: request.params.id,
+            modelId: request.body.modelId,
         })
     })
     app.get('/tiers', ListModelTiers, async () => ({
@@ -140,12 +147,31 @@ const ListSuggestedModelsForConfig = {
     schema: {
         tags: ['ai-providers'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'Suggest model ids for a key whose provider has no model list (Other, OpenAI compatible).',
+        description: 'Read the chat models an OpenAI-compatible server lists for this key.',
         params: z.object({
             id: z.string(),
         }),
         response: {
-            [StatusCodes.OK]: z.array(z.string()),
+            [StatusCodes.OK]: z.array(AIProviderSuggestedModel),
+        },
+    },
+}
+
+const TestAIProviderModel = {
+    config: {
+        mcp: { writableFields: [] },
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+    },
+    schema: {
+        tags: ['ai-providers'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Send one short prompt to a model through this key and report the reply or the failure.',
+        params: z.object({
+            id: z.string(),
+        }),
+        body: TestAIProviderModelRequest,
+        response: {
+            [StatusCodes.OK]: AIProviderTestModelResult,
         },
     },
 }
