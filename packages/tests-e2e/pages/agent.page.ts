@@ -4,9 +4,9 @@ import { BasePage } from './base';
 export class AgentPage extends BasePage {
   url = '';
 
-  async open({ projectId, agentId }: { projectId: string; agentId: string }): Promise<void> {
+  async openWithoutModel({ projectId, agentId }: { projectId: string; agentId: string }): Promise<void> {
     await this.page.goto(`/projects/${projectId}/agents/${agentId}`);
-    await this.page.getByRole('button', { name: 'Configure' }).click();
+    await expect(this.page.getByRole('button', { name: 'Configure' })).toHaveAttribute('aria-pressed', 'true');
     await expect(this.page.getByTestId('agent-knowledge-base-add')).toBeVisible();
   }
 

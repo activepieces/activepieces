@@ -107,7 +107,7 @@ async function embedPetsFile({ page, session, embeddings }: {
 
   const agent = await embeddings.seedAgent();
   const agentPage = new AgentPage(page);
-  await agentPage.open({ projectId: session.projectId, agentId: agent.id });
+  await agentPage.openWithoutModel({ projectId: session.projectId, agentId: agent.id });
   const { fileId } = await agentPage.uploadKnowledgeFile({ name: 'pets.txt', content: PETS_FILE });
   embeddings.trackFile(fileId);
   return { fileId, providerId };
