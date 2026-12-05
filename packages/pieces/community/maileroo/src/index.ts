@@ -47,7 +47,7 @@ export const maileroo = createPiece({
     PieceCategory.COMMUNICATION,
   ],
   description: 'Email Delivery Service with Real-Time Analytics and Reporting',
-  authors: ['codegino'],
+  authors: ['codegino', 'Talaljaber'],
   actions: [
     sendEmail,
     sendFromTemplate,
