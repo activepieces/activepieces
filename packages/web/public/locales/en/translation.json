@@ -4218,5 +4218,10 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
-  "New response": "New response"
+  "New response": "New response",
+  "{pieceName} v{version} is available": "{pieceName} v{version} is available",
+  "Also update other steps that use this piece ({count})": "Also update other steps that use this piece ({count})",
+  "Update {count} steps to v{version}": "Update {count} steps to v{version}",
+  "Steps updated: {count}": "Steps updated: {count}",
+  "Steps skipped: {count}. This version does not include their action or trigger.": "Steps skipped: {count}. This version does not include their action or trigger."
 }
