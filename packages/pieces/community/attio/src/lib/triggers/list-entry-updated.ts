@@ -14,7 +14,7 @@ export const listEntryUpdatedTrigger = createTrigger({
 	outputSchema: createEntryOutputSchema,
 	classification: 'READ',
 	displayName: 'List Entry Updated',
-	description: 'Triggers when an existing entry is updated.',
+	description: 'Triggers when an entry in the chosen list is updated.',
 	aiMetadata: {
 		description: 'Fires when an existing entry in the selected Attio list is updated (e.g. its list-specific attribute values change). Represents a change to a record\'s entry within a list; scoped to one list chosen per trigger.',
 	},
@@ -22,6 +22,7 @@ export const listEntryUpdatedTrigger = createTrigger({
 	props: {
 		listId: listIdDropdown({
 			displayName: 'List',
+			description: 'The list to watch.',
 			required: true,
 		}),
 	},
@@ -97,13 +98,23 @@ export const listEntryUpdatedTrigger = createTrigger({
 		}
 
 		const payload = context.payload.body as ListWebhookPayload;
-		const entryId = payload.events[0].id.entry_id;
+		const entryIds = [...new Set((payload.events ?? []).map((event) => event.id.entry_id))];
 
-		const response = await attioApiCall<{ data: Record<string, any> }>({
-			accessToken: context.auth.secret_text,
-			method: HttpMethod.GET,
-			resourceUri: `/lists/${context.propsValue.listId}/entries/${entryId}`,
-		});
-		return [response.data];
+		if (entryIds.length === 0) return [];
+
+		const results = await Promise.allSettled(
+			entryIds.map((entryId) =>
+				attioApiCall<{ data: Record<string, unknown> }>({
+					accessToken: context.auth.secret_text,
+					method: HttpMethod.GET,
+					resourceUri: `/lists/${context.propsValue.listId}/entries/${entryId}`,
+					retries: 2,
+				}).then((response) => response.data),
+			),
+		);
+
+		return results
+			.filter((result) => result.status === 'fulfilled')
+			.map((result) => result.value);
 	},
 });

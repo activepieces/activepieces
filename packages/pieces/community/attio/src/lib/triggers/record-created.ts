@@ -15,13 +15,14 @@ export const recordCreatedTrigger = createTrigger({
 	outputSchema: createRecordOutputSchema,
 	classification: 'READ',
 	displayName: 'Record Created',
-	description: 'Triggers when a new record such as person,company or deal is created.',
+	description: 'Triggers when a record of the chosen type is created.',
 	aiMetadata: {
 		description: 'Fires when a new record is created in the selected Attio object type (e.g. a new person, company, deal, or custom object). Represents the creation of a CRM entity; scoped to one object type chosen per trigger.',
 	},
 	props: {
 		objectTypeId: objectTypeIdDropdown({
 			displayName: 'Object',
+			description: 'The type of record to watch.',
 			required: true,
 		}),
 	},
@@ -97,13 +98,23 @@ export const recordCreatedTrigger = createTrigger({
 		}
 
 		const payload = context.payload.body as ObjectWebhookPayload;
-		const recordId = payload.events[0].id.record_id;
+		const recordIds = [...new Set((payload.events ?? []).map((event) => event.id.record_id))];
 
-		const response = await attioApiCall<{ data: Record<string, any> }>({
-			accessToken: context.auth.secret_text,
-			method: HttpMethod.GET,
-			resourceUri: `/objects/${context.propsValue.objectTypeId}/records/${recordId}`,
-		});
-		return [response.data];
+		if (recordIds.length === 0) return [];
+
+		const results = await Promise.allSettled(
+			recordIds.map((recordId) =>
+				attioApiCall<{ data: Record<string, unknown> }>({
+					accessToken: context.auth.secret_text,
+					method: HttpMethod.GET,
+					resourceUri: `/objects/${context.propsValue.objectTypeId}/records/${recordId}`,
+					retries: 2,
+				}).then((response) => response.data),
+			),
+		);
+
+		return results
+			.filter((result) => result.status === 'fulfilled')
+			.map((result) => result.value);
 	},
 });
