@@ -70,6 +70,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Request": "Verzoek",
+  "Data to send": "Gegevens om te verzenden",
   "New Lead": "Nieuwe Lead",
   "Triggers when someone fills in one of your lead ad forms.": "Triggers when someone fills in one of your lead ad forms.",
   "Page": "Pagina",
