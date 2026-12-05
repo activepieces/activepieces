@@ -2,6 +2,7 @@ import { isObject } from '@activepieces/core-utils';
 import { t } from 'i18next';
 
 import { adminPageUtils } from '@/features/chat/lib/admin-pages';
+import { platformApiPages } from '@/features/chat/lib/platform-api-pages';
 
 const API_PREFIX = /^\/api\/v1/;
 
@@ -12,7 +13,7 @@ const PAGES: Record<string, string> = {
   'event-destinations': '/platform/audit-log/streaming',
   'global-connections': '/platform/connections/global',
   'oauth-apps': '/platform/pieces',
-  'personal-projects': '/platform/projects',
+  'personal-projects': '/platform/users/roles',
   'piece-sets': '/platform/pieces/piece-sets',
   pieces: '/platform/pieces',
   'platform-configurations': '/platform/configurations',
@@ -197,13 +198,16 @@ function match(input: unknown): PlatformWriteRoute {
   }
   const title = best?.title() ?? t('Change a setting');
   const resultTitle = stringField({ input, key: 'title' }) ?? title;
-  const page = best && PAGES[best.route.split(' ')[1].split('/')[1]];
+  const page =
+    (best && PAGES[best.route.split(' ')[1].split('/')[1]]) ??
+    platformApiPages.of(path);
   return {
     matched: best !== null,
     title,
     resultTitle,
     doneTitle: stringField({ input, key: 'doneTitle' }) ?? resultTitle,
     label: best ? best.verb?.() ?? best.title() : t('Run'),
+    page,
     meta: [t('Platform Admin'), page && adminPageUtils.match(page)?.name]
       .filter(Boolean)
       .join(' · '),
@@ -255,6 +259,7 @@ export type PlatformWriteRoute = {
   resultTitle: string;
   doneTitle: string;
   label: string;
+  page: string | null;
   meta: string;
   targets: PlatformWriteTarget[];
   destructive: boolean;

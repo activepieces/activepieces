@@ -135,11 +135,21 @@ const PAGES: AdminPageEntry[] = [
   },
 ];
 
-function match(pathname: string): AdminPageMatch | null {
+function match(route: string): AdminPageMatch | null {
+  const pathname = route.split(/[?#]/)[0].replace(/(.)\/+$/, '$1');
   const page = PAGES.find(({ pattern }) =>
     matchPath({ path: pattern, end: false }, pathname),
   );
-  if (page === undefined) return null;
+  return page === undefined ? null : toMatch(page);
+}
+
+function byDoc(doc: string): AdminPageMatch | null {
+  const wanted = doc.replace(DOCS, '');
+  const page = PAGES.find((entry) => entry.doc === wanted);
+  return page === undefined ? null : toMatch(page);
+}
+
+function toMatch(page: AdminPageEntry): AdminPageMatch {
   return {
     key: page.pattern.split('/').slice(0, 3).join('/'),
     name: page.name(),
@@ -148,7 +158,7 @@ function match(pathname: string): AdminPageMatch | null {
   };
 }
 
-export const adminPageUtils = { match };
+export const adminPageUtils = { match, byDoc };
 
 type AdminPageEntry = {
   pattern: string;
