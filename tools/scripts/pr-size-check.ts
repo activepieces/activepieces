@@ -196,7 +196,7 @@ type SizeReport = {
     excludedTotal: number
 }
 
-export const prSizeCheck = { collectSizes, renderSummary, bucketFor, resolveRenamePath, isBlocked, diffRange }
+export const prSizeCheck = { collectSizes, renderSummary, bucketFor, resolveRenamePath, isBlocked, diffRange, TEST_PATTERNS }
 
 if (import.meta.main) {
     main()
