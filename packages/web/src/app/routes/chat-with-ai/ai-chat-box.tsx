@@ -3,6 +3,7 @@ import {
   AgentMessageSource,
   AgentPageContext,
   ChatPersonalizationStatus,
+  ModelChoice,
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
@@ -196,11 +197,19 @@ function ChatBoxContent({
     tierId: modelPick?.modelTierId ?? undefined,
     enabled: showsPicker,
   });
-  const shownChoice = isNil(modelOptions)
-    ? null
-    : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
-      modelOptions.defaultChoice ??
-      null;
+  const shownChoice = useMemo(
+    () =>
+      isNil(modelOptions)
+        ? null
+        : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
+          modelOptions.defaultChoice ??
+          null,
+    [modelOptions, modelPick],
+  );
+  const pickModel = useCallback(
+    (choice: ModelChoice) => void setModelPick(chatUtils.pickOf({ choice })),
+    [setModelPick],
+  );
   const awaitingSavedPick =
     !isNil(initialConversationId) &&
     (isLoadingHistory ||
@@ -212,7 +221,7 @@ function ChatBoxContent({
   const pickUnavailable =
     showsPicker &&
     !isNil(modelOptions) &&
-    modelPickerUtils.isUnavailable({
+    modelPickerUtils.blocksSend({
       options: modelOptions,
       value: shownChoice,
     });
@@ -577,16 +586,14 @@ function ChatBoxContent({
             recede={showOnboardingCard}
             modelPicker={
               showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
                 <ModelPicker
                   variant="pill"
                   surface="chat"
                   projectId={chatProjectId}
                   value={shownChoice}
-                  onChange={(choice) =>
-                    void setModelPick(chatUtils.pickOf({ choice }))
-                  }
+                  onChange={pickModel}
                 />
               ) : null
             }
