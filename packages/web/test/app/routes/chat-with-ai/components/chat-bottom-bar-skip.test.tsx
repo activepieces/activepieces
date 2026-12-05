@@ -79,7 +79,7 @@ describe('ChatBottomBar skip', () => {
   });
 
   it.each([
-    ['the in-card Skip', () => screen.getByRole('button', { name: 'Skip' })],
+    ['the only Skip', () => screen.getByRole('button', { name: 'Skip' })],
     [
       'the card close button',
       () => screen.getByRole('button', { name: 'Dismiss' }),
@@ -105,10 +105,10 @@ describe('ChatBottomBar skip', () => {
     renderBar();
 
     expect(screen.getAllByRole('button', { name: 'Skip' })).toHaveLength(1);
-    expect(screen.queryByText('Answer above, or reply')).toBeNull();
+    expect(screen.queryByText('Or type a reply…')).toBeNull();
     expect(
       document.querySelector('textarea')?.getAttribute('placeholder'),
-    ).toBe('Answer above, or reply');
+    ).toBe('Or type a reply…');
   });
 
   it('keeps a second skip visible for its own full time', () => {

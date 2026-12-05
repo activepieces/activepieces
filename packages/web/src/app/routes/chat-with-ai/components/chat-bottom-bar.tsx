@@ -215,9 +215,7 @@ export function ChatBottomBar({
         minimalUntilFocus={recede === true && !activeCard}
         onFocusChange={setComposerEngaged}
         placeholder={
-          activeCard
-            ? t('Answer above, or reply')
-            : placeholder ?? t('Reply...')
+          activeCard ? t('Or type a reply…') : placeholder ?? t('Reply...')
         }
         leftActions={modelPicker}
         sendBlockedReason={sendBlockedReason}
