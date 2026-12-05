@@ -18,6 +18,10 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 Steps keep running on the version they were built with until you upgrade them.
 
+#### Drupal 1.2.0: List Entities now returns at most Limit entities
+
+**List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
+
 #### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
 
 The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
