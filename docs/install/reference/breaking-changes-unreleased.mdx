@@ -4,17 +4,11 @@ description: "Changes merged to main that no self-hosted release contains yet."
 hidden: true
 ---
 
-Entries here move to [Breaking Changes](/install/reference/breaking-changes) automatically when the release that contains them is tagged. Add new entries at the top, right under the heading below.
+{/* Generated from install/reference/breaking-changes/entries by tools/scripts/breaking-changes-render.ts. Edit the entry files, not this page. */}
+
+Each entry is a file in `docs/install/reference/breaking-changes/entries/`. Entries move to [Breaking Changes](/install/reference/breaking-changes) when the release that contains them is tagged.
 
 ## What has changed?
-
-#### TimelinesAI 0.3.0: Find Chat without filters returns every chat
-
-**Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.
-
-#### What you need to do
-
-- Find Chat steps that relied on that narrower result: add the filters you need. Each of the four flags now narrows to chats where it is on (for example, only closed chats).
 
 #### Prewarm is one variable and no longer compiles code steps
 
@@ -24,49 +18,6 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - If you set `AP_PREWARM_CACHE_ON_STARTUP=true`, set `AP_ENABLE_PREWARM_PIECES=true` on your workers instead. Without it, workers start with a cold cache.
 - Remove `AP_PREWARM_CACHE_ON_STARTUP` and `AP_SKIP_PREWARM_CODES`.
-
-#### Zoho CRM 0.5.0: Custom API Call verifies TLS and hides request bodies in errors
-
-The **Custom API Call** action now checks the TLS certificate of the Zoho CRM API and no longer includes the request body in error messages. Before, certificates were not verified and a failed request could show the body you sent.
-
-#### What you need to do
-
-- Nothing for standard Zoho CRM endpoints. If a step called a Zoho CRM host that uses an untrusted or self-signed certificate, it now fails; point it at the official Zoho API host instead.
-- If a flow read the request body out of a Custom API Call error, read it from the step input instead.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### NocoDB 0.7.0: Update a Record no longer clears the fields you leave empty
-
-Before, **Update a Record** sent every field of the table, so each field left empty in the step was cleared on the record. Now only the fields that have a value are sent, and empty fields keep their current value. Checkboxes are still always sent as shown.
-
-#### VBOUT 0.2.0: Update Contact no longer clears the fields you leave empty
-
-Before, **Update Contact** sent every field in the step, so an IP address or custom field left empty was sent as an empty value. Now only the fields that have a value are sent, and empty fields keep their current value. The contact is also looked up in the email list you pick, instead of in whichever list VBOUT returned first for that email.
-
-#### What you need to do
-
-- If a step relied on an empty field to clear a value in VBOUT, clear it in VBOUT directly or with a separate step.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### Spotify 0.8.0: Custom API Call only sends to Spotify
-
-The **Custom API Call** action now accepts only `https://api.spotify.com` URLs, or a path relative to it. Before, any full URL was accepted and the Spotify access token was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Spotify's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### OpenPhone 0.2.0: Update Contact keeps fields whose value is empty
-
-Before OpenPhone 0.2.0, an **Update Contact** field (first name, last name, company, role, source, source URL, external ID) whose value was empty, either typed and cleared or mapped from a step that returned nothing, was sent as empty and cleared that value on the contact. From 0.2.0, an empty field leaves the current value unchanged, and a step where every field is empty fails with "At least one field must be provided to update".
-
-#### What you need to do
-
-If a flow relies on Update Contact to clear one of these fields, clear it in OpenPhone instead, or keep the step on 0.1.7.
 
 #### `AP_CACHE_BASE_PATH` is removed
 
@@ -84,26 +35,6 @@ If you set `AP_CACHE_BASE_PATH`, remove it. If you mount a volume for the cache,
 
 Remove `AP_QUEUE_UI_ENABLED`. If you set a username and password but kept the UI off, remove `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` to keep it off.
 
-#### Beehiiv 0.6.0: Custom API Call only sends to Beehiiv
-
-The **Custom API Call** action now accepts only `https://api.beehiiv.com` URLs, or a path relative to it. Before, any full URL was accepted and the Beehiiv API key was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Beehiiv's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
-#### Buffer 0.2.3: Custom API Call only sends to Buffer
-
-The **Custom API Call** action now accepts only `https://api.buffer.com` URLs, or a path relative to it. Before, any full URL was accepted and the Buffer API key was sent to it.
-
-#### What you need to do
-
-If a flow calls a full URL on another host through Buffer's Custom API Call, switch that step to the HTTP piece and set the authorization yourself.
-
-Steps keep running on the version they were built with until you upgrade them.
-
 #### `ap_get_piece_props` no longer returns the project's connections
 
 External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).
@@ -111,18 +42,3 @@ External MCP clients connected to a project's MCP server no longer get the proje
 #### What you need to do
 
 If an MCP client or prompt reads connections from `ap_get_piece_props`, call `ap_list_connections` instead, or let the user pick one in the connection picker.
-
-#### Microsoft Excel 365 0.10.0: trigger outputs and Get Worksheets change
-
-- **New Row in Table** now keys `values` by the table's header names when Use Header Names is on. Before, the header lookup failed silently and the keys were column letters. The trigger also stops re-sending rows it has already sent.
-- **Updated Row** no longer sends every existing row as `added` on its first check after you turn the flow on.
-- **New Row** names columns past Z as `AA`, `AB` and so on, instead of `[`, `\` and other characters.
-- **Get Worksheets** with an empty Limit now returns every worksheet, instead of none.
-
-#### What you need to do
-
-- If a later step reads New Row in Table values by column letter, map the header names instead.
-- If a later step reads New Row columns past Z, remap them to the new keys.
-- If you relied on an empty Limit in Get Worksheets returning nothing, set the Limit you want.
-
-Steps keep running on the version they were built with until you upgrade them.
