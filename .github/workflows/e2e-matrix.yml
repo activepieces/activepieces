@@ -161,7 +161,7 @@ jobs:
       E2E_PIECES_MANIFEST: ${{ github.workspace }}/e2e-pieces/pieces.json
       E2E_MAIL_URL: ${{ matrix.edition == 'ee' && 'http://mailpit:8025' || '' }}
       E2E_SEARXNG_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.12:8080' || '' }}
-      E2E_LITELLM_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.13:4000' || '' }}
+      E2E_LITELLM_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.14:4000' || '' }}
       # Global setup activates this key on the new platform; the app reads no license from its env.
       E2E_LICENSE_KEY: ${{ matrix.edition == 'ee' && secrets.E2E_LICENSE_KEY || '' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/packages/tests-e2e/test-results/results.json
