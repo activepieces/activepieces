@@ -11,7 +11,7 @@ export const activepieces = createPiece({
   auth: activePieceAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/activepieces.png',
-  authors: ['doskyft', 'abuaboud', 'AdamSelene'],
+  authors: ['doskyft', 'abuaboud', 'AdamSelene', 'Talaljaber'],
   actions: [
     createProject,
     updateProject,
