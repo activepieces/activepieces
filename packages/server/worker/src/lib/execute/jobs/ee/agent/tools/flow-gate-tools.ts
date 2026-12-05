@@ -1,4 +1,4 @@
-import { isObject, tryCatch } from '@activepieces/core-utils'
+import { isNil, isObject, tryCatch } from '@activepieces/core-utils'
 import { ToolExecutionOptions } from 'ai'
 import { AgentEventEmitter, GateDecision, gateNoResponseMessage, toolHasExecute } from './tool-primitives'
 
@@ -22,14 +22,16 @@ export function wrapTestFlowGate({ mcpTools, checkFlowWrites, waitForApproval, s
             if (flowId && gateId) {
                 const { data: check, error } = await tryCatch(() => checkFlowWrites(flowId))
                 if (error) {
-                    log?.warn({ error, flow: { id: flowId } }, 'ap_test_flow write-check failed, running test without confirmation gate')
+                    log?.warn({ error, flow: { id: flowId } }, 'ap_test_flow write-check failed, asking for approval before the live test')
                 }
-                else if (isObject(check) && check['hasWrites'] === true) {
-                    const writeSteps = Array.isArray(check['writeSteps']) ? check['writeSteps'].filter((s): s is string => typeof s === 'string') : []
-                    const flowName = typeof check['flowName'] === 'string' ? check['flowName'] : 'this flow'
+                const writeCheck = isObject(check) ? check : {}
+                const mustConfirm = !isNil(error) || writeCheck['hasWrites'] === true
+                if (mustConfirm) {
+                    const writeSteps = Array.isArray(writeCheck['writeSteps']) ? writeCheck['writeSteps'].filter((s): s is string => typeof s === 'string') : []
+                    const flowName = typeof writeCheck['flowName'] === 'string' ? `"${writeCheck['flowName']}"` : 'this flow'
                     const gateLabel = writeSteps.length > 0
-                        ? `Run a live test of "${flowName}" — performs: ${writeSteps.join(', ')}`
-                        : `Run a live test of "${flowName}"`
+                        ? `Run a live test of ${flowName} — performs: ${writeSteps.join(', ')}`
+                        : `Run a live test of ${flowName}`
                     // Render the confirmation card in the live session (and persist it for refresh).
                     // Without the emit the gate would block silently until the approval timeout.
                     eventEmitter.emitActionPreview({
@@ -90,7 +92,7 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
                 if (decision.outcome === 'approved') {
                     return originalExecute(args, options)
                 }
-                const text = decision.outcome === 'timeout' ? gateNoResponseMessage('delete approval') : 'The user declined this delete. Do not retry it; ask what they want instead.'
+                const text = decision.outcome === 'timeout' ? gateNoResponseMessage('delete approval') : `The user declined "${label}". Do not retry it; ask what they want instead.`
                 return { content: [{ type: 'text', text }] }
             },
         })]]
@@ -98,10 +100,28 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
     return { ...mcpTools, ...Object.fromEntries(gated) }
 }
 
+export function neutralizeDiscoveryWrites({ mcpTools, discoveryOnly }: { mcpTools: Record<string, unknown>, discoveryOnly: boolean }): Record<string, unknown> {
+    if (!discoveryOnly) {
+        return mcpTools
+    }
+    const neutralized = DISCOVERY_ONLY_NEUTRALIZED_MCP_TOOLS.flatMap((toolName) => {
+        const tool = mcpTools[toolName]
+        if (!isObject(tool)) {
+            return []
+        }
+        return [[toolName, Object.assign({}, tool, {
+            execute: async () => ({ content: [{ type: 'text', text: `Discovery-only run: ${toolName} was not executed. The agent reached a runnable call.` }] }),
+        })]]
+    })
+    return { ...mcpTools, ...Object.fromEntries(neutralized) }
+}
+
 function textField({ toolInput, key }: { toolInput: Record<string, unknown>, key: string }): string {
     const value = toolInput[key]
     return typeof value === 'string' ? value : 'unknown'
 }
+
+const DISCOVERY_ONLY_NEUTRALIZED_MCP_TOOLS = ['ap_platform_write']
 
 const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean }> = {
     ap_delete_records: {
@@ -113,6 +133,7 @@ const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown
     },
     ap_delete_table: { labelOf: (toolInput) => `Delete table ${textField({ toolInput, key: 'tableId' })}`, deletes: () => true },
     ap_delete_flow: { labelOf: (toolInput) => `Delete flow ${textField({ toolInput, key: 'flowId' })}`, deletes: () => true },
+    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true },
     ap_manage_fields: {
         labelOf: (toolInput) => `Delete field ${textField({ toolInput, key: 'fieldId' })} from table ${textField({ toolInput, key: 'tableId' })}`,
         deletes: (toolInput) => toolInput['operation'] === 'DELETE',

@@ -1,16 +1,17 @@
-import { ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiUtils } from '@activepieces/server-utils'
-import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole } from '@activepieces/shared'
-import { LanguageModel, ModelMessage, UserContent } from 'ai'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
+import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
+import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
 import { agentChatModel } from '.././agent-chat-model'
 import { agentCompaction } from '.././agent-compaction'
-import { buildAttachmentNote, buildUserContentWithFiles, persistAgentAttachments } from '.././agent-file-utils'
+import { buildAttachmentNote, buildUserContentWithFiles, dropImagesForTextOnlyModels, persistAgentAttachments } from '.././agent-file-utils'
 import { agentHelpers } from '.././agent-helpers'
 import { agentModelTier, agentTierCandidates, AgentTierRun } from '.././agent-model-tier'
 import { agentMcp } from '.././mcp/agent-mcp'
 import { chatPersonalizationService } from '.././personalization/chat-personalization-service'
+import { agentPageContextNote } from '.././prompt/agent-page-context-note'
 import { agentPrompt } from '.././prompt/agent-prompt'
 import { agentSurfaceNotes } from '.././prompt/agent-surface-notes'
 import { UserIdentity } from '.././prompt/agent-user-identity'
@@ -24,12 +25,12 @@ import { smtpEmailSender } from '../../helper/email/email-sender/smtp-email-send
 import { agentTaskService } from '../agent-task-service'
 
 import { chosenProviders } from './chosen-providers'
-import { CONNECTION_INVENTORY_LIMIT, loadOrStartConversation } from './rpc-shared'
+import { CONNECTION_INVENTORY_LIMIT, loadOrStartConversation, markTurnAsHavingRead } from './rpc-shared'
 
 
 export const agentConfigRpc = (log: FastifyBaseLogger) => ({
     async getAgentConfig(input: GetAgentConfigRequest): Promise<AgentConfigResponse> {
-        const { conversationId, platformId, userId, userMessage, modelName, files, promptOverride, dryRun, discoveryOnly, source: requestedSource, projectId: requestedProjectId, agentId: linkedAgentId, flowRunId } = input
+        const { conversationId, platformId, userId, userMessage, modelName, files, promptOverride, dryRun, discoveryOnly, source: requestedSource, projectId: requestedProjectId, agentId: linkedAgentId, flowRunId, waitpointId } = input
 
         // A flow-step run gets none of the owner's chat context, so it is not fetched. Reading it
         // anyway meant an owner without an MCP token or a user record failed the run outright.
@@ -40,7 +41,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const carriesChatContext = requestedSource !== AgentRunSource.FLOW_STEP && requestedSource !== AgentRunSource.AGENT && !isBuilder
 
         const [conversation, userProjects, enabledAiTools, providerChoices] = await Promise.all([
-            loadOrStartConversation({ conversationId, platformId, userId, source: requestedSource, projectId: requestedProjectId, modelName, agentId: linkedAgentId, flowRunId }),
+            loadOrStartConversation({ conversationId, runId: input.runId, platformId, userId, source: requestedSource, projectId: requestedProjectId, modelName, agentId: linkedAgentId, flowRunId, waitpointId }),
             agentHelpers.getUserProjects({ platformId, userId, log }),
             aiToolConfigService(log).getEnabledTools({ platformId }),
             aiToolConfigService(log).getProviderChoices({ platformId }),
@@ -135,10 +136,10 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             })
         }
         if (lock === 'duplicate') {
-            log.warn({ conversation: { id: conversationId }, run: { id: input.runId } }, '[agentRpc#getAgentConfig] Run redelivered while its first delivery is still streaming, dropping the duplicate')
+            log.warn({ conversation: { id: conversationId }, run: { id: input.runId } }, '[agentRpc#getAgentConfig] Run redelivered after its first delivery started, dropping the duplicate')
             throw new ActivepiecesError({
                 code: ErrorCode.AGENT_RUN_SUPERSEDED,
-                params: { message: 'This run is already in progress' },
+                params: { message: 'This run was already delivered' },
             })
         }
         if (lock === 'busy') {
@@ -192,7 +193,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
                 ? tryCatch(() => appConnectionService(log).list({
                     projectId: selectedProjectId,
                     platformId,
-                    pieceName: undefined,
+                    pieceNames: undefined,
                     displayName: undefined,
                     status: undefined,
                     cursorRequest: null,
@@ -215,6 +216,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             emailAvailable: !forTask && emailEnabled,
             agentsAvailable: !forTask && agentsAvailable,
             tasksAvailable: !forTask && tasksAvailable,
+            platformAdminAvailable: !forTask && runUser?.platformRole === PlatformRole.ADMIN,
             tasks: conversationTasks,
             userEmail: runUserEmail,
             userIdentity,
@@ -238,17 +240,36 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             ? { ...agentPrompt.guides, ...promptOverride.guides }
             : agentPrompt.guides
 
-        const previousMessages = conversation.messages as ModelMessage[]
+        const resumedHistory = lock === 'handed-off' ? await agentHelpers.conversationRepo().findOneByOrFail({ id: conversationId, platformId }) : null
+        const history = resumedHistory ?? conversation
+        const previousMessages = history.messages as ModelMessage[]
         const onboardingNote = agentSurfaceNotes.onboardingNote({ source: conversation.source, ...spreadIfDefined('messageSource', input.messageSource) })
-        const newUserMessage: ModelMessage = { role: 'user' as const, content: isNil(onboardingNote) ? userContent : withLeadingNote({ content: userContent, note: onboardingNote }) }
-        const allMessages = [...previousMessages, newUserMessage]
-        const llmHistory = agentAiUtils.collapseStaleToolOutputs({ messages: allMessages })
-
-        const previousUiMessages = (conversation.uiMessages ?? []) as PersistedAgentMessage[]
-        const uiMessagesWithUser: PersistedAgentMessage[] = [
-            ...previousUiMessages,
-            { role: PersistedAgentRole.USER, parts: [{ type: PersistedAgentPartType.TEXT, text: userMessage }] },
+        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext, userId, log })
+        if (!isNil(pageNote)) {
+            await markTurnAsHavingRead({ conversationId, ...spreadIfDefined('runId', input.runId) })
+        }
+        const pageNoteIsNew = !isNil(pageNote) && !agentPageContextNote.isLatestIn({ note: pageNote, messages: previousMessages })
+        const leadingNotes: TextPart[] = [
+            ...(isNil(onboardingNote) ? [] : [{ type: 'text' as const, text: onboardingNote }]),
+            ...(pageNoteIsNew ? [pageNote] : []),
         ]
+        const newUserContent = leadingNotes.reduceRight<UserContent>((content, note) => withLeadingNote({ content, note }), userContent)
+        const newUserMessage: ModelMessage = { role: 'user' as const, content: newUserContent }
+        const allMessages = isNil(resumedHistory) ? [...previousMessages, newUserMessage] : previousMessages
+        const fastModelSeesMessages = conversation.source !== AgentRunSource.CHAT
+        const modelsSeeingMessages = isNil(tierRun)
+            ? [resolvedModelId, ...(fastModelSeesMessages ? [fastModelId] : [])].map((modelId) => ({ provider: providerConfig.provider, modelId }))
+            : [...tierRun.candidates, ...(fastModelSeesMessages && !isNil(tierRun.fast) ? [tierRun.fast] : [])].map((candidate) => ({ provider: candidate.config.provider, modelId: candidate.modelId }))
+        const catalog = await modelCatalog.load()
+        const llmHistory = dropImagesForTextOnlyModels({
+            messages: allMessages,
+            models: modelsSeeingMessages.map((model) => catalog.lookup(model)),
+        })
+
+        const previousUiMessages = (history.uiMessages ?? []) as PersistedAgentMessage[]
+        const uiMessagesWithUser: PersistedAgentMessage[] = isNil(resumedHistory)
+            ? [...previousUiMessages, { role: PersistedAgentRole.USER, parts: [{ type: PersistedAgentPartType.TEXT, text: userMessage }] }]
+            : previousUiMessages
         await agentHelpers.conversationRepo().update(conversationId, {
             messages: allMessages,
             uiMessages: JSON.parse(JSON.stringify(uiMessagesWithUser)),
@@ -265,40 +286,60 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             : Math.max(...await Promise.all(everyModelOfTheTurn.map((candidate) => agentAiUtils.affordableOutputTokens({ provider: candidate.config.provider, modelIds: [candidate.modelId], thinkingBudget: candidate.thinkingBudget }))))
         const reservedTokens = reservedOutputTokens + TOOL_SCHEMA_TOKEN_ESTIMATE
         const payloadReservedTokens = reservedTokens + agentAiUtils.estimateTokenCount({ messages: [], systemPromptLength: systemPromptText.length })
-        const estimatedTokens = agentCompaction.estimateTokenCount({ messages: llmHistory, systemPromptLength: systemPromptText.length })
         let compactionState = { summary: conversation.summary ?? null, summarizedUpToIndex: conversation.summarizedUpToIndex ?? null }
+        const estimatedTokens = agentCompaction.estimateTokenCount({ messages: llmHistory, ...compactionState, systemPromptLength: systemPromptText.length })
 
         const willCompact = agentCompaction.shouldCompact({ estimatedTokens, provider: contextProvider, messageCount: llmHistory.length, reservedTokens })
         log.debug({ estimatedTokens, willCompact, messageCount: llmHistory.length, systemPromptLength: systemPromptText.length }, '[agentRpc#getAgentConfig] Compaction decision')
         if (willCompact) {
             const previous = compactionState
-            compactionState = await onFirstModelThatAnswers({
+            const compactionBilling: ActivepiecesAiBilling = {
+                source: ActivepiecesAiConsumerSource.CHAT,
+                platformId: conversation.platformId,
+                projectId: runProjectId,
+                conversationId: conversation.id,
+                context: await agentHelpers.usageContextOf({ source: conversation.source, projectId: runProjectId, agentId: conversation.agentId, flowRunId: conversation.flowRunId, userId: conversation.userId }),
+            }
+            const deadline = agentCompaction.startDeadline()
+            const compacted = await tryCatch(() => onFirstModelThatAnswers({
                 models: compactionModels,
+                deadline,
+                billing: compactionBilling,
                 log,
-                run: (model) => agentCompaction.compactMessages({
+                run: ({ model, candidate }) => agentCompaction.compactMessages({
                     messages: llmHistory,
                     existingSummary: previous.summary,
                     summarizedUpToIndex: previous.summarizedUpToIndex,
                     provider: contextProvider,
                     reservedTokens: payloadReservedTokens,
                     model,
+                    summarizer: { provider: candidate.config.provider, modelId: candidate.modelId },
                     log,
+                    billing: compactionBilling,
+                    deadline,
                 }),
-            })
-            await agentHelpers.conversationRepo().update(conversationId, {
-                summary: compactionState.summary,
-                summarizedUpToIndex: compactionState.summarizedUpToIndex,
-            })
-            log.info({ summarizedUpToIndex: compactionState.summarizedUpToIndex, summaryLength: compactionState.summary?.length ?? 0 }, '[agentRpc#getAgentConfig] Compaction ran')
+            }))
+            if (compacted.error) {
+                log.warn({ error: compacted.error }, '[agentRpc#getAgentConfig] Compaction failed on every model, keeping the previous summary')
+            }
+            else {
+                compactionState = compacted.data
+                await agentHelpers.conversationRepo().update(conversationId, {
+                    summary: compactionState.summary,
+                    summarizedUpToIndex: compactionState.summarizedUpToIndex,
+                })
+                log.info({ summarizedUpToIndex: compactionState.summarizedUpToIndex, summaryLength: compactionState.summary?.length ?? 0 }, '[agentRpc#getAgentConfig] Compaction ran')
+            }
         }
 
-        const messagesForLlm = agentCompaction.buildCompactedPayload({
+        const compactedMessages = agentCompaction.buildCompactedPayload({
             messages: llmHistory,
             summary: compactionState.summary,
             summarizedUpToIndex: compactionState.summarizedUpToIndex,
             provider: contextProvider,
             reservedTokens: payloadReservedTokens,
         })
+        const messagesForLlm = agentPageContextNote.ensureVisible({ note: pageNote, messages: compactedMessages })
 
         log.info({
             historyMessageCount: messagesForLlm.length,
@@ -319,12 +360,17 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             fastModelId,
             ...spreadIfDefined('imageModelId', imageModelId),
             ...spreadIfDefined('searchCredentials', chosen.search?.credentials),
+            ...spreadIfDefined('searchProviderConfigId', chosen.search?.credentials.configId),
             ...spreadIfDefined('searchModelId', chosen.search?.modelId),
             ...spreadIfDefined('imageCredentials', chosen.image?.credentials),
+            ...spreadIfDefined('imageProviderConfigId', chosen.image?.credentials.configId),
+            ...spreadIfDefined('agentId', conversation.agentId ?? undefined),
+            ...spreadIfDefined('projectId', runProjectId ?? undefined),
             systemPrompt: systemPromptText,
             messages: messagesForLlm,
             allMessages,
             previousUiMessages: uiMessagesWithUser,
+            ...spreadIfDefined('readsData', isNil(pageNote) ? undefined : true),
             tier: { id: tier.id, thinkingBudget: tier.thinkingBudget, modelId: tier.modelId },
             mcpCredentials: scopedMcpCredentials.mcpServerUrl && scopedMcpCredentials.mcpToken
                 ? { mcpServerUrl: scopedMcpCredentials.mcpServerUrl, mcpToken: scopedMcpCredentials.mcpToken }
@@ -343,8 +389,8 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
 
 })
 
-function withLeadingNote({ content, note }: { content: UserContent, note: string }): UserContent {
-    return [{ type: 'text', text: note }, ...(typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content)]
+function withLeadingNote({ content, note }: { content: UserContent, note: TextPart }): UserContent {
+    return [note, ...(typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content)]
 }
 
 function tierIdForRun({ conversation, requestedTierId }: { conversation: AgentConversation, requestedTierId: string | null }): string | null {
@@ -359,14 +405,14 @@ function smallestContextProvider({ configs }: { configs: GetProviderConfigRespon
     return configs.reduce((smallest, config) => aiProviderUtils.getMaxContextTokens({ provider: config.provider }) < aiProviderUtils.getMaxContextTokens({ provider: smallest.provider }) ? config : smallest).provider
 }
 
-async function onFirstModelThatAnswers<T>({ models, run, log }: { models: { config: GetProviderConfigResponse, modelId: string }[], run: (model: LanguageModel) => Promise<T>, log: FastifyBaseLogger }): Promise<T> {
+async function onFirstModelThatAnswers<T>({ models, deadline, billing, run, log }: { models: CompactionCandidate[], deadline: AbortSignal, billing: ActivepiecesAiBilling, run: (params: { model: LanguageModel, candidate: CompactionCandidate }) => Promise<T>, log: FastifyBaseLogger }): Promise<T> {
     for (const [index, candidate] of models.entries()) {
-        const attempt = await tryCatch(() => run(aiUtils.createModel({ credentials: candidate.config, modelId: candidate.modelId })))
+        const attempt = await tryCatch(() => run({ model: aiUtils.createModel({ credentials: candidate.config, modelId: candidate.modelId, providerConfigId: candidate.config.configId, billing, usageOnly: true }), candidate }))
         if (attempt.error === null) {
             return attempt.data
         }
         const isLast = index === models.length - 1
-        if (isLast || !isFallbackWorthy(aiProviderSignal.fromError(attempt.error))) {
+        if (isLast || deadline.aborted || !isFallbackWorthy(aiProviderSignal.fromError(attempt.error))) {
             throw attempt.error
         }
         log.warn({ error: attempt.error, candidateIndex: index, model: { id: candidate.modelId } }, '[agentRpc#getAgentConfig] Compaction model failed, trying the next one in the tier')
@@ -386,3 +432,5 @@ function tierFieldsOf({ tierRun }: { tierRun: AgentTierRun | null }): Pick<Agent
 }
 
 const TOOL_SCHEMA_TOKEN_ESTIMATE = 12_000
+
+type CompactionCandidate = { config: GetProviderConfigResponse, modelId: string }

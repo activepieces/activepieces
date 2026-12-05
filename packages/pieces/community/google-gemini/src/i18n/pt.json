@@ -149,5 +149,16 @@
   "PATCH": "COMPRAR",
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
-  "HEAD": "CABEÇA"
+  "HEAD": "CABEÇA",
+  "Message": "mensagem",
+  "Settings": "Configurações",
+  "Search in": "Pesquisar em",
+  "History": "Histórico",
+  "Script": "Script",
+  "Speaker": "Locutor",
+  "Video": "Vídeo",
+  "Output": "Saída",
+  "Content": "Conteúdo",
+  "Request": "Solicitação",
+  "Data to send": "Dados a enviar"
 }

@@ -1,5 +1,6 @@
 # Last matching pattern wins. Core reviewers own everything by default;
-# platform team owns the critical execution path (engine, worker, execution core).
+# platform team owns the critical execution path (engine, worker, execution core)
+# and the API's runtime infrastructure (database and migrations, system jobs, job queues).
 # Both teams use round-robin review assignment (one reviewer per PR).
 # A pattern with an empty owner column releases a path from the catch-all above.
 *                            @activepieces/core
@@ -9,6 +10,47 @@
 /packages/server/engine/     @activepieces/platform
 /packages/server/worker/     @activepieces/platform
 /packages/core/execution/    @activepieces/platform
+/packages/server/api/src/app/database/            @activepieces/platform
+/packages/server/api/src/app/ee/database/         @activepieces/platform
+/packages/server/api/src/app/helper/system-jobs/  @activepieces/platform
+/packages/server/api/src/app/workers/             @activepieces/platform
+/packages/server/sandbox/                         @activepieces/platform
+/packages/server/api/src/app/flows/               @activepieces/platform
+/packages/server/api/src/app/pieces/              @activepieces/platform
+/packages/server/api/src/assets/piece-upgrade-register.json  @activepieces/platform
+/packages/core/utils/                             @activepieces/platform
+/packages/core/piece-types/                       @activepieces/platform
+/packages/core/formula/                           @activepieces/platform
+
+/.github/workflows/continuous-delivery-cloud.yml     @activepieces/ship-guardians
+/.github/workflows/continuous-delivery-release.yml   @activepieces/ship-guardians
+/.github/workflows/continuous-delivery-rollback.yml  @activepieces/ship-guardians
+/.github/workflows/emergency-cloud-deploy.yml        @activepieces/ship-guardians
+/.github/workflows/build-cloud-image.yml             @activepieces/ship-guardians
+/.github/workflows/release-self-hosted.yml           @activepieces/ship-guardians
+/.github/workflows/helm-chart.yml                    @activepieces/ship-guardians
+/deploy/                                             @activepieces/ship-guardians
+/Dockerfile*                                         @activepieces/ship-guardians
+/docker-compose*                                     @activepieces/ship-guardians
+
+/packages/server/api/src/app/authentication/         @activepieces/core
+/packages/server/api/src/app/app-connection/         @activepieces/core
+/packages/server/api/src/app/ai/                     @activepieces/core
+/packages/server/api/src/app/mcp/oauth/              @activepieces/core
+/packages/server/api/src/app/ee/authentication/      @activepieces/core
+/packages/server/api/src/app/ee/managed-authn/       @activepieces/core
+/packages/server/api/src/app/ee/api-keys/            @activepieces/core
+/packages/server/api/src/app/ee/signing-key/         @activepieces/core
+/packages/server/api/src/app/ee/secret-managers/     @activepieces/core
+/packages/server/api/src/app/ee/appsumo/             @activepieces/core
+/packages/server/api/src/app/ee/oauth-apps/          @activepieces/core
+/packages/server/api/src/app/ee/projects/project-role/  @activepieces/core
+/packages/server/api/src/app/ee/platform/platform-plan/ @activepieces/core
+/packages/web/src/features/connections/utils/        @activepieces/core
+/packages/web/src/features/billing/utils/            @activepieces/core
+/.github/CODEOWNERS                                  @activepieces/core
+/.github/workflows/pr-tier.yml                       @activepieces/core
+/tools/scripts/pr-tier*                              @activepieces/core
 
 # Unowned on purpose: no team is auto-requested and no code-owner approval is
 # required. One approving review from any write-access collaborator still is.
