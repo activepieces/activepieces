@@ -1,11 +1,11 @@
-import { createTrigger, TriggerStrategy, Property, isNil } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, Property, isNil, type Store } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { bitlyAuth } from '../common/auth';
 import { bitlyApiCall } from '../common/client';
 import { groupGuid } from '../common/props';
 
 const LAST_BITLINK_IDS_KEY = 'bitly-last-bitlink-ids';
-const LAST_CREATED_AT_KEY = 'bitly-last-bitlink-created-at';
+const POLL_STATE_KEY = 'bitly-new-bitlink-poll-state';
 
 export const newBitlinkCreatedTrigger = createTrigger({
   auth: bitlyAuth,
@@ -91,13 +91,15 @@ export const newBitlinkCreatedTrigger = createTrigger({
         },
       });
 
-      if (context.isRepublish && !isNil(await context.store.get(LAST_BITLINK_IDS_KEY))) {
+      if (context.isRepublish && !isNil(await readPollState({ store: context.store }))) {
         return;
       }
 
       const linkIds = response.links.map((link) => link.id);
-      await context.store.put<string[]>(LAST_BITLINK_IDS_KEY, linkIds);
-      await context.store.put<number>(LAST_CREATED_AT_KEY, newestCreatedAt({ links: response.links }));
+      await context.store.put<BitlinkPollState>(POLL_STATE_KEY, {
+        ids: linkIds,
+        createdAt: newestCreatedAt({ links: response.links }),
+      });
       
       console.log(`Bitly New Bitlink trigger initialized with ${linkIds.length} existing links`);
     } catch (error: any) {
@@ -128,8 +130,9 @@ export const newBitlinkCreatedTrigger = createTrigger({
     const { accessToken } = context.auth.props;
     
     try {
-      const previousLinkIds = await context.store.get<string[]>(LAST_BITLINK_IDS_KEY) || [];
-      const lastCreatedAt = await context.store.get<number>(LAST_CREATED_AT_KEY);
+      const previousState = await readPollState({ store: context.store });
+      const previousLinkIds = previousState?.ids ?? [];
+      const lastCreatedAt = previousState?.createdAt;
 
       const response = await bitlyApiCall<{ links: BitlyLink[] }>({
         auth: { accessToken },
@@ -144,15 +147,9 @@ export const newBitlinkCreatedTrigger = createTrigger({
       const allLinks = response.links || [];
       const currentLinkIds = allLinks.map((l) => l.id);
 
-      await context.store.put<string[]>(
-        LAST_BITLINK_IDS_KEY,
-        [...new Set([...currentLinkIds, ...previousLinkIds])].slice(0, 500),
-      );
       const createdAtBoundary =
         lastCreatedAt ??
         newestCreatedAt({ links: allLinks.filter((link) => previousLinkIds.includes(link.id)) });
-
-      await context.store.put<number>(LAST_CREATED_AT_KEY, Math.max(createdAtBoundary, newestCreatedAt({ links: allLinks })));
 
       let newLinks = allLinks.filter(
         (link) =>
@@ -201,6 +198,11 @@ export const newBitlinkCreatedTrigger = createTrigger({
           type: 'new_bitlink',
         },
       }));
+
+      await context.store.put<BitlinkPollState>(POLL_STATE_KEY, {
+        ids: [...new Set([...currentLinkIds, ...previousLinkIds])].slice(0, 500),
+        createdAt: Math.max(createdAtBoundary, newestCreatedAt({ links: allLinks })),
+      });
 
       return processedLinks;
     } catch (error: any) {
@@ -388,6 +390,23 @@ function createdAtMs({ link }: { link: BitlyLink }): number {
 function newestCreatedAt({ links }: { links: BitlyLink[] }): number {
   return links.reduce((max, link) => Math.max(max, createdAtMs({ link })), 0);
 }
+
+async function readPollState({ store }: { store: Store }): Promise<BitlinkPollState | null> {
+  const state = await store.get<BitlinkPollState>(POLL_STATE_KEY);
+  if (!isNil(state)) {
+    return state;
+  }
+  const legacyIds = await store.get<string[]>(LAST_BITLINK_IDS_KEY);
+  if (isNil(legacyIds)) {
+    return null;
+  }
+  return { ids: legacyIds, createdAt: undefined };
+}
+
+type BitlinkPollState = {
+  ids: string[];
+  createdAt: number | undefined;
+};
 
 /**
  * Interface for Bitly link data structure
