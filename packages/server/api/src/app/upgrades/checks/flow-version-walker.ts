@@ -35,7 +35,7 @@ async function nextFlows({ platformId, cursor }: { platformId: string, cursor: s
 
 async function versionsOf({ platformId, flows }: { platformId: string, flows: FlowRow[] }): Promise<WalkedFlowVersion[]> {
     const flowIds = flows.map((flow) => flow.id)
-    const latest = await platformVersions({ platformId })
+    const latest = await platformVersions({ platformId, flowIds })
         .andWhere('fv."flowId" IN (:...flowIds)', { flowIds })
         .distinctOn(['fv.flowId'])
         .orderBy('fv.flowId')
@@ -45,7 +45,7 @@ async function versionsOf({ platformId, flows }: { platformId: string, flows: Fl
     const publishedIds = flows.flatMap((flow) => flow.publishedVersionId === null || latestIds.has(flow.publishedVersionId) ? [] : [flow.publishedVersionId])
     const published = publishedIds.length === 0
         ? []
-        : await platformVersions({ platformId }).andWhere('fv.id IN (:...publishedIds)', { publishedIds }).getMany()
+        : await platformVersions({ platformId, flowIds }).andWhere('fv.id IN (:...publishedIds)', { publishedIds }).getMany()
     const publishedVersionIds = new Set(flows.flatMap((flow) => flow.publishedVersionId === null ? [] : [flow.publishedVersionId]))
     const versions = await Promise.all([...published, ...latest].map((version) => withRouterBranches({ version })))
     return versions.map((version) => ({
@@ -59,12 +59,13 @@ async function withRouterBranches({ version }: { version: FlowVersion }): Promis
     return isNil(version.schemaVersion) ? migrateBranchToRouter.migrate(version) : version
 }
 
-function platformVersions({ platformId }: { platformId: string }): SelectQueryBuilder<FlowVersion> {
+function platformVersions({ platformId, flowIds }: { platformId: string, flowIds: string[] }): SelectQueryBuilder<FlowVersion> {
     return flowVersionRepo()
         .createQueryBuilder('fv')
         .innerJoin('flow', 'flow', 'flow.id = fv."flowId"')
         .innerJoin('project', 'project', 'project.id = flow."projectId"')
         .where('project."platformId" = :platformId', { platformId })
+        .andWhere('flow.id IN (:...flowIds)', { flowIds })
 }
 
 const BATCH_SIZE = 100
