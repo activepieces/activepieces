@@ -45,7 +45,7 @@ async function fetchAllProjects({
   baseApiUrl: string;
   apiKey: string;
 }): Promise<unknown[]> {
-  let projects: unknown[] = [];
+  const projects: unknown[] = [];
   let cursor: string | undefined = undefined;
 
   for (;;) {
@@ -61,7 +61,7 @@ async function fetchAllProjects({
       });
 
     const page = response.body;
-    projects = [...projects, ...page.data];
+    projects.push(...page.data);
 
     const hasNext = Boolean(page.next);
     const isEmptyPage = page.data.length === 0;
