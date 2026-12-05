@@ -16,6 +16,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - Steps saved before 0.4.0 keep their stored "off" value. Open each Update Record, Update List Entry, Find Record and Find List Entry step and clear any yes/no attribute you did not mean to set.
 
+#### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Drupal 1.2.0: List Entities now returns at most Limit entities
 
 **List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
