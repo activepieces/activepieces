@@ -27,6 +27,7 @@ export const ReleaseNote = z.object({
         editions: z.array(z.enum(BreakingChangeEdition)).min(1),
         installMethods: z.array(z.enum(BreakingChangeInstallMethod)).min(1),
     }).optional(),
+    check: z.record(z.string(), z.unknown()).optional(),
     body: z.string().min(1),
 })
 
