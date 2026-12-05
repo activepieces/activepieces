@@ -10,7 +10,7 @@ const { ftpClient } = vi.hoisted(() => ({
 vi.mock('ssh2-sftp-client', () => ({ default: vi.fn() }));
 vi.mock('basic-ftp', async (importOriginal) => ({
   ...(await importOriginal<typeof import('basic-ftp')>()),
-  Client: vi.fn(() => ftpClient),
+  Client: vi.fn(function () { return ftpClient }),
 }));
 
 const MODIFIED_AT = new Date('2026-10-20T14:40:13.000Z');
@@ -52,6 +52,16 @@ describe('New File trigger over FTP', () => {
     await newOrModifiedFile.run(pollContext(memoryStore({ lastPoll: 0 }), './'));
 
     expect(ftpClient.lastMod).toHaveBeenCalledWith('./report.csv');
+  });
+
+  test('does not double the separator in the emitted path when the watched path ends in a slash', async () => {
+    ftpClient.list.mockResolvedValue([listEntry({ name: 'report.csv' }), listEntry({ name: 'notes.txt' })]);
+    ftpClient.lastMod.mockResolvedValue(MODIFIED_AT);
+
+    await expect(newOrModifiedFile.run(pollContext(memoryStore({ lastPoll: 0 }), '/inbox/'))).resolves.toEqual([
+      expect.objectContaining({ path: '/inbox/report.csv' }),
+      expect.objectContaining({ path: '/inbox/notes.txt' }),
+    ]);
   });
 
   test('never asks the server to timestamp a directory, which answers 550', async () => {
