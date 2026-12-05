@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { apVersionUtil } from '@activepieces/server-utils'
+import { apVersionUtil, posthogConfig } from '@activepieces/server-utils'
 import { ExecutionMode, NetworkMode, WorkerGroupScope, WorkerMachineHealthcheckRequest, WorkerMachineStatus, WorkerMachineType, WorkerMachineWithStatus, WorkerSettingsResponse } from '@activepieces/shared'
 
 import { FastifyBaseLogger } from 'fastify'
@@ -55,6 +55,7 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         ENFORCE_CONNECTION_PIECE_BINDING: system.getBoolean(AppSystemProp.ENFORCE_CONNECTION_PIECE_BINDING) ?? false,
         NETWORK_MODE: system.getOrThrow<NetworkMode>(AppSystemProp.NETWORK_MODE),
         PAGE_ONCALL_WEBHOOK: system.get(AppSystemProp.PAGE_ONCALL_WEBHOOK),
+        POSTHOG_PROJECT_TOKEN: posthogConfig.projectToken(),
         APP_VERSION: apVersionUtil.getCurrentRelease(),
     }
     settingsCache.set(cacheKey, settings)
@@ -71,7 +72,10 @@ export const machineService = (log: FastifyBaseLogger) => {
             await workerMachineCache().delete([request.workerId])
             await workerCapacity.invalidate()
         },
-        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<WorkerSettingsResponse> {
+        async getSettings(): Promise<WorkerSettingsResponse> {
+            return buildSettingsResponse(log)
+        },
+        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<void> {
             const existingWorker = await workerMachineCache().findOne(request.workerId)
 
             const type = isNil(assignment) ? 'SHARED' : 'DEDICATED'
@@ -86,7 +90,6 @@ export const machineService = (log: FastifyBaseLogger) => {
             if (isNil(existingWorker)) {
                 await workerCapacity.invalidate()
             }
-            return buildSettingsResponse(log)
         },
         async list(platformId: string): Promise<WorkerMachineWithStatus[]> {
             const allWorkers = await workerMachineCache().find()

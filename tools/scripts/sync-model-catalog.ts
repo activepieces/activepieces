@@ -25,6 +25,9 @@ const MODELS_DEV_PROVIDER: Partial<Record<AIProviderName, string>> = {
     [AIProviderName.QWEN]: 'alibaba',
     [AIProviderName.MINIMAX]: 'minimax',
     [AIProviderName.MOONSHOT]: 'moonshotai',
+    [AIProviderName.META]: 'meta',
+    [AIProviderName.NVIDIA]: 'nvidia',
+    [AIProviderName.COHERE]: 'cohere',
 }
 
 const ALIASED_AT_LOOKUP: AIProviderName[] = [AIProviderName.ACTIVEPIECES]
@@ -37,12 +40,16 @@ const MIN_RETAINED_RATIO = 0.8
 
 const MAX_TOLERATED_MODEL_LOSS = 2
 
+const ALLOW_MODEL_LOSS = process.env['AP_MODEL_CATALOG_ALLOW_LOSS'] === 'true'
+
 async function main(): Promise<void> {
     const published = await fetchPublishedCatalog()
     const upstream = await fetchUpstream()
     const providers = buildCatalog(upstream)
 
-    assertNotTruncated({ previous: published?.providers, catalog: providers })
+    if (!ALLOW_MODEL_LOSS) {
+        assertNotTruncated({ previous: published?.providers, catalog: providers })
+    }
 
     const catalog: PublishedCatalog = {
         notice: NOTICE,
@@ -121,6 +128,8 @@ function toMetadata(model: ModelsDevModel): ModelMetadata {
         releaseDate: model.release_date,
         inputCostPerMillionTokens: roundCost(model.cost?.input),
         outputCostPerMillionTokens: roundCost(model.cost?.output),
+        cacheReadCostPerMillionTokens: roundCost(model.cost?.cache_read),
+        cacheWriteCostPerMillionTokens: roundCost(model.cost?.cache_write),
         supportsToolCalling: model.tool_call,
         supportsReasoning: model.reasoning,
         supportsVision: model.modalities?.input?.includes('image'),
@@ -199,6 +208,8 @@ type ModelMetadata = {
     releaseDate?: string
     inputCostPerMillionTokens?: number
     outputCostPerMillionTokens?: number
+    cacheReadCostPerMillionTokens?: number
+    cacheWriteCostPerMillionTokens?: number
     supportsToolCalling?: boolean
     supportsReasoning?: boolean
     supportsVision?: boolean
@@ -217,7 +228,7 @@ type ModelsDevModel = {
     tool_call?: boolean
     reasoning?: boolean
     limit?: { context?: number, output?: number }
-    cost?: { input?: number, output?: number }
+    cost?: { input?: number, output?: number, cache_read?: number, cache_write?: number }
     modalities?: { input?: string[] }
 }
 
