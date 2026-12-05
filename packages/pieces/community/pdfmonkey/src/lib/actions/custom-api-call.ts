@@ -4,6 +4,20 @@ import { pdfmonkeyAuth } from '../common/auth';
 import { BASE_URL, pdfmonkeyClient } from '../common/client';
 import { pdfmonkeySchemas } from '../common/output-schemas';
 
+const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/json': 'json',
+  'application/zip': 'zip',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+  'text/html': 'html',
+  'text/plain': 'txt',
+  'text/csv': 'csv',
+};
+
 const base = createCustomApiCallAction({
   auth: pdfmonkeyAuth,
   baseUrl: () => BASE_URL,
@@ -53,7 +67,8 @@ export const pdfmonkeyCustomApiCall = createAction({
       const data: unknown = response.body;
       if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
         const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName: 'output.bin', data: buffer }) };
+        const fileName = `output.${extensionOf({ headers: response.headers })}`;
+        return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
       }
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
@@ -91,6 +106,13 @@ function urlOf({ value }: { value: unknown }): string {
     return parsed.toString();
   }
   return `${BASE_URL}/${text.replace(/^\/+/, '')}`;
+}
+
+function extensionOf({ headers }: { headers: unknown }): string {
+  const raw = typeof headers === 'object' && headers !== null ? Reflect.get(headers, 'content-type') : undefined;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const contentType = typeof value === 'string' ? value.split(';')[0].trim().toLowerCase() : '';
+  return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'bin';
 }
 
 function stringRecord({ value }: { value: unknown }): Record<string, string> {
