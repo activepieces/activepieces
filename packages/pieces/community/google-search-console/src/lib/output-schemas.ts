@@ -232,6 +232,14 @@ const urlInspection: OutputSchema = {
 
 const inspectUrlAi: OutputSchema = { fields: inspectionFields };
 
+const customApiCall: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+  ],
+};
+
 export const gscOutputSchemas = {
   listSites,
   getSite,
@@ -247,4 +255,5 @@ export const gscOutputSchemas = {
   searchAnalyticsAi,
   urlInspection,
   inspectUrlAi,
+  customApiCall,
 };

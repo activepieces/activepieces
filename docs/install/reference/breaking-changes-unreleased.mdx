@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
+
+**Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
 
 The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
