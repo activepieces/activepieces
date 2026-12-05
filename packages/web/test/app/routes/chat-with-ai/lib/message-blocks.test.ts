@@ -829,3 +829,18 @@ describe('adjacent text parts', () => {
     expect(blocks.filter((b) => b.kind === 'text')).toHaveLength(2);
   });
 });
+
+describe('platform write result blocks', () => {
+  it.each([
+    ['HTTP 200\n{}', true],
+    ["⏳ The user hasn't responded", false],
+  ])('card for %j: %s', (text, shown) => {
+    const write = tool({
+      name: 'ap_platform_write',
+      id: 'a',
+      input: { method: 'POST', path: '/api/v1/projects/p1' },
+      output: { content: [{ type: 'text', text }] },
+    });
+    expect(kinds([write] as Part[]).includes('platform-write')).toBe(shown);
+  });
+});

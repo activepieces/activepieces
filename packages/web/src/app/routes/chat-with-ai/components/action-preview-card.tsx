@@ -1,10 +1,13 @@
 import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Shield } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
 import { normalizePieceName } from '../lib/message-parsers';
+import { platformWriteRoutes } from '../lib/platform-write-routes';
+import { platformWriteRows } from '../lib/platform-write-rows';
 
 import { BatchApprovalTable } from './chat-ui/batch-approval-table';
 import { CardEnter } from './chat-ui/card-enter';
@@ -46,10 +49,14 @@ function ActionPreviewBody({
     ? samples.length
     : Math.min(samples.length, COLLAPSED_ROWS);
   const showCount = preview.isBatch && totalCount > shownCount;
-  const approve = approveButton(preview);
-  const entries = Object.entries(preview.input).filter(
-    ([key]) => key !== 'auth',
-  );
+  const adminWrite =
+    preview.actionName === 'ap_platform_write'
+      ? platformWriteRoutes.match(preview.input)
+      : null;
+  const approve = adminWrite ?? approveButton(preview);
+  const entries = adminWrite
+    ? platformWriteRows.of(preview.input)
+    : Object.entries(preview.input).filter(([key]) => key !== 'auth');
 
   const submit = (kind: 'run' | 'cancel', action: () => void) => {
     if (submittedRef.current) return;
@@ -62,12 +69,16 @@ function ActionPreviewBody({
     <StatusCard className="chat-question-gradient-border border-transparent shadow-glow-primary motion-safe:animate-none">
       <StatusCardHeader
         tile={
-          preview.pieceName ? (
+          adminWrite ? (
+            <StatusCardTile kind="app" fallbackIcon={Shield} />
+          ) : preview.pieceName ? (
             <StatusCardTile kind="app" summary={summary} />
           ) : undefined
         }
         title={
-          preview.isBatch && preview.batchCount !== undefined
+          adminWrite
+            ? adminWrite.title
+            : preview.isBatch && preview.batchCount !== undefined
             ? t(
                 '{actionDisplayName} · {count, plural, =1 {1 item} other {# items}}',
                 {
@@ -78,7 +89,7 @@ function ActionPreviewBody({
             : preview.actionDisplayName
         }
         meta={cardMeta.join([
-          summary?.displayName,
+          adminWrite ? adminWrite.meta : summary?.displayName,
           preview.connectionLabel,
           preview.taskTitle &&
             t('Asked by {taskTitle}', { taskTitle: preview.taskTitle }),
