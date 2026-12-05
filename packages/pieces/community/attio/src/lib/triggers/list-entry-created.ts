@@ -102,7 +102,7 @@ export const listEntryCreatedTrigger = createTrigger({
 
 		if (entryIds.length === 0) return [];
 
-		const results = await Promise.allSettled(
+		return Promise.all(
 			entryIds.map((entryId) =>
 				attioApiCall<{ data: Record<string, unknown> }>({
 					accessToken: context.auth.secret_text,
@@ -112,9 +112,5 @@ export const listEntryCreatedTrigger = createTrigger({
 				}).then((response) => response.data),
 			),
 		);
-
-		return results
-			.filter((result) => result.status === 'fulfilled')
-			.map((result) => result.value);
 	},
 });
