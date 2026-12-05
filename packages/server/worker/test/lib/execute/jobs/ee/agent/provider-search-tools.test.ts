@@ -1,4 +1,4 @@
-import { WebSearchResult } from '@activepieces/server-utils'
+import { largeResultUtils, WebSearchResult } from '@activepieces/server-utils'
 import { ToolExecutionOptions } from 'ai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TaintState } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/tool-primitives'
@@ -44,11 +44,12 @@ describe('ap_web_search over the provider\'s own search', () => {
         expect(result).toEqual({ content: [{ type: 'text', text: 'Web search failed: provider down' }], billedAtCost: true })
     })
 
-    it('keeps the mark when an oversized result is truncated', async () => {
+    it('keeps the mark when an oversized result is cut', async () => {
         const result = await runSearch({ search: async () => ({ text: 'x'.repeat(300_000), sources: [] }), taintState: { tainted: false }, billedAtCost: true })
+        const bounded = await largeResultUtils.boundToolResult({ result, toolName: 'ap_web_search' })
 
-        expect(result).toMatchObject({ billedAtCost: true })
-        expect(result).not.toHaveProperty('answer')
+        expect(bounded).toMatchObject({ billedAtCost: true })
+        expect(bounded).not.toHaveProperty('answer')
     })
 
     it('reports a failed search as a result and still taints', async () => {
