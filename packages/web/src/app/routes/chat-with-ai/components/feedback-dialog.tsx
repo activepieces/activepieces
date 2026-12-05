@@ -1,7 +1,8 @@
 import { AgentFeedbackReason } from '@activepieces/shared';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -11,18 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { cn } from '@/lib/utils';
-
-const REASON_LABELS: Record<AgentFeedbackReason, string> = {
-  incorrect_or_incomplete: 'Incorrect or incomplete',
-  not_what_i_asked_for: 'Not what I asked for',
-  slow_or_buggy: 'Slow or buggy',
-  style_or_tone: 'Style or tone',
-  safety_or_security: 'Safety or security concern',
-  other: 'Other',
-};
 
 export function FeedbackDialog({
   open,
@@ -37,6 +30,7 @@ export function FeedbackDialog({
 }) {
   const [reasons, setReasons] = useState<Set<AgentFeedbackReason>>(new Set());
   const [comment, setComment] = useState('');
+  const commentId = useId();
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -47,8 +41,26 @@ export function FeedbackDialog({
         reasons: [...reasons],
         comment: comment.trim() || undefined,
       }),
-    onSuccess: () => onOpenChange(false),
+    onSuccess: () => {
+      close();
+      toast.success(t('Thanks for your feedback'));
+    },
   });
+
+  const close = () => {
+    setReasons(new Set());
+    setComment('');
+    mutation.reset();
+    onOpenChange(false);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      onOpenChange(true);
+    } else if (!mutation.isPending) {
+      close();
+    }
+  };
 
   const toggleReason = (reason: AgentFeedbackReason) => {
     setReasons((prev) => {
@@ -63,8 +75,8 @@ export function FeedbackDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-5 p-6 sm:max-w-xl">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="gap-4 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('Share feedback')}</DialogTitle>
         </DialogHeader>
@@ -76,40 +88,74 @@ export function FeedbackDialog({
                 key={reason}
                 type="button"
                 size="sm"
-                variant={selected ? 'secondary' : 'outline'}
+                variant="outline"
                 aria-pressed={selected}
                 onClick={() => toggleReason(reason)}
-                className={cn('rounded-full', selected && 'border-gray-12')}
+                className={cn(
+                  'font-normal',
+                  selected &&
+                    'border-accent-7 bg-accent-3 text-accent-11 hover:bg-accent-3 hover:text-accent-11',
+                )}
               >
-                {t(REASON_LABELS[reason])}
+                {reasonLabel(reason)}
               </Button>
             );
           })}
         </div>
-        <Textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder={t('Share details (optional)')}
-          maxLength={2000}
-          className="min-h-[96px] resize-y"
-        />
-        <DialogFooter className="items-center gap-2 sm:justify-between">
-          {mutation.isError ? (
-            <span className="text-sm text-danger-11">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={commentId}>{t('Tell us more (optional)')}</Label>
+          <Textarea
+            id={commentId}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            maxLength={2000}
+            className="min-h-24 resize-y"
+          />
+        </div>
+        <DialogFooter className="items-center gap-2">
+          {mutation.isError && (
+            <span className="mr-auto text-sm text-danger-11">
               {t("Couldn't submit feedback. Please try again.")}
             </span>
-          ) : (
-            <span />
           )}
           <Button
             type="button"
-            onClick={() => mutation.mutate()}
+            variant="outline"
             disabled={mutation.isPending}
+            onClick={() => handleOpenChange(false)}
           >
-            {t('Submit')}
+            {t('Cancel')}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => mutation.mutate()}
+            loading={mutation.isPending}
+          >
+            {t('Send feedback')}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function reasonLabel(reason: AgentFeedbackReason): string {
+  switch (reason) {
+    case 'incorrect_or_incomplete':
+      return t('Incorrect or incomplete');
+    case 'not_what_i_asked_for':
+      return t('Not what I asked for');
+    case 'slow_or_buggy':
+      return t('Slow or buggy');
+    case 'style_or_tone':
+      return t('Style or tone');
+    case 'safety_or_security':
+      return t('Safety or security concern');
+    case 'other':
+      return t('Other');
+    default: {
+      const unreachable: never = reason;
+      return unreachable;
+    }
+  }
 }
