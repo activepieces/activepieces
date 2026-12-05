@@ -1,36 +1,38 @@
 import { t } from 'i18next';
-import {
-  ArrowRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { Check, ChevronLeft } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { KeyboardEvent, useCallback, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
-import { cn } from '@/lib/utils';
 
 import { MultiQuestion } from '../lib/message-parsers';
 
-import { InteractiveCardShell } from './interactive-card-shell';
-import { OptionIcon } from './question-inputs/question-icon';
+import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
+import { StatusCard } from './chat-ui/status-card';
+import {
+  ChoiceCustomTile,
+  ChoiceLead,
+  ChoiceTile,
+} from './question-inputs/question-icon';
 import { RichQuestionInput } from './question-inputs/rich-question-input';
 
 const MAX_ICON_GRID_LABEL = 24;
+
+const stepVariants = {
+  enter: (direction: number) => ({ opacity: 0, x: 8 * direction }),
+  center: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: MOTION.base, ease: MOTION.easeOut },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: -8 * direction,
+    transition: { duration: MOTION.fast, ease: MOTION.easeOut },
+  }),
+};
 
 function isChoiceQuestion(
   q: MultiQuestion,
@@ -41,42 +43,60 @@ function isChoiceQuestion(
 export function MultiQuestionForm({
   questions,
   onSubmit,
-  onDismiss,
 }: {
   questions: MultiQuestion[];
   onSubmit: (text: string) => void;
-  onDismiss?: () => void;
 }) {
   const [currentStep, setCurrentStep] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
+  const [customOpen, setCustomOpen] = useState<Record<number, boolean>>({});
+  const [customDrafts, setCustomDrafts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [focusedRow, setFocusedRow] = useState<number | 'custom' | null>(null);
-  const [hoveredRow, setHoveredRow] = useState<number | 'custom' | null>(null);
+  const changingStep = useRef(false);
+  const reduceMotion = useReducedMotion();
   const fieldId = useId();
-  const firstOptionRef = useRef<HTMLDivElement | null>(null);
-  const lastOptionRef = useRef<HTMLDivElement | null>(null);
-  const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const customAnswerInputRef = useRef<HTMLInputElement>(null);
-  const lastFocusedElRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const metaId = useId();
 
   const isLastStep = currentStep === questions.length - 1;
   const currentAnswer = answers[currentStep]?.trim() ?? '';
 
-  useEffect(() => {
-    const target = firstOptionRef.current;
-    if (
-      target &&
-      lastFocusedElRef.current !== target &&
-      !chatDom.composerFocused()
-    ) {
-      target.focus({ preventScroll: true });
-      lastFocusedElRef.current = target;
-    }
-  }, [currentStep]);
-
   function setAnswer(value: string) {
     setAnswers((prev) => ({ ...prev, [currentStep]: value }));
+  }
+
+  function selectOption(label: string) {
+    setAnswer(label);
+    setCustomOpen((prev) => ({ ...prev, [currentStep]: false }));
+  }
+
+  function openCustom() {
+    if (customOpen[currentStep]) return;
+    setAnswer(customDrafts[currentStep] ?? '');
+    setCustomOpen((prev) => ({ ...prev, [currentStep]: true }));
+  }
+
+  function changeCustom(value: string) {
+    setCustomDrafts((prev) => ({ ...prev, [currentStep]: value }));
+    setAnswer(value);
+  }
+
+  function goNext(from: number) {
+    if (changingStep.current) return;
+    changingStep.current = true;
+    setDirection(1);
+    setCurrentStep((s) =>
+      s === from ? Math.min(s + 1, questions.length - 1) : s,
+    );
+  }
+
+  function goBack(from: number) {
+    if (changingStep.current) return;
+    changingStep.current = true;
+    setDirection(-1);
+    setCurrentStep((s) => (s === from ? Math.max(s - 1, 0) : s));
   }
 
   const setRichAnswer = useCallback(
@@ -87,14 +107,6 @@ export function MultiQuestionForm({
     [currentStep],
   );
 
-  function setFirstOptionEl(el: HTMLDivElement | null) {
-    firstOptionRef.current = el;
-    if (el && lastFocusedElRef.current !== el && !chatDom.composerFocused()) {
-      el.focus({ preventScroll: true });
-      lastFocusedElRef.current = el;
-    }
-  }
-
   function buildRecap(finalAnswers: Record<number, string>): string[] {
     return questions
       .map((qq, i) => {
@@ -104,49 +116,15 @@ export function MultiQuestionForm({
       .filter((l): l is string => l !== null);
   }
 
-  function handleNext(overrideValue?: string) {
-    const value = (overrideValue ?? currentAnswer).trim();
-    if (!value) return;
-    if (overrideValue !== undefined) {
-      setAnswers((prev) => ({ ...prev, [currentStep]: overrideValue }));
+  function handleNext() {
+    if (!currentAnswer || changingStep.current) return;
+    if (!isLastStep) {
+      goNext(currentStep);
+      return;
     }
-    if (isLastStep) {
-      if (submitted) return;
-      const finalAnswers =
-        overrideValue !== undefined
-          ? { ...answers, [currentStep]: overrideValue }
-          : answers;
-      setSubmitted(true);
-      const lines = buildRecap(finalAnswers);
-      if (lines.length === 0) {
-        onDismiss?.();
-        return;
-      }
-      onSubmit(lines.join('\n'));
-    } else {
-      setCurrentStep((s) => s + 1);
-    }
-  }
-
-  function handleSkip() {
-    const answersWithoutSkipped = withoutStep({
-      record: answers,
-      step: currentStep,
-    });
-    setAnswers(answersWithoutSkipped);
-    setAnswerValues((prev) => withoutStep({ record: prev, step: currentStep }));
-    if (isLastStep) {
-      if (submitted) return;
-      const lines = buildRecap(answersWithoutSkipped);
-      if (lines.length === 0) {
-        onDismiss?.();
-        return;
-      }
-      setSubmitted(true);
-      onSubmit(lines.join('\n'));
-    } else {
-      setCurrentStep((s) => s + 1);
-    }
+    if (submitted) return;
+    setSubmitted(true);
+    onSubmit(buildRecap(answers).join('\n'));
   }
 
   if (submitted) {
@@ -164,398 +142,300 @@ export function MultiQuestionForm({
 
   const q = questions[currentStep];
   if (!q) return null;
+  const stepDirection = reduceMotion ? 0 : direction;
+
+  const stepValue = answerValues[currentStep];
+  const selectedCount = Array.isArray(stepValue) ? stepValue.length : 0;
+  const meta = [
+    questions.length > 1
+      ? t('Question {current} of {total}', {
+          current: currentStep + 1,
+          total: questions.length,
+        })
+      : null,
+    q.type === 'multi_choice' ? t('Pick any') : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
+  const primaryLabel = !isLastStep
+    ? t('Next')
+    : q.type === 'multi_choice' && selectedCount > 0
+    ? t('Send {n}', { n: selectedCount })
+    : t('Send');
 
   return (
-    <InteractiveCardShell
-      onDismiss={() => onDismiss?.()}
-      title={
-        <AnimatePresence mode="wait">
+    <motion.div
+      initial={{ opacity: 0, y: 4, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{
+        opacity: 0,
+        y: 4,
+        scale: 0.98,
+        transition: { duration: MOTION.fast, ease: MOTION.easeOut },
+      }}
+      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+    >
+      <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
+        <AnimatePresence
+          mode="wait"
+          custom={stepDirection}
+          onExitComplete={() => {
+            changingStep.current = false;
+          }}
+        >
           <motion.div
-            key={`q-${currentStep}`}
-            initial={{ opacity: 0, x: 8 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{
-              opacity: 0,
-              x: -8,
-              transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-            }}
-            transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+            key={`step-${currentStep}`}
+            className="flex flex-col gap-3"
+            custom={stepDirection}
+            variants={stepVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
           >
-            <Label
-              htmlFor={fieldId}
-              className="block text-base font-semibold leading-snug text-gray-12"
-            >
-              {q.question}
-            </Label>
+            <div className="flex flex-col">
+              <div id={titleId} className="text-sm font-medium text-gray-12">
+                {q.question}
+              </div>
+              {meta && (
+                <div id={metaId} className="text-[13px] leading-5 text-gray-11">
+                  {meta}
+                </div>
+              )}
+            </div>
+            {isChoiceQuestion(q) ? (
+              <ChoiceBody
+                question={q}
+                labelId={titleId}
+                describedBy={meta ? metaId : undefined}
+                answer={answers[currentStep]}
+                customOpen={customOpen[currentStep] === true}
+                onSelect={selectOption}
+                onOpenCustom={openCustom}
+                onCustomChange={changeCustom}
+                onSubmit={handleNext}
+              />
+            ) : (
+              <RichQuestionInput
+                question={q}
+                fieldId={fieldId}
+                labelId={titleId}
+                describedBy={meta ? metaId : undefined}
+                displayValue={answers[currentStep] ?? ''}
+                value={answerValues[currentStep]}
+                onChange={setRichAnswer}
+                onSubmit={handleNext}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
-      }
-      headerExtra={
-        <>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => setCurrentStep((s) => s - 1)}
-            disabled={currentStep === 0}
-            aria-label={t('Back')}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <span className="text-xs tabular-nums px-1">
-            {t('{current} of {total}', {
-              current: currentStep + 1,
-              total: questions.length,
-            })}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => handleNext()}
-            disabled={!currentAnswer}
-            aria-label={t('Next')}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        </>
-      }
-    >
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`opts-${currentStep}`}
-          initial={{ opacity: 0, x: 8 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{
-            opacity: 0,
-            x: -8,
-            transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-          }}
-          transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-        >
-          {isChoiceQuestion(q) ? (
-            <ChoiceBody
-              question={q}
-              fieldId={fieldId}
-              answer={answers[currentStep]}
-              focusedRow={focusedRow}
-              hoveredRow={hoveredRow}
-              setFocusedRow={setFocusedRow}
-              setHoveredRow={setHoveredRow}
-              setAnswer={setAnswer}
-              onPick={handleNext}
-              onSkip={handleSkip}
-              firstOptionRef={firstOptionRef}
-              lastOptionRef={lastOptionRef}
-              optionRefs={optionRefs}
-              customAnswerInputRef={customAnswerInputRef}
-              setFirstOptionEl={setFirstOptionEl}
-            />
-          ) : (
-            <RichQuestionInput
-              question={q}
-              fieldId={fieldId}
-              displayValue={answers[currentStep] ?? ''}
-              value={answerValues[currentStep]}
-              onChange={setRichAnswer}
-              onSubmit={() => handleNext()}
-              onSkip={handleSkip}
-              isLastStep={isLastStep}
-            />
+        <div className="flex items-center justify-end gap-2 pt-1">
+          {currentStep > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="me-auto gap-1 text-gray-11 hover:bg-transparent hover:text-gray-12 has-[>svg]:ps-0 has-[>svg]:pe-2.5"
+              onClick={() => goBack(currentStep)}
+            >
+              <ChevronLeft />
+              {t('Back')}
+            </Button>
           )}
-        </motion.div>
-      </AnimatePresence>
-    </InteractiveCardShell>
+          <Button
+            type="button"
+            size="sm"
+            className="px-3.5 font-medium"
+            disabled={!currentAnswer}
+            onClick={(e) => {
+              if (e.detail > 1) return;
+              handleNext();
+            }}
+          >
+            {primaryLabel}
+          </Button>
+        </div>
+      </StatusCard>
+    </motion.div>
   );
 }
 
 function ChoiceBody({
   question,
-  fieldId,
+  labelId,
+  describedBy,
   answer,
-  focusedRow,
-  hoveredRow,
-  setFocusedRow,
-  setHoveredRow,
-  setAnswer,
-  onPick,
-  onSkip,
-  firstOptionRef,
-  lastOptionRef,
-  optionRefs,
-  customAnswerInputRef,
-  setFirstOptionEl,
+  customOpen,
+  onSelect,
+  onOpenCustom,
+  onCustomChange,
+  onSubmit,
 }: {
   question: Extract<MultiQuestion, { type: 'choice' }>;
-  fieldId: string;
+  labelId: string;
+  describedBy?: string;
   answer: string | undefined;
-  focusedRow: number | 'custom' | null;
-  hoveredRow: number | 'custom' | null;
-  setFocusedRow: React.Dispatch<React.SetStateAction<number | 'custom' | null>>;
-  setHoveredRow: React.Dispatch<React.SetStateAction<number | 'custom' | null>>;
-  setAnswer: (value: string) => void;
-  onPick: (value: string) => void;
-  onSkip: () => void;
-  firstOptionRef: React.MutableRefObject<HTMLDivElement | null>;
-  lastOptionRef: React.MutableRefObject<HTMLDivElement | null>;
-  optionRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
-  customAnswerInputRef: React.RefObject<HTMLInputElement | null>;
-  setFirstOptionEl: (el: HTMLDivElement | null) => void;
+  customOpen: boolean;
+  onSelect: (label: string) => void;
+  onOpenCustom: () => void;
+  onCustomChange: (value: string) => void;
+  onSubmit: () => void;
 }) {
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
+  const initialFocusDone = useRef(false);
+  const focusedField = useRef<HTMLElement | null>(null);
+
   const options = question.options;
   const allowCustom = question.allowCustom !== false;
-  const isCustomTextActive =
-    allowCustom && !!answer && !options.some((o) => o.label === answer);
-
-  const selectedIndex = options.findIndex((o) => answer === o.label);
-  const lastOptionIndex = options.length - 1;
-  const isOptionActive = (i: number) =>
-    focusedRow === i || hoveredRow === i || selectedIndex === i;
-  const isCustomActive =
-    focusedRow === 'custom' || hoveredRow === 'custom' || isCustomTextActive;
-  const isMidSepHidden = (i: number) =>
-    isOptionActive(i) || isOptionActive(i - 1);
-  const isBottomSepHidden = isOptionActive(lastOptionIndex) || isCustomActive;
-
+  const customIndex = options.length;
+  const itemCount = options.length + (allowCustom ? 1 : 0);
+  const selectedIndex = customOpen
+    ? customIndex
+    : options.findIndex((o) => o.label === answer);
+  const tabStop = Math.max(selectedIndex, 0);
   const useIconGrid =
     options.length >= 2 &&
     options.every(
       (o) => (!!o.icon || !!o.piece) && o.label.length <= MAX_ICON_GRID_LABEL,
     );
 
+  function register(index: number) {
+    return (el: HTMLElement | null) => {
+      itemRefs.current[index] = el;
+      if (el && index === tabStop && !initialFocusDone.current) {
+        initialFocusDone.current = true;
+        if (!chatDom.composerFocused()) {
+          el.dataset.quiet = '';
+          el.focus({ preventScroll: true });
+        }
+      }
+    };
+  }
+
+  function registerCustom(el: HTMLElement | null) {
+    itemRefs.current[customIndex] = el;
+    if (el && customOpen && el !== focusedField.current) {
+      focusedField.current = el;
+      el.focus({ preventScroll: true });
+    }
+  }
+
+  function activate(index: number) {
+    if (index === customIndex && allowCustom) {
+      onOpenCustom();
+      return;
+    }
+    onSelect(options[index].label);
+  }
+
+  function moveFrom({ index, delta }: { index: number; delta: number }) {
+    const next = (index + delta + itemCount) % itemCount;
+    if (next < options.length) onSelect(options[next].label);
+    itemRefs.current[next]?.focus();
+  }
+
+  function handleItemKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
+    delete e.currentTarget.dataset.quiet;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      moveFrom({ index, delta: 1 });
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      moveFrom({ index, delta: -1 });
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      activate(index);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (index === customIndex && allowCustom) {
+        onOpenCustom();
+        return;
+      }
+      if (index === selectedIndex) {
+        onSubmit();
+        return;
+      }
+      onSelect(options[index].label);
+    }
+  }
+
+  function handleFieldKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveFrom({ index: customIndex, delta: 1 });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveFrom({ index: customIndex, delta: -1 });
+    } else if (e.key === 'Escape') {
+      chatDom.claimEscape(e.nativeEvent);
+      itemRefs.current[0]?.focus();
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      onSubmit();
+    }
+  }
+
+  const customProps = {
+    open: customOpen,
+    value: answer ?? '',
+    onOpen: onOpenCustom,
+    onChange: onCustomChange,
+    onFieldKeyDown: handleFieldKeyDown,
+    itemRef: registerCustom,
+    tabIndex: tabStop === customIndex ? 0 : -1,
+  };
+
   return (
-    <div>
-      {useIconGrid ? (
-        <div className="grid grid-cols-2 gap-2 @xs/chat:grid-cols-3">
-          {options.map((option) => {
-            const selected = answer === option.label;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                onClick={() => onPick(option.label)}
-                aria-pressed={selected}
-                className={cn(
-                  'flex flex-col items-center gap-2 rounded-xl border border-gray-6/60 px-3 py-4 text-center text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
-                  selected && 'border-accent-7 bg-accent-3 hover:bg-accent-4',
-                )}
-              >
-                <OptionIcon
-                  piece={option.piece}
-                  icon={option.icon}
-                  selected={selected}
-                  variant="grid"
-                />
-                <span className="leading-snug">{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div role="radiogroup" aria-label={question.question} className="gap-0">
-          {options.map((option, i) => {
-            const selected = answer === option.label;
-            const isFirst = i === 0;
-            const isLast = i === options.length - 1;
-            return (
-              <Fragment key={option.label}>
-                {i > 0 && (
-                  <div className="px-3">
-                    <Separator
-                      className={cn(
-                        'bg-gray-6/60 transition-opacity duration-(--dur-micro) ease-[ease]',
-                        isMidSepHidden(i) && 'opacity-0',
-                      )}
-                    />
-                  </div>
-                )}
-                <div
-                  role="radio"
-                  tabIndex={
-                    focusedRow === i || (focusedRow === null && isFirst)
-                      ? 0
-                      : -1
-                  }
-                  aria-checked={selected}
-                  ref={(el) => {
-                    optionRefs.current[i] = el;
-                    if (isFirst) setFirstOptionEl(el);
-                    if (isLast) lastOptionRef.current = el;
-                  }}
-                  onClick={() => onPick(option.label)}
-                  onMouseEnter={() => setHoveredRow(i)}
-                  onMouseLeave={() =>
-                    setHoveredRow((prev) => (prev === i ? null : prev))
-                  }
-                  onFocus={() => setFocusedRow(i)}
-                  onBlur={() =>
-                    setFocusedRow((prev) => (prev === i ? null : prev))
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      onPick(option.label);
-                      return;
-                    }
-                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                      e.preventDefault();
-                      return;
-                    }
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      if (isLast) {
-                        customAnswerInputRef.current?.focus();
-                      } else {
-                        setFocusedRow(i + 1);
-                        optionRefs.current[i + 1]?.focus();
-                      }
-                      return;
-                    }
-                    if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      if (isFirst) {
-                        customAnswerInputRef.current?.focus();
-                      } else {
-                        setFocusedRow(i - 1);
-                        optionRefs.current[i - 1]?.focus();
-                      }
-                      return;
-                    }
-                  }}
-                  className={cn(
-                    'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-pointer transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-8',
-                    selected && 'bg-gray-4 hover:bg-gray-5',
-                  )}
-                >
-                  {option.piece || option.icon ? (
-                    <OptionIcon
-                      piece={option.piece}
-                      icon={option.icon}
-                      selected={selected}
-                      variant="list"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-xs font-medium text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
-                        selected && 'bg-gray-12 text-gray-1',
-                      )}
-                    >
-                      {i + 1}
-                    </span>
-                  )}
-                  <span className="flex-1 min-w-0 leading-snug">
-                    <span className="block">{option.label}</span>
-                    {option.description && (
-                      <span className="block text-xs text-gray-11">
-                        {option.description}
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </Fragment>
-            );
-          })}
-        </div>
-      )}
-
-      {allowCustom && (
-        <>
-          <div className="px-3">
-            <Separator
-              className={cn(
-                'bg-gray-6/60 transition-opacity duration-(--dur-micro) ease-[ease]',
-                isBottomSepHidden && 'opacity-0',
-              )}
-            />
-          </div>
-
-          <label
-            htmlFor={fieldId}
-            onMouseEnter={() => setHoveredRow('custom')}
-            onMouseLeave={() =>
-              setHoveredRow((prev) => (prev === 'custom' ? null : prev))
+    <div
+      role="radiogroup"
+      aria-labelledby={labelId}
+      aria-describedby={describedBy}
+      className={useIconGrid ? 'flex flex-wrap gap-2' : 'flex flex-col gap-1'}
+    >
+      {options.map((option, i) => {
+        const selected = !customOpen && answer === option.label;
+        return useIconGrid ? (
+          <ChoiceTile
+            key={option.label}
+            ref={register(i)}
+            selected={selected}
+            label={option.label}
+            piece={option.piece}
+            icon={option.icon}
+            tabIndex={i === tabStop ? 0 : -1}
+            onSelect={() => onSelect(option.label)}
+            onKeyDown={(e) => handleItemKeyDown(i, e)}
+          />
+        ) : (
+          <ChoiceRow
+            key={option.label}
+            ref={register(i)}
+            kind="radio"
+            selected={selected}
+            label={option.label}
+            description={option.description}
+            leading={
+              option.piece || option.icon ? (
+                <ChoiceLead piece={option.piece} icon={option.icon} />
+              ) : undefined
             }
-            onFocus={() => setFocusedRow('custom')}
-            onBlur={() =>
-              setFocusedRow((prev) => (prev === 'custom' ? null : prev))
-            }
-            className={cn(
-              'group flex items-center gap-3 rounded-xl px-2 py-2 text-sm font-normal cursor-text transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-within:bg-gray-3',
-              isCustomTextActive && 'bg-gray-3 hover:bg-gray-4',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-5 text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] group-focus-within:bg-gray-12 group-focus-within:text-gray-1',
-                isCustomTextActive && 'bg-gray-12 text-gray-1',
-              )}
-            >
-              <Pencil className="size-3.5" />
-            </span>
-            <Input
-              ref={customAnswerInputRef}
-              id={fieldId}
-              className="h-auto flex-1 min-w-0 border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0 focus-visible:border-0 dark:bg-transparent"
-              placeholder={t('Type your answer...')}
-              value={isCustomTextActive ? answer : ''}
-              onFocus={() => {
-                if (options.some((o) => o.label === (answer ?? ''))) {
-                  setAnswer('');
-                }
-              }}
-              onChange={(e) => setAnswer(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowUp' && lastOptionRef.current) {
-                  e.preventDefault();
-                  lastOptionRef.current.focus();
-                  return;
-                }
-                if (e.key === 'ArrowDown' && firstOptionRef.current) {
-                  e.preventDefault();
-                  firstOptionRef.current.focus();
-                  return;
-                }
-                if (
-                  e.key === 'Enter' &&
-                  !e.nativeEvent.isComposing &&
-                  (answer ?? '').trim()
-                ) {
-                  e.preventDefault();
-                  onPick((answer ?? '').trim());
-                }
-              }}
-            />
-            <Button
-              type="button"
-              variant={isCustomTextActive ? 'default' : 'outline'}
-              size={isCustomTextActive ? 'icon-xs' : 'xs'}
-              onClick={() =>
-                isCustomTextActive ? onPick((answer ?? '').trim()) : onSkip()
-              }
-              aria-label={isCustomTextActive ? t('Send') : t('Skip')}
-            >
-              {isCustomTextActive ? (
-                <ArrowRight className="size-4" />
-              ) : (
-                t('Skip')
-              )}
-            </Button>
-          </label>
-        </>
-      )}
+            tabIndex={i === tabStop ? 0 : -1}
+            onSelect={() => onSelect(option.label)}
+            onKeyDown={(e) => handleItemKeyDown(i, e)}
+          />
+        );
+      })}
+      {allowCustom &&
+        (useIconGrid ? (
+          <ChoiceCustomTile
+            {...customProps}
+            onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
+          />
+        ) : (
+          <ChoiceCustomRow
+            {...customProps}
+            onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
+          />
+        ))}
     </div>
-  );
-}
-
-function withoutStep<T>({
-  record,
-  step,
-}: {
-  record: Record<number, T>;
-  step: number;
-}): Record<number, T> {
-  return Object.fromEntries(
-    Object.entries(record).filter(([key]) => Number(key) !== step),
   );
 }
