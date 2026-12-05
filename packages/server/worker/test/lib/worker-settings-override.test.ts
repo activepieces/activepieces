@@ -83,6 +83,7 @@ function buildMinimalHandlers(): WorkerToApiContract {
         getPiece: vi.fn(),
         getPieceArchive: vi.fn(),
         extendLock: vi.fn(),
+        beginShutdown: vi.fn(),
         recordTriggerRun: vi.fn(),
         disableFlow: vi.fn(),
     }
@@ -150,12 +151,17 @@ describe('worker settings override', () => {
     function connectAndExpectCrash(serverResponse: WorkerSettingsResponse): Promise<Error> {
         return new Promise<Error>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error('Timed out waiting for crash')), 5000)
-            const handler = (err: Error) => {
+            const handler = (reason: unknown) => {
                 clearTimeout(timeout)
-                process.removeListener('uncaughtException', handler)
-                resolve(err)
+                process.removeListener('unhandledRejection', handler)
+                if (reason instanceof Error) {
+                    resolve(reason)
+                }
+                else {
+                    reject(reason)
+                }
             }
-            process.on('uncaughtException', handler)
+            process.on('unhandledRejection', handler)
             ioServer.on('connection', (serverSocket) => {
                 serverSocket.on(WebsocketServerEvent.FETCH_WORKER_SETTINGS, (...args: unknown[]) => {
                     const callback = args[args.length - 1]
@@ -202,6 +208,15 @@ describe('worker settings override', () => {
     }, 10_000)
 
     it('no local AP_SANDBOX_MEMORY_LIMIT keeps server-provided limit', async () => {
+        const serverSettings = buildWorkerSettingsResponse({ SANDBOX_MEMORY_LIMIT: '524288' })
+        await connectAndWaitForSettings(serverSettings)
+
+        const stored = mockWorkerSettingsSet.mock.calls[0][0] as WorkerSettingsResponse
+        expect(stored.SANDBOX_MEMORY_LIMIT).toBe('524288')
+    }, 10_000)
+
+    it('empty local AP_SANDBOX_MEMORY_LIMIT keeps server-provided limit', async () => {
+        process.env.AP_SANDBOX_MEMORY_LIMIT = ''
         const serverSettings = buildWorkerSettingsResponse({ SANDBOX_MEMORY_LIMIT: '524288' })
         await connectAndWaitForSettings(serverSettings)
 

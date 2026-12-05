@@ -197,6 +197,20 @@ export function flattenGroup(obj: Record<string, unknown>): Record<string, unkno
     return flattenObject(obj);
 }
 
+export async function fetchNewestDirectoryObjects<T>({ accessToken, path, select }: {
+    accessToken: string;
+    path: string;
+    select: string;
+}): Promise<T[]> {
+    const res = await callGraphApi<{ value?: T[] }>(accessToken, {
+        method: HttpMethod.GET,
+        url: path,
+        query: { $select: select, $orderby: 'createdDateTime desc', $top: '5', $count: 'true' },
+        headers: { ConsistencyLevel: 'eventual' },
+    });
+    return res.value ?? [];
+}
+
 /**
  * Fetches incremental changes from a Microsoft Graph delta endpoint.
  *
