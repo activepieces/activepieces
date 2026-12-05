@@ -11,11 +11,19 @@
 
 
 
+### If this goes wrong
+
+<!-- Required when the PR is labelled tier-high (database, run path, billing/auth, code pieces share, CI/deploy). How do we undo it: revert, flag, follow-up migration? Or write "irreversible:" and why it is safe. Delete this section otherwise. -->
+
+
+
 ### Linear ticket
 
 <!-- "Fixes" on the last PR of the work, "Refs" on an earlier PR in a stack. Any team key works: ENG, AI, SRE, GIT, PIE. -->
 
 Fixes ENG-
+
+<!-- In a co-owned project, add a "### Project" section under "Linear ticket": the approach note link, the AC IDs this PR covers, and the file to start reading at. -->
 
 ### Breaking change?  (required — CI fails if this is left unedited)
 
