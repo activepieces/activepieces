@@ -39,11 +39,7 @@ async function fetchEntityTypes(auth: DrupalAuthType, context: 'reading' | 'edit
     : 'view';
   try {
     const displayResponse = await makeJsonApiRequest(auth, `${auth.props.website_url}/jsonapi/entity_${type}_display/entity_${type}_display`, HttpMethod.GET);
-    const displayData = (displayResponse.body as any).data || [];
-    const allowedEntityTypes: string[] = [];
-    displayData.forEach((entityType: any) => {
-      allowedEntityTypes.push(entityType.attributes.targetEntityType + '--' + entityType.attributes.bundle);
-    });
+    const allowedEntityTypes = readAllowedEntityTypes({ body: displayResponse.body });
 
     const response = await makeJsonApiRequest(auth, `${auth.props.website_url}/jsonapi`, HttpMethod.GET);
 
@@ -487,4 +483,26 @@ export async function buildFieldProperties(
   }
 
   return properties;
+}
+
+function readAllowedEntityTypes({ body }: { body: unknown }): string[] {
+  const data = isRecord(body) ? body['data'] : undefined;
+  if (!Array.isArray(data)) {
+    return [];
+  }
+  return data.flatMap((entry) => {
+    const attributes = isRecord(entry) ? entry['attributes'] : undefined;
+    if (!isRecord(attributes)) {
+      return [];
+    }
+    const targetEntityType = attributes['targetEntityType'];
+    const bundle = attributes['bundle'];
+    return typeof targetEntityType === 'string' && typeof bundle === 'string'
+      ? [`${targetEntityType}--${bundle}`]
+      : [];
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
