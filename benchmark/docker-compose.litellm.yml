@@ -10,8 +10,9 @@
 # (orthogonal to each other, so a search only matches the model that embedded the file),
 # and 384 dims for small, which the save check must refuse. Each call returns one vector, so the
 # spec's files stay one chunk long.
-# The allow list covers this fake (.13) and the SearXNG fake (.12), because the last overlay's
-# value replaces the earlier one.
+# The allow list names this fake (.14) and the SearXNG fake (.12), because the last overlay's
+# value replaces the earlier one. .13 stays blocked: the SearXNG spec uses it as a private
+# address that is not allowed.
 services:
   postgres:
     image: pgvector/pgvector:0.8.0-pg14
@@ -23,12 +24,12 @@ services:
       - ./litellm-fake/static:/usr/share/nginx/litellm/static:ro
     networks:
       bench:
-        ipv4_address: 172.30.0.13
+        ipv4_address: 172.30.0.14
 
   app:
     environment:
-      AP_SSRF_ALLOW_LIST: 172.30.0.12/31
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32,172.30.0.14/32
 
   worker:
     environment:
-      AP_SSRF_ALLOW_LIST: 172.30.0.12/31
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32,172.30.0.14/32
