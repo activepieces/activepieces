@@ -50,5 +50,11 @@
   "Base64": "Base64",
   "SHA384": "SHA384",
   "Alphanumeric": "Alphanumeric",
-  "With Symbols": "With Symbols"
+  "With Symbols": "With Symbols",
+  "Hash": "Hashing",
+  "Signing key": "Ondertekeningssleutel",
+  "Signature": "Handtekening",
+  "Password": "Wachtwoord",
+  "Encrypt for recipient": "Versleutel voor ontvanger",
+  "Crypto": "Crypto"
 }
