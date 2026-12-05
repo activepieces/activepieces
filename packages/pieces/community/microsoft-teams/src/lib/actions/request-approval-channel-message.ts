@@ -1,48 +1,48 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { microsoftTeamsAuth } from '../auth';
-import { microsoftTeamsCommon } from '../common';
-import { createGraphClient } from '../common/graph';
+import { microsoftTeamsProps } from '../common/props';
+import { microsoftTeamsClient } from '../common/client';
 import { assertNotNullOrUndefined } from '@activepieces/pieces-framework';
 import { ExecutionType } from '@activepieces/pieces-framework';
-import { ChatMessage } from '@microsoft/microsoft-graph-types';
+import type { ChatMessage } from '../common/types';
+import { requestApprovalDirectMessageOutputSchema } from '../output-schemas';
 
 export const requestApprovalInChannel = createAction({
   auth: microsoftTeamsAuth,
   name: 'request_approval_in_channel',
+  outputSchema: requestApprovalDirectMessageOutputSchema,
   classification: 'WRITE',
   displayName: 'Request Approval in Channel',
-  description: 'Send approval message to a channel and then wait until the message is approved or disapproved',
+  description: 'Posts an approval request to a channel and waits for the answer.',
   audience: 'both',
   aiMetadata: {
     description: 'Posts an adaptive card with a single button linking to a confirmation page (where the recipient chooses Approve or Disapprove) into a Microsoft Teams channel (by team ID and channel ID) and pauses the flow until they respond, then resumes reporting whether it was approved. Use as a human-in-the-loop gate where channel members decide; for a direct-message gate use Request Approval from a User instead. Not idempotent — each call posts another approval message and creates a new wait.',
     idempotent: false,
   },
   props: {
-    teamId: microsoftTeamsCommon.teamId,
-    channelId: microsoftTeamsCommon.channelId,
+    teamId: microsoftTeamsProps.teamId({ required: true }),
+    channelId: microsoftTeamsProps.channelId({ required: true }),
     message: Property.LongText({
       displayName: 'Message',
+      description: 'HTML tags are allowed.',
       required: true,
     }),
   },
   async run(context) {
     if (context.executionType === ExecutionType.BEGIN) {
       const { teamId, channelId, message } = context.propsValue;
-      const token = context.auth.access_token;
-
-      assertNotNullOrUndefined(token, 'token');
+      assertNotNullOrUndefined(context.auth.access_token, 'token');
       assertNotNullOrUndefined(teamId, 'teamId');
       assertNotNullOrUndefined(channelId, 'channelId');
       assertNotNullOrUndefined(message, 'message');
 
-      const cloud = context.auth.props?.['cloud'] as string | undefined;
-      const client = createGraphClient(token, cloud);
+      const client = microsoftTeamsClient.create({ auth: context.auth });
 
       const attachmentId = Date.now().toString();
       const waitpoint = await context.run.createWaitpoint({
         type: 'WEBHOOK',
       });
-      const confirmationLink = `${waitpoint.resumeUrl}/confirm`;
+      const confirmationLink = `${waitpoint.publicResumeUrl ?? waitpoint.resumeUrl}/confirm`;
 
       const chatMessage: ChatMessage = {
         body: {
@@ -76,14 +76,13 @@ export const requestApprovalInChannel = createAction({
         ],
       };
 
-      // Send the message
-      const response = await client
+      await client
         .api(`/teams/${teamId}/channels/${channelId}/messages`)
         .post(chatMessage);
 
       context.run.waitForWaitpoint(waitpoint.id);
       return {
-        approved: false, // default approval is false
+        approved: false,
       };
     } else {
       return {

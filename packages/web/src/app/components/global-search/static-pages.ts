@@ -1,7 +1,8 @@
+import { ApEdition } from '@activepieces/shared';
 import { type ComponentType } from 'react';
 
 import { BotIcon } from '@/components/icons/bot';
-import { ChartLineIcon } from '@/components/icons/chart-line';
+import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { CompassIcon } from '@/components/icons/compass';
 import { ConnectIcon } from '@/components/icons/connect';
 import { FileHeartIcon } from '@/components/icons/file-heart';
@@ -29,6 +30,7 @@ export type StaticPage = {
   href: string;
   icon: ComponentType<{ className?: string; size?: number }>;
   requiresPlatformAdmin?: boolean;
+  hiddenOnEdition?: ApEdition;
 };
 
 export const STATIC_PAGES: StaticPage[] = [
@@ -43,12 +45,6 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Explore Templates',
     href: '/templates',
     icon: CompassIcon,
-  },
-  {
-    id: 'page-impact',
-    label: 'Impact',
-    href: '/impact',
-    icon: ChartLineIcon,
   },
   {
     id: 'page-mcp',
@@ -79,11 +75,27 @@ export const STATIC_PAGES: StaticPage[] = [
     requiresPlatformAdmin: true,
   },
   {
+    id: 'page-platform-ai-tiers',
+    label: 'Platform Admin — AI Tiers',
+    href: '/platform/ai/tiers',
+    icon: BotIcon,
+    requiresPlatformAdmin: true,
+    hiddenOnEdition: ApEdition.COMMUNITY,
+  },
+  {
     id: 'page-platform-ai-capabilities',
     label: 'Platform Admin — AI Capabilities',
     href: '/platform/ai/capabilities',
     icon: BotIcon,
     requiresPlatformAdmin: true,
+  },
+  {
+    id: 'page-platform-ai-usage',
+    label: 'Platform Admin — AI Usage',
+    href: '/platform/ai/usage',
+    icon: BotIcon,
+    requiresPlatformAdmin: true,
+    hiddenOnEdition: ApEdition.COMMUNITY,
   },
   {
     id: 'page-platform-mcp',
@@ -132,6 +144,13 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Platform Admin — Templates',
     href: '/platform/templates',
     icon: LayoutGridIcon,
+    requiresPlatformAdmin: true,
+  },
+  {
+    id: 'page-platform-analytics',
+    label: 'Platform Admin — Analytics',
+    href: '/platform/analytics',
+    icon: ChartColumnBigIcon,
     requiresPlatformAdmin: true,
   },
   {
@@ -240,3 +259,36 @@ export const STATIC_PAGES: StaticPage[] = [
     requiresPlatformAdmin: true,
   },
 ];
+
+function isVisible({
+  page,
+  isPlatformAdmin,
+  edition,
+}: {
+  page: StaticPage;
+  isPlatformAdmin: boolean;
+  edition: ApEdition | null;
+}): boolean {
+  return (
+    (!page.requiresPlatformAdmin || isPlatformAdmin) &&
+    page.hiddenOnEdition !== edition
+  );
+}
+
+function isVisibleInHistory({
+  entry,
+  isPlatformAdmin,
+  edition,
+}: {
+  entry: { id: string; type: string };
+  isPlatformAdmin: boolean;
+  edition: ApEdition | null;
+}): boolean {
+  if (entry.type !== 'page') {
+    return true;
+  }
+  const page = STATIC_PAGES.find((candidate) => candidate.id === entry.id);
+  return page !== undefined && isVisible({ page, isPlatformAdmin, edition });
+}
+
+export const staticPageUtils = { isVisible, isVisibleInHistory };
