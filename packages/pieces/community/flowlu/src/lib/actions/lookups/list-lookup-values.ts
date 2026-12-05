@@ -71,7 +71,7 @@ export const listLookupValuesAction = createAction({
   },
   props: {
     entity: Property.StaticDropdown({
-      displayName: 'Values',
+      displayName: 'Value Type',
       description: 'Which kind of reference value to list.',
       required: true,
       options: {
@@ -84,11 +84,19 @@ export const listLookupValuesAction = createAction({
     }),
     parent_id: Property.ShortText({
       displayName: 'Parent ID',
-      description:
-        'For pipeline_stages: the pipeline ID. For task_statuses: the workflow ID. Leave empty to list all.',
+      description: 'Pipeline ID for stages, workflow ID for workflow statuses.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'values',
+      display: 'section',
+      label: 'Values',
+      icon: 'tag',
+      props: ['entity', 'parent_id'],
+    },
+  ],
   outputSchema: lookupOutputSchema,
   async run(context) {
     const key = context.propsValue.entity;
