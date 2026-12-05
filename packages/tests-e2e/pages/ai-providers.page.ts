@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, Locator } from '@playwright/test';
 import { BasePage } from './base';
 
 export class AiProvidersPage extends BasePage {
@@ -25,5 +25,33 @@ export class AiProvidersPage extends BasePage {
 
   async expectModelListed(modelId: string) {
     await expect(this.page.getByTestId('ai-provider-model-list')).toContainText(modelId);
+  }
+
+  async openKey(providerId: string): Promise<void> {
+    await this.page.goto(`${this.url}?config=${providerId}`);
+    await expect(this.page.getByTestId('ai-provider-model-list')).toBeVisible();
+  }
+
+  syncedModelRow(modelId: string): Locator {
+    return this.page.getByTestId('ai-provider-model-row').filter({ has: this.page.getByText(modelId, { exact: true }) });
+  }
+
+  handAddedModels(): Locator {
+    return this.page.getByTestId('ai-provider-manual-models');
+  }
+
+  async addHandModel({ modelId, type }: { modelId: string; type: string }): Promise<void> {
+    await this.handAddedModels().getByTestId('ai-provider-manual-model-id').fill(modelId);
+    await this.handAddedModels().getByTestId('ai-provider-manual-model-type').click();
+    await this.page.getByRole('option', { name: type }).click();
+    await this.handAddedModels().getByTestId('ai-provider-manual-model-add').click();
+    await expect(this.handAddedModels()).toContainText(modelId);
+  }
+
+  async saveKey(providerId: string): Promise<void> {
+    const saved = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/v1/ai-providers/${providerId}`);
+    await this.page.getByRole('button', { name: /^Save/ }).click();
+    const response = await saved;
+    expect(response.ok(), await response.text()).toBe(true);
   }
 }
