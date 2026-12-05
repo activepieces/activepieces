@@ -36,7 +36,7 @@ export const createTaskAction = createAction({
 		}),
 		assignee_email: Property.ShortText({
 			displayName: 'Assignee Email',
-			description: 'Email of the workspace member to assign.',
+			description: "Workspace member's email.",
 			required: false,
 		}),
 		linkNote: Property.MarkDown({
