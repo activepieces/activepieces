@@ -1,7 +1,6 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { pdfmonkeyAuth } from './lib/common/auth';
-import { BASE_URL } from './lib/common/client';
+import { pdfmonkeyCustomApiCall } from './lib/actions/custom-api-call';
 import { generateDocumentAction } from './lib/actions/generate-document';
 import { generateDocumentAiAction } from './lib/actions/generate-document-ai';
 import { findDocumentAction } from './lib/actions/find-document';
@@ -37,19 +36,7 @@ export const pdfmonkey = createPiece({
     listTemplatesAction,
     getTemplateAction,
     getCurrentUserAction,
-    createCustomApiCallAction({
-      auth: pdfmonkeyAuth,
-      baseUrl: () => BASE_URL,
-      props: {
-        url: {
-          description: `Full URL, or a path relative to ${BASE_URL}`,
-          placeholder: '/documents',
-        },
-      },
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text}`,
-      }),
-    }),
+    pdfmonkeyCustomApiCall,
   ],
   triggers: [documentGeneratedTrigger],
 });
