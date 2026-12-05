@@ -1362,6 +1362,9 @@
       "@activepieces/piece-streak": [
         "packages/pieces/community/streak/src/index.ts"
       ],
+      "@activepieces/piece-string-web-access": [
+        "packages/pieces/community/string-web-access/src/index.ts"
+      ],
       "@activepieces/piece-stripe": [
         "packages/pieces/community/stripe/src/index.ts"
       ],
