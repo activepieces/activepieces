@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
+
+**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
+
+After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
+
+#### What you need to do
+
+- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
+
 #### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
 
 The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
