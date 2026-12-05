@@ -10,28 +10,28 @@ Flow Approvals adds a publish-time review gate for flows in projects marked as *
 
 ## When approval is required
 
-Approval is required only when the project is marked **Sensitive** and the person publishing isn't an admin. Admins publish directly — the gate is skipped for them.
+Approval is required only when the project is marked **Sensitive** and a user without the project **Admin** role publishes. Admins publish directly and approve requests — the gate is skipped for them. The role editor can't give this right to a custom role. A publish made with an API key skips the gate, and an API key can also approve or reject a request.
 
 ## Turning on sensitive mode
 
 Sensitive is a per-project switch, off by default. Anyone with the **Write Project** permission (the Admin role, by default) can toggle it.
 
 - **From inside the project** — Project Settings → General → toggle **Sensitive Project**.
-- **From the platform admin console** — Projects → Edit Project → toggle **Sensitive**.
+- **From the platform admin console** — Projects → Edit project → toggle **Sensitive Project**. The same switch is in the dialog that creates a project.
 
 ## Requesting approval
 
 Once sensitive mode is on, the **Publish** button becomes **Request approval** for non-admin editors.
 
 1. Make changes on the draft.
-2. Click **Request approval**. A banner appears saying **Approval pending**.
+2. Click **Request approval**. A banner appears saying **Awaiting approval to publish this flow.**
 3. The previously published version keeps running while the request is being reviewed.
 
-The submitter can **Withdraw** the request from the banner at any point while it's still pending — the changes go back to being a draft and can be edited again.
+Editors can click **Withdraw request** on the banner while the request is still pending — the changes go back to being a draft and can be edited again. The user who sent the request can withdraw it too. On a request from someone else, an Admin sees **Approve** and **Reject** instead. A new request for the same flow replaces the pending one.
 
 ## Reviewing approvals
 
-Approvers see a **Pending approvals** entry in the project sidebar with a badge showing the count (capped at "10+"). Clicking it opens a list of every request awaiting review. Each row links to the flow so the approver can see exactly what's changing.
+Approvers see a **Pending approvals** tab in the project with a badge showing the count (capped at "10+"). Clicking it opens a list of every request awaiting review. **Review** on a row opens the requested version of the flow, so the approver can see exactly what's changing.
 
 From the flow's banner an approver can:
 
