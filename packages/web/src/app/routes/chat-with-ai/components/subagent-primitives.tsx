@@ -9,6 +9,7 @@ import { TextShimmer } from '@/components/ui/text-shimmer';
 import { PieceIcon } from '@/features/pieces/components/piece-icon';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { cn } from '@/lib/utils';
 
 export function LiveLine({ activity }: { activity: SubagentActivity }) {
   if (activity.status === 'done') {
@@ -140,14 +141,25 @@ export function Duration({ activity }: { activity: SubagentActivity }) {
   );
 }
 
-function Elapsed({ startedAt }: { startedAt: string }) {
+export function Elapsed({
+  startedAt,
+  className,
+}: {
+  startedAt: string;
+  className?: string;
+}) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, []);
   return (
-    <span className="w-12 shrink-0 text-right text-xs text-gray-11 tabular-nums">
+    <span
+      className={cn(
+        'w-12 shrink-0 text-right text-xs text-gray-11 tabular-nums',
+        className,
+      )}
+    >
       {formatDuration(now - Date.parse(startedAt))}
     </span>
   );
