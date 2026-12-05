@@ -12,6 +12,7 @@ import {
   PersistedAgentMessage,
   PersistedAgentPart,
   PersistedAgentPartType,
+  PersistedAgentRole,
   PersistedToolCallStatus,
 } from '@activepieces/shared';
 import { t } from 'i18next';
@@ -317,7 +318,17 @@ function mapPersistedToUIMessages(
   return data.map((msg, idx) => ({
     id: `hist-${idx}`,
     role: msg.role,
-    parts: msg.parts.map((p, i) => persistedPartToUIPart(p, i)),
+    parts: msg.parts.map((p, i) =>
+      p.type === PersistedAgentPartType.FILE &&
+      msg.role === PersistedAgentRole.USER
+        ? {
+            type: 'file' as const,
+            mediaType: p.mediaType,
+            url: p.url,
+            filename: p.fileName,
+          }
+        : persistedPartToUIPart(p, i),
+    ),
     ...(msg.thinkingDurationMs !== undefined && {
       thinkingDurationMs: msg.thinkingDurationMs,
     }),
@@ -421,12 +432,26 @@ function extractImagesFromHistory(
   return images;
 }
 
+function unusedObjectUrls({
+  tracked,
+  keep,
+}: {
+  tracked: Set<string>;
+  keep: ChatUIMessage['parts'];
+}): string[] {
+  const kept = new Set(
+    keep.flatMap((part) => (part.type === 'file' ? [part.url] : [])),
+  );
+  return [...tracked].filter((url) => !kept.has(url));
+}
+
 function extractFilesFromHistory(
   data: PersistedAgentMessage[] | AgentHistoryMessage[],
 ): Record<string, FileProducedEvent[]> {
   const files: Record<string, FileProducedEvent[]> = {};
   if (data.length === 0 || !isPersistedFormat(data)) return files;
   for (const msg of data) {
+    if (msg.role === PersistedAgentRole.USER) continue;
     for (const part of msg.parts) {
       if (part.type === PersistedAgentPartType.FILE) {
         const { type: _type, ...rest } = part;
@@ -680,6 +705,7 @@ export const chatUtils = {
   extractReceiptsFromHistory,
   extractImagesFromHistory,
   extractFilesFromHistory,
+  unusedObjectUrls,
   extractBuildsFromHistory,
 };
 
