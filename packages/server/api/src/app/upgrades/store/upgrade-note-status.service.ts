@@ -2,11 +2,12 @@ import { ActivepiecesError, apId, ErrorCode, isNil } from '@activepieces/core-ut
 import { BuiltInUpgradeCheckId, ReleaseFeedEntry, releaseVersion, UpgradeFindingLevel, UpgradeNoteStatus, UpgradeNoteStatusRecord } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
-import { In } from 'typeorm'
+import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { UpgradeCheckRunEntity, UpgradeCheckRunResults } from './upgrade-check-run.entity'
 import { upgradeNoteStatusSideEffects } from './upgrade-note-status-side-effects'
 import { UpgradeNoteStatusEntity, UpgradeNoteStatusSchema } from './upgrade-note-status.entity'
+import { upgradeStoreLock } from './upgrade-store-lock'
 
 const statusRepo = repoFactory(UpgradeNoteStatusEntity)
 const runRepo = repoFactory(UpgradeCheckRunEntity)
@@ -17,41 +18,45 @@ export const upgradeNoteStatusService = (log: FastifyBaseLogger) => ({
         return rows.map((row) => toRecord({ row }))
     },
 
-    async set({ platformId, noteId, status, note, userId, ip }: SetParams): Promise<UpgradeNoteStatusRecord | null> {
-        const previous = await statusRepo().findOneBy({ platformId, noteId })
-        if (isNil(status)) {
-            if (!isNil(previous)) {
-                await statusRepo().delete({ id: previous.id })
-                upgradeNoteStatusSideEffects(log).onUpdated({ platformId, userId, ip, noteId, previousStatus: previous.status, status: null, note: null })
-            }
-            return null
-        }
-        const run = await runRepo().findOneBy({ platformId })
-        const matchCount = isNil(run) ? undefined : matchCountsOf({ results: run.results }).get(noteId)
-        if (isNil(matchCount)) {
-            throw new ActivepiecesError({
-                code: ErrorCode.ENTITY_NOT_FOUND,
-                params: { entityType: 'upgrade_note', entityId: noteId, message: 'The last upgrade check run has no result for this note' },
-            })
-        }
-        const record: UpgradeNoteStatusRecord = { noteId, status, note: note ?? null, matchCountAtChange: matchCount, statusChangedBy: userId, statusChangedAt: dayjs().toISOString() }
-        await statusRepo().upsert({ id: previous?.id ?? apId(), platformId, ...record }, ['platformId', 'noteId'])
-        upgradeNoteStatusSideEffects(log).onUpdated({ platformId, userId, ip, noteId, previousStatus: previous?.status ?? null, status, note: record.note })
-        return record
+    async set(params: SetParams): Promise<UpgradeNoteStatusRecord | null> {
+        return upgradeStoreLock.run({ log, platformId: params.platformId, fn: () => setLocked({ ...params, log }) })
     },
 
-    async reconcile({ platformId, runningTag, entries, results }: ReconcileParams): Promise<void> {
+    async reconcile({ platformId, runningTag, entries, results, entityManager }: ReconcileParams): Promise<void> {
         const counts = matchCountsOf({ results })
         const passed = passedNoteIds({ runningTag, entries })
-        const statuses = await statusRepo().findBy({ platformId })
+        const statuses = await statusRepo(entityManager).findBy({ platformId })
         const removed = statuses
             .filter((row) => (passed.has(row.noteId) && !counts.has(row.noteId)) || (counts.get(row.noteId) ?? 0) > row.matchCountAtChange)
             .map((row) => row.id)
         if (removed.length > 0) {
-            await statusRepo().delete({ platformId, id: In(removed) })
+            await statusRepo(entityManager).delete({ platformId, id: In(removed) })
         }
     },
 })
+
+async function setLocked({ platformId, noteId, status, note, userId, ip, log }: SetParams & { log: FastifyBaseLogger }): Promise<UpgradeNoteStatusRecord | null> {
+    const previous = await statusRepo().findOneBy({ platformId, noteId })
+    if (isNil(status)) {
+        if (!isNil(previous)) {
+            await statusRepo().delete({ id: previous.id })
+            upgradeNoteStatusSideEffects(log).onUpdated({ platformId, userId, ip, noteId, previousStatus: previous.status, status: null, note: null })
+        }
+        return null
+    }
+    const run = await runRepo().findOneBy({ platformId })
+    const matchCount = isNil(run) ? undefined : matchCountsOf({ results: run.results }).get(noteId)
+    if (isNil(matchCount)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'upgrade_note', entityId: noteId, message: 'The last upgrade check run has no result for this note' },
+        })
+    }
+    const record: UpgradeNoteStatusRecord = { noteId, status, note: note ?? null, matchCountAtChange: matchCount, statusChangedBy: userId, statusChangedAt: dayjs().toISOString() }
+    await statusRepo().upsert({ id: previous?.id ?? apId(), platformId, ...record }, ['platformId', 'noteId'])
+    upgradeNoteStatusSideEffects(log).onUpdated({ platformId, userId, ip, noteId, previousStatus: previous?.status ?? null, status, note: record.note })
+    return record
+}
 
 function matchCountsOf({ results }: { results: UpgradeCheckRunResults }): Map<string, number> {
     const items = [...results.notes, ...results.builtIns.flatMap((builtIn) => builtIn.items)]
@@ -91,4 +96,5 @@ type ReconcileParams = {
     runningTag: string
     entries: ReleaseFeedEntry[]
     results: UpgradeCheckRunResults
+    entityManager: EntityManager
 }

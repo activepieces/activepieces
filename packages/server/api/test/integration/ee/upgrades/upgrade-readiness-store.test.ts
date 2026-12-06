@@ -166,6 +166,21 @@ describe('Upgrade readiness store', () => {
             expect(expired.items.map((item) => item.status)).toEqual([UpgradeReportItemStatus.AFFECTED, UpgradeReportItemStatus.AFFECTED])
         })
 
+        it('keeps the check of each release when an RC and its final release share a note id', async () => {
+            const ctx = await createTestContext(app!)
+            feed.entries = [
+                entry({ tag: `${tagAt(1)}-rc.1`, kind: ReleaseKind.RC, notes: [note({ id: 'shared', check: envPresent })] }),
+                entry({ tag: tagAt(1), notes: [note({ id: 'shared', check: { ...envPresent, op: 'absent' } })] }),
+            ]
+
+            const rc = await report({ ctx, target: `${tagAt(1)}-rc.1` })
+            const final = await report({ ctx, target: tagAt(1) })
+
+            expect(rc.items.map((item) => [item.noteId, item.release, item.status])).toEqual([['shared', `${tagAt(1)}-rc.1`, UpgradeReportItemStatus.AFFECTED]])
+            expect(final.items.map((item) => [item.noteId, item.release, item.status])).toEqual([['shared', tagAt(1), UpgradeReportItemStatus.PASS]])
+            expect(final.checkedAt).toBe(rc.checkedAt)
+        })
+
         it('runs again after an upgrade and deletes the statuses of notes at or below the new running version', async () => {
             const ctx = await createTestContext(app!)
             feed.entries = [
@@ -263,10 +278,10 @@ function itemOf({ report, noteId }: { report: UpgradeReport, noteId: string }): 
     return report.items.find((item) => item.noteId === noteId)
 }
 
-function entry({ tag, notes, migrations = { blocking: 0, background: 0, breaking: [] } }: { tag: string, notes: ReleaseNote[], migrations?: ReleaseMigrations }): ReleaseFeedEntry {
+function entry({ tag, kind = ReleaseKind.MINOR, notes, migrations = { blocking: 0, background: 0, breaking: [] } }: { tag: string, kind?: ReleaseKind, notes: ReleaseNote[], migrations?: ReleaseMigrations }): ReleaseFeedEntry {
     return {
         tag,
-        kind: ReleaseKind.MINOR,
+        kind,
         line: tag.split('.').slice(0, 2).join('.'),
         releasedAt: '2026-12-01T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,

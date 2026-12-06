@@ -2,10 +2,10 @@ import { isNil, tryCatch } from '@activepieces/core-utils'
 import { BreakingChangeImpact, BuiltInUpgradeCheckId, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
 import { DataSource, QueryRunner } from 'typeorm'
 import { databaseConnection, migrationDatabaseConnection } from '../../database/database-connection'
-import { BuiltInUpgradeCheckParams } from '../built-in-checks'
+import { BuiltInUpgradeCheckParams, StatementTimeout } from '../built-in-checks'
 import { migrationsCheck } from './migrations-check'
 
-async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
+async function run({ runningTag, runningEntry, target, entries, statementTimeouts }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
     const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag, runningEntry, target })
     const blocking = releases.reduce((total, entry) => total + entry.migrations.blocking, 0)
     const background = releases.reduce((total, entry) => total + entry.migrations.background, 0)
@@ -13,7 +13,7 @@ async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgrade
         return []
     }
     const connections = await migrationConnections({ blocking, background })
-    const timed = await Promise.all(connections.map(async (connection) => ({ ...connection, timeout: await effectiveTimeout({ ds: connection.ds }) })))
+    const timed = await Promise.all(connections.map(async (connection) => ({ ...connection, timeout: await cachedTimeout({ ds: connection.ds, cache: statementTimeouts }) })))
     const active = timed.filter((connection) => connection.timeout.ms !== 0)
     const base = {
         noteId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
@@ -51,7 +51,17 @@ async function migrationConnections({ blocking, background }: { blocking: number
     ].filter((connection) => connection.blocking + connection.background > 0)
 }
 
-async function effectiveTimeout({ ds }: { ds: DataSource }): Promise<Timeout> {
+async function cachedTimeout({ ds, cache }: { ds: DataSource, cache: Map<DataSource, Promise<StatementTimeout>> | undefined }): Promise<StatementTimeout> {
+    const cached = cache?.get(ds)
+    if (!isNil(cached)) {
+        return cached
+    }
+    const read = effectiveTimeout({ ds })
+    cache?.set(ds, read)
+    return read
+}
+
+async function effectiveTimeout({ ds }: { ds: DataSource }): Promise<StatementTimeout> {
     const queryRunner = ds.createQueryRunner()
     try {
         const current: SettingRow[] = await queryRunner.query('SELECT setting AS "value", source AS "source" FROM pg_settings WHERE name = $1', [STATEMENT_TIMEOUT])
@@ -80,7 +90,7 @@ async function serverTimeout({ queryRunner }: { queryRunner: QueryRunner }): Pro
     return { where: 'on the Postgres server', value: boot[0]?.value ?? '0' }
 }
 
-function pickTimeout({ session, stored, server }: { session: SettingRow | undefined, stored: StoredRow | undefined, server: StoredRow }): Timeout {
+function pickTimeout({ session, stored, server }: { session: SettingRow | undefined, stored: StoredRow | undefined, server: StoredRow }): StatementTimeout {
     if (!isNil(session) && CONNECTION_SOURCES.includes(session.source)) {
         return { where: SOURCE_PLACES[session.source], raw: session.value, ms: toMs({ raw: session.value }) }
     }
@@ -106,7 +116,7 @@ function toMs({ raw }: { raw: string }): number | null {
     return Number(match[1]) * UNIT_MS[(match[2] ?? 'ms').toLowerCase()]
 }
 
-function display({ timeout }: { timeout: Timeout }): string {
+function display({ timeout }: { timeout: StatementTimeout }): string {
     const { ms } = timeout
     if (isNil(ms)) {
         return timeout.raw
@@ -140,12 +150,6 @@ type MigrationConnection = {
     label: string
     blocking: number
     background: number
-}
-
-type Timeout = {
-    where: string
-    raw: string
-    ms: number | null
 }
 
 type SettingRow = {
