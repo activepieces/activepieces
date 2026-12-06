@@ -5,17 +5,55 @@ import { EMAILIT_API_BASE, emailitClient } from '../common/client';
 import { emailitSchemas } from '../common/output-schemas';
 
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
-  'application/pdf': 'pdf',
   'application/json': 'json',
+  'application/pdf': 'pdf',
+  'application/xml': 'xml',
+  'text/xml': 'xml',
   'application/zip': 'zip',
+  'application/gzip': 'gz',
+  'application/x-tar': 'tar',
+  'application/octet-stream': 'bin',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'application/rtf': 'rtf',
+  'application/javascript': 'js',
+  'application/x-www-form-urlencoded': 'bin',
+  'text/plain': 'txt',
+  'text/html': 'html',
+  'text/css': 'css',
+  'text/csv': 'csv',
+  'text/calendar': 'ics',
+  'text/markdown': 'md',
   'image/png': 'png',
-  'image/jpeg': 'jpg',
+  'image/jpeg': 'jpeg',
+  'image/jpg': 'jpg',
   'image/gif': 'gif',
   'image/webp': 'webp',
   'image/svg+xml': 'svg',
-  'text/html': 'html',
-  'text/plain': 'txt',
-  'text/csv': 'csv',
+  'image/bmp': 'bmp',
+  'image/tiff': 'tiff',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico',
+  'image/heic': 'heic',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'weba',
+  'video/mp4': 'mp4',
+  'video/mpeg': 'mpeg',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+  'video/x-msvideo': 'avi',
+  'font/woff': 'woff',
+  'font/woff2': 'woff2',
+  'font/ttf': 'ttf',
+  'font/otf': 'otf',
 };
 
 const base = createCustomApiCallAction({
@@ -127,7 +165,10 @@ function stringRecord({ value }: { value: unknown }): Record<string, string> {
 }
 
 function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
-  if (!bodyType || bodyType === 'none' || typeof body !== 'object' || body === null) {
+  if (!bodyType) {
+    return legacyBodyOf({ body });
+  }
+  if (bodyType === 'none' || typeof body !== 'object' || body === null) {
     return undefined;
   }
   const data: unknown = Reflect.get(body, 'data');
@@ -162,4 +203,11 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
     return form;
   }
   return undefined;
+}
+
+function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
+  if (typeof body === 'string' || Array.isArray(body)) {
+    return body;
+  }
+  return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
 }
