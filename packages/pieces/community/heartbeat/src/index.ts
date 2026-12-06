@@ -62,7 +62,7 @@ export const Heartbeat = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/heartbeat.png',
   categories: [PieceCategory.COMMUNICATION],
-  authors: ['kanarelo', 'kishanprmr', 'abuaboud'],
+  authors: ['kanarelo', 'kishanprmr', 'abuaboud', 'Talaljaber'],
   actions: [
     heartBeatCreateUser,
     createMemberAction,
