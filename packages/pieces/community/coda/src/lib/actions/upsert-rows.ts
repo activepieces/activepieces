@@ -27,7 +27,7 @@ export const upsertRowsAction = createAction({
 		}),
 		rows: Property.Json({
 			displayName: 'Rows',
-			description: 'A JSON list of rows, each including a value for every matching column.',
+			description: 'A JSON list of rows, each including a value for every key column.',
 			required: true,
 			defaultValue: [{ Name: 'Example' }],
 		}),
@@ -49,7 +49,7 @@ export const upsertRowsAction = createAction({
 		const { docId, tableIdOrName, keyColumns, rows, disableParsing, waitForCompletion } = context.propsValue;
 		const keys = rowInput.toStringList({ value: keyColumns, label: 'Key Columns' });
 		if (keys.length === 0) {
-			throw new Error('Give at least one key column. Use Add Rows if you only want to insert.');
+			throw new Error('Give at least one key column. Use Create Rows if you only want to insert.');
 		}
 		const rowList = rowInput.toRows({ value: rows, label: 'Rows' });
 		rowList.forEach((row, index) => {
