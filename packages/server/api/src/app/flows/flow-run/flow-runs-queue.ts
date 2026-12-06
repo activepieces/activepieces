@@ -1,4 +1,4 @@
-import { apId, assertNotNullOrUndefined, isNil, sanitizeObjectForPostgresql, spreadIfDefined } from '@activepieces/core-utils'
+import { apId, assertNotNullOrUndefined, isNil, sanitizeObjectForPostgresql, spreadIfDefined, tryParseFriendlyPieceError } from '@activepieces/core-utils'
 import { wideEvent } from '@activepieces/server-utils'
 import { BarrierSignalStatus, FlowRun, FlowRunStatus, isFlowRunStateTerminal, RunTimeline } from '@activepieces/shared'
 import { Job, Queue, Worker } from 'bullmq'
@@ -274,7 +274,7 @@ export async function markParentRunAsFailed({
         body: {
             status: 'error',
             data: {
-                message: childFailureMessage ?? 'Subflow execution failed',
+                message: tryParseFriendlyPieceError(childFailureMessage)?.message ?? childFailureMessage ?? 'Subflow execution failed',
                 status: childStatus,
                 link: childRunUrl,
             },

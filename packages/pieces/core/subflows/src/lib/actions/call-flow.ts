@@ -87,7 +87,7 @@ export const callFlow = createAction({
       const response = context.resumePayload.body as CallableFlowResponse;
       const shouldFailParentRun = response.status === 'error' && context.propsValue.waitForResponse
       if (shouldFailParentRun) {
-        throw Object.assign(new Error(JSON.stringify(response.data, null, 2)), {
+        throw Object.assign(new Error(failureMessageOf(response.data)), {
           response: { body: response },
         })
       }
@@ -134,3 +134,10 @@ export const callFlow = createAction({
     }
   }
 });
+
+function failureMessageOf(data: unknown): string {
+  if (typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string') {
+    return data.message
+  }
+  return JSON.stringify(data, null, 2)
+}
