@@ -45,33 +45,19 @@ async function collectAllEvents({
   filter: string | undefined;
 }): Promise<Event[]> {
   const path = `/me/calendars/${calendarId}/events`;
-  const firstPage: OutlookCalendarPage<Event> = await outlookCalendarClient
-    .list({
-      auth,
-      path,
-      query: { $top: '100', ...(filter ? { $filter: filter } : {}) },
-      pageUrl: undefined,
-    })
-    .get();
-  return collectRemainingPages({ auth, path, page: firstPage });
-}
-
-async function collectRemainingPages({
-  auth,
-  path,
-  page,
-}: {
-  auth: OutlookCalendarAuthValue;
-  path: string;
-  page: OutlookCalendarPage<Event>;
-}): Promise<Event[]> {
-  const nextLink = page['@odata.nextLink'];
-  if (!nextLink) {
-    return page.value;
-  }
-  const nextPage: OutlookCalendarPage<Event> = await outlookCalendarClient
-    .list({ auth, path, pageUrl: nextLink })
-    .get();
-  const remaining = await collectRemainingPages({ auth, path, page: nextPage });
-  return [...page.value, ...remaining];
+  const events: Event[] = [];
+  let pageUrl: string | undefined = undefined;
+  do {
+    const page: OutlookCalendarPage<Event> = await outlookCalendarClient
+      .list({
+        auth,
+        path,
+        query: { $top: '100', ...(filter ? { $filter: filter } : {}) },
+        pageUrl,
+      })
+      .get();
+    events.push(...page.value);
+    pageUrl = page['@odata.nextLink'];
+  } while (pageUrl);
+  return events;
 }
