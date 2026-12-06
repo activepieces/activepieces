@@ -14,7 +14,7 @@
 #     (matches Kamal shared tag). Note: prod's Kamal also sets
 #     AP_PRE_WARM_CACHE=true, but that is dead config — the server does
 #     not read it (removed), the current prewarm toggle is
-#     AP_PREWARM_CACHE_ON_STARTUP. We don't set either so cold-boot
+#     AP_ENABLE_PREWARM_PIECES. We don't set either so cold-boot
 #     behavior matches real prod.
 #   - NODE_OPTIONS heap: sized to WORKER_HEAP_MB from the matrix.
 #   - AP_EXECUTION_MODE=SANDBOX_PROCESS: prod mode. Smoke-test keeps the

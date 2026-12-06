@@ -166,6 +166,7 @@ export const WebhookJobData = z.object({
     jobType: z.literal(WorkerJobType.EXECUTE_WEBHOOK),
     parentRunId: z.string().optional(),
     failParentOnFailure: z.boolean().optional(),
+    reservedRunId: z.string().optional(),
 })
 export type WebhookJobData = z.infer<typeof WebhookJobData>
 
