@@ -1,6 +1,7 @@
 import { expect, Locator, Request, Response } from '@playwright/test';
 import { AutomationsPage, FlowFile } from './automations.page';
 import { BasePage } from './base';
+import { ExplorePage } from './explore.page';
 
 export class PlatformTemplatesPage extends BasePage {
   url = '/platform/templates';
@@ -40,16 +41,10 @@ export class PlatformTemplatesPage extends BasePage {
     await this.page.getByRole('button', { name: 'Create New', exact: true }).click();
     await this.page.getByRole('menuitem', { name: 'Start from Template' }).click();
     await this.page.waitForURL((url) => url.pathname === '/templates');
-    await this.page.getByTestId('templates-search-input').fill(name);
-    await this.page.getByRole('heading', { name, exact: true }).click();
-    await this.page.getByRole('button', { name: 'Use Template', exact: true }).click();
-    const dialog = this.page.getByRole('dialog', { name: 'Use Template' });
-    const created = this.page.waitForResponse(isFlowCreate);
-    await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const flowId = await createdId(created);
-    onCreated(flowId);
-    await this.page.waitForURL(new RegExp(`/flows/${flowId}`));
-    return flowId;
+    const explorePage = new ExplorePage(this.page);
+    await explorePage.search(name);
+    await explorePage.openTemplate(name);
+    return explorePage.useTemplate({ onCreated });
   }
 
   createDialog(): Locator {
@@ -67,10 +62,6 @@ export class PlatformTemplatesPage extends BasePage {
 
 function isTemplateCreate(request: Request): boolean {
   return request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/templates';
-}
-
-function isFlowCreate(response: Response): boolean {
-  return response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/flows';
 }
 
 async function createdId(created: Promise<Response>): Promise<string> {
