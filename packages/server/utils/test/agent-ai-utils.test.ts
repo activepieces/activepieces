@@ -3,6 +3,7 @@ import { ACTIVEPIECES_CHAT_TIERS, PersistedAgentPartType, PersistedToolCallStatu
 import { ModelMessage } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { agentAiUtils } from '../src/agent-ai-utils'
+import { largeResultUtils } from '../src/large-result-utils'
 import { modelCatalog } from '../src/model-catalog'
 
 const { sanitizeTruncatedAssistantTail } = agentAiUtils
@@ -223,6 +224,15 @@ describe('buildStepParts — ap_set_build_plan', () => {
         })
     })
 
+    it('saves the plan the tool computed from the built flow over the model input', () => {
+        const content = [
+            { type: 'tool-call', toolCallId: 'call_plan', toolName: 'ap_set_build_plan', input: { phase: 'done', flowName: 'Lead triage', steps: [{ id: 'trigger', label: 'Planned', status: 'pending' }] } },
+            { type: 'tool-result', toolCallId: 'call_plan', toolName: 'ap_set_build_plan', output: { type: 'json', value: { ok: true, buildId: 'build_1', plan: { phase: 'done', flowName: 'Lead triage', flowId: 'flow_1', steps: [{ id: 'flow_1:0', label: 'New email', status: 'done' }] } } } },
+        ]
+        const buildPlanPart = agentAiUtils.buildStepParts({ content }).find((p) => p.type === 'build-plan')
+        expect(buildPlanPart).toMatchObject({ data: { flowId: 'flow_1', steps: [{ id: 'flow_1:0', label: 'New email', status: 'done' }] } })
+    })
+
     it('does not emit a build-plan part when the output has no buildId', () => {
         const content = [
             {
@@ -299,97 +309,138 @@ describe('buildStepParts — ap_run_code', () => {
         const parts = agentAiUtils.buildStepParts({ content })
         expect(parts.find((p) => p.type === 'file')).toBeUndefined()
     })
+
+    it('keeps the file cards of a cut result by reading the files from the uncut output', () => {
+        const producedFiles = [{ fileId: 'file_1', url: `https://api.example.com/v1/files/file_1?token=${'t'.repeat(300)}`, mediaType: 'text/csv', fileName: 'rows.csv', byteSize: 99 }]
+        const cutOutput = { content: [{ type: 'text', text: '✅ Code ran.' }, { type: 'text', text: '[Output cut: showing about 39000 of 80000 chars.]' }] }
+        const content = [
+            { type: 'tool-call', toolCallId: 'call_code', toolName: 'ap_run_code', input: { code: 'export const code = async () => ({})' } },
+            { type: 'tool-result', toolCallId: 'call_code', toolName: 'ap_run_code', output: { type: 'json', value: cutOutput } },
+        ]
+        const parts = agentAiUtils.buildStepParts({ content, rawOutputs: new Map([['call_code', { text: '✅ Code ran.', producedFiles }]]) })
+
+        expect(parts.find((p) => p.type === 'file')).toMatchObject({ type: 'file', fileId: 'file_1', fileName: 'rows.csv' })
+        expect(parts.find((p) => p.type === PersistedAgentPartType.TOOL_CALL)).toMatchObject({ output: cutOutput })
+    })
 })
 
-function toolResultMessage({ id, outputText }: { id: string, outputText: string }): ModelMessage {
-    return {
+function toolResults({ count, chars, toolName = 'ap_explore_data' }: { count: number, chars: number, toolName?: string }): ModelMessage[] {
+    return Array.from({ length: count }, (_, i): ModelMessage => ({
         role: 'tool',
-        content: [{ type: 'tool-result', toolCallId: id, toolName: 'ap_explore_data', output: { type: 'text', value: outputText } }],
-    }
+        content: [{ type: 'tool-result', toolCallId: `c${i}`, toolName, output: { type: 'text', value: String(i).padEnd(chars, 'z') } }],
+    }))
 }
 
-describe('collapseStaleToolOutputs', () => {
-    it('returns input unchanged when at or below the keep-recent count', () => {
-        const messages: ModelMessage[] = Array.from({ length: 6 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: 'z'.repeat(2000) }))
-        expect(agentAiUtils.collapseStaleToolOutputs({ messages })).toBe(messages)
+function clearedCount(messages: ModelMessage[]): number {
+    return messages.filter((message) => JSON.stringify(message).includes('cleared to save context')).length
+}
+
+describe('clearStaleToolOutputs', () => {
+    const maxContextTokens = 10_000
+    const systemPromptLength = 0
+
+    it('leaves the history alone while it is under the trigger', () => {
+        const messages = toolResults({ count: 4, chars: 5_000 })
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })).toEqual({ messages, clearBefore: 0 })
     })
 
-    it('collapses only the stale oversized outputs, keeps the most recent 6 intact, never drops a message', () => {
-        const big = 'z'.repeat(2000)
-        const messages: ModelMessage[] = Array.from({ length: 10 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-
-        expect(out).toHaveLength(messages.length)
-        const outputAt = (idx: number): unknown => {
-            const part = Array.isArray(out[idx].content) ? out[idx].content[0] : undefined
-            return part && typeof part === 'object' && 'output' in part ? part.output : undefined
-        }
-        // 10 results, keep 6 → first 4 are stale and collapsed to a marker.
-        expect(JSON.stringify(outputAt(0))).toContain('omitted to save context')
-        expect(JSON.stringify(outputAt(3))).toContain('omitted to save context')
-        expect(JSON.stringify(outputAt(4))).toContain(big)
-        expect(JSON.stringify(outputAt(9))).toContain(big)
+    it('never clears small results, however many there are', () => {
+        const messages = toolResults({ count: 300, chars: 500 })
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength }).clearBefore).toBe(0)
     })
 
-    it('leaves stale outputs under the size threshold intact', () => {
-        const messages: ModelMessage[] = Array.from({ length: 10 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: 'short' }))
-        expect(agentAiUtils.collapseStaleToolOutputs({ messages })).toEqual(messages)
+    it('clears the oldest heavy results and keeps the recent ones', () => {
+        const messages = toolResults({ count: 10, chars: 4_000 })
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+
+        expect(cleared.clearBefore).toBe(8)
+        expect(cleared.messages).toHaveLength(10)
+        expect(clearedCount(cleared.messages)).toBe(8)
+        expect(cleared.messages.slice(8)).toEqual(messages.slice(8))
     })
 
-    it('pins discovered schemas: a stale ap_get_piece_props result is never collapsed', () => {
-        const big = 'z'.repeat(2000)
-        const schemaMessage: ModelMessage = {
+    it('keeps pinned schema results', () => {
+        const messages = [...toolResults({ count: 2, chars: 5_000, toolName: 'ap_get_piece_props' }), ...toolResults({ count: 10, chars: 5_000 })]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(cleared.messages.slice(0, 2)).toEqual(messages.slice(0, 2))
+    })
+
+    it('changes nothing when clearing would free too little', () => {
+        const messages = toolResults({ count: 10, chars: 5_000 })
+        const config = { ...agentAiUtils.TOOL_OUTPUT_CLEARING, minFreedRatio: 2 }
+        expect(agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength, config })).toEqual({ messages, clearBefore: 0 })
+    })
+
+    it('keeps cleared messages byte-identical across later steps until the next batch', () => {
+        const messages = toolResults({ count: 10, chars: 5_000 })
+        const first = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const later = agentAiUtils.clearStaleToolOutputs({ messages: [...messages, ...toolResults({ count: 3, chars: 100 })], clearBefore: first.clearBefore, maxContextTokens, systemPromptLength })
+
+        expect(later.clearBefore).toBe(first.clearBefore)
+        expect(JSON.stringify(later.messages.slice(0, 10))).toBe(JSON.stringify(first.messages))
+    })
+
+    it('never clears a newest result larger than the keep budget', () => {
+        const messages = [...toolResults({ count: 5, chars: 40_000 }), ...toolResults({ count: 1, chars: 130_000 })]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens: 32_000, systemPromptLength })
+
+        expect(cleared.clearBefore).toBe(5)
+        expect(clearedCount(cleared.messages)).toBe(5)
+        expect(cleared.messages[5]).toEqual(messages[5])
+    })
+
+    it('never clears any parallel result of the newest step', () => {
+        const parallel: ModelMessage = {
             role: 'tool',
-            content: [{ type: 'tool-result', toolCallId: 'schema', toolName: 'ap_get_piece_props', output: { type: 'text', value: big } }],
+            content: toolResults({ count: 4, chars: 40_000 }).flatMap((message) => Array.isArray(message.content) ? message.content : []),
         }
-        // schema result first (oldest/stalest), then 9 ordinary big results.
-        const messages: ModelMessage[] = [schemaMessage, ...Array.from({ length: 9 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-        const outputAt = (idx: number): string => JSON.stringify(Array.isArray(out[idx].content) ? out[idx].content[0] : undefined)
+        const messages = [...toolResults({ count: 4, chars: 40_000 }), parallel]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens: 32_000, systemPromptLength })
 
-        expect(outputAt(0)).toContain(big) // schema preserved despite being the stalest
-        expect(outputAt(0)).not.toContain('omitted to save context')
-        expect(outputAt(1)).toContain('omitted to save context') // ordinary stale result still collapses
+        expect(cleared.clearBefore).toBe(4)
+        expect(clearedCount(cleared.messages)).toBe(4)
+        expect(cleared.messages[4]).toEqual(parallel)
     })
 
-    it('pins skill loads and wrapped ap_get_piece_props results like direct schema calls', () => {
-        const big = 'z'.repeat(2000)
-        const skillAndWrappedSchema: ModelMessage[] = [
-            {
-                role: 'assistant',
-                content: [
-                    { type: 'tool-call', toolCallId: 'skill', toolName: 'ap_load_skill', input: { skill: 'flow_building' } },
-                    { type: 'tool-call', toolCallId: 'wrapped', toolName: 'ap_lazy_tool', input: { tool: 'ap_get_piece_props', input: {} } },
-                ],
-            },
-            {
-                role: 'tool',
-                content: [
-                    { type: 'tool-result', toolCallId: 'skill', toolName: 'ap_load_skill', output: { type: 'text', value: big } },
-                    { type: 'tool-result', toolCallId: 'wrapped', toolName: 'ap_lazy_tool', output: { type: 'text', value: big } },
-                ],
-            },
+    it('points a cleared result at its saved file', async () => {
+        const bounded = await largeResultUtils.boundToolResult({ result: { content: [{ type: 'text', text: 'x'.repeat(80_000) }] }, toolName: 'ap_explore_data', saveFullOutput: async () => 'file_9' })
+        const messages: ModelMessage[] = [
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'json', value: JSON.parse(JSON.stringify(bounded)) } }] },
+            ...toolResults({ count: 10, chars: 5_000 }),
         ]
-        const messages: ModelMessage[] = [...skillAndWrappedSchema, ...Array.from({ length: 9 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-
-        expect(JSON.stringify(out[1])).not.toContain('omitted to save context')
-        expect(JSON.stringify(out[2])).toContain('omitted to save context')
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(cleared.messages[0]).toEqual({ role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: '[Earlier ap_explore_data result cleared to save context. Its full output is still saved: read it with ap_read_result({ fileId: "file_9" }) instead of calling the tool again.]' } }] })
     })
 
-    it('pinned schema results do not consume a keep-recent slot', () => {
-        const big = 'z'.repeat(2000)
-        const schemaMessage: ModelMessage = {
-            role: 'tool',
-            content: [{ type: 'tool-result', toolCallId: 'schema', toolName: 'ap_get_piece_props', output: { type: 'text', value: big } }],
-        }
-        const messages: ModelMessage[] = [schemaMessage, ...Array.from({ length: 6 }, (_, i) => toolResultMessage({ id: `c${i}`, outputText: big }))]
-        const out = agentAiUtils.collapseStaleToolOutputs({ messages })
-        const outputAt = (idx: number): string => JSON.stringify(Array.isArray(out[idx].content) ? out[idx].content[0] : undefined)
+    it('points a cleared web fetch at its saved file after the history is persisted and reloaded', async () => {
+        const comments = Array.from({ length: 500 }, (_, index) => ({ postId: Math.floor(index / 5) + 1, id: index + 1, email: `user${index + 1}@site.biz`, body: 'b'.repeat(150) }))
+        const bounded = await largeResultUtils.boundToolResult({ result: { url: 'https://jsonplaceholder.typicode.com/comments', content: JSON.stringify(comments, null, 2) }, toolName: 'ap_fetch_url', saveFullOutput: async () => 'LbnpQFK7XMptfQ97hbueh' })
+        const reloaded: ModelMessage[] = JSON.parse(JSON.stringify([
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'fetch', toolName: 'ap_fetch_url', output: { type: 'json', value: bounded } }] },
+            ...toolResults({ count: 12, chars: 39_000 }),
+        ]))
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages: reloaded, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(JSON.stringify(cleared.messages[0])).toContain('read it with ap_read_result({ fileId: \\"LbnpQFK7XMptfQ97hbueh\\" })')
+    })
 
-        for (let i = 0; i < messages.length; i++) {
-            expect(outputAt(i)).not.toContain('omitted to save context')
-        }
+    it('returns the same clearing on repeated calls over the same and over copied outputs', () => {
+        const messages = toolResults({ count: 10, chars: 4_000 })
+        const first = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const again = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        const copied = agentAiUtils.clearStaleToolOutputs({ messages: structuredClone(messages), clearBefore: 0, maxContextTokens, systemPromptLength })
+
+        expect(again).toEqual(first)
+        expect(copied).toEqual(first)
+        expect(first.clearBefore).toBe(8)
+    })
+
+    it('asks for a fresh call when a cleared result was not saved', () => {
+        const messages: ModelMessage[] = [
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: 'x'.repeat(40_000) } }] },
+            ...toolResults({ count: 10, chars: 5_000 }),
+        ]
+        const cleared = agentAiUtils.clearStaleToolOutputs({ messages, clearBefore: 0, maxContextTokens, systemPromptLength })
+        expect(cleared.messages[0]).toEqual({ role: 'tool', content: [{ type: 'tool-result', toolCallId: 's', toolName: 'ap_explore_data', output: { type: 'text', value: '[Earlier ap_explore_data result cleared to save context. Call the tool again if you need it.]' } }] })
     })
 })
 
@@ -401,57 +452,13 @@ describe('estimateTokenCount', () => {
     })
 })
 
-describe('findDataArray', () => {
-    it('detects a top-level array', () => {
-        expect(agentAiUtils.findDataArray([1, 2, 3])).toEqual({ array: [1, 2, 3], path: 'root' })
-    })
-
-    it('detects a nested data/results/records array (Attio-style { data: [...] })', () => {
-        expect(agentAiUtils.findDataArray({ data: [{ id: 1 }] })?.path).toBe('data')
-        expect(agentAiUtils.findDataArray({ results: [1] })?.path).toBe('results')
-        expect(agentAiUtils.findDataArray({ records: [1] })?.path).toBe('records')
-    })
-
-    it('returns null when there is no array payload', () => {
-        expect(agentAiUtils.findDataArray({ id: 1, name: 'x' })).toBeNull()
-        expect(agentAiUtils.findDataArray('plain string')).toBeNull()
-    })
-})
-
-describe('buildLargeResultPreview', () => {
-    it('previews a record array, reports the count, and points to the fileId for the rest', () => {
-        const payload = { data: Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Deal ${i}`, history: 'x'.repeat(5000) })) }
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 1_400_000, fileId: 'file_abc', label: 'List deals' })
-        expect(text).toContain('50 record(s) at "data"')
-        expect(text).toContain('file_abc')
-        expect(text).toContain('ap_run_code')
-        expect(text).toContain('inputs.data')
-        // values are clipped, not the full 5000-char history
-        expect(text.length).toBeLessThan(4000)
-    })
-
-    it('clips deep/long values so the preview never reproduces the blob', () => {
-        const payload = [{ id: 1, blob: 'y'.repeat(10_000), nested: { deep: { deeper: { deepest: 'z'.repeat(10_000) } } } }]
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 200_000, fileId: 'f1' })
-        expect(text).not.toContain('y'.repeat(1000))
-        expect(text).not.toContain('z'.repeat(1000))
-    })
-
-    it('without a fileId, steers toward narrowing/paginating instead of a dead-end', () => {
-        const payload = { data: Array.from({ length: 10 }, (_, i) => ({ id: i })) }
-        const text = agentAiUtils.buildLargeResultPreview({ payload, byteSize: 200_000 })
-        expect(text.toLowerCase()).toMatch(/paginate|filter|narrow/)
-        expect(text).not.toContain('undefined')
-    })
-})
-
 describe('buildProviderOptions', () => {
-    const TIER = { id: 'fast', thinkingBudget: 5_000 }
+    const THINKING_BUDGET = 5_000
     const REASONING_OPTIONAL = 'anthropic/claude-haiku-4.5'
     const REASONING_NATIVE = 'google/gemini-3.8-flash'
 
     const reasoningFor = ({ provider, modelId, disableThinking }: { provider: AIProviderName, modelId: string, disableThinking: boolean }) =>
-        agentAiUtils.buildProviderOptions({ provider, tier: TIER, modelId, disableThinking }).openrouter?.reasoning
+        agentAiUtils.buildProviderOptions({ provider, thinkingBudget: THINKING_BUDGET, modelId, disableThinking }).openrouter?.reasoning
 
     for (const provider of [AIProviderName.ACTIVEPIECES, AIProviderName.OPENROUTER]) {
         it(`switches reasoning off on ${provider} for a model documented to allow it`, () => {
@@ -466,7 +473,7 @@ describe('buildProviderOptions', () => {
         })
 
         it(`spends the tier's thinking budget on ${provider} when thinking is on`, () => {
-            expect(reasoningFor({ provider, modelId: REASONING_NATIVE, disableThinking: false })).toEqual({ max_tokens: TIER.thinkingBudget })
+            expect(reasoningFor({ provider, modelId: REASONING_NATIVE, disableThinking: false })).toEqual({ max_tokens: THINKING_BUDGET })
         })
     }
 
@@ -477,41 +484,56 @@ describe('buildProviderOptions', () => {
     })
 
     it('turns thinking off on Anthropic, where disabling it is legal', () => {
-        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ANTHROPIC, tier: TIER, modelId: REASONING_OPTIONAL, disableThinking: true })
+        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ANTHROPIC, thinkingBudget: THINKING_BUDGET, modelId: REASONING_OPTIONAL, disableThinking: true })
         expect(options.anthropic?.thinking).toEqual({ type: 'disabled' })
     })
 
     it('turns thinking off on Bedrock, where disabling it is legal', () => {
-        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.BEDROCK, tier: TIER, modelId: REASONING_OPTIONAL, disableThinking: true })
+        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.BEDROCK, thinkingBudget: THINKING_BUDGET, modelId: REASONING_OPTIONAL, disableThinking: true })
         expect(options.anthropic?.thinking).toEqual({ type: 'disabled' })
     })
 
     for (const provider of [AIProviderName.ANTHROPIC, AIProviderName.BEDROCK]) {
         for (const modelId of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-haiku-5-5', 'claude-mythos-5-1', 'anthropic.claude-opus-5-5', 'claude-fable-5-1']) {
             it(`keeps ${modelId} on ${provider} thinking at low effort instead of sending disabled`, () => {
-                const options = agentAiUtils.buildProviderOptions({ provider, tier: TIER, modelId, disableThinking: true })
+                const options = agentAiUtils.buildProviderOptions({ provider, thinkingBudget: THINKING_BUDGET, modelId, disableThinking: true })
                 expect(options.anthropic).toEqual({ thinking: { type: 'adaptive' }, effort: 'low' })
             })
 
             it(`never sends a thinking budget to ${modelId} on ${provider}`, () => {
-                const options = agentAiUtils.buildProviderOptions({ provider, tier: TIER, modelId, disableThinking: false })
+                const options = agentAiUtils.buildProviderOptions({ provider, thinkingBudget: THINKING_BUDGET, modelId, disableThinking: false })
                 expect(options.anthropic).toEqual({ thinking: { type: 'adaptive' } })
             })
         }
     }
 
     it('still spends the tier budget on an Anthropic model that takes one', () => {
-        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ANTHROPIC, tier: TIER, modelId: 'claude-sonnet-4-6', disableThinking: false })
-        expect(options.anthropic?.thinking).toEqual({ type: 'enabled', budgetTokens: TIER.thinkingBudget })
+        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ANTHROPIC, thinkingBudget: THINKING_BUDGET, modelId: 'claude-sonnet-4-6', disableThinking: false })
+        expect(options.anthropic?.thinking).toEqual({ type: 'enabled', budgetTokens: THINKING_BUDGET })
     })
 
     it('leaves the ephemeral prompt cache in place beside the reasoning directive', () => {
-        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ACTIVEPIECES, tier: TIER, modelId: REASONING_OPTIONAL, disableThinking: true })
+        const options = agentAiUtils.buildProviderOptions({ provider: AIProviderName.ACTIVEPIECES, thinkingBudget: THINKING_BUDGET, modelId: REASONING_OPTIONAL, disableThinking: true })
         expect(options.openrouter?.cache_control).toEqual({ type: 'ephemeral' })
     })
 
+    for (const provider of [AIProviderName.ACTIVEPIECES, AIProviderName.OPENROUTER]) {
+        it(`maps the tier's thinking budget to an effort level GLM accepts on ${provider}, since it ignores a token budget`, () => {
+            const effortAt = (thinkingBudget: number, disableThinking = false) => agentAiUtils.buildProviderOptions({ provider, thinkingBudget, modelId: 'z-ai/glm-5.3', disableThinking }).openrouter?.reasoning
+            expect(effortAt(5_000)).toEqual({ effort: 'low' })
+            expect(effortAt(10_000)).toEqual({ effort: 'high' })
+            expect(effortAt(20_000)).toEqual({ effort: 'high' })
+            expect(effortAt(20_000, true)).toEqual({ effort: 'low' })
+        })
+
+        it(`switches DeepSeek reasoning off with effort none on ${provider}`, () => {
+            const reasoning = agentAiUtils.buildProviderOptions({ provider, thinkingBudget: THINKING_BUDGET, modelId: 'deepseek/deepseek-v4.1-flash', disableThinking: true }).openrouter?.reasoning
+            expect(reasoning).toEqual({ effort: 'none' })
+        })
+    }
+
     it('sends nothing for a provider that does not take a reasoning directive', () => {
-        expect(agentAiUtils.buildProviderOptions({ provider: AIProviderName.GOOGLE, tier: TIER, modelId: 'gemini-2.5-flash', disableThinking: true })).toEqual({})
+        expect(agentAiUtils.buildProviderOptions({ provider: AIProviderName.GOOGLE, thinkingBudget: THINKING_BUDGET, modelId: 'gemini-2.5-flash', disableThinking: true })).toEqual({})
     })
 })
 

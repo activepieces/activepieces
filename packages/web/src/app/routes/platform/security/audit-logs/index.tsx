@@ -81,12 +81,20 @@ export default function AuditLogsPage() {
       type: 'select',
       title: t('Action'),
       accessorKey: 'action',
-      options: Object.values(ApplicationEventName).map((action) => {
-        return {
-          label: eventLabels[action],
-          value: action,
-        };
-      }),
+      options: Object.values(ApplicationEventName)
+        .filter(
+          (action) =>
+            action !== ApplicationEventName.OFFICIAL_PIECE_ADDED &&
+            action !==
+              ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED &&
+            action !== ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
+        )
+        .map((action) => {
+          return {
+            label: eventLabels[action],
+            value: action,
+          };
+        }),
       icon: Wand,
     },
     {
@@ -411,6 +419,7 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.USER_SIGNED_IN:
     case ApplicationEventName.USER_PASSWORD_RESET:
     case ApplicationEventName.USER_EMAIL_VERIFIED:
+    case ApplicationEventName.USER_EMAIL_CHANGED:
       return {
         icon: <Users className="size-4" />,
         tooltip: t('User'),
@@ -441,6 +450,8 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return {
         icon: <ShieldCheck className="size-4" />,
         tooltip: t('Authentication'),
@@ -622,6 +633,11 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.USER_PASSWORD_RESET:
     case ApplicationEventName.USER_EMAIL_VERIFIED:
       return [];
+    case ApplicationEventName.USER_EMAIL_CHANGED:
+      return [
+        { label: t('Previous email'), value: event.data.previousEmail },
+        { label: t('New email'), value: event.data.newEmail },
+      ];
     case ApplicationEventName.USER_SIGNED_UP:
       return [
         methodRow({ label: t('Sign-up method'), method: event.data.method }),
@@ -670,7 +686,30 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.SAML_CONNECTED:
     case ApplicationEventName.SAML_CONNECTION_REPLACED:
     case ApplicationEventName.SSO_DISABLED:
+    case ApplicationEventName.SAML_ENABLED:
+    case ApplicationEventName.SAML_SETUP_REMOVED:
       return [];
+    case ApplicationEventName.USER_INVITATION_SENT:
+    case ApplicationEventName.USER_INVITATION_ACCEPTED:
+    case ApplicationEventName.USER_INVITATION_DELETED: {
+      const { invitation, projectRole } = event.data;
+      return [
+        { label: t('Email'), value: invitation.email },
+        ...(invitation.platformRole
+          ? [
+              {
+                label: t('Role'),
+                value: formatUtils.convertEnumToHumanReadable(
+                  invitation.platformRole,
+                ),
+              },
+            ]
+          : []),
+        ...(projectRole
+          ? [{ label: t('Project Role'), value: projectRole.name }]
+          : []),
+      ];
+    }
     case ApplicationEventName.PROJECT_ROLE_CREATED:
     case ApplicationEventName.PROJECT_ROLE_UPDATED:
     case ApplicationEventName.PROJECT_ROLE_DELETED: {
@@ -744,6 +783,20 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
         rows.push({ label: t('Reason'), value: event.data.rejectionReason });
       }
       return rows;
+    }
+    case ApplicationEventName.OFFICIAL_PIECE_ADDED:
+    case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED:
+    case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED: {
+      const { piece } = event.data;
+      return [
+        { label: t('Piece'), value: piece.displayName },
+        {
+          label: t('Version'),
+          value: isNil(piece.previousVersion)
+            ? piece.version
+            : `${piece.previousVersion} → ${piece.version}`,
+        },
+      ];
     }
   }
 }

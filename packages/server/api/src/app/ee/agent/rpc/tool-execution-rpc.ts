@@ -14,7 +14,7 @@ import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
 
-import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
+import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
 export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
     async executePieceTool(input: ExecutePieceToolRequest): Promise<ExecutePieceToolResponse> {
@@ -141,7 +141,7 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         return { result }
     },
 
-    async executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse> {
+    async executeAgentTool(input: ExecuteAgentToolRequest & { confineToConversationProject?: boolean }): Promise<ExecuteAgentToolResponse> {
         if (ATTENDED_STATE_TOOLS.includes(input.toolName) && input.source === AgentRunSource.FLOW_STEP) {
             log.error({ tool: { name: input.toolName }, source: input.source }, '[agentRpc#executeAgentTool] Rejected an attended-only tool for an unattended run — the worker should not have called it')
             throw new ActivepiecesError({
@@ -177,8 +177,8 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
                 return { result: false }
             }
             const runId = typeof input.toolInput.runId === 'string' ? input.toolInput.runId : undefined
-            const cancelled = await agentApprovalGate.isCancelled({ conversationId, runId })
-            return { result: cancelled }
+            const cancel = await agentApprovalGate.getCancel({ conversationId, runId })
+            return isNil(cancel) ? { result: false } : { result: true, ...spreadIfDefined('cancelReason', cancel.reason) }
         }
         if (input.toolName === '__approval_wait') {
             const gateId = input.toolInput.gateId
@@ -268,9 +268,12 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 
         log.debug({ tool: { name: input.toolName, input: input.toolInput } }, '[agentRpc#executeAgentTool] Tool invoke')
         const startedAt = Date.now()
-        const confined = input.source === AgentRunSource.CHAT
-            ? null
-            : await confinedRunFor({ conversationId: input.conversationId })
+        if (!isNil(input.conversationId) && loadsInputFiles(input)) {
+            await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
+        }
+        const confined = confinesToConversationProject({ source: input.source, conversationId: input.conversationId, confineToConversationProject: input.confineToConversationProject })
+            ? await confinedRunFor({ conversationId: input.conversationId })
+            : null
         const result = await executeCrossProjectTool({
             toolName: input.toolName,
             toolInput: input.toolInput,
@@ -319,6 +322,10 @@ const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
 const UNATTENDED_FORBIDDEN_TOOLS = ['ap_run_code', 'ap_execute_action', 'ap_explore_data', 'ap_list_across_projects', ...AGENT_SURFACE_TOOLS]
 const KNOWLEDGE_BASE_SEARCH_LIMIT = 5
 const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
+
+function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
+    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
+}
 
 async function pieceToolModel({ configuredRun, input, log }: { configuredRun: ConfiguredToolRun, input: ExecutePieceToolRequest, log: FastifyBaseLogger }): Promise<LanguageModel> {
     const { projectId, platformId, modelTierId } = configuredRun
