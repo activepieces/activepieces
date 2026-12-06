@@ -347,7 +347,15 @@ describe('denoCodeSandbox permission boundary', () => {
             const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }).then(() => null, (error: Error) => error)
             await rm(codeFilePath, { force: true })
             expect(String(thrown)).toMatch(/boom/)
-            expect(thrown?.stack).toMatch(/index\.cjs.*:2:11/)
+            expect(thrown?.stack).toMatch(/index\.cjs:2:11/)
+        })
+
+        it('reports the real column for a throw on the first line of a transpiled index.cjs step', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `exports.code = async () => { throw new Error('first-line'); }`)
+            const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }).then(() => null, (error: Error) => error)
+            await rm(codeFilePath, { force: true })
+            expect(thrown?.stack).toMatch(/index\.cjs:1:36/)
         })
 
         it('loads module.exports = { code } style modules', async () => {

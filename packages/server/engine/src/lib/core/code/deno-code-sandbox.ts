@@ -38,7 +38,18 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
         get: (target, key) => resolveNodeRequire()[key],
     });
     globalThis.require = lazyRequire;
-    const compileCommonJs = () => (0, eval)('(function (exports, require, module, __filename, __dirname) {' + source + '\\n})\\n//# sourceURL=' + stepModuleUrl);
+    const commonJsPrefix = '(function (exports, require, module, __filename, __dirname) {';
+    const compileCommonJs = () => (0, eval)(commonJsPrefix + source + '\\n})\\n//# sourceURL=' + stepModuleUrl);
+    const evalFrameMarker = stepModuleUrl + ', <anonymous>:';
+    const restoreStepFrames = (error) => {
+        if (!(error instanceof Error) || typeof error.stack !== 'string') {
+            return error;
+        }
+        error.stack = error.stack.split(evalFrameMarker).map((part, index) => index === 0
+            ? part
+            : part.replace(/^(\\d+):(\\d+)/, (match, line, column) => line + ':' + (line === '1' ? Number(column) - commonJsPrefix.length : column))).join(stepModuleUrl + ':');
+        return error;
+    };
     const loadCommonJs = () => {
         let compiled;
         try {
@@ -54,36 +65,42 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
         compiled.call(module.exports, module.exports, lazyRequire, module, stepPath, ${JSON.stringify(stepDir)});
         return module.exports;
     };
-    const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
-    const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
-    let mod;
-    if (!hasEsmSyntax && hasCjsExports) {
-        try {
-            mod = loadCommonJs();
-        }
-        catch (error) {
-            if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
-                throw error;
+    let result;
+    try {
+        const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
+        const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
+        let mod;
+        if (!hasEsmSyntax && hasCjsExports) {
+            try {
+                mod = loadCommonJs();
             }
-            mod = await import(asyncModuleRetryUrl);
-        }
-    }
-    else {
-        try {
-            mod = await import(stepModuleUrl);
-        }
-        catch (error) {
-            const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
-            if (!isCommonJsSignature) {
-                throw error;
+            catch (error) {
+                if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
+                    throw error;
+                }
+                mod = await import(asyncModuleRetryUrl);
             }
-            mod = loadCommonJs();
         }
+        else {
+            try {
+                mod = await import(stepModuleUrl);
+            }
+            catch (error) {
+                const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
+                if (!isCommonJsSignature) {
+                    throw error;
+                }
+                mod = loadCommonJs();
+            }
+        }
+        if (typeof mod.code !== 'function') {
+            throw new Error('Code step must export a "code" function');
+        }
+        result = await mod.code(data);
     }
-    if (typeof mod.code !== 'function') {
-        throw new Error('Code step must export a "code" function');
+    catch (error) {
+        throw restoreStepFrames(error);
     }
-    const result = await mod.code(data);
 `,
                 data: inputs,
                 permissions,
