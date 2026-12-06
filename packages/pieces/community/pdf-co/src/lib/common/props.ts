@@ -68,7 +68,7 @@ function outputProps({ background = true }: { background?: boolean } = {}) {
 function runInBackgroundProp() {
 	return Property.Checkbox({
 		displayName: 'Run in Background',
-		description: 'Large files. If still running after 4 min, returns a Job ID.',
+		description: 'Checks the job for up to 4 min, 2 credits per check. If unfinished, returns a Job ID for Check Job Status.',
 		required: false,
 		defaultValue: false,
 		advanced: true,
