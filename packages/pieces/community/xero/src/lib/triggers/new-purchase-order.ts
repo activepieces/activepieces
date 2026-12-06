@@ -33,7 +33,7 @@ const triggerProps = {
   }),
   first_time_status: Property.StaticDropdown({
     displayName: 'Also Fire on Status',
-    description: 'Also fires when an order first reaches this status; include it in Statuses if set.',
+    description: 'Fires again when an order first reaches it; add it to Statuses too.',
     required: false,
     options: { options: statusOptions },
   }),
