@@ -10,8 +10,8 @@ export const createRowsAction = createAction({
 	auth: codaAuth,
 	name: 'create_rows',
 	classification: 'WRITE',
-	displayName: 'Add Rows',
-	description: 'Adds one or more rows to a table, each given as column → value.',
+	displayName: 'Create Rows',
+	description: 'Creates one or more rows in a table from a JSON list.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Adds 1-500 new rows to a Coda base table (not a view), each given as an object of column name or ID → value, and by default waits until Coda has applied them. Use Upsert Rows instead when rows may already exist. Not idempotent: each call inserts new rows.',
@@ -22,18 +22,22 @@ export const createRowsAction = createAction({
 		tableIdOrName: codaProps.tableIdOrName(),
 		rows: Property.Json({
 			displayName: 'Rows',
-			description: 'A list of rows, each an object of column name or ID → value. Example: [{"Name": "Ada", "Amount": 5, "Done": false}]',
+			description: 'A JSON list of rows, each mapping a column name or ID to a value.',
 			required: true,
 			defaultValue: [{ Name: 'Example' }],
 		}),
 		disableParsing: Property.Checkbox({
 			displayName: 'Store Values Exactly as Given',
-			description: 'When on, Coda does not convert text like "5" or "2026-01-31" into numbers or dates.',
+			description: 'When on, text like "5" or "2026-01-31" stays text.',
 			required: false,
+			advanced: true,
 			defaultValue: false,
 		}),
 		waitForCompletion: codaProps.waitForCompletion(),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Doc and table', icon: 'file', props: ['docId', 'tableIdOrName'] },
+	],
 	outputSchema: createRowsActionOutputSchema,
 	async run(context) {
 		const { docId, tableIdOrName, rows, disableParsing, waitForCompletion } = context.propsValue;

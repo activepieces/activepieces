@@ -11,17 +11,18 @@ export const findRowAction = createAction({
 	auth: codaAuth,
 	name: 'find-row',
 	classification: 'SEARCH',
-	displayName: 'Find Row(s)',
-	description: 'Find specific rows in the selected table using a column match search.',
+	displayName: 'Find Rows',
+	description: 'Finds rows in a table whose column equals a value.',
 	audience: 'human',
 	aiMetadata: { description: 'Search a Coda table for rows where a chosen column equals a given value, paging through all matches. Use to look up rows by a field value before reading or updating them; pair with Update Row using a returned row ID. Read-only and idempotent.', idempotent: true },
 	props: {
 		docId: docIdDropdown,
 		tableId: tableIdDropdown,
-		searchColumn: columnIdsDropdown('Search Column', true),
+		searchColumn: columnIdsDropdown({ displayName: 'Search Column', singleSelect: true }),
 		searchValue: Property.ShortText({
 			displayName: 'Search Value',
 			description: 'Rows whose column equals this value are returned.',
+			placeholder: 'Done',
 			required: true,
 		}),
 		maxRows: Property.Number({
@@ -30,6 +31,10 @@ export const findRowAction = createAction({
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Doc and table', icon: 'file', props: ['docId', 'tableId'] },
+		{ key: 'match', display: 'section', label: 'Match', icon: 'filter', props: ['searchColumn', 'searchValue', 'maxRows'] },
+	],
 	outputSchema: findRowActionOutputSchema,
 	async run(context) {
 		const { docId, tableId, searchColumn, searchValue, maxRows } = context.propsValue;

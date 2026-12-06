@@ -10,7 +10,7 @@ export const listDocsAction = createAction({
 	name: 'list_docs',
 	classification: 'SEARCH',
 	displayName: 'List Docs',
-	description: 'Lists the docs the connected account can open, one page at a time, with optional search and filters.',
+	description: 'Lists the docs you can open, one page at a time, with optional filters.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Lists Coda docs the account can access, optionally filtered by a name search, owner, starred state, folder or workspace, one page at a time. Use to find a doc ID before working inside a doc; pass Next Page Token to continue. Read-only and idempotent.',
@@ -20,6 +20,7 @@ export const listDocsAction = createAction({
 		query: Property.ShortText({
 			displayName: 'Search',
 			description: 'Only docs whose name contains this text.',
+			placeholder: 'Roadmap',
 			required: false,
 		}),
 		isOwner: Property.Checkbox({
@@ -34,17 +35,24 @@ export const listDocsAction = createAction({
 		}),
 		folderId: Property.ShortText({
 			displayName: 'Folder ID',
-			description: 'Only docs in this folder (starts with "fl-"). Use List Folders to find it.',
+			description: 'Only docs in this folder.',
+			placeholder: 'fl-AbC123',
 			required: false,
+			width: 'half',
 		}),
 		workspaceId: Property.ShortText({
 			displayName: 'Workspace ID',
-			description: 'Only docs in this workspace (starts with "ws-").',
+			description: 'Only docs in this workspace.',
+			placeholder: 'ws-AbC123',
 			required: false,
+			width: 'half',
 		}),
 		limit: codaProps.limit({ max: 100, defaultValue: 25 }),
 		pageToken: codaProps.pageToken(),
 	},
+	propertyGroups: [
+		{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['query', 'isOwner', 'isStarred', 'folderId', 'workspaceId'] },
+	],
 	outputSchema: listDocsActionOutputSchema,
 	async run(context) {
 		const { query, isOwner, isStarred, folderId, workspaceId, limit, pageToken } = context.propsValue;
