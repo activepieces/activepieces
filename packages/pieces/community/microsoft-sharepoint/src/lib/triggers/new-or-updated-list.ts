@@ -51,8 +51,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 				}
 
 				if (modifiedMs < lastFetchEpochMS) {
-					stop = true;
-					break;
+					continue;
 				}
 
 				lists.push(item);
