@@ -28,6 +28,9 @@ function lineOf({ tag }: { tag: string }): string {
 }
 
 function notesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag: string, idsAtTag?: Set<string> }): ReleaseNote[] {
+    if (kindOf({ tag }) === ReleaseKind.RC && idsAtTag === undefined) {
+        throw new Error(`${tag}: a release candidate takes its notes from the entries contained in the tag, so pass idsAtTag`)
+    }
     return breakingChangesRender.sortEntries({ entries: entries.filter((entry) => isInRelease({ entry, tag, idsAtTag })) }).map((entry) => ({
         id: entry.meta.id,
         title: entry.meta.title,
@@ -41,10 +44,7 @@ function isInRelease({ entry, tag, idsAtTag }: { entry: Entry, tag: string, idsA
     if (kindOf({ tag }) !== ReleaseKind.RC) {
         return entry.meta.release === tag
     }
-    if (idsAtTag === undefined) {
-        throw new Error(`${tag}: a release candidate takes its notes from the entries contained in the tag, so pass idsAtTag`)
-    }
-    return (entry.meta.release === undefined || entry.meta.release === tag) && idsAtTag.has(entry.meta.id)
+    return (entry.meta.release === undefined || entry.meta.release === tag) && idsAtTag?.has(entry.meta.id) === true
 }
 
 function buildEntry({ tag, releasedAt, imageDigest, migrations, entries, idsAtTag }: BuildEntryParams): ReleaseFeedEntry {
