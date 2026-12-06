@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Microsoft Outlook Calendar 0.5.0: List Events returns every event
+
+**List Events** returned only the first page of events (10 by default) together with Microsoft Graph's `@odata.context` and `@odata.nextLink` fields. From 0.5.0 it follows every page and returns `{ value: [...] }` with all matching events. Large calendars take one request per 100 events.
+
+#### What you need to do
+
+- Flows that read `@odata.nextLink` or `@odata.context` from the step output: remove those references.
+- Flows that relied on getting only 10 events: add a **Filter** or limit the list in a later step.
+
 
 #### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
 
