@@ -4224,6 +4224,13 @@
   "Update {count} steps to v{version}": "Update {count} steps to v{version}",
   "Steps updated: {count}": "Steps updated: {count}",
   "Steps skipped: {count}. This version does not include their action or trigger.": "Steps skipped: {count}. This version does not include their action or trigger.",
+  "No response from the chatbot. Ensure that <b>Respond on UI</b> is in <a>your flow</a>.": "No response from the chatbot. Ensure that <b>Respond on UI</b> is in <a>your flow</a>.",
+  "The chatbot is not responding. It seems there might be an issue with how this chat was set up. Please contact the person who shared this chat link with you for assistance.": "The chatbot is not responding. It seems there might be an issue with how this chat was set up. Please contact the person who shared this chat link with you for assistance.",
+  "The chat flow you are trying to access no longer exists.": "The chat flow you are trying to access no longer exists.",
+  "Something went wrong. Please try again.": "Something went wrong. Please try again.",
+  "Bot Avatar": "Bot Avatar",
+  "Avatar": "Avatar",
+  "Received image": "Received image",
   "Hi! I'm {botName} 👋 How can I help you today?": "Hi! I'm {botName} 👋 How can I help you today?",
   "Hi! I'm {botName} 👋": "Hi! I'm {botName} 👋"
 }
