@@ -51,7 +51,7 @@ function main(): void {
     writeFileSync(UNRELEASED_DOC, pages.unreleased)
 }
 
-export const breakingChangesRollover = { rollover }
+export const breakingChangesRollover = { rollover, readIdsAtTag }
 
 type EntryFile = {
     fileName: string

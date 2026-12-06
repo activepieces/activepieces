@@ -126,6 +126,27 @@ describe('buildEntry', () => {
         expect(ReleaseFeedEntry.parse(JSON.parse(JSON.stringify(entry))).notes[0].affects?.installMethods).toBeUndefined()
     })
 
+    it('gives a release candidate the unreleased entries contained in its tag', () => {
+        const entry = releaseFeed.buildEntry({
+            tag: '0.95.0-rc.1',
+            releasedAt: '2026-12-05T14:00:00Z',
+            imageDigest: DIGEST,
+            migrations: MIGRATIONS,
+            entries: [
+                entryFile({ id: 'in-rc', impact: 'flows-fail' }),
+                entryFile({ id: 'after-rc', impact: 'flows-fail' }),
+                entryFile({ id: 'shipped', release: '0.94.0', impact: 'flows-fail' }),
+            ],
+            idsAtTag: new Set(['in-rc', 'shipped']),
+        })
+        expect(entry.kind).toBe(ReleaseKind.RC)
+        expect(entry.notes.map((note) => note.id)).toEqual(['in-rc'])
+    })
+
+    it('refuses to build a release candidate without the entries contained in its tag', () => {
+        expect(() => releaseFeed.buildEntry({ tag: '0.95.0-rc.1', releasedAt: '2026-12-05T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [] })).toThrow('idsAtTag')
+    })
+
     it('rejects a digest that is not a sha256 digest', () => {
         expect(() => releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: 'latest', migrations: MIGRATIONS, entries: [] })).toThrow()
     })
