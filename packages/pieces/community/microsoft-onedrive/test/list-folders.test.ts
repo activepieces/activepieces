@@ -15,9 +15,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   };
 });
 
-type ListFoldersContext = Parameters<typeof listFolders.run>[0];
-
-function buildContext(parentFolder: string): ListFoldersContext {
+function buildContext(parentFolder: string): Record<string, unknown> {
   const base = createMockActionContext({
     propsValue: {
       parentFolder,
@@ -27,7 +25,11 @@ function buildContext(parentFolder: string): ListFoldersContext {
   return {
     ...base,
     auth: { access_token: 'test-token', props: {} },
-  } as unknown as ListFoldersContext;
+  };
+}
+
+function runListFolders(parentFolder: string): Promise<unknown> {
+  return Reflect.apply(listFolders.run, listFolders, [buildContext(parentFolder)]);
 }
 
 describe('OneDrive list folders', () => {
@@ -41,7 +43,7 @@ describe('OneDrive list folders', () => {
       .mockResolvedValueOnce({ body: { value: [{ id: 'a' }], '@odata.nextLink': nextLink } })
       .mockResolvedValueOnce({ body: { value: [{ id: 'b' }] } });
 
-    const result = await listFolders.run(buildContext('root'));
+    const result = await runListFolders('root');
 
     expect(result).toEqual([{ id: 'a' }, { id: 'b' }]);
     expect(sendRequest).toHaveBeenCalledTimes(2);
@@ -56,7 +58,7 @@ describe('OneDrive list folders', () => {
       .mockResolvedValueOnce({ body: { value: [], '@odata.nextLink': 'https://graph.microsoft.com/next' } })
       .mockResolvedValueOnce({ body: { value: [{ id: 'c' }] } });
 
-    const result = await listFolders.run(buildContext('root'));
+    const result = await runListFolders('root');
 
     expect(result).toEqual([{ id: 'c' }]);
     expect(sendRequest).toHaveBeenCalledTimes(2);
@@ -65,7 +67,7 @@ describe('OneDrive list folders', () => {
   test('falls back to root when the parent folder is empty', async () => {
     sendRequest.mockResolvedValueOnce({ body: { value: [] } });
 
-    await listFolders.run(buildContext(''));
+    await runListFolders('');
 
     expect(sendRequest.mock.calls[0][0].url).toContain('/items/root/children');
   });

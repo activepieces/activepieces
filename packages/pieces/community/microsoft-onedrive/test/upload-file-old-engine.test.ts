@@ -17,9 +17,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   };
 });
 
-type UploadFileContext = Parameters<typeof uploadFile.run>[0];
-
-function buildContext(file: ApFile | { body: Readable; filename: string; extension?: string; size?: number }, parentId = 'root'): UploadFileContext {
+function buildContext({ file, parentId = 'root' }: { file: ApFile | { body: Readable; filename: string; extension?: string; size?: number }; parentId?: string }): Record<string, unknown> {
   const base = createMockActionContext({
     propsValue: {
       fileName: 'report.xlsx',
@@ -31,7 +29,11 @@ function buildContext(file: ApFile | { body: Readable; filename: string; extensi
   return {
     ...base,
     auth: { access_token: 'test-token' },
-  } as unknown as UploadFileContext;
+  };
+}
+
+function runUpload({ file, parentId }: { file: ApFile | { body: Readable; filename: string; extension?: string; size?: number }; parentId?: string }): Promise<unknown> {
+  return Reflect.apply(uploadFile.run, uploadFile, [buildContext({ file, parentId })]);
 }
 
 describe('OneDrive upload file on engines without streaming file support', () => {
@@ -45,7 +47,7 @@ describe('OneDrive upload file on engines without streaming file support', () =>
     const file = new ApFile('report.xlsx', data, 'xlsx');
     Object.setPrototypeOf(file, Object.prototype);
 
-    const result = await uploadFile.run(buildContext(file));
+    const result = await runUpload({ file });
 
     expect(result).toEqual({ id: 'uploaded-item-id' });
     expect(sendRequest).toHaveBeenCalledTimes(1);
@@ -71,7 +73,7 @@ describe('OneDrive upload file on engines without streaming file support', () =>
       return { body: { id: 'uploaded-item-id' } };
     });
 
-    const result = await uploadFile.run(buildContext(file));
+    const result = await runUpload({ file });
 
     expect(result).toEqual({ id: 'uploaded-item-id' });
     expect(ranges).toEqual([
@@ -90,7 +92,7 @@ describe('OneDrive upload file on engines without streaming file support', () =>
       body: Readable.from(data),
     };
 
-    const result = await uploadFile.run(buildContext(file));
+    const result = await runUpload({ file });
 
     expect(result).toEqual({ id: 'uploaded-item-id' });
     const request = sendRequest.mock.calls[0][0];
@@ -102,7 +104,7 @@ describe('OneDrive upload file on engines without streaming file support', () =>
     const data = Buffer.from('small-file');
     const file = new ApFile('report.xlsx', data, 'xlsx');
 
-    await uploadFile.run(buildContext(file, ''));
+    await runUpload({ file, parentId: '' });
 
     expect(sendRequest.mock.calls[0][0].url).toContain('/items/root:/');
   });
