@@ -78,10 +78,15 @@ function operatorSuits({ condition, kind }: { condition: UpgradeRowsCondition, k
 
 function scopeOf({ entity }: { entity: EntityShape }): ReadableEntityScope | null {
     const names = entity.columns.map((column) => column.name)
-    if (names.includes('platformId')) {
+    const hasPlatform = names.includes('platformId')
+    const hasProject = names.includes('projectId')
+    if (hasPlatform && hasProject) {
+        return ReadableEntityScope.PLATFORM_OR_PROJECT
+    }
+    if (hasPlatform) {
         return ReadableEntityScope.PLATFORM
     }
-    return names.includes('projectId') ? ReadableEntityScope.PROJECT : null
+    return hasProject ? ReadableEntityScope.PROJECT : null
 }
 
 function shapeOf({ metadata }: { metadata: EntityMetadata }): EntityShape {
@@ -112,6 +117,7 @@ export const readableEntities = { live, offline, derive, problems }
 export enum ReadableEntityScope {
     PLATFORM = 'platform',
     PROJECT = 'project',
+    PLATFORM_OR_PROJECT = 'platform-or-project',
 }
 
 export enum ReadableColumnKind {
