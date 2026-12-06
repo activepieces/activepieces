@@ -310,6 +310,8 @@
   "Not started yet": "Not started yet",
   "Run not found": "Run not found",
   "Called by run": "Called by run",
+  "Subflow failed": "Subflow failed",
+  "The subflow run did not succeed. Open the subflow run above to see what went wrong.": "The subflow run did not succeed. Open the subflow run above to see what went wrong.",
   "Open this batch as a run": "Open this batch as a run",
   "item {number}": "item {number}",
   "items {from}–{to}": "items {from}–{to}",

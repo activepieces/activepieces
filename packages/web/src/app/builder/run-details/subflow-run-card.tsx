@@ -1,7 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import {
   FlowAction,
-  FlowActionType,
   FlowRun,
   FlowTrigger,
   isFlowRunStateTerminal,
@@ -24,7 +23,7 @@ const SubflowRunCard = ({
   output,
   errorMessage,
 }: SubflowRunCardProps) => {
-  const runId = isCallFlowStep(step)
+  const runId = subflowRunUtils.isCallFlowStep(step)
     ? subflowRunUtils.readRunId({ output, errorMessage })
     : null;
   const {
@@ -140,17 +139,7 @@ function runDetail(run: FlowRun): string {
   )}`;
 }
 
-function isCallFlowStep(step: FlowAction | FlowTrigger): boolean {
-  return (
-    step.type === FlowActionType.PIECE &&
-    step.settings.pieceName === SUBFLOWS_PIECE_NAME &&
-    step.settings.actionName === CALL_FLOW_ACTION_NAME
-  );
-}
-
 const POLL_INTERVAL_MS = 5000;
-const SUBFLOWS_PIECE_NAME = '@activepieces/piece-subflows';
-const CALL_FLOW_ACTION_NAME = 'callFlow';
 
 type MissingRunDetailParams = {
   isLoading: boolean;

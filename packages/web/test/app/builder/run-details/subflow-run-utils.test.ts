@@ -1,4 +1,6 @@
 import {
+  FlowAction,
+  FlowActionType,
   FlowRun,
   FlowRunStatus,
   RunEnvironment,
@@ -6,6 +8,53 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { subflowRunUtils } from '@/app/builder/run-details/subflow-run-utils';
+
+describe('subflowRunUtils.isSubflowFailure', () => {
+  const failedSubflowError = JSON.stringify({
+    __apErrorVersion: 1,
+    message: 'Customer not found',
+    responseBody: { status: 'error', data: {}, runId: 'subflow_run' },
+  });
+
+  it('is true for a Call Flow step whose error names the subflow run', () => {
+    expect(
+      subflowRunUtils.isSubflowFailure({
+        step: pieceStep({
+          pieceName: '@activepieces/piece-subflows',
+          actionName: 'callFlow',
+        }),
+        errorMessage: failedSubflowError,
+      }),
+    ).toBe(true);
+  });
+
+  it('is false for a Call Flow step that failed before the subflow ran', () => {
+    expect(
+      subflowRunUtils.isSubflowFailure({
+        step: pieceStep({
+          pieceName: '@activepieces/piece-subflows',
+          actionName: 'callFlow',
+        }),
+        errorMessage: JSON.stringify({
+          __apErrorVersion: 1,
+          message: 'Flow not found',
+        }),
+      }),
+    ).toBe(false);
+  });
+
+  it('is false for another step whose error has a run id', () => {
+    expect(
+      subflowRunUtils.isSubflowFailure({
+        step: pieceStep({
+          pieceName: '@activepieces/piece-http',
+          actionName: 'send_request',
+        }),
+        errorMessage: failedSubflowError,
+      }),
+    ).toBe(false);
+  });
+});
 
 describe('subflowRunUtils.readRunId', () => {
   it('reads the run id from the step output', () => {
@@ -67,6 +116,29 @@ describe('subflowRunUtils.shouldCheckAgain', () => {
     ).toBe(false);
   });
 });
+
+function pieceStep({
+  pieceName,
+  actionName,
+}: {
+  pieceName: string;
+  actionName: string;
+}): FlowAction {
+  return {
+    name: 'step_1',
+    displayName: 'Step',
+    valid: true,
+    lastUpdatedDate: '2026-01-01T00:00:00.000Z',
+    type: FlowActionType.PIECE,
+    settings: {
+      pieceName,
+      pieceVersion: '0.1.0',
+      actionName,
+      input: {},
+      propertySettings: {},
+    },
+  };
+}
 
 function flowRun({ status }: { status: FlowRunStatus }): FlowRun {
   return {

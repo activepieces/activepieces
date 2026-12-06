@@ -45,6 +45,7 @@ import { BatchLogsPanel, EmptyStatePanel } from './batch-logs-panel';
 import { batchUtils } from './batch-utils';
 import { runStepHeaderStatus } from './run-step-header-status';
 import { SubflowRunCard } from './subflow-run-card';
+import { subflowRunUtils } from './subflow-run-utils';
 import { truncatedInputUtils } from './truncated-input-utils';
 import { useStepOutputInRun } from './use-step-output-in-run';
 
@@ -305,6 +306,19 @@ export const FlowStepInputOutput = () => {
                 error={friendlyError}
                 explanationContext={explanationContext}
                 pieceDisplayName={pieceModel?.displayName}
+                summary={
+                  subflowRunUtils.isSubflowFailure({
+                    step: selectedStep,
+                    errorMessage: selectedStepOutput.errorMessage,
+                  })
+                    ? {
+                        headline: t('Subflow failed'),
+                        hint: t(
+                          'The subflow run did not succeed. Open the subflow run above to see what went wrong.',
+                        ),
+                      }
+                    : undefined
+                }
               />
             ) : status !== 'failed' ? (
               <SmartOutputViewer
