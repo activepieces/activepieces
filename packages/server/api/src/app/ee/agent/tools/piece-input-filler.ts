@@ -1,5 +1,5 @@
 import { PredefinedInputsStructure } from '@activepieces/core-piece-types'
-import { isNil, omit, spreadIfDefined } from '@activepieces/core-utils'
+import { applyFunctionToValuesSync, isNil, isObject, omit, spreadIfDefined } from '@activepieces/core-utils'
 import { PieceProperty, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { generateText, JSONParseError, LanguageModel, NoObjectGeneratedError, Output, zodSchema } from 'ai'
 import { z } from 'zod'
@@ -20,16 +20,18 @@ async function fillInput({ action, instruction, predefinedInput, ports }: FillIn
     const resolveDynamic = dynamicResolverAtDepth({ action, ports, depth: 1 })
 
     let resolvedInput: Record<string, unknown> = { ...pinned }
+    let shownInput: Record<string, unknown> = { ...pinned }
     for (const propertyNames of waves) {
         const choices = await choicesFor({ action, propertyNames, resolvedInput, ports })
         const schema = await pieceInputPlan.schemaForWave({ properties: action.properties, propertyNames, resolvedInput, resolveDynamic, choices })
         const filled = await ports.completeObject({
             schema,
-            prompt: extractionPrompt({ instruction, propertyNames, resolvedInput, choices }),
+            prompt: extractionPrompt({ instruction, propertyNames, decided: shownInput, choices }),
         })
-        const cleaned = omit(withoutTemplatesOrNulls(filled), ['auth'])
-        const chosen = withoutTemplates(pieceInputPlan.chosenValues({ filled: cleaned, choices }))
-        resolvedInput = { ...resolvedInput, ...cleaned, ...chosen, ...pinned }
+        const answers = omit(withoutNulls(withoutTemplates(filled)), ['auth'])
+        const values = withoutTemplates(pieceInputPlan.chosenValues({ filled: answers, choices }))
+        resolvedInput = { ...resolvedInput, ...values, ...pinned }
+        shownInput = { ...shownInput, ...answers, ...pinned }
     }
     return resolvedInput
 }
@@ -87,16 +89,21 @@ function mayListOnlySomeOptions(property: PieceProperty): boolean {
     return 'refreshOnSearch' in property && property.refreshOnSearch === true
 }
 
-function withoutTemplatesOrNulls(filled: Record<string, unknown>): Record<string, unknown> {
-    return JSON.parse(JSON.stringify(filled, (_key, value) => value === null ? undefined : withoutTemplate(value)))
+function withoutTemplates(input: Record<string, unknown>): Record<string, unknown> {
+    return applyFunctionToValuesSync<Record<string, unknown>>(input, (text) => text.replace(/\{(?=\{)/g, '{ '))
 }
 
-function withoutTemplates(chosen: Record<string, unknown>): Record<string, unknown> {
-    return JSON.parse(JSON.stringify(chosen, (_key, value) => withoutTemplate(value)))
+function withoutNulls(input: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(input)
+        .filter(([, value]) => value !== null)
+        .map(([key, value]) => [key, withoutNestedNulls(value)]))
 }
 
-function withoutTemplate(value: unknown): unknown {
-    return typeof value === 'string' ? value.replace(/\{(?=\{)/g, '{ ') : value
+function withoutNestedNulls(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map(withoutNestedNulls)
+    }
+    return isObject(value) ? withoutNulls(value) : value
 }
 
 function resolveFor({ action, ports, propertyName, resolvedInput }: {
@@ -113,13 +120,13 @@ function resolveFor({ action, ports, propertyName, resolvedInput }: {
     })
 }
 
-function extractionPrompt({ instruction, propertyNames, resolvedInput, choices }: {
+function extractionPrompt({ instruction, propertyNames, decided, choices }: {
     instruction: string
     propertyNames: string[]
-    resolvedInput: Record<string, unknown>
+    decided: Record<string, unknown>
     choices: Record<string, DropdownChoices>
 }): string {
-    const known = omit(resolvedInput, ['auth'])
+    const known = omit(decided, ['auth'])
     const openNames = Object.keys(choices).filter((propertyName) => choices[propertyName].open)
     return [
         `Fill in the inputs "${propertyNames.join('", "')}" for an action the user asked to run.`,
@@ -151,7 +158,7 @@ function shownValue(value: unknown): string | undefined {
     if (isPrimitiveId(value)) {
         return String(value)
     }
-    return isRecord(value) && isPrimitiveId(value.id) ? String(value.id) : undefined
+    return isObject(value) && isPrimitiveId(value.id) ? String(value.id) : undefined
 }
 
 function isPrimitiveId(value: unknown): value is string | number {
@@ -167,7 +174,7 @@ function modelCompleter(model: LanguageModel): CompleteObject {
             output: Output.object({ schema: zodSchema(schema) }),
         }).catch(recoverFencedJson)
 
-        if (!isRecord(output)) {
+        if (!isObject(output)) {
             throw pieceInputPlan.unresolvable('The model did not return an object for the action inputs')
         }
         return output
@@ -180,10 +187,6 @@ function recoverFencedJson(error: unknown): { output: unknown } {
         throw error
     }
     return { output: JSON.parse(text.slice('```json'.length, -'```'.length)) }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export const pieceInputFiller = {
