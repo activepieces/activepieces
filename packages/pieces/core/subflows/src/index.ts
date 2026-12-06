@@ -9,7 +9,7 @@ export const flows = createPiece({
   displayName: 'Sub Flows',
   description: 'Call other flows and return their results.',
   auth: PieceAuth.None(),
-  minimumSupportedRelease: '0.88.2',
+  minimumSupportedRelease: '0.95.0',
   categories: [PieceCategory.CORE, PieceCategory.FLOW_CONTROL],
   logoUrl: 'https://cdn.activepieces.com/pieces/new-core/subflows.svg',
   authors: ['hazemadelkhalel'],

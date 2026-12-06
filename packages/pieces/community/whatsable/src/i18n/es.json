@@ -1,9 +1,10 @@
 {
-  "Manage your WhatsApp business account": "Administra tu cuenta de negocios de WhatsApp",
-  "The auth token for Whatsable": "El token de autenticación para Whatsable",
+  "Send WhatsApp messages from your WhatsAble account": "Envía mensajes de WhatsApp desde tu cuenta de WhatsAble",
+  "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.": "Para obtener tu clave API:\n1. Inicia sesión en tu panel de control de WhatsAble.\n2. Abre **API keys** en la barra lateral.\n3. Selecciona **Reveal** en una clave, o **Create API key**, y cópiala.\n\nNecesitas un plan Pro o Agency y un número de WhatsApp conectado.",
   "Send Message": "Enviar mensaje",
+  "Send a WhatsApp text message to a phone number.": "Envía un mensaje de texto de WhatsApp a un número de teléfono.",
   "To": "A",
   "Message": "Mensaje",
-  "The recipient of the message": "El destinatario del mensaje",
-  "The message to send": "El mensaje a enviar"
+  "Phone number with country code, starting with +.": "Número de teléfono con código de país, empezando con +.",
+  "Delivers only if the recipient messaged you in the last 24 hours.": "Solo se entrega si el destinatario te envió un mensaje en las últimas 24 horas."
 }

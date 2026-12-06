@@ -71,7 +71,7 @@ export const response = createAction({
     const callbackUrl = await context.store.get<string>(callableFlowKey(context.run.id), StoreScope.FLOW);
     const isNotTestFlow = callbackUrl !== MOCK_CALLBACK_IN_TEST_FLOW_URL;
     if (isNotTestFlow && !isNil(callbackUrl)) {
-      await deliverSubflowResponse({ callbackUrl, response });
+      await deliverSubflowResponse({ callbackUrl, response, runId: context.run.id });
     }
     return response;
   },

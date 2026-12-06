@@ -1,6 +1,6 @@
 import { StringCommentsModel } from '@crowdin/crowdin-api-client'
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
-import { JournalEntry, renameJournal } from './rename-journal'
+import { JournalEntry, PendingEntry, RenameEntry, renameJournal, ReviewIssueEntry } from './rename-journal'
 
 async function open({ crowdin, stringId, language, reason, oldEnglish, newEnglish, reference }: OpenParams): Promise<OpenedReviewIssue> {
     try {
@@ -18,9 +18,9 @@ async function open({ crowdin, stringId, language, reason, oldEnglish, newEnglis
     }
 }
 
-async function languagesWaitingForReviewByString({ crowdin, rewordedStringIds }: { crowdin: CrowdinProjectApi, rewordedStringIds: number[] }): Promise<Map<number, string[]>> {
+async function languagesWaitingForReviewByString({ crowdin, stringIds }: { crowdin: CrowdinProjectApi, stringIds: number[] }): Promise<Map<number, string[]>> {
     const languagesByString = new Map<number, string[]>()
-    for (const stringId of rewordedStringIds) {
+    for (const stringId of stringIds) {
         const unresolvedIssues = await listUnresolvedIssues({ crowdin, stringId })
         const rewordingIssues = unresolvedIssues.filter(({ text }) => text.includes(REVIEW_ISSUE_WORDING.rewording.headline))
         languagesByString.set(stringId, [...new Set(rewordingIssues.map(({ languageId }) => languageId))])
@@ -28,9 +28,9 @@ async function languagesWaitingForReviewByString({ crowdin, rewordedStringIds }:
     return languagesByString
 }
 
-function openedForRename({ journalEntries, renameEntry }: { journalEntries: JournalEntry[], renameEntry: JournalEntry }): ReviewIssuesOfRename {
+function openedForRename({ journalEntries, renameEntry }: { journalEntries: JournalEntry[], renameEntry: PendingEntry | RenameEntry }): ReviewIssuesOfRename {
     const renameIdentity = renameJournal.renameIdentityOf({ entry: renameEntry })
-    const reviewIssueEntries = journalEntries.filter((entry) => entry.kind === 'review-issue' && renameJournal.renameIdentityOf({ entry }) === renameIdentity)
+    const reviewIssueEntries = journalEntries.filter((entry): entry is ReviewIssueEntry => entry.kind === 'review-issue' && renameJournal.renameIdentityOf({ entry }) === renameIdentity)
     const recordedEntries = reviewIssueEntries.filter((entry) => entry.status === 'opened' && entry.reviewIssueId !== undefined)
     const recordedReferences = new Set(recordedEntries.map(({ reviewIssueReference }) => reviewIssueReference))
     return {
