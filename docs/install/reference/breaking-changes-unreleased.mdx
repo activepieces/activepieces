@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+
+#### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
+
+From ConvertKit 0.5.0, **Link Clicked** and **Product Purchased** run the flow once per event, with the subscriber as the trigger output. Before, each event also started a second run whose trigger output was only the watched link URL or the product ID.
+
+#### What you need to do
+
+If a flow on Link Clicked or Product Purchased handled that second run on purpose, read the link URL or product ID from the trigger's settings instead.
+
 #### Teable 0.4.0: Update Record no longer empties fields you leave blank
 
 Before 0.4.0, every **Update Record** step sent the form's blank defaults for the record's fields: untouched Multiple select, Link and User fields were emptied, and untouched Checkbox fields were unchecked. From 0.4.0 an empty list is skipped, so those fields keep their current value. On new steps a Checkbox field is a Checked / Unchecked dropdown that starts empty and is skipped when left empty.
