@@ -51,6 +51,7 @@ import { BatchProgressCard } from './batch-progress-card';
 import { CardSkeleton } from './card-skeletons';
 import { ChatLine } from './chat-ui/chat-line';
 import { ChatStatusIcon } from './chat-ui/chat-status';
+import { LinkRow } from './chat-ui/link-row';
 import { ConnectionPickerCard } from './connection-picker-card';
 import { ExpiredGateCard, hasExpiredGate } from './expired-gate-card';
 import { FeedbackButtons } from './feedback-buttons';
@@ -59,6 +60,7 @@ import { GeneratedImageCard } from './generated-image-card';
 import { LiveReasoning } from './live-reasoning';
 import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
 import { MessageSources } from './message-sources';
+import { NothingChangedTag } from './nothing-changed-tag';
 import { PlatformWriteResult } from './platform-write-result';
 import { DocumentPreview } from './previews/document-preview';
 import { markdownPreviewComponents } from './previews/markdown-preview-components';
@@ -521,6 +523,18 @@ function MessageBlocks({
                   outcome={block.outcome}
                   animate={isStreaming}
                 />
+              </div>
+            );
+          case 'platform-refused':
+            return (
+              <div key={`platform-refused-${i}`} className="pt-2">
+                <NothingChangedTag />
+              </div>
+            );
+          case 'link-row':
+            return (
+              <div key={`link-row-${block.route}`} className="py-2">
+                <LinkRow route={block.route} />
               </div>
             );
           case 'card-group':

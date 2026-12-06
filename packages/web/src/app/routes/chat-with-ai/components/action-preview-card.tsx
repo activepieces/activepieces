@@ -3,6 +3,9 @@ import { t } from 'i18next';
 import { Shield } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
+import { useAppLinks } from '@/components/prompt-kit/app-link';
+import { useEmbedding } from '@/components/providers/embed-provider';
+import { adminPageUtils } from '@/features/chat/lib/admin-pages';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
 import { normalizePieceName } from '../lib/message-parsers';
@@ -54,6 +57,16 @@ function ActionPreviewBody({
       ? platformWriteRoutes.match(preview.input)
       : null;
   const approve = adminWrite ?? approveButton(preview);
+  const handlers = useAppLinks();
+  const { embedState } = useEmbedding();
+  const unavailable = adminWrite !== null && !adminWrite.matched;
+  const pageRoute = unavailable ? adminWrite.page : null;
+  const pageName =
+    pageRoute === null ? undefined : adminPageUtils.match(pageRoute)?.name;
+  const openPage =
+    pageRoute !== null && handlers !== null && !embedState.isEmbedded
+      ? () => handlers.open({ route: pageRoute, name: pageName ?? pageRoute })
+      : null;
   const entries = adminWrite
     ? platformWriteRows.of(preview.input)
     : Object.entries(preview.input).filter(([key]) => key !== 'auth');
@@ -64,6 +77,25 @@ function ActionPreviewBody({
     setSubmitted(kind);
     action();
   };
+  const cancel = {
+    label: t('Cancel'),
+    onClick: () => submit('cancel', onCancel),
+  };
+  const primary = !unavailable
+    ? {
+        label: approve.label,
+        destructive: approve.destructive,
+        loading: submitted === 'run',
+        onClick: () => submit('run', onRun),
+      }
+    : openPage
+    ? {
+        label: t('Open page'),
+        onClick: () => {
+          if (openPage()) submit('cancel', onCancel);
+        },
+      }
+    : cancel;
 
   return (
     <StatusCard className="chat-question-gradient-border border-transparent shadow-glow-primary motion-safe:animate-none">
@@ -89,7 +121,13 @@ function ActionPreviewBody({
             : preview.actionDisplayName
         }
         meta={cardMeta.join([
-          adminWrite ? adminWrite.meta : summary?.displayName,
+          unavailable
+            ? [t('Not available from chat'), pageName]
+                .filter(Boolean)
+                .join(' · ')
+            : adminWrite
+            ? adminWrite.meta
+            : summary?.displayName,
           preview.connectionLabel,
           preview.taskTitle &&
             t('Asked by {taskTitle}', { taskTitle: preview.taskTitle }),
@@ -144,16 +182,8 @@ function ActionPreviewBody({
       )}
 
       <CardFooter
-        leading={{
-          label: t('Cancel'),
-          onClick: () => submit('cancel', onCancel),
-        }}
-        primary={{
-          label: approve.label,
-          destructive: approve.destructive,
-          loading: submitted === 'run',
-          onClick: () => submit('run', onRun),
-        }}
+        leading={unavailable && !openPage ? undefined : cancel}
+        primary={primary}
         busy={submitted !== null}
       />
     </StatusCard>

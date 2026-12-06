@@ -25,6 +25,7 @@ import { t } from 'i18next';
 
 import { formatUtils } from '@/lib/format-utils';
 
+import { adminPageUtils } from './admin-pages';
 import {
   AnyToolPart,
   ChatUIMessage,
@@ -32,6 +33,7 @@ import {
   QuickRepliesData,
   chatPartUtils,
 } from './chat-types';
+import { platformApiPages } from './platform-api-pages';
 
 function stripPiecePrefix(name: string): string {
   return name.replace(/^@activepieces\/piece-/, '');
@@ -105,6 +107,14 @@ const TOOL_LABELS: Record<string, { active: string; done: string }> = {
     active: 'Exploring your data',
     done: 'Explored your data',
   },
+  ap_platform_read: {
+    active: 'Reading admin settings',
+    done: 'Read admin settings',
+  },
+  ap_platform_guide: {
+    active: 'Checking the admin guide',
+    done: 'Checked the admin guide',
+  },
 };
 
 function cleanMcpToolName(raw: string): string {
@@ -143,6 +153,8 @@ function formatToolName({
   }
 
   const raw = chatPartUtils.getToolPartName(part);
+  const platformStep = platformStepLabel({ part, variant: 'active' });
+  if (platformStep) return platformStep;
   const baseName = labelForRawToolName(raw, 'active');
 
   if (!includeContext) return baseName;
@@ -394,7 +406,10 @@ function formatToolActiveTitle({ part }: { part: AnyToolPart }): string {
     return input.activeTitle;
   }
   const raw = chatPartUtils.getToolPartName(part);
-  return labelForRawToolName(raw, 'active');
+  return (
+    platformStepLabel({ part, variant: 'active' }) ??
+    labelForRawToolName(raw, 'active')
+  );
 }
 
 function formatToolDoneTitle({ part }: { part: AnyToolPart }): string {
@@ -403,7 +418,39 @@ function formatToolDoneTitle({ part }: { part: AnyToolPart }): string {
     return input.doneTitle;
   }
   const raw = chatPartUtils.getToolPartName(part);
-  return labelForRawToolName(raw, 'done');
+  return (
+    platformStepLabel({ part, variant: 'done' }) ??
+    labelForRawToolName(raw, 'done')
+  );
+}
+
+function platformStepLabel({
+  part,
+  variant,
+}: {
+  part: AnyToolPart;
+  variant: 'active' | 'done';
+}): string | null {
+  const raw = chatPartUtils.getToolPartName(part);
+  const input = isObject(part.input) ? part.input : {};
+  const active = variant === 'active';
+  if (raw === 'ap_platform_read') {
+    const route = platformApiPages.of(input.path);
+    const page = route === null ? undefined : adminPageUtils.match(route)?.name;
+    if (page === undefined) return null;
+    return active ? t('Reading {page}', { page }) : t('Read {page}', { page });
+  }
+  if (raw === 'ap_platform_guide') {
+    const page =
+      typeof input.page === 'string'
+        ? adminPageUtils.byDoc(input.page)?.name
+        : undefined;
+    if (page === undefined) return null;
+    return active
+      ? t('Checking the {page} guide', { page })
+      : t('Checked the {page} guide', { page });
+  }
+  return null;
 }
 
 function extractReceiptsFromHistory(

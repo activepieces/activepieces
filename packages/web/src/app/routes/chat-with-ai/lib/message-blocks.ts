@@ -1,6 +1,7 @@
 import { isObject, parseToJsonIfPossible } from '@activepieces/core-utils';
 import { BatchProgressData, subagentProgressId } from '@activepieces/shared';
 
+import { markdownTextUtils } from '@/components/prompt-kit/markdown-text-utils';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import {
   AnyToolPart,
@@ -13,8 +14,9 @@ import {
 
 import {
   platformWriteOutcome,
-  PlatformWriteOutcome,
+  PlatformWriteCardOutcome,
 } from './platform-write-outcome';
+import { platformWriteRoutes } from './platform-write-routes';
 
 // Group an assistant message's raw parts into render blocks. A segment is the
 // stretch between real `text` parts: all reasoning, tool steps, and
@@ -40,6 +42,7 @@ export function buildMessageBlocks({
   const sources: SourceItem[] = [];
   const seenSourceKeys = new Set<string>();
   const startedBuildIds = new Set<string>();
+  const refusedPages = new Set<string>();
   const approvalShowingId = findShowingApprovalId({ parts, toolCallMeta });
 
   function addSource(source: SourceItem) {
@@ -107,6 +110,12 @@ export function buildMessageBlocks({
     if (toolName === 'ap_platform_write') {
       const outcome = platformWriteOutcome.of(p);
       if (!outcome) return;
+      if (outcome.kind === 'refused') {
+        result.push({ kind: 'platform-refused' });
+        const page = platformWriteRoutes.match(p.input).page;
+        if (page !== null) refusedPages.add(page);
+        return;
+      }
       result.push({ kind: 'platform-write', part: p, outcome });
       return;
     }
@@ -301,8 +310,35 @@ export function buildMessageBlocks({
     return block.steps.length > 0;
   });
 
+  const writtenText = result
+    .map((block) => (block.kind === 'text' ? block.text : ''))
+    .join('\n\n');
+  const grouped = groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming));
+  const linkRow = (route: string): MessageBlock[] =>
+    hasLoneLink({ text: writtenText, route })
+      ? []
+      : [{ kind: 'link-row', route }];
+  const lastDoneWrite = new Map<string, number>();
+  grouped.forEach((block, index) => {
+    if (block.kind !== 'platform-write' || block.outcome.kind !== 'done')
+      return;
+    const page = platformWriteRoutes.match(block.part.input).page;
+    if (page !== null) lastDoneWrite.set(page, index);
+  });
+  const withRows = grouped.flatMap((block, index) => [
+    block,
+    ...[...lastDoneWrite]
+      .filter(([, at]) => at === index)
+      .flatMap(([page]) => linkRow(page)),
+  ]);
+
   return {
-    blocks: groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming)),
+    blocks: [
+      ...withRows,
+      ...[...refusedPages]
+        .filter((p) => !lastDoneWrite.has(p))
+        .flatMap(linkRow),
+    ],
     hasContent: hasText,
     sources,
   };
@@ -433,6 +469,32 @@ function taskRows({
     output: outputs[index],
     subject,
   }));
+}
+
+function hasLoneLink({
+  text,
+  route,
+}: {
+  text: string;
+  route: string;
+}): boolean {
+  return text
+    .replace(/```[\s\S]*?(```|$)/g, '')
+    .split(/\n\s*\n/)
+    .some((paragraph) => {
+      const href = /^\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/.exec(
+        paragraph.trim(),
+      )?.[1];
+      if (href === undefined) return false;
+      const link = markdownTextUtils.classifyLink({
+        href,
+        origin: globalThis.location?.origin ?? '',
+      });
+      return (
+        link.kind === 'app' &&
+        link.route.split(/[?#]/)[0].replace(/\/$/, '') === route
+      );
+    });
 }
 
 // Several genuine outcomes in a row (e.g. a handful of individual writes) would
@@ -583,8 +645,10 @@ export type MessageBlock =
   | {
       kind: 'platform-write';
       part: AnyToolPart;
-      outcome: PlatformWriteOutcome;
+      outcome: PlatformWriteCardOutcome;
     }
+  | { kind: 'platform-refused' }
+  | { kind: 'link-row'; route: string }
   | {
       kind: 'card-skeleton';
       cardKind: PendingCardKind;

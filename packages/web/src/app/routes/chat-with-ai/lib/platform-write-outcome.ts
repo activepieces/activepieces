@@ -66,7 +66,7 @@ function of(part: AnyToolPart): PlatformWriteOutcome | null {
   if (status >= 200 && status < 300) return { kind: 'done' };
   const message = messageOf({ status, body: http[2] });
   if (status === 403 && REFUSAL_PREFIXES.some((p) => message.startsWith(p))) {
-    return null;
+    return { kind: 'refused' };
   }
   return { kind: 'failed', message };
 }
@@ -76,4 +76,10 @@ export const platformWriteOutcome = { of };
 export type PlatformWriteOutcome =
   | { kind: 'done' }
   | { kind: 'failed'; message?: string }
-  | { kind: 'stopped' };
+  | { kind: 'stopped' }
+  | { kind: 'refused' };
+
+export type PlatformWriteCardOutcome = Exclude<
+  PlatformWriteOutcome,
+  { kind: 'refused' }
+>;
