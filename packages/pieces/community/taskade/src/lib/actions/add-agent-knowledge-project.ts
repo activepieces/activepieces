@@ -17,6 +17,9 @@ export const addAgentKnowledgeProjectAction = createAction({
 			'Adds a Taskade project to an AI agent\'s knowledge so the agent can read it when answering. Adding a project that is already linked leaves it linked, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'knowledge', display: 'section', label: 'Agent and Project', icon: 'users', props: ['agentId', 'projectId'] },
+	],
 	props: {
 		agentId: taskadeAiProps.agentId(),
 		projectId: taskadeAiProps.projectId(),

@@ -11,7 +11,7 @@ export const createTasksAction = createAction({
 	auth: taskadeAuth,
 	name: 'create_tasks',
 	displayName: 'Create Tasks',
-	description: 'Adds 1-20 tasks to a project, at the top or bottom, or next to or inside another task.',
+	description: 'Adds up to 20 tasks to a project at a chosen position.',
 	classification: 'WRITE',
 	audience: 'both',
 	aiMetadata: {
@@ -19,16 +19,22 @@ export const createTasksAction = createAction({
 			'Adds 1-20 tasks to a Taskade project in one request, at the top or bottom of the project, or before, after or inside (as first or last subtask of) an existing task given by Relative To Task ID. Each task text is one line of up to 2,000 characters of Markdown or plain text. Returns the created task IDs. Not idempotent: each call adds new tasks.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Add To', icon: 'file', props: ['projectId'] },
+		{ key: 'tasks', display: 'section', label: 'Tasks to Add', icon: 'text', props: ['tasks', 'format'] },
+		{ key: 'position', display: 'section', label: 'Where to Add', icon: 'sliders', props: ['position', 'relativeToTaskId'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		tasks: Property.Array({
 			displayName: 'Tasks',
-			description: 'One entry per task (1-20). Each entry is a single line of up to 2,000 characters.',
+			description: 'One item per task, up to 20. One line each, up to 2,000 characters.',
 			required: true,
 		}),
 		format: taskadeAiProps.format(),
 		position: Property.StaticDropdown({
 			displayName: 'Position',
+			description: 'Where to add the tasks. Default: bottom of project.',
 			required: false,
 			defaultValue: 'bottom',
 			options: {
@@ -44,8 +50,8 @@ export const createTasksAction = createAction({
 			},
 		}),
 		relativeToTaskId: taskadeAiProps.taskId({
-			displayName: 'Relative To Task ID',
-			description: 'Required for Before, After, First subtask and Last subtask positions.',
+			displayName: 'Reference Task ID',
+			description: 'Needed for Before, After, First subtask and Last subtask.',
 			required: false,
 		}),
 	},
@@ -116,7 +122,7 @@ function toPlacement({ position, relativeToTaskId }: { position: unknown; relati
 	if (!anchor) {
 		throw new Error(`Unknown position "${value}". Use top, bottom, before, after, first_child or last_child.`);
 	}
-	const taskId = taskadeApi.requireText({ value: relativeToTaskId, label: 'Relative To Task ID' });
+	const taskId = taskadeApi.requireText({ value: relativeToTaskId, label: 'Reference Task ID' });
 	return { placement: anchor.placement, taskId, reverseOrder: anchor.reverseOrder };
 }
 

@@ -18,12 +18,16 @@ export const setTaskNoteAction = createAction({
 			'Replaces the note attached to a Taskade task (single line, Markdown or plain text), or removes it when Clear Note is on. Use for details that do not fit in the task text. Setting the same note again changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'note', display: 'section', label: 'Note Text', icon: 'text', props: ['note', 'format', 'clearNote'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),
 		note: Property.LongText({
 			displayName: 'Note',
-			description: 'Required unless Clear Note is on. Taskade accepts a single line.',
+			description: 'One line. Needed unless Clear Note is on.',
 			required: false,
 		}),
 		format: taskadeAiProps.format(),
