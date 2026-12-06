@@ -31,7 +31,7 @@ export const xeroCreateCreditNote = createAction({
       options: {
         options: [
           { label: 'Sales', value: 'ACCRECCREDIT', description: 'For a customer', icon: 'user' },
-          { label: 'Purchase', value: 'ACCPAYCREDIT', description: 'From a supplier', icon: 'inbox' },
+          { label: 'Supplier', value: 'ACCPAYCREDIT', description: 'From a supplier', icon: 'inbox' },
         ],
       },
       defaultValue: 'ACCRECCREDIT',
