@@ -7,6 +7,7 @@ import { breakingChangesRender, ENTRIES_DIR, PUBLISHED_DOC, UNRELEASED_DOC } fro
 
 const BREAKING_LABEL = '⛓️‍💥 breaking-change'
 const ENTRIES_REQUIRING_IMPACT_FROM = '2026-11-25'
+const LOCKFILE = 'bun.lock'
 
 type TemplateChoice = 'yes' | 'no' | 'unset' | 'multiple'
 
@@ -37,7 +38,11 @@ function changedFiles({ baseRef, filter, path }: { baseRef: string, filter: stri
 }
 
 function isPieceOnly({ files }: { files: string[] }): boolean {
-    return files.length > 0 && files.every((file) => file.startsWith('packages/pieces/'))
+    return files.some((file) => isPieceFile({ file })) && files.every((file) => isPieceFile({ file }) || file === LOCKFILE)
+}
+
+function isPieceFile({ file }: { file: string }): boolean {
+    return file.startsWith('packages/pieces/')
 }
 
 function missingFields({ meta }: { meta: BreakingChangeEntry }): string[] {
@@ -153,6 +158,8 @@ function runSelfCheck(): void {
     assert(isPieceOnly({ files: ['packages/pieces/community/github/src/index.ts', 'packages/pieces/community/github/package.json'] }) === true, 'a PR that only touches pieces is piece-only')
     assert(isPieceOnly({ files: ['packages/pieces/community/github/src/index.ts', 'packages/server/api/src/app/app.ts'] }) === false, 'a PR that also touches the server is not piece-only')
     assert(isPieceOnly({ files: [] }) === false, 'an empty diff is not piece-only')
+    assert(isPieceOnly({ files: ['packages/pieces/community/github/package.json', 'bun.lock'] }) === true, 'a piece version bump that also updates bun.lock is piece-only')
+    assert(isPieceOnly({ files: ['bun.lock'] }) === false, 'a lockfile-only diff is not piece-only')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no — reviewed\n- [ ] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'no', 'a single ticked box is read')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no\n- [x] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'multiple', 'two ticked boxes are rejected')
     assert(ENTRIES_REQUIRING_IMPACT_FROM > '2026-11-09', 'converted entries stay exempt from impact and affects.editions')
