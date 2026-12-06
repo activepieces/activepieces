@@ -1450,6 +1450,9 @@
       "@activepieces/piece-totalcms": [
         "packages/pieces/community/totalcms/src/index.ts"
       ],
+      "@activepieces/piece-trainingtrackerhq": [
+        "packages/pieces/community/trainingtrackerhq/src/index.ts"
+      ],
       "@activepieces/piece-trello": [
         "packages/pieces/community/trello/src/index.ts"
       ],
