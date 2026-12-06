@@ -2,13 +2,13 @@ import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useId, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
 import { BatchApprovalTable } from './chat-ui/batch-approval-table';
 import { CardEnter } from './chat-ui/card-enter';
+import { CardFooter } from './chat-ui/card-footer';
 import { cardMeta } from './chat-ui/card-meta';
 import {
   StatusCard,
@@ -30,7 +30,7 @@ function ActionPreviewBody({
   onRun,
   onCancel,
 }: ActionPreviewCardProps) {
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<'run' | 'cancel' | null>(null);
   const submittedRef = useRef(false);
   const [showAll, setShowAll] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -46,15 +46,15 @@ function ActionPreviewBody({
     ? samples.length
     : Math.min(samples.length, COLLAPSED_ROWS);
   const showCount = preview.isBatch && totalCount > shownCount;
-  const approveText = approveLabel(preview);
+  const approve = approveButton(preview);
   const entries = Object.entries(preview.input).filter(
     ([key]) => key !== 'auth',
   );
 
-  const submit = (action: () => void) => {
+  const submit = (kind: 'run' | 'cancel', action: () => void) => {
     if (submittedRef.current) return;
     submittedRef.current = true;
-    setSubmitted(true);
+    setSubmitted(kind);
     action();
   };
 
@@ -102,77 +102,85 @@ function ActionPreviewBody({
             />
           )}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
-        {showCount || canExpand ? (
-          <div className="flex items-center gap-3">
-            {showCount && (
-              <span className="text-[13px] leading-5 text-gray-11">
-                {t('{shown} of {total} items', {
-                  shown: shownCount,
-                  total: totalCount,
-                })}
-              </span>
-            )}
-            {canExpand && (
-              <button
-                type="button"
-                aria-expanded={showAll}
-                aria-controls={tableId}
-                onClick={() => {
-                  if (showAll && scrollRef.current) {
-                    scrollRef.current.scrollTop = 0;
-                    scrollRef.current.scrollLeft = 0;
-                  }
-                  setShowAll((open) => !open);
-                }}
-                className="rounded-sm text-sm font-medium text-accent-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
-              >
-                {showAll ? t('Show less') : t('Show all')}
-              </button>
-            )}
-          </div>
-        ) : (
-          <span />
-        )}
-        <div className="ms-auto flex min-w-0 items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 px-3.5 font-normal"
-            disabled={submitted}
-            onClick={() => submit(onCancel)}
-            type="button"
-          >
-            {t('Cancel')}
-          </Button>
-          <Button
-            size="sm"
-            className="min-w-0 px-3.5 font-medium"
-            disabled={submitted}
-            onClick={() => submit(onRun)}
-            type="button"
-          >
-            {approveText}
-          </Button>
+      {(showCount || canExpand) && (
+        <div className="flex items-center gap-3">
+          {showCount && (
+            <span className="text-[13px] leading-5 text-gray-11">
+              {t('{shown} of {total} items', {
+                shown: shownCount,
+                total: totalCount,
+              })}
+            </span>
+          )}
+          {canExpand && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              aria-controls={tableId}
+              onClick={() => {
+                if (showAll && scrollRef.current) {
+                  scrollRef.current.scrollTop = 0;
+                  scrollRef.current.scrollLeft = 0;
+                }
+                setShowAll((open) => !open);
+              }}
+              className="rounded-sm text-sm font-medium text-accent-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
+            >
+              {showAll ? t('Show less') : t('Show all')}
+            </button>
+          )}
         </div>
-      </div>
+      )}
+
+      <CardFooter
+        leading={{
+          label: t('Cancel'),
+          onClick: () => submit('cancel', onCancel),
+        }}
+        primary={{
+          label: approve.label,
+          destructive: approve.destructive,
+          loading: submitted === 'run',
+          onClick: () => submit('run', onRun),
+        }}
+        busy={submitted !== null}
+      />
     </StatusCard>
   );
 }
 
-function approveLabel(preview: ActionPreviewEvent): string {
+function approveButton(preview: ActionPreviewEvent): {
+  label: string;
+  destructive: boolean;
+} {
   const title = preview.actionDisplayName;
-  const firstWord = title.split(' ')[0]?.toLowerCase() ?? '';
-  const isShortVerb =
+  const firstWord = title.split(/[\s_:—-]+/)[0] ?? '';
+  const verbKey = firstWord.toLowerCase();
+  const knownVerb =
     Boolean(preview.pieceName) &&
-    title.length <= MAX_VERB_LENGTH &&
     !/[_:—]/.test(title) &&
-    APPROVE_VERBS.has(firstWord);
-  return isShortVerb ? title : t('Run');
+    APPROVE_VERBS.has(verbKey);
+  const verb = knownVerb
+    ? `${firstWord.charAt(0).toUpperCase()}${firstWord.slice(1)}`
+    : t('Run');
+  const count = preview.isBatch
+    ? preview.batchCount ?? preview.batchSamples?.length ?? 0
+    : 0;
+  const fits = knownVerb && title.length <= MAX_VERB_LENGTH;
+  return {
+    label:
+      count > 1
+        ? t('{verb} {count}', { verb, count })
+        : fits
+        ? title
+        : t('Run'),
+    destructive: DESTRUCTIVE_VERBS.has(verbKey),
+  };
 }
 
 const COLLAPSED_ROWS = 3;
 const MAX_VERB_LENGTH = 24;
+const DESTRUCTIVE_VERBS = new Set(['remove', 'delete', 'revoke']);
 const APPROVE_VERBS = new Set([
   'add',
   'edit',
@@ -187,7 +195,6 @@ const APPROVE_VERBS = new Set([
   'archive',
   'assign',
   'book',
-  'cancel',
   'close',
   'comment',
   'copy',
@@ -203,6 +210,7 @@ const APPROVE_VERBS = new Set([
   'remove',
   'rename',
   'reply',
+  'revoke',
   'schedule',
   'send',
   'share',

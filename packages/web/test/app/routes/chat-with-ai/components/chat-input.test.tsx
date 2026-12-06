@@ -172,17 +172,17 @@ describe('ChatInput queue', () => {
         holdQueued: true,
         chatSession: 1,
         onSend,
-        note: <NoteStrip icon={Info}>Answer above, or reply</NoteStrip>,
+        note: <NoteStrip icon={Info}>Choose below, or reply</NoteStrip>,
       }),
     );
 
     const strip = screen.getByRole('status');
     await waitFor(() => expect(strip.textContent).toContain('Moved back'));
-    expect(strip.textContent).not.toContain('Answer above');
+    expect(strip.textContent).not.toContain('Choose below');
 
     fireEvent.change(composer(), { target: { value: 'Use the sales sheet!' } });
 
-    await waitFor(() => expect(strip.textContent).toContain('Answer above'));
+    await waitFor(() => expect(strip.textContent).toContain('Choose below'));
   });
 
   it('keeps the blocked Send focusable and does not send', () => {
