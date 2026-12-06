@@ -4,7 +4,7 @@ Automate employee training compliance, expiring certification alerts, and traini
 
 ## Authentication
 
-Generate a workspace API key (`tthq_live_...`) in TrainingTrackerHQ under **Settings -> API Keys**.
+Generate a workspace API key (`tthq_live_...`) in TrainingTrackerHQ under **Settings -> Integrations**.
 
 ## Triggers
 
@@ -13,7 +13,7 @@ Generate a workspace API key (`tthq_live_...`) in TrainingTrackerHQ under **Sett
 ## Actions
 
 - **Get Workspace**: Retrieve the authenticated TrainingTrackerHQ workspace metadata.
-- **Find Employee**: Search employees by email, name, or status.
+- **Find Employee**: Find employees by exact email or active status.
 - **List Expiring Certifications**: List approved training records expiring within a lead-time window.
 - **List Training Programs**: List training items/programs in the workspace.
 - **Log Training Completion**: Create an approved training completion record for an employee.

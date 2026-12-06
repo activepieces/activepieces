@@ -82,4 +82,45 @@ describe('TrainingTrackerHQ Piece', () => {
     });
     expect(second).toHaveLength(0);
   });
+
+  it('maps find_employee filters to the documented active and email query params', async () => {
+    const sendSpy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({
+      status: 200,
+      headers: {},
+      body: {
+        data: [
+          {
+            id: 'emp-1',
+            name: 'Maria Chen',
+            email: 'maria.chen@northstarsafety.example',
+            active: 1,
+          },
+        ],
+      },
+    });
+
+    const action = trainingtrackerhq.getAction('find_employee');
+    expect(action).toBeDefined();
+
+    await action!.run({
+      auth: { secret_text: 'tthq_live_test' },
+      propsValue: {
+        email: 'maria.chen@northstarsafety.example',
+        status: 'active',
+        limit: 25,
+      },
+    } as never);
+
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: HttpMethod.GET,
+        url: 'https://trainingtrackerhq.com/api/v1/people',
+        queryParams: {
+          active: 'true',
+          email: 'maria.chen@northstarsafety.example',
+          limit: '25',
+        },
+      })
+    );
+  });
 });

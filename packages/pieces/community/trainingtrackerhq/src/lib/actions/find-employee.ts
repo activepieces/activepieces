@@ -8,27 +8,22 @@ export const findEmployeeAction = createAction({
   name: 'find_employee',
   classification: 'SEARCH',
   displayName: 'Find Employee',
-  description: 'Search employees in your TrainingTrackerHQ workspace by email, name, or status.',
+  description: 'Find employees in your TrainingTrackerHQ workspace by exact email or active status.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Searches employees in TrainingTrackerHQ using optional email exact match, free-text query, or status filter. Returns matching employee objects.',
+      'Finds employees in TrainingTrackerHQ using optional exact case-insensitive email match and active status filter. Returns matching employee objects.',
     idempotent: true,
   },
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Exact employee email address to match.',
-      required: false,
-    }),
-    query: Property.ShortText({
-      displayName: 'Search Query',
-      description: 'Name, email, or employee number search string.',
+      description: 'Exact employee email address to match (case-insensitive).',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Filter employees by status.',
+      description: 'Filter employees by active status.',
       required: false,
       defaultValue: 'active',
       options: {
@@ -43,19 +38,21 @@ export const findEmployeeAction = createAction({
       displayName: 'Limit',
       description: 'Maximum number of employees to return (1 to 100).',
       required: false,
-      defaultValue: 25,
+      defaultValue: 50,
     }),
   },
   async run(context) {
     const queryParams: QueryParams = {
-      status: context.propsValue.status ?? 'active',
-      limit: String(context.propsValue.limit ?? 25),
+      limit: String(context.propsValue.limit ?? 50),
     };
+    const status = context.propsValue.status ?? 'active';
+    if (status === 'active') {
+      queryParams['active'] = 'true';
+    } else if (status === 'inactive') {
+      queryParams['active'] = 'false';
+    }
     if (context.propsValue.email) {
       queryParams['email'] = context.propsValue.email;
-    }
-    if (context.propsValue.query) {
-      queryParams['query'] = context.propsValue.query;
     }
 
     const res = await tthqRequest<{ data: TthqEmployee[] }>({

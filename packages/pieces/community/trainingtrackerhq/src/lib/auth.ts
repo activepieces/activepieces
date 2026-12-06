@@ -5,7 +5,7 @@ import { tthqRequest, TthqWorkspace } from './common/client';
 export const trainingtrackerhqAuth = PieceAuth.SecretText({
   displayName: 'API Key',
   description:
-    'Generate a workspace API key (tthq_live_...) in TrainingTrackerHQ under Settings -> API Keys.',
+    'Generate a workspace API key (tthq_live_...) in TrainingTrackerHQ under Settings -> Integrations.',
   required: true,
   validate: async ({ auth }) => {
     const { error } = await tryCatch(() =>
@@ -20,7 +20,7 @@ export const trainingtrackerhqAuth = PieceAuth.SecretText({
       return {
         valid: false,
         error:
-          'Invalid TrainingTrackerHQ API key. Verify the key in Settings -> API Keys and ensure your workspace has API access.',
+          'Invalid TrainingTrackerHQ API key. Verify the key in Settings -> Integrations and ensure your workspace has API access.',
       };
     }
 

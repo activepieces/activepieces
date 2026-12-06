@@ -12,7 +12,7 @@ export const getWorkspaceAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Retrieves metadata for the connected TrainingTrackerHQ workspace (organization ID, name, slug, and plan). Read-only and idempotent.',
+      'Retrieves metadata for the connected TrainingTrackerHQ workspace (organizationId, organizationName, and credentialId). Read-only and idempotent.',
     idempotent: true,
   },
   props: {},

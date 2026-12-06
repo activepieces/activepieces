@@ -27,7 +27,7 @@ export const employeeIdDropdown = Property.Dropdown({
         apiKey: auth.secret_text,
         method: HttpMethod.GET,
         path: '/people',
-        queryParams: { status: 'active', limit: '100' },
+        queryParams: { active: 'true', limit: '100' },
       })
     );
 
@@ -83,10 +83,12 @@ export const trainingItemIdDropdown = Property.Dropdown({
 
     return {
       disabled: false,
-      options: data.data.map((prog) => ({
-        label: prog.name,
-        value: prog.id,
-      })),
+      options: data.data
+        .filter((prog) => prog.active !== 0 && prog.active !== false)
+        .map((prog) => ({
+          label: prog.name,
+          value: prog.id,
+        })),
     };
   },
 });

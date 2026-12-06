@@ -10,8 +10,7 @@ export const TTHQ_BASE_URL = 'https://trainingtrackerhq.com/api/v1';
 export interface TthqWorkspace {
   organizationId: string;
   organizationName: string;
-  slug: string;
-  plan?: string;
+  credentialId: string;
 }
 
 export interface TthqEmployee {
@@ -19,16 +18,27 @@ export interface TthqEmployee {
   employeeNumber?: string | null;
   name: string;
   email?: string | null;
+  managerEmail?: string | null;
   department?: string | null;
   location?: string | null;
-  status: string;
+  role?: string | null;
+  hireDate?: string | null;
+  active?: number | boolean;
+  updatedAt?: string;
 }
 
 export interface TthqTrainingProgram {
   id: string;
   name: string;
+  description?: string | null;
+  kind?: string | null;
   category?: string | null;
   validityMonths?: number | null;
+  evidenceRequired?: number | boolean;
+  externalProvider?: string | null;
+  externalUrl?: string | null;
+  active?: number | boolean;
+  updatedAt?: string;
 }
 
 export interface TthqExpiringCertification {
