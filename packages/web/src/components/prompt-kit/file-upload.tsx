@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   Children,
   cloneElement,
@@ -8,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
 
@@ -27,6 +27,7 @@ export type FileUploadProps = {
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
+  dropScope?: React.RefObject<HTMLElement | null>;
 };
 
 function FileUpload({
@@ -35,10 +36,10 @@ function FileUpload({
   multiple = true,
   accept,
   disabled = false,
+  dropScope,
 }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const dragCounter = useRef(0);
 
   const handleFiles = useCallback(
     (files: FileList) => {
@@ -53,44 +54,46 @@ function FileUpload({
   );
 
   useEffect(() => {
-    const handleDrag = (e: DragEvent) => {
+    const isOverScope = (e: DragEvent) => {
+      const scope = dropScope?.current;
+      return (
+        isNil(scope) || (e.target instanceof Node && scope.contains(e.target))
+      );
+    };
+
+    const handleDragOver = (e: DragEvent) => {
+      if (e.defaultPrevented || !isOverScope(e)) {
+        setIsDragging(false);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      setIsDragging(carriesFiles(e));
     };
 
-    const handleDragIn = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current++;
-      if (e.dataTransfer?.items.length) setIsDragging(true);
-    };
-
-    const handleDragOut = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current--;
-      if (dragCounter.current === 0) setIsDragging(false);
+    const handleDragLeave = (e: DragEvent) => {
+      if (isNil(e.relatedTarget)) setIsDragging(false);
     };
 
     const handleDrop = (e: DragEvent) => {
-      handleDrag(e);
       setIsDragging(false);
-      dragCounter.current = 0;
-      if (e.dataTransfer?.files.length) {
-        handleFiles(e.dataTransfer.files);
-      }
+      if (e.defaultPrevented || !isOverScope(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files);
     };
 
-    window.addEventListener('dragenter', handleDragIn);
-    window.addEventListener('dragleave', handleDragOut);
-    window.addEventListener('dragover', handleDrag);
+    window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('dragleave', handleDragLeave);
     window.addEventListener('drop', handleDrop);
 
     return () => {
-      window.removeEventListener('dragenter', handleDragIn);
-      window.removeEventListener('dragleave', handleDragOut);
-      window.removeEventListener('dragover', handleDrag);
+      window.removeEventListener('dragover', handleDragOver);
+      window.removeEventListener('dragleave', handleDragLeave);
       window.removeEventListener('drop', handleDrop);
     };
-  }, [handleFiles, onFilesAdded, multiple]);
+  }, [handleFiles, dropScope]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {
@@ -115,6 +118,16 @@ function FileUpload({
       />
       {children}
     </FileUploadContext.Provider>
+  );
+}
+
+function useFileUploadDragging(): boolean {
+  return useContext(FileUploadContext)?.isDragging ?? false;
+}
+
+function carriesFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.items ?? []).some(
+    (item) => item.kind === 'file',
   );
 }
 
@@ -160,33 +173,4 @@ function FileUploadTrigger({
   );
 }
 
-type FileUploadContentProps = React.HTMLAttributes<HTMLDivElement>;
-
-function FileUploadContent({ className, ...props }: FileUploadContentProps) {
-  const context = useContext(FileUploadContext);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
-
-  if (!context?.isDragging || !mounted || context?.disabled) {
-    return null;
-  }
-
-  const content = (
-    <div
-      className={cn(
-        'bg-gray-1/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm',
-        'animate-in fade-in-0 zoom-in-95 duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:zoom-in-100',
-        className,
-      )}
-      {...props}
-    />
-  );
-
-  return createPortal(content, document.body);
-}
-
-export { FileUpload, FileUploadTrigger, FileUploadContent };
+export { FileUpload, FileUploadTrigger, useFileUploadDragging };

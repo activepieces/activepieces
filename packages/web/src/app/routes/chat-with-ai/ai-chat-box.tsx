@@ -17,7 +17,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottomContext } from 'use-stick-to-bottom';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   ChatContainerContent,
   ChatContainerRoot,
@@ -460,13 +459,6 @@ function ChatBoxContent({
               >
                 {showHistorySkeleton && <MessageSkeletons />}
 
-                {historyFailed && (
-                  <DataFetchErrorState
-                    entity={t('this chat')}
-                    onRetry={reloadHistory}
-                  />
-                )}
-
                 {messages.map((msg, idx) => {
                   if (msg.role === 'user') {
                     return (
@@ -597,6 +589,20 @@ function ChatBoxContent({
                 />
               ) : null
             }
+            blockedNote={
+              historyFailed
+                ? {
+                    text: t('Load this chat again before you reply.'),
+                    action: { label: t('Reload'), onClick: reloadHistory },
+                  }
+                : pickUnavailable
+                ? {
+                    text: t(
+                      'Your model is no longer offered. Pick another model to send.',
+                    ),
+                  }
+                : null
+            }
             sendBlockedReason={
               historyFailed
                 ? t('Load this chat again before you reply.')
@@ -619,6 +625,7 @@ function ChatBoxContent({
             banner={
               showBanner && !hasBlockingCard ? (
                 <ChatCreditsAlert
+                  key="credits"
                   creditsExhausted={credits.creditsExhausted}
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}

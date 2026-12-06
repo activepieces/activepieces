@@ -42,11 +42,14 @@ export function MultiQuestionForm({
   questions,
   onSubmit,
   onDismiss,
+  blockedReason,
 }: {
   questions: MultiQuestion[];
   onSubmit: (text: string) => void;
   onDismiss?: () => void;
+  blockedReason?: string;
 }) {
+  const disabled = blockedReason !== undefined;
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [answerValues, setAnswerValues] = useState<Record<number, unknown>>({});
@@ -111,7 +114,7 @@ export function MultiQuestionForm({
       setAnswers((prev) => ({ ...prev, [currentStep]: overrideValue }));
     }
     if (isLastStep) {
-      if (submitted) return;
+      if (submitted || disabled) return;
       const finalAnswers =
         overrideValue !== undefined
           ? { ...answers, [currentStep]: overrideValue }
@@ -129,6 +132,7 @@ export function MultiQuestionForm({
   }
 
   function handleSkip() {
+    if (isLastStep && (submitted || disabled)) return;
     const answersWithoutSkipped = withoutStep({
       record: answers,
       step: currentStep,
@@ -136,7 +140,6 @@ export function MultiQuestionForm({
     setAnswers(answersWithoutSkipped);
     setAnswerValues((prev) => withoutStep({ record: prev, step: currentStep }));
     if (isLastStep) {
-      if (submitted) return;
       const lines = buildRecap(answersWithoutSkipped);
       if (lines.length === 0) {
         onDismiss?.();
@@ -263,6 +266,9 @@ export function MultiQuestionForm({
           )}
         </motion.div>
       </AnimatePresence>
+      {disabled && isLastStep && (
+        <p className="mt-3 text-xs text-gray-11">{blockedReason}</p>
+      )}
     </InteractiveCardShell>
   );
 }
