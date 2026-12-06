@@ -1,293 +1,250 @@
+import { HttpMethod } from '@activepieces/pieces-common';
 import {
 	DropdownOption,
+	DropdownState,
 	DynamicPropsValue,
-	PiecePropValueSchema,
 	Property,
 } from '@activepieces/pieces-framework';
+import { webflowAuth } from '../auth';
+import { webflowApi } from './api';
+import { webflowClient } from './client';
+import type { WebflowCollectionItemsPage, WebflowOrder, WebflowOrdersPage } from './types';
 
-import { WebflowApiClient } from './client';
-import { webflowAuth } from '../..';
-
-export const webflowProps = {
-	site_id: Property.Dropdown({
+function siteId<R extends boolean>({ required, displayName = 'Site', description }: PropParams<R>) {
+	return Property.Dropdown({
 		auth: webflowAuth,
-
-		displayName: 'Site',
-		required: true,
+		displayName,
+		description,
+		required,
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Connect your Webflow account first.',
-				};
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
 			}
-			const authValue = auth;
-			const client = new WebflowApiClient(authValue.access_token);
-
-			const sites = await client.listSites();
-
-			const options: DropdownOption<string>[] = [];
-			for (const site of sites) {
-				options.push({ label: site.name, value: site._id });
-			}
-
-			if (options.length === 0) {
-				return {
-					disabled: false,
-					options: [],
-					placeholder: 'No sites found for this account.',
-				};
-			}
-
-			return {
-				disabled: false,
-				options,
-			};
+			const sites = await webflowApi.listSites({ auth });
+			return optionsOrEmpty({
+				options: sites.map((site) => ({ label: site.displayName, value: site.id })),
+				emptyPlaceholder: 'No sites found for this account.',
+			});
 		},
-	}),
-	collection_id: Property.Dropdown({
-		auth: webflowAuth,
+	});
+}
 
-		displayName: 'Collection',
-		required: true,
+function collectionId<R extends boolean>({ required, displayName = 'Collection', description }: PropParams<R>) {
+	return Property.Dropdown({
+		auth: webflowAuth,
+		displayName,
+		description,
+		required,
 		refreshers: ['site_id'],
 		options: async ({ auth, site_id }) => {
 			if (!auth) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Connect your Webflow account first.',
-				};
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
 			}
 			if (!site_id) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Select a site first.',
-				};
+				return disabledOptions({ placeholder: 'Select a site first.' });
 			}
-			const authValue = auth as PiecePropValueSchema<typeof webflowAuth>;
-			const client = new WebflowApiClient(authValue.access_token);
-
-			const collections = await client.listCollections(site_id as string);
-
-			const options: DropdownOption<string>[] = [];
-			for (const collection of collections) {
-				options.push({ label: collection.name, value: collection._id });
-			}
-
-			if (options.length === 0) {
-				return {
-					disabled: false,
-					options: [],
-					placeholder: 'This site has no CMS collections.',
-				};
-			}
-
-			return {
-				disabled: false,
-				options,
-			};
+			const collections = await webflowApi.listCollections({ auth, siteId: String(site_id) });
+			return optionsOrEmpty({
+				options: collections.map((collection) => ({ label: collection.displayName, value: collection.id })),
+				emptyPlaceholder: 'This site has no CMS collections.',
+			});
 		},
-	}),
-	collection_fields: Property.DynamicProperties({
+	});
+}
+
+function collectionFields<R extends boolean>({
+	required,
+	displayName = 'Collection Fields',
+	description,
+	optionalFields = false,
+}: PropParams<R> & { optionalFields?: boolean }) {
+	return Property.DynamicProperties({
 		auth: webflowAuth,
-		displayName: 'Collection Fields',
-		required: true,
+		displayName,
+		description,
+		required,
 		refreshers: ['collection_id'],
 		props: async ({ auth, collection_id }) => {
 			if (!auth) return {};
 			if (!collection_id) return {};
 
 			const collectionFields: DynamicPropsValue = {};
-			const authValue = auth as PiecePropValueSchema<typeof webflowAuth>;
-			const client = new WebflowApiClient(authValue.access_token);
-
-			const { fields } = await client.getCollection(collection_id as unknown as string);
+			const { fields } = await webflowApi.getCollection({ auth, collectionId: String(collection_id) });
 
 			for (const field of fields) {
-				if (field.editable && field.slug !== '_archived' && field.slug !== '_draft') {
-					switch (field.type) {
-						case 'Option':
-							collectionFields[field.slug] = Property.StaticDropdown({
-								displayName: field.name,
-								required: field.required,
-								options: {
-									disabled: false,
-									options: field.validations.options.map((option: { name: string }) => {
-										return {
-											label: option.name,
-											value: option.name,
-										};
-									}),
-								},
-							});
-							break;
-						case 'RichText':
-						case 'Email':
-						case 'PlainText':
-						case 'Phone':
-						case 'Link':
-						case 'Video':
-						case 'Color':
-						case 'ItemRef':
-						case 'FileRef':
-							collectionFields[field.slug] = Property.ShortText({
-								displayName: field.name,
-								required: field.required,
-							});
-							break;
-						case 'ImageRef':
-							collectionFields[field.slug] = Property.ShortText({
-								displayName: field.name,
-								required: field.required,
-								description: 'Public image URL, up to 4 MB.',
-							});
-							break;
-						case 'Set':
-							collectionFields[field.slug] = Property.Array({
-								displayName: field.name,
-								required: field.required,
-								description: 'Public image URLs, up to 4 MB each.',
-							});
-							break;
-						case 'ItemRefSet':
-							collectionFields[field.slug] = Property.Array({
-								displayName: field.name,
-								required: field.required,
-							});
-							break;
-						case 'Number':
-							collectionFields[field.slug] = Property.Number({
-								displayName: field.name,
-								required: field.required,
-							});
-							break;
-						case 'Date':
-							collectionFields[field.slug] = Property.DateTime({
-								displayName: field.name,
-								required: field.required,
-							});
-							break;
-						case 'Bool':
-							collectionFields[field.slug] = Property.Checkbox({
-								displayName: field.name,
-								required: false,
-							});
-							break;
-					}
+				if (!field.isEditable) {
+					continue;
+				}
+				switch (field.type) {
+					case 'Option':
+						collectionFields[field.slug] = Property.StaticDropdown({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+							options: {
+								disabled: false,
+								options: (field.validations?.options ?? []).map((option) => ({
+									label: option.name,
+									value: option.name,
+								})),
+							},
+						});
+						break;
+					case 'RichText':
+					case 'Email':
+					case 'PlainText':
+					case 'Phone':
+					case 'Link':
+					case 'VideoLink':
+					case 'Color':
+					case 'Reference':
+					case 'File':
+						collectionFields[field.slug] = Property.ShortText({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+						});
+						break;
+					case 'Image':
+						collectionFields[field.slug] = Property.ShortText({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+							description: 'Public image URL, up to 4 MB.',
+						});
+						break;
+					case 'MultiImage':
+						collectionFields[field.slug] = Property.Array({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+							description: 'Public image URLs, up to 4 MB each.',
+						});
+						break;
+					case 'MultiReference':
+						collectionFields[field.slug] = Property.Array({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+						});
+						break;
+					case 'Number':
+						collectionFields[field.slug] = Property.Number({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+						});
+						break;
+					case 'DateTime':
+						collectionFields[field.slug] = Property.DateTime({
+							displayName: field.displayName,
+							required: !optionalFields && field.isRequired,
+						});
+						break;
+					case 'Switch':
+						collectionFields[field.slug] = Property.Checkbox({
+							displayName: field.displayName,
+							required: false,
+						});
+						break;
 				}
 			}
 			return collectionFields;
 		},
-	}),
-	collection_item_id: Property.Dropdown({
-		auth: webflowAuth,
+	});
+}
 
-		displayName: 'Collection Item',
-		required: true,
+function collectionItemId<R extends boolean>({
+	required,
+	displayName = 'Collection Item',
+	description,
+}: PropParams<R>) {
+	return Property.Dropdown({
+		auth: webflowAuth,
+		displayName,
+		description,
+		required,
 		refreshers: ['collection_id'],
 		options: async ({ auth, collection_id }) => {
 			if (!auth) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Connect your Webflow account first.',
-				};
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
 			}
 			if (!collection_id) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Select a collection first.',
-				};
+				return disabledOptions({ placeholder: 'Select a collection first.' });
 			}
-			const authValue = auth as PiecePropValueSchema<typeof webflowAuth>;
-			const client = new WebflowApiClient(authValue.access_token);
-
 			const options: DropdownOption<string>[] = [];
 
-			let page = 0;
-			let response;
+			let offset = 0;
+			let response: WebflowCollectionItemsPage;
 			do {
-				response = await client.listCollectionItems(collection_id as string, page, 100);
-				page += 100;
+				response = await webflowClient.request<WebflowCollectionItemsPage>({
+					auth,
+					method: HttpMethod.GET,
+					path: `/v2/collections/${encodeURIComponent(String(collection_id))}/items`,
+					query: { offset: String(offset), limit: String(PAGE_SIZE) },
+				});
+				offset += PAGE_SIZE;
 
 				for (const item of response.items) {
-					options.push({ label: item.name ?? item.slug ?? item._id, value: item._id });
+					options.push({ label: item.fieldData.name ?? item.id, value: item.id });
 				}
-			} while (response.items.length >= 100);
+			} while (response.items.length > 0 && offset < Math.min(response.pagination.total, MAX_OPTIONS));
 
-			if (options.length === 0) {
-				return {
-					disabled: false,
-					options: [],
-					placeholder: 'This collection has no items yet.',
-				};
-			}
-
-			return {
-				disabled: false,
-				options,
-			};
+			return optionsOrEmpty({ options, emptyPlaceholder: 'This collection has no items yet.' });
 		},
-	}),
-	order_id: Property.Dropdown({
-		auth: webflowAuth,
+	});
+}
 
-		displayName: 'Order',
-		required: true,
+function orderId<R extends boolean>({ required, displayName = 'Order', description }: PropParams<R>) {
+	return Property.Dropdown({
+		auth: webflowAuth,
+		displayName,
+		description,
+		required,
 		refreshers: ['site_id'],
 		options: async ({ auth, site_id }) => {
 			if (!auth) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Connect your Webflow account first.',
-				};
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
 			}
 			if (!site_id) {
-				return {
-					disabled: true,
-					options: [],
-					placeholder: 'Select a site first.',
-				};
+				return disabledOptions({ placeholder: 'Select a site first.' });
 			}
-			const authValue = auth as PiecePropValueSchema<typeof webflowAuth>;
-			const client = new WebflowApiClient(authValue.access_token);
-
 			const options: DropdownOption<string>[] = [];
 
-			let page = 0;
-			let response: WebflowOrderOption[];
+			let offset = 0;
+			let response: WebflowOrdersPage;
 			do {
-				response = await client.listOrders(site_id as string, page, 100);
-				page += 100;
+				response = await webflowClient.request<WebflowOrdersPage>({
+					auth,
+					method: HttpMethod.GET,
+					path: `/v2/sites/${encodeURIComponent(String(site_id))}/orders`,
+					query: { offset: String(offset), limit: String(PAGE_SIZE) },
+				});
+				offset += PAGE_SIZE;
 
-				for (const order of response) {
+				for (const order of response.orders) {
 					options.push({ label: orderOptionLabel(order), value: order.orderId });
 				}
-			} while (response.length >= 100);
+			} while (response.orders.length > 0 && offset < Math.min(response.pagination.total, MAX_OPTIONS));
 
-			if (options.length === 0) {
-				return {
-					disabled: false,
-					options: [],
-					placeholder: 'This site has no orders yet.',
-				};
-			}
-
-			return {
-				disabled: false,
-				options,
-			};
+			return optionsOrEmpty({ options, emptyPlaceholder: 'This site has no orders yet.' });
 		},
-	}),
-};
+	});
+}
 
-function orderOptionLabel(order: WebflowOrderOption): string {
+function disabledOptions({ placeholder }: { placeholder: string }): DropdownState<never> {
+	return { disabled: true, options: [], placeholder };
+}
+
+function optionsOrEmpty({
+	options,
+	emptyPlaceholder,
+}: {
+	options: DropdownOption<string>[];
+	emptyPlaceholder: string;
+}): DropdownState<string> {
+	if (options.length === 0) {
+		return { disabled: false, options: [], placeholder: emptyPlaceholder };
+	}
+	return { disabled: false, options };
+}
+
+function orderOptionLabel(order: WebflowOrder): string {
 	const fullName = order.customerInfo?.fullName;
 	return [
 		`#${order.orderId}`,
@@ -296,10 +253,9 @@ function orderOptionLabel(order: WebflowOrderOption): string {
 	].join(' ');
 }
 
-type WebflowOrderOption = {
-	orderId: string;
-	status?: string;
-	customerInfo?: {
-		fullName?: string;
-	};
-};
+export const webflowProps = { siteId, collectionId, collectionFields, collectionItemId, orderId };
+
+const PAGE_SIZE = 100;
+const MAX_OPTIONS = 2000;
+
+export type PropParams<R extends boolean> = { required: R; displayName?: string; description?: string };

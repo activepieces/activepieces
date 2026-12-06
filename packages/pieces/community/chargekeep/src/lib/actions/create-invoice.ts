@@ -1,280 +1,277 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { chargekeepAuth } from '../auth';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-
-// Helper function to get current date in the required format
-const getCurrentDateInISOFormat = () => {
-  return new Date().toISOString(); // Returns current date in format: YYYY-MM-DDTHH:MM:SSZ
-};
+import { chargekeepOutputSchemas } from '../common/output-schemas';
+import { CURRENCY_OPTIONS } from '../common/props';
+import { chargekeepServices } from '../common/services';
 
 export const createInvoice = createAction({
   name: 'createInvoice',
   classification: 'WRITE',
   displayName: 'Create Invoice',
-  description: 'Creates a new invoice in the CRM.',
-  audience: 'both',
-  aiMetadata: { description: 'Imports an invoice into the ChargeKeep/Sperse CRM for a contact (identified by Contact ID or External Contact ID), with billing/shipping addresses, a single line item, and an optional transaction record. Use to record or bill an invoice; requires an Invoice No., status, currency, date, due date, a description, line quantity, and a transaction date. Because the import is keyed on the Invoice No., reusing the same number updates that invoice rather than creating a duplicate; set Historical Data to true when recording a past (non-live) transaction.', idempotent: true },
+  description: 'Creates an invoice for a contact, or updates one with the same number.',
+  audience: 'human',
+  aiMetadata: { description: 'Imports an invoice into the ChargeKeep/Sperse CRM for a contact (identified by Contact ID or External Contact ID), with billing/shipping addresses, a single line item, and an optional transaction record. Use to record or bill an invoice; requires an Invoice No., status, currency, due date, a description and a line quantity. A payment transaction is recorded only when Amount is set. Because the import is keyed on the Invoice No., reusing the same number updates that invoice rather than creating a duplicate; set Historical Data to true when recording a past (non-live) transaction.', idempotent: false },
+  outputSchema: chargekeepOutputSchemas.invoice,
   auth: chargekeepAuth,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['contact_info', 'contactId', 'contactXref'] },
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'file', props: ['invoiceNo', 'currencyId', 'status', 'date', 'dueDate', 'invoiceDescription', 'note'] },
+    { key: 'line_item', display: 'section', label: 'Line Item', icon: 'tag', props: ['productCode', 'itemDescription', 'quantity', 'unitId', 'rate', 'itemTotal', 'commissionableAmount', 'sortOrder'] },
+    { key: 'totals', display: 'section', label: 'Totals', icon: 'sliders', props: ['totals_info', 'grandTotal', 'discountTotal', 'shippingTotal', 'taxTotal'] },
+    { key: 'payment', display: 'section', label: 'Payment', icon: 'send', props: ['payment_info', 'amount', 'transactionDate', 'transactionDescription', 'gatewayName', 'gatewayTransactionId', 'historicalData'] },
+    { key: 'billing', display: 'section', label: 'Billing Address', icon: 'location', props: ['bCompany', 'bFirstName', 'bLastName', 'bEmail', 'bPhone', 'bAddress1', 'bAddress2', 'bCity', 'bZip', 'bStateName', 'bStateId', 'bCountryId'] },
+    { key: 'shipping', display: 'section', label: 'Shipping Address', icon: 'location', props: ['sCompany', 'sFirstName', 'sLastName', 'sEmail', 'sPhone', 'sAddress1', 'sAddress2', 'sCity', 'sZip', 'sStateName', 'sStateId', 'sCountryId'] },
+  ],
   props: {
+    contact_info: Property.MarkDown({
+      value: 'Give the Contact ID or the External Contact ID.',
+      variant: MarkdownVariant.INFO,
+    }),
     contactId: Property.Number({
       displayName: 'Contact ID',
-      description: 'Sperse Contact ID. Will be used for looking a client',
-      defaultValue: 0,
       required: false,
+      width: 'half',
     }),
     contactXref: Property.ShortText({
       displayName: 'External Contact ID',
-      description:
-        'External Contact Reference (ID) . Will be used for looking a client',
+      description: 'Your own ID for the contact (XREF in ChargeKeep).',
       required: false,
+      width: 'half',
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
       required: true,
       defaultValue: 'Draft',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
           {
             label: 'Draft',
             value: 'Draft',
+            description: 'Not sent yet',
+            icon: 'file',
           },
           {
             label: 'Final',
             value: 'Final',
+            description: 'Ready to send',
+            icon: 'type',
           },
           {
             label: 'Paid',
             value: 'Paid',
+            description: 'Fully paid',
+            icon: 'tag',
           },
           {
             label: 'Sent',
             value: 'Sent',
+            description: 'Sent to contact',
+            icon: 'send',
           },
         ],
       },
     }),
-    invoiceNo: Property.Number({
-      displayName: 'Invoice No.',
-      defaultValue: 0,
+    invoiceNo: Property.ShortText({
+      displayName: 'Invoice Number',
+      description: 'Reusing a number updates that invoice.',
+      placeholder: 'INV-1001',
       required: true,
+      width: 'half',
     }),
     date: Property.DateTime({
-      displayName: 'Date of the Invoice',
-      description: 'should be like this: 2024-06-11T11:11:41Z',
-      defaultValue: getCurrentDateInISOFormat(),
-      required: true,
+      displayName: 'Invoice Date',
+      description: 'Empty: now.',
+      required: false,
+      width: 'half',
     }),
     dueDate: Property.DateTime({
-      displayName: 'Due Date of the Invoice',
-      description: 'should be like this: 2024-06-11T11:11:41Z',
+      displayName: 'Due Date',
       required: true,
+      width: 'half',
     }),
     currencyId: Property.StaticDropdown({
-      displayName: 'Currency Id',
+      displayName: 'Currency',
       required: true,
+      width: 'half',
       defaultValue: 'USD',
-      options: {
-        disabled: false,
-        options: [
-          {
-            label: 'USD',
-            value: 'USD',
-          },
-          {
-            label: 'JPY',
-            value: 'JPY',
-          },
-          {
-            label: 'IND',
-            value: 'IND',
-          },
-          {
-            label: 'EUR',
-            value: 'EUR',
-          },
-          {
-            label: 'GBP',
-            value: 'GBP',
-          },
-          {
-            label: 'AUD',
-            value: 'AUD',
-          },
-          {
-            label: 'CAD',
-            value: 'CAD',
-          },
-          {
-            label: 'CHF',
-            value: 'CHF',
-          },
-          {
-            label: 'CNY',
-            value: 'CNY',
-          },
-          {
-            label: 'SEK',
-            value: 'SEK',
-          },
-          {
-            label: 'NZD',
-            value: 'NZD',
-          },
-        ],
-      },
+      options: { disabled: false, options: CURRENCY_OPTIONS },
+    }),
+    totals_info: Property.MarkDown({
+      value: 'An empty Grand Total is worked out from the line, shipping, tax and discount.',
+      variant: MarkdownVariant.INFO,
     }),
     grandTotal: Property.Number({
       displayName: 'Grand Total',
-      defaultValue: 0,
       required: false,
+      width: 'half',
     }),
     discountTotal: Property.Number({
       displayName: 'Discount Total',
-      defaultValue: 0,
       required: false,
+      width: 'half',
     }),
     shippingTotal: Property.Number({
       displayName: 'Shipping Total',
-      defaultValue: 0,
       required: false,
+      width: 'half',
     }),
     taxTotal: Property.Number({
       displayName: 'Tax Total',
-      defaultValue: 0,
       required: false,
+      width: 'half',
     }),
-    // billing
     bCompany: Property.ShortText({
-      displayName: 'Billing Company',
+      displayName: 'Company',
       required: false,
     }),
     bFirstName: Property.ShortText({
       displayName: 'First Name',
       required: false,
+      width: 'half',
     }),
     bLastName: Property.ShortText({
       displayName: 'Last Name',
       required: false,
+      width: 'half',
     }),
     bPhone: Property.ShortText({
       displayName: 'Phone',
       required: false,
+      width: 'half',
     }),
     bEmail: Property.ShortText({
       displayName: 'Email',
       required: false,
+      width: 'half',
     }),
     bCountryId: Property.ShortText({
-      displayName: 'Country Id',
+      displayName: 'Country Code',
+      placeholder: 'US',
       required: false,
     }),
     bStateId: Property.ShortText({
-      displayName: 'State Id',
+      displayName: 'State Code',
+      placeholder: 'CA',
       required: false,
+      width: 'half',
     }),
     bStateName: Property.ShortText({
       displayName: 'State Name',
       required: false,
+      width: 'half',
     }),
     bCity: Property.ShortText({
       displayName: 'City',
       required: false,
+      width: 'half',
     }),
     bZip: Property.ShortText({
-      displayName: 'Zip',
+      displayName: 'ZIP Code',
       required: false,
+      width: 'half',
     }),
     bAddress1: Property.LongText({
-      displayName: 'Billing Address 1',
+      displayName: 'Address Line 1',
       required: false,
     }),
     bAddress2: Property.LongText({
-      displayName: 'Billing Address 2',
+      displayName: 'Address Line 2',
       required: false,
     }),
-    // shipping
     sCompany: Property.ShortText({
-      displayName: 'Shipping Company',
+      displayName: 'Company',
       required: false,
     }),
     sFirstName: Property.ShortText({
       displayName: 'First Name',
       required: false,
+      width: 'half',
     }),
     sLastName: Property.ShortText({
       displayName: 'Last Name',
       required: false,
+      width: 'half',
     }),
     sPhone: Property.ShortText({
       displayName: 'Phone',
       required: false,
+      width: 'half',
     }),
     sEmail: Property.ShortText({
       displayName: 'Email',
       required: false,
+      width: 'half',
     }),
     sCountryId: Property.ShortText({
-      displayName: 'Country Id',
+      displayName: 'Country Code',
+      placeholder: 'US',
       required: false,
     }),
     sStateId: Property.ShortText({
-      displayName: 'State Id',
+      displayName: 'State Code',
+      placeholder: 'CA',
       required: false,
+      width: 'half',
     }),
     sStateName: Property.ShortText({
       displayName: 'State Name',
       required: false,
+      width: 'half',
     }),
     sCity: Property.ShortText({
       displayName: 'City',
       required: false,
+      width: 'half',
     }),
     sZip: Property.ShortText({
-      displayName: 'Zip',
+      displayName: 'ZIP Code',
       required: false,
+      width: 'half',
     }),
     sAddress1: Property.LongText({
-      displayName: 'Shipping Address 1',
+      displayName: 'Address Line 1',
       required: false,
     }),
     sAddress2: Property.LongText({
-      displayName: 'Shipping Address 2',
+      displayName: 'Address Line 2',
       required: false,
     }),
-    //
     note: Property.LongText({
-      displayName: 'Invoice Note',
+      displayName: 'Note',
       required: false,
     }),
     invoiceDescription: Property.LongText({
-      displayName: 'Invoice Description',
+      displayName: 'Description',
       required: true,
     }),
-    // line
     quantity: Property.Number({
       displayName: 'Quantity',
-      defaultValue: 0,
+      defaultValue: 1,
       required: true,
+      width: 'half',
     }),
     rate: Property.Number({
-      displayName: 'Rate',
-      defaultValue: 0,
+      displayName: 'Unit Price',
       required: false,
+      width: 'half',
     }),
     itemTotal: Property.Number({
-      displayName: 'Total Item Price',
-      defaultValue: 0,
+      displayName: 'Line Total',
+      description: 'Empty: quantity times unit price.',
       required: false,
+      width: 'half',
     }),
     commissionableAmount: Property.Number({
       displayName: 'Commissionable Amount',
-      defaultValue: 0,
+      description: 'Part of the line that earns affiliate commission.',
       required: false,
     }),
     unitId: Property.StaticDropdown({
-      displayName: 'Unit Id',
+      displayName: 'Unit',
       required: false,
+      width: 'half',
       defaultValue: 'Unit',
       options: {
         disabled: false,
@@ -332,57 +329,60 @@ export const createInvoice = createAction({
     }),
     productCode: Property.ShortText({
       displayName: 'Product Code',
-      description: 'Product Code. We will look up the product',
+      description: 'SKU of an existing product, to link it to this line.',
       required: false,
     }),
     itemDescription: Property.ShortText({
-      displayName: 'Description',
+      displayName: 'Item Description',
       required: false,
     }),
     sortOrder: Property.Number({
       displayName: 'Sort Order',
-      defaultValue: 0,
       required: false,
     }),
-    // transactions
     transactionDate: Property.DateTime({
-      displayName: 'Transaction Date',
-      description: 'should be like this: 2024-06-11T11:11:41Z',
-      defaultValue: getCurrentDateInISOFormat(),
-      required: true,
+      displayName: 'Payment Date',
+      description: 'Empty: now.',
+      required: false,
+      width: 'half',
     }),
     transactionDescription: Property.ShortText({
-      displayName: 'Transaction Description',
+      displayName: 'Payment Description',
       required: false,
+    }),
+    payment_info: Property.MarkDown({
+      value: 'Fill in Amount to also record a payment.',
+      variant: MarkdownVariant.INFO,
     }),
     amount: Property.Number({
       displayName: 'Amount',
-      defaultValue: 0,
+      description: 'Empty or 0: no payment is recorded.',
       required: false,
+      width: 'half',
     }),
     gatewayName: Property.ShortText({
-      displayName: 'Gateway Name',
+      displayName: 'Payment Gateway',
+      placeholder: 'Stripe',
       required: false,
     }),
     gatewayTransactionId: Property.ShortText({
-      displayName: 'Gateway Transaction Id',
+      displayName: 'Gateway Transaction ID',
       required: false,
     }),
     historicalData: Property.StaticDropdown({
-      displayName: 'Historical Data',
-      description:
-        'Pass true if this is not actual transaction. Should be False by default',
-      required: true,
+      displayName: 'Past Payment',
+      description: 'Yes records an old payment, not a live charge.',
+      required: false,
       defaultValue: false,
       options: {
         disabled: false,
         options: [
           {
-            label: 'true',
+            label: 'Yes',
             value: true,
           },
           {
-            label: 'false',
+            label: 'No',
             value: false,
           },
         ],
@@ -390,88 +390,73 @@ export const createInvoice = createAction({
     }),
   },
   async run(context) {
-    // construct
-    const invoice = {
-      contactId: context.propsValue.contactId,
-      contactXref: context.propsValue.contactXref,
-      status: context.propsValue.status,
-      number: context.propsValue.invoiceNo,
-      date: context.propsValue.date,
-      dueDate: context.propsValue.dueDate,
-      currencyId: context.propsValue.currencyId,
-      grandTotal: context.propsValue.grandTotal,
-      discountTotal: context.propsValue.discountTotal,
-      shippingTotal: context.propsValue.shippingTotal,
-      taxTotal: context.propsValue.taxTotal,
-      billingAddress: {
-        countryId: context.propsValue.bCountryId,
-        stateId: context.propsValue.bStateId,
-        stateName: context.propsValue.bStateName,
-        city: context.propsValue.bCity,
-        zip: context.propsValue.bZip,
-        address1: context.propsValue.bAddress1,
-        address2: context.propsValue.bAddress2,
-        firstName: context.propsValue.bFirstName,
-        lastName: context.propsValue.bLastName,
-        company: context.propsValue.bCompany,
-        email: context.propsValue.bEmail,
-        phone: context.propsValue.bPhone,
-      },
-      shippingAddress: {
-        countryId: context.propsValue.sCountryId,
-        stateId: context.propsValue.sStateId,
-        stateName: context.propsValue.sStateName,
-        city: context.propsValue.sCity,
-        zip: context.propsValue.sZip,
-        address1: context.propsValue.sAddress1,
-        address2: context.propsValue.sAddress2,
-        firstName: context.propsValue.sFirstName,
-        lastName: context.propsValue.sLastName,
-        company: context.propsValue.sCompany,
-        email: context.propsValue.sEmail,
-        phone: context.propsValue.sPhone,
-      },
-      description: context.propsValue.invoiceDescription,
-      note: context.propsValue.note,
-      lines: [
-        {
-          quantity: context.propsValue.quantity,
-          rate: context.propsValue.rate,
-          total: context.propsValue.itemTotal,
-          commissionableAmount: context.propsValue.commissionableAmount,
-          unitId: context.propsValue.unitId,
-          productCode: context.propsValue.productCode,
-          description: context.propsValue.itemDescription,
-          sortOrder: context.propsValue.sortOrder,
+    const p = context.propsValue;
+    const { mapped } = await chargekeepServices.importInvoice({
+      auth: context.auth,
+      input: {
+        contactId: p.contactId,
+        contactXref: p.contactXref,
+        status: p.status,
+        number: p.invoiceNo,
+        date: p.date,
+        dueDate: p.dueDate,
+        currencyId: p.currencyId,
+        grandTotal: p.grandTotal,
+        discountTotal: p.discountTotal,
+        shippingTotal: p.shippingTotal,
+        taxTotal: p.taxTotal,
+        billingAddress: {
+          countryId: p.bCountryId,
+          stateId: p.bStateId,
+          stateName: p.bStateName,
+          city: p.bCity,
+          zip: p.bZip,
+          address1: p.bAddress1,
+          address2: p.bAddress2,
+          firstName: p.bFirstName,
+          lastName: p.bLastName,
+          company: p.bCompany,
+          email: p.bEmail,
+          phone: p.bPhone,
         },
-      ],
-      transactions: [
-        {
-          date: context.propsValue.transactionDate,
-          description: context.propsValue.transactionDescription,
-          amount: context.propsValue.amount,
-          gatewayName: context.propsValue.gatewayName,
-          gatewayTransactionId: context.propsValue.gatewayTransactionId,
+        shippingAddress: {
+          countryId: p.sCountryId,
+          stateId: p.sStateId,
+          stateName: p.sStateName,
+          city: p.sCity,
+          zip: p.sZip,
+          address1: p.sAddress1,
+          address2: p.sAddress2,
+          firstName: p.sFirstName,
+          lastName: p.sLastName,
+          company: p.sCompany,
+          email: p.sEmail,
+          phone: p.sPhone,
         },
-      ],
-      historicalData: context.propsValue.historicalData,
-    };
-
-    const res = await httpClient.sendRequest({
-      method: HttpMethod.POST,
-      url: `${context.auth.props.base_url}/api/services/CRM/Import/ImportInvoice`,
-      headers: {
-        'api-key': context.auth.props.api_key, // Pass API key in headers
-        'Content-Type': 'application/json',
-      },
-      body: {
-        ...invoice,
+        description: p.invoiceDescription,
+        note: p.note,
+        lines: [
+          {
+            quantity: p.quantity,
+            rate: p.rate,
+            total: p.itemTotal,
+            commissionableAmount: p.commissionableAmount,
+            unitId: p.unitId,
+            productCode: p.productCode,
+            description: p.itemDescription,
+            sortOrder: p.sortOrder,
+          },
+        ],
+        payment: {
+          amount: p.amount,
+          date: p.transactionDate,
+          description: p.transactionDescription,
+          gatewayName: p.gatewayName,
+          gatewayTransactionId: p.gatewayTransactionId,
+        },
+        historicalData: p.historicalData,
       },
     });
-
-    return {
-      status: res.status,
-      body: res.body,
-    };
+    return mapped();
   },
 });

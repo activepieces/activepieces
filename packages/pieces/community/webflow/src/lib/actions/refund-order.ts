@@ -1,11 +1,13 @@
+import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
-
-import { webflowAuth } from '../..';
+import { webflowAuth } from '../auth';
+import { webflowClient } from '../common/client';
 import { webflowProps } from '../common/props';
-import { WebflowApiClient } from '../common/client';
+import { orderOutputSchema } from '../output-schemas';
 
-export const webflowRefundOrder = createAction({
+export const refundOrderAction = createAction({
 	auth: webflowAuth,
+	outputSchema: orderOutputSchema,
 	name: 'refund_order',
 	classification: 'DESTRUCTIVE',
 	description: "Refunds an order's payment to the customer.",
@@ -16,16 +18,18 @@ export const webflowRefundOrder = createAction({
 		{ key: 'target', display: 'section', label: 'Order to Refund', icon: 'inbox', props: ['site_id', 'order_id'] },
 	],
 	props: {
-		site_id: webflowProps.site_id,
-		order_id: webflowProps.order_id,
+		site_id: webflowProps.siteId({ required: true }),
+		order_id: webflowProps.orderId({ required: true }),
 	},
 
 	async run(context) {
 		const orderId = context.propsValue.order_id;
 		const siteId = context.propsValue.site_id;
 
-		const client = new WebflowApiClient(context.auth.access_token);
-
-		return await client.refundOrder(siteId, orderId);
+		return await webflowClient.request<unknown>({
+			auth: context.auth,
+			method: HttpMethod.POST,
+			path: `/v2/sites/${encodeURIComponent(siteId)}/orders/${encodeURIComponent(orderId)}/refund`,
+		});
 	},
 });

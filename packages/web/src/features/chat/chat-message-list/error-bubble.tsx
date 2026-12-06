@@ -1,7 +1,9 @@
 import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
 import { ChatUIResponse } from '@activepieces/shared';
+import { t } from 'i18next';
 import { BotIcon, CircleX, RotateCcw } from 'lucide-react';
 import React from 'react';
+import { Trans } from 'react-i18next';
 
 import {
   ChatBubble,
@@ -19,36 +21,46 @@ const formatError = (
     case ErrorCode.NO_CHAT_RESPONSE:
       return projectId ? (
         <span>
-          No response from the chatbot. Ensure that{' '}
-          <strong>Respond on UI</strong> is in{' '}
-          <a
-            href={`/projects/${projectId}/flows/${flowId}`}
-            className="text-accent-11 underline"
-            target="_blank"
-            rel="noreferrer"
-          >
-            your flow
-          </a>
-          .
+          <Trans
+            i18nKey="No response from the chatbot. Ensure that <b>Respond on UI</b> is in <a>your flow</a>."
+            components={{
+              b: <strong key="b" />,
+              a: (
+                <a
+                  key="a"
+                  href={`/projects/${projectId}/flows/${flowId}`}
+                  className="text-accent-11 underline"
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              ),
+            }}
+          />
         </span>
       ) : (
         <span>
-          The chatbot is not responding. It seems there might be an issue with
-          how this chat was set up. Please contact the person who shared this
-          chat link with you for assistance.
+          {t(
+            'The chatbot is not responding. It seems there might be an issue with how this chat was set up. Please contact the person who shared this chat link with you for assistance.',
+          )}
         </span>
       );
     case ErrorCode.ENTITY_NOT_FOUND:
       if (error.params.entityType === 'flow') {
         return (
-          <span>The chat flow you are trying to access no longer exists.</span>
+          <span>
+            {t('The chat flow you are trying to access no longer exists.')}
+          </span>
         );
       }
-      return <span>Something went wrong. Please try again.</span>;
+      return <span>{t('Something went wrong. Please try again.')}</span>;
     case ErrorCode.VALIDATION:
-      return <span>{`Validation error: ${error.params.message}`}</span>;
+      return (
+        <span>
+          {t('Validation error: {msg}', { msg: error.params.message })}
+        </span>
+      );
     default:
-      return <span>Something went wrong. Please try again.</span>;
+      return <span>{t('Something went wrong. Please try again.')}</span>;
   }
 };
 
@@ -56,7 +68,7 @@ interface ErrorBubbleProps {
   chatUI: ChatUIResponse | null | undefined;
   flowId: string;
   sendingError: ApErrorParams;
-  sendMessage: (arg0: { isRetrying: boolean; message?: any }) => void;
+  sendMessage: (arg0: { isRetrying: boolean }) => void;
 }
 
 export const ErrorBubble = ({

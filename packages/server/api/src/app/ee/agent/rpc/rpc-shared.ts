@@ -2,7 +2,7 @@ import { ActivepiecesError, connectionTemplate, ErrorCode, isNil, Permission, sp
 import { ActionClassification, isReadOnlyClassification } from '@activepieces/pieces-framework'
 import { AgentActionKind, AgentActionOutcome, AgentActionRef, AgentConversation, AgentConversationStatus, AgentPieceToolMetadata, AgentRunSource, agentToolClassification, ApplicationEventName } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import { agentHelpers } from '.././agent-helpers'
+import { agentHelpers, isEvalConversationId } from '.././agent-helpers'
 import { agentService } from '.././agent-service'
 import { agentToolPinning } from '.././agent-tool-pinning'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
@@ -74,8 +74,9 @@ export async function configuredToolConversationOrThrow({ conversationId }: { co
     }
 }
 
-export async function loadOrStartConversation({ conversationId, platformId, userId, source, projectId, modelName, agentId, flowRunId }: {
+export async function loadOrStartConversation({ conversationId, runId, platformId, userId, source, projectId, modelName, agentId, flowRunId, waitpointId }: {
     conversationId: string
+    runId?: string
     platformId: string
     userId: string
     source?: AgentRunSource
@@ -83,12 +84,13 @@ export async function loadOrStartConversation({ conversationId, platformId, user
     modelName?: string | null
     agentId?: string
     flowRunId?: string
+    waitpointId?: string
 }): Promise<AgentConversation> {
     if (source !== AgentRunSource.FLOW_STEP) {
         return agentHelpers.getConversationOrThrow({ id: conversationId, platformId, userId })
     }
     const conversation = await agentHelpers.conversationRepo().findOneBy({ id: conversationId })
-        ?? await insertFlowStepConversation({ conversationId, platformId, userId, projectId, modelName, agentId, flowRunId })
+        ?? await insertFlowStepConversation({ conversationId, runId, platformId, userId, projectId, modelName, agentId, flowRunId, waitpointId })
     const ownedByThisRun = conversation.platformId === platformId && conversation.userId === userId && conversation.source === AgentRunSource.FLOW_STEP
     if (!ownedByThisRun) {
         throw new ActivepiecesError({ code: ErrorCode.AUTHORIZATION, params: { message: 'That conversation belongs to someone else' } })
@@ -105,6 +107,23 @@ export async function confinedRunFor({ conversationId }: { conversationId?: stri
         projectId: conversation.projectId,
         ...spreadIfDefined('editableAgentId', conversation.source === AgentRunSource.AGENT ? conversation.agentId ?? undefined : undefined),
     }
+}
+
+export function confinesToConversationProject({ source, conversationId, confineToConversationProject }: {
+    source: AgentRunSource | undefined
+    conversationId: string | undefined
+    confineToConversationProject?: boolean
+}): boolean {
+    return source !== AgentRunSource.CHAT || confineToConversationProject === true || (!isNil(conversationId) && isEvalConversationId(conversationId))
+}
+
+export function readableProjectIdsFor({ conversation, projectIds, confineToConversationProject }: {
+    conversation: Pick<AgentConversation, 'id' | 'source' | 'projectId'>
+    projectIds: string[]
+    confineToConversationProject?: boolean
+}): string[] {
+    const confined = confinesToConversationProject({ source: conversation.source, conversationId: conversation.id, confineToConversationProject })
+    return confined ? projectIds.filter((projectId) => projectId === conversation.projectId) : projectIds
 }
 
 export async function pinConnectionToAgent({ conversationId, pieceName, externalId, platformId, userId, log }: {
@@ -283,14 +302,16 @@ export function recordAgentFlowToolUse({ run, conversationId, flow, tool, outcom
     })
 }
 
-async function insertFlowStepConversation({ conversationId, platformId, userId, projectId, modelName, agentId, flowRunId }: {
+async function insertFlowStepConversation({ conversationId, runId, platformId, userId, projectId, modelName, agentId, flowRunId, waitpointId }: {
     conversationId: string
+    runId?: string
     platformId: string
     userId: string
     projectId?: string | null
     modelName?: string | null
     agentId?: string
     flowRunId?: string
+    waitpointId?: string
 }): Promise<AgentConversation> {
     await agentHelpers.conversationRepo().createQueryBuilder().insert().values({
         id: conversationId,
@@ -300,10 +321,12 @@ async function insertFlowStepConversation({ conversationId, platformId, userId, 
         source: AgentRunSource.FLOW_STEP,
         agentId: agentId ?? null,
         flowRunId: flowRunId ?? null,
+        waitpointId: waitpointId ?? null,
         title: null,
         modelName: modelName ?? null,
         messages: [],
         status: AgentConversationStatus.IDLE,
+        activeRunId: runId ?? null,
     }).orIgnore().execute()
     return agentHelpers.conversationRepo().findOneByOrFail({ id: conversationId })
 }
