@@ -32,7 +32,7 @@ describe('UpgradeCheck', () => {
         ['rows JSON-path eq', rows({ where: [{ op: 'eq', column: 'metadata', path: ['source', 'kind'], value: 'legacy' }] })],
         ['infra version floor', { schemaVersion: 1, kind: 'infra', probe: 'version', component: 'postgres', min: '14' }],
         ['infra setting', { schemaVersion: 1, kind: 'infra', probe: 'setting', setting: 'statement_timeout', op: 'gt', value: 0 }],
-        ['infra privilege', { schemaVersion: 1, kind: 'infra', probe: 'privilege', privilege: 'create_extension' }],
+        ['infra privilege', { schemaVersion: 1, kind: 'infra', probe: 'privilege', privilege: 'create_index_concurrently' }],
         ['allOf nesting anyOf', { schemaVersion: 1, kind: 'allOf', checks: [{ kind: 'env', name: 'AP_X', op: 'present' }, { kind: 'anyOf', checks: [{ kind: 'code', pattern: 'x' }] }] }],
     ])('accepts %s', (_name, check) => {
         expect(UpgradeCheck.safeParse(check).success).toBe(true)
@@ -47,6 +47,7 @@ describe('UpgradeCheck', () => {
         ['an env var outside AP_', { schemaVersion: 1, kind: 'env', name: 'PATH', op: 'present' }],
         ['a set compare without values', { schemaVersion: 1, kind: 'env', name: 'AP_X', op: 'in' }],
         ['a numeric compare on a string', { schemaVersion: 1, kind: 'env', name: 'AP_X', op: 'gt', value: '10' }],
+        ['a privilege this image does not check', { schemaVersion: 1, kind: 'infra', probe: 'privilege', privilege: 'create_extension' }],
         ['an empty allOf', { schemaVersion: 1, kind: 'allOf', checks: [] }],
         ['an unknown auth type', { schemaVersion: 1, kind: 'connections', pieceName: 'x', authType: 'MAGIC' }],
         ['rows with like', rows({ where: [{ op: 'like', column: 'pieceName', value: '%slack%' }] })],
