@@ -2,6 +2,7 @@ import { FieldControlMode } from '@activepieces/core-piece-types'
 import { ActivepiecesError } from '@activepieces/core-utils'
 import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { CompleteObject, FillInputPorts, pieceInputFiller, ResolveProperty } from '../../../../../src/app/ee/agent/tools/piece-input-filler'
 import { PropertyResolutionResult } from '../../../../../src/app/mcp/tools/mcp-utils'
 
@@ -138,21 +139,100 @@ describe('pieceInputFiller.fillInput', () => {
         expect(ports.prompts[0]).not.toContain('conn-secret')
     })
 
-    it('shows the real dropdown options so the model cannot invent one', async () => {
+    it('shows the dropdown option names and sends the chosen option\'s real value', async () => {
         const withOptions: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
             status: 'options',
-            options: [{ label: 'general', value: 'C1' }],
+            options: [{ label: 'general', value: 'C1' }, { label: 'random', value: 'C2' }],
         })
-        const ports = portsWith([{ channel: 'C1' }], withOptions)
+        const ports = portsWith([{ channel: 'general' }], withOptions)
 
-        await pieceInputFiller.fillInput({
+        const input = await pieceInputFiller.fillInput({
             action: sendMessage(props({ channel: prop({ type: PropertyType.DROPDOWN, required: true }) })),
             instruction: 'post in general',
             ports,
         })
 
         expect(ports.prompts[0]).toContain('general')
-        expect(ports.prompts[0]).toContain('C1')
+        expect(input).toEqual({ channel: 'C1' })
+    })
+
+    it('offers an object-valued dropdown as an enum of option names and sends the chosen object', async () => {
+        const providers: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [
+                { label: 'OpenAI', value: { provider: 'openai', configId: 'cfg-1' } },
+                { label: 'Anthropic', value: { provider: 'anthropic' } },
+            ],
+        })
+        const schemas: z.ZodObject[] = []
+        const ports: FillInputPorts = {
+            resolveProperty: providers,
+            completeObject: ({ schema }) => {
+                schemas.push(schema)
+                return Promise.resolve({ provider: 'OpenAI' })
+            },
+        }
+
+        const input = await pieceInputFiller.fillInput({
+            action: { name: 'ask_ai', properties: props({ provider: prop({ type: PropertyType.DROPDOWN, required: true }) }) },
+            instruction: 'ask openai',
+            ports,
+        })
+
+        expect(schemas[0].safeParse({ provider: 'Anthropic' }).success).toBe(true)
+        expect(schemas[0].safeParse({ provider: {} }).success).toBe(false)
+        expect(schemas[0].safeParse({ provider: 'Gemini' }).success).toBe(false)
+        expect(input).toEqual({ provider: { provider: 'openai', configId: 'cfg-1' } })
+    })
+
+    it('maps every picked name of an object-valued multi-select back to its value', async () => {
+        const schemas: z.ZodObject[] = []
+        const ports: FillInputPorts = {
+            resolveProperty: noOptions,
+            completeObject: ({ schema }) => {
+                schemas.push(schema)
+                return Promise.resolve({ tags: ['Red', 'Blue'] })
+            },
+        }
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ tags: prop({
+                type: PropertyType.STATIC_MULTI_SELECT_DROPDOWN,
+                required: true,
+                options: { options: [
+                    { label: 'Red', value: { id: 1 } },
+                    { label: 'Green', value: { id: 2 } },
+                    { label: 'Blue', value: { id: 3 } },
+                ] },
+            }) })),
+            instruction: 'tag it red and blue',
+            ports,
+        })
+
+        expect(schemas[0].safeParse({ tags: ['Green'] }).success).toBe(true)
+        expect(schemas[0].safeParse({ tags: [{}] }).success).toBe(false)
+        expect(input).toEqual({ tags: [{ id: 1 }, { id: 3 }] })
+    })
+
+    it('keeps the open dropdown schema when the options cannot be resolved', async () => {
+        const schemas: z.ZodObject[] = []
+        const ports: FillInputPorts = {
+            resolveProperty: noOptions,
+            completeObject: ({ schema }) => {
+                schemas.push(schema)
+                return Promise.resolve({ channel: 'C9' })
+            },
+        }
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ channel: prop({ type: PropertyType.DROPDOWN, required: true }) })),
+            instruction: 'post in C9',
+            ports,
+        })
+
+        expect(schemas[0].safeParse({ channel: 'anything' }).success).toBe(true)
+        expect(schemas[0].safeParse({ channel: 7 }).success).toBe(true)
+        expect(input).toEqual({ channel: 'C9' })
     })
 
     it('still asks the model when the options lookup fails, rather than failing the action', async () => {
