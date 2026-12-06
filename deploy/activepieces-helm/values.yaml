@@ -201,10 +201,7 @@ activepiecesEnvVariables:
     - AP_ENABLE_FLOW_ON_PUBLISH
     - AP_CLIENT_REAL_IP_HEADER
     - AP_DB_TYPE
-    - AP_ENGINE_EXECUTABLE_PATH
-    - AP_PLATFORM_ID_FOR_DEDICATED_WORKER
     - AP_PIECES_SYNC_MODE
-    - AP_PIECES_SOURCE
   activepieces-auth-secrets:
     - AP_ENCRYPTION_KEY
     - AP_JWT_SECRET
@@ -214,7 +211,6 @@ activepiecesEnvVariables:
     - AP_GOOGLE_CLIENT_SECRET
     - AP_FIREBASE_HASH_PARAMETERS
   activepieces-queue-secrets:
-    - AP_QUEUE_UI_ENABLED
     - AP_QUEUE_UI_USERNAME
     - AP_QUEUE_UI_PASSWORD
   activepieces-log-secrets:
@@ -225,7 +221,6 @@ activepiecesEnvVariables:
   activepieces-telemetry-secrets:
     - AP_TELEMETRY_ENABLED
     - AP_OTEL_ENABLED
-    - AP_FEATUREBASE_API_KEY
   activepieces-limits-secrets:
     - AP_DEFAULT_CONCURRENT_JOBS_LIMIT
     - AP_PROJECT_RATE_LIMITER_ENABLED
@@ -240,7 +235,6 @@ activepiecesEnvVariables:
     - AP_CLOUDFLARE_API_TOKEN
   activepieces-integrations-secrets:
     - AP_APP_WEBHOOK_SECRETS
-    - AP_SECRET_MANAGER_API_KEY
     - AP_OPENROUTER_PROVISION_KEY
     - AP_TEMPLATES_API_KEY
     - AP_TEMPLATE_MANAGER_API_KEY
@@ -275,9 +269,6 @@ activepiecesEnvVariables:
     - AP_SMTP_PASSWORD
     - AP_SMTP_SENDER_EMAIL
     - AP_SMTP_SENDER_NAME
-  activepieces-stripe-secrets:
-    - AP_STRIPE_SECRET_KEY
-    - AP_STRIPE_WEBHOOK_SECRET
   activepieces-otel-secrets:
     - OTEL_EXPORTER_OTLP_ENDPOINT
     - OTEL_EXPORTER_OTLP_HEADERS
