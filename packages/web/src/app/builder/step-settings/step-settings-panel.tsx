@@ -18,6 +18,7 @@ import { StepSettingsContainer } from '.';
 
 export const StepSettingsPanel = ({
   pieceModel,
+  pieceModelLoading,
   pieceModelNotFound,
 }: StepSettingsPanelProps) => {
   const [flowVersionId, draftRefreshCount, rightSidebar, selectedStep] =
@@ -36,6 +37,7 @@ export const StepSettingsPanel = ({
   return (
     <StepSettingsProvider
       pieceModel={pieceModel}
+      pieceModelLoading={pieceModelLoading}
       pieceModelNotFound={pieceModelNotFound}
       selectedStep={selectedStep}
       key={constructContainerKey({
@@ -87,5 +89,5 @@ function constructContainerKey({
 
 type StepSettingsPanelProps = Pick<
   StepSettingsProviderProps,
-  'pieceModel' | 'pieceModelNotFound'
+  'pieceModel' | 'pieceModelLoading' | 'pieceModelNotFound'
 >;
