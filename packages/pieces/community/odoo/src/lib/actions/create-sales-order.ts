@@ -11,7 +11,7 @@ export const createSalesOrderAction = createAction({
   name: 'create_sales_order',
   classification: 'WRITE',
   displayName: 'Create Quotation',
-  description: 'Create a quotation (draft sales order) with order lines.',
+  description: 'Create a draft quotation with order lines.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -28,11 +28,13 @@ export const createSalesOrderAction = createAction({
     }),
     lines: Property.Array({
       displayName: 'Order Lines',
+      description: 'One row per product.',
       required: true,
       properties: {
         product: Property.ShortText({
           displayName: 'Product',
-          description: 'Product variant ID, or its Internal Reference (for example FURN_7800).',
+          description: 'Product variant ID or Internal Reference.',
+          placeholder: 'FURN_7800',
           required: true,
         }),
         quantity: Property.Number({ displayName: 'Quantity', description: 'Defaults to 1.', required: false }),
@@ -40,7 +42,7 @@ export const createSalesOrderAction = createAction({
         description: Property.ShortText({ displayName: 'Description', description: 'Leave empty to use the product name.', required: false }),
       },
     }),
-    client_order_ref: Property.ShortText({ displayName: 'Customer Reference', required: false }),
+    client_order_ref: Property.ShortText({ displayName: 'Customer Reference', description: "Your customer's own order number.", required: false }),
     validity_date: Property.DateTime({ displayName: 'Expiration Date', required: false }),
   },
   async run(context) {

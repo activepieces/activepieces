@@ -22,22 +22,23 @@ export const postChatterMessageAction = createAction({
   props: {
     model: odooProps.modelDropdown(),
     record_id: odooProps.recordDropdown(),
-    body: Property.LongText({
-      displayName: 'Message',
-      description: 'Plain text. Odoo shows HTML tags as text when the message comes from the API.',
-      required: true,
-    }),
     kind: Property.StaticDropdown({
       displayName: 'Post As',
-      description: 'An internal note is only visible to employees. A message is emailed to the followers of the record.',
+      description: "A message is emailed to the record's followers.",
       required: true,
       defaultValue: 'note',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Internal note', value: 'note' },
-          { label: 'Message to followers', value: 'message' },
+          { label: 'Note', value: 'note', description: 'Staff only', icon: 'text' },
+          { label: 'Message', value: 'message', description: 'To followers', icon: 'send' },
         ],
       },
+    }),
+    body: Property.LongText({
+      displayName: 'Message',
+      description: 'Plain text. HTML tags show as text.',
+      required: true,
     }),
   },
   async run(context) {
