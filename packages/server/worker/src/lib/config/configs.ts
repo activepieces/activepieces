@@ -1,4 +1,5 @@
-import { environmentMigrations } from '@activepieces/server-utils'
+import { environmentMigrations, EnvValidator, envValidators } from '@activepieces/server-utils'
+import { ExecutionMode, WorkerGroupScope } from '@activepieces/shared'
 
 function env(prop: string) {
     return environmentMigrations.migrate(prop)
@@ -89,4 +90,36 @@ export const system = {
     },
 }
 
-export { getApiUrl, getSocketUrl }
+function validateWorkerEnv(): void {
+    const errors = envValidators.collectErrors({
+        validators: workerPropValidators,
+        read: (name) => {
+            const value = env(name)
+            return value === '' ? undefined : value
+        },
+    })
+    const lines = Object.entries(errors).map(([name, error]) => `${name}: ${error}`)
+    if (lines.length > 0) {
+        throw new Error(`Some worker environment variables have invalid values. Fix them and start again.\n${lines.join('\n')}`)
+    }
+}
+
+const workerPropValidators: Partial<Record<WorkerSystemProp, EnvValidator>> = {
+    [WorkerSystemProp.CONTAINER_TYPE]: envValidators.enumOf(['WORKER', 'APP', 'WORKER_AND_APP']),
+    [WorkerSystemProp.PORT]: envValidators.port,
+    [WorkerSystemProp.EXECUTION_MODE]: envValidators.enumOf(Object.values(ExecutionMode)),
+    [WorkerSystemProp.LOG_LEVEL]: envValidators.enumOf(['fatal', 'error', 'warn', 'info', 'debug', 'trace']),
+    [WorkerSystemProp.LOG_PRETTY]: envValidators.boolean,
+    [WorkerSystemProp.LOG_FILE]: envValidators.boolean,
+    [WorkerSystemProp.LOG_SAMPLE_RATE_INFO]: envValidators.integer({ min: 0, max: 100 }),
+    [WorkerSystemProp.LOG_KEEP_SLOW_MS]: envValidators.integer({ min: 0 }),
+    [WorkerSystemProp.OTEL_ENABLED]: envValidators.boolean,
+    [WorkerSystemProp.WORKER_CONCURRENCY]: envValidators.integer({ min: 1 }),
+    [WorkerSystemProp.WORKER_GROUP_SCOPE]: envValidators.enumOf(Object.values(WorkerGroupScope)),
+    [WorkerSystemProp.PROJECT_WORKER]: envValidators.boolean,
+    [WorkerSystemProp.IS_CANARY_WORKER]: envValidators.boolean,
+    [WorkerSystemProp.REUSE_SANDBOX]: envValidators.boolean,
+    [WorkerSystemProp.ENABLE_PREWARM_PIECES]: envValidators.boolean,
+}
+
+export { getApiUrl, getSocketUrl, validateWorkerEnv }
