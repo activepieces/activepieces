@@ -532,7 +532,9 @@ export const stripeCommon = {
     if (value === true || value === false) return value;
     if (value === undefined || value === null) return undefined;
     const text = typeof value === 'string' ? value.trim().toLowerCase() : null;
-    if (text === '' || text === 'unchanged') return undefined;
+    if (text === '' || text === 'unchanged' || text === 'leave unchanged') {
+      return undefined;
+    }
     if (text === 'yes' || text === 'true') return true;
     if (text === 'no' || text === 'false') return false;
     throw new Error(
