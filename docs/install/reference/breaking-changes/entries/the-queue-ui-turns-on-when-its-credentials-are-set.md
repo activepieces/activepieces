@@ -5,7 +5,6 @@ added: '2026-11-30'
 impact: behavior-changes
 affects:
   editions: [ce, ee]
-  installMethods: [compose, helm, kubernetes, ecs, other]
 ---
 
 `AP_QUEUE_UI_ENABLED` is no longer read. The queue UI at `/api/ui` is served whenever both `AP_QUEUE_UI_USERNAME` and `AP_QUEUE_UI_PASSWORD` are set, and is off otherwise.
