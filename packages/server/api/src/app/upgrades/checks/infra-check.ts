@@ -54,7 +54,7 @@ async function privilegeMatches({ privilege }: { privilege: UpgradeCheckInfraPri
     switch (privilege) {
         case UpgradeCheckInfraPrivilege.CREATE_EXTENSION: {
             const row = await select<CreateExtensionRow>({ sql: 'SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS "superuser", has_database_privilege(current_database(), \'CREATE\') AS "canCreate"' })
-            return row?.superuser === true || row?.canCreate === true ? [] : [{ subject: {}, detail: 'The database role is not a superuser and has no CREATE privilege on the database, so it cannot create extensions' }]
+            return createExtensionMatches({ superuser: row?.superuser === true, canCreate: row?.canCreate === true })
         }
         case UpgradeCheckInfraPrivilege.CREATE_INDEX_CONCURRENTLY: {
             const row = await select<NotOwnedRow>({ sql: 'SELECT count(*)::int AS "notOwned" FROM pg_tables WHERE schemaname = current_schema() AND NOT pg_has_role(current_user, tableowner, \'USAGE\')' })
@@ -62,6 +62,16 @@ async function privilegeMatches({ privilege }: { privilege: UpgradeCheckInfraPri
             return notOwned === 0 ? [] : [{ subject: {}, detail: `The database role does not own ${notOwned} ${notOwned === 1 ? 'table' : 'tables'}, so it cannot create indexes on them` }]
         }
     }
+}
+
+function createExtensionMatches({ superuser, canCreate }: { superuser: boolean, canCreate: boolean }): UpgradeCheckMatch[] {
+    if (superuser) {
+        return []
+    }
+    if (canCreate) {
+        return [{ subject: {}, detail: 'The database role is not a superuser, so it can create trusted extensions only; an untrusted extension needs a superuser or your provider\'s extension allow list' }]
+    }
+    return [{ subject: {}, detail: 'The database role is not a superuser and has no CREATE privilege on the database, so it cannot create extensions' }]
 }
 
 async function settingMatches({ check }: { check: Extract<UpgradeInfraCheck, { probe: 'setting' }> }): Promise<UpgradeCheckMatch[]> {
@@ -106,7 +116,7 @@ const COMPONENT_NAMES: Record<UpgradeCheckInfraComponent, string> = {
     [UpgradeCheckInfraComponent.NODE]: 'Node.js',
 }
 
-export const infraCheck = { evaluate }
+export const infraCheck = { evaluate, createExtensionMatches }
 
 type VersionRow = {
     version: string | null
