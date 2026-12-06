@@ -170,6 +170,7 @@ export { BufferApiError };
 export const bufferClient = {
   graphql: graphqlRequest,
   apiUrl: BUFFER_API_URL,
+  verifiedTls,
 };
 
 type GraphQLResponse<T> = {

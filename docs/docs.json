@@ -212,6 +212,7 @@
                                  "handbook/engineering/playbooks/releases",
                                  "handbook/engineering/playbooks/canary-deployment",
                                  "handbook/engineering/playbooks/queue-metrics",
+                                 "handbook/engineering/playbooks/sandbox-metrics",
                                  "handbook/engineering/playbooks/alerts",
                                  "handbook/engineering/playbooks/infrastructure",
                                  "handbook/engineering/playbooks/database-migration",
@@ -379,6 +380,7 @@
                     "group": "Setup",
                     "pages": [
                       "admin-guide/guides/general",
+                      "admin-guide/guides/configurations",
                       {
                         "group": "AI Center",
                         "icon": "sparkles",
@@ -393,7 +395,10 @@
                       "admin-guide/guides/manage-pieces",
                       "admin-guide/guides/templates",
                       "admin-guide/guides/usage",
-                      "admin-guide/guides/embedding"
+                      "admin-guide/guides/billing",
+                      "admin-guide/guides/embedding",
+                      "admin-guide/guides/api-keys",
+                      "admin-guide/guides/mcp-server"
                     ]
                   },
                   {
@@ -477,7 +482,9 @@
                           "admin-guide/security/audit-logs/sso-domain-expired",
                           "admin-guide/security/audit-logs/sso-saml-connected",
                           "admin-guide/security/audit-logs/sso-saml-replaced",
-                          "admin-guide/security/audit-logs/sso-saml-disabled"
+                          "admin-guide/security/audit-logs/sso-saml-disabled",
+                          "admin-guide/security/audit-logs/sso-saml-enabled",
+                          "admin-guide/security/audit-logs/sso-saml-removed"
                         ]
                       }
                     ]
@@ -549,7 +556,9 @@
                           "admin-guide/security/audit-logs/sso-domain-expired",
                           "admin-guide/security/audit-logs/sso-saml-connected",
                           "admin-guide/security/audit-logs/sso-saml-replaced",
-                          "admin-guide/security/audit-logs/sso-saml-disabled"
+                          "admin-guide/security/audit-logs/sso-saml-disabled",
+                          "admin-guide/security/audit-logs/sso-saml-enabled",
+                          "admin-guide/security/audit-logs/sso-saml-removed"
                         ]
                       },
                       "admin-guide/guides/event-streaming"

@@ -43,6 +43,7 @@ async function runResolved({ piece, resolvedInput, projectId, connectionExternal
         pieceName: piece.pieceName,
         actionName: piece.actionName,
         input: resolvedInput,
+        fullOutput: true,
         log,
         ...(isNil(connectionExternalId) ? {} : { connectionExternalId }),
     })

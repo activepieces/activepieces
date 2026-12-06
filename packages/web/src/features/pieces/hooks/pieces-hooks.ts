@@ -1,4 +1,4 @@
-import { LocalesEnum } from '@activepieces/core-utils';
+import { isNil, LocalesEnum, tryCatch } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -74,8 +74,12 @@ type UsePieceProps = {
   name: string;
   version?: string;
   enabled?: boolean;
-  projectId?: string;
   audience?: PieceAudienceFilter;
+};
+
+type UseAvailablePieceProps = {
+  name: string;
+  projectId?: string;
 };
 
 type UsePieceNamesProps = {
@@ -95,6 +99,7 @@ type UsePiecesProps = {
   suggestionType?: SuggestionType;
   enabled?: boolean;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 };
 type UsePrefetchPiecesProps = {
   skipProjectFilter?: boolean;
@@ -111,31 +116,22 @@ export const pieceQueryKey = ({
   name,
   version,
   locale,
-  projectId,
   audience,
 }: {
   name: string;
   version: string | undefined;
   locale: string;
-  projectId?: string;
   audience?: PieceAudienceFilter;
-}): QueryKey => ['piece', name, version, locale, projectId, audience];
+}): QueryKey => ['piece', name, version, locale, audience];
 
 export const piecesHooks = {
-  usePiece: ({
-    name,
-    version,
-    enabled = true,
-    projectId,
-    audience,
-  }: UsePieceProps) => {
+  usePiece: ({ name, version, enabled = true, audience }: UsePieceProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModel, Error>({
       queryKey: pieceQueryKey({
         name,
         version,
         locale: i18n.language,
-        projectId,
         audience,
       }),
       queryFn: () =>
@@ -143,7 +139,6 @@ export const piecesHooks = {
           name,
           version,
           locale: i18n.language as LocalesEnum,
-          projectId,
           audience,
         }),
       staleTime: Infinity,
@@ -162,6 +157,33 @@ export const piecesHooks = {
       isError: query.isError,
       isNotFound: query.isError && isPieceNotFoundError(query.error),
       refetch: query.refetch,
+    };
+  },
+  useAvailablePiece: ({ name, projectId }: UseAvailablePieceProps) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<PieceMetadataModel | null, Error>({
+      queryKey: ['piece-availability', name, i18n.language, projectId],
+      queryFn: async () => {
+        const { data, error } = await tryCatch(() =>
+          piecesApi.get({
+            name,
+            locale: i18n.language as LocalesEnum,
+            projectId,
+          }),
+        );
+        if (!error) {
+          return data;
+        }
+        if (isPieceNotFoundError(error)) {
+          return null;
+        }
+        throw error;
+      },
+      staleTime: Infinity,
+    });
+    return {
+      pieceModel: query.data,
+      isLoading: query.isLoading,
     };
   },
   usePieceModelForStepSettings: ({
@@ -231,6 +253,7 @@ export const piecesHooks = {
     suggestionType,
     enabled = true,
     keepPreviousResults = false,
+    audience,
   }: UsePiecesProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModelSummary[], Error>({
@@ -243,6 +266,7 @@ export const piecesHooks = {
         suggestionType,
         locale: i18n.language as LocalesEnum,
         keepPreviousResults,
+        audience,
       }),
       enabled,
     });
@@ -485,6 +509,24 @@ export const piecesHooks = {
       isLoading: query.isLoading,
     };
   },
+  useLatestPieceVersion: (pieceName: string | undefined) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<
+      PieceMetadataModelSummary[],
+      Error,
+      Map<string, string>
+    >({
+      ...piecesQueryOptions({
+        includeHidden: false,
+        isTableQuery: false,
+        skipProjectFilter: false,
+        locale: i18n.language as LocalesEnum,
+      }),
+      enabled: !isNil(pieceName),
+      select: latestVersionByPieceName,
+    });
+    return isNil(pieceName) ? undefined : query.data?.get(pieceName);
+  },
   usePieceForEmbeddingConnection: ({
     pieceName,
     connectionExternalId,
@@ -686,6 +728,7 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
     ['pieces-table'],
     ['pieces-metadata'],
     ['piece'],
+    ['piece-availability'],
   ];
   return Promise.all(
     pieceDerivedQueryKeys.map((queryKey) =>
@@ -696,6 +739,12 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
 
 export const pieceCacheUtils = { invalidatePieceCaches };
 
+function latestVersionByPieceName(
+  pieces: PieceMetadataModelSummary[],
+): Map<string, string> {
+  return new Map(pieces.map((piece) => [piece.name, piece.version]));
+}
+
 function piecesQueryOptions({
   projectId,
   searchQuery,
@@ -705,6 +754,7 @@ function piecesQueryOptions({
   suggestionType,
   locale,
   keepPreviousResults = false,
+  audience,
 }: {
   projectId?: string;
   searchQuery?: string;
@@ -714,6 +764,7 @@ function piecesQueryOptions({
   suggestionType?: SuggestionType;
   locale: LocalesEnum;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 }) {
   const queriedProjectId = skipProjectFilter
     ? undefined
@@ -727,6 +778,7 @@ function piecesQueryOptions({
       skipProjectFilter,
       suggestionType,
       locale,
+      audience,
     ],
     queryFn: () =>
       piecesApi.list({
@@ -735,6 +787,7 @@ function piecesQueryOptions({
         includeHidden,
         suggestionType,
         locale,
+        audience,
       }),
     staleTime: searchQuery ? SEARCH_RESULTS_STALE_TIME_MS : Infinity,
     ...(keepPreviousResults
