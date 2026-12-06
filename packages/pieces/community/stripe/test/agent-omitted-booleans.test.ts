@@ -422,6 +422,32 @@ describe('mapped text', () => {
     expect(sentBody()).toEqual({});
   });
 
+  test('empty text or no value sends nothing for that field', async () => {
+    await runAction({
+      action: stripeUpdateProduct,
+      propsValue: { product_id: 'prod_1', name: 'New', active: '' },
+    });
+    expect(sentBody()).toEqual({ name: 'New' });
+
+    await runAction({
+      action: stripeUpdatePrice,
+      propsValue: { price_id: 'price_1', nickname: 'Monthly', active: '   ' },
+    });
+    expect(sentBody()).toEqual({ nickname: 'Monthly' });
+
+    await runAction({
+      action: stripeUpdateSubscription,
+      propsValue: { subscription_id: 'sub_1', cancel_at_period_end: null },
+    });
+    expect(sentBody()).toEqual({});
+
+    await runAction({
+      action: stripeFinalizeInvoice,
+      propsValue: { invoice_id: 'in_1', auto_advance: null },
+    });
+    expect(sentBody()).toEqual({});
+  });
+
   test('that is not Yes, No or Leave unchanged fails the step before any request', async () => {
     await expect(
       runAction({
