@@ -1,8 +1,8 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { addSubscriberAction, addSubscriberByIdAction } from './lib/actions/add-subscriber';
 import { addSuppressionAction } from './lib/actions/add-suppression';
 import { cancelEmailAction } from './lib/actions/cancel-email';
+import { emailitCustomApiCall } from './lib/actions/custom-api-call';
 import { findContactAction } from './lib/actions/find-contact';
 import { forwardEmailAction } from './lib/actions/forward-email';
 import { getDomainAction, getDomainByIdAction } from './lib/actions/get-domain';
@@ -22,7 +22,6 @@ import { upsertContactAction, upsertContactByIdAction } from './lib/actions/upse
 import { verifyDomainAction, verifyDomainByIdAction } from './lib/actions/verify-domain';
 import { verifyEmailAddressAction } from './lib/actions/verify-email-address';
 import { emailitAuth } from './lib/auth';
-import { EMAILIT_API_BASE, emailitClient } from './lib/common/client';
 
 export const emailit = createPiece({
   displayName: 'Emailit',
@@ -60,19 +59,7 @@ export const emailit = createPiece({
     removeSuppressionAction,
     verifyEmailAddressAction,
     listTemplatesAction,
-    createCustomApiCallAction({
-      baseUrl: () => EMAILIT_API_BASE,
-      props: {
-        url: {
-          description: `Full URL, or a path relative to ${EMAILIT_API_BASE}`,
-          placeholder: '/emails',
-        },
-      },
-      auth: emailitAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${emailitClient.apiKeyOf(auth)}`,
-      }),
-    }),
+    emailitCustomApiCall,
   ],
   triggers: [],
 });
