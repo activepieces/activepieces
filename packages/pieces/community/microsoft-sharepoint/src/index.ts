@@ -40,7 +40,7 @@ export const microsoftSharePoint = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-sharepoint.png',
   categories: [PieceCategory.CONTENT_AND_FILES],
-  authors: ['kishanprmr', 'pranith124', 'onyedikachi-david'],
+  authors: ['kishanprmr', 'pranith124', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     createFolderAction,
     createListAction,

@@ -72,102 +72,6 @@ const createDriveDropdown = (params: {
     },
   });
 
-const buildListColumnsProperty = ({ forUpdate }: { forUpdate: boolean }) =>
-  Property.DynamicProperties({
-    auth: microsoftSharePointAuth,
-    displayName: 'List Columns',
-    refreshers: ['siteId', 'listId'],
-    required: true,
-    props: async ({ auth, siteId, listId }) => {
-      if (!auth || !siteId || !listId) return {};
-      const fields: DynamicPropsValue = {};
-      const authValue = auth as PiecePropValueSchema<
-        typeof microsoftSharePointAuth
-      >;
-      const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
-      const client = Client.initWithMiddleware({
-        authProvider: {
-          getAccessToken: () => Promise.resolve(authValue.access_token),
-        },
-        baseUrl: getGraphBaseUrl(cloud),
-      });
-      const columns: ColumnDefinition[] = [];
-      let response: PageCollection = await client
-        .api(`/sites/${siteId}/lists/${listId}/columns`)
-        .get();
-      while (response.value.length > 0) {
-        for (const column of response.value as ColumnDefinition[]) {
-          if (!column.readOnly) {
-            columns.push(column);
-          }
-        }
-        if (response['@odata.nextLink']) {
-          response = await client.api(response['@odata.nextLink']).get();
-        } else {
-          break;
-        }
-      }
-      for (const column of columns) {
-        const params = {
-          displayName: column.displayName!,
-          description: column.description ?? '',
-          required: false,
-        };
-        if (column.boolean) {
-          fields[column.name!] = forUpdate
-            ? Property.StaticDropdown({
-                ...params,
-                options: {
-                  disabled: false,
-                  options: [
-                    { label: 'Yes', value: true },
-                    { label: 'No', value: false },
-                  ],
-                },
-              })
-            : Property.Checkbox(params);
-        } else if (column.text) {
-          fields[column.name!] = Property.LongText(params);
-        } else if (column.dateTime) {
-          fields[column.name!] = Property.DateTime(params);
-        } else if (column.choice) {
-          if (column.choice.displayAs === 'checkBoxes') {
-            fields[column.name!] = Property.StaticMultiSelectDropdown({
-              ...params,
-              options: {
-                disabled: false,
-                options: column.choice?.choices
-                  ? column.choice.choices.map((choice: string) => ({
-                      label: choice,
-                      value: choice,
-                    }))
-                  : [],
-              },
-            });
-          } else {
-            fields[column.name!] = Property.StaticDropdown({
-              ...params,
-              options: {
-                disabled: false,
-                options: column.choice?.choices
-                  ? column.choice.choices.map((choice: string) => ({
-                      label: choice,
-                      value: choice,
-                    }))
-                  : [],
-              },
-            });
-          }
-        } else if (column.number) {
-          fields[column.name!] = Property.Number(params);
-        } else if (column.currency) {
-          fields[column.name!] = Property.Number(params);
-        }
-      }
-      return fields;
-    },
-  });
-
 export const microsoftSharePointCommon = {
   siteId: Property.Dropdown({ 
     auth: microsoftSharePointAuth,
@@ -469,3 +373,100 @@ export const microsoftSharePointCommon = {
     },
   }),
 };
+
+function buildListColumnsProperty({ forUpdate }: { forUpdate: boolean }) {
+  return Property.DynamicProperties({
+    auth: microsoftSharePointAuth,
+    displayName: 'List Columns',
+    refreshers: ['siteId', 'listId'],
+    required: true,
+    props: async ({ auth, siteId, listId }) => {
+      if (!auth || !siteId || !listId) return {};
+      const fields: DynamicPropsValue = {};
+      const authValue = auth as PiecePropValueSchema<
+        typeof microsoftSharePointAuth
+      >;
+      const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
+      const client = Client.initWithMiddleware({
+        authProvider: {
+          getAccessToken: () => Promise.resolve(authValue.access_token),
+        },
+        baseUrl: getGraphBaseUrl(cloud),
+      });
+      const columns: ColumnDefinition[] = [];
+      let response: PageCollection = await client
+        .api(`/sites/${siteId}/lists/${listId}/columns`)
+        .get();
+      while (response.value.length > 0) {
+        for (const column of response.value as ColumnDefinition[]) {
+          if (!column.readOnly) {
+            columns.push(column);
+          }
+        }
+        if (response['@odata.nextLink']) {
+          response = await client.api(response['@odata.nextLink']).get();
+        } else {
+          break;
+        }
+      }
+      for (const column of columns) {
+        const params = {
+          displayName: column.displayName!,
+          description: column.description ?? '',
+          required: false,
+        };
+        if (column.boolean) {
+          fields[column.name!] = forUpdate
+            ? Property.StaticDropdown({
+                ...params,
+                options: {
+                  disabled: false,
+                  options: [
+                    { label: 'Yes', value: true },
+                    { label: 'No', value: false },
+                  ],
+                },
+              })
+            : Property.Checkbox(params);
+        } else if (column.text) {
+          fields[column.name!] = Property.LongText(params);
+        } else if (column.dateTime) {
+          fields[column.name!] = Property.DateTime(params);
+        } else if (column.choice) {
+          if (column.choice.displayAs === 'checkBoxes') {
+            fields[column.name!] = Property.StaticMultiSelectDropdown({
+              ...params,
+              options: {
+                disabled: false,
+                options: column.choice?.choices
+                  ? column.choice.choices.map((choice: string) => ({
+                      label: choice,
+                      value: choice,
+                    }))
+                  : [],
+              },
+            });
+          } else {
+            fields[column.name!] = Property.StaticDropdown({
+              ...params,
+              options: {
+                disabled: false,
+                options: column.choice?.choices
+                  ? column.choice.choices.map((choice: string) => ({
+                      label: choice,
+                      value: choice,
+                    }))
+                  : [],
+              },
+            });
+          }
+        } else if (column.number) {
+          fields[column.name!] = Property.Number(params);
+        } else if (column.currency) {
+          fields[column.name!] = Property.Number(params);
+        }
+      }
+      return fields;
+    },
+  });
+}
