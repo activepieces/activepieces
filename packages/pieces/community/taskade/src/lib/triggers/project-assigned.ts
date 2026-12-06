@@ -7,7 +7,7 @@ export const projectAssignedTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'project_assigned',
 	displayName: 'Project Assigned',
-	description: 'Fires when a project is assigned to someone. Needs a Taskade Pro plan or above.',
+	description: 'Fires when a project is assigned to someone.',
 	classification: 'READ',
 	aiMetadata: {
 		description:

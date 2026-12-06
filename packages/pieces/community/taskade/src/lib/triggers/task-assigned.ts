@@ -7,7 +7,7 @@ export const taskAssignedTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'task_assigned',
 	displayName: 'Task Assigned',
-	description: 'Fires when tasks are assigned to someone. Needs a Taskade Pro plan or above.',
+	description: 'Fires when tasks are assigned to someone.',
 	classification: 'READ',
 	aiMetadata: {
 		description:
