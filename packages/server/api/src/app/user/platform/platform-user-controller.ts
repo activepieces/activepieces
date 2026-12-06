@@ -1,13 +1,16 @@
 import { ApId, assertNotNullOrUndefined, SeekPage } from '@activepieces/core-utils'
-import { ApEdition, ListUsersRequestBody, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdateUserRequestBody, UserWithMetaInformation } from '@activepieces/shared'
+import { ApEdition, ListPlatformUsersWithInvitationsRequest, ListUsersRequestBody, PLATFORM_USER_LIST_STATUSES, PlatformUserListItem, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdateUserRequestBody, UserWithMetaInformation } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
 import { system } from '../../helper/system/system'
+import { platformAdminApi } from '../../mcp/platform-admin/platform-admin-api'
 import { userService } from '../user-service'
+import { platformUserListService } from './platform-user-list.service'
 
 export const platformUserController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/permissions'))
 
     app.get('/', ListUsersRequest, async (req) => {
         const platformId = req.principal.platform.id
@@ -17,6 +20,18 @@ export const platformUserController: FastifyPluginAsyncZod = async (app) => {
             platformId,
             externalId: req.query.externalId,
             cursorRequest: req.query.cursor ?? null,
+            limit: req.query.limit ?? 10,
+        })
+    })
+
+    app.get('/with-invitations', ListUsersWithInvitationsRequest, async (req) => {
+        const platformId = req.principal.platform.id
+        assertNotNullOrUndefined(platformId, 'platformId')
+
+        return platformUserListService(req.log).list({
+            platformId,
+            statuses: req.query.status ?? PLATFORM_USER_LIST_STATUSES,
+            cursor: req.query.cursor,
             limit: req.query.limit ?? 10,
         })
     })
@@ -75,6 +90,19 @@ const ListUsersRequest = {
     },
 }
 
+const ListUsersWithInvitationsRequest = {
+    schema: {
+        querystring: ListPlatformUsersWithInvitationsRequest,
+        response: {
+            [StatusCodes.OK]: SeekPage(PlatformUserListItem),
+        },
+        hide: true,
+    },
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+    },
+}
+
 const UpdateUserRequest = {
     schema: {
         params: z.object({
@@ -90,6 +118,7 @@ const UpdateUserRequest = {
     },
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
 }
 
@@ -107,5 +136,6 @@ const DeleteUserRequest = {
     },
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
     },
 }
