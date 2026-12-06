@@ -8,6 +8,7 @@ export const BUILT_IN_UPGRADE_CHECKS: BuiltInUpgradeCheck[] = [migrationsCheck, 
 export type BuiltInUpgradeCheckParams = {
     platformId: string
     runningTag: string
+    runningEntry: ReleaseFeedEntry | undefined
     target: string
     entries: ReleaseFeedEntry[]
     log: FastifyBaseLogger
