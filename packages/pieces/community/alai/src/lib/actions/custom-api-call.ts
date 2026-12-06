@@ -38,6 +38,7 @@ export const alaiCustomApiCall = createAction({
       followRedirects: false,
       body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
       responseType: propsValue.response_is_binary ? ('arraybuffer' as const) : ('json' as const),
+      redactBodyInErrors: true,
     };
     try {
       const response = await httpClient.sendRequest(request, { dispatcher: await alaiClient.verifiedTls() });
@@ -53,7 +54,7 @@ export const alaiCustomApiCall = createAction({
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
       if (propsValue.failsafe) {
-        return toFailsafeOutput({ error, requestBody: request.body });
+        return toFailsafeOutput({ error, requestBody: '[redacted]' });
       }
       throw error;
     }
