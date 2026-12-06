@@ -80,6 +80,12 @@ export function AgentPieceDialog({
       audience: PieceAudienceFilter.AI,
     });
 
+  const { metadata: allMetadata } = stepsHooks.useAllStepsMetadata({
+    searchQuery: '',
+    type: 'action',
+    audience: PieceAudienceFilter.ALL,
+  });
+
   const pieceMetadata = useMemo(() => {
     return (
       metadata
@@ -93,9 +99,12 @@ export function AgentPieceDialog({
 
   useEffect(() => {
     if (!showAddPieceDialog) return;
-    if (!isNil(editingPieceTool) && pieceMetadata.length > 0) {
-      const piece = pieceMetadata.find(
-        (p) => p.pieceName === editingPieceTool.pieceMetadata.pieceName,
+    if (!isNil(editingPieceTool) && !isNil(allMetadata)) {
+      const piece = allMetadata.find(
+        (p): p is PieceStepMetadataWithSuggestions =>
+          'suggestedActions' in p &&
+          'suggestedTriggers' in p &&
+          p.pieceName === editingPieceTool.pieceMetadata.pieceName,
       );
 
       if (piece) {
@@ -111,7 +120,7 @@ export function AgentPieceDialog({
         }
       }
     }
-  }, [showAddPieceDialog, editingPieceTool, pieceMetadata]);
+  }, [showAddPieceDialog, editingPieceTool, allMetadata]);
 
   const authIsSetValue = isPieceAuthSet();
 
