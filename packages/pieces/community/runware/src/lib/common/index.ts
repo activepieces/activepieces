@@ -10,7 +10,9 @@ import {
 
 export const runwareAuth = PieceAuth.SecretText({
   displayName: 'API Key',
-  description: 'You can get the API key from your Runware account',
+  description: `1. Sign in at [my.runware.ai](https://my.runware.ai).
+2. Open **API Keys**.
+3. Create a key and paste it here.`,
   required: true,
 });
 
