@@ -153,7 +153,7 @@ export type GetAgentConfigRequest = {
 
 export type ResolvedAiToolConfig = {
     provider: string
-    apiKey: string
+    apiKey?: string
     config?: Record<string, unknown>
 }
 
