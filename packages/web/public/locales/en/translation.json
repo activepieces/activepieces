@@ -4225,5 +4225,7 @@
   "Something went wrong. Please try again.": "Something went wrong. Please try again.",
   "Bot Avatar": "Bot Avatar",
   "Avatar": "Avatar",
-  "Received image": "Received image"
+  "Received image": "Received image",
+  "Hi! I'm {botName} 👋 How can I help you today?": "Hi! I'm {botName} 👋 How can I help you today?",
+  "Hi! I'm {botName} 👋": "Hi! I'm {botName} 👋"
 }

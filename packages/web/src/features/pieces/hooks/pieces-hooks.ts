@@ -99,6 +99,7 @@ type UsePiecesProps = {
   suggestionType?: SuggestionType;
   enabled?: boolean;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 };
 type UsePrefetchPiecesProps = {
   skipProjectFilter?: boolean;
@@ -252,6 +253,7 @@ export const piecesHooks = {
     suggestionType,
     enabled = true,
     keepPreviousResults = false,
+    audience,
   }: UsePiecesProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModelSummary[], Error>({
@@ -264,6 +266,7 @@ export const piecesHooks = {
         suggestionType,
         locale: i18n.language as LocalesEnum,
         keepPreviousResults,
+        audience,
       }),
       enabled,
     });
@@ -727,6 +730,7 @@ function piecesQueryOptions({
   suggestionType,
   locale,
   keepPreviousResults = false,
+  audience,
 }: {
   projectId?: string;
   searchQuery?: string;
@@ -736,6 +740,7 @@ function piecesQueryOptions({
   suggestionType?: SuggestionType;
   locale: LocalesEnum;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 }) {
   const queriedProjectId = skipProjectFilter
     ? undefined
@@ -749,6 +754,7 @@ function piecesQueryOptions({
       skipProjectFilter,
       suggestionType,
       locale,
+      audience,
     ],
     queryFn: () =>
       piecesApi.list({
@@ -757,6 +763,7 @@ function piecesQueryOptions({
         includeHidden,
         suggestionType,
         locale,
+        audience,
       }),
     staleTime: searchQuery ? SEARCH_RESULTS_STALE_TIME_MS : Infinity,
     ...(keepPreviousResults
