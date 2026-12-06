@@ -1,7 +1,9 @@
 {
-  "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.": "ZeroBounceは、バウンスを減らし、メール配信を改善し、メールマーケティングのROIを向上させるのに役立つ電子メール検証サービスです。",
+  "Validate email addresses to reduce bounces and improve deliverability.": "メールアドレスを検証して、バウンスを減らし、配信到達率を向上させます。",
+  "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.": "APIキーを取得するには:\n1. [ZeroBounce](https://www.zerobounce.net/members/signin)にサインインします。\n2. ダッシュボードのメニューで**API**をクリックします。\n3. キーをコピーするか、**+ Create a new API Key**で新しいキーを作成します。",
   "Validate Email": "Validate Email",
+  "Check if an email address is valid and safe to send to.": "メールアドレスが有効で、送信しても安全かどうかを確認します。",
   "Email": "Eメールアドレス",
   "Cache Response": "キャッシュ応答",
-  "Store the response in the project store for future use.": "今後使用するためにプロジェクトストアに応答を保存します。"
+  "Reuse an earlier result for this address. Saved results never expire.": "このアドレスに対する以前の結果を再利用します。保存された結果は期限切れになりません。"
 }
