@@ -4220,5 +4220,12 @@
   "Working": "Working",
   "New response": "New response",
   "Hi! I'm {botName} 👋 How can I help you today?": "Hi! I'm {botName} 👋 How can I help you today?",
-  "Hi! I'm {botName} 👋": "Hi! I'm {botName} 👋"
+  "Hi! I'm {botName} 👋": "Hi! I'm {botName} 👋",
+  "Oops! Page Not Found": "Oops! Page Not Found",
+  "The page you're looking for isn't here. Want to try going back home?": "The page you're looking for isn't here. Want to try going back home?",
+  "Go Home": "Go Home",
+  "Hmm... this chat isn't here": "Hmm... this chat isn't here",
+  "The chat you're looking for isn't here or maybe hasn't been published by the owner yet": "The chat you're looking for isn't here or maybe hasn't been published by the owner yet",
+  "Hmm... this form isn't here": "Hmm... this form isn't here",
+  "The form you're looking for isn't here or maybe hasn't been published by the owner yet": "The form you're looking for isn't here or maybe hasn't been published by the owner yet"
 }
