@@ -162,7 +162,8 @@ describe('pieceInputFiller.fillInput', () => {
             options: [
                 { label: 'Main', value: 'appABC' },
                 { label: 'Main', value: 'appXYZ' },
-                { label: 'Big', value: { id: 'x', blob: 'y'.repeat(500) } },
+                { label: 'Page', value: { id: 'p1', accessToken: 'SECRET' } },
+                { label: 'Opaque', value: { token: 'HIDDEN' } },
             ],
         })
         const ports = portsWith([{ base: 'Main (2)' }], bases)
@@ -175,9 +176,27 @@ describe('pieceInputFiller.fillInput', () => {
 
         expect(ports.prompts[0]).toContain('"Main" → appABC')
         expect(ports.prompts[0]).toContain('"Main (2)" → appXYZ')
-        expect(ports.prompts[0]).toContain('"Big" → {"id":"x"')
-        expect(ports.prompts[0]).not.toContain('y'.repeat(200))
+        expect(ports.prompts[0]).toContain('"Page" → p1')
+        expect(ports.prompts[0]).not.toContain('SECRET')
+        expect(ports.prompts[0]).toContain('"Opaque"')
+        expect(ports.prompts[0]).not.toContain('HIDDEN')
         expect(input).toEqual({ base: 'appXYZ' })
+    })
+
+    it('sends null when the picked option stands for null, not the option name', async () => {
+        const assignees: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [{ label: 'Leave Unassigned', value: null }, { label: 'Sam', value: 'u1' }],
+        })
+        const ports = portsWith([{ assigneeId: 'Leave Unassigned' }], assignees)
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ assigneeId: prop({ type: PropertyType.DROPDOWN }) })),
+            instruction: 'leave it unassigned',
+            ports,
+        })
+
+        expect(input).toEqual({ assigneeId: null })
     })
 
     it('offers an object-valued dropdown as an enum of option names and sends the chosen object', async () => {

@@ -7,7 +7,6 @@ import { PropertyResolutionResult } from '../../../mcp/tools/mcp-utils'
 import { DropdownChoices, DynamicSchemaResolver, pieceInputPlan } from './piece-input-plan'
 
 const MAX_DYNAMIC_DEPTH = 3
-const MAX_OPTION_VALUE_LENGTH = 120
 
 const CHOOSABLE_TYPES = [
     PropertyType.DROPDOWN,
@@ -29,7 +28,7 @@ async function fillInput({ action, instruction, predefinedInput, ports }: FillIn
             prompt: extractionPrompt({ instruction, propertyNames, resolvedInput, choices }),
         })
         const cleaned = omit(withoutTemplatesOrNulls(filled), ['auth'])
-        const chosen = withoutTemplatesOrNulls(pieceInputPlan.chosenValues({ filled: cleaned, choices }))
+        const chosen = withoutTemplates(pieceInputPlan.chosenValues({ filled: cleaned, choices }))
         resolvedInput = { ...resolvedInput, ...cleaned, ...chosen, ...pinned }
     }
     return resolvedInput
@@ -89,12 +88,15 @@ function mayListOnlySomeOptions(property: PieceProperty): boolean {
 }
 
 function withoutTemplatesOrNulls(filled: Record<string, unknown>): Record<string, unknown> {
-    return JSON.parse(JSON.stringify(filled, (_key, value) => {
-        if (value === null) {
-            return undefined
-        }
-        return typeof value === 'string' ? value.replace(/\{(?=\{)/g, '{ ') : value
-    }))
+    return JSON.parse(JSON.stringify(filled, (_key, value) => value === null ? undefined : withoutTemplate(value)))
+}
+
+function withoutTemplates(chosen: Record<string, unknown>): Record<string, unknown> {
+    return JSON.parse(JSON.stringify(chosen, (_key, value) => withoutTemplate(value)))
+}
+
+function withoutTemplate(value: unknown): unknown {
+    return typeof value === 'string' ? value.replace(/\{(?=\{)/g, '{ ') : value
 }
 
 function resolveFor({ action, ports, propertyName, resolvedInput }: {
@@ -125,7 +127,7 @@ function extractionPrompt({ instruction, propertyNames, resolvedInput, choices }
         'WHAT THE USER ASKED FOR:',
         instruction,
         ...Object.keys(known).length === 0 ? [] : ['', 'ALREADY DECIDED, stay consistent with these:', JSON.stringify(known, null, 2)],
-        ...Object.keys(choices).length === 0 ? [] : ['', 'ALLOWED OPTIONS, answer with one of these option names exactly as written. Each name is followed by the value it stands for:', ...optionLines(choices)],
+        ...Object.keys(choices).length === 0 ? [] : ['', 'ALLOWED OPTIONS, answer with one of these option names exactly as written. A name may be followed by the ID it stands for:', ...optionLines(choices)],
         ...openNames.length === 0 ? [] : [`The options for "${openNames.join('", "')}" may be incomplete: prefer an option name, but an exact ID or value is also accepted when none of the names fits.`],
         '',
         'RULES:',
@@ -138,16 +140,22 @@ function extractionPrompt({ instruction, propertyNames, resolvedInput, choices }
 function optionLines(choices: Record<string, DropdownChoices>): string[] {
     return Object.entries(choices).flatMap(([propertyName, { options }]) => [
         `${propertyName}:`,
-        ...options.map((option) => `  ${JSON.stringify(option.label)} → ${describeValue(option.value)}`),
+        ...options.map((option) => {
+            const shown = shownValue(option.value)
+            return isNil(shown) ? `  ${JSON.stringify(option.label)}` : `  ${JSON.stringify(option.label)} → ${shown}`
+        }),
     ])
 }
 
-function describeValue(value: unknown): string {
-    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+function shownValue(value: unknown): string | undefined {
+    if (isPrimitiveId(value)) {
         return String(value)
     }
-    const json = JSON.stringify(value) ?? String(value)
-    return json.length > MAX_OPTION_VALUE_LENGTH ? `${json.slice(0, MAX_OPTION_VALUE_LENGTH)}…` : json
+    return isRecord(value) && isPrimitiveId(value.id) ? String(value.id) : undefined
+}
+
+function isPrimitiveId(value: unknown): value is string | number {
+    return typeof value === 'string' || typeof value === 'number'
 }
 
 function modelCompleter(model: LanguageModel): CompleteObject {
