@@ -181,6 +181,18 @@ describe('Upgrade readiness store', () => {
             expect(final.checkedAt).toBe(rc.checkedAt)
         })
 
+        it('names the release of each note in unsupported guidance when an RC and its final release share a check', async () => {
+            const ctx = await createTestContext(app!)
+            const future = { schemaVersion: 1, kind: 'egress', host: 'example.com' }
+            feed.entries = [
+                entry({ tag: `${tagAt(1)}-rc.1`, kind: ReleaseKind.RC, notes: [note({ id: 'shared', check: future })] }),
+                entry({ tag: tagAt(1), notes: [note({ id: 'shared', check: future })] }),
+            ]
+
+            expect(itemOf({ report: await report({ ctx, target: `${tagAt(1)}-rc.1` }), noteId: 'shared' })?.runnableFrom).toBe(`${tagAt(1)}-rc.1`)
+            expect(itemOf({ report: await report({ ctx, target: tagAt(1) }), noteId: 'shared' })?.runnableFrom).toBe(tagAt(1))
+        })
+
         it('runs again after an upgrade and deletes the statuses of notes at or below the new running version', async () => {
             const ctx = await createTestContext(app!)
             feed.entries = [
