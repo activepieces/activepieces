@@ -39,6 +39,11 @@ Only jobs in the GitHub environment `release-feed`. Its deployment rules allow b
 - The repo file as it is on `main`: run `publish-release-feed.yml` with `workflow_dispatch`.
 - Both must run from `main`: the environment rejects any other branch.
 
+## Upgrades report (EE)
+- `GET /v1/upgrades/report?target=` reads the platform's `upgrade_check_run` row: one run per platform covering every note newer than the running version, plus the built-in checks per possible target. It runs again only when the fingerprint (running tag, feed sha256, built-in check ids) changes or the run is 24 h old; changing the target never runs checks.
+- `POST /v1/upgrades/report/refresh` runs again at most once a minute per platform. Runs take a distributed lock, so concurrent requests share one run, and a check that errors keeps its previous result.
+- `upgrade_note_status` holds Done / Not applicable per platform and note id. No row means open. A run that finds more matches than `matchCountAtChange` deletes the row (reopen), and a run after an upgrade deletes the rows of notes at or below the new running version. Every change is the `upgrade.note.status.updated` audit event.
+
 ## Gotchas
 - **R2 has no object ACLs.** Don't send `x-amz-acl`; the custom domain makes the bucket public.
 - **SigV4 region is `auto`**, with path-style URLs on the account endpoint. Cloudflare documents `us-east-1` as an alias.
@@ -51,3 +56,4 @@ Only jobs in the GitHub environment `release-feed`. Its deployment rules allow b
 - `tools/scripts/release-feed-publish.ts` and `tools/scripts/s3-client.ts`: the publish loop and the SigV4 client
 - `.github/actions/publish-release-feed`: the action both feed workflows call
 - `packages/server/api/src/app/release-feed`: the instance side (`releaseFeedService`, the signature check and the embedded keys)
+- `packages/server/api/src/app/upgrades`: the Upgrades report (`upgradeReportService`) and its store (`upgradeCheckRunService`, `upgradeNoteStatusService`)
