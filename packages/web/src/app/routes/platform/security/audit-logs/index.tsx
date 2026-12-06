@@ -669,6 +669,15 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
         },
       ];
     }
+    case ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED: {
+      const { noteId, previousStatus, status, note } = event.data;
+      return [
+        { label: t('Upgrade note'), value: noteId },
+        { label: t('Before'), value: previousStatus ?? t('Open') },
+        { label: t('After'), value: status ?? t('Open') },
+        ...(isNil(note) ? [] : [{ label: t('Note'), value: note }]),
+      ];
+    }
     case ApplicationEventName.ALLOWED_DOMAIN_ADDED:
     case ApplicationEventName.ALLOWED_DOMAIN_REMOVED:
     case ApplicationEventName.SSO_DOMAIN_ADDED:
