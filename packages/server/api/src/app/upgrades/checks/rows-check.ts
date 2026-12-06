@@ -48,12 +48,21 @@ function buildQuery({ check, entity, platformId }: { check: UpgradeRowsCheck, en
         params.push(value)
         return `$${params.length}`
     }
-    const scoped = entity.scope === ReadableEntityScope.PLATFORM
-        ? { from: `FROM ${table} t`, where: 't."platformId" = $1' }
-        : { from: `FROM ${table} t INNER JOIN "project" p ON p."id" = t."projectId"`, where: 'p."platformId" = $1 AND p."deleted" IS NULL' }
+    const scoped = scopeSql({ table, scope: entity.scope })
     const notDeleted = isNil(entity.deletedColumn) ? [] : [`t.${escape({ name: entity.deletedColumn })} IS NULL`]
     const conditions = check.where.map((condition) => conditionSql({ condition, target: column({ entity, name: condition.column }), bind }))
     return { from: scoped.from, where: [scoped.where, ...notDeleted, ...conditions].join(' AND '), params }
+}
+
+function scopeSql({ table, scope }: { table: string, scope: ReadableEntityScope }): { from: string, where: string } {
+    switch (scope) {
+        case ReadableEntityScope.PLATFORM:
+            return { from: `FROM ${table} t`, where: 't."platformId" = $1' }
+        case ReadableEntityScope.PROJECT:
+            return { from: `FROM ${table} t INNER JOIN "project" p ON p."id" = t."projectId"`, where: 'p."platformId" = $1 AND p."deleted" IS NULL' }
+        case ReadableEntityScope.PLATFORM_OR_PROJECT:
+            return { from: `FROM ${table} t LEFT JOIN "project" p ON p."id" = t."projectId"`, where: '(t."platformId" = $1 OR (t."platformId" IS NULL AND p."platformId" = $1 AND p."deleted" IS NULL))' }
+    }
 }
 
 function conditionSql({ condition, target, bind }: { condition: UpgradeRowsCondition, target: string, bind: (value: unknown) => string }): string {
