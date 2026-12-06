@@ -27,6 +27,17 @@ describe('built-in upgrade checks', () => {
         expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0-hotfix.1', checkId: 'built-in/migrations', impact: BreakingChangeImpact.FLOWS_MAY_FAIL })])
         expect(items[1].findings[0].detail).toContain('DropLegacyColumn1790000000000 cannot be rolled back, so going back to 0.79.0')
     })
+
+    it('skips the running release, whose migrations already ran, even when a newer hotfix of it is in range', async () => {
+        const entries = [
+            entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] } }),
+            entry({ tag: '0.83.0', migrations: { blocking: 2, background: 0, breaking: [] } }),
+        ]
+
+        const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0', target: '0.83.0', entries, log: LOG })
+
+        expect(items.map((item) => item.noteId)).toEqual(['built-in/migrations/0.83.0'])
+    })
 })
 
 function entry({ tag, kind = ReleaseKind.MINOR, migrations }: { tag: string, kind?: ReleaseKind, migrations: ReleaseFeedEntry['migrations'] }): ReleaseFeedEntry {
