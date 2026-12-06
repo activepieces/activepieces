@@ -1,4 +1,4 @@
-import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
+import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, spreadIfDefined, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
 import { piecePropertiesUtils } from '@activepieces/pieces-framework'
 import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
 import { CodeAction, createKeyForFormInput, FlowActionType, FlowOperationType, FlowRun, FlowRunStatus, flowStructureUtil, FlowTriggerType, isFlowRunStateTerminal, McpToolResult, PieceAction, RunEnvironment, SampleDataFileType, Step, StepOutputStatus, UpdateActionRequest } from '@activepieces/shared'
@@ -155,6 +155,7 @@ export async function executePieceActionRun({
         componentName: actionName,
         componentType: 'action',
         projectId,
+        ...spreadIfDefined('version', pieceVersion),
         log,
     })
     if ('error' in lookup && lookup.error) {
@@ -197,11 +198,9 @@ export async function executePieceActionRun({
         return mcpUtils.mcpToolError('Failed to load project', projectError)
     }
 
-    const resolvedPieceVersion = pieceVersion ?? piece.version
-
     const pieceSettings: Record<string, unknown> = {
         pieceName: resolvedPieceName,
-        pieceVersion: resolvedPieceVersion,
+        pieceVersion: piece.version,
         actionName: action.name,
         input: coercedInput,
         propertySettings: {},
