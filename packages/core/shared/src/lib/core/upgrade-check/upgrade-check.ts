@@ -43,7 +43,6 @@ export enum UpgradeCheckInfraComponent {
 }
 
 export enum UpgradeCheckInfraPrivilege {
-    CREATE_EXTENSION = 'create_extension',
     CREATE_INDEX_CONCURRENTLY = 'create_index_concurrently',
 }
 
