@@ -50,7 +50,7 @@ export const coda = createPiece({
 	categories: [PieceCategory.PRODUCTIVITY],
 	minimumSupportedRelease: '0.88.2',
 	auth: codaAuth,
-	authors: ['onyedikachi-david', 'kishanprmr', 'rimjhimyadav'],
+	authors: ['onyedikachi-david', 'kishanprmr', 'rimjhimyadav', 'Talaljaber'],
 	actions: [
 		createRowAction,
 		updateRowAction,
