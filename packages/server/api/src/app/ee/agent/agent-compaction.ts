@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ActivepiecesAiBilling, ActivepiecesError, AIProviderName, ErrorCode } from '@activepieces/core-utils'
-import { agentAiUtils } from '@activepieces/server-utils'
+import { ActivepiecesAiBilling, ActivepiecesError, AIProviderName, ErrorCode, isNil, unique } from '@activepieces/core-utils'
+import { agentAiUtils, largeResultUtils, READ_RESULT_TOOL_NAME } from '@activepieces/server-utils'
 import { aiProviderUtils } from '@activepieces/shared'
 import { generateText, LanguageModel, ModelMessage } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
@@ -139,7 +139,24 @@ async function compactMessages({ messages, existingSummary, summarizedUpToIndex,
         abortSignal: deadline,
     })
 
-    return { summary: text, summarizedUpToIndex: newCutoffIndex }
+    return { summary: withSavedFiles({ summary: text, messages: messagesToSummarize }), summarizedUpToIndex: newCutoffIndex }
+}
+
+function withSavedFiles({ summary, messages }: { summary: string, messages: ModelMessage[] }): string {
+    const saved = unique(messages.flatMap(savedFilesIn))
+    if (saved.length === 0) {
+        return summary
+    }
+    return `${summary}\n- Saved tool results, still readable with ${READ_RESULT_TOOL_NAME}: ${saved.join('; ')}`
+}
+
+function savedFilesIn(message: ModelMessage): string[] {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) return []
+    return message.content.flatMap((part) => {
+        if (part.type !== 'tool-result') return []
+        const fileId = largeResultUtils.savedFileIdOf(part.output)
+        return isNil(fileId) ? [] : [`file ${fileId} (${part.toolName} result)`]
+    })
 }
 
 function startDeadline(): AbortSignal {
@@ -292,7 +309,8 @@ function extractTextContent(message: ModelMessage): string {
             }
             else if (part.type === 'tool-result' && 'output' in part) {
                 const output = typeof part.output === 'string' ? part.output : JSON.stringify(part.output)
-                text += `[Tool result: ${truncateForSummary({ output, limit: MAX_TOOL_RESULT_CHARS_FOR_SUMMARY })}]`
+                const fileId = largeResultUtils.savedFileIdOf(part.output)
+                text += `[Tool result: ${truncateForSummary({ output, limit: MAX_TOOL_RESULT_CHARS_FOR_SUMMARY })}]${isNil(fileId) ? '' : ` [Full output saved as file ${fileId}]`}`
             }
         }
     }

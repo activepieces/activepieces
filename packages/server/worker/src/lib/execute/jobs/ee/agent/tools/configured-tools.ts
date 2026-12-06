@@ -3,7 +3,7 @@ import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentTo
 import { jsonSchema, JSONSchema7, tool, ToolSet } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
-import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard, truncateLargeResult } from './tool-primitives'
+import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard } from './tool-primitives'
 
 export const MAX_BATCH_SIZE = 100
 const MAX_CONFIGURED_TOOL_CALLS = 50
@@ -155,7 +155,7 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
                     log.warn({ tool: { name: configured.toolName } }, '[configuredPieceTool] Action reported a failure')
                     return { content: [{ type: 'text', text: `That action failed: ${extractUserFacingError({ result: data.result })}` }] }
                 }
-                return truncateLargeResult(data.result)
+                return data.result
             },
         }),
     ]))
@@ -189,7 +189,7 @@ export function createConfiguredKnowledgeBaseTools({ tools, runKnowledgeBaseTool
                         log.warn({ error, tool: { name: configured.toolName } }, '[configuredKnowledgeBaseTool] Search did not return a result')
                         return { content: [{ type: 'text', text: `That search failed: ${String(error)}` }] }
                     }
-                    return truncateLargeResult(data.result)
+                    return data.result
                 },
             }),
         ]))
@@ -228,7 +228,7 @@ export function createConfiguredFlowTools({ tools, runFlowTool, taintState, log 
                     log.warn({ tool: { name: configured.toolName }, flow: { id: configured.flowId } }, '[configuredFlowTool] Flow reported a failure')
                     return { content: [{ type: 'text', text: `That flow failed: ${extractUserFacingError({ result: data.result })}` }] }
                 }
-                return truncateLargeResult(data.result)
+                return data.result
             },
         }),
     ]))

@@ -8,6 +8,69 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Workers run one flow at a time by default
+
+`AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
+
+#### What you need to do
+
+If you do not set `AP_WORKER_CONCURRENCY`, choose one before you upgrade:
+
+- Keep today's behaviour: set `AP_WORKER_CONCURRENCY=5` on every worker.
+- Move to the recommended setup: leave it unset and run five times as many workers, each sized for one flow (about 0.5 vCPU and 1 GB).
+
+#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
+
+**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
+
+After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
+
+#### What you need to do
+
+- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
+
+#### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
+
+**Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Drupal 1.2.0: List Entities now returns at most Limit entities
+
+**List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
+
+#### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
+
+The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
+
+#### What you need to do
+
+- If a flow has the toggle on but expects the subscriber to be active straight away, turn the toggle off.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### TimelinesAI 0.3.0: Find Chat without filters returns every chat
+
+**Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.
+
+#### What you need to do
+
+- Find Chat steps that relied on that narrower result: add the filters you need. Each of the four flags now narrows to chats where it is on (for example, only closed chats).
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
