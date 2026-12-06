@@ -23,12 +23,14 @@ export const sampleDataHooks = {
         const singleStepSampleData = await Promise.all(
           steps.map(async (step) => {
             return {
-              [step.name]: await getSampleData(
-                flowVersion!,
-                step.name,
-                projectId!,
-                SampleDataFileType.OUTPUT,
-              ),
+              [step.name]: step.settings.sampleData?.sampleDataFileId
+                ? await getSampleData(
+                    flowVersion!,
+                    step.name,
+                    projectId!,
+                    SampleDataFileType.OUTPUT,
+                  )
+                : {},
             };
           }),
         );
