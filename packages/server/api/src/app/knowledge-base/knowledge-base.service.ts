@@ -24,6 +24,7 @@ const CHUNK_SIZE_CHARS = 2000
 const CHUNK_OVERLAP_CHARS = 200
 const EMBED_BATCH_SIZE = 50
 const KNOWLEDGE_BASE_BILLING_CONVERSATION = 'knowledge-base'
+const SUPPLIED_EMBEDDING = 'supplied'
 
 function chunkText(text: string): string[] {
     const chunks: string[] = []
@@ -471,6 +472,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 const values = {
                     ...spreadIfDefined('content', chunk.content),
                     ...spreadIfDefined('embedding', chunk.embedding ? toVector(chunk.embedding) : undefined),
+                    ...spreadIfDefined('embeddedWith', chunk.embedding ? SUPPLIED_EMBEDDING : undefined),
                     ...spreadIfDefined('metadata', chunk.metadata),
                 }
                 if (isNil(chunk.id)) {

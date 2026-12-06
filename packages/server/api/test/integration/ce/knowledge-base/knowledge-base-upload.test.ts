@@ -255,6 +255,21 @@ describe('knowledge base embedding model switch', () => {
         const listed = await knowledgeBaseService(app.log).listFiles({ projectId: ctx.project.id, platformId: ctx.platform.id })
         expect(listed.find((item) => item.id === file.id)?.updating).toBe(false)
     })
+
+    it('re-embeds a chunk stored with a caller-supplied vector instead of adopting it as the current model', async () => {
+        const ctx = await contextWithProvider()
+        const [key] = await db.findBy<{ id: string }>('ai_provider', { platformId: ctx.platform.id })
+        const service = knowledgeBaseService(app.log)
+        const file = await fileWithChunks({ ctx, chunks: [{ content: 'placeholder', embeddedWith: null }] })
+        await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: [{ content: 'Every invoice is due in thirty days.', chunkIndex: 0, embedding: new Array(768).fill(0.1) }] })
+        embedded.length = 0
+
+        await service.reembedStaleChunks({ platformId: ctx.platform.id })
+
+        expect(embedded).toEqual(['Every invoice is due in thirty days.'])
+        const [chunk] = await db.findBy('knowledge_base_chunk', { knowledgeBaseFileId: file.id })
+        expect(chunk).toMatchObject({ embeddedWith: `${key.id}:text-embedding-3-small` })
+    })
 })
 
 describe('knowledge base re-embed failures', () => {
