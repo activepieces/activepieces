@@ -87,7 +87,7 @@ export const xeroNewPurchaseOrder = createTrigger({
   props: {
     tenant_id: triggerProps.tenant_id,
     info: Property.MarkDown({
-      value: 'Checks Xero every few minutes. Each purchase order is sent once.',
+      value: 'Checks Xero every few minutes. Each order is sent once, and again on Also Fire on Status.',
       variant: MarkdownVariant.INFO,
     }),
     statuses: triggerProps.statuses,
