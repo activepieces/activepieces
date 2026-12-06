@@ -42,6 +42,10 @@ function readEntriesAtTag({ tag }: { tag: string }): EntriesAtTag {
     return entriesAtTag({ listing, unreleasedPage })
 }
 
+function readIdsAtTag({ tag }: { tag: string }): Set<string> {
+    return readEntriesAtTag({ tag }).ids
+}
+
 function main(): void {
     const tag = process.argv[2]
     const dryRun = process.argv.includes('--dry-run')
@@ -75,7 +79,7 @@ function main(): void {
     writeFileSync(UNRELEASED_DOC, pages.unreleased)
 }
 
-export const breakingChangesRollover = { rollover, entriesAtTag }
+export const breakingChangesRollover = { rollover, entriesAtTag, readIdsAtTag }
 
 type EntryFile = {
     fileName: string

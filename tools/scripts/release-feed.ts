@@ -6,6 +6,7 @@ import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
 import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/server/api/src/app/release-feed/release-feed-keys'
 import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
+import { breakingChangesRollover } from './breaking-changes-rollover'
 import { FeedOps, releaseFeedPublish, SignatureCheck } from './release-feed-publish'
 
 function kindOf({ tag }: { tag: string }): ReleaseKind {
@@ -26,8 +27,8 @@ function lineOf({ tag }: { tag: string }): string {
     return tag.split('.').slice(0, 2).join('.')
 }
 
-function notesFor({ entries, tag }: { entries: Entry[], tag: string }): ReleaseNote[] {
-    return breakingChangesRender.sortEntries({ entries: entries.filter((entry) => entry.meta.release === tag) }).map((entry) => ({
+function notesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag: string, idsAtTag?: Set<string> }): ReleaseNote[] {
+    return breakingChangesRender.sortEntries({ entries: entries.filter((entry) => isInRelease({ entry, tag, idsAtTag })) }).map((entry) => ({
         id: entry.meta.id,
         title: entry.meta.title,
         impact: entry.meta.impact,
@@ -36,7 +37,17 @@ function notesFor({ entries, tag }: { entries: Entry[], tag: string }): ReleaseN
     }))
 }
 
-function buildEntry({ tag, releasedAt, imageDigest, migrations, entries }: BuildEntryParams): ReleaseFeedEntry {
+function isInRelease({ entry, tag, idsAtTag }: { entry: Entry, tag: string, idsAtTag?: Set<string> }): boolean {
+    if (kindOf({ tag }) !== ReleaseKind.RC) {
+        return entry.meta.release === tag
+    }
+    if (idsAtTag === undefined) {
+        throw new Error(`${tag}: a release candidate takes its notes from the entries contained in the tag, so pass idsAtTag`)
+    }
+    return (entry.meta.release === undefined || entry.meta.release === tag) && idsAtTag.has(entry.meta.id)
+}
+
+function buildEntry({ tag, releasedAt, imageDigest, migrations, entries, idsAtTag }: BuildEntryParams): ReleaseFeedEntry {
     return ReleaseFeedEntry.parse({
         tag: ReleaseTag.parse(tag),
         releasedAt,
@@ -44,7 +55,7 @@ function buildEntry({ tag, releasedAt, imageDigest, migrations, entries }: Build
         kind: kindOf({ tag }),
         imageDigest,
         migrations,
-        notes: notesFor({ entries, tag }),
+        notes: notesFor({ entries, tag, idsAtTag }),
         pieceMigrations: [],
         supportedUntil: null,
     })
@@ -210,6 +221,7 @@ async function main(): Promise<void> {
             imageDigest: digest,
             migrations: ReleaseMigrations.parse(JSON.parse(migrations)),
             entries: breakingChangesRender.readEntries({ dir: ENTRIES_DIR }),
+            idsAtTag: kindOf({ tag }) === ReleaseKind.RC ? breakingChangesRollover.readIdsAtTag({ tag }) : undefined,
         })
         const feed = append({ feed: readFeed({ file }), entry, releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
         writeFileSync(file, serialize({ feed }))
@@ -319,6 +331,7 @@ type BuildEntryParams = {
     imageDigest: string
     migrations: ReleaseMigrations
     entries: Entry[]
+    idsAtTag?: Set<string>
 }
 
 if (import.meta.main) {
