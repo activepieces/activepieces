@@ -21,21 +21,18 @@ export const runwareCommon = {
     return new Runware({ apiKey });
   },
 
-  // Properties
   generateImagesFromTextProperties: properties.generateImagesFromText,
   generateImagesFromExistingImageProperties:
     properties.generateImagesFromExistingImage,
   generateVideoFromTextProperties: properties.generateVideoFromText,
   imageBackgroundRemovalProperties: properties.imageBackgroundRemoval,
 
-  // Schemas
   generateImagesFromTextSchema: schemas.generateImagesFromText,
   generateImagesFromExistingImageSchema:
     schemas.generateImagesFromExistingImage,
   generateVideoFromTextSchema: schemas.generateVideoFromText,
   imageBackgroundRemovalSchema: schemas.imageBackgroundRemoval,
 
-  // API methods
   generateImages: async ({ apiKey, ...imageParams }: GenerateImagesParams) => {
     const client = runwareCommon.runwareClient(apiKey.secret_text);
     try {
