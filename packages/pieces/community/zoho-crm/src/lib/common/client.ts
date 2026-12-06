@@ -11,6 +11,8 @@ export type ZohoAuth = AppConnectionValueForAuthProperty<typeof zohoCrmAuth>;
 
 const ZOHO_API_VERSION = 'v8';
 
+let verifiedTlsAgent: Promise<unknown> | undefined;
+
 export class ZohoCrmError extends Error {
   constructor(
     message: string,
@@ -87,6 +89,11 @@ function isApiHostUrl({ raw, apiHost }: { raw: string; apiHost: string }): boole
   } catch {
     return false;
   }
+}
+
+export function verifiedTls(): Promise<unknown> {
+  verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
+  return verifiedTlsAgent;
 }
 
 export function authHeaders(auth: { access_token: string }): Record<string, string> {

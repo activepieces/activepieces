@@ -135,7 +135,7 @@ function featureNames() {
     ENVIRONMENT: t('Environments'),
     DEDICATED_WORKERS: t('Worker groups'),
     AGENTS: t('Agents'),
-    ANALYTICS: t('Impact analytics'),
+    ANALYTICS: t('Analytics'),
   } satisfies Partial<Record<FeatureKey, string>>;
 }
 
@@ -358,7 +358,10 @@ export const selfServeTrialFeatures = {
 
 const HIGHLIGHT_COUNT = 6;
 
-const FEATURES_NOT_IN_TRIAL: FeatureKey[] = ['DEDICATED_WORKERS'];
+const FEATURES_NOT_IN_TRIAL: FeatureKey[] = [
+  'DEDICATED_WORKERS',
+  'MULTIPLE_EMAIL_DOMAINS',
+];
 
 type SelfServeTrialFeature = {
   icon: LucideIcon;
