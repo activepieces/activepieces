@@ -5,8 +5,8 @@ import { databaseConnection, migrationDatabaseConnection } from '../../database/
 import { BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from '../built-in-checks'
 import { migrationsCheck } from './migrations-check'
 
-async function run({ runningTag, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
-    const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag })
+async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
+    const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag, runningEntry })
     const blocking = releases.reduce((total, entry) => total + entry.migrations.blocking, 0)
     const background = releases.reduce((total, entry) => total + entry.migrations.background, 0)
     if (blocking + background === 0) {
