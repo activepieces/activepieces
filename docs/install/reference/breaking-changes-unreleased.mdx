@@ -17,6 +17,18 @@ From ConvertKit 0.5.0, **Link Clicked** and **Product Purchased** run the flow o
 
 If a flow on Link Clicked or Product Purchased handled that second run on purpose, read the link URL or product ID from the trigger's settings instead.
 
+#### Acuity Scheduling 0.3.0: trigger filters now match, and Reschedule keeps the calendar when none is picked
+
+From Acuity Scheduling 0.3.0:
+
+- **New Appointment** and **Appointment Canceled** with a **Calendar** or **Appointment Type** filter now run the flow for matching appointments. Before, a set filter never matched, so these flows never ran.
+- **Reschedule Appointment** with an empty **New Calendar** keeps the appointment on its current calendar. Before, a cleared calendar was sent as empty and Acuity could move the appointment to another available calendar.
+- **Create Appointment** now applies the chosen **Label**. Before, the label was sent under a field name Acuity ignores.
+
+#### What you need to do
+
+If a flow uses one of the two triggers with a filter and was left on, expect it to start running for matching appointments; turn it off if you do not want those runs. No change is needed for Reschedule Appointment or Create Appointment.
+
 #### Workers run one flow at a time by default
 
 `AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
