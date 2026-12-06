@@ -12,6 +12,23 @@ import { createMockPieceMetadata } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
+const CASES: { title: string, pieceVersion: string | undefined, filledOutput: Record<string, unknown>, expectedProperties: string[], expectedRunVersion: string }[] = [
+    {
+        title: 'a tool saved on 0.14.1 against 0.14.2, not the newer minor that renamed the field',
+        pieceVersion: '0.14.1',
+        filledOutput: { model: 'gpt-4o' },
+        expectedProperties: ['model', 'temperature'],
+        expectedRunVersion: '0.14.2',
+    },
+    {
+        title: 'a tool saved with no version against the newest version',
+        pieceVersion: undefined,
+        filledOutput: { modelId: 'gpt-4o' },
+        expectedProperties: ['modelId', 'temperature'],
+        expectedRunVersion: '0.15.0',
+    },
+]
+
 let app: FastifyInstance
 
 beforeAll(async () => {
@@ -113,19 +130,3 @@ function stubActionRun() {
 
 const PIECE_NAME = `@activepieces/piece-version-probe-${apId().toLowerCase()}`
 const ACTION_NAME = 'ask_model'
-const CASES: { title: string, pieceVersion: string | undefined, filledOutput: Record<string, unknown>, expectedProperties: string[], expectedRunVersion: string }[] = [
-    {
-        title: 'a tool saved on 0.14.1 against 0.14.2, not the newer minor that renamed the field',
-        pieceVersion: '0.14.1',
-        filledOutput: { model: 'gpt-4o' },
-        expectedProperties: ['model', 'temperature'],
-        expectedRunVersion: '0.14.2',
-    },
-    {
-        title: 'a tool saved with no version against the newest version',
-        pieceVersion: undefined,
-        filledOutput: { modelId: 'gpt-4o' },
-        expectedProperties: ['modelId', 'temperature'],
-        expectedRunVersion: '0.15.0',
-    },
-]
