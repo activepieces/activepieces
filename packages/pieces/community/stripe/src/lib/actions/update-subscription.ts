@@ -62,7 +62,7 @@ export const stripeUpdateSubscription = createAction({
     }),
     cancel_at_period_end: stripeCommon.triStateProp({
       displayName: 'Cancel at Period End',
-      description: 'Yes (true) ends it at period end, No (false) undoes that.',
+      description: 'Yes ("true") ends it at period end, No ("false") undoes that.',
     }),
     metadata: Property.Json({
       displayName: 'Metadata',

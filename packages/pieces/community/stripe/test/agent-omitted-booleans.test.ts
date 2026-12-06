@@ -16,6 +16,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
 
 vi.mock('../src/index', () => ({ stripeAuth: { type: 'SECRET_TEXT' } }));
 
+import { HttpMethod } from '@activepieces/pieces-common';
 import {
   Action,
   AppConnectionType,
@@ -39,6 +40,7 @@ const auth: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = {
 
 const sentBody = () => sendRequest.mock.calls.at(-1)?.[0].body;
 const sentUrl = () => sendRequest.mock.calls.at(-1)?.[0].url;
+const sentMethod = () => sendRequest.mock.calls.at(-1)?.[0].method;
 
 function fillLikeAgentPath({
   action,
@@ -148,6 +150,7 @@ describe('an agent call that leaves the boolean out', () => {
       },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
     expect(sentUrl()).toBe('https://api.stripe.com/v1/products/prod_1');
     expect(sentBody()).toEqual({ name: 'New name' });
   });
@@ -161,6 +164,8 @@ describe('an agent call that leaves the boolean out', () => {
       },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
+    expect(sentUrl()).toBe('https://api.stripe.com/v1/prices/price_1');
     expect(sentBody()).toEqual({ nickname: 'Monthly' });
   });
 
@@ -173,6 +178,8 @@ describe('an agent call that leaves the boolean out', () => {
       },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
+    expect(sentUrl()).toBe('https://api.stripe.com/v1/subscriptions/sub_1');
     expect(sentBody()).toEqual({ 'metadata[plan]': 'gold' });
   });
 
@@ -182,6 +189,7 @@ describe('an agent call that leaves the boolean out', () => {
       input: { invoice_id: 'in_1' },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
     expect(sentUrl()).toBe('https://api.stripe.com/v1/invoices/in_1/finalize');
     expect(sentBody()).toEqual({});
   });
@@ -192,6 +200,8 @@ describe('an agent call that leaves the boolean out', () => {
       input: { name: 'Widget' },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
+    expect(sentUrl()).toBe('https://api.stripe.com/v1/products');
     expect(sentBody()).toEqual({ name: 'Widget', active: true });
   });
 
@@ -201,6 +211,8 @@ describe('an agent call that leaves the boolean out', () => {
       input: { coupon: 'SUMMER' },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
+    expect(sentUrl()).toBe('https://api.stripe.com/v1/promotion_codes');
     expect(sentBody()).toEqual({ coupon: 'SUMMER', active: true });
   });
 
@@ -212,6 +224,10 @@ describe('an agent call that leaves the boolean out', () => {
       },
     });
 
+    expect(sentMethod()).toBe(HttpMethod.POST);
+    expect(sentUrl()).toBe(
+      'https://api.stripe.com/v1/payment_intents/pi_1/capture'
+    );
     expect(sentBody()).toEqual({});
   });
 });
@@ -381,6 +397,27 @@ describe('mapped text', () => {
     await runAction({
       action: stripeFinalizeInvoice,
       propsValue: { invoice_id: 'in_1', auto_advance: 'Unchanged' },
+    });
+    expect(sentBody()).toEqual({});
+  });
+
+  test('the label Leave unchanged sends nothing for that field', async () => {
+    await runAction({
+      action: stripeUpdateProduct,
+      propsValue: {
+        product_id: 'prod_1',
+        description: 'New',
+        active: 'Leave unchanged',
+      },
+    });
+    expect(sentBody()).toEqual({ description: 'New' });
+
+    await runAction({
+      action: stripeUpdateSubscription,
+      propsValue: {
+        subscription_id: 'sub_1',
+        cancel_at_period_end: ' leave unchanged ',
+      },
     });
     expect(sentBody()).toEqual({});
   });
