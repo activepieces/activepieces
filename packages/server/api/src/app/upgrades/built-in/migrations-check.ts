@@ -1,12 +1,14 @@
 import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
-import { BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from '../built-in-checks'
+import { BuiltInUpgradeCheckParams } from '../built-in-checks'
 
 async function run({ runningTag, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
-    return releasesWithMigrations({ entries }).map((entry) => itemFor({ entry, runningTag }))
+    return releasesWithMigrations({ entries, runningTag }).map((entry) => itemFor({ entry, runningTag }))
 }
 
-function releasesWithMigrations({ entries }: { entries: ReleaseFeedEntry[] }): ReleaseFeedEntry[] {
-    const latestPerVersion = new Map(entries.map((entry) => [baseVersion({ tag: entry.tag }), entry]))
+function releasesWithMigrations({ entries, runningTag }: { entries: ReleaseFeedEntry[], runningTag: string }): ReleaseFeedEntry[] {
+    const running = baseVersion({ tag: runningTag })
+    const notYetRun = entries.filter((entry) => baseVersion({ tag: entry.tag }) !== running)
+    const latestPerVersion = new Map(notYetRun.map((entry) => [baseVersion({ tag: entry.tag }), entry]))
     return [...latestPerVersion.values()].filter((entry) => entry.migrations.blocking + entry.migrations.background > 0)
 }
 
@@ -44,4 +46,4 @@ function plural({ count, noun }: { count: number, noun: string }): string {
     return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
-export const migrationsCheck = { id: BuiltInUpgradeCheckId.MIGRATIONS, run, releasesWithMigrations } satisfies BuiltInUpgradeCheck
+export const migrationsCheck = { id: BuiltInUpgradeCheckId.MIGRATIONS, run, releasesWithMigrations }
