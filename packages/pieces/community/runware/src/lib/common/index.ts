@@ -38,20 +38,32 @@ export const runwareCommon = {
   // API methods
   generateImages: async ({ apiKey, ...imageParams }: GenerateImagesParams) => {
     const client = runwareCommon.runwareClient(apiKey.secret_text);
-    return await client.requestImages(imageParams);
+    try {
+      return await client.requestImages(imageParams);
+    } finally {
+      await client.disconnect();
+    }
   },
   generateVideoFromText: async ({
     apiKey,
     ...videoParams
   }: GenerateVideoFromTextParams) => {
     const client = runwareCommon.runwareClient(apiKey.secret_text);
-    return await client.videoInference(videoParams);
+    try {
+      return await client.videoInference(videoParams);
+    } finally {
+      await client.disconnect();
+    }
   },
   imageBackgroundRemoval: async ({
     apiKey,
     ...imageParams
   }: ImageBackgroundRemovalParams) => {
     const client = runwareCommon.runwareClient(apiKey.secret_text);
-    return await client.removeImageBackground(imageParams);
+    try {
+      return await client.removeImageBackground(imageParams);
+    } finally {
+      await client.disconnect();
+    }
   },
 };
