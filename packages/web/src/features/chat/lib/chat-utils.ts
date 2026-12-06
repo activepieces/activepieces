@@ -1,4 +1,9 @@
-import { AIProviderName, isNil, isObject } from '@activepieces/core-utils';
+import {
+  AIProviderName,
+  isNil,
+  isObject,
+  spreadIfDefined,
+} from '@activepieces/core-utils';
 import {
   ActionReceiptEvent,
   BuildPlanEvent,
@@ -563,12 +568,18 @@ function parseSteps(value: unknown): BuildPlanStep[] | null {
   const steps: BuildPlanStep[] = [];
   for (const item of value) {
     if (!isObject(item)) return null;
-    const { id, label, status } = item;
+    const { id, label, status, error } = item;
     const validStatus = BUILD_PLAN_STEP_STATUSES.find((s) => s === status);
     if (typeof id !== 'string' || typeof label !== 'string' || !validStatus) {
       return null;
     }
-    steps.push({ id, label, status: validStatus });
+    const trimmedError = typeof error === 'string' ? error.trim() : '';
+    steps.push({
+      id,
+      label,
+      status: validStatus,
+      ...spreadIfDefined('error', trimmedError || undefined),
+    });
   }
   return steps;
 }

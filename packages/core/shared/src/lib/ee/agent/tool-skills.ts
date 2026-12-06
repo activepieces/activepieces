@@ -87,7 +87,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const MAX_CATALOG_LINE_CHARS = 160
-const CARD_TITLE_KEYS = ['title', 'activeTitle', 'doneTitle']
+const CARD_TITLE_KEYS = ['title', 'activeTitle', 'doneTitle', 'resultTitle']
 const SKILLS_NOTE_HEADING = '## Skills and tools'
 const PLATFORM_ADMIN_SKILL_NAME = 'platform_admin'
 

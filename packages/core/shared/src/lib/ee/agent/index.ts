@@ -85,6 +85,7 @@ const PersistedActionReceiptPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.ACTION_RECEIPT),
     toolCallId: z.string(),
     actionDisplayName: z.string(),
+    title: z.string().optional(),
     pieceName: z.string(),
     connectionLabel: z.string().optional(),
     status: z.enum(['success', 'failed']),
@@ -426,6 +427,7 @@ export type AgentAllowedMimeType = typeof CHAT_ALLOWED_MIME_TYPES[number]
 export { CHAT_ALLOWED_MIME_TYPES }
 
 export * from './agent'
+export { agentReceiptTitle } from './receipt-title'
 export { agentToolClassification, MISSING_AUTH_INPUT_TEXT } from './tool-classification'
 export { CHAT_CREDITS_PER_TOOL_CALL, chatBilling, type ChatToolCall, type TurnCredits } from './chat-billing'
 export { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, agentToolPhases, type AgentPhase } from './tool-phases'
