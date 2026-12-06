@@ -46,8 +46,7 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
   const [view, setView] = useState<DialogView | null>(null);
   const pieceName = step.settings.pieceName;
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
-  const { pieceModel, pieceModelNotFound } = useStepSettingsContext();
-  const isPieceModelPending = !pieceModel && !pieceModelNotFound;
+  const { pieceModelLoading } = useStepSettingsContext();
   const latestVersion = changeVersionUtils.getLatestVersion({
     currentVersion,
     versions: pieceVersions ?? [],
@@ -71,7 +70,7 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
   };
 
   useEffect(() => {
-    if (requestedStepName !== step.name || isLoading || isPieceModelPending) {
+    if (requestedStepName !== step.name || isLoading || pieceModelLoading) {
       return;
     }
     setView(hasNewerVersion ? 'upgrade' : 'advanced');
@@ -80,7 +79,7 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
     requestedStepName,
     step.name,
     isLoading,
-    isPieceModelPending,
+    pieceModelLoading,
     hasNewerVersion,
     setPieceVersionDialogStepName,
   ]);
