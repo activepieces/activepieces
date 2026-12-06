@@ -19,6 +19,16 @@ describe('parseEntryFile', () => {
         expect(parsed.body).toBe('Body.')
     })
 
+    it('reads an entry without installMethods, which means every install method', () => {
+        const parsed = file({ fileName: 'gamma.md', frontMatter: 'id: gamma\ntitle: "x"\nadded: \'2026-12-06\'\nimpact: behavior-changes\naffects:\n  editions: [ee]' })
+        expect(parsed.meta.affects?.editions).toEqual(['ee'])
+        expect(parsed.meta.affects?.installMethods).toBeUndefined()
+    })
+
+    it('rejects affects without editions', () => {
+        expect(() => file({ fileName: 'delta.md', frontMatter: 'id: delta\ntitle: "x"\nadded: \'2026-12-06\'\naffects:\n  installMethods: [helm]' })).toThrow()
+    })
+
     it('rejects an id that does not match the file name', () => {
         expect(() => file({ fileName: 'beta.md', frontMatter: 'id: alpha\ntitle: "x"\nadded: \'2026-11-20\'' })).toThrow('must match the file name')
     })
