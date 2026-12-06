@@ -278,10 +278,49 @@ describe('File Options', () => {
     expect(written[0].fileName).toBe('out.json');
   });
 
-  it('throws when a file format is chosen without a file name', async () => {
+  it('falls back to a default file name when none is given (agent path)', async () => {
+    const write = async (file: WrittenFile) => file.fileName;
     await expect(
-      runAction({ ...props, outputFormat: 'json' })
-    ).rejects.toThrow('File Name is required.');
+      createAndQueryDB.run({
+        propsValue: { ...props, outputFormat: 'json', formatOptions: {} },
+        files: { write },
+      } as never)
+    ).resolves.toBe('results.json');
+    await expect(
+      createAndQueryDB.run({
+        propsValue: { ...props, outputFormat: 'csv' },
+        files: { write },
+      } as never)
+    ).resolves.toBe('results.csv');
+  });
+
+  it('escapes CSV cells that a spreadsheet would run as a formula', async () => {
+    const { written } = await runActionWithFiles({
+      tables: [
+        table({
+          data: [
+            { v: '=HYPERLINK("x")' },
+            { v: '+1+1' },
+            { v: '@SUM(A1)' },
+            { v: '-5' },
+            { v: 'plain' },
+          ],
+          schema: { v: 'VARCHAR' },
+        }),
+      ],
+      query: 'SELECT v FROM t',
+      outputFormat: 'csv',
+    });
+
+    expect(written[0].data.toString().split('\n')).toEqual([
+      'v',
+      `"'=HYPERLINK(""x"")"`,
+      "'+1+1",
+      "'@SUM(A1)",
+      '-5',
+      'plain',
+      '',
+    ]);
   });
 
   it('exposes only the options for the chosen format', async () => {

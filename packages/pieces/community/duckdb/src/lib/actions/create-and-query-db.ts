@@ -82,7 +82,7 @@ More information on data types and accepted values:
     outputFormat: Property.StaticDropdown({
       displayName: 'Output Format',
       description:
-        'Return the rows inline, or write them to a file and return the file instead (useful for large results).',
+        'Return rows inline, or write them to a file (best for large results).',
       required: false,
       defaultValue: 'rows',
       options: {
@@ -208,10 +208,10 @@ More information on data types and accepted values:
     const { outputFormat, formatOptions } = context.propsValue;
     switch (outputFormat) {
       case 'json': {
-        const fileName = formatOptions?.['jsonFileName'];
-        if (typeof fileName !== 'string') {
-          throw new Error('File Name is required.');
-        }
+        const fileName = resolveFileName(
+          formatOptions?.['jsonFileName'],
+          'results.json'
+        );
         const indent = formatOptions?.['jsonPrettyPrint'] === true ? 2 : undefined;
         return context.files.write({
           fileName,
@@ -219,10 +219,10 @@ More information on data types and accepted values:
         });
       }
       case 'csv': {
-        const fileName = formatOptions?.['csvFileName'];
-        if (typeof fileName !== 'string') {
-          throw new Error('File Name is required.');
-        }
+        const fileName = resolveFileName(
+          formatOptions?.['csvFileName'],
+          'results.csv'
+        );
         const delimiter = formatOptions?.['csvDelimiter'];
         return context.files.write({
           fileName,
@@ -231,6 +231,7 @@ More information on data types and accepted values:
               header: true,
               columns: reader.columnNames(),
               delimiter,
+              cast: { string: escapeCsvFormula },
             })
           ),
         });
@@ -240,6 +241,22 @@ More information on data types and accepted values:
     }
   },
 });
+
+function resolveFileName(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : fallback;
+}
+
+function escapeCsvFormula(value: string): string {
+  if (!FORMULA_START.test(value) || NUMERIC.test(value)) {
+    return value;
+  }
+  return `'${value}`;
+}
+
+const FORMULA_START = /^[=+\-@\t\r]/;
+const NUMERIC = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 function resolveTableRows(dbTable: { data?: unknown; file?: ApFile }): unknown {
   if (Array.isArray(dbTable.data) ? dbTable.data.length > 0 : dbTable.data) {
