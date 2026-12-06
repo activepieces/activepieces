@@ -4212,9 +4212,9 @@
       "0.1.5": {"target": "0.1.6"}
     },
     "@activepieces/piece-iloveapi": {
-      "0.0.1": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]},
-      "0.0.2": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]},
-      "0.0.3": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]}
+      "0.0.1": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "html_to_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]},
+      "0.0.2": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "html_to_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]},
+      "0.0.3": {"target": "0.0.4", "unsafeSteps": ["compress_pdf", "create_signature_request", "extract_text_pdf", "html_to_pdf", "jpg_to_pdf", "merge_pdf", "ocr_pdf", "office_to_pdf", "page_numbers_pdf", "pdf_to_jpg", "protect_pdf", "repair_pdf", "rotate_pdf", "split_pdf", "unlock_pdf", "watermark_pdf"]}
     },
     "@activepieces/piece-image-router": {
       "0.0.1": {"target": "0.1.6", "unsafeSteps": ["imageToImage"]},
@@ -4613,10 +4613,10 @@
       "0.4.6": {"target": "0.4.7"}
     },
     "@activepieces/piece-klaviyo": {
-      "0.0.1": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
-      "0.1.0": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
-      "0.1.1": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
-      "0.1.2": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "subscribeProfile", "unsubscribeProfile", "updateProfile"]}
+      "0.0.1": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "findListByName", "findProfileByEmailPhone", "findTagByName", "newProfile", "profile_added_to_list_or_segment", "removeProfileFromList", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
+      "0.1.0": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "findListByName", "findProfileByEmailPhone", "findTagByName", "newProfile", "profile_added_to_list_or_segment", "removeProfileFromList", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
+      "0.1.1": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "findListByName", "findProfileByEmailPhone", "findTagByName", "newProfile", "profile_added_to_list_or_segment", "removeProfileFromList", "subscribeProfile", "unsubscribeProfile", "updateProfile"]},
+      "0.1.2": {"target": "0.1.3", "unsafeSteps": ["addProfileToList", "createList", "createProfile", "findListByName", "findProfileByEmailPhone", "findTagByName", "newProfile", "profile_added_to_list_or_segment", "removeProfileFromList", "subscribeProfile", "unsubscribeProfile", "updateProfile"]}
     },
     "@activepieces/piece-klenty": {
       "0.0.1": {"target": "0.0.4"},
@@ -6559,21 +6559,21 @@
       "0.1.2": {"target": "0.1.3"}
     },
     "@activepieces/piece-pandadoc": {
-      "0.0.1": {"target": "0.1.6"},
-      "0.0.2": {"target": "0.1.6"},
-      "0.0.3": {"target": "0.1.6"},
-      "0.0.4": {"target": "0.1.6"},
-      "0.0.5": {"target": "0.1.6"},
-      "0.0.6": {"target": "0.1.6"},
-      "0.0.7": {"target": "0.1.6"},
-      "0.0.8": {"target": "0.1.6"},
-      "0.0.9": {"target": "0.1.6"},
-      "0.1.0": {"target": "0.1.6"},
-      "0.1.1": {"target": "0.1.6"},
-      "0.1.2": {"target": "0.1.6"},
-      "0.1.3": {"target": "0.1.6"},
-      "0.1.4": {"target": "0.1.6"},
-      "0.1.5": {"target": "0.1.6"}
+      "0.0.1": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.2": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.3": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.4": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.5": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.6": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.7": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.8": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.0.9": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.0": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.1": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.2": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.3": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.4": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]},
+      "0.1.5": {"target": "0.1.6", "unsafeSteps": ["createDocumentFromTemplate"]}
     },
     "@activepieces/piece-paperform": {
       "0.0.1": {"target": "0.1.6"},
@@ -7910,15 +7910,15 @@
       "0.1.5": {"target": "0.1.6"}
     },
     "@activepieces/piece-service-now": {
-      "0.0.1": {"target": "0.2.3"},
-      "0.0.2": {"target": "0.2.3"},
-      "0.1.0": {"target": "0.2.3"},
-      "0.1.1": {"target": "0.2.3"},
-      "0.1.2": {"target": "0.2.3"},
-      "0.1.3": {"target": "0.2.3"},
-      "0.2.0": {"target": "0.2.3"},
-      "0.2.1": {"target": "0.2.3"},
-      "0.2.2": {"target": "0.2.3"}
+      "0.0.1": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.0.2": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.1.0": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.1.1": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.1.2": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.1.3": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.2.0": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.2.1": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]},
+      "0.2.2": {"target": "0.2.3", "unsafeSteps": ["attach_file_to_record"]}
     },
     "@activepieces/piece-sessions-us": {
       "0.0.1": {"target": "0.1.6"},
@@ -9729,34 +9729,34 @@
       "0.1.4": {"target": "0.1.5"}
     },
     "@activepieces/piece-wordpress": {
-      "0.3.0": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.1": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.2": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.3": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.4": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.5": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.6": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.7": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.8": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.9": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.10": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.11": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.12": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.13": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.14": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.15": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.16": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.17": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.18": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.19": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.20": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.3.21": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.0": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.1": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.2": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.3": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.4": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]},
-      "0.4.5": {"target": "0.4.6", "unsafeSteps": ["create_post", "update_post"]}
+      "0.3.0": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.1": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.2": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.3": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.4": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.5": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.6": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.7": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.8": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.9": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.10": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.11": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.12": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.13": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.14": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.15": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.16": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.17": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.18": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.19": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.20": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.3.21": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.0": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.1": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.2": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.3": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.4": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]},
+      "0.4.5": {"target": "0.4.6", "unsafeSteps": ["create_post", "get_post", "update_post"]}
     },
     "@activepieces/piece-workable": {
       "0.0.1": {"target": "0.1.6"},
