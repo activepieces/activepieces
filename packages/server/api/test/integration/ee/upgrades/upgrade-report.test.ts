@@ -1,4 +1,5 @@
 import { FlowActionType, FlowTrigger, FlowTriggerType } from '@activepieces/core-execution'
+import { apId } from '@activepieces/core-utils'
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
     BreakingChangeEdition,
@@ -6,6 +7,7 @@ import {
     BreakingChangeInstallMethod,
     FlowStatus,
     FlowVersionState,
+    McpServerType,
     PlatformRole,
     PrincipalType,
     ReleaseFeedEntry,
@@ -102,6 +104,21 @@ describe('Upgrade checks part 2', () => {
 
             const unknown = await evaluate({ platformId, check: { ...rows, entity: 'app_connection', where: [{ op: 'eq', column: 'addedInAFutureRelease', value: 1 }] } })
             expect(unknown.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+        })
+
+        it('counts rows with no platformId through their project, and never another platform\'s', async () => {
+            const { platformId, projectId } = await setupPlatform()
+            const other = await setupPlatform()
+            const projectServer = mcpServer({ platformId: null, projectId, type: McpServerType.PROJECT })
+            const platformServer = mcpServer({ platformId, projectId: null, type: McpServerType.PLATFORM })
+            const otherServer = mcpServer({ platformId: null, projectId: other.projectId, type: McpServerType.PROJECT })
+            await databaseConnection().getRepository('mcp_server').save([projectServer, platformServer, otherServer])
+
+            const result = await evaluate({ platformId, check: { kind: 'rows', entity: 'mcp_server', where: [], min: 1, subject: { field: 'connectionId', column: 'id' } } })
+
+            const ids = result.findings.map((finding) => finding.subject.connectionId)
+            expect(ids).toEqual(expect.arrayContaining([projectServer.id, platformServer.id]))
+            expect(ids).not.toContain(otherServer.id)
         })
 
         it('runs in a read-only transaction with a 5 s statement timeout', async () => {
@@ -265,6 +282,10 @@ describe('Upgrade checks part 2', () => {
 
 async function evaluate({ platformId, check }: { platformId: string, check: Record<string, unknown> }): Promise<UpgradeCheckResult> {
     return upgradeCheckEngine(app!.log).evaluate({ platformId, note: { id: 'note', release: tagAt(1), check: { schemaVersion: 1, ...check } } })
+}
+
+function mcpServer({ platformId, projectId, type }: { platformId: string | null, projectId: string | null, type: McpServerType }): Record<string, unknown> {
+    return { id: apId(), created: dayjs().toISOString(), updated: dayjs().toISOString(), platformId, projectId, type, token: apId(), disabledTools: [] }
 }
 
 async function setupPlatform(): Promise<{ platformId: string, projectId: string, ownerId: string }> {
