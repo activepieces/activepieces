@@ -49,7 +49,7 @@ export const newOutboundMessage = createTrigger({
         return;
     },
     async run(context) {
-        const notifications = extractNotifications(parseBody(context.payload.body));
+        const notifications = extractNotifications(decodeEntities(parseBody(context.payload.body)));
         return notifications.length === 0 ? [] : [notifications];
     },
 });
@@ -70,6 +70,32 @@ function parseXml(xml: string): unknown {
         return {};
     }
     return new XMLParser({ processEntities: false }).parse(xml);
+}
+
+function decodeEntities(value: unknown): unknown {
+    if (typeof value === 'string') {
+        return value.includes('&') ? value.replace(ENTITY_PATTERN, (match: string, body: string) => decodeEntity({ match, body })) : value;
+    }
+    if (Array.isArray(value)) {
+        return value.map(decodeEntities);
+    }
+    if (isRecord(value)) {
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, decodeEntities(entry)]));
+    }
+    return value;
+}
+
+function decodeEntity({ match, body }: { match: string; body: string }): string {
+    const named = NAMED_ENTITIES[body];
+    if (named !== undefined) {
+        return named;
+    }
+    const isHex = body[1] === 'x' || body[1] === 'X';
+    const code = Number.parseInt(body.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+    if (!Number.isInteger(code) || code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        return match;
+    }
+    return String.fromCodePoint(code);
 }
 
 function extractNotifications(parsed: unknown): Record<string, unknown>[] {
@@ -96,3 +122,13 @@ function pick({ value, keys }: { value: unknown; keys: string[] }): unknown {
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+const ENTITY_PATTERN = /&(amp|lt|gt|quot|apos|#\d+|#[xX][0-9a-fA-F]+);/g;
+
+const NAMED_ENTITIES: Record<string, string | undefined> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+};

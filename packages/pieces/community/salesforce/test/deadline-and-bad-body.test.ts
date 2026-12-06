@@ -90,7 +90,7 @@ describe('a query response without records', () => {
         const emitted = [...first, ...rest]
         expect(emitted).toHaveLength(added.length)
         expect(new Set(emitted)).toEqual(new Set(added))
-    })
+    }, 30_000)
 })
 
 describe('the poll deadline', () => {

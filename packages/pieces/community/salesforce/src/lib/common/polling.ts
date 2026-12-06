@@ -57,7 +57,7 @@ async function queryAllPagesOrThrow({ auth, soql, deadline }: QueryAllPagesParam
 	return records;
 }
 
-async function fetchRecordsByIds({ auth, object, ids, deadline }: FetchRecordsByIdsParams): Promise<Map<string, SalesforceRecord>> {
+async function fetchRecordsByIds({ auth, object, ids, deadline, clauses }: FetchRecordsByIdsParams): Promise<Map<string, SalesforceRecord>> {
 	const byId = new Map<string, SalesforceRecord>();
 	for (let i = 0; i < ids.length; i += FIELDS_ALL_LIMIT) {
 		if (Date.now() >= deadline) {
@@ -67,7 +67,7 @@ async function fetchRecordsByIds({ auth, object, ids, deadline }: FetchRecordsBy
 		const list = chunk.map((id) => `'${salesforceUtils.escapeSoqlValue(id)}'`).join(',');
 		const records = await queryAllPagesOrThrow({
 			auth,
-			soql: `SELECT FIELDS(ALL) FROM ${object} WHERE Id IN (${list}) LIMIT ${FIELDS_ALL_LIMIT}`,
+			soql: `SELECT FIELDS(ALL) FROM ${object}${buildWhere([`Id IN (${list})`, ...(clauses ?? [])])} LIMIT ${FIELDS_ALL_LIMIT}`,
 			deadline,
 		});
 		for (const record of records) {
@@ -150,14 +150,27 @@ async function fetchWindow({
 		buildSecondSoql: ({ secondIso, afterId }) =>
 			`SELECT Id, ${dateField} FROM ${object}${buildWhere([`${dateField} = ${secondIso}`, ...(afterId === undefined ? [] : [`Id > '${salesforceUtils.escapeSoqlValue(afterId)}'`]), ...extraClauses])} ORDER BY Id ASC LIMIT ${MAX_ROWS_PER_POLL + 1}`,
 	});
+	const untilMs = pollWindow({ lastFetchEpochMS }).untilMs;
 	const rows = toWindowRows({ records: scan.records, dateField });
-	const byId = await fetchRecordsByIds({ auth, object, ids: rows.map((row) => row.id), deadline });
+	const byId = await fetchRecordsByIds({
+		auth,
+		object,
+		ids: rows.map((row) => row.id),
+		deadline,
+		clauses: [`${dateField} < ${toSoqlDateTime(untilMs)}`, ...extraClauses],
+	});
+	const drainSecondMs = scan.part.drain?.second;
 	const items: PollItem[] = [];
 	for (const row of rows) {
 		const record = byId.get(row.id);
-		if (record !== undefined) {
-			items.push({ epochMilliSeconds: row.epoch, data: record });
+		if (record === undefined) {
+			continue;
 		}
+		const epoch = parseSalesforceDate(record[dateField]);
+		if (Number.isNaN(epoch) || epoch >= untilMs || (drainSecondMs !== undefined && secondStart(epoch) !== drainSecondMs)) {
+			continue;
+		}
+		items.push({ epochMilliSeconds: epoch, data: record });
 	}
 	return { items, sinceMs: since, part: scan.part };
 }
@@ -393,6 +406,7 @@ type FetchRecordsByIdsParams = {
 	object: string;
 	ids: string[];
 	deadline: number;
+	clauses?: string[];
 };
 
 type FetchWindowParams = {
