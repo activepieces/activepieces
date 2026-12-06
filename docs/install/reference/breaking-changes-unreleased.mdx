@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Xero 0.9.0: Update steps no longer mark documents as not sent
+
+**Update Purchase Order** and **Update Sales Invoice** used to send `SentToContact: false` on every run, so updating a purchase order or invoice that was already sent marked it as not sent in Xero. They now send `SentToContact` only when **Mark as Sent to Contact** is on; otherwise Xero keeps its current value.
+
+#### What you need to do
+
+- If a flow relied on an update step to clear the sent flag, clear it in Xero or with a **Custom API Call** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Microsoft OneDrive 0.7.0: Custom API Call only sends requests to Microsoft Graph
 
 **Custom API Call** now refuses a full URL on any host other than the Microsoft Graph host of the connection's cloud (`https://graph.microsoft.com`, or `https://graph.microsoft.us` for US Government), so your Microsoft token is never sent elsewhere. Paths such as `/root/children` work as before.
