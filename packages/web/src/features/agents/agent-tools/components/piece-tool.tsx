@@ -1,5 +1,9 @@
 import { isNil } from '@activepieces/core-utils';
-import { AgentPieceTool, mcpToolNameUtils } from '@activepieces/shared';
+import {
+  AgentPieceTool,
+  mcpToolNameUtils,
+  PieceAudienceFilter,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { Plus, Puzzle, X } from 'lucide-react';
 import { useMemo } from 'react';
@@ -44,6 +48,7 @@ export const AgentPieceToolComponent = ({
   const { metadata } = stepsHooks.useAllStepsMetadata({
     searchQuery: '',
     type: 'action',
+    audience: PieceAudienceFilter.ALL,
   });
 
   const piecesMetadata = useMemo(() => {

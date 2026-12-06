@@ -3,7 +3,7 @@ import { ApEdition, newMemberSettingsUtils, PlatformRole, ProjectType, User, Use
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { nanoid } from 'nanoid'
-import { EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm'
+import { EntityManager, In, IsNull, Not, SelectQueryBuilder } from 'typeorm'
 import { userIdentityRepository, userIdentityService } from '../authentication/user-identity/user-identity-service'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
@@ -177,6 +177,9 @@ export const userService = (log: FastifyBaseLogger) => ({
     },
     async getByIdentityId({ identityId }: GetByIdentityId): Promise<UserSchema[]> {
         return userRepo().find({ where: { identityId } })
+    },
+    async hasProvisionedMembership({ identityId }: GetByIdentityId): Promise<boolean> {
+        return userRepo().existsBy({ identityId, externalId: Not(IsNull()) })
     },
     async getOneByIdentityAndPlatform({ identityId, platformId }: GetOneByIdentityIdParams): Promise<User | null> {
         return userRepo().findOneBy({ identityId, platformId: isNil(platformId) ? IsNull() : platformId })

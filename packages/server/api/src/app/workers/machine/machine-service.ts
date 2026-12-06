@@ -72,7 +72,10 @@ export const machineService = (log: FastifyBaseLogger) => {
             await workerMachineCache().delete([request.workerId])
             await workerCapacity.invalidate()
         },
-        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<WorkerSettingsResponse> {
+        async getSettings(): Promise<WorkerSettingsResponse> {
+            return buildSettingsResponse(log)
+        },
+        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<void> {
             const existingWorker = await workerMachineCache().findOne(request.workerId)
 
             const type = isNil(assignment) ? 'SHARED' : 'DEDICATED'
@@ -87,7 +90,6 @@ export const machineService = (log: FastifyBaseLogger) => {
             if (isNil(existingWorker)) {
                 await workerCapacity.invalidate()
             }
-            return buildSettingsResponse(log)
         },
         async list(platformId: string): Promise<WorkerMachineWithStatus[]> {
             const allWorkers = await workerMachineCache().find()
