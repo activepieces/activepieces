@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Microsoft SharePoint 0.6.0: Update List Item no longer clears empty fields
+
+From Microsoft SharePoint 0.6.0, Update List Item leaves a column unchanged when its field is empty, instead of clearing it, and yes/no columns are a Yes/No dropdown that starts empty on new steps. Get Folder Contents with Root Folder now lists the document library you picked; before, it always listed the site's default library. Create Folder now adds a `/` between the parent folder and the folder name when the parent path does not end with one.
+
+#### What you need to do
+
+- If a flow relied on Update List Item clearing a column by leaving it empty, clear that column with the Custom API Call action (PATCH `/sites/{site-id}/lists/{list-id}/items/{item-id}/fields`).
+- Update List Item steps saved before 0.6.0 stored No for every yes/no column and keep sending it. Open those steps and empty the yes/no columns you do not want to change.
+- Check Get Folder Contents steps that use Root Folder with a library other than the site's default: they now return that library's items.
+
 #### Workers run one flow at a time by default
 
 `AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
