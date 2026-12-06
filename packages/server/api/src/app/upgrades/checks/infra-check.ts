@@ -37,7 +37,7 @@ async function runningVersion({ component }: { component: UpgradeCheckInfraCompo
         case UpgradeCheckInfraComponent.NODE:
             return process.versions.node
         case UpgradeCheckInfraComponent.REDIS: {
-            const info = await (await redisConnections.useExisting()).info('server')
+            const info = await withDeadline({ promise: redisConnections.useExisting().then((redis) => redis.info('server')), ms: REDIS_DEADLINE_MS })
             return /^redis_version:(\S+)/m.exec(info)?.[1] ?? null
         }
         case UpgradeCheckInfraComponent.POSTGRES:
@@ -48,6 +48,10 @@ async function runningVersion({ component }: { component: UpgradeCheckInfraCompo
             return available?.version ?? null
         }
     }
+}
+
+function withDeadline<T>({ promise, ms }: { promise: Promise<T>, ms: number }): Promise<T> {
+    return Promise.race([promise, new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms).unref())])
 }
 
 async function privilegeMatches({ privilege }: { privilege: UpgradeCheckInfraPrivilege }): Promise<UpgradeCheckMatch[]> {
@@ -116,7 +120,9 @@ const COMPONENT_NAMES: Record<UpgradeCheckInfraComponent, string> = {
     [UpgradeCheckInfraComponent.NODE]: 'Node.js',
 }
 
-export const infraCheck = { evaluate, createExtensionMatches }
+const REDIS_DEADLINE_MS = 5000
+
+export const infraCheck = { evaluate, createExtensionMatches, withDeadline }
 
 type VersionRow = {
     version: string | null
