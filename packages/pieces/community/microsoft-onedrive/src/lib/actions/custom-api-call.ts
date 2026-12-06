@@ -118,7 +118,7 @@ export const onedriveCustomApiCall = createAction({
       },
       queryParams: stringRecord({ value: propsValue.queryParams }),
       timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: propsValue.followRedirects === true,
+      followRedirects: propsValue.followRedirects !== false,
       body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
       responseType: propsValue.response_is_binary ? ('arraybuffer' as const) : ('json' as const),
       redactBodyInErrors: true,
