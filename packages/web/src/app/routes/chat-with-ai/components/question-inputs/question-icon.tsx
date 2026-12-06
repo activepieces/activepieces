@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import {
   BarChart3,
   Bell,
@@ -82,8 +83,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { forwardRef, KeyboardEvent } from 'react';
 
+import { LogoPlate } from '@/components/custom/logo-plate';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { Input } from '@/components/ui/input';
 import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../../lib/message-parsers';
@@ -224,3 +230,133 @@ export function OptionIcon({
     </span>
   );
 }
+
+export const ChoiceTile = forwardRef<HTMLButtonElement, ChoiceTileProps>(
+  function ChoiceTile(
+    { selected, label, piece, icon, tabIndex, onSelect, onKeyDown },
+    ref,
+  ) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        tabIndex={tabIndex}
+        onClick={onSelect}
+        onKeyDown={onKeyDown}
+        onBlur={(e) => delete e.currentTarget.dataset.quiet}
+        className={cn(TILE_CLASS, selected && TILE_SELECTED_CLASS)}
+      >
+        <ChoiceLead piece={piece} icon={icon} />
+        <TextWithTooltip tooltipMessage={label}>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+        </TextWithTooltip>
+      </button>
+    );
+  },
+);
+
+export function ChoiceCustomTile({
+  open,
+  value,
+  tabIndex,
+  onOpen,
+  onChange,
+  onKeyDown,
+  onFieldKeyDown,
+  itemRef,
+}: ChoiceCustomTileProps) {
+  if (open) {
+    return (
+      <div
+        className={cn(
+          TILE_CLASS,
+          TILE_SELECTED_CLASS,
+          'cursor-text focus-within:ring-1 focus-within:ring-gray-8',
+        )}
+      >
+        <Plus aria-hidden className="size-4 shrink-0 text-gray-9" />
+        <Input
+          ref={itemRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onFieldKeyDown}
+          placeholder={t('Something else…')}
+          aria-label={t('Something else…')}
+          className="h-5 flex-1 border-0 bg-transparent p-0 text-sm text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+        />
+      </div>
+    );
+  }
+  return (
+    <button
+      ref={itemRef}
+      type="button"
+      role="radio"
+      aria-checked={false}
+      tabIndex={tabIndex}
+      onClick={onOpen}
+      onKeyDown={onKeyDown}
+      className={cn(TILE_CLASS, 'border-dashed border-gray-7 text-gray-9')}
+    >
+      <Plus aria-hidden className="size-4 shrink-0 text-gray-9" />
+      <span>{t('Something else…')}</span>
+    </button>
+  );
+}
+
+export function ChoiceLead({ piece, icon }: { piece?: string; icon?: string }) {
+  if (piece) return <PieceChoiceLogo piece={piece} />;
+  return (
+    <span
+      aria-hidden
+      className="flex size-5.5 shrink-0 items-center justify-center"
+    >
+      {icon && (
+        <DynamicLucideIcon name={icon} className="size-4 text-gray-11" />
+      )}
+    </span>
+  );
+}
+
+function PieceChoiceLogo({ piece }: { piece: string }) {
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(piece),
+  });
+  return (
+    <LogoPlate
+      src={summary?.logoUrl}
+      alt=""
+      size="xs"
+      className="size-5.5 bg-transparent"
+      innerClassName="p-0"
+    />
+  );
+}
+
+const TILE_CLASS =
+  'flex h-14 min-w-0 grow basis-50 cursor-pointer items-center gap-3 rounded-lg border border-gray-6 px-3.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0';
+
+const TILE_SELECTED_CLASS = 'border-accent-5 bg-accent-2 hover:bg-accent-2';
+
+type ChoiceTileProps = {
+  selected: boolean;
+  label: string;
+  piece?: string;
+  icon?: string;
+  tabIndex?: number;
+  onSelect: () => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
+};
+
+type ChoiceCustomTileProps = {
+  open: boolean;
+  value: string;
+  tabIndex?: number;
+  onOpen: () => void;
+  onChange: (value: string) => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
+  onFieldKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  itemRef: (el: HTMLElement | null) => void;
+};
