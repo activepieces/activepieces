@@ -25,25 +25,37 @@ export const convertDocumentToPdf = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{
+			key: 'source',
+			display: 'section',
+			label: 'Source',
+			icon: 'file',
+			props: ['sourceType', 'sourceUrl', 'sourceFile', 'sourceInfo', 'extraImageUrls'],
+		},
+	],
 	props: {
 		sourceType: Property.StaticDropdown({
 			displayName: 'Source Type',
+			description: 'What kind of file you are converting.',
 			required: true,
 			defaultValue: 'document',
+			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Document (DOC, DOCX, RTF, TXT, XPS)', value: 'document' },
-					{ label: 'Spreadsheet (CSV, XLS, XLSX)', value: 'spreadsheet' },
-					{ label: 'Images (JPG, PNG, TIFF...)', value: 'image' },
+					{ label: 'Document', description: 'Word, RTF, TXT', value: 'document' },
+					{ label: 'Spreadsheet', description: 'CSV, XLS, XLSX', value: 'spreadsheet' },
+					{ label: 'Images', description: 'JPG, PNG, TIFF', value: 'image' },
 				],
 			},
 		}),
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		extraImageUrls: Property.Array({
 			displayName: 'More Image URLs',
-			description: 'Images only: more public image links, added as further pages after the first image.',
+			description: 'Images only: more image links, each added as a page.',
 			required: false,
 		}),
 		...pdfCoProps.httpAuth(),
