@@ -1,7 +1,9 @@
 import { FlowActionType, FlowTrigger, FlowTriggerType } from '@activepieces/core-execution'
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
+    BreakingChangeEdition,
     BreakingChangeImpact,
+    BreakingChangeInstallMethod,
     FlowStatus,
     FlowVersionState,
     PlatformRole,
@@ -185,6 +187,25 @@ describe('Upgrade checks part 2', () => {
             expect(report.items[2]).toMatchObject({ runnableFrom: tagAt(1) })
         })
 
+        it('never drops a note because of install method or edition, and passes affects through for the page to filter', async () => {
+            const ctx = await createTestContext(app!)
+            for (const name of ENV_MARKERS) {
+                vi.stubEnv(name, undefined)
+            }
+            const helmOnly = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] }
+            const ceOnly = { editions: [BreakingChangeEdition.CE] }
+            feed.entries = [entry({ tag: tagAt(1), notes: [note({ id: 'helm-only', affects: helmOnly }), note({ id: 'every-method', affects: ceOnly }), note({ id: 'no-affects' })] })]
+
+            const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report', { target: tagAt(1) }))?.json())
+
+            expect(report.installMethod).toBe(UpgradeInstallMethod.OTHER)
+            expect(report.items.filter((item) => ['helm-only', 'every-method', 'no-affects'].includes(item.noteId)).map((item) => [item.noteId, item.affects])).toEqual([
+                ['helm-only', helmOnly],
+                ['every-method', ceOnly],
+                ['no-affects', undefined],
+            ])
+        })
+
         it('evaluates at most 200 checks, counting each check inside a composite, and returns the rest as review', async () => {
             const ctx = await createTestContext(app!)
             const composite = note({ id: 'composite', check: { schemaVersion: 1, kind: 'anyOf', checks: [envPresent, envPresent, { kind: 'allOf', checks: [envPresent] }] } })
@@ -297,8 +318,8 @@ function entry({ tag, kind = ReleaseKind.MINOR, notes }: { tag: string, kind?: R
     }
 }
 
-function note({ id, check }: { id: string, check?: Record<string, unknown> }): ReleaseNote {
-    return { id, title: `${id} changed`, impact: BreakingChangeImpact.FLOWS_FAIL, body: 'What you need to do.', ...(check === undefined ? {} : { check }) }
+function note({ id, check, affects }: { id: string, check?: Record<string, unknown>, affects?: ReleaseNote['affects'] }): ReleaseNote {
+    return { id, title: `${id} changed`, impact: BreakingChangeImpact.FLOWS_FAIL, body: 'What you need to do.', ...(check === undefined ? {} : { check }), ...(affects === undefined ? {} : { affects }) }
 }
 
 const TEST_ENV = 'AP_UPGRADE_REPORT_TEST_FLAG'
