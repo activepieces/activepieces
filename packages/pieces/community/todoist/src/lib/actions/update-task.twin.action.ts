@@ -13,7 +13,7 @@ export const todoistUpdateTaskAiAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Updates content, description, labels, priority, or due date on an existing Todoist task identified by task_id. Use to edit a task you already have the ID for (resolve a name via Find Task first); only the fields you pass are changed. This endpoint cannot change a task\'s project or section — use Move Task for that. Idempotent: re-sending the same values yields the same end state.',
+      'Updates content, description, labels, priority, or due date on an existing Todoist task identified by task_id. Use to edit a task you already have the ID for (resolve a name via Find Task first); only the fields you pass are changed; an empty labels list keeps the current labels, set clear_labels to true to remove them all. This endpoint cannot change a task\'s project or section — use Move Task for that. Idempotent: re-sending the same values yields the same end state.',
     idempotent: true,
   },
   outputSchema: updateTaskActionOutputSchema,
@@ -41,6 +41,12 @@ export const todoistUpdateTaskAiAction = createAction({
       description:
         "The task's labels (a list of names that may represent either personal or shared labels)",
     }),
+    clear_labels: Property.Checkbox({
+      displayName: 'Remove All Labels',
+      description: 'Clears every label on the task. labels is then ignored.',
+      required: false,
+      defaultValue: false,
+    }),
     priority: Property.Number({
       displayName: 'Priority',
       description: 'Task priority from 1 (normal) to 4 (urgent)',
@@ -56,7 +62,7 @@ export const todoistUpdateTaskAiAction = createAction({
 
   async run({ auth, propsValue }) {
     const token = auth.access_token;
-    const { task_id, content, description, priority, due_date } = propsValue;
+    const { task_id, content, description, priority, due_date, clear_labels } = propsValue;
     const labels = propsValue.labels as string[];
 
     assertNotNullOrUndefined(token, 'token');
@@ -66,6 +72,7 @@ export const todoistUpdateTaskAiAction = createAction({
       content,
       description,
       labels,
+      clear_labels,
       priority,
       due_date,
     });

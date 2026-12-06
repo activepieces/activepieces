@@ -28,6 +28,8 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
     const { readFileSync } = await import('node:fs');
     globalThis.require = createRequire(${JSON.stringify(entryUrl)});
     const source = readFileSync(${JSON.stringify(realCodePath)}, 'utf8');
+    const stepModuleUrl = ${JSON.stringify(entryUrl)};
+    const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
     const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
     const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
     let mod;
@@ -39,12 +41,12 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
             if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
                 throw error;
             }
-            mod = await import(${JSON.stringify(asyncModuleRetryUrl)});
+            mod = await import(asyncModuleRetryUrl);
         }
     }
     else {
         try {
-            mod = await import(${JSON.stringify(entryUrl)});
+            mod = await import(stepModuleUrl);
         }
         catch (error) {
             const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
