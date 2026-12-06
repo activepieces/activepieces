@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ChatEmptyState,
@@ -58,9 +58,48 @@ describe('ChatEmptyState', () => {
   });
 });
 
-function renderEmptyState({ onboarding }: { onboarding: boolean }) {
+describe('ChatEmptyState suggestions', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    role.admin = true;
+  });
+
+  it('suggests admin questions on a platform admin page for an admin', () => {
+    renderEmptyState({ onboarding: false, path: '/platform/users' });
+
+    expect(screen.getByText('What can an operator do?')).toBeTruthy();
+    expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
+  });
+
+  it('keeps the general suggestions on a project page', () => {
+    renderEmptyState({ onboarding: false, path: '/projects/p1/automations' });
+
+    expect(screen.getByText('Build me a flow for new leads')).toBeTruthy();
+    expect(screen.queryByText('What can an operator do?')).toBeNull();
+  });
+});
+
+function renderEmptyState({
+  onboarding,
+  path = '/',
+}: {
+  onboarding: boolean;
+  path?: string;
+}) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <ChatEmptyState
         incognito={false}
         hasInput={false}

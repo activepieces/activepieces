@@ -310,13 +310,24 @@ export const AgentPromptOverride = z.object({
 })
 export type AgentPromptOverride = z.infer<typeof AgentPromptOverride>
 
-export const AgentPageContext = z.object({
+export const ResourcePageContext = z.object({
     kind: z.enum(ApResourceKind),
     id: ApId,
     projectId: ApId,
     label: z.string().max(200).optional(),
     stepName: z.string().max(128).optional(),
 })
+export type ResourcePageContext = z.infer<typeof ResourcePageContext>
+
+export const PLATFORM_ADMIN_PAGE_KIND = 'platform-admin'
+
+export const AdminPageContext = z.object({
+    kind: z.literal(PLATFORM_ADMIN_PAGE_KIND),
+    doc: z.string().max(100).optional(),
+})
+export type AdminPageContext = z.infer<typeof AdminPageContext>
+
+export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext])
 export type AgentPageContext = z.infer<typeof AgentPageContext>
 
 export const ResolvedAgentFlowTool = z.object({
@@ -340,7 +351,8 @@ export const ExecuteAgentRunJobData = z.object({
     userMessage: z.string(),
     source: z.enum(AgentRunSource).optional(),
     messageSource: z.enum(['onboarding']).optional(),
-    pageContext: AgentPageContext.optional(),
+    pageContext: ResourcePageContext.optional(),
+    adminPageContext: AdminPageContext.optional(),
     agentId: z.string().optional(),
     flowId: z.string().optional(),
     flowRunId: z.string().optional(),
