@@ -4,7 +4,7 @@ import { flowStructureUtil } from '../util/flow-structure-util'
 import { DeleteBranchRequest } from '.'
 
 function _deleteBranch(flowVersion: FlowVersion, request: DeleteBranchRequest): FlowVersion {
-    return flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
+    return flowStructureUtil.transferFlowInPlace(flowVersion, (parentStep) => {
         if (parentStep.name !== request.stepName || !flowStructureUtil.isBranchedAction(parentStep)) {
             return parentStep
         }

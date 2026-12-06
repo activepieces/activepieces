@@ -47,7 +47,7 @@ function _updateTrigger(flowVersion: FlowVersion, request: UpdateTriggerRequest)
     const existingSampleData = trigger.type === FlowTriggerType.PIECE ? trigger.settings.sampleData : undefined
     const updatedTrigger = createTrigger(request.name, request, trigger.nextAction, existingSampleData)
     const finalTrigger = updateStepUtil.preserveLastUpdatedDate({ existingStep: trigger, updatedStep: updatedTrigger })
-    const next = flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
+    const next = flowStructureUtil.transferFlowInPlace(flowVersion, (parentStep) => {
         if (parentStep.name === request.name) {
             return finalTrigger
         }

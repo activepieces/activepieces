@@ -146,12 +146,17 @@ function transferFlow<T extends Step>(
     flowVersion: FlowVersion,
     transferFunction: (step: T) => T,
 ): FlowVersion {
-    const clonedFlow = JSON.parse(JSON.stringify(flowVersion))
-    clonedFlow.trigger = transferStep(
-        clonedFlow.trigger,
-        transferFunction,
-    ) as FlowTrigger
-    return clonedFlow
+    return transferFlowInPlace(JSON.parse(JSON.stringify(flowVersion)), transferFunction)
+}
+
+function transferFlowInPlace<T extends Step>(
+    flowVersion: FlowVersion,
+    transferFunction: (step: T) => T,
+): FlowVersion {
+    return {
+        ...flowVersion,
+        trigger: transferStep(flowVersion.trigger, transferFunction) as FlowTrigger,
+    }
 }
 
 function getAllSteps(step: Step): Step[] {
@@ -377,6 +382,7 @@ export const flowStructureUtil = {
     getStepNumber,
     transferStep,
     transferFlow,
+    transferFlowInPlace,
     getStepOrThrow,
     getActionOrThrow,
     getTriggerOrThrow,

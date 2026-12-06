@@ -7,7 +7,7 @@ import { MoveBranchRequest } from '.'
 const isIndexWithinBounds = (index: number, arrayLength: number) => index >= 0 && index < arrayLength
 
 export function _moveBranch(flowVersion: FlowVersion, request: MoveBranchRequest): FlowVersion {
-    return flowStructureUtil.transferFlow(flowVersion, (stepToUpdate) => {
+    return flowStructureUtil.transferFlowInPlace(flowVersion, (stepToUpdate) => {
         if (stepToUpdate.name !== request.stepName || !flowStructureUtil.isBranchedAction(stepToUpdate)) {
             return stepToUpdate
         }
