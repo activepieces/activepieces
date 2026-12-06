@@ -1,5 +1,5 @@
 import { UPGRADE_ROWS_EXCLUSIONS, UpgradeCheckKind, UpgradeFindingSubjectField, UpgradeRowsCheck, upgradeRowsRules } from '@activepieces/shared'
-import { EntityShape, ReadableColumnKind, readableEntities, ReadableEntityCatalog } from '../../../../src/app/upgrades/checks/readable-entities'
+import { EntityShape, ReadableColumnKind, readableEntities, ReadableEntityCatalog, ReadableEntityScope } from '../../../../src/app/upgrades/checks/readable-entities'
 
 let catalog: ReadableEntityCatalog
 
@@ -38,6 +38,20 @@ describe('readable entities from the TypeORM metadata', () => {
         expect(derived.staleExclusions).toContain('flow_run')
         expect(derived.staleExclusions).toHaveLength(Object.keys(UPGRADE_ROWS_EXCLUSIONS).length)
         expect(derived.readable.find((readable) => readable.name === 'app_connection')?.columns.map((column) => column.name)).toEqual(['platformId', 'pieceName'])
+    })
+
+    it('scopes an entity with both platformId and projectId through either one', () => {
+        const derived = readableEntities.derive({ entities: [
+            entity({ name: 'both', columns: ['platformId', 'projectId'] }),
+            entity({ name: 'platform_only', columns: ['platformId'] }),
+            entity({ name: 'project_only', columns: ['projectId'] }),
+        ] })
+        expect(derived.readable.map((readable) => [readable.name, readable.scope])).toEqual([
+            ['both', ReadableEntityScope.PLATFORM_OR_PROJECT],
+            ['platform_only', ReadableEntityScope.PLATFORM],
+            ['project_only', ReadableEntityScope.PROJECT],
+        ])
+        expect(catalog.readable.find((readable) => readable.name === 'mcp_server')?.scope).toBe(ReadableEntityScope.PLATFORM_OR_PROJECT)
     })
 
     it('accepts a readable rows check and explains every other one', () => {
