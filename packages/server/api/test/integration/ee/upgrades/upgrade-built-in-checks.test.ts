@@ -46,6 +46,7 @@ describe('Built-in upgrade checks', () => {
         const ctx = await createTestContext(app!)
         feed.entries = [
             entry({ tag: running, migrations: { blocking: 9, background: 0, breaking: ['AlreadyRan1700000000000'] } }),
+            entry({ tag: `${running}-hotfix.1`, migrations: { blocking: 9, background: 0, breaking: ['AlreadyRan1700000000000'] } }),
             entry({ tag: tagAt(1), migrations: { blocking: 2, background: 1, breaking: [] } }),
             entry({ tag: tagAt(2), migrations: { blocking: 0, background: 0, breaking: [] } }),
             entry({ tag: tagAt(3), migrations: { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] } }),
@@ -74,11 +75,11 @@ describe('Built-in upgrade checks', () => {
         expect(report.items.filter((item) => item.noteId.startsWith('built-in/'))).toEqual([])
     })
 
-    it('blocks the upgrade when statement_timeout is set on the session or the role and the target runs migrations', async () => {
+    it('blocks the upgrade when the effective statement_timeout is set and the target runs migrations, honouring a more specific override', async () => {
         const ctx = await createTestContext(app!)
         feed.entries = [entry({ tag: tagAt(1), migrations: { blocking: 3, background: 1, breaking: [] } })]
 
-        await databaseConnection().query('SET statement_timeout = 0')
+        await databaseConnection().query('RESET statement_timeout')
         const unset = timeoutItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
         expect(unset).toMatchObject({ status: UpgradeReportItemStatus.PASS, impact: BreakingChangeImpact.BLOCKS_UPGRADE, release: tagAt(1), findings: [] })
 
@@ -87,20 +88,25 @@ describe('Built-in upgrade checks', () => {
             const onSession = timeoutItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
             expect(onSession?.status).toBe(UpgradeReportItemStatus.AFFECTED)
             expect(onSession?.findings).toEqual([expect.objectContaining({ checkId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE })])
-            expect(onSession?.findings[0].detail).toBe('statement_timeout is 30s on the app\'s database session, and this upgrade runs 4 migrations. Postgres cancels any statement that runs longer, so set statement_timeout to 0 for the database role before upgrading')
+            expect(onSession?.findings[0].detail).toBe('statement_timeout is 30s in the current session for the app\'s database connection, which runs 3 blocking and 1 background migrations. Postgres cancels any statement that runs longer, so set statement_timeout to 0 for that database role before upgrading')
         }
         finally {
-            await databaseConnection().query('SET statement_timeout = 0')
+            await databaseConnection().query('RESET statement_timeout')
         }
 
+        const [{ database }]: { database: string }[] = await databaseConnection().query('SELECT quote_ident(current_database()) AS "database"')
         try {
             await databaseConnection().query('ALTER ROLE CURRENT_USER SET statement_timeout = \'2min\'')
             const onRole = timeoutItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
             expect(onRole?.status).toBe(UpgradeReportItemStatus.AFFECTED)
-            expect(onRole?.findings[0].detail).toContain('statement_timeout is 2min on the role, and this upgrade runs 4 migrations')
+            expect(onRole?.findings[0].detail).toContain('statement_timeout is 2min on the role for the app\'s database connection, which runs 3 blocking and 1 background migrations.')
+
+            await databaseConnection().query(`ALTER ROLE CURRENT_USER IN DATABASE ${database} SET statement_timeout = 0`)
+            expect(timeoutItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.status).toBe(UpgradeReportItemStatus.PASS)
         }
         finally {
             await databaseConnection().query('ALTER ROLE CURRENT_USER RESET statement_timeout')
+            await databaseConnection().query(`ALTER ROLE CURRENT_USER IN DATABASE ${database} RESET statement_timeout`)
         }
     })
 
@@ -113,7 +119,7 @@ describe('Built-in upgrade checks', () => {
             expect(timeoutItem({ report: await reportFor({ ctx, target: tagAt(1) }) })).toBeUndefined()
         }
         finally {
-            await databaseConnection().query('SET statement_timeout = 0')
+            await databaseConnection().query('RESET statement_timeout')
         }
     })
 
