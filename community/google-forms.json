@@ -47,6 +47,7 @@
   "description": "Receive form responses from Google Forms",
   "triggers.new_response.description": "Triggers when someone submits a response to the form. Can also trigger when a respondent edits their response.",
   "triggers.new_response.displayName": "New Response",
+  "triggers.new_response.propertyGroups[key=source].label": "Watch",
   "triggers.new_response.props.form_id.description": "The form to watch for new responses.",
   "triggers.new_response.props.form_id.displayName": "Form",
   "triggers.new_response.props.include_team_drives.description": "Also include forms stored in shared drives.",

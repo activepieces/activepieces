@@ -1,7 +1,7 @@
 {
-  "description": "AI Driven Pop-up Builder that can convert visitors into customers,increase subscriber count, and skyrocket sales.",
-  "triggers.newLead.description": "Triggers when a new lead is obtained from popup.",
+  "description": "AI popup builder that turns website visitors into leads and customers.",
+  "triggers.newLead.description": "Triggers when a Poper popup captures a new lead.",
   "triggers.newLead.displayName": "New Lead",
-  "triggers.newLead.props.markdown.description": "\n1. Log in to your [Poper Account](https://app.poper.ai/).\n2. Click on the popup for which you want to set up a trigger.\n3. On the left-side menu, click on Integrations and search for **Webhook**.\n4. Enter an appropriate webhook name and paste the following URL:\n  ```text\n  {{webhookUrl}}\n  ```\n",
+  "triggers.newLead.props.markdown.description": "1. In [Poper](https://app.poper.ai/), open your popup and click **Edit Popup**.\n2. Open the **Integrations** tab and choose **Webhooks**.\n3. Name the webhook and paste this URL:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Click **Connect**, then save the popup.\n",
   "triggers.newLead.props.markdown.displayName": "Markdown"
 }

@@ -1,8 +1,10 @@
 {
-  "actions.advanced_mapping.description": "Map data from one format to another",
+  "actions.advanced_mapping.description": "Rename, pick or nest fields from earlier steps into one object.",
   "actions.advanced_mapping.displayName": "Advanced Mapping",
-  "actions.advanced_mapping.props.mapping.description": "The mapping to use",
+  "actions.advanced_mapping.props.instructions.description": "This step returns the object below, with inserted values filled in.",
+  "actions.advanced_mapping.props.instructions.displayName": "Markdown",
+  "actions.advanced_mapping.props.mapping.description": "Keys become output fields. Put inserted text values in \"quotes\".",
   "actions.advanced_mapping.props.mapping.displayName": "Mapping",
-  "description": "tools to manipulate data structure",
+  "description": "Reshape data from earlier steps into a new object.",
   "displayName": "Data Mapper"
 }
