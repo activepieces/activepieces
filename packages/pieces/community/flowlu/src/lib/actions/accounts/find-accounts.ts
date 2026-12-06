@@ -17,9 +17,12 @@ export const findAccountsAction = createAction({
     idempotent: true,
   },
   props: {
-    search: flowluSharedProps.search(
-      'Text to look for in account names and other text fields, such as "Acme". Leave empty to list all.'
-    ),
+    search: {
+      ...flowluSharedProps.search(
+        'Matches names and other text fields. Empty lists all.'
+      ),
+      placeholder: 'Acme',
+    },
     account_type: Property.StaticDropdown({
       displayName: 'Account Type',
       description: 'Only contacts, only organizations, or both.',
@@ -36,8 +39,7 @@ export const findAccountsAction = createAction({
     }),
     owner_id: Property.ShortText({
       displayName: 'Owner User ID',
-      description:
-        'Only accounts owned by this user. Numeric user ID from List Users.',
+      description: 'Numeric user ID, from List Users.',
       required: false,
     }),
     include_inactive: Property.Checkbox({
@@ -50,6 +52,22 @@ export const findAccountsAction = createAction({
     page: flowluSharedProps.page(),
     limit: flowluSharedProps.limit(),
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['search', 'account_type', 'owner_id', 'include_inactive'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   outputSchema: accountListOutputSchema,
   async run(context) {
     const type = context.propsValue.account_type;
