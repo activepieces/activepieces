@@ -201,7 +201,7 @@ describe('pieceInputPlan.labelChoices', () => {
 
 describe('pieceInputPlan.chosenValues', () => {
     it('maps a picked name back to its option value and leaves an unknown answer as written', () => {
-        const choices = { provider: pieceInputPlan.labelChoices({ options: [{ label: 'OpenAI', value: { provider: 'openai' } }] }) }
+        const choices = { provider: { options: pieceInputPlan.labelChoices({ options: [{ label: 'OpenAI', value: { provider: 'openai' } }] }), open: false } }
 
         expect(pieceInputPlan.chosenValues({ filled: { provider: 'OpenAI' }, choices })).toEqual({ provider: { provider: 'openai' } })
         expect(pieceInputPlan.chosenValues({ filled: { provider: 'openai' }, choices })).toEqual({ provider: 'openai' })

@@ -1,12 +1,13 @@
 import { PredefinedInputsStructure } from '@activepieces/core-piece-types'
 import { isNil, omit, spreadIfDefined } from '@activepieces/core-utils'
-import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { PieceProperty, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { generateText, JSONParseError, LanguageModel, NoObjectGeneratedError, Output, zodSchema } from 'ai'
 import { z } from 'zod'
 import { PropertyResolutionResult } from '../../../mcp/tools/mcp-utils'
-import { DropdownChoice, DynamicSchemaResolver, pieceInputPlan } from './piece-input-plan'
+import { DropdownChoices, DynamicSchemaResolver, pieceInputPlan } from './piece-input-plan'
 
 const MAX_DYNAMIC_DEPTH = 3
+const MAX_OPTION_VALUE_LENGTH = 120
 
 const CHOOSABLE_TYPES = [
     PropertyType.DROPDOWN,
@@ -27,8 +28,9 @@ async function fillInput({ action, instruction, predefinedInput, ports }: FillIn
             schema,
             prompt: extractionPrompt({ instruction, propertyNames, resolvedInput, choices }),
         })
-        const chosen = pieceInputPlan.chosenValues({ filled, choices })
-        resolvedInput = { ...resolvedInput, ...omit(withoutTemplatesOrNulls(filled), ['auth']), ...chosen, ...pinned }
+        const cleaned = omit(withoutTemplatesOrNulls(filled), ['auth'])
+        const chosen = withoutTemplatesOrNulls(pieceInputPlan.chosenValues({ filled: cleaned, choices }))
+        resolvedInput = { ...resolvedInput, ...cleaned, ...chosen, ...pinned }
     }
     return resolvedInput
 }
@@ -55,11 +57,15 @@ async function choicesFor({ action, propertyNames, resolvedInput, ports }: {
     propertyNames: string[]
     resolvedInput: Record<string, unknown>
     ports: FillInputPorts
-}): Promise<Record<string, DropdownChoice[]>> {
+}): Promise<Record<string, DropdownChoices>> {
     const choosable = propertyNames.filter((name) => CHOOSABLE_TYPES.includes(action.properties[name].type))
     const resolved = await Promise.all(choosable.map(async (propertyName) => {
         const options = await optionsFor({ action, ports, propertyName, resolvedInput })
-        return isNil(options) || options.length === 0 ? null : ([propertyName, pieceInputPlan.labelChoices({ options })] as const)
+        if (isNil(options) || options.length === 0) {
+            return null
+        }
+        const choices: DropdownChoices = { options: pieceInputPlan.labelChoices({ options }), open: mayListOnlySomeOptions(action.properties[propertyName]) }
+        return [propertyName, choices] as const
     }))
     return Object.fromEntries(resolved.filter((entry) => !isNil(entry)))
 }
@@ -76,6 +82,10 @@ async function optionsFor({ action, ports, propertyName, resolvedInput }: {
     }
     const result = await resolveFor({ action, ports, propertyName, resolvedInput }).catch(() => null)
     return result?.status === 'options' ? result.options : null
+}
+
+function mayListOnlySomeOptions(property: PieceProperty): boolean {
+    return 'refreshOnSearch' in property && property.refreshOnSearch === true
 }
 
 function withoutTemplatesOrNulls(filled: Record<string, unknown>): Record<string, unknown> {
@@ -105,16 +115,18 @@ function extractionPrompt({ instruction, propertyNames, resolvedInput, choices }
     instruction: string
     propertyNames: string[]
     resolvedInput: Record<string, unknown>
-    choices: Record<string, DropdownChoice[]>
+    choices: Record<string, DropdownChoices>
 }): string {
     const known = omit(resolvedInput, ['auth'])
+    const openNames = Object.keys(choices).filter((propertyName) => choices[propertyName].open)
     return [
         `Fill in the inputs "${propertyNames.join('", "')}" for an action the user asked to run.`,
         '',
         'WHAT THE USER ASKED FOR:',
         instruction,
         ...Object.keys(known).length === 0 ? [] : ['', 'ALREADY DECIDED, stay consistent with these:', JSON.stringify(known, null, 2)],
-        ...Object.keys(choices).length === 0 ? [] : ['', 'ALLOWED OPTIONS, answer with one of these option names exactly as written:', JSON.stringify(optionNames(choices), null, 2)],
+        ...Object.keys(choices).length === 0 ? [] : ['', 'ALLOWED OPTIONS, answer with one of these option names exactly as written. Each name is followed by the value it stands for:', ...optionLines(choices)],
+        ...openNames.length === 0 ? [] : [`The options for "${openNames.join('", "')}" may be incomplete: prefer an option name, but an exact ID or value is also accepted when none of the names fits.`],
         '',
         'RULES:',
         '- Every required input must be present. Infer a sensible value from the instruction rather than leaving it out.',
@@ -123,8 +135,19 @@ function extractionPrompt({ instruction, propertyNames, resolvedInput, choices }
     ].join('\n')
 }
 
-function optionNames(choices: Record<string, DropdownChoice[]>): Record<string, string[]> {
-    return Object.fromEntries(Object.entries(choices).map(([propertyName, propertyChoices]) => [propertyName, propertyChoices.map((choice) => choice.label)]))
+function optionLines(choices: Record<string, DropdownChoices>): string[] {
+    return Object.entries(choices).flatMap(([propertyName, { options }]) => [
+        `${propertyName}:`,
+        ...options.map((option) => `  ${JSON.stringify(option.label)} → ${describeValue(option.value)}`),
+    ])
+}
+
+function describeValue(value: unknown): string {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        return String(value)
+    }
+    const json = JSON.stringify(value) ?? String(value)
+    return json.length > MAX_OPTION_VALUE_LENGTH ? `${json.slice(0, MAX_OPTION_VALUE_LENGTH)}…` : json
 }
 
 function modelCompleter(model: LanguageModel): CompleteObject {

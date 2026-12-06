@@ -156,6 +156,30 @@ describe('pieceInputFiller.fillInput', () => {
         expect(input).toEqual({ channel: 'C1' })
     })
 
+    it('shows each option name with its value so an ID from the instruction can be matched', async () => {
+        const bases: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [
+                { label: 'Main', value: 'appABC' },
+                { label: 'Main', value: 'appXYZ' },
+                { label: 'Big', value: { id: 'x', blob: 'y'.repeat(500) } },
+            ],
+        })
+        const ports = portsWith([{ base: 'Main (2)' }], bases)
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ base: prop({ type: PropertyType.DROPDOWN, required: true }) })),
+            instruction: 'use base appXYZ',
+            ports,
+        })
+
+        expect(ports.prompts[0]).toContain('"Main" → appABC')
+        expect(ports.prompts[0]).toContain('"Main (2)" → appXYZ')
+        expect(ports.prompts[0]).toContain('"Big" → {"id":"x"')
+        expect(ports.prompts[0]).not.toContain('y'.repeat(200))
+        expect(input).toEqual({ base: 'appXYZ' })
+    })
+
     it('offers an object-valued dropdown as an enum of option names and sends the chosen object', async () => {
         const providers: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
             status: 'options',
@@ -233,6 +257,66 @@ describe('pieceInputFiller.fillInput', () => {
         expect(schemas[0].safeParse({ channel: 'anything' }).success).toBe(true)
         expect(schemas[0].safeParse({ channel: 7 }).success).toBe(true)
         expect(input).toEqual({ channel: 'C9' })
+    })
+
+    it('keeps a searchable dropdown open to an exact ID beyond the listed first page', async () => {
+        const firstPage: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [{ label: 'Ada', value: 'CUST-1' }],
+        })
+        const schemas: z.ZodObject[] = []
+        const prompts: string[] = []
+        const ports: FillInputPorts = {
+            resolveProperty: firstPage,
+            completeObject: ({ schema, prompt }) => {
+                schemas.push(schema)
+                prompts.push(prompt)
+                return Promise.resolve({ customer: 'CUST-OLD-9' })
+            },
+        }
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ customer: prop({ type: PropertyType.DROPDOWN, required: true, refreshOnSearch: true }) })),
+            instruction: 'bill customer CUST-OLD-9',
+            ports,
+        })
+
+        expect(schemas[0].safeParse({ customer: 'Ada' }).success).toBe(true)
+        expect(schemas[0].safeParse({ customer: 'CUST-OLD-9' }).success).toBe(true)
+        expect(prompts[0]).toContain('may be incomplete')
+        expect(input).toEqual({ customer: 'CUST-OLD-9' })
+    })
+
+    it('maps a listed name of a searchable dropdown to its value and keeps a fully listed one strict', async () => {
+        const firstPage: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [{ label: 'Ada', value: { id: 'CUST-1' } }],
+        })
+        const schemas: z.ZodObject[] = []
+        const prompts: string[] = []
+        const ports: FillInputPorts = {
+            resolveProperty: firstPage,
+            completeObject: ({ schema, prompt }) => {
+                schemas.push(schema)
+                prompts.push(prompt)
+                return Promise.resolve({ customer: 'Ada', plan: 'Ada' })
+            },
+        }
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({
+                customer: prop({ type: PropertyType.MULTI_SELECT_DROPDOWN, required: true, refreshOnSearch: true }),
+                plan: prop({ type: PropertyType.DROPDOWN, required: true }),
+            })),
+            instruction: 'bill Ada',
+            ports,
+        })
+
+        expect(schemas[0].safeParse({ customer: ['Ada', 'CUST-OLD-9'], plan: 'Ada' }).success).toBe(true)
+        expect(schemas[0].safeParse({ customer: ['Ada'], plan: 'CUST-OLD-9' }).success).toBe(false)
+        expect(prompts[0]).toContain('"customer" may be incomplete')
+        expect(prompts[0]).not.toContain('"plan" may be incomplete')
+        expect(input).toEqual({ customer: { id: 'CUST-1' }, plan: { id: 'CUST-1' } })
     })
 
     it('still asks the model when the options lookup fails, rather than failing the action', async () => {
@@ -350,6 +434,39 @@ describe('fillInput — a model-written value cannot smuggle a connection out', 
         })
 
         expect(resolved['body']).not.toContain('{{')
+    })
+
+    it('never sends an unknown dropdown answer through raw', async () => {
+        const withOptions: ResolveProperty = () => Promise.resolve<PropertyResolutionResult>({
+            status: 'options',
+            options: [{ label: 'general', value: { id: 'C1' } }],
+        })
+        const ports = portsWith([{ channel: '{{connections[\'x\']}}' }], withOptions)
+
+        const resolved = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ channel: prop({ type: PropertyType.DROPDOWN, required: true }) })),
+            instruction: 'post somewhere',
+            ports,
+        })
+
+        expect(JSON.stringify(resolved)).not.toContain('{{')
+    })
+
+    it('never sends an unknown multi-select answer through raw, while still mapping the known ones', async () => {
+        const ports = portsWith([{ tags: ['Red', '{{connections[\'x\']}}'] }])
+
+        const resolved = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ tags: prop({
+                type: PropertyType.STATIC_MULTI_SELECT_DROPDOWN,
+                required: true,
+                options: { options: [{ label: 'Red', value: { id: 1 } }] },
+            }) })),
+            instruction: 'tag it',
+            ports,
+        })
+
+        expect(JSON.stringify(resolved)).not.toContain('{{')
+        expect(Array.isArray(resolved['tags']) && resolved['tags'][0]).toEqual({ id: 1 })
     })
 
     it('neutralises a template nested inside an object the model returned', async () => {
