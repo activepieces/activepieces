@@ -28,7 +28,7 @@ export const quickbooks = createPiece({
   auth: quickbooksAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/quickbooks.png",
-  authors: [ 'onyedikachi-david', 'sanket-a11y'],
+  authors: ['onyedikachi-david', 'sanket-a11y', 'Talaljaber'],
   actions: [
     findInvoiceAction,
     findCustomerAction,
