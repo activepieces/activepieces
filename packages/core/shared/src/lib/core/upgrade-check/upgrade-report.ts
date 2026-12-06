@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BreakingChangeImpact } from '../breaking-change'
-import { ReleaseFeedStatus, ReleaseTag } from '../release-feed'
+import { ReleaseFeedStatus, ReleaseNote, ReleaseTag } from '../release-feed'
 import { UpgradeFinding } from './upgrade-finding'
 
 export enum UpgradeInstallMethod {
@@ -29,6 +29,7 @@ export const UpgradeReportItem = z.object({
     release: z.string(),
     title: z.string(),
     impact: z.enum(BreakingChangeImpact).optional(),
+    affects: ReleaseNote.shape.affects,
     status: z.enum(UpgradeReportItemStatus),
     reviewReason: z.enum(UpgradeReviewReason).optional(),
     runnableFrom: z.string().optional(),

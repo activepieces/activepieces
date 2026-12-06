@@ -74,8 +74,14 @@ function review({ note, reason }: { note: ReportNote, reason: UpgradeReviewReaso
     return { ...itemBase({ note }), status: UpgradeReportItemStatus.REVIEW, reviewReason: reason, findings: [] }
 }
 
-function itemBase({ note }: { note: ReportNote }): Pick<UpgradeReportItem, 'noteId' | 'release' | 'title' | 'impact'> {
-    return { noteId: note.id, release: note.release, title: note.title, ...(isNil(note.impact) ? {} : { impact: note.impact }) }
+function itemBase({ note }: { note: ReportNote }): Pick<UpgradeReportItem, 'noteId' | 'release' | 'title' | 'impact' | 'affects'> {
+    return {
+        noteId: note.id,
+        release: note.release,
+        title: note.title,
+        ...(isNil(note.impact) ? {} : { impact: note.impact }),
+        ...(isNil(note.affects) ? {} : { affects: note.affects }),
+    }
 }
 
 async function runBuiltIn({ builtIn, platformId, runningTag, target, log }: { builtIn: BuiltInUpgradeCheck, platformId: string, runningTag: string, target: string, log: FastifyBaseLogger }): Promise<UpgradeReportItem[]> {
