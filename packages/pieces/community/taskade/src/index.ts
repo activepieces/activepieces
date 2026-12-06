@@ -57,7 +57,7 @@ export const taskade = createPiece({
 	categories: [PieceCategory.PRODUCTIVITY],
 	description: 'Collaboration platform for remote teams to organize projects, tasks and AI agents.',
 	logoUrl: 'https://cdn.activepieces.com/pieces/taskade.png',
-	authors: ['kishanprmr'],
+	authors: ['kishanprmr', 'Talaljaber'],
 	actions: [
 		createTaskAction,
 		completeTaskAction,
