@@ -7,7 +7,6 @@ import {
   PlatformRole,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { AlertTriangle, RefreshCw, Square } from 'lucide-react';
 import {
   AnimatePresence,
   motion,
@@ -25,7 +24,6 @@ import {
 } from '@/components/prompt-kit/chat-container';
 import { ScrollButton } from '@/components/prompt-kit/scroll-button';
 import { useEmbedding } from '@/components/providers/embed-provider';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
@@ -70,6 +68,7 @@ import {
   PersonalizationChipState,
 } from './components/personalization-chip';
 import { QuickReplies } from './components/quick-replies';
+import { ReplyFailedLine, ReplyStoppedLine } from './components/reply-lines';
 import { TaskPanelLayout } from './components/task-panel';
 import { UserMessage } from './components/user-message';
 import { getTextFromParts } from './lib/message-parsers';
@@ -507,39 +506,16 @@ function ChatBoxContent({
                   <MemoryImportNudgeCard conversationId={conversationId} />
                 )}
 
-                {wasCancelled && (
-                  <div className="flex items-center gap-2 py-2 text-xs text-gray-11 animate-in fade-in duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:animate-none">
-                    <Square className="h-3 w-3 fill-current" />
-                    <span>{t('Response stopped')}</span>
-                  </div>
-                )}
+                {wasCancelled && <ReplyStoppedLine />}
 
                 {failed && (
                   <motion.div
-                    className={cn(
-                      'flex items-center gap-2 text-danger-11 text-sm',
-                      error &&
-                        'rounded-xl border border-danger-6 bg-danger-3 px-3 py-2',
-                    )}
+                    className="pt-1 pb-2"
                     initial={{ opacity: 0, y: reduced ? 0 : 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
                   >
-                    {error && (
-                      <>
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        <span className="flex-1">{error}</span>
-                      </>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className="text-danger-11 hover:text-danger-11 gap-1.5"
-                      onClick={handleRetry}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      {t('Retry')}
-                    </Button>
+                    <ReplyFailedLine message={error} onRetry={handleRetry} />
                   </motion.div>
                 )}
 

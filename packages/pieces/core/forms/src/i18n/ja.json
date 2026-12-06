@@ -1,8 +1,8 @@
 {
-  "Trigger a flow through human input.": "人間の入力を通して流れをトリガーします。",
-  "Respond on UI": "UIに対応する",
+  "Trigger a flow through human input.": "フォームやチャットから送信されたときに、フローを開始します。",
+  "Respond on UI": "フォーム・チャットに返信",
   "Return a file or text (markdown) as a response.": "ファイルまたはテキスト(マークダウン)をレスポンスとして返します。",
-  "Text": "Text",
+  "Text": "テキスト",
   "Attachment": "添付ファイル",
   "Shown to the person waiting. Markdown is supported.": "待機している人に表示されます。Markdown がサポートされています。",
   "A file the person can download with the response.": "返信と一緒にダウンロードできるファイルです。",
@@ -16,10 +16,10 @@
   "Bot Name": "Bot名",
   "**Published Form URL:**\n```text\n{{formUrl}}\n```\nProduction link. Serves the published version of the form.\n\n**Draft Form URL:**\n```text\n{{formUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\n": "**公開済みフォームのURL:**\n```text\n{{formUrl}}\n```\n本番環境ではこちらを使用してください。フォームの公開バージョンを表示します。\n<br>\n<br>\n**下書きフォームのURL:**\n```text\n{{formUrl}}?useDraft=true\n```\nサンプルデータを生成する場合はこちらを使用してください。フォームの下書きバージョン（現在編集中のもの）を表示します。\n",
   "Keeps the submitter on the form until the flow replies.": "フローが返信するまで、送信者をフォーム上に留めます。",
-  "With **Wait for Response** on, the form waits for a **Respond on UI** step.\nWithout one, it errors after {{webhookTimeoutSeconds}} seconds.": "With **Wait for Response** on, the form waits for a **Respond on UI** step.\nWithout one, it errors after {{webhookTimeoutSeconds}} seconds.",
+  "With **Wait for Response** on, the form waits for a **Respond on UI** step.\nWithout one, it errors after {{webhookTimeoutSeconds}} seconds.": "**応答待ち** をオンにすると、フォームは **フォーム・チャットに返信** のステップが動くまで待ちます。\nそのステップが無いと、{{webhookTimeoutSeconds}} 秒後にエラーになります。",
   "One row per field shown on the form.": "フォーム上に表示されるフィールドごとに1行。",
-  "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n": "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n",
-  "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.": "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.",
-  "Shown in the greeting above the chat box.": "Shown in the greeting above the chat box.",
-  "Human Input": "人間入力"
+  "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n": "**公開済みチャットのURL:**\n```text\n{{chatUrl}}\n```\n本番用のリンクです。チャットの公開バージョンを表示します。\n\n**下書きチャットのURL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nテスト用のリンクです。今編集中の下書きを表示します。\nまたは、フローの編集画面で **チャットを開く** を押すと、横のパネルで試せます。\n",
+  "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.": "送信した人は、このフローの **フォーム・チャットに返信** のステップが動くまで待ちます。\nそのステップが無いと、{{webhookTimeoutSeconds}} 秒後にエラーが表示されます。",
+  "Shown in the greeting above the chat box.": "チャットの入力欄の上のあいさつに表示されます。",
+  "Human Input": "フォーム・チャット"
 }
