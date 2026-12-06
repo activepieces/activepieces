@@ -43,7 +43,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             items.push(fromResult({ note, result }))
         }
         for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
-            items.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, target, entries, log } }))
+            items.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: feed.entries.find((entry) => entry.tag === runningTag), target, entries, log } }))
         }
         return { runningTag, target, installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
