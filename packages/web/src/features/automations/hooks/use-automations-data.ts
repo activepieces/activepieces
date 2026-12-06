@@ -120,6 +120,7 @@ export function useAutomationsData({
           folderIds: allFolderIds,
           limit: FOLDER_CONTENTS_LIMIT,
           cursor: undefined,
+          summary: true,
         }),
         hideTables
           ? Promise.resolve(emptyTablePage())
@@ -159,6 +160,7 @@ export function useAutomationsData({
           : undefined,
         sortBy: sort === 'default' ? undefined : 'NAME',
         order: sortOrder(sort),
+        summary: true,
       }),
     enabled: !skipFlows,
     staleTime: STALE_TIME,
