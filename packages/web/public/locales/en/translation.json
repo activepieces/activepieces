@@ -4218,5 +4218,7 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
-  "New response": "New response"
+  "New response": "New response",
+  "Hi! I'm {botName} 👋 How can I help you today?": "Hi! I'm {botName} 👋 How can I help you today?",
+  "Hi! I'm {botName} 👋": "Hi! I'm {botName} 👋"
 }
