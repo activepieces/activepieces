@@ -40,7 +40,7 @@ export const xeroCreateBankTransaction = createAction({
     bank_account_id: props.bank_account_id(true),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
+      description: 'Key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Goods/Services',

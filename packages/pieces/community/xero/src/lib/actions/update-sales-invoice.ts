@@ -92,7 +92,7 @@ export const xeroUpdateSalesInvoice = createAction({
     }),
     replace_all_line_items: Property.Checkbox({
       displayName: 'Replace All Line Items',
-      description: 'On: only the lines below remain. Off: they update or add to the current lines.',
+      description: 'On: only these lines remain. Off: they update or add to current lines.',
       required: false,
       defaultValue: false,
     }),

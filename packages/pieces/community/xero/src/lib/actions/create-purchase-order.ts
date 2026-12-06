@@ -27,7 +27,7 @@ export const xeroCreatePurchaseOrder = createAction({
     contact_id: props.contact_dropdown(true),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
+      description: 'Key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Item',

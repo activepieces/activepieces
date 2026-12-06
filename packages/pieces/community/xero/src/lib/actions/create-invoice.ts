@@ -40,7 +40,7 @@ export const xeroCreateInvoice = createAction({
     email: props.contact_email(false),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
+      description: 'Key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
     }),
     date: Property.ShortText({

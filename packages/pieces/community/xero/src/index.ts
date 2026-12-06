@@ -122,7 +122,7 @@ export const xero = createPiece({
 
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/xero.png',
-  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'thejaachi'],
+  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'thejaachi', 'Talaljaber'],
   categories: [PieceCategory.ACCOUNTING],
   auth: xeroAuth,
   actions: [
