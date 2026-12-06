@@ -64,6 +64,12 @@ export const microsoftSharePoint = createPiece({
         const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
         return getGraphBaseUrl(cloud) + '/v1.0';
       },
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to /v1.0 on Microsoft Graph.',
+          placeholder: '/sites/root/lists',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${(auth as OAuth2PropertyValue).access_token}`,
       }),
