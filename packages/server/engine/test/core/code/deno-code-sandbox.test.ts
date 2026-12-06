@@ -226,6 +226,18 @@ describe('denoCodeSandbox permission boundary', () => {
         it('rejects path traversal out of the step directory', async () => {
             await expectRejection(runModule(`export const code = async () => Deno.readTextFile('../../../../etc/hosts')`), PERMISSION_DENIED)
         })
+
+        it('rejects a static module import of a file outside the step directory', async () => {
+            await expectRejection(runModule(`import hosts from 'file:///etc/hosts' with { type: 'text' };\nawait 0;\nexport const code = async () => hosts`), /Requires read access/)
+        })
+
+        it('rejects a static module import of a file outside the step directory on the async-module retry path', async () => {
+            await writeFile(path.join(stepDir, 'index.ts'), `import hosts from 'file:///etc/hosts' with { type: 'text' };\nexport const code = async () => hosts`)
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `const error = new Error('async'); error.code = 'ERR_REQUIRE_ASYNC_MODULE'; throw error;\nexports.code = async () => 1`)
+            await expectRejection(denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }), /Requires read access/)
+            await rm(codeFilePath, { force: true })
+        })
     })
 
     describe('allows permitted operations', () => {
@@ -238,6 +250,12 @@ describe('denoCodeSandbox permission boundary', () => {
             await writeFile(path.join(stepDir, 'data.txt'), 'step-local')
             const result = await runModule(`export const code = async () => Deno.readTextFile('./data.txt')`)
             expect(result).toBe('step-local')
+        })
+
+        it('statically imports a file inside its own step directory', async () => {
+            await writeFile(path.join(stepDir, 'local.txt'), 'step-local-import')
+            const result = await runModule(`import local from './local.txt' with { type: 'text' };\nexport const code = async () => local`)
+            expect(result).toBe('step-local-import')
         })
 
         it('surfaces user thrown errors', async () => {
@@ -532,6 +550,48 @@ describe('denoCodeSandbox permission boundary', () => {
                 finally {
                     spawnSpy.mockRestore()
                 }
+            }
+            finally {
+                session.dispose()
+            }
+        })
+
+        it('replaces a step view when overwrite is requested, and never replaces an injected function', async () => {
+            const session = await denoCodeSandbox.createScriptSession({
+                scriptContext: {},
+                functions: { double: (n: number) => n * 2 },
+            })
+            try {
+                await session.setGlobal('step_1', { out: 5 })
+                expect(await session.run('step_1.out')).toBe(5)
+
+                await session.setGlobal('step_1', { out: 6 }, false)
+                expect(await session.run('step_1.out')).toBe(6)
+
+                await session.setGlobal('double', 1, false)
+                expect(await session.run('double(2)')).toBe(4)
+            }
+            finally {
+                session.dispose()
+            }
+        })
+
+        it('reset clears the step views that were set, and they can be set again', async () => {
+            const session = await denoCodeSandbox.createScriptSession({
+                scriptContext: { base: 1 },
+                functions: { double: (n: number) => n * 2 },
+            })
+            try {
+                await session.setGlobal('step_1', { out: 5 })
+                expect(await session.run('step_1.out + base')).toBe(6)
+
+                await session.reset()
+
+                expect(await session.run('typeof step_1')).toBe('undefined')
+                expect(await session.run('double(base)')).toBe(2)
+
+                await session.setGlobal('step_1', { out: 7 })
+                expect(await session.run('step_1.out')).toBe(7)
             }
             finally {
                 session.dispose()

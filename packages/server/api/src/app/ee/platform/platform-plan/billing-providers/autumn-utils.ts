@@ -178,6 +178,14 @@ export const autumnUtils = {
         }
         return selfServeTrialUtils.latestTrialDates(await listSelfServeTrialSubscriptions(client))
     },
+    async hasHadSelfServeTrial({ log, platformId }: HasHadSelfServeTrialParams): Promise<boolean> {
+        const client = await autumnUtils.resolveClientForPlatform(log, platformId)
+        if (isNil(client)) {
+            return false
+        }
+        const customer = await client.getCustomer({ expand: ['subscriptions.plan', 'trials_used'] })
+        return selfServeTrialUtils.hasHadTrial(customer)
+    },
     async refreshEntitlements(log: FastifyBaseLogger, platformId: string): Promise<void> {
         const client = await autumnUtils.resolveClientForPlatform(log, platformId)
         if (isNil(client)) {
@@ -408,6 +416,14 @@ export const autumnConsole = {
         }
         assertNotNullOrUndefined(data, 'data')
         return { result: SelfServeTrialStartResult.STARTED, startedAt: data.startedAt, endsAt: data.endsAt }
+    },
+    async updateCustomerEmail({ autumnCustomerId, previousEmail, email }: UpdateConsoleCustomerEmailParams): Promise<void> {
+        await consoleRequest({
+            path: '/api/v1/billing/update-email',
+            token: consoleSecretOrThrow(),
+            body: { autumnCustomerId, previousEmail, email },
+            retryOnServerError: true,
+        })
     },
     async compFreeLegacy({ autumnCustomerId }: { autumnCustomerId: string }): Promise<void> {
         await consoleRequest({ path: '/api/v1/billing/free-legacy', token: consoleSecretOrThrow(), body: { autumnCustomerId } })
@@ -663,6 +679,7 @@ function toPlatformPlanFlags(grantedFeatureIds: ReadonlySet<string>): PlatformPl
         agentsEnabled: grantedFeatureIds.has(FeatureFlagId.AGENTS_ENABLED),
         workerGroupsEnabled: grantedFeatureIds.has(FeatureFlagId.WORKER_GROUPS_ENABLED),
         managePiecesEnabled: grantedFeatureIds.has(FeatureFlagId.MANAGE_PIECES_ENABLED),
+        customPiecesEnabled: grantedFeatureIds.has(FeatureFlagId.CUSTOM_PIECES_ENABLED),
         manageTemplatesEnabled: grantedFeatureIds.has(FeatureFlagId.MANAGE_TEMPLATES_ENABLED),
         customAppearanceEnabled: grantedFeatureIds.has(FeatureFlagId.CUSTOM_APPEARANCE_ENABLED),
         projectRolesEnabled: grantedFeatureIds.has(FeatureFlagId.PROJECT_ROLES_ENABLED),
@@ -672,6 +689,7 @@ function toPlatformPlanFlags(grantedFeatureIds: ReadonlySet<string>): PlatformPl
         ssoEnabled: grantedFeatureIds.has(FeatureFlagId.SSO_ENABLED),
         secretManagersEnabled: grantedFeatureIds.has(FeatureFlagId.SECRET_MANAGERS_ENABLED),
         scimEnabled: grantedFeatureIds.has(FeatureFlagId.SCIM_ENABLED),
+        multipleEmailDomainsEnabled: grantedFeatureIds.has(FeatureFlagId.MULTIPLE_EMAIL_DOMAINS_ENABLED),
     }
 }
 
@@ -844,6 +862,17 @@ type ConsoleAutumnPlan = Awaited<ReturnType<Autumn['plans']['list']>>['list'][nu
 type ConsoleEnvelope<T> = {
     success: boolean
     data: T
+}
+
+type UpdateConsoleCustomerEmailParams = {
+    autumnCustomerId: string
+    previousEmail: string
+    email: string
+}
+
+type HasHadSelfServeTrialParams = {
+    log: FastifyBaseLogger
+    platformId: string
 }
 
 type ConsoleRequestParams = {
