@@ -197,9 +197,8 @@ async function startPollingWorkers(apiClient: WorkerToApiContract): Promise<void
     // value) is registered in configs.ts to preserve old behavior, so system.get always returns it; the
     // '1' below is an unreachable belt-and-suspenders fallback. At N>1 an OOM takes down all N in-flight
     // jobs, so the operator must size the container accordingly.
-    const rawConcurrency = Number(system.get(WorkerSystemProp.WORKER_CONCURRENCY) ?? '1')
-    const concurrency = Number.isInteger(rawConcurrency) && rawConcurrency > 0 ? rawConcurrency : 1
-    if (!Number.isInteger(rawConcurrency) || rawConcurrency < 1) {
+    const { rawConcurrency, concurrency } = readConcurrency()
+    if (rawConcurrency !== concurrency) {
         logger.warn({ rawConcurrency }, 'Invalid AP_WORKER_CONCURRENCY value, falling back to 1')
     }
     // Bring up a fresh runtime on every (re)connect — a prior connection's in-flight job is killed
@@ -450,7 +449,7 @@ async function fetchAndStoreSettings({ sock, generation }: { sock: Socket, gener
             if (isNil(response)) {
                 return false
             }
-            storeSettings(response)
+            storeSettings({ response, percentMemoryLimitKb: await resolvePercentMemoryLimitKb() })
             return true
         }
         logger.warn({ error }, 'Settings request failed, retrying on this connection')
@@ -467,7 +466,34 @@ async function requestSettings({ sock, generation }: { sock: Socket, generation:
     return sock.timeout(SETTINGS_ACK_TIMEOUT_MS).emitWithAck(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request)
 }
 
-function storeSettings(response: WorkerSettingsResponse): void {
+function readConcurrency(): { rawConcurrency: number, concurrency: number } {
+    const rawConcurrency = Number(system.get(WorkerSystemProp.WORKER_CONCURRENCY) ?? '1')
+    const concurrency = Number.isInteger(rawConcurrency) && rawConcurrency > 0 ? rawConcurrency : 1
+    return { rawConcurrency, concurrency }
+}
+
+async function resolvePercentMemoryLimitKb(): Promise<number | null> {
+    const percent = system.get(WorkerSystemProp.SANDBOX_MEMORY_LIMIT_PERCENT)
+    if (isNil(percent) || percent === '') {
+        return null
+    }
+    if (!/^([1-9]\d?|100)$/.test(percent)) {
+        throw new Error(`AP_SANDBOX_MEMORY_LIMIT_PERCENT must be an integer percentage from 1 to 100. Got: ${percent}`)
+    }
+    const cgroupLimitBytes = await systemUsage.getCgroupMemoryLimitBytes()
+    if (isNil(cgroupLimitBytes)) {
+        logger.warn('AP_SANDBOX_MEMORY_LIMIT_PERCENT is set but the container has no cgroup memory limit, falling back to AP_SANDBOX_MEMORY_LIMIT')
+        return null
+    }
+    const limitKb = Math.floor(cgroupLimitBytes * Number(percent) / 100 / readConcurrency().concurrency / 1024)
+    if (limitKb < 1) {
+        logger.warn({ cgroupLimitBytes }, 'AP_SANDBOX_MEMORY_LIMIT_PERCENT resolved to less than 1 KB, falling back to AP_SANDBOX_MEMORY_LIMIT')
+        return null
+    }
+    return limitKb
+}
+
+function storeSettings({ response, percentMemoryLimitKb }: { response: WorkerSettingsResponse, percentMemoryLimitKb: number | null }): void {
     const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
     if (!isNil(localExecutionMode)) {
         response.EXECUTION_MODE = localExecutionMode
@@ -478,6 +504,9 @@ function storeSettings(response: WorkerSettingsResponse): void {
             throw new Error(`AP_SANDBOX_MEMORY_LIMIT must be a positive integer in KB. Got: ${localSandboxMemoryLimit}`)
         }
         response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
+    }
+    if (!isNil(percentMemoryLimitKb)) {
+        response.SANDBOX_MEMORY_LIMIT = String(percentMemoryLimitKb)
     }
     const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
     if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
