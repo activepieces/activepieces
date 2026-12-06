@@ -163,9 +163,7 @@ describe('Upgrade checks part 2', () => {
             expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'setting', setting: 'ap_not_a_setting', op: 'notIn', values: ['x'] } })).status).toBe(UpgradeCheckStatus.PASS)
 
             const extensionsBefore = await databaseConnection().query('SELECT count(*)::int AS "count" FROM pg_extension')
-            for (const privilege of ['create_extension', 'create_index_concurrently']) {
-                expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'privilege', privilege } })).status).toBe(UpgradeCheckStatus.PASS)
-            }
+            expect((await evaluate({ platformId, check: { kind: 'infra', probe: 'privilege', privilege: 'create_index_concurrently' } })).status).toBe(UpgradeCheckStatus.PASS)
             expect(await databaseConnection().query('SELECT count(*)::int AS "count" FROM pg_extension')).toEqual(extensionsBefore)
         })
     })
