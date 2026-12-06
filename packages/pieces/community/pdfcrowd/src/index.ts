@@ -10,9 +10,8 @@ import { pdfToImageAction } from './lib/actions/pdf-to-image';
 import { pdfToTextAction } from './lib/actions/pdf-to-text';
 import { pdfToHtmlAction } from './lib/actions/pdf-to-html';
 import { imageToPdfAction } from './lib/actions/image-to-pdf';
+import { pdfcrowdCustomApiCall } from './lib/actions/custom-api-call';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { BASE_URL } from './lib/common/client';
 
 export const pdfcrowd = createPiece({
   displayName: 'Pdfcrowd',
@@ -34,23 +33,7 @@ export const pdfcrowd = createPiece({
     pdfToTextAction,
     pdfToHtmlAction,
     imageToPdfAction,
-    createCustomApiCallAction({
-      auth: pdfcrowdAuth,
-      baseUrl: () => BASE_URL,
-      props: {
-        url: {
-          description: `Full URL, or a path relative to ${BASE_URL}`,
-          placeholder: '/info/',
-        },
-      },
-      authMapping: async (auth) => {
-        return {
-          Authorization: `Basic ${Buffer.from(
-            `${auth.username}:${auth.password}`
-          ).toString('base64')}`,
-        };
-      },
-    }),
+    pdfcrowdCustomApiCall,
   ],
   triggers: [],
 });
