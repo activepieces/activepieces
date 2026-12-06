@@ -20,7 +20,11 @@ export const upsertRowAction = createAction({
 	props: {
 		docId: docIdDropdown,
 		tableId: tableIdDropdown,
-		keyColumns: columnIdsDropdown('Matching Columns', false),
+		keyColumns: columnIdsDropdown({
+			displayName: 'Key Columns',
+			description: 'A row with the same values in these columns is updated; otherwise one is added.',
+			singleSelect: false,
+		}),
 		rowData: tableRowsDynamicProps,
 	},
 	outputSchema: upsertRowActionOutputSchema,

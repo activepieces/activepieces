@@ -9,7 +9,7 @@ export const getTableAction = createAction({
 	name: 'get-table',
 	classification: 'READ',
 	displayName: 'Get Table',
-	description: 'Get the details of a specific table: name, type, row count, display column and layout.',
+	description: 'Gets a table\'s name, type, row count, display column and layout.',
 	audience: 'human',
 	aiMetadata: { description: 'Retrieve the metadata of a single Coda table: name, type, row count, display column and layout. It does not return the columns; use List Columns for those. Read-only and idempotent.', idempotent: true },
 	props: {
