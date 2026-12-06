@@ -154,7 +154,7 @@ export const generateVideoFromText = {
   }),
   uploadEndpoint: Property.ShortText({
     displayName: 'Upload URL',
-    description: 'Also uploads the file to this URL with HTTP PUT.',
+    description: 'Also uploads the file here with HTTP PUT. For cloud storage, use a presigned URL that allows PUT.',
     placeholder: 'https://my-bucket.s3.amazonaws.com/video.mp4',
     required: false,
     advanced: true,
@@ -195,7 +195,7 @@ export const imageBackgroundRemoval = {
   }),
   uploadEndpoint: Property.ShortText({
     displayName: 'Upload URL',
-    description: 'Also uploads the file to this URL with HTTP PUT.',
+    description: 'Also uploads the file here with HTTP PUT. For cloud storage, use a presigned URL that allows PUT.',
     placeholder: 'https://my-bucket.s3.amazonaws.com/image.png',
     required: false,
     advanced: true,
