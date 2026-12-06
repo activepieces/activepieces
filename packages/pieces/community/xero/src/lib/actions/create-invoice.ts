@@ -1,4 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import {
   AuthenticationType,
   HttpMethod,
@@ -14,7 +18,7 @@ export const xeroCreateInvoice = createAction({
   auth: xeroAuth,
   name: 'xero_create_invoice',
   classification: 'DESTRUCTIVE',
-  description: 'Create Xero Invoice',
+  description: 'Creates a sales invoice, or updates one when Invoice is picked.',
   displayName: 'Create or Update Invoice',
   audience: 'human',
   aiMetadata: {
@@ -26,33 +30,41 @@ export const xeroCreateInvoice = createAction({
   props: {
     tenant_id: props.tenant_id,
     invoice_id: props.invoice_id(false),
+    info: Property.MarkDown({
+      value:
+        'Picking an invoice updates it, and its lines are replaced by the line below.',
+      variant: MarkdownVariant.WARNING,
+    }),
     contact_id: props.contact_dropdown(false),
     name: props.contact_name(true),
     email: props.contact_email(false),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description:
-        'One invoice line as key/value pairs, e.g. Description, Quantity, UnitAmount, AccountCode (such as 200 for Sales) and TaxType. Use List Accounts and List Tax Rates to find valid codes.',
+      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
     }),
     date: Property.ShortText({
-      displayName: 'Date Prepared',
-      description: 'Date the invoice was created. Format example: 2019-03-11',
+      displayName: 'Invoice Date',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     due_date: Property.ShortText({
       displayName: 'Due Date',
-      description: 'Due date of the invoice. Format example: 2019-03-11',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-02-28',
+      width: 'half',
       required: true,
     }),
     reference: Property.ShortText({
-      displayName: 'Invoice Reference',
-      description: 'Reference number of the Invoice',
+      displayName: 'Reference',
+      description: 'Shown on the invoice.',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Invoice Status',
+      description: 'The status the invoice is saved with.',
       required: true,
       options: {
         options: [
@@ -65,6 +77,29 @@ export const xeroCreateInvoice = createAction({
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'customer',
+      display: 'section',
+      label: 'Customer',
+      icon: 'user',
+      props: ['tenant_id', 'invoice_id', 'info', 'contact_id', 'name', 'email'],
+    },
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['date', 'due_date', 'reference', 'status'],
+    },
+    {
+      key: 'line',
+      display: 'section',
+      label: 'Line Item',
+      icon: 'tag',
+      props: ['line_item'],
+    },
+  ],
   async run(context) {
     const { invoice_id, contact_id, email, name, tenant_id, ...invoice } =
       context.propsValue;

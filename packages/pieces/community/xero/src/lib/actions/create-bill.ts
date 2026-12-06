@@ -14,7 +14,7 @@ export const xeroCreateBill = createAction({
   name: 'xero_create_bill',
   classification: 'WRITE',
   displayName: 'Create Bill',
-  description: 'Creates a new bill (Accounts Payable).',
+  description: 'Creates a bill (a supplier invoice) in Xero.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,7 +27,7 @@ export const xeroCreateBill = createAction({
     contact_id: props.contact_dropdown(true),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'At minimum, provide a Description.',
+      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Goods/Services',
@@ -35,31 +35,38 @@ export const xeroCreateBill = createAction({
     }),
     date: Property.ShortText({
       displayName: 'Date',
-      description: 'Date the bill was issued (YYYY-MM-DD). Optional.',
+      description: 'Bill date, YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     due_date: Property.ShortText({
       displayName: 'Due Date',
-      description: 'Date the bill is due (YYYY-MM-DD). Optional.',
+      description: 'Due date, YYYY-MM-DD.',
+      placeholder: '2026-02-28',
+      width: 'half',
       required: false,
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: false,
       options: {
         options: [
-          { label: 'Exclusive', value: 'Exclusive' },
-          { label: 'Inclusive', value: 'Inclusive' },
-          { label: 'NoTax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive' },
+          { label: 'Tax Inclusive', value: 'Inclusive' },
+          { label: 'No Tax', value: 'NoTax' },
         ],
       },
     }),
     invoice_number: Property.ShortText({
-      displayName: 'Bill Number (Reference)',
+      displayName: 'Bill Number',
+      description: "The supplier's invoice number.",
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      description: 'Draft unless you pick another status.',
       required: false,
       options: {
         options: [
@@ -71,6 +78,22 @@ export const xeroCreateBill = createAction({
       defaultValue: 'DRAFT',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'bill',
+      display: 'section',
+      label: 'Bill',
+      icon: 'file',
+      props: ['tenant_id', 'contact_id', 'invoice_number', 'status', 'date', 'due_date'],
+    },
+    {
+      key: 'line',
+      display: 'section',
+      label: 'Line Item',
+      icon: 'tag',
+      props: ['line_item', 'line_amount_types'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

@@ -13,7 +13,7 @@ export const xeroCreateQuoteDraft = createAction({
   auth: xeroAuth,
   name: 'xero_create_quote_draft',
   classification: 'WRITE',
-  displayName: 'Create New Quote Draft',
+  displayName: 'Create Quote Draft',
   description: 'Creates a new draft quote.',
   audience: 'human',
   aiMetadata: {
@@ -27,17 +27,21 @@ export const xeroCreateQuoteDraft = createAction({
     contact_id: props.contact_dropdown(true),
     date: Property.ShortText({
       displayName: 'Date',
-      description: 'Date the quote was issued (YYYY-MM-DD).',
+      description: 'Quote date, YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: true,
     }),
     expiry_date: Property.ShortText({
       displayName: 'Expiry Date',
-      description: 'Date the quote expires (YYYY-MM-DD).',
+      description: 'Expiry date, YYYY-MM-DD.',
+      placeholder: '2026-02-28',
+      width: 'half',
       required: false,
     }),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'At minimum, provide a Description.',
+      description: 'One line as key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Consulting services',
@@ -45,21 +49,24 @@ export const xeroCreateQuoteDraft = createAction({
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: false,
       options: {
         options: [
-          { label: 'Exclusive', value: 'Exclusive' },
-          { label: 'Inclusive', value: 'Inclusive' },
-          { label: 'NoTax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive' },
+          { label: 'Tax Inclusive', value: 'Inclusive' },
+          { label: 'No Tax', value: 'NoTax' },
         ],
       },
     }),
     reference: Property.ShortText({
       displayName: 'Reference',
+      width: 'half',
       required: false,
     }),
     quote_number: Property.ShortText({
       displayName: 'Quote Number',
+      width: 'half',
       required: false,
     }),
     title: Property.ShortText({
@@ -76,6 +83,7 @@ export const xeroCreateQuoteDraft = createAction({
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      description: 'Quotes are created as drafts.',
       required: false,
       options: {
         options: [
@@ -85,6 +93,29 @@ export const xeroCreateQuoteDraft = createAction({
       defaultValue: 'DRAFT',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'quote',
+      display: 'section',
+      label: 'Quote',
+      icon: 'file',
+      props: ['tenant_id', 'contact_id', 'quote_number', 'reference', 'date', 'expiry_date', 'status'],
+    },
+    {
+      key: 'line',
+      display: 'section',
+      label: 'Line Item',
+      icon: 'tag',
+      props: ['line_item', 'line_amount_types'],
+    },
+    {
+      key: 'text',
+      display: 'section',
+      label: 'Quote Text',
+      icon: 'text',
+      props: ['title', 'summary', 'terms'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,
