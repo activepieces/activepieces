@@ -15,7 +15,7 @@ export const microsoftOutlookCalendar = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-outlook.png',
   categories: [PieceCategory.PRODUCTIVITY],
-  authors: ['antonyvigouret'],
+  authors: ['antonyvigouret', 'Talaljaber'],
   actions: [
     createEventAction,
     deleteEventAction,
