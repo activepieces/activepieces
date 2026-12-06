@@ -2087,6 +2087,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/cloro": {
+      "name": "@activepieces/piece-cloro",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/close": {
       "name": "@activepieces/piece-close",
       "version": "0.3.3",
@@ -11904,6 +11916,8 @@
     "@activepieces/piece-clockify": ["@activepieces/piece-clockify@workspace:packages/pieces/community/clockify"],
 
     "@activepieces/piece-clockodo": ["@activepieces/piece-clockodo@workspace:packages/pieces/community/clockodo"],
+
+    "@activepieces/piece-cloro": ["@activepieces/piece-cloro@workspace:packages/pieces/community/cloro"],
 
     "@activepieces/piece-close": ["@activepieces/piece-close@workspace:packages/pieces/community/close"],
 
