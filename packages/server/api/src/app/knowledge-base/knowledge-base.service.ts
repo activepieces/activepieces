@@ -1,11 +1,11 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AiUsageEnvironment, AiUsageOrigin, apId, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils } from '@activepieces/server-utils'
-import { aiProviderUtils, FileCompression, FileType, GetProviderConfigResponse, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile } from '@activepieces/shared'
+import { aiProviderUtils, FileCompression, FileType, GetProviderConfigResponse, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile, KnowledgeBaseFileListItem } from '@activepieces/shared'
 import { SharedV3ProviderOptions } from '@ai-sdk/provider'
 import { EmbeddingModel, embedMany } from 'ai'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { FastifyBaseLogger } from 'fastify'
-import { In, IsNull, Not } from 'typeorm'
+import { And, In, IsNull, Not } from 'typeorm'
 import { aiProviderService } from '../ai/ai-provider-service'
 import { aiToolConfigService } from '../ai/ai-tool-config-service'
 import { repoFactory } from '../core/db/repo-factory'
@@ -24,6 +24,7 @@ const CHUNK_SIZE_CHARS = 2000
 const CHUNK_OVERLAP_CHARS = 200
 const EMBED_BATCH_SIZE = 50
 const KNOWLEDGE_BASE_BILLING_CONVERSATION = 'knowledge-base'
+const SUPPLIED_EMBEDDING = 'supplied'
 
 function chunkText(text: string): string[] {
     const chunks: string[] = []
@@ -82,6 +83,30 @@ async function embedAll({ texts, embedFn }: { texts: string[], embedFn: EmbedFn 
     return embeddings
 }
 
+function needsEmbeddingSql({ alias, embeddedWith, includeStale }: { alias: string, embeddedWith: string, includeStale: string }): string {
+    return `(${alias}embedding IS NULL OR (${includeStale}::boolean AND ${alias}"embeddedWith" <> ${embeddedWith}))`
+}
+
+async function hasChunksToEmbed({ projectId, knowledgeBaseFileId, embeddedWith, includeStale }: { projectId: string, knowledgeBaseFileId: string, embeddedWith: string, includeStale: boolean }): Promise<boolean> {
+    const rows: unknown[] = await databaseConnection().query(
+        `SELECT 1 FROM knowledge_base_chunk WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND ${needsEmbeddingSql({ alias: '', embeddedWith: '$3', includeStale: '$4' })} LIMIT 1`,
+        [projectId, knowledgeBaseFileId, embeddedWith, includeStale],
+    )
+    return rows.length > 0
+}
+
+async function staleFileIdsOf({ projectId, embeddedWith }: { projectId: string, embeddedWith: string }): Promise<Set<string>> {
+    const rows: { knowledgeBaseFileId: string }[] = await databaseConnection().query(
+        'SELECT DISTINCT "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE "projectId" = $1 AND embedding IS NOT NULL AND "embeddedWith" <> $2',
+        [projectId, embeddedWith],
+    )
+    return new Set(rows.map((row) => row.knowledgeBaseFileId))
+}
+
+function embeddedWithOf({ configId, modelId }: { configId: string, modelId: string }): string {
+    return `${configId}:${modelId}`
+}
+
 function toVector(embedding: number[]): string {
     return `[${embedding.join(',')}]`
 }
@@ -110,7 +135,7 @@ async function extractTextFromFile(fileBuffer: Buffer, fileName: string): Promis
 
 export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     async uploadFile(params: UploadFileParams): Promise<KnowledgeBaseFile> {
-        const { projectId, data, fileName, displayName, embedFn } = params
+        const { projectId, data, fileName, displayName, embedder } = params
         const texts = (await chunksOf({ data, fileName })).filter((text) => text.trim().length > 0)
         if (texts.length === 0) {
             throw new ActivepiecesError({
@@ -118,7 +143,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 params: { message: KNOWLEDGE_BASE_FILE_HAS_NO_TEXT },
             })
         }
-        const embeddings = await embedAll({ texts, embedFn })
+        const embeddings = await embedAll({ texts, embedFn: embedder.embedFn })
         const savedFile = await fileService(log).save({
             projectId,
             data,
@@ -136,6 +161,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 chunkIndex,
                 content,
                 embedding: toVector(embeddings[chunkIndex]),
+                embeddedWith: embedder.embeddedWith,
                 metadata: { chunkIndex, totalChunks: texts.length },
             }))
             for (let start = 0; start < rows.length; start += INSERT_BATCH_SIZE) {
@@ -150,17 +176,17 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         return kbFile
     },
 
-    async embedderFor(params: { projectId: string, platformId: string }): Promise<EmbedFn> {
+    async embedderFor(params: { projectId: string, platformId: string }): Promise<Embedder> {
         const { projectId, platformId } = params
-        const { model, providerOptions } = await this.embeddingModelFor({
+        const source = await this.embeddingModelFor({
             platformId,
             projectId,
             billing: { source: ActivepiecesAiConsumerSource.CHAT, platformId, projectId, conversationId: KNOWLEDGE_BASE_BILLING_CONVERSATION, context: { origin: AiUsageOrigin.KNOWLEDGE_BASE, environment: AiUsageEnvironment.PRODUCTION } },
         })
-        return this.embedFnOf({ model, providerOptions })
+        return { embeddedWith: source.embeddedWith, embedFn: this.embedFnOf(source) }
     },
 
-    async embeddingModelFor({ platformId, projectId, billing }: { platformId: string, projectId: string, billing: ActivepiecesAiBilling }): Promise<{ model: EmbeddingModel, providerOptions: SharedV3ProviderOptions }> {
+    async embeddingModelFor({ platformId, projectId, billing }: { platformId: string, projectId: string, billing: ActivepiecesAiBilling }): Promise<{ model: EmbeddingModel, providerOptions: SharedV3ProviderOptions, embeddedWith: string }> {
         const source = await this.embeddingSourceFor({ platformId, projectId })
         if (isNil(source)) {
             throw new ActivepiecesError({
@@ -169,7 +195,8 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             })
         }
         const { credentials, modelId } = source
-        return aiUtils.createEmbeddingModel({ credentials, modelId, platformId, providerConfigId: credentials.configId, billing })
+        const built = aiUtils.createEmbeddingModel({ credentials, modelId, platformId, providerConfigId: credentials.configId, billing })
+        return { ...built, embeddedWith: embeddedWithOf({ configId: credentials.configId, modelId }) }
     },
 
     async embeddingSourceFor({ platformId, projectId }: { platformId: string, projectId: string }): Promise<{ credentials: GetProviderConfigResponse, modelId: string } | null> {
@@ -204,44 +231,96 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     },
 
     async embedMissingChunks(params: EmbedMissingChunksParams): Promise<number> {
-        const { projectId, knowledgeBaseFileId, resolveEmbedFn } = params
-        const hasMissing = await kbChunkRepo().existsBy({ projectId, knowledgeBaseFileId, embedding: IsNull() })
-        if (!hasMissing) {
+        const { projectId, knowledgeBaseFileId, embedder, includeStale } = params
+        const needsEmbedding = { projectId, knowledgeBaseFileId, embeddedWith: embedder.embeddedWith, includeStale }
+        if (!await hasChunksToEmbed(needsEmbedding)) {
             return 0
         }
         return distributedLock(log).runExclusive({
             key: `knowledge_base_embed_${knowledgeBaseFileId}`,
             timeoutInSeconds: 60,
             fn: async () => {
-                const missing = await kbChunkRepo().find({
-                    where: { projectId, knowledgeBaseFileId, embedding: IsNull() },
-                    select: ['id', 'content'],
-                    order: { chunkIndex: 'ASC' },
-                })
-                if (missing.length === 0) {
+                const pending: { id: string, content: string }[] = await databaseConnection().query(
+                    `SELECT id, content FROM knowledge_base_chunk
+                     WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND ${needsEmbeddingSql({ alias: '', embeddedWith: '$3', includeStale: '$4' })}
+                     ORDER BY "chunkIndex" ASC`,
+                    [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale],
+                )
+                if (pending.length === 0) {
                     return 0
                 }
-                const embeddings = await embedAll({ texts: missing.map((chunk) => chunk.content), embedFn: await resolveEmbedFn() })
+                const embeddings = await embedAll({ texts: pending.map((chunk) => chunk.content), embedFn: embedder.embedFn })
                 await transaction(async (entityManager) => {
-                    for (let start = 0; start < missing.length; start += INSERT_BATCH_SIZE) {
-                        const batch = missing.slice(start, start + INSERT_BATCH_SIZE)
+                    for (let start = 0; start < pending.length; start += INSERT_BATCH_SIZE) {
+                        const batch = pending.slice(start, start + INSERT_BATCH_SIZE)
                         await entityManager.query(
                             `UPDATE knowledge_base_chunk AS kbc
-                             SET embedding = missing.embedding::vector
-                             FROM unnest($1::varchar[], $2::text[], $3::text[]) AS missing(id, content, embedding)
-                             WHERE kbc.id = missing.id AND kbc.content = missing.content AND kbc.embedding IS NULL
-                               AND kbc."projectId" = $4 AND kbc."knowledgeBaseFileId" = $5`,
-                            [batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map(toVector), projectId, knowledgeBaseFileId],
+                             SET embedding = pending.embedding::vector, "embeddedWith" = $3
+                             FROM unnest($5::varchar[], $6::text[], $7::text[]) AS pending(id, content, embedding)
+                             WHERE kbc.id = pending.id AND kbc.content = pending.content
+                               AND kbc."projectId" = $1 AND kbc."knowledgeBaseFileId" = $2 AND ${needsEmbeddingSql({ alias: 'kbc.', embeddedWith: '$3', includeStale: '$4' })}`,
+                            [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map(toVector)],
                         )
                     }
                 })
-                return missing.length
+                return pending.length
             },
         })
     },
 
+    async reembedStaleChunks({ platformId }: { platformId: string }): Promise<ReembedOutcome> {
+        const projects: { projectId: string }[] = await databaseConnection().query(
+            `SELECT DISTINCT kbc."projectId" FROM knowledge_base_chunk kbc
+             JOIN project p ON p.id = kbc."projectId"
+             WHERE p."platformId" = $1`,
+            [platformId],
+        )
+        const resolved = await Promise.all(projects.map(async ({ projectId }) => ({
+            projectId,
+            embedder: (await tryCatch(() => this.embedderFor({ projectId, platformId }))).data,
+        })))
+        const embedderByProject = new Map<string, Embedder>()
+        for (const { projectId, embedder } of resolved) {
+            if (!isNil(embedder)) {
+                embedderByProject.set(projectId, embedder)
+            }
+        }
+        if (embedderByProject.size === 0) {
+            return { reembedded: 0, failed: 0 }
+        }
+        const current = [[...embedderByProject.keys()], [...embedderByProject.values()].map((embedder) => embedder.embeddedWith)]
+        await databaseConnection().query(
+            `UPDATE knowledge_base_chunk AS kbc SET "embeddedWith" = current."embeddedWith"
+             FROM unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith")
+             WHERE kbc."projectId" = current."projectId" AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
+            current,
+        )
+        const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
+            `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
+             JOIN unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith") ON kbc."projectId" = current."projectId"
+             WHERE ${needsEmbeddingSql({ alias: 'kbc.', embeddedWith: 'current."embeddedWith"', includeStale: 'true' })}`,
+            current,
+        )
+        const outcomes: { count: number, failed: boolean }[] = []
+        for (const { projectId, knowledgeBaseFileId } of files) {
+            const embedder = embedderByProject.get(projectId)
+            if (isNil(embedder)) {
+                continue
+            }
+            const { data: count, error } = await tryCatch(() => this.embedMissingChunks({ projectId, knowledgeBaseFileId, embedder, includeStale: true }))
+            if (!isNil(error)) {
+                log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not re-embed the file')
+            }
+            outcomes.push({ count: count ?? 0, failed: !isNil(error) })
+        }
+        return {
+            reembedded: outcomes.reduce((sum, outcome) => sum + outcome.count, 0),
+            failed: outcomes.filter((outcome) => outcome.failed).length,
+        }
+    },
+
     async search(params: SearchParams): Promise<SearchResult[]> {
-        const { projectId, knowledgeBaseFileIds, queryEmbedding, limit, similarityThreshold } = params
+        const { projectId, knowledgeBaseFileIds, queryEmbedding, limit, similarityThreshold, embeddedWith } = params
         const embeddingStr = toVector(queryEmbedding)
 
         const results = await databaseConnection().query(
@@ -251,9 +330,10 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
              WHERE kbc."projectId" = $2
                AND kbc."knowledgeBaseFileId" = ANY($3)
                AND kbc.embedding IS NOT NULL
+               AND ($5::varchar IS NULL OR kbc."embeddedWith" = $5 OR kbc."embeddedWith" IS NULL)
              ORDER BY distance
              LIMIT $4`,
-            [embeddingStr, projectId, knowledgeBaseFileIds, limit],
+            [embeddingStr, projectId, knowledgeBaseFileIds, limit, embeddedWith ?? null],
         )
 
         return results
@@ -267,11 +347,11 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             .filter((row: SearchResult) => similarityThreshold === undefined || row.score >= similarityThreshold)
     },
 
-    async listFiles(params: { projectId: string }): Promise<KnowledgeBaseFile[]> {
-        return kbFileRepo().find({
-            where: { projectId: params.projectId },
-            order: { created: 'DESC' },
-        })
+    async listFiles({ projectId, platformId }: { projectId: string, platformId: string }): Promise<KnowledgeBaseFileListItem[]> {
+        const files = await kbFileRepo().find({ where: { projectId }, order: { created: 'DESC' } })
+        const source = await this.embeddingSourceFor({ platformId, projectId })
+        const staleFileIds = isNil(source) || files.length === 0 ? new Set<string>() : await staleFileIdsOf({ projectId, embeddedWith: embeddedWithOf({ configId: source.credentials.configId, modelId: source.modelId }) })
+        return files.map((file) => ({ ...file, updating: staleFileIds.has(file.id) }))
     },
 
     async createFile(params: CreateFileParams): Promise<KnowledgeBaseFile> {
@@ -323,13 +403,23 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         return kbChunkRepo().count({ where: { projectId: params.projectId, knowledgeBaseFileId: params.knowledgeBaseFileId } })
     },
 
-    async isSearchable(params: { projectId: string, knowledgeBaseFileId: string }): Promise<boolean> {
-        const { projectId, knowledgeBaseFileId } = params
-        const [hasChunks, hasUnindexedChunks] = await Promise.all([
+    async indexStateOf({ projectId, knowledgeBaseFileId, embeddedWith }: { projectId: string, knowledgeBaseFileId: string, embeddedWith: string }): Promise<KnowledgeBaseIndexState> {
+        const [hasChunks, hasUnindexedChunks, hasCurrentChunks] = await Promise.all([
             kbChunkRepo().existsBy({ projectId, knowledgeBaseFileId }),
             kbChunkRepo().existsBy({ projectId, knowledgeBaseFileId, embedding: IsNull() }),
+            kbChunkRepo().exists({ where: [
+                { projectId, knowledgeBaseFileId, embedding: Not(IsNull()), embeddedWith },
+                { projectId, knowledgeBaseFileId, embedding: Not(IsNull()), embeddedWith: IsNull() },
+            ] }),
         ])
-        return hasChunks && !hasUnindexedChunks
+        if (!hasChunks || hasUnindexedChunks) {
+            return KnowledgeBaseIndexState.NOT_INDEXED
+        }
+        return hasCurrentChunks ? KnowledgeBaseIndexState.SEARCHABLE : KnowledgeBaseIndexState.REINDEXING
+    },
+
+    async hasStaleChunks({ projectId, knowledgeBaseFileId, embeddedWith }: { projectId: string, knowledgeBaseFileId: string, embeddedWith: string }): Promise<boolean> {
+        return kbChunkRepo().exists({ where: { projectId, knowledgeBaseFileId, embedding: Not(IsNull()), embeddedWith: And(Not(IsNull()), Not(embeddedWith)) } })
     },
 
     async extractChunks(params: { projectId: string, knowledgeBaseFileId: string }): Promise<string[]> {
@@ -382,6 +472,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 const values = {
                     ...spreadIfDefined('content', chunk.content),
                     ...spreadIfDefined('embedding', chunk.embedding ? toVector(chunk.embedding) : undefined),
+                    ...spreadIfDefined('embeddedWith', chunk.embedding ? SUPPLIED_EMBEDDING : undefined),
                     ...spreadIfDefined('metadata', chunk.metadata),
                 }
                 if (isNil(chunk.id)) {
@@ -474,20 +565,37 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
 export const KNOWLEDGE_BASE_NEEDS_AI_PROVIDER = 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER'
 export const KNOWLEDGE_BASE_FILE_HAS_NO_TEXT = 'KNOWLEDGE_BASE_FILE_HAS_NO_TEXT'
 
+export enum KnowledgeBaseIndexState {
+    SEARCHABLE = 'SEARCHABLE',
+    REINDEXING = 'REINDEXING',
+    NOT_INDEXED = 'NOT_INDEXED',
+}
+
 type UploadFileParams = {
     projectId: string
     data: Buffer
     fileName: string
     displayName: string
-    embedFn: EmbedFn
+    embedder: Embedder
 }
 
 type EmbedFn = (texts: string[]) => Promise<number[][]>
 
+type Embedder = {
+    embeddedWith: string
+    embedFn: EmbedFn
+}
+
+type ReembedOutcome = {
+    reembedded: number
+    failed: number
+}
+
 type EmbedMissingChunksParams = {
     projectId: string
     knowledgeBaseFileId: string
-    resolveEmbedFn: () => Promise<EmbedFn>
+    embedder: Embedder
+    includeStale: boolean
 }
 
 type SearchParams = {
@@ -496,6 +604,7 @@ type SearchParams = {
     queryEmbedding: number[]
     limit: number
     similarityThreshold?: number
+    embeddedWith?: string
 }
 
 type SearchRow = {

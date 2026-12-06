@@ -43,8 +43,8 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
         }
 
         const service = knowledgeBaseService(request.log)
-        const embedFn = await service.embedderFor({ projectId: request.projectId, platformId: request.principal.platform.id })
-        const kbFile = await service.uploadFile({ projectId: request.projectId, data: file.data, fileName: file.filename, displayName, embedFn })
+        const embedder = await service.embedderFor({ projectId: request.projectId, platformId: request.principal.platform.id })
+        const kbFile = await service.uploadFile({ projectId: request.projectId, data: file.data, fileName: file.filename, displayName, embedder })
 
         return reply.status(StatusCodes.CREATED).send(kbFile)
     })
@@ -52,6 +52,7 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
     fastify.get('/', ListKnowledgeBaseFilesRequest, async (request) => {
         return knowledgeBaseService(request.log).listFiles({
             projectId: request.projectId,
+            platformId: request.principal.platform.id,
         })
     })
 

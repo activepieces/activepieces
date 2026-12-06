@@ -389,7 +389,7 @@ function CapabilityForm({
           {isEmbeddings && sourceCount > 0 && (
             <p className="text-xs text-gray-11">
               {t(
-                'Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.',
+                'Files already in knowledge bases are re-indexed with the new key or model in the background.',
               )}
             </p>
           )}
