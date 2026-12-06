@@ -65,6 +65,7 @@ export enum FeatureFlagId {
     AGENTS_ENABLED = 'agentsEnabled',
     WORKER_GROUPS_ENABLED = 'workerGroupsEnabled',
     MANAGE_PIECES_ENABLED = 'managePiecesEnabled',
+    CUSTOM_PIECES_ENABLED = 'customPiecesEnabled',
     MANAGE_TEMPLATES_ENABLED = 'manageTemplatesEnabled',
     CUSTOM_APPEARANCE_ENABLED = 'customAppearanceEnabled',
     PROJECT_ROLES_ENABLED = 'projectRolesEnabled',
@@ -74,6 +75,7 @@ export enum FeatureFlagId {
     SSO_ENABLED = 'ssoEnabled',
     SECRET_MANAGERS_ENABLED = 'secretManagersEnabled',
     SCIM_ENABLED = 'scimEnabled',
+    MULTIPLE_EMAIL_DOMAINS_ENABLED = 'multipleEmailDomainsEnabled',
 }
 
 export type FeatureId = ConsumableFeatureId | UnconsumableFeatureId | FeatureFlagId
@@ -125,6 +127,7 @@ export const PlatformPlan = z.object({
     agentsEnabled: z.boolean(),
     workerGroupsEnabled: z.boolean(),
     managePiecesEnabled: z.boolean(),
+    customPiecesEnabled: z.boolean(),
     manageTemplatesEnabled: z.boolean(),
     customAppearanceEnabled: z.boolean(),
     billedTeamProjectsLimit: Nullable(z.number()),
@@ -137,6 +140,7 @@ export const PlatformPlan = z.object({
     ssoEnabled: z.boolean(),
     secretManagersEnabled: z.boolean(),
     scimEnabled: z.boolean(),
+    multipleEmailDomainsEnabled: z.boolean(),
     licenseKey: Nullable(z.string()),
     licenseExpiresAt: Nullable(DateOrString),
 

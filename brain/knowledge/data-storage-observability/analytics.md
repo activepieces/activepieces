@@ -4,7 +4,7 @@ icon: 📊
 
 # Analytics
 
-Platform-level reporting on automation usage — daily run counts, active flows/users, and time-saved estimates — powering the "Impact" dashboard (`/impact`). Gated by the `analyticsEnabled` plan flag, which is on in every edition: the CE plan (`OPEN_SOURCE_PLAN`) and the free Autumn plan both set it.
+Platform-level reporting on automation usage — daily run counts, active flows/users, and time-saved estimates — powering the platform admin Analytics page (`/platform/analytics`, formerly Impact at `/impact`, which now redirects there). Gated by the `analyticsEnabled` plan flag, which is on in every edition: the CE plan (`OPEN_SOURCE_PLAN`) and the free Autumn plan both set it.
 
 ### Entities & services
 
@@ -24,7 +24,8 @@ Platform-level reporting on automation usage — daily run counts, active flows/
 
 - All frontend queries include `enabled: platform.plan.analyticsEnabled` so they never fire when off.
 - The "Refresh" button waits 5 s, calls the backend refresh, then invalidates all analytics query keys.
-- The project picker on `/impact` filters the report in the browser; the server never filters by project for an admin.
+- Only platform admins reach the page (`PlatformAdminGuard`); operators and members have no UI entry, though `/v1/analytics` still answers them with their scoped report.
+- The project picker on `/platform/analytics` filters the report in the browser; the server never filters by project for an admin.
 - The Details table has no run count column: a flow's run count shows only through Total Time Saved (`runs × timeSavedPerRun`). The web field `minutesSaved` holds seconds, not minutes.
 - An embedded user gets a 403 from every `/v1/analytics` endpoint.
 - `flow_run.created` is when a run was admitted, not when its row was written: the runs metadata queue writes the row later, hours later on retry. So a `created > lastRefresh` cursor misses runs; each refresh recounts yesterday and today and replaces those day buckets (ENG-1004).
@@ -39,7 +40,7 @@ Entry point: `platformAnalyticsModule`, the Fastify plugin registered in `packag
 - `packages/core/shared/src/lib/management/analytics/` — shared zod schemas and enums (`AnalyticsTimePeriod`, `PlatformAnalyticsReport`, `AnalyticsReportRequest`)
 - `packages/web/src/features/platform-admin/api/analytics-api.ts` — frontend API client
 - `packages/web/src/features/platform-admin/hooks/analytics-hooks.ts` — TanStack Query hooks (`platformAnalyticsHooks`)
-- `packages/web/src/app/routes/impact/` — Impact dashboard: page root plus the summary, trends, and details sub-routes
+- `packages/web/src/app/routes/impact/` — the Analytics page (folder keeps its old name): page root plus the summary, trends, and details sub-routes
 - `packages/web/src/app/routes/impact/lib/` — aggregation and filter helpers; `impactRunsUtils.sumRunsByFlow` is the single run-count aggregation every consumer routes through
 
 Paths verified 2026-11-22.
