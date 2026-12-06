@@ -116,6 +116,16 @@ describe('buildEntry', () => {
         expect(entry.avoid).toBeUndefined()
     })
 
+    it('keeps a note without installMethods, which means every install method', () => {
+        const editionsOnly = breakingChangesRender.parseEntryFile({
+            fileName: 'ee-only.md',
+            text: '---\nid: ee-only\ntitle: "ee-only changed"\nadded: \'2026-12-06\'\nimpact: flows-fail\naffects:\n  editions: [ee]\nrelease: 0.94.0\n---\n\nBody of ee-only.\n',
+        })
+        const entry = releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [editionsOnly] })
+        expect(entry.notes).toEqual([{ id: 'ee-only', title: 'ee-only changed', impact: 'flows-fail', affects: { editions: ['ee'] }, body: 'Body of ee-only.' }])
+        expect(ReleaseFeedEntry.parse(JSON.parse(JSON.stringify(entry))).notes[0].affects?.installMethods).toBeUndefined()
+    })
+
     it('rejects a digest that is not a sha256 digest', () => {
         expect(() => releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: 'latest', migrations: MIGRATIONS, entries: [] })).toThrow()
     })
