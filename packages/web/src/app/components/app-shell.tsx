@@ -46,11 +46,13 @@ import {
   PageSkeleton,
 } from './chat-panel/chat-content-column';
 import { ChatNotch } from './chat-panel/chat-notch';
+import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
 import {
   ChatPanel,
   useChatSheet,
   useChatWidth,
 } from './chat-panel/chat-window';
+import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
 import { AppSidebar } from './sidebar/app-sidebar';
@@ -113,6 +115,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
   const chatWidth = useChatWidth();
+  const notchShown = useNotchShown();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
   const headerProjectId =
@@ -149,6 +152,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
         >
           <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
             <div
+              style={notchClearanceStyle(notchShown)}
               className={cn(
                 'relative flex-1 flex flex-col overflow-hidden',
                 !embedded &&

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { fakeCrowdin, renameFixtures } from './fake-crowdin'
-import { JournalEntry } from './rename-journal'
+import { JournalEntry, UndoEntry } from './rename-journal'
 import { renameRun } from './rename-run'
 import { renameUndo } from './rename-undo'
 
@@ -44,7 +44,7 @@ describe('renameUndo.undoRenames', () => {
 
         expect(refusingApprovals.state.strings[0].text).toBe('Upload a file')
         expect(totals).toEqual({ undone: 1, failed: 1 })
-        expect(journalEntries.find(({ kind }) => kind === 'undo')?.message).toContain('10')
+        expect(journalEntries.find((entry): entry is UndoEntry => entry.kind === 'undo')?.message).toContain('10')
     })
 
     it('renames back a string whose rename landed although the run recorded an error', async () => {
@@ -53,8 +53,8 @@ describe('renameUndo.undoRenames', () => {
         const textBefore = { identifier: 'Upload a file', text: 'Upload a file' }
         const textAfter = { identifier: 'Send a file', text: 'Send a file' }
         const journalEntries: JournalEntry[] = [
-            { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', stringId: 1, textBefore, textAfter, translationIdsToReapproveOnUndo: [] },
-            { kind: 'rename', pieceName: 'community/dropbox', status: 'error', stringId: 1, textBefore, textAfter, message: 'Bad Gateway' },
+            { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', fileId: 5, stringId: 1, textBefore, textAfter, updateOption: 'keep_translations_and_approvals', editKind: 'reworded', keptLanguages: [], needsReview: false, translationIdsToReapproveOnUndo: [] },
+            { kind: 'rename', pieceName: 'community/dropbox', status: 'error', fileId: 5, stringId: 1, textBefore, textAfter, updateOption: 'keep_translations_and_approvals', editKind: 'reworded', keptLanguages: [], needsReview: false, translationIdsToReapproveOnUndo: [], message: 'Bad Gateway' },
         ]
 
         const totals = await renameUndo.undoRenames({ crowdin, journalEntries, appendJournalEntry })
@@ -71,9 +71,14 @@ describe('renameUndo.undoRenames', () => {
             kind: 'pending',
             pieceName: 'community/dropbox',
             status: 'patching',
+            fileId: 5,
             stringId: 1,
             textBefore: { identifier: 'Upload a file', text: 'Upload a file' },
             textAfter: { identifier: 'Send a file', text: 'Send a file' },
+            updateOption: 'keep_translations',
+            editKind: 'reworded',
+            keptLanguages: ['ja'],
+            needsReview: true,
             translationIdsToReapproveOnUndo: [10],
         }]
 

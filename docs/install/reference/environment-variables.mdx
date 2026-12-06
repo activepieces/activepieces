@@ -195,9 +195,8 @@ inspecting jobs.
 | `AP_REDIS_SENTINEL_ROLE` | Role to connect to, either `master` or `slave`. | `None` |
 | `AP_REDIS_FAILED_JOB_RETENTION_DAYS` | Days to retain failed jobs in Redis. | `30` |
 | `AP_REDIS_FAILED_JOB_RETENTION_MAX_COUNT` | Maximum number of failed jobs to retain in Redis. | `100000` |
-| `AP_QUEUE_UI_ENABLED` | Enable the queue UI (Redis only). | `true` |
-| `AP_QUEUE_UI_USERNAME` | Username for the queue UI. Required when `AP_QUEUE_UI_ENABLED` is `true`. | `None` |
-| `AP_QUEUE_UI_PASSWORD` | Password for the queue UI. Required when `AP_QUEUE_UI_ENABLED` is `true`. | `None` |
+| `AP_QUEUE_UI_USERNAME` | Username for the queue UI (Redis only). The UI is served at `/api/ui` when both this and `AP_QUEUE_UI_PASSWORD` are set. | `None` |
+| `AP_QUEUE_UI_PASSWORD` | Password for the queue UI. Set together with `AP_QUEUE_UI_USERNAME`. | `None` |
 
 <Info>
 If `AP_REDIS_URL` is set, all other **Redis properties are ignored**. The same
@@ -217,9 +216,9 @@ run timeouts, and the network egress posture for user code. Read
 | `AP_EXECUTION_MODE` | Sandbox strategy: `UNSANDBOXED`, `SANDBOX_PROCESS`, `SANDBOX_CODE_ONLY`, or `SANDBOX_CODE_AND_PROCESS`. | `UNSANDBOXED` |
 | `AP_CONTAINER_TYPE` | Which services run in the container: `APP` (API only), `WORKER` (worker only), or `WORKER_AND_APP` (both). | `WORKER_AND_APP` |
 | `AP_WORKER_CONCURRENCY` | Concurrent jobs a worker processes at once. Each job uses one sandbox instance. | `1` |
-| `AP_PREWARM_CACHE_ON_STARTUP` | Pre-fill the worker's local piece and code cache on startup by resolving every enabled flow on the platform, instead of filling it lazily on each flow's first run. Enabling it removes the one-time cold-start latency of the first run after a worker (re)starts, but the warm-up itself costs memory and CPU proportional to the number of enabled flows — on instances with many flows it can pin the worker at its CPU limit for the duration of the warm-up and spike memory enough to OOM-kill small workers, especially when all workers restart at once during an upgrade. Keep it disabled unless your instance has a modest number of enabled flows, your workers have memory headroom, and first-run latency after deploys matters to you. | `false` |
-| `AP_SKIP_PREWARM_CODES` | Set on the app: exclude code steps from the platform-wide prewarm scope, so warming workers install pieces only. Use it when the instance has so many code steps that building them all at startup takes too long or exhausts worker memory or disk; code steps then compile lazily on each flow's first run. | `false` |
+| `AP_ENABLE_PREWARM_PIECES` | Set on workers: install the pieces used by every enabled flow into the worker's local cache at startup, so a flow's first run after a worker (re)starts does not wait for its pieces. Code steps are never prewarmed; they compile on first run. The worker reports healthy only after the warm-up finishes. Startup time and memory grow with the number of distinct pieces in use, so leave it off unless first-run latency after deploys matters to you. | `false` |
 | `AP_SANDBOX_MEMORY_LIMIT` | Maximum memory (KB) a single sandboxed engine process can use. Each process runs at most one execution at a time. | `1048576` |
+| `AP_RECYCLE_SANDBOX_AT` | Percentage (1-100) of `AP_SANDBOX_MEMORY_LIMIT`. When a job arrives and the reused sandbox's memory is at or above it, the worker kills that sandbox and runs the job on a fresh one. Only applies when sandboxes are reused between jobs (the default for `SANDBOX_CODE_ONLY` and `UNSANDBOXED`, or `AP_REUSE_SANDBOX=true`). Unset disables it. | None |
 | `AP_SANDBOX_PROPAGATED_ENV_VARS` | Comma-separated environment variables propagated into sandboxed code. For pieces, keep everything in the authentication object so it works across instances. | `None` |
 | `AP_FLOW_TIMEOUT_SECONDS` | Maximum runtime for a single flow run, in seconds. Also bounds a single action run — an agent's piece tool, a chat action, or MCP `ap_run_action` — so raising it lets those hold a worker slot for the same length of time. | `600` |
 | `AP_TRIGGER_TIMEOUT_SECONDS` | Maximum runtime for a trigger's polling, in seconds. | `60` |
@@ -244,10 +243,8 @@ run data is kept. The **Cloud** values and how these interact are covered in
 | `AP_PAUSED_FLOW_TIMEOUT_DAYS` | Maximum pause duration for a paused flow, in days. Cannot exceed `AP_EXECUTION_DATA_RETENTION_DAYS`, and should be at least 1 day smaller than it (see above). Measured cumulatively from `flow_run.created`, not per-pause — a flow with stacked delays whose sum exceeds this fails at waitpoint creation. Webhook waitpoints without an explicit expiry default to this deadline. | `30` |
 | `AP_AUDIT_LOG_RETENTION_DAYS` | Maximum number of days to keep [audit log events](/admin-guide/security/audit-logs/overview#keep-events-for-a-set-period). Leave it empty to keep them forever. This is a hard limit: platform admins can pick a shorter period (at least 30 days) from the Audit Logs page, never a longer one. Platforms that have not picked a period use this value, so the first hourly cleanup after you set it deletes their older events. Must be a whole number from 30 to 3650 — any other value is ignored with a warning at boot, and events are kept. | _(empty)_ |
 | `AP_AUDIT_LOG_RETENTION_PAUSED` | Set to `true` to stop the hourly [audit log cleanup](/admin-guide/security/audit-logs/overview#keep-events-for-a-set-period) without changing any retention setting, for example during a database migration. Expired events stay until you set it back to `false`. Set it on every app server and restart them, because any app server can run the cleanup. | `false` |
-| `AP_ISSUE_ARCHIVE_DAYS` | Issues not updated for this many days are automatically archived. | `7` |
 | `AP_MAX_FILE_SIZE_MB` | Maximum size (MB) for files uploaded in steps or triggers. Larger files are rejected. | `25` |
 | `AP_AI_CREDIT_USD_VALUE` | Dollar value of one AI credit. A call on the Activepieces AI provider is billed the dollar cost the provider reports for it, divided by this. A call on your own API key is billed one flat credit and ignores this. | `0.0005` |
-| `AP_MAX_STORE_ENTRY_VALUE_SIZE_KB` | Maximum size (KB) of a single value written by the Store piece or `context.store`. Larger writes are rejected with HTTP 413. | `512` |
 | `AP_MAX_FLOW_RUN_LOG_SIZE_MB` | Maximum combined size (MB) of all step inputs and outputs in a single run. Exceeding it ends the run with `LOG_SIZE_EXCEEDED`. | `50` |
 | `AP_FLOW_RUN_LOG_SLICE_THRESHOLD_KB` | Step outputs larger than this (KB) are offloaded to object storage instead of inlined in the run log. | `32` |
 | `AP_FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB` | Step inputs larger than this (KB) are replaced with a placeholder in the run log; the step still receives the full value at runtime. | `2` |
@@ -271,10 +268,10 @@ S3-compatible bucket.
 | `AP_S3_ENDPOINT` | Endpoint URL of the S3-compatible service, e.g. `https://s3.amazonaws.com`. Not required if `AWS_ENDPOINT_URL` is set. | `None` |
 | `AP_S3_BUCKET` | Name of the S3 bucket. | `None` |
 | `AP_S3_REGION` | Region of the S3 bucket, e.g. `us-east-1`. Not required if `AWS_REGION` is set. | `None` |
-| `AP_S3_ACCESS_KEY_ID` | Access key ID. Not required when `AP_S3_USE_IRSA` is `true`. | `None` |
-| `AP_S3_SECRET_ACCESS_KEY` | Secret access key. Not required when `AP_S3_USE_IRSA` is `true`. | `None` |
+| `AP_S3_ACCESS_KEY_ID` | Access key ID. Leave both keys unset to use the AWS default credentials (an IAM role, IRSA, or the instance profile). | `None` |
+| `AP_S3_SECRET_ACCESS_KEY` | Secret access key. Set together with `AP_S3_ACCESS_KEY_ID`, or leave both unset. | `None` |
 | `AP_S3_USE_SIGNED_URLS` | Route file traffic directly to S3 via pre-signed URLs, bypassing the API server. Keep the bucket private; signed URLs grant temporary access. | `false` |
-| `AP_S3_USE_IRSA` | Use IAM Roles for Service Accounts (IRSA) to authenticate to S3. When `true`, the access key variables are not required. | `None` |
+| `AP_S3_USE_IRSA` | Deprecated. Leave the access key variables unset instead. When `true`, the AWS default credentials are used even if the keys are set. | `None` |
 
 ---
 
@@ -339,10 +336,9 @@ Outbound mail for invitations, notifications, and password resets.
 | `AP_SMTP_SENDER_EMAIL` | Email address that mail is sent from. | `None` |
 | `AP_SMTP_SENDER_NAME` | Sender name shown on outgoing mail. | `None` |
 
-SMTP can be configured from the platform admin screen or through these
-variables. The environment variables are used **only when the admin screen has
-no email configuration**, and only when `AP_SMTP_HOST`, `AP_SMTP_PORT`,
-`AP_SMTP_USERNAME`, and `AP_SMTP_PASSWORD` are all set. TLS is supported.
+SMTP is configured through these variables only. Mail is sent only when
+`AP_SMTP_HOST`, `AP_SMTP_PORT`, `AP_SMTP_USERNAME`, and `AP_SMTP_PASSWORD` are
+all set. TLS is supported.
 
 ---
 
@@ -367,6 +363,7 @@ flow-authoring defaults.
 | Variable | Description | Default |
 |---|---|---|
 | `AP_PIECES_SYNC_MODE` | `OFFICIAL_AUTO` syncs piece metadata automatically from the cloud; `NONE` disables syncing. | `OFFICIAL_AUTO` |
+| `AP_USE_CDN_FOR_BUNDLES` | Download official piece bundles from the Activepieces CDN, falling back to the npm registry when a bundle is not there. When `false`, bundles always come from the npm registry. | `false` |
 | `AP_TRIGGER_DEFAULT_POLL_INTERVAL` | Minutes between checks for new data on pieces with scheduled triggers (e.g. new Google Contacts). | `5` |
 | `AP_ENABLE_FLOW_ON_PUBLISH` | Automatically enable a flow when a new version is published. | `true` |
 | `AP_ENFORCE_CONNECTION_PIECE_BINDING` | Reject a step's connection at runtime unless the connection was created for the same piece as the step. | `false` |
