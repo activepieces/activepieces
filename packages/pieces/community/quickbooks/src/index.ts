@@ -1,4 +1,4 @@
-import { createPiece, OAuth2PropertyValue, PieceAuth, PiecePropValueSchema, Property } from "@activepieces/pieces-framework";
+import { createPiece, OAuth2PropertyValue, PiecePropValueSchema } from "@activepieces/pieces-framework";
 import { findInvoiceAction } from "./actions/find-invoice";
 import { findCustomerAction } from "./actions/find-customer";
 import { findPaymentAction } from "./actions/find-payment";
@@ -24,9 +24,9 @@ import { quickbooksCommon } from "./lib/common";
 import { quickbooksAuth } from './lib/auth';
 
 export const quickbooks = createPiece({
-  displayName: "Quickbooks Online",
+  displayName: "QuickBooks Online",
   auth: quickbooksAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/quickbooks.png",
   authors: [ 'onyedikachi-david', 'sanket-a11y'],
   actions: [
@@ -43,6 +43,7 @@ export const quickbooks = createPiece({
     recordBillPaymentAction,
     readAgingReportAction,
     createCustomApiCallAction({
+      props: { url: { placeholder: '/invoice/145' } },
       auth:quickbooksAuth,
       baseUrl:(auth)=>{
         const authValue = auth as PiecePropValueSchema<typeof quickbooksAuth>;
