@@ -10,7 +10,7 @@ export const triggerAutomationAction = createAction({
 	name: 'trigger_automation',
 	classification: 'WRITE',
 	displayName: 'Trigger Automation',
-	description: 'Runs a doc automation whose trigger is "Webhook invoked", optionally passing a JSON payload.',
+	description: 'Runs a doc automation whose trigger is "Webhook invoked".',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Runs a Coda automation rule set to "Webhook invoked", passing an optional JSON payload the rule can read. The rule does whatever the doc owner configured (edit rows, notify people). Use only for that rule ID. Not idempotent: each call runs the rule again.',
@@ -20,12 +20,13 @@ export const triggerAutomationAction = createAction({
 		docId: codaProps.docId(),
 		ruleId: Property.ShortText({
 			displayName: 'Automation Rule ID',
-			description: 'In the doc, open Automations, pick the rule with the "Webhook invoked" trigger, and copy its rule ID (it looks like grid-auto-xxxx).',
+			description: 'In the doc, open Automations and copy the rule ID of the Webhook invoked rule.',
+			placeholder: 'grid-auto-AbC123',
 			required: true,
 		}),
 		payload: Property.Json({
 			displayName: 'Payload',
-			description: 'Optional JSON object the automation can read as its webhook payload.',
+			description: 'JSON the automation can read as its webhook payload.',
 			required: false,
 		}),
 	},
