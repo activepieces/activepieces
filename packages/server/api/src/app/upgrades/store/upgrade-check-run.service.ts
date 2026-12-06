@@ -4,10 +4,11 @@ import { ReleaseFeedEntry } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { repoFactory } from '../../core/db/repo-factory'
-import { distributedLock } from '../../database/redis-connections'
+import { transaction } from '../../core/db/transaction'
 import { BUILT_IN_UPGRADE_CHECKS } from '../built-in-checks'
 import { UpgradeCheckRun, UpgradeCheckRunEntity, UpgradeCheckRunResults } from './upgrade-check-run.entity'
 import { upgradeNoteStatusService } from './upgrade-note-status.service'
+import { upgradeStoreLock } from './upgrade-store-lock'
 
 const runRepo = repoFactory(UpgradeCheckRunEntity)
 
@@ -18,9 +19,9 @@ export const upgradeCheckRunService = (log: FastifyBaseLogger) => ({
         if (!isNil(existing)) {
             return existing
         }
-        return distributedLock(log).runExclusive({
-            key: `upgrade_check_run_${platformId}`,
-            timeoutInSeconds: RUN_LOCK_TIMEOUT_SECONDS,
+        return upgradeStoreLock.run({
+            log,
+            platformId,
             fn: async () => {
                 const latest = await runRepo().findOneBy({ platformId })
                 const fresh = reusable({ run: latest, fingerprint, maxAgeMs: refresh ? REFRESH_INTERVAL_MS : MAX_RUN_AGE_MS })
@@ -29,8 +30,10 @@ export const upgradeCheckRunService = (log: FastifyBaseLogger) => ({
                 }
                 const results = await runChecks({ previous: latest?.results ?? null })
                 const run: UpgradeCheckRun = { id: latest?.id ?? apId(), created: latest?.created ?? dayjs().toISOString(), updated: dayjs().toISOString(), platformId, checkedAt: dayjs().toISOString(), fingerprint, results }
-                await runRepo().upsert(run, ['platformId'])
-                await upgradeNoteStatusService(log).reconcile({ platformId, runningTag, entries, results })
+                await transaction(async (entityManager) => {
+                    await runRepo(entityManager).upsert(run, ['platformId'])
+                    await upgradeNoteStatusService(log).reconcile({ platformId, runningTag, entries, results, entityManager })
+                })
                 return run
             },
         })
@@ -48,7 +51,6 @@ function fingerprintOf({ runningTag, entries }: { runningTag: string, entries: R
 
 const MAX_RUN_AGE_MS = 24 * 60 * 60 * 1000
 const REFRESH_INTERVAL_MS = 60 * 1000
-const RUN_LOCK_TIMEOUT_SECONDS = 600
 
 type CurrentParams = {
     platformId: string

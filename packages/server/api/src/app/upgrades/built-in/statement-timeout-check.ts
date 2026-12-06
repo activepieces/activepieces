@@ -2,10 +2,10 @@ import { isNil } from '@activepieces/core-utils'
 import { BreakingChangeImpact, BuiltInUpgradeCheckId, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
 import { DataSource } from 'typeorm'
 import { databaseConnection, migrationDatabaseConnection } from '../../database/database-connection'
-import { BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from '../built-in-checks'
+import { BuiltInUpgradeCheck, BuiltInUpgradeCheckParams, StatementTimeout } from '../built-in-checks'
 import { migrationsCheck } from './migrations-check'
 
-async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
+async function run({ runningTag, runningEntry, target, entries, statementTimeouts }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
     const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag, runningEntry })
     const blocking = releases.reduce((total, entry) => total + entry.migrations.blocking, 0)
     const background = releases.reduce((total, entry) => total + entry.migrations.background, 0)
@@ -13,7 +13,7 @@ async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgrade
         return []
     }
     const connections = await migrationConnections({ blocking, background })
-    const timed = await Promise.all(connections.map(async (connection) => ({ ...connection, timeout: await effectiveTimeout({ ds: connection.ds }) })))
+    const timed = await Promise.all(connections.map(async (connection) => ({ ...connection, timeout: await cachedTimeout({ ds: connection.ds, cache: statementTimeouts }) })))
     const active = timed.filter((connection) => connection.timeout.ms !== 0)
     const base = {
         noteId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
@@ -51,7 +51,17 @@ async function migrationConnections({ blocking, background }: { blocking: number
     ].filter((connection) => connection.blocking + connection.background > 0)
 }
 
-async function effectiveTimeout({ ds }: { ds: DataSource }): Promise<Timeout> {
+async function cachedTimeout({ ds, cache }: { ds: DataSource, cache: Map<DataSource, Promise<StatementTimeout>> | undefined }): Promise<StatementTimeout> {
+    const cached = cache?.get(ds)
+    if (!isNil(cached)) {
+        return cached
+    }
+    const read = effectiveTimeout({ ds })
+    cache?.set(ds, read)
+    return read
+}
+
+async function effectiveTimeout({ ds }: { ds: DataSource }): Promise<StatementTimeout> {
     const current: CurrentRow[] = await ds.query('SELECT setting AS "value", source AS "source" FROM pg_settings WHERE name = $1', ['statement_timeout'])
     const stored: StoredRow[] = await ds.query(`SELECT CASE WHEN s.setrole = 0 THEN 'on the database' WHEN s.setdatabase = 0 THEN 'on the role' ELSE 'on the role in this database' END AS "where",
         substring(o.cfg from '^statement_timeout=(.*)$') AS "value"
@@ -85,7 +95,7 @@ function toMs({ raw }: { raw: string }): number | null {
     return Number(match[1]) * UNIT_MS[(match[2] ?? 'ms').toLowerCase()]
 }
 
-function display({ timeout }: { timeout: Timeout }): string {
+function display({ timeout }: { timeout: StatementTimeout }): string {
     const { ms } = timeout
     if (isNil(ms)) {
         return timeout.raw
@@ -117,11 +127,6 @@ type MigrationConnection = {
     background: number
 }
 
-type Timeout = {
-    where: string
-    raw: string
-    ms: number | null
-}
 
 type CurrentRow = {
     value: string
