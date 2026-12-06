@@ -75,7 +75,9 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
         checksRun += checks
         const result = await upgradeCheckEngine(log).evaluate({ platformId, note: { id: note.id, release: note.release, impact: note.impact, check: note.check } })
         const item = fromResult({ note, result })
-        evaluated.set(`${note.id} ${JSON.stringify(note.check)}`, item)
+        if (result.status !== UpgradeCheckStatus.UNSUPPORTED) {
+            evaluated.set(`${note.id} ${JSON.stringify(note.check)}`, item)
+        }
         items.push(item)
     }
     const statementTimeouts = new Map<DataSource, Promise<StatementTimeout>>()
