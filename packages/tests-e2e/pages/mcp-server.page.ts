@@ -8,6 +8,15 @@ export class McpServerPage extends BasePage {
     await this.page.goto(`${this.url}/tools`);
   }
 
+  async visitToolsAndReadPiecesAudience(): Promise<string | null> {
+    const piecesRequest = this.page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/v1/pieces' && url.searchParams.get('suggestionType') === 'ACTION';
+    });
+    await this.visitTools();
+    return new URL((await piecesRequest).url()).searchParams.get('audience');
+  }
+
   async visitConnections(): Promise<void> {
     await this.page.goto(`${this.url}/connections`);
   }
