@@ -109,6 +109,7 @@ const TOOL_GATES_WITHOUT_A_PIECE = new Set([
   'ap_update_agent',
   'ap_add_agent_tool',
   'ap_remove_agent_tool',
+  'ap_platform_write',
 ]);
 
 function buildToolCallMetaFromGate(
