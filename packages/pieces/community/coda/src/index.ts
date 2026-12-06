@@ -96,6 +96,12 @@ export const coda = createPiece({
 			auth: codaAuth,
 			baseUrl: () => CODA_BASE_URL,
 			authMapping: async (auth) => codaApi.authHeaders(auth.secret_text),
+			props: {
+				url: {
+					description: `Full URL, or a path relative to ${CODA_BASE_URL}`,
+					placeholder: '/docs',
+				},
+			},
 		}),
 	],
 	triggers: [newRowCreatedTrigger],
