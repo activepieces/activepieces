@@ -207,7 +207,7 @@ async function reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredL
 }
 
 async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, appendJournalEntry, clock }: PreTranslateParams): Promise<PreTranslationTotals> {
-    const totals: PreTranslationTotals = { preTranslated: 0, failed: 0 }
+    const totals: PreTranslationTotals = { preTranslated: 0, preTranslationsStillRunning: 0, failed: 0 }
     const entriesLeftUntranslated = renamedEntries.filter(({ languagesLeftUntranslated }) => (languagesLeftUntranslated ?? []).length > 0)
     if (entriesLeftUntranslated.length === 0) {
         return totals
@@ -223,6 +223,9 @@ async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, 
         switch (outcome.status) {
             case 'finished':
                 totals.preTranslated++
+                break
+            case 'still-running':
+                totals.preTranslationsStillRunning++
                 break
             case 'error':
                 totals.failed++
@@ -270,7 +273,10 @@ async function runPreTranslation({ crowdin, request, clock }: { crowdin: Crowdin
         if (status === 'finished') {
             return { status: 'finished', preTranslationId }
         }
-        return { status: 'error', preTranslationId, message: FINAL_PRE_TRANSLATION_STATUSES.includes(status) ? `pre-translation ${status}` : `pre-translation still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes` }
+        if (!FINAL_PRE_TRANSLATION_STATUSES.includes(status)) {
+            return { status: 'still-running', preTranslationId, message: `still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes. Crowdin keeps running it, so nothing is lost.` }
+        }
+        return { status: 'error', preTranslationId, message: `pre-translation ${status}` }
     }
     catch (error) {
         return { status: 'error', message: crowdinProjectApi.shortErrorMessageOf({ error }) }
@@ -309,6 +315,7 @@ type RestoredString =
 
 type PreTranslationOutcome =
     | { status: 'finished', preTranslationId: string }
+    | { status: 'still-running', preTranslationId: string, message: string }
     | { status: 'error', preTranslationId?: string, message: string }
 
 type SourceStringWithTime = Pick<SourceStringsModel.String, 'id' | 'text' | 'createdAt'>
@@ -322,6 +329,7 @@ type RestoreTotals = {
 
 type PreTranslationTotals = {
     preTranslated: number
+    preTranslationsStillRunning: number
     failed: number
 }
 
