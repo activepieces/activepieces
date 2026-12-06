@@ -208,10 +208,10 @@ More information on data types and accepted values:
     const { outputFormat, formatOptions } = context.propsValue;
     switch (outputFormat) {
       case 'json': {
-        const fileName = resolveFileName(
-          formatOptions?.['jsonFileName'],
-          'results.json'
-        );
+        const fileName = resolveFileName({
+          value: formatOptions?.['jsonFileName'],
+          fallback: 'results.json',
+        });
         const indent = formatOptions?.['jsonPrettyPrint'] === true ? 2 : undefined;
         return context.files.write({
           fileName,
@@ -219,10 +219,10 @@ More information on data types and accepted values:
         });
       }
       case 'csv': {
-        const fileName = resolveFileName(
-          formatOptions?.['csvFileName'],
-          'results.csv'
-        );
+        const fileName = resolveFileName({
+          value: formatOptions?.['csvFileName'],
+          fallback: 'results.csv',
+        });
         const delimiter = formatOptions?.['csvDelimiter'];
         return context.files.write({
           fileName,
@@ -242,7 +242,13 @@ More information on data types and accepted values:
   },
 });
 
-function resolveFileName(value: unknown, fallback: string): string {
+function resolveFileName({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: string;
+}): string {
   return typeof value === 'string' && value.trim().length > 0
     ? value.trim()
     : fallback;

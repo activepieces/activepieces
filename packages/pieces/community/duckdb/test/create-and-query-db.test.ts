@@ -279,19 +279,19 @@ describe('File Options', () => {
   });
 
   it('falls back to a default file name when none is given (agent path)', async () => {
-    const write = async (file: WrittenFile) => file.fileName;
-    await expect(
-      createAndQueryDB.run({
-        propsValue: { ...props, outputFormat: 'json', formatOptions: {} },
-        files: { write },
-      } as never)
-    ).resolves.toBe('results.json');
-    await expect(
-      createAndQueryDB.run({
-        propsValue: { ...props, outputFormat: 'csv' },
-        files: { write },
-      } as never)
-    ).resolves.toBe('results.csv');
+    const json = await runActionWithFiles({
+      ...props,
+      outputFormat: 'json',
+      formatOptions: { jsonFileName: '' },
+    });
+    const csv = await runActionWithFiles({
+      ...props,
+      outputFormat: 'csv',
+      formatOptions: { csvFileName: undefined },
+    });
+
+    expect(json.written[0].fileName).toBe('results.json');
+    expect(csv.written[0].fileName).toBe('results.csv');
   });
 
   it('escapes CSV cells that a spreadsheet would run as a formula', async () => {
