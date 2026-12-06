@@ -10,7 +10,7 @@ export const findRecentMeetingAction = createAction({
   name: 'find_recent_meeting',
   classification: 'READ',
   displayName: 'Find Recent Meeting',
-  description: 'Retrieves the latest meeting for a user.',
+  description: 'Gets the meeting most recently added to your Fireflies account.',
   audience: 'human',
   aiMetadata: {
     description:

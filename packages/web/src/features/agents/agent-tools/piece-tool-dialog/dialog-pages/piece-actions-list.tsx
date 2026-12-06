@@ -28,11 +28,16 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
     [tools],
   );
 
-  const fuse = useMemo(() => {
-    if (isNil(selectedPiece) || isNil(selectedPiece.suggestedActions))
-      return null;
+  const agentActions = useMemo(
+    () =>
+      selectedPiece?.suggestedActions?.filter(
+        (action) => action.audience !== 'human',
+      ) ?? [],
+    [selectedPiece?.suggestedActions],
+  );
 
-    return new Fuse(selectedPiece.suggestedActions, {
+  const fuse = useMemo(() => {
+    return new Fuse(agentActions, {
       keys: [
         { name: 'displayName', weight: 0.8 },
         { name: 'description', weight: 0.2 },
@@ -40,14 +45,13 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
       threshold: 0.35,
       ignoreLocation: true,
     });
-  }, [selectedPiece?.suggestedActions]);
+  }, [agentActions]);
 
   const filteredActions = useMemo(() => {
-    if (!debouncedQuery.trim() || isNil(fuse))
-      return selectedPiece?.suggestedActions || [];
+    if (!debouncedQuery.trim()) return agentActions;
 
     return fuse.search(debouncedQuery).map((r) => r.item);
-  }, [debouncedQuery, fuse, selectedPiece?.suggestedActions]);
+  }, [debouncedQuery, fuse, agentActions]);
 
   if (isNil(selectedPiece)) {
     return <p>{t('No app is selected')}</p>;

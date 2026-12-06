@@ -230,6 +230,13 @@ jobs:
             echo "::warning::Could not push $PREVIOUS_BRANCH. The next night compares against an older copy, so strings renamed tonight show up as only the new English being in Crowdin and are skipped."
           fi
 
+      - name: Finish the Crowdin renames after the sync
+        if: steps.pr.outputs.merged == 'true' && steps.crowdin.outputs.renamed != '' && steps.crowdin.outputs.renamed != '0'
+        env:
+          CROWDIN_RENAME_TOKEN: ${{ secrets.CROWDIN_RENAME_TOKEN }}
+          CROWDIN_PROJECT_ID: ${{ vars.CROWDIN_PROJECT_ID }}
+        run: bun tools/i18n/crowdin-rename.ts --after-sync "$RUNNER_TEMP/crowdin-rename-journal.jsonl" --journal "$RUNNER_TEMP/crowdin-rename-after-sync-journal.jsonl"
+
       - name: Close the translations PR when it did not merge
         id: close
         if: (failure() || cancelled()) && steps.ahead.outputs.changes == 'true' && steps.pr.outputs.merged != 'true'
