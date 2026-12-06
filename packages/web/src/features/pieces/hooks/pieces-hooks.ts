@@ -1,4 +1,4 @@
-import { LocalesEnum, tryCatch } from '@activepieces/core-utils';
+import { isNil, LocalesEnum, tryCatch } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -509,6 +509,24 @@ export const piecesHooks = {
       isLoading: query.isLoading,
     };
   },
+  useLatestPieceVersion: (pieceName: string | undefined) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<
+      PieceMetadataModelSummary[],
+      Error,
+      Map<string, string>
+    >({
+      ...piecesQueryOptions({
+        includeHidden: false,
+        isTableQuery: false,
+        skipProjectFilter: false,
+        locale: i18n.language as LocalesEnum,
+      }),
+      enabled: !isNil(pieceName),
+      select: latestVersionByPieceName,
+    });
+    return isNil(pieceName) ? undefined : query.data?.get(pieceName);
+  },
   usePieceForEmbeddingConnection: ({
     pieceName,
     connectionExternalId,
@@ -720,6 +738,12 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
 }
 
 export const pieceCacheUtils = { invalidatePieceCaches };
+
+function latestVersionByPieceName(
+  pieces: PieceMetadataModelSummary[],
+): Map<string, string> {
+  return new Map(pieces.map((piece) => [piece.name, piece.version]));
+}
 
 function piecesQueryOptions({
   projectId,
