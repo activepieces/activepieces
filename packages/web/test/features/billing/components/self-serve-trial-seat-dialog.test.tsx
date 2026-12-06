@@ -195,7 +195,7 @@ describe('seat dialog after the trial', () => {
 
     renderSeatDialog();
 
-    expect(screen.getByText('Trouble loading users')).toBeDefined();
+    expect(screen.getByText("Couldn't load users")).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(refetchSubscription).toHaveBeenCalledTimes(1));
   });
