@@ -102,3 +102,8 @@ export function usePinnedItems() {
 
   return { pinnedIds, pinnedList, isPinned, pinOrder, togglePin, unpinItem };
 }
+
+export const pinnedItemsStore = {
+  read: readPinnedList,
+  write: writePinnedList,
+};

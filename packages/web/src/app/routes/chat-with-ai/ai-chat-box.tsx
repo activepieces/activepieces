@@ -28,13 +28,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
-import { useHasConversations } from '@/features/chat/lib/chat-conversations';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
 import {
   ChatStoreProvider,
   useChatStoreContext,
 } from '@/features/chat/lib/chat-store-context';
+import { useChatTeam } from '@/features/chat/lib/chat-team';
 import { ChatUIMessage, chatPartUtils } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
 import { followHold } from '@/features/chat/lib/follow/follow-hold';
@@ -52,6 +52,7 @@ import { AssistantMessage } from './components/assistant-message';
 import { ChatBottomBar } from './components/chat-bottom-bar';
 import {
   ChatEmptyState,
+  ChatEmptySuggestions,
   MessageSkeletons,
   SetupRequiredState,
 } from './components/chat-empty-state';
@@ -70,6 +71,7 @@ import {
 import { QuickReplies } from './components/quick-replies';
 import { ReplyFailedLine, ReplyStoppedLine } from './components/reply-lines';
 import { TaskPanelLayout } from './components/task-panel';
+import { TeamSetup } from './components/team-setup';
 import { UserMessage } from './components/user-message';
 import { getTextFromParts } from './lib/message-parsers';
 
@@ -334,13 +336,22 @@ function ChatBoxContent({
   const companyLocked =
     (personalization.companyInput ?? '').trim().length > 0 &&
     currentUser?.platformRole !== PlatformRole.ADMIN;
+  const teamOnboarded = useChatTeam((state) => state.onboarded);
+  const teamHome = !compact && !incognito && isNil(agentId);
+  const teamSetup = teamHome && isEmpty && !teamOnboarded;
+  const centered = isEmpty && !compact && isNil(emptyState) && !teamSetup;
   const showOnboardingCard =
-    isEmpty && !incognito && !compact && (isFirstRun || promptOpen);
+    isEmpty &&
+    !incognito &&
+    !compact &&
+    !teamHome &&
+    (isFirstRun || promptOpen);
   const showPersonalizationDonut =
     isEmpty &&
     !incognito &&
     !compact &&
     isNil(agentId) &&
+    !teamHome &&
     !showOnboardingCard &&
     !personalization.isResolving &&
     personalization.status !== null &&
@@ -393,8 +404,6 @@ function ChatBoxContent({
     }
   };
 
-  const hasConversations = useHasConversations();
-
   if (gate === 'loading') {
     return <MessageSkeletons />;
   }
@@ -406,26 +415,33 @@ function ChatBoxContent({
   return (
     <div
       ref={rootRef}
-      className="@container/chat flex flex-col h-full flex-1 min-w-0 [&_*]:[scrollbar-width:thin]"
+      className={cn(
+        '@container/chat flex flex-col h-full flex-1 min-w-0 [&_*]:[scrollbar-width:thin]',
+        centered && 'justify-center',
+      )}
     >
       <AnimatePresence mode="wait">
         {isEmpty ? (
           <div
             key="empty-state"
             className={cn(
-              'flex-1 overflow-y-auto min-h-0',
+              centered
+                ? 'min-h-0 overflow-y-auto'
+                : 'flex-1 overflow-y-auto min-h-0',
               showPersonalizationDonut && 'pb-14',
             )}
           >
-            {emptyState ?? (
-              <ChatEmptyState
-                incognito={incognito}
-                hasInput={hasInput}
-                onboarding={showOnboardingCard}
-                showFlowCards={!hasConversations}
-                onSend={(text) => handleSend(text).catch(() => undefined)}
-                onFill={(text) => composerRef.current?.fill(text)}
-              />
+            {teamSetup ? (
+              <TeamSetup />
+            ) : (
+              emptyState ?? (
+                <ChatEmptyState
+                  incognito={incognito}
+                  onboarding={showOnboardingCard}
+                  onSend={(text) => handleSend(text).catch(() => undefined)}
+                  onFill={(text) => composerRef.current?.fill(text)}
+                />
+              )
             )}
           </div>
         ) : (
@@ -534,7 +550,10 @@ function ChatBoxContent({
 
       <div
         ref={footerRef}
-        className="pl-3 pr-[calc(0.75rem+var(--chat-scroll-gutter,0px))] @chat-sm/chat:pl-6 @chat-sm/chat:pr-[calc(1.5rem+var(--chat-scroll-gutter,0px))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className={cn(
+          'pl-3 pr-[calc(0.75rem+var(--chat-scroll-gutter,0px))] @chat-sm/chat:pl-6 @chat-sm/chat:pr-[calc(1.5rem+var(--chat-scroll-gutter,0px))] pb-[max(1rem,env(safe-area-inset-bottom))]',
+          teamSetup && 'hidden',
+        )}
       >
         <div className="max-w-3xl mx-auto relative">
           {showOnboardingCard && (
@@ -619,6 +638,12 @@ function ChatBoxContent({
               ) : null
             }
           />
+          {teamHome && isEmpty && (
+            <ChatEmptySuggestions
+              hidden={hasInput}
+              onFill={(text) => composerRef.current?.fill(text)}
+            />
+          )}
           {footerNote !== undefined && (
             <p className="pt-[9px] text-center text-xs leading-3.5 text-gray-11">
               {footerNote}

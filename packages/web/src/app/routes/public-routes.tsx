@@ -1,5 +1,7 @@
 import React, { Suspense } from 'react';
+import { Navigate } from 'react-router-dom';
 
+import { EXPLORE_STATE } from '@/app/components/chat-panel/chat-explore-scroller';
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
@@ -23,10 +25,6 @@ const ChatPage = lazyWithRetry(
 const FormPage = lazyWithRetry(
   () => import('./forms').then((m) => ({ default: m.FormPage })),
   'public-form',
-);
-const TemplatesPage = lazyWithRetry(
-  () => import('./templates').then((m) => ({ default: m.TemplatesPage })),
-  'public-templates',
 );
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
@@ -99,14 +97,8 @@ export const publicRoutes = [
 export const templateRoutes = [
   {
     path: '/templates',
-    handle: shellHandles.publicProject,
-    element: (
-      <PageTitle title="Templates">
-        <SuspenseWrapper>
-          <TemplatesPage />
-        </SuspenseWrapper>
-      </PageTitle>
-    ),
+    handle: shellHandles.publicRedirect,
+    element: <Navigate to="/chat" replace state={{ [EXPLORE_STATE]: true }} />,
   },
   {
     path: '/templates/:templateId',

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { AIChatBox } from '@/app/routes/chat-with-ai/ai-chat-box';
@@ -56,28 +56,50 @@ export function ChatChrome() {
   const railed = full && !phone;
   const conversationId = useActiveConversationId();
   const reduced = useReducedMotion();
-  const [railOpen, setRailOpen] = useState(true);
+  const [railOpen, setRailOpen] = useState(false);
+  const railRef = useRef<HTMLElement>(null);
+  const showRail = railed && railOpen;
+
+  useEffect(() => {
+    if (!showRail) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (railRef.current?.contains(target)) return;
+      if (target.closest(`[${RAIL_TOGGLE_ATTRIBUTE}]`)) return;
+      setRailOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRailOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showRail]);
+
   return (
-    <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
+    <div className={full ? 'relative flex min-h-0 flex-1' : 'contents'}>
       <AnimatePresence initial={false}>
-        {railed && railOpen && (
+        {showRail && (
           <motion.aside
+            ref={railRef}
             key="chats"
             data-chat-rail=""
             aria-label={t('Chats')}
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: RAIL_WIDTH_PX, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
             transition={{
               duration: reduced ? 0 : MOTION.move,
               ease: MOTION.easeOut,
             }}
-            className="shrink-0 overflow-hidden border-r bg-gray-1"
+            style={{ width: RAIL_WIDTH_PX }}
+            className="absolute top-2 bottom-2 left-2 z-30 overflow-hidden rounded-xl border bg-panel shadow-md"
           >
-            <div
-              style={{ width: RAIL_WIDTH_PX }}
-              className="flex h-full flex-col"
-            >
+            <div className="flex h-full flex-col">
               <div className="flex h-14 shrink-0 items-center gap-2 pr-3 pl-4">
                 <RailToggle open onOpenChange={setRailOpen} />
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-gray-12">
@@ -88,7 +110,10 @@ export function ChatChrome() {
               <div className="min-h-0 flex-1">
                 <ChatHistoryList
                   selectedId={conversationId}
-                  onSelect={chatPanelUtils.showOnFullPage}
+                  onSelect={(id) => {
+                    chatPanelUtils.showOnFullPage(id);
+                    setRailOpen(false);
+                  }}
                   onCurrentDeleted={chatPanelUtils.startNewChat}
                 />
               </div>
@@ -422,6 +447,7 @@ function RailToggle({
     <HeaderButton
       label={open ? t('Hide chats') : t('Show chats')}
       aria-pressed={open}
+      {...{ [RAIL_TOGGLE_ATTRIBUTE]: '' }}
       onClick={() => onOpenChange(!open)}
     >
       <History />
@@ -477,6 +503,7 @@ function HeaderButton({
 
 const HEADER_TOOLTIP_DELAY_MS = 500;
 const RAIL_WIDTH_PX = 288;
+const RAIL_TOGGLE_ATTRIBUTE = 'data-chat-rail-toggle';
 const TOGGLE_SHORTCUT: ShortcutProps = { shortcutKey: 'J', withCtrl: true };
 const NEW_CHAT_SHORTCUT: ShortcutProps = {
   shortcutKey: 'O',

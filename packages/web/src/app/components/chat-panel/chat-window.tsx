@@ -27,6 +27,7 @@ import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
+import { ChatExploreScroller } from './chat-explore-scroller';
 import { FollowAlongController } from './follow-along-controller';
 import { useKeyboardInset } from './use-keyboard-inset';
 import { useSheetSwipe } from './use-sheet-swipe';
@@ -238,21 +239,26 @@ export function ChatPanel() {
         <ChatRouterBinding />
         <FollowAlongController chatVisible={visible} />
         <ChatAnnouncer />
-        <div
-          style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
-          className={cn(
-            '@container/chat flex flex-col',
-            phone
-              ? 'min-h-0 flex-1'
-              : ['absolute inset-y-0', side === 'left' ? 'left-0' : 'right-0'],
-          )}
-        >
-          {mounted && (
-            <Suspense fallback={null}>
-              <ChatChrome />
-            </Suspense>
-          )}
-        </div>
+        <ChatExploreScroller enabled={full}>
+          <div
+            style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
+            className={cn(
+              '@container/chat flex flex-col',
+              phone
+                ? 'min-h-0 flex-1'
+                : [
+                    'absolute inset-y-0',
+                    side === 'left' ? 'left-0' : 'right-0',
+                  ],
+            )}
+          >
+            {mounted && (
+              <Suspense fallback={null}>
+                <ChatChrome />
+              </Suspense>
+            )}
+          </div>
+        </ChatExploreScroller>
         {visible && !full && !phone && (
           <div
             role="separator"

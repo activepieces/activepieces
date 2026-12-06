@@ -20,6 +20,11 @@ import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
+import {
+  ALL_AUTOMATIONS_PATH,
+  ALL_TABLES_PATH,
+  WORKSPACE_PATH,
+} from '@/lib/all-items-paths';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routeLocation } from '@/lib/route-location';
 import { shellHandles } from '@/lib/shell-handle';
@@ -33,7 +38,7 @@ import { DefaultRoute } from './default-route';
 import { RoutePermissionGuard } from './permission-guard';
 import { TokenCheckerWrapper } from './project-route-wrapper';
 
-const chatElement = <PageTitle title="Chat">{null}</PageTitle>;
+const chatElement = <PageTitle title="Chat & Explore">{null}</PageTitle>;
 
 const chatRoutes = [
   { path: '/chat', handle: shellHandles.chat, element: <ChatHome /> },
@@ -48,6 +53,64 @@ const AgentsPage = lazyWithRetry(
   () => import('@/app/routes/agents').then((m) => ({ default: m.AgentsPage })),
   'agents',
 );
+
+const AllAutomationsPage = lazyWithRetry(
+  () =>
+    import('@/app/routes/all-items/all-automations-page').then((m) => ({
+      default: m.AllAutomationsPage,
+    })),
+  'all-automations',
+);
+const WorkspacePage = lazyWithRetry(
+  () =>
+    import('@/app/routes/all-items/workspace-page').then((m) => ({
+      default: m.WorkspacePage,
+    })),
+  'workspace',
+);
+const AllTablesPage = lazyWithRetry(
+  () =>
+    import('@/app/routes/all-items/all-tables-page').then((m) => ({
+      default: m.AllTablesPage,
+    })),
+  'all-tables',
+);
+
+const allItemsRoutes = [
+  {
+    path: WORKSPACE_PATH,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Workspace">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <WorkspacePage />
+        </Suspense>
+      </PageTitle>
+    ),
+  },
+  {
+    path: ALL_AUTOMATIONS_PATH,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Automations">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <AllAutomationsPage />
+        </Suspense>
+      </PageTitle>
+    ),
+  },
+  {
+    path: ALL_TABLES_PATH,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Tables">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <AllTablesPage />
+        </Suspense>
+      </PageTitle>
+    ),
+  },
+];
 
 const agentRoutes = [
   {
@@ -115,6 +178,7 @@ const shellRoutes = [
   ...chatRoutes,
   ...agentRoutes,
   ...accountRoutes,
+  ...allItemsRoutes,
   ...projectRoutes,
   ...platformRoutes,
   ...templateRoutes,

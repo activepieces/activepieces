@@ -1,16 +1,7 @@
-import { PersonalizationUseCase } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronDown, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { Pencil, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import {
-  CSSProperties,
-  ReactNode,
-  memo,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { ReactNode, memo, useMemo } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
@@ -24,13 +15,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { usePersonalization } from '@/features/chat/lib/use-personalization';
-import { DEFAULT_USE_CASES } from '@/features/chat/use-cases/default-use-cases';
-import { useCaseArtIds } from '@/features/chat/use-cases/use-case-art-ids';
-import {
-  ResolvedUseCase,
-  UseCaseCard,
-} from '@/features/chat/use-cases/use-case-card';
+import { chatTeamUtils, useChatTeam } from '@/features/chat/lib/chat-team';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import {
@@ -44,19 +29,16 @@ import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
 
 import { OnboardingWelcome } from './onboarding-welcome';
+import { TeamIcon } from './team-icon';
 
 export function ChatEmptyState({
   incognito,
-  hasInput,
   onboarding,
-  showFlowCards,
   onSend,
   onFill,
 }: {
   incognito: boolean;
-  hasInput: boolean;
   onboarding: boolean;
-  showFlowCards: boolean;
   onSend: (text: string) => void;
   onFill: (text: string) => void;
 }) {
@@ -72,12 +54,7 @@ export function ChatEmptyState({
         {onboarding ? (
           <OnboardingWelcome />
         ) : (
-          <WideEmptyState
-            incognito={incognito}
-            hasInput={hasInput}
-            showFlowCards={showFlowCards}
-            onSuggestionClick={onFill}
-          />
+          <WideEmptyState incognito={incognito} />
         )}
       </div>
     </div>
@@ -125,67 +102,102 @@ function NarrowEmptyState({
   );
 }
 
-function WideEmptyState({
-  onSuggestionClick,
-  incognito,
-  hasInput,
-}: {
-  onSuggestionClick: (text: string) => void;
-  incognito: boolean;
-  showFlowCards: boolean;
-  hasInput: boolean;
-}) {
+function WideEmptyState({ incognito }: { incognito: boolean }) {
   const { data: currentUser } = userHooks.useCurrentUser();
   const firstName = currentUser?.firstName ?? '';
-  const personalization = usePersonalization({ enabled: !incognito });
-  const cards = useMemo(
-    () => resolveCards({ researched: personalization.useCases }),
-    [personalization.useCases],
-  );
-
-  if (incognito) {
-    return (
-      <div className="flex min-h-full flex-col justify-center px-6 pt-8 pb-6">
-        <div className="max-w-3xl mx-auto w-full">
-          <Greeting firstName={firstName} incognito />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-full flex-col px-6 pt-16 pb-6">
-      <div className="max-w-3xl mx-auto w-full">
-        <div className="flex flex-row items-center gap-10">
-          <div className="min-w-0 flex-1 max-w-md">
-            <Greeting firstName={firstName} incognito={false} />
-          </div>
-          <AppMarquee />
-        </div>
-        <CollapseOnInput collapsed={hasInput}>
-          <ExampleCards cards={cards} onSuggestionClick={onSuggestionClick} />
-        </CollapseOnInput>
+    <div className="flex min-h-full flex-col justify-end px-3 pt-8 pb-5 @chat-sm/chat:px-6">
+      <div className="mx-auto w-full max-w-3xl">
+        <Greeting firstName={firstName} incognito={incognito} />
       </div>
     </div>
   );
 }
 
-function CollapseOnInput({
-  collapsed,
+export function ChatEmptySuggestions({
+  hidden,
+  onFill,
+}: {
+  hidden: boolean;
+  onFill: (text: string) => void;
+}) {
+  const { teamId, company, complete, reopen } = useChatTeam();
+  const team = chatTeamUtils.find(teamId);
+
+  return (
+    <div
+      aria-hidden={hidden || undefined}
+      inert={hidden}
+      className={cn(
+        'flex flex-col gap-2.5 pt-4 transition-opacity duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
+        hidden && 'opacity-0',
+      )}
+    >
+      {team ? (
+        <>
+          <p className="flex items-center gap-1.5 text-xs text-gray-11">
+            <TeamIcon teamId={team.id} className="size-3.5" />
+            {company
+              ? t('Teaming up with {team} at {company}', {
+                  team: team.label,
+                  company,
+                })
+              : t('Teaming up with {team}', { team: team.label })}
+            <button
+              type="button"
+              onClick={reopen}
+              aria-label={t('Change team')}
+              title={t('Change team')}
+              className="flex size-6 items-center justify-center rounded-md text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 hover:text-gray-12 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-gray-8/50"
+            >
+              <Pencil className="size-3.5" />
+            </button>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {team.tasks.map((task) => (
+              <SuggestionChip key={task} onClick={() => onFill(task)}>
+                {task}
+              </SuggestionChip>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-medium text-gray-12">
+            {t('Who am I teaming up with?')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {chatTeamUtils.teams().map((option) => (
+              <SuggestionChip
+                key={option.id}
+                onClick={() => complete({ teamId: option.id, company })}
+              >
+                <TeamIcon teamId={option.id} className="size-4 text-gray-11" />
+                {option.label}
+              </SuggestionChip>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SuggestionChip({
+  onClick,
   children,
 }: {
-  collapsed: boolean;
+  onClick: () => void;
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        'grid transition-opacity duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
-        collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
-      )}
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-8 items-center gap-1.5 rounded-full border bg-gray-1 px-3 text-sm text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 active:bg-gray-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-gray-8/50"
     >
-      <div className="min-h-0 overflow-y-clip">{children}</div>
-    </div>
+      {children}
+    </button>
   );
 }
 
@@ -287,410 +299,97 @@ function Greeting({
 }) {
   const reduced = useReducedMotion();
   const headline = useMemo(
-    () =>
-      GREETING_HEADLINES[Math.floor(Math.random() * GREETING_HEADLINES.length)],
-    [],
+    () => greetingFor({ hour: new Date().getHours(), firstName }),
+    [firstName],
   );
 
   return (
     <motion.div
-      className="flex flex-col items-start gap-3.5"
+      className="flex flex-col items-start gap-2"
       initial={{ opacity: 0, y: reduced ? 0 : 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
-      <h1 className="text-3xl sm:text-5xl font-semibold leading-tight text-balance font-serif">
-        {incognito
-          ? t('Private Chat')
-          : firstName
-          ? t(headline.withName, { name: firstName })
-          : t(headline.plain)}
+      <h1 className="text-balance font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        {incognito ? t('Private Chat') : headline}
       </h1>
       {!incognito && (
-        <p className="text-base text-gray-11 max-w-xl">
-          {t(
-            "I don't just answer questions — I do the work, end to end, across every app you use. Whatever you're picturing, I can probably go further.",
-          )}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-base text-gray-11">
+            {t('Ask me to research, write or automate anything.')}
+          </p>
+          <AppStrip />
+        </div>
       )}
     </motion.div>
   );
 }
 
-const AppMarquee = memo(function AppMarquee() {
-  const { pieces, isLoading } = piecesHooks.usePieces({});
-  const reducedMotion = useReducedMotion();
-
-  const columns = useMemo(() => {
+const AppStrip = memo(function AppStrip() {
+  const { pieces } = piecesHooks.usePieces({});
+  const apps = useMemo(() => {
     const byName = new Map((pieces ?? []).map((piece) => [piece.name, piece]));
-    const apps = FEATURED_APP_NAMES.map((name) => {
-      const piece = byName.get(name);
-      if (!piece?.logoUrl) {
-        return undefined;
-      }
-      return {
-        name: piece.name,
-        displayName: piece.displayName,
-        logoUrl: piece.logoUrl,
-      };
-    }).filter((app): app is ResolvedApp => app !== undefined);
-
-    return [0, 1, 2].map((col) => apps.filter((_, i) => i % 3 === col));
-  }, [pieces]);
-
-  if (isLoading) {
-    return (
-      <div className="flex shrink-0 gap-3 self-center">
-        {[0, 1, 2].map((col) => (
-          <div key={col} className="flex flex-col gap-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="size-14 rounded-xl" />
-            ))}
-          </div>
-        ))}
-      </div>
+    return STRIP_APP_NAMES.map((name) => byName.get(name)).filter(
+      (piece): piece is NonNullable<typeof piece> => !!piece?.logoUrl,
     );
-  }
-
-  if (columns.every((col) => col.length === 0)) {
-    return null;
-  }
-
+  }, [pieces]);
+  if (apps.length === 0) return null;
   const moreCount = Math.max(
     100,
     Math.floor((pieces?.length ?? 0) / 100) * 100,
   );
-
   return (
-    <div className="flex shrink-0 flex-col items-center gap-3 self-center">
-      <div className="relative flex h-56 gap-3 overflow-hidden">
-        {columns.map((col, i) => (
-          <MarqueeColumn
-            key={i}
-            apps={col}
-            reverse={i % 2 === 1}
-            paused={!!reducedMotion}
+    <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-1">
+        {apps.map((piece) => (
+          <LogoPlate
+            key={piece.name}
+            src={piece.logoUrl}
+            alt={piece.displayName}
+            title={piece.displayName}
+            border
+            className="size-6 rounded-md"
+            innerClassName="p-1"
           />
         ))}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-linear-to-b from-gray-1 to-gray-1/0" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t from-gray-1 to-gray-1/0" />
-      </div>
-      <span className="text-xs font-medium text-gray-11">
+      </span>
+      <span className="text-xs text-gray-11">
         {t('{count}+ apps', { count: moreCount })}
       </span>
-    </div>
+    </span>
   );
 });
 
-// Each tile is `size-14` (56px) tall with a `mb-3` (12px) gap, so one logo advances the
-// strip by 68px. The strip is duplicated, so one full copy is `apps.length * 68px`. The loop
-// must translate by exactly that distance: `translateY(-50%)` cannot be used because the
-// column is a stretched flex item (its height is the 224px row, not its 800px+ content).
-const TILE_ADVANCE_PX = 68;
-
-const MarqueeColumn = memo(function MarqueeColumn({
-  apps,
-  reverse,
-  paused,
+function greetingFor({
+  hour,
+  firstName,
 }: {
-  apps: ResolvedApp[];
-  reverse: boolean;
-  paused: boolean;
-}) {
-  const strip = [...apps, ...apps];
-
-  return (
-    <div
-      className={cn(
-        'flex flex-col',
-        !paused &&
-          (reverse
-            ? 'animate-[slot-spin_linear_infinite_reverse]'
-            : 'animate-[slot-spin_linear_infinite]'),
-      )}
-      style={
-        paused
-          ? undefined
-          : ({
-              '--marquee-loop': `${apps.length * TILE_ADVANCE_PX}px`,
-              animationDuration: `${apps.length * 2200}ms`,
-            } as CSSProperties)
-      }
-    >
-      {strip.map((app, i) => (
-        <LogoPlate
-          key={`${app.name}-${i}`}
-          src={app.logoUrl}
-          alt={app.displayName}
-          className="mb-3 size-14 rounded-xl p-2.5 shadow-sm ring-1 ring-gray-6/50"
-        />
-      ))}
-    </div>
-  );
-});
-
-function ExampleCards({
-  cards,
-  onSuggestionClick,
-}: {
-  cards: ResolvedUseCase[];
-  onSuggestionClick: (text: string) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const reducedMotion = useReducedMotion();
-
-  const handleToggle = () => setExpanded((value) => !value);
-
-  return (
-    <div className={cn('mt-16', expanded && 'pb-16')}>
-      {expanded ? (
-        <motion.div
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-          initial={reducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-        >
-          {cards.map((card) => (
-            <UseCaseCard
-              key={card.key}
-              card={card}
-              delay={0}
-              onSelect={onSuggestionClick}
-              className="h-full w-full"
-            />
-          ))}
-        </motion.div>
-      ) : (
-        <CardCarousel>
-          {cards.slice(0, COLLAPSED_CARD_COUNT).map((card, i) => (
-            <UseCaseCard
-              key={card.key}
-              card={card}
-              delay={i * CARD_STAGGER_S}
-              onSelect={onSuggestionClick}
-              className="min-w-[150px] flex-1 basis-0"
-            />
-          ))}
-        </CardCarousel>
-      )}
-
-      <div className="mt-6 flex justify-center">
-        <button
-          type="button"
-          onClick={handleToggle}
-          className="flex items-center gap-1.5 text-sm font-medium text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12 cursor-pointer"
-        >
-          {expanded ? t('Show less') : t('More and bigger')}
-          <ChevronDown
-            className={cn(
-              'size-4 transition-transform duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
-              expanded && 'rotate-180',
-            )}
-          />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function CardCarousel({ children }: { children: ReactNode }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ atStart: true, atEnd: false });
-
-  const updateEdges = () => {
-    const el = scrollerRef.current;
-    if (!el) {
-      return;
-    }
-    const atStart = el.scrollLeft <= 1;
-    const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 1;
-    setEdges({ atStart, atEnd });
-  };
-
-  useEffect(() => {
-    updateEdges();
-    const el = scrollerRef.current;
-    if (!el) {
-      return;
-    }
-    const observer = new ResizeObserver(updateEdges);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) {
-      return;
-    }
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) {
-        return;
-      }
-      const lineHeight = 16;
-      const amount = e.deltaMode === 1 ? e.deltaY * lineHeight : e.deltaY;
-      const scrollParent = findScrollableAncestor(el);
-      if (scrollParent) {
-        scrollParent.scrollTop += amount;
-      } else {
-        window.scrollBy(0, amount);
-      }
-      e.preventDefault();
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []);
-
-  const scrollByPage = (direction: 1 | -1) => {
-    const el = scrollerRef.current;
-    if (!el) {
-      return;
-    }
-    el.scrollBy({
-      left: direction * Math.round(el.clientWidth * 0.8),
-      behavior: 'smooth',
-    });
-  };
-
-  return (
-    <div className="relative">
-      <div
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-y-0 left-0 z-20 w-16 bg-gradient-to-r from-gray-1 to-transparent transition-opacity duration-(--dur-base) ease-(--ease-ap-out)',
-          edges.atStart ? 'opacity-0' : 'opacity-100',
-        )}
-      />
-      <div
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-y-0 right-0 z-20 w-16 bg-gradient-to-l from-gray-1 to-transparent transition-opacity duration-(--dur-base) ease-(--ease-ap-out)',
-          edges.atEnd ? 'opacity-0' : 'opacity-100',
-        )}
-      />
-      {!edges.atStart && (
-        <CarouselArrow direction="left" onClick={() => scrollByPage(-1)} />
-      )}
-      {!edges.atEnd && (
-        <CarouselArrow direction="right" onClick={() => scrollByPage(1)} />
-      )}
-      <div
-        ref={scrollerRef}
-        onScroll={updateEdges}
-        className="flex w-[calc(100%+0.25rem)] -translate-x-0.5 snap-x gap-4 overflow-x-auto scroll-smooth px-0.5 pt-0.5 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function findScrollableAncestor(el: HTMLElement): HTMLElement | null {
-  let node = el.parentElement;
-  while (node) {
-    const overflowY = getComputedStyle(node).overflowY;
-    const scrollable =
-      (overflowY === 'auto' ||
-        overflowY === 'scroll' ||
-        overflowY === 'overlay') &&
-      node.scrollHeight > node.clientHeight;
-    if (scrollable) {
-      return node;
-    }
-    node = node.parentElement;
+  hour: number;
+  firstName: string;
+}): string {
+  if (hour < 12) {
+    return firstName
+      ? t('Good morning, {name}', { name: firstName })
+      : t('Good morning');
   }
-  return null;
+  if (hour < 18) {
+    return firstName
+      ? t('Good afternoon, {name}', { name: firstName })
+      : t('Good afternoon');
+  }
+  return firstName
+    ? t('Good evening, {name}', { name: firstName })
+    : t('Good evening');
 }
 
-function CarouselArrow({
-  direction,
-  onClick,
-}: {
-  direction: 'left' | 'right';
-  onClick: () => void;
-}) {
-  const Icon = direction === 'left' ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      aria-label={direction === 'left' ? t('Scroll left') : t('Scroll right')}
-      onClick={onClick}
-      className={cn(
-        'absolute top-1/2 z-30 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-gray-6 bg-gray-1/90 text-gray-12 shadow-md backdrop-blur transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-1',
-        direction === 'left' ? 'left-2' : 'right-2',
-      )}
-    >
-      <Icon className="size-5" />
-    </button>
-  );
-}
-
-const GREETING_HEADLINES: GreetingHeadline[] = [
-  { withName: 'Dream big, {name}.', plain: 'Dream big.' },
-  { withName: 'Think bigger, {name}.', plain: 'Think bigger.' },
-  { withName: 'Aim higher, {name}.', plain: 'Aim higher.' },
-  { withName: 'Reach further, {name}.', plain: 'Reach further.' },
-  { withName: 'Go all in, {name}.', plain: 'Go all in.' },
-  { withName: 'Push harder, {name}.', plain: 'Push harder.' },
-  { withName: 'Expect more, {name}.', plain: 'Expect more.' },
-  { withName: 'Raise the bar, {name}.', plain: 'Raise the bar.' },
-  { withName: 'Go bolder, {name}.', plain: 'Go bolder.' },
-  { withName: 'Be ambitious, {name}.', plain: 'Be ambitious.' },
-];
-
-const FEATURED_APP_NAMES = [
+const STRIP_APP_NAMES = [
   '@activepieces/piece-gmail',
   '@activepieces/piece-slack',
-  '@activepieces/piece-microsoft-outlook',
-  '@activepieces/piece-notion',
   '@activepieces/piece-hubspot',
-  '@activepieces/piece-salesforce',
+  '@activepieces/piece-notion',
   '@activepieces/piece-google-sheets',
-  '@activepieces/piece-stripe',
-  '@activepieces/piece-microsoft-teams',
-  '@activepieces/piece-google-drive',
-  '@activepieces/piece-shopify',
-  '@activepieces/piece-zendesk',
-  '@activepieces/piece-github',
-  '@activepieces/piece-jira-cloud',
-  '@activepieces/piece-airtable',
-  '@activepieces/piece-openai',
+  '@activepieces/piece-salesforce',
 ];
-
-type ResolvedApp = {
-  name: string;
-  displayName: string;
-  logoUrl: string;
-};
-
-type GreetingHeadline = {
-  withName: string;
-  plain: string;
-};
-
-function resolveCards({
-  researched,
-}: {
-  researched: PersonalizationUseCase[] | null;
-}): ResolvedUseCase[] {
-  if (researched && researched.length > 0) {
-    return useCaseArtIds.withUniqueArt(
-      researched.map((card) => ({
-        key: card.id,
-        imageId: card.imageId,
-        title: card.title,
-        prompt: card.prompt,
-        ...(card.kind ? { kind: card.kind } : {}),
-      })),
-    );
-  }
-  return DEFAULT_USE_CASES.map((card) => ({
-    key: card.id,
-    imageId: card.id,
-    title: card.title,
-    prompt: card.prompt,
-  }));
-}
 
 function narrowSuggestions({
   onResource,
@@ -708,9 +407,7 @@ function narrowSuggestions({
   return all.slice(0, NARROW_SUGGESTION_COUNT);
 }
 
-const COLLAPSED_CARD_COUNT = 4;
 const NARROW_SUGGESTION_COUNT = 3;
-const CARD_STAGGER_S = 0.03;
 
 const RESOURCE_PAGES = [
   `/projects/:projectId${routesThatRequireProjectId.singleFlow}`,
