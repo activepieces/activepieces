@@ -12,11 +12,11 @@ function saveOutputFileProp({ defaultValue }: { defaultValue: boolean }) {
 	});
 }
 
-function sourceUrlProp({ displayName = 'Source File URL', description }: { displayName?: string; description?: string } = {}) {
+function sourceUrlProp({ displayName = 'Source File URL', description, placeholder = 'https://example.com/file.pdf' }: { displayName?: string; description?: string; placeholder?: string } = {}) {
 	return Property.ShortText({
 		displayName,
 		description: description ?? 'Public link to the file, e.g. on Google Drive, Dropbox or S3.',
-		placeholder: 'https://example.com/file.pdf',
+		placeholder,
 		required: false,
 	});
 }
@@ -68,7 +68,7 @@ function outputProps({ background = true }: { background?: boolean } = {}) {
 function runInBackgroundProp() {
 	return Property.Checkbox({
 		displayName: 'Run in Background',
-		description: 'Large files: after 4 min you get a Job ID for Check Job Status.',
+		description: 'Large files. If still running after 4 min, returns a Job ID.',
 		required: false,
 		defaultValue: false,
 		advanced: true,

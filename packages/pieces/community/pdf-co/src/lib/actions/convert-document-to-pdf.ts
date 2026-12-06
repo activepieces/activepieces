@@ -50,7 +50,7 @@ export const convertDocumentToPdf = createAction({
 				],
 			},
 		}),
-		sourceUrl: pdfCoProps.sourceUrl(),
+		sourceUrl: pdfCoProps.sourceUrl({ placeholder: 'https://example.com/file.docx' }),
 		sourceFile: pdfCoProps.sourceFile(),
 		sourceInfo: pdfCoProps.sourceInfo(),
 		extraImageUrls: Property.Array({
