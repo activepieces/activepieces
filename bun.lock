@@ -9095,6 +9095,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/string-web-access": {
+      "name": "@activepieces/piece-string-web-access",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/stripe": {
       "name": "@activepieces/piece-stripe",
       "version": "0.9.2",
@@ -12944,6 +12956,8 @@
     "@activepieces/piece-strale": ["@activepieces/piece-strale@workspace:packages/pieces/community/strale"],
 
     "@activepieces/piece-streak": ["@activepieces/piece-streak@workspace:packages/pieces/community/streak"],
+
+    "@activepieces/piece-string-web-access": ["@activepieces/piece-string-web-access@workspace:packages/pieces/community/string-web-access"],
 
     "@activepieces/piece-stripe": ["@activepieces/piece-stripe@workspace:packages/pieces/community/stripe"],
 
