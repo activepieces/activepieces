@@ -1,5 +1,9 @@
 import { isNil } from '@activepieces/core-utils';
-import { AgentTool, mcpToolNameUtils } from '@activepieces/shared';
+import {
+  AgentTool,
+  mcpToolNameUtils,
+  PieceAudienceFilter,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
 import { useMemo, useEffect } from 'react';
@@ -73,7 +77,14 @@ export function AgentPieceDialog({
     stepsHooks.useAllStepsMetadata({
       searchQuery: debouncedQuery,
       type: 'action',
+      audience: PieceAudienceFilter.AI,
     });
+
+  const { metadata: allMetadata } = stepsHooks.useAllStepsMetadata({
+    searchQuery: '',
+    type: 'action',
+    audience: PieceAudienceFilter.ALL,
+  });
 
   const pieceMetadata = useMemo(() => {
     return (
@@ -88,9 +99,12 @@ export function AgentPieceDialog({
 
   useEffect(() => {
     if (!showAddPieceDialog) return;
-    if (!isNil(editingPieceTool) && pieceMetadata.length > 0) {
-      const piece = pieceMetadata.find(
-        (p) => p.pieceName === editingPieceTool.pieceMetadata.pieceName,
+    if (!isNil(editingPieceTool) && !isNil(allMetadata)) {
+      const piece = allMetadata.find(
+        (p): p is PieceStepMetadataWithSuggestions =>
+          'suggestedActions' in p &&
+          'suggestedTriggers' in p &&
+          p.pieceName === editingPieceTool.pieceMetadata.pieceName,
       );
 
       if (piece) {
@@ -106,7 +120,7 @@ export function AgentPieceDialog({
         }
       }
     }
-  }, [showAddPieceDialog, editingPieceTool, pieceMetadata]);
+  }, [showAddPieceDialog, editingPieceTool, allMetadata]);
 
   const authIsSetValue = isPieceAuthSet();
 
