@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Trello 0.10.0: Card Deadline now fires for every card entering the window
+
+**Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
+
+After you upgrade, flows may run for cards that were silently skipped before, and again for cards whose due date was moved. Reminders already sent before the upgrade are not repeated.
+
+#### What you need to do
+
+- Nothing, unless a flow should run only once per card. In that case, check the card ID in the flow before acting, for example with a Storage step.
+
 
 #### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
 

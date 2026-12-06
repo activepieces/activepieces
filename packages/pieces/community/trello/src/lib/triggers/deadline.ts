@@ -1,45 +1,80 @@
 import { trelloAuth } from '../..';
-import { TriggerStrategy, createTrigger, PiecePropValueSchema, Property, AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
-import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
-import dayjs from 'dayjs';
+import { TriggerStrategy, createTrigger, Property, AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 import { trelloCommon, getCardsInBoard, getCardsInList } from '../common';
 import { deadlineTriggerOutputSchema } from '../output-schemas';
 
-interface Props {
-    board_id: string;
-    list_id_opt?: string;
-    time_before_due: number;
-    time_unit: string;
+const STATE_KEY = 'trello_deadline_state_v1';
+const LEGACY_KEY = 'lastPoll';
+const MAX_SEEN = 5000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+function isCard(value: unknown): value is TrelloCard {
+    return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
 }
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof trelloAuth>, Props> = {
-    strategy: DedupeStrategy.TIMEBASED,
-    async items({ auth, propsValue, lastFetchEpochMS }) {
-        const { board_id, list_id_opt, time_before_due, time_unit } = propsValue;
-        const getCards = list_id_opt ? getCardsInList : getCardsInBoard;
-        const cards: any[] = await getCards(auth.username, auth.password, list_id_opt || board_id);
+function dueMsOf(card: TrelloCard): number | null {
+    if (typeof card.due !== 'string' || card.due.length === 0) {
+        return null;
+    }
+    const ms = Date.parse(card.due);
+    return Number.isNaN(ms) ? null : ms;
+}
 
-        if(lastFetchEpochMS ===0)
-        {
-            // If lastFetchEpochMS is 0, we assume this is the test run and return all cards with due dates
-            return cards
-                .filter(card => card.due && !card.dueComplete)
-                .map(card => ({
-                    epochMilliSeconds: dayjs(card.due).valueOf(),
-                    data: card,
-                }));
+function isOpen(card: TrelloCard): boolean {
+    return card.dueComplete !== true && card.closed !== true;
+}
+
+function buildPropsKey(props: DeadlineProps): string {
+    return JSON.stringify([props.board_id, props.list_id_opt || null, props.time_before_due, props.time_unit]);
+}
+
+function leadMs(props: DeadlineProps): number {
+    return props.time_before_due * (props.time_unit === 'minutes' ? MINUTE_MS : HOUR_MS);
+}
+
+async function fetchCards({ auth, props }: { auth: TrelloAuthValue; props: DeadlineProps }): Promise<TrelloCard[]> {
+    const getCards = props.list_id_opt ? getCardsInList : getCardsInBoard;
+    const body: unknown = await getCards(auth.username, auth.password, props.list_id_opt || props.board_id);
+    if (!Array.isArray(body)) {
+        throw new Error('Trello returned an unexpected response while listing cards.');
+    }
+    return body.filter(isCard);
+}
+
+function byDue({ cards, direction }: { cards: TrelloCard[]; direction: 1 | -1 }): TrelloCard[] {
+    return [...cards].sort((a, b) => {
+        const diff = ((dueMsOf(a) ?? 0) - (dueMsOf(b) ?? 0)) * direction;
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+}
+
+function cardsInWindow({ cards, now, props }: { cards: TrelloCard[]; now: number; props: DeadlineProps }): TrelloCard[] {
+    const windowEnd = now + leadMs(props);
+    return cards.filter((card) => {
+        const dueMs = dueMsOf(card);
+        return dueMs !== null && isOpen(card) && dueMs > now && dueMs <= windowEnd;
+    });
+}
+
+function pruneSeen({ seen, cards, now }: { seen: Record<string, string>; cards: TrelloCard[]; now: number }): Record<string, string> {
+    const current = new Map(cards.map((card) => [card.id, card]));
+    const kept = Object.entries(seen).filter(([id, due]) => {
+        const dueMs = Date.parse(due);
+        if (Number.isNaN(dueMs) || dueMs <= now) {
+            return false;
         }
-        const now = dayjs();
-        const upcoming = now.add(time_before_due, time_unit as dayjs.ManipulateType);
+        const card = current.get(id);
+        return !card || card.due === due;
+    });
+    kept.sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
+    return Object.fromEntries(kept.slice(0, MAX_SEEN));
+}
 
-        return cards
-            .filter(card => card.due && !card.dueComplete && dayjs(card.due).isAfter(now) && dayjs(card.due).isBefore(upcoming) && dayjs(card.due).valueOf() > lastFetchEpochMS)
-            .map(card => ({
-                epochMilliSeconds: dayjs(card.due).valueOf(),
-                data: card,
-            }));
-    },
-};
+async function readLegacyCutoff({ store }: { store: StoreLike }): Promise<number | undefined> {
+    const legacy = await store.get<unknown>(LEGACY_KEY);
+    return typeof legacy === 'number' && Number.isFinite(legacy) ? legacy : undefined;
+}
 
 export const deadlineTrigger = createTrigger({
     auth: trelloAuth,
@@ -49,7 +84,7 @@ export const deadlineTrigger = createTrigger({
     description: "Fires a set time before each card's due date.",
     outputSchema: deadlineTriggerOutputSchema,
     aiMetadata: {
-        description: 'Fires for each card whose due date falls within a configured lead time (e.g. 24 hours) ahead of now, scoped to a board or an optional list. Represents an approaching, not-yet-completed card deadline; polls periodically and skips cards already marked due-complete.',
+        description: 'Fires for each card whose due date falls within a configured lead time (e.g. 24 hours) ahead of now, scoped to a board or an optional list. Represents an approaching, not-yet-completed card deadline; polls periodically and skips cards already marked due-complete or archived. Fires once per card and due date; fires again if the due date changes.',
     },
     type: TriggerStrategy.POLLING,
     propertyGroups: [
@@ -83,16 +118,92 @@ export const deadlineTrigger = createTrigger({
         }),
     },
     async onEnable(context) {
-        await pollingHelper.onEnable(polling, context);
+        const propsKey = buildPropsKey(context.propsValue);
+        const existing = await context.store.get<DeadlineState>(STATE_KEY);
+        if (context.isRepublish === true) {
+            return;
+        }
+        if (context.isRepublish === undefined && existing) {
+            if (existing.propsKey !== propsKey) {
+                await context.store.put<DeadlineState>(STATE_KEY, { ...existing, propsKey });
+            }
+            return;
+        }
+        const legacyCutoff = existing ? undefined : await readLegacyCutoff({ store: context.store });
+        const fresh: DeadlineState = legacyCutoff === undefined ? { propsKey, seen: {} } : { propsKey, seen: {}, legacyCutoff };
+        await context.store.put(STATE_KEY, fresh);
+        await context.store.delete(LEGACY_KEY);
     },
     async onDisable(context) {
-        await pollingHelper.onDisable(polling, context);
+        if (context.isRepublish === false) {
+            await context.store.delete(STATE_KEY);
+        }
     },
     async run(context) {
-        return await pollingHelper.poll(polling, context);
+        const props = context.propsValue;
+        const propsKey = buildPropsKey(props);
+        const stored = await context.store.get<DeadlineState>(STATE_KEY);
+        const legacyCutoff = stored ? stored.legacyCutoff : await readLegacyCutoff({ store: context.store });
+        const seen = stored ? stored.seen : {};
+        const cards = await fetchCards({ auth: context.auth, props });
+        const now = Date.now();
+        const nextSeen: Record<string, string> = { ...seen };
+        const fired: TrelloCard[] = [];
+        for (const card of byDue({ cards: cardsInWindow({ cards, now, props }), direction: 1 })) {
+            if (typeof card.due !== 'string' || seen[card.id] === card.due) {
+                continue;
+            }
+            nextSeen[card.id] = card.due;
+            const dueMs = dueMsOf(card);
+            if (legacyCutoff !== undefined && dueMs !== null && dueMs <= legacyCutoff) {
+                continue;
+            }
+            fired.push(card);
+        }
+        await context.store.put<DeadlineState>(STATE_KEY, { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }) });
+        if (!stored && legacyCutoff !== undefined) {
+            await context.store.delete(LEGACY_KEY);
+        }
+        return fired;
     },
     async test(context) {
-        return await pollingHelper.test(polling, context);
+        const props = context.propsValue;
+        const cards = await fetchCards({ auth: context.auth, props });
+        const now = Date.now();
+        const inWindow = cardsInWindow({ cards, now, props });
+        if (inWindow.length > 0) {
+            return byDue({ cards: inWindow, direction: 1 });
+        }
+        return cards
+            .filter((card) => isOpen(card) && dueMsOf(card) !== null)
+            .sort((a, b) => Math.abs((dueMsOf(a) ?? 0) - now) - Math.abs((dueMsOf(b) ?? 0) - now))
+            .slice(0, 5);
     },
     sampleData: undefined,
 });
+
+type DeadlineProps = {
+    board_id: string;
+    list_id_opt?: string;
+    time_before_due: number;
+    time_unit: string;
+};
+
+type TrelloAuthValue = AppConnectionValueForAuthProperty<typeof trelloAuth>;
+
+type TrelloCard = {
+    id: string;
+    due?: unknown;
+    dueComplete?: unknown;
+    closed?: unknown;
+};
+
+type DeadlineState = {
+    propsKey: string;
+    seen: Record<string, string>;
+    legacyCutoff?: number;
+};
+
+type StoreLike = {
+    get<T>(key: string): Promise<T | null>;
+};
