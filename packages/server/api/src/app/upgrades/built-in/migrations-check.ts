@@ -1,15 +1,33 @@
-import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
+import { isNil } from '@activepieces/core-utils'
+import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, releaseVersion, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
 import { BuiltInUpgradeCheckParams } from '../built-in-checks'
 
-async function run({ runningTag, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
-    return releasesWithMigrations({ entries, runningTag }).map((entry) => itemFor({ entry, runningTag }))
+async function run({ runningTag, runningEntry, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
+    return releasesWithMigrations({ entries, runningTag, runningEntry }).map((entry) => itemFor({ entry, runningTag }))
 }
 
-function releasesWithMigrations({ entries, runningTag }: { entries: ReleaseFeedEntry[], runningTag: string }): ReleaseFeedEntry[] {
+function releasesWithMigrations({ entries, runningTag, runningEntry }: { entries: ReleaseFeedEntry[], runningTag: string, runningEntry: ReleaseFeedEntry | undefined }): ReleaseFeedEntry[] {
     const running = baseVersion({ tag: runningTag })
-    const notYetRun = entries.filter((entry) => baseVersion({ tag: entry.tag }) !== running)
-    const latestPerVersion = new Map(notYetRun.map((entry) => [baseVersion({ tag: entry.tag }), entry]))
-    return [...latestPerVersion.values()].filter((entry) => entry.migrations.blocking + entry.migrations.background > 0)
+    const latestPerVersion = new Map(entries.map((entry) => [baseVersion({ tag: entry.tag }), entry]))
+    return [...latestPerVersion.values()]
+        .map((entry) => baseVersion({ tag: entry.tag }) === running ? notYetRun({ entry, runningTag, runningEntry }) : entry)
+        .filter((entry) => entry.migrations.blocking + entry.migrations.background > 0)
+}
+
+function notYetRun({ entry, runningTag, runningEntry }: { entry: ReleaseFeedEntry, runningTag: string, runningEntry: ReleaseFeedEntry | undefined }): ReleaseFeedEntry {
+    if (isNil(runningEntry)) {
+        const isPrerelease = releaseVersion.compare({ a: runningTag, b: baseVersion({ tag: runningTag }) }) < 0
+        return isPrerelease ? entry : { ...entry, migrations: { blocking: 0, background: 0, breaking: [] } }
+    }
+    const ran = runningEntry.migrations
+    return {
+        ...entry,
+        migrations: {
+            blocking: Math.max(0, entry.migrations.blocking - ran.blocking),
+            background: Math.max(0, entry.migrations.background - ran.background),
+            breaking: entry.migrations.breaking.filter((name) => !ran.breaking.includes(name)),
+        },
+    }
 }
 
 function itemFor({ entry, runningTag }: { entry: ReleaseFeedEntry, runningTag: string }): UpgradeReportItem {
