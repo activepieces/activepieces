@@ -79,9 +79,8 @@ test.describe('MCP server', { tag: '@feature:mcp' }, () => {
   test('the Tools tab lists the piece actions MCP clients can call', async ({ page }) => {
     const mcpPage = new McpServerPage(page);
 
-    const audience = await mcpPage.visitToolsAndReadPiecesAudience();
-
-    expect(audience).toBe('ai');
+    expect(await mcpPage.visitToolsAndReadPiecesAudience()).toBe('ai');
+    expect(await mcpPage.searchPiecesAndReadAudience('store')).toBe('ai');
   });
 
   test('the Connections tab shows its empty state and its error state', async ({ page, listResponse }) => {
