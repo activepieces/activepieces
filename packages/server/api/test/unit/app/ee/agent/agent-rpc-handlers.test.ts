@@ -33,7 +33,8 @@ const { mockAssertProjectSwitchKeepsKey, mockResolveFastModel } = vi.hoisted(() 
     mockResolveFastModel: vi.fn().mockResolvedValue({}),
 }))
 
-const { mockGetFileOrThrow, mockKbSearch, mockIndexStateOf, mockHasStaleChunks, mockEnqueueReembed } = vi.hoisted(() => ({
+const { mockGetFileOrThrow, mockKbSearch, mockIndexStateOf, mockHasStaleChunks, mockEnqueueReembed, mockEmbeddingModelFor } = vi.hoisted(() => ({
+    mockEmbeddingModelFor: vi.fn().mockResolvedValue({ model: {}, providerOptions: {}, embeddedWith: 'key-1:model-1' }),
     mockGetFileOrThrow: vi.fn().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' }),
     mockKbSearch: vi.fn().mockResolvedValue([]),
     mockIndexStateOf: vi.fn().mockResolvedValue('SEARCHABLE'),
@@ -50,8 +51,9 @@ vi.mock('../../../../../src/app/knowledge-base/knowledge-base.service', () => ({
         hasStaleChunks: mockHasStaleChunks,
         embedMissingChunks: async () => 0,
         embedFnOf: () => async () => [],
-        embeddingModelFor: async () => ({ model: {}, providerOptions: {}, embeddedWith: 'key-1:model-1' }),
+        embeddingModelFor: mockEmbeddingModelFor,
     }),
+    KNOWLEDGE_BASE_NEEDS_AI_PROVIDER: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER',
 }))
 
 vi.mock('../../../../../src/app/knowledge-base/knowledge-base-reembed.job', () => ({
@@ -827,6 +829,30 @@ describe('agentRpcHandlers.executeKnowledgeBaseTool — the embedding model chan
 
         expect(JSON.stringify(response.result)).toContain('re-indexed')
         expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+})
+
+describe('agentRpcHandlers.executeKnowledgeBaseTool — no embedding model is set up', () => {
+    it('tells the model to say search is not set up instead of throwing for an indexed file', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear()
+        mockEmbeddingModelFor.mockRejectedValueOnce(new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER' } }))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('no embedding model is set up')
+        expect(JSON.stringify(response.result)).toContain('Employee Handbook')
+        expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+
+    it('still throws when the embedding model fails for another reason', async () => {
+        mockEmbeddingModelFor.mockRejectedValueOnce(new Error('provider is down'))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await expect(agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })).rejects.toThrow('provider is down')
     })
 })
 

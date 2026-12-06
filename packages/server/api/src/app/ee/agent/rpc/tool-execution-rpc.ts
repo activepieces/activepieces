@@ -13,7 +13,7 @@ import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
 import { knowledgeBaseReembedJob } from '../../../knowledge-base/knowledge-base-reembed.job'
-import { KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
+import { KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
 
 import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
@@ -83,6 +83,9 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             const state = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith: '' })
             if (state === KnowledgeBaseIndexState.NOT_INDEXED) {
                 return notIndexedResult({ displayName: file.displayName })
+            }
+            if (isMissingEmbeddingSource(sourceError)) {
+                return noEmbeddingSourceResult({ displayName: file.displayName })
             }
             throw sourceError
         }
@@ -342,6 +345,14 @@ const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
 
 function notIndexedResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
     return { result: `"${displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+}
+
+function noEmbeddingSourceResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" cannot be searched because no embedding model is set up, so you have not read any of it. Tell the user exactly that, and that a platform admin can pick an embedding model in AI Center, under Capabilities, Embeddings. Do not call it a technical error, and do not say the file does not contain what they asked for.` }
+}
+
+function isMissingEmbeddingSource(error: unknown): boolean {
+    return error instanceof ActivepiecesError && error.error.code === ErrorCode.VALIDATION && error.error.params.message === KNOWLEDGE_BASE_NEEDS_AI_PROVIDER
 }
 
 function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
