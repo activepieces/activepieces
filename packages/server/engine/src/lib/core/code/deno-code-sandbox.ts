@@ -24,18 +24,42 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
 
             return deno.run({
                 body: `
-    const { createRequire } = await import('node:module');
-    const { readFileSync } = await import('node:fs');
-    globalThis.require = createRequire(${JSON.stringify(entryUrl)});
-    const source = readFileSync(${JSON.stringify(realCodePath)}, 'utf8');
+    const stepPath = ${JSON.stringify(realCodePath)};
     const stepModuleUrl = ${JSON.stringify(entryUrl)};
     const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
+    const source = Deno.readTextFileSync(stepPath);
+    let nodeRequire;
+    const resolveNodeRequire = () => {
+        nodeRequire ??= process.getBuiltinModule('node:module').createRequire(stepModuleUrl);
+        return nodeRequire;
+    };
+    const lazyRequire = new Proxy(function () {}, {
+        apply: (target, thisArg, args) => resolveNodeRequire()(...args),
+        get: (target, key) => resolveNodeRequire()[key],
+    });
+    globalThis.require = lazyRequire;
+    const compileCommonJs = () => (0, eval)('(function (exports, require, module, __filename, __dirname) {' + source + '\\n})\\n//# sourceURL=' + stepModuleUrl);
+    const loadCommonJs = () => {
+        let compiled;
+        try {
+            compiled = compileCommonJs();
+        }
+        catch (error) {
+            if (!(error instanceof SyntaxError)) {
+                throw error;
+            }
+            return lazyRequire(stepPath);
+        }
+        const module = { exports: {} };
+        compiled.call(module.exports, module.exports, lazyRequire, module, stepPath, ${JSON.stringify(stepDir)});
+        return module.exports;
+    };
     const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
     const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
     let mod;
     if (!hasEsmSyntax && hasCjsExports) {
         try {
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
+            mod = loadCommonJs();
         }
         catch (error) {
             if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
@@ -53,7 +77,7 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
             if (!isCommonJsSignature) {
                 throw error;
             }
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
+            mod = loadCommonJs();
         }
     }
     if (typeof mod.code !== 'function') {

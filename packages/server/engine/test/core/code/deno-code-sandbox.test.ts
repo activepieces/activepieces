@@ -332,6 +332,24 @@ describe('denoCodeSandbox permission boundary', () => {
             expect(result).toBe(42)
         })
 
+        it('runs a transpiled index.cjs step with CommonJS module bindings and a require that keeps its properties', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `const topLevelThis = this;\nexports.code = async (inputs) => ({ sum: inputs.a + 1, thisIsExports: topLevelThis === module.exports, file: __filename, dir: __dirname, resolved: require.resolve('node:path'), sep: typeof require('node:path').sep })`)
+            const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: { a: 41 } })
+            await rm(codeFilePath, { force: true })
+            const realStepDir = await realpath(stepDir)
+            expect(result).toEqual({ sum: 42, thisIsExports: true, file: path.join(realStepDir, 'index.cjs'), dir: realStepDir, resolved: 'node:path', sep: 'string' })
+        })
+
+        it('reports a throw from a transpiled index.cjs step with the step file and line in the stack', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `exports.code = async () => {\n    throw new Error('boom');\n}`)
+            const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }).then(() => null, (error: Error) => error)
+            await rm(codeFilePath, { force: true })
+            expect(String(thrown)).toMatch(/boom/)
+            expect(thrown?.stack).toMatch(/index\.cjs.*:2:11/)
+        })
+
         it('loads module.exports = { code } style modules', async () => {
             const result = await runModule(`module.exports = { code: async () => 'cjs-object' }`)
             expect(result).toBe('cjs-object')
