@@ -64,18 +64,20 @@ describe('Invoice line merges keep 4-decimal amounts', () => {
     });
     expect(requestedUrl({ fetchMock, call: 0 })).toBe('https://api.xero.com/api.xro/2.0/Invoices/inv-1?unitdp=4');
     expect(requestedUrl({ fetchMock, call: 1 })).toBe('https://api.xero.com/api.xro/2.0/Invoices/inv-1?unitdp=4');
-    expect(requestedBody({ fetchMock, call: 1 })).toMatchObject({
-      Invoices: [
-        {
-          LineItems: [
-            { LineItemID: 'li-1', Description: 'Widget', Quantity: 5, UnitAmount: 10.1234, AccountCode: '200' },
-            { Description: 'Extra', Quantity: 1, UnitAmount: 2.5 },
-          ],
-        },
-      ],
-    });
-    const lines = (requestedBody({ fetchMock, call: 1 }) as { Invoices: { LineItems: Record<string, unknown>[] }[] }).Invoices[0].LineItems;
-    expect(Object.keys(lines[1])).toEqual(['Description', 'Quantity', 'UnitAmount']);
+    expect(JSON.stringify(requestedBody({ fetchMock, call: 1 }))).toBe(
+      JSON.stringify({
+        Invoices: [
+          {
+            InvoiceID: 'inv-1',
+            Type: 'ACCREC',
+            LineItems: [
+              { LineItemID: 'li-1', Description: 'Widget', Quantity: 5, UnitAmount: 10.1234, AccountCode: '200' },
+              { Description: 'Extra', Quantity: 1, UnitAmount: 2.5 },
+            ],
+          },
+        ],
+      })
+    );
   });
 
   it('add items reads and writes with unitdp=4', async () => {
