@@ -118,7 +118,7 @@ export const bettermodeCustomApiCall = createAction({
       },
       queryParams: stringRecord({ value: propsValue.queryParams }),
       timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: false,
+      followRedirects: propsValue.followRedirects === true,
       body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
       responseType: propsValue.response_is_binary ? ('arraybuffer' as const) : ('json' as const),
       redactBodyInErrors: true,
