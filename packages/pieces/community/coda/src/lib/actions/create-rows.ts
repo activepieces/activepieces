@@ -28,7 +28,7 @@ export const createRowsAction = createAction({
 		}),
 		disableParsing: Property.Checkbox({
 			displayName: 'Store Values Exactly as Given',
-			description: 'When on, text like "5" or "2026-01-31" is not turned into numbers or dates.',
+			description: 'When on, text like "5" or "2026-01-31" stays text.',
 			required: false,
 			advanced: true,
 			defaultValue: false,

@@ -51,7 +51,6 @@ export const listRowsAction = createAction({
 			description: 'When off, values are keyed by column ID, which survives renames.',
 			required: false,
 			defaultValue: true,
-			width: 'half',
 		}),
 		valueFormat: Property.StaticDropdown({
 			displayName: 'Value Format',
@@ -72,7 +71,6 @@ export const listRowsAction = createAction({
 			description: 'Leave out hidden columns.',
 			required: false,
 			defaultValue: false,
-			width: 'half',
 		}),
 		limit: codaProps.limit({ max: 500, defaultValue: 100 }),
 		pageToken: codaProps.pageToken(),

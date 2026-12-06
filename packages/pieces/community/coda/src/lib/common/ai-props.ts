@@ -21,7 +21,7 @@ function tableIdOrName() {
 function rowIdOrName() {
 	return Property.ShortText({
 		displayName: 'Row ID or Name',
-		description: 'The row ID (i-…) or display-column value; Coda picks one if several match.',
+		description: 'Row ID (i-…) or display-column value. Coda picks one if several match.',
 		placeholder: 'i-AbC123',
 		required: true,
 	});

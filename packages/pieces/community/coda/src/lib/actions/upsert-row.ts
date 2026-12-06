@@ -22,7 +22,7 @@ export const upsertRowAction = createAction({
 		tableId: tableIdDropdown,
 		keyColumns: columnIdsDropdown({
 			displayName: 'Key Columns',
-			description: 'A row with the same values in these columns is updated; otherwise one is added.',
+			description: 'Rows matching on these columns are updated; otherwise a row is added.',
 			singleSelect: false,
 		}),
 		rowData: tableRowsDynamicProps,

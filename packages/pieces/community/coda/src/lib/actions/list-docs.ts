@@ -27,13 +27,11 @@ export const listDocsAction = createAction({
 			displayName: 'Only Docs I Own',
 			required: false,
 			defaultValue: false,
-			width: 'half',
 		}),
 		isStarred: Property.Checkbox({
 			displayName: 'Only Starred Docs',
 			required: false,
 			defaultValue: false,
-			width: 'half',
 		}),
 		folderId: Property.ShortText({
 			displayName: 'Folder ID',

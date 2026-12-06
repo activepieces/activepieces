@@ -20,7 +20,7 @@ export const triggerAutomationAction = createAction({
 		docId: codaProps.docId(),
 		ruleId: Property.ShortText({
 			displayName: 'Automation Rule ID',
-			description: 'In the doc, open Automations and copy the rule ID of the Webhook invoked rule.',
+			description: 'In the doc, open Automations and copy the Webhook invoked rule\'s ID.',
 			placeholder: 'grid-auto-AbC123',
 			required: true,
 		}),

@@ -22,7 +22,7 @@ export const pushButtonAction = createAction({
 		rowIdOrName: codaProps.rowIdOrName(),
 		columnIdOrName: Property.ShortText({
 			displayName: 'Button Column ID or Name',
-			description: 'The button column\'s ID or name. List Columns shows it as type "button".',
+			description: 'Button column ID or name. List Columns shows it as type "button".',
 			placeholder: 'c-AbC123 or Approve',
 			required: true,
 		}),
