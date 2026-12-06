@@ -84,6 +84,7 @@ export function AgentPieceDialog({
     searchQuery: '',
     type: 'action',
     audience: PieceAudienceFilter.ALL,
+    enabled: !isNil(editingPieceTool),
   });
 
   const pieceMetadata = useMemo(() => {
