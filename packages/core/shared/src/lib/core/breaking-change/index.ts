@@ -31,7 +31,7 @@ export const BreakingChangeEntry = z.strictObject({
     impact: z.enum(BreakingChangeImpact).optional(),
     affects: z.strictObject({
         editions: z.array(z.enum(BreakingChangeEdition)).min(1),
-        installMethods: z.array(z.enum(BreakingChangeInstallMethod)).min(1),
+        installMethods: z.array(z.enum(BreakingChangeInstallMethod)).min(1).optional(),
     }).optional(),
 })
 

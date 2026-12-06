@@ -2,6 +2,7 @@ import assert from 'assert'
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
 import { basename } from 'path'
+import { BreakingChangeEdition, BreakingChangeEntry, BreakingChangeImpact, BreakingChangeInstallMethod } from '../../packages/core/shared/src/lib/core/breaking-change'
 import { breakingChangesRender, ENTRIES_DIR, PUBLISHED_DOC, UNRELEASED_DOC } from './breaking-changes-render'
 
 const BREAKING_LABEL = '⛓️‍💥 breaking-change'
@@ -39,10 +40,17 @@ function isPieceOnly({ files }: { files: string[] }): boolean {
     return files.length > 0 && files.every((file) => file.startsWith('packages/pieces/'))
 }
 
+function missingFields({ meta }: { meta: BreakingChangeEntry }): string[] {
+    return [
+        ...(meta.impact === undefined ? ['impact'] : []),
+        ...(meta.affects?.editions === undefined ? ['affects.editions'] : []),
+    ]
+}
+
 function readEntry({ file }: { file: string }): CheckedEntry {
     try {
         const entry = breakingChangesRender.parseEntryFile({ fileName: basename(file), text: readFileSync(file, 'utf-8') })
-        return { file, title: entry.meta.title, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: ['impact', 'affects'].filter((field) => !(field in entry.meta)), error: undefined }
+        return { file, title: entry.meta.title, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: missingFields({ meta: entry.meta }), error: undefined }
     }
     catch (error) {
         return { file, title: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
@@ -119,7 +127,7 @@ function main(): void {
     }
     for (const entry of touchedEntries) {
         if (entry.isCurrent && !entry.error && entry.missing.length > 0) {
-            errors.push(`${entry.file}: an entry added on or after ${ENTRIES_REQUIRING_IMPACT_FROM} needs ${entry.missing.join(' and ')}.`)
+            errors.push(`${entry.file}: an entry added on or after ${ENTRIES_REQUIRING_IMPACT_FROM} needs ${entry.missing.join(' and ')}. affects.installMethods is optional: set it only when the change affects specific install methods.`)
         }
     }
     if (errors.length === 0) {
@@ -147,7 +155,10 @@ function runSelfCheck(): void {
     assert(isPieceOnly({ files: [] }) === false, 'an empty diff is not piece-only')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no — reviewed\n- [ ] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'no', 'a single ticked box is read')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no\n- [x] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'multiple', 'two ticked boxes are rejected')
-    assert(ENTRIES_REQUIRING_IMPACT_FROM > '2026-11-09', 'converted entries stay exempt from impact and affects')
+    assert(ENTRIES_REQUIRING_IMPACT_FROM > '2026-11-09', 'converted entries stay exempt from impact and affects.editions')
+    assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06', impact: BreakingChangeImpact.FLOWS_FAIL, affects: { editions: [BreakingChangeEdition.CE] } } }).length === 0, 'an entry without installMethods is complete, since leaving it out means every install method')
+    assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06' } }).join(',') === 'impact,affects.editions', 'a current entry needs impact and affects.editions')
+    assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06', affects: { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] } } }).join(',') === 'impact', 'installMethods never stands in for impact')
     assert(isConvertedFromPage({ title: '`AP_X` is removed', basePage: '## What has changed?\n\n#### `AP_X` is removed\n\nBody.' }) === true, 'an entry whose heading the base page already had is a conversion, not a new breaking change')
     assert(isConvertedFromPage({ title: 'New change', basePage: '## What has changed?\n\n#### Old change\n' }) === false, 'a new entry still needs the label')
     assert(isConvertedFromPage({ title: undefined, basePage: '#### x' }) === false, 'an entry that does not parse is never a conversion')

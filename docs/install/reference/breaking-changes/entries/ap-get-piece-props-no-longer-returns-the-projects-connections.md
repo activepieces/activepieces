@@ -5,7 +5,6 @@ added: '2026-11-29'
 impact: feature-removed
 affects:
   editions: [ce, ee]
-  installMethods: [compose, helm, kubernetes, ecs, other]
 ---
 
 External MCP clients connected to a project's MCP server no longer get the project's connection list from `ap_get_piece_props` (`authHint.connections` is removed).
