@@ -56,7 +56,7 @@ const StepNodeVersionDot = ({
           type="button"
           aria-label={label}
           data-testid="step-node-version-dot"
-          className="absolute -right-1.5 -bottom-1.5 flex size-4.5 items-center justify-center rounded-full border-2 border-solid border-gray-1 bg-success-9 text-white hover:bg-success-10"
+          className="absolute -right-1.5 -bottom-1.5 flex size-4.5 items-center justify-center rounded-full border-2 border-solid border-gray-1 bg-success-9 text-on-success hover:bg-success-10"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
