@@ -222,23 +222,11 @@ function requireAssetId(value: string | undefined): string {
 }
 
 function nonEmptyStrings(value: unknown): string[] {
-  const list = typeof value === 'string' ? parseStringList(value) : value;
-  if (!Array.isArray(list)) return [];
-  return list
+  if (!Array.isArray(value)) return [];
+  return value
     .map((item) => asString(item))
     .filter((item): item is string => item !== null && item.trim() !== '')
     .map((item) => item.trim());
-}
-
-function parseStringList(value: string): unknown {
-  const trimmed = value.trim();
-  if (trimmed === '') return [];
-  if (!trimmed.startsWith('[')) return [trimmed];
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return [trimmed];
-  }
 }
 
 const ERROR_CODE_HINTS: Record<string, string> = {

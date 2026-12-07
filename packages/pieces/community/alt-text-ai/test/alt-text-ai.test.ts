@@ -289,15 +289,15 @@ describe('fix-loop regressions', () => {
     return { auth: { secret_text: 'sk-1', type: 'SECRET_TEXT' }, propsValue: props };
   }
 
-  it('reads keywords mapped as a JSON string or a single string', () => {
+  it('trims keyword lists and leaves out empty ones', () => {
     const body = buildGenerateBody({
       imageUrl: 'https://x.test/a.jpg',
-      keywords: '["red shoe", " leather "]',
-      negativeKeywords: 'blurry',
+      keywords: ['red shoe', ' leather ', ''],
+      negativeKeywords: ['blurry'],
     });
     expect(body['keywords']).toEqual(['red shoe', 'leather']);
     expect(body['negative_keywords']).toEqual(['blurry']);
-    expect(buildGenerateBody({ imageUrl: 'https://x.test/a.jpg', keywords: '  ' })['keywords']).toBeUndefined();
+    expect(buildGenerateBody({ imageUrl: 'https://x.test/a.jpg', keywords: ['  '] })['keywords']).toBeUndefined();
   });
 
   it('sets the existing-image note for an old created_at, but not when Overwrite Existing is Yes', async () => {

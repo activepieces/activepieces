@@ -14,7 +14,7 @@ export const updateImageAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Overwrites the main alt text (alt_text) of an existing AltText.ai image, by asset ID, with text you provide. AltText.ai stores the text for the language(s) in Language (default en), replacing any existing text in those languages; read alt_texts in the output to see the result. Use to correct or hand-edit generated alt text; no credit is spent. Setting the same text again leaves the same state, so it is idempotent.',
+      'Saves alt text you provide for an existing AltText.ai image, by asset ID. AltText.ai stores the text for the language(s) in Language (default en), replacing any existing text in those languages; read alt_texts in the output to see the result. Use to correct or hand-edit generated alt text; no credit is spent. Setting the same text again leaves the same state, so it is idempotent.',
     idempotent: true,
   },
   outputSchema: altTextAiOutputSchemas.image,
