@@ -28,13 +28,23 @@ describe('jobSummary.afterSyncSummary', () => {
                 { kind: 'restore', status: 'kept-by-sync', pieceName: 'community/clearbit', fileId: 5, stringId: 2, textBefore: { identifier: 'Set to Yes.', text: 'Set to Yes.' }, textAfter: { identifier: 'Set to "Yes".', text: 'Set to "Yes".' } },
                 { kind: 'pre-translation', status: 'finished', pieceName: '', preTranslationMethod: 'ai', languages: ['ja', 'de'], fileIds: [5, 6] },
             ],
-            totals: { restored: 1, keptBySync: 1, notSynced: 0, preTranslated: 1, failed: 0 },
+            totals: { restored: 1, keptBySync: 1, notSynced: 0, preTranslated: 1, stillRunning: 0, failed: 0 },
         })
 
-        expect(summary).toContain('Translations put back on re-created strings: 1. Kept by the sync: 1. Not synced yet: 0. Pre-translation runs finished: 1. Failed: 0.')
+        expect(summary).toContain('Translations put back on re-created strings: 1. Kept by the sync: 1. Not synced yet: 0. Pre-translation runs finished: 1. Still running in Crowdin: 0. Failed: 0.')
         expect(summary).toContain('| community/clearbit | Company, e.g. "Stripe". | restored |')
         expect(summary).not.toContain('Set to "Yes".')
         expect(summary).toContain('| ai | ja, de | 2 | finished |')
+    })
+})
+
+describe('jobSummary.afterSyncWarning', () => {
+    it('warns that Crowdin finishes a still-running pre-translation on its own', () => {
+        expect(jobSummary.afterSyncWarning({ totals: { restored: 0, keptBySync: 0, notSynced: 0, preTranslated: 1, stillRunning: 1, failed: 0 } })).toBe('1 pre-translation run was still working in Crowdin when this step stopped waiting. Crowdin finishes it on its own, so nothing needs doing.')
+    })
+
+    it('has nothing to warn about when every pre-translation ended', () => {
+        expect(jobSummary.afterSyncWarning({ totals: { restored: 0, keptBySync: 0, notSynced: 0, preTranslated: 2, stillRunning: 0, failed: 0 } })).toBeUndefined()
     })
 })
 

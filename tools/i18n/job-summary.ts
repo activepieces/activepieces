@@ -41,7 +41,7 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
 function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalEntry[], totals: AfterSyncTotals }): string {
     const restoreEntries = journalEntries.filter((entry): entry is RestoreEntry => entry.kind === 'restore' && entry.status !== 'kept-by-sync')
     const preTranslationEntries = journalEntries.filter((entry) => entry.kind === 'pre-translation')
-    const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Failed: ${totals.failed}.`
+    const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Still running in Crowdin: ${totals.stillRunning}. Failed: ${totals.failed}.`
     const restoreTable = restoreEntries.length === 0 ? [] : [
         '',
         '### Strings the Crowdin sync re-created',
@@ -61,6 +61,15 @@ function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalE
     return [`${RENAME_HEADING} after the sync`, '', totalsSentence, ...restoreTable, ...preTranslationTable, ''].join('\n')
 }
 
+function afterSyncWarning({ totals }: { totals: AfterSyncTotals }): string | undefined {
+    if (totals.stillRunning === 0) {
+        return undefined
+    }
+    return totals.stillRunning === 1
+        ? '1 pre-translation run was still working in Crowdin when this step stopped waiting. Crowdin finishes it on its own, so nothing needs doing.'
+        : `${totals.stillRunning} pre-translation runs were still working in Crowdin when this step stopped waiting. Crowdin finishes them on their own, so nothing needs doing.`
+}
+
 function undoSummary({ totals }: { totals: UndoTotals }): string {
     return `${RENAME_HEADING} undo\n\n${totals.undone} renamed back, ${totals.failed} failed.\n`
 }
@@ -77,7 +86,7 @@ function tableCell(text: string | undefined): string {
 const RENAME_HEADING = '## Crowdin rename'
 const MAX_TABLE_CELL_LENGTH = 120
 
-export const jobSummary = { renameSummary, afterSyncSummary, undoSummary, noticeSummary }
+export const jobSummary = { renameSummary, afterSyncSummary, afterSyncWarning, undoSummary, noticeSummary }
 
 type RenameSummaryParams = {
     journalEntries: JournalEntry[]

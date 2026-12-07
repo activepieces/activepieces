@@ -100,6 +100,10 @@ async function finishAfterSync({ token, projectId, command }: { token: string, p
         },
     })
     publishToGithubJob({ summary: jobSummary.afterSyncSummary({ journalEntries, totals }), outputs: { restored: totals.restored, failed: totals.failed } })
+    const warning = jobSummary.afterSyncWarning({ totals })
+    if (warning !== undefined) {
+        console.log(`::warning::${warning}`)
+    }
     process.exitCode = totals.failed > 0 ? 1 : 0
 }
 

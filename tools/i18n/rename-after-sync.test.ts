@@ -158,7 +158,7 @@ describe('renameAfterSync.finishRenames pre-translation', () => {
             'POST /pre-translations {"fileIds":[5,6],"scope":"untranslated","method":"tm","languageIds":["ja","de","fr"],"autoApproveOption":"none","translateWithPerfectMatchOnly":false}',
             'POST /pre-translations {"fileIds":[5,6],"scope":"untranslated","method":"ai","aiPromptId":489345,"languageIds":["ja","fr"],"autoApproveOption":"none"}',
         ])
-        expect(totals).toMatchObject({ preTranslated: 2, failed: 0 })
+        expect(totals).toMatchObject({ preTranslated: 2, stillRunning: 0, failed: 0 })
         expect(journalEntries.filter(({ kind }) => kind === 'pre-translation').map(({ status }) => status)).toEqual(['finished', 'finished'])
     })
 
@@ -167,7 +167,18 @@ describe('renameAfterSync.finishRenames pre-translation', () => {
 
         const { totals } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })] })
 
-        expect(totals).toMatchObject({ preTranslated: 0, failed: 2 })
+        expect(totals).toMatchObject({ preTranslated: 0, stillRunning: 0, failed: 2 })
+    })
+
+    it('waits 60 minutes for each pre-translation, then counts one Crowdin is still working on as still running, not failed', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: true, preTranslationStatus: 'in_progress' })
+        const clock = fakeClock()
+
+        const { totals, journalEntries } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })], clock })
+
+        expect(clock.waitedMinutes()).toBe(120)
+        expect(totals).toMatchObject({ preTranslated: 0, stillRunning: 2, failed: 0 })
+        expect(journalEntries.filter(({ kind }) => kind === 'pre-translation').map(({ status }) => status)).toEqual(['still-running', 'still-running'])
     })
 
     it('does nothing when no rename left a language untranslated', async () => {
