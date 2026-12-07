@@ -4277,5 +4277,6 @@
   "Items to approve": "Items to approve",
   "Show preview": "Show preview",
   "Hide preview": "Hide preview",
-  "Couldn't send your decision. Try again.": "Couldn't send your decision. Try again."
+  "Couldn't send your decision. Try again.": "Couldn't send your decision. Try again.",
+  "{verb} {count}": "{verb} {count}"
 }
