@@ -1,6 +1,7 @@
-import { assertNotNullOrUndefined, ErrorCode, FieldType, TableV2FilterOperator, TableV2SortKey, TableV2SortOrder } from '@activepieces/shared'
+import { assertNotNullOrUndefined, ErrorCode, FieldType, isNil, TableV2FieldResponse, TableV2FilterOperator, TableV2Record, tableV2RecordOrder, TableV2SortKey, TableV2SortOrder } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { COLLATION } from '../../../../src/app/database/database-common'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -25,6 +26,30 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.DESC }] } })).toEqual(['bob', 'dan', 'ann', 'carl', '', null])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'due', order: TableV2SortOrder.ASC }] } })).toEqual(['bob', 'ann', 'dan', 'carl', '', null])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'at', order: TableV2SortOrder.DESC }] } })).toEqual(['ann', 'carl', 'dan', 'bob', '', null])
+    })
+
+    it('gives the same order as tableV2RecordOrder, which the web app uses to place an edited record', async () => {
+        const ctx = await setupOrderTable()
+
+        await expectSameOrderAsServer({
+            ctx,
+            sorts: [
+                ...['amount', 'due', 'at', 'status'].flatMap((fieldExternalId) => bothOrders({ fieldExternalId })),
+                [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }, { fieldExternalId: 'amount', order: TableV2SortOrder.DESC }],
+            ],
+        })
+    })
+
+    it.skipIf(isNil(COLLATION))('gives the same Text order as tableV2RecordOrder where the server has the en_natural collation, which PGlite lacks', async () => {
+        const ctx = await setupOrderTable()
+
+        await expectSameOrderAsServer({
+            ctx,
+            sorts: [
+                ...bothOrders({ fieldExternalId: 'name' }),
+                [{ fieldExternalId: 'status', order: TableV2SortOrder.DESC }, { fieldExternalId: 'name', order: TableV2SortOrder.ASC }],
+            ],
+        })
     })
 
     it('sorts a Dropdown by option order, not by option text', async () => {
@@ -277,6 +302,30 @@ async function setupTable(): Promise<TestContext> {
         await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields }] }, { query })
     }
     return ctx
+}
+
+async function setupOrderTable(): Promise<TestContext> {
+    const ctx = await setupTable()
+    await ctx.post('/v1/tables-v2/orders/records', {
+        records: [{ name: 'Row 10' }, { name: 'Row 2' }, { name: 'A10', status: 'Done' }, { name: 'a10', amount: 9 }, { name: 'a2', due: '2026-02-01' }].map((fields) => ({ fields })),
+    }, { query: { projectId: ctx.project.id } })
+    return ctx
+}
+
+async function expectSameOrderAsServer({ ctx, sorts }: { ctx: TestContext, sorts: TableV2SortKey[][] }): Promise<void> {
+    const fields: TableV2FieldResponse[] = (await ctx.get('/v1/tables-v2/orders/fields', { projectId: ctx.project.id })).json()
+    const unsorted: TableV2Record[] = (await list({ ctx, body: {} })).json().data
+    for (const sort of sorts) {
+        const serverOrder = (await list({ ctx, body: { sort } })).json().data.map(nameOf)
+        const browserOrder = tableV2RecordOrder.moveEditedRecords({
+            loadedRecordsFromServer: unsorted,
+            editedRecordIds: new Set(unsorted.map((record) => record.id)),
+            sort,
+            fields,
+            hasLoadedAllRecordsFromServer: true,
+        }).map(nameOf)
+        expect({ sort, order: browserOrder }).toEqual({ sort, order: serverOrder })
+    }
 }
 
 function bothOrders({ fieldExternalId }: { fieldExternalId: string }): TableV2SortKey[][] {
