@@ -22,6 +22,8 @@ Nothing to do by hand:
 
 `publish-release-feed.yml` republishes the feed whenever `releases.json` or a release note file changes on `main`.
 
+Both workflows then put the release note file at the top of the GitHub Release (see [Write the release notes](#write-the-release-notes)). That job runs after the feed publish and never affects it; if it fails, it posts to the on-call Discord channel and only the GitHub Release body is stale.
+
 Both workflows run in the `release-feed` GitHub environment, which only allows `main` and release tags. A failed run posts to the on-call Discord channel.
 
 ## Common tasks
@@ -48,6 +50,8 @@ The feed republishes on merge, and within the hour instances stop offering that 
 ### Write the release notes
 
 Same file, body below the front-matter. It can be added or edited after the release is out; the feed republishes on merge.
+
+The same text also appears at the top of the GitHub Release, above release-drafter's PR list, between `<!-- written-notes:start -->` and `<!-- written-notes:end -->`. It is put there when the release is published and updated whenever the file changes on `main`; deleting the file removes it. Edit the file, not the release page: the next sync overwrites anything between the markers. To backfill every release, run **Actions → Publish Release Feed → Run workflow** on `main` with **sync-all-release-bodies** ticked.
 
 ### System Health shows "Feed signature invalid"
 

@@ -1,5 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey, sign as signBytes, verify as verifyBytes } from 'crypto'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
 import { join } from 'path'
 import { parseArgs } from 'util'
 import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
@@ -7,6 +8,7 @@ import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/s
 import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 import { breakingChangesRollover } from './breaking-changes-rollover'
+import { releaseBody, ReleaseBodyOps } from './release-body'
 import { FeedOps, releaseFeedPublish, SignatureCheck } from './release-feed-publish'
 
 function kindOf({ tag }: { tag: string }): ReleaseKind {
@@ -187,6 +189,76 @@ function feedOps({ env, keysFile }: { env: Record<string, string | undefined>, k
     }
 }
 
+function releaseBodyOps({ repo }: { repo: string | undefined }): ReleaseBodyOps {
+    const repoArgs = repo === undefined || repo.length === 0 ? [] : ['--repo', repo]
+    return {
+        viewRelease: async ({ tag }) => {
+            const result = Bun.spawnSync(['gh', 'release', 'view', tag, ...repoArgs, '--json', 'body,isDraft'], { stdout: 'pipe', stderr: 'pipe' })
+            const stderr = result.stderr.toString().trim()
+            if (result.exitCode !== 0) {
+                return /release not found/i.test(stderr) ? { status: 'missing' } : { status: 'error', message: stderr || `gh exited with ${result.exitCode}` }
+            }
+            const { data: parsed } = tryCatchSync<unknown>(() => JSON.parse(result.stdout.toString()))
+            if (typeof parsed !== 'object' || parsed === null || !('body' in parsed) || typeof parsed.body !== 'string' || !('isDraft' in parsed) || typeof parsed.isDraft !== 'boolean') {
+                return { status: 'error', message: 'gh release view did not return { body, isDraft }' }
+            }
+            return { status: 'found', body: parsed.body, isDraft: parsed.isDraft }
+        },
+        editRelease: async ({ tag, body }) => {
+            const dir = mkdtempSync(join(tmpdir(), 'release-body-'))
+            const notesFile = join(dir, `${tag}.md`)
+            writeFileSync(notesFile, body)
+            const result = Bun.spawnSync(['gh', 'release', 'edit', tag, ...repoArgs, '--notes-file', notesFile], { stdout: 'pipe', stderr: 'pipe' })
+            rmSync(dir, { recursive: true, force: true })
+            return result.exitCode === 0 ? undefined : (result.stderr.toString().trim() || `gh exited with ${result.exitCode}`)
+        },
+        log: (message) => console.log(message),
+    }
+}
+
+function changedNoteVersions({ from, to, notesDir }: { from: string, to: string, notesDir: string }): string[] | undefined {
+    if (/^0+$/.test(from)) {
+        return undefined
+    }
+    const fetched = Bun.spawnSync(['git', 'fetch', '--no-tags', '--depth=1', 'origin', from, to], { stdout: 'inherit', stderr: 'inherit' })
+    if (fetched.exitCode !== 0) {
+        return undefined
+    }
+    const diff = Bun.spawnSync(['git', 'diff', '--name-only', '--no-renames', from, to, '--', notesDir], { stdout: 'pipe', stderr: 'inherit' })
+    if (diff.exitCode !== 0) {
+        return undefined
+    }
+    return releaseBody.versionsFromChangedPaths({ paths: diff.stdout.toString().split('\n').filter((path) => path.length > 0), notesDir })
+}
+
+function releaseBodyVersions({ tags, all, from, to, notesDir }: { tags: string[], all: boolean, from: string | undefined, to: string | undefined, notesDir: string }): string[] {
+    if (all) {
+        return readReleaseNoteFiles({ dir: notesDir }).map((note) => note.version)
+    }
+    if (from !== undefined && to !== undefined) {
+        const changed = changedNoteVersions({ from, to, notesDir })
+        if (changed !== undefined) {
+            console.log(`${notesDir}: ${changed.length} release note file(s) changed between ${from} and ${to}${changed.length === 0 ? '' : `: ${changed.join(', ')}`}.`)
+            return changed
+        }
+        console.log(`::warning::Could not diff ${from}..${to}, so every release note file is synced instead (an unchanged body is left as it is).`)
+        return readReleaseNoteFiles({ dir: notesDir }).map((note) => note.version)
+    }
+    if (tags.length === 0) {
+        fail({ message: USAGE })
+    }
+    return tags
+}
+
+function readNotesBody({ notesDir, version }: { notesDir: string, version: string }): string | undefined {
+    const fileName = `${version}.md`
+    const path = join(notesDir, fileName)
+    if (!existsSync(path)) {
+        return undefined
+    }
+    return parseReleaseNoteFile({ fileName, text: readFileSync(path, 'utf-8') }).body
+}
+
 function readFeed({ file }: { file: string }): ReleaseFeed {
     return parseFeed({ text: readFileSync(file, 'utf-8'), source: file })
 }
@@ -196,7 +268,7 @@ async function main(): Promise<void> {
         allowPositionals: true,
         options: {
             'file': { type: 'string', default: RELEASES_FILE },
-            'tag': { type: 'string' },
+            'tag': { type: 'string', multiple: true },
             'released-at': { type: 'string' },
             'digest': { type: 'string' },
             'migrations': { type: 'string' },
@@ -205,13 +277,19 @@ async function main(): Promise<void> {
             'notes-dir': { type: 'string', default: RELEASE_NOTES_DIR },
             'sig': { type: 'string' },
             'keys': { type: 'string' },
+            'all': { type: 'boolean', default: false },
+            'changed-from': { type: 'string' },
+            'changed-to': { type: 'string' },
+            'dry-run': { type: 'boolean', default: false },
+            'repo': { type: 'string' },
         },
     })
     const command = positionals[0]
     const file = values.file
     const notesDir = values['notes-dir']
     if (command === 'append') {
-        const { tag, digest, migrations } = values
+        const tag = values.tag?.[0]
+        const { digest, migrations } = values
         const releasedAt = values['released-at']
         if (tag === undefined || digest === undefined || migrations === undefined || releasedAt === undefined) {
             fail({ message: USAGE })
@@ -275,6 +353,17 @@ async function main(): Promise<void> {
         console.log(`${file}: signature ${check}.`)
         process.exit(VERIFY_EXIT_CODES[check])
     }
+    if (command === 'release-body') {
+        const versions = releaseBodyVersions({ tags: values.tag ?? [], all: values.all, from: values['changed-from'], to: values['changed-to'], notesDir })
+        const result = await releaseBody.sync({
+            versions,
+            readNotes: ({ version }) => readNotesBody({ notesDir, version }),
+            ops: releaseBodyOps({ repo: values.repo ?? process.env.GITHUB_REPOSITORY }),
+            dryRun: values['dry-run'],
+        })
+        console.log(`GitHub Release bodies${values['dry-run'] ? ' (dry run)' : ''}: ${result.updated.length} updated, ${result.unchanged.length} unchanged, ${result.skipped.length} skipped, ${result.failed.length} failed${result.failed.length === 0 ? '' : ` (${result.failed.join(', ')})`}.`)
+        process.exit(result.failed.length === 0 ? 0 : 1)
+    }
     if (command === 'check-notes') {
         const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
         console.log(`${notesDir}: ${releaseNotes.length} release note file(s) match the schema.`)
@@ -307,6 +396,7 @@ const USAGE = [
     '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
+    '  GH_TOKEN= bun tools/scripts/release-feed.ts release-body (--tag <tag> [--tag <tag> ...] | --all | --changed-from <sha> --changed-to <sha>) [--notes-dir <dir>] [--repo <owner/repo>] [--dry-run]   puts each release note file between the written-notes markers at the top of its GitHub Release body',
     '  bun tools/scripts/release-feed.ts verify --file <feed> --sig <feed>.sig [--keys <json list of { keyId, publicKeyPem }>]   exit 0 verified, 3 missing or mismatched, 4 invalid',
     `  RELEASE_FEED_R2_ENDPOINT= RELEASE_FEED_R2_BUCKET= RELEASE_FEED_R2_ACCESS_KEY_ID= RELEASE_FEED_R2_SECRET_ACCESS_KEY= ${SIGNING_KEY_ENV}= ${SIGNING_KEY_ID_ENV}= [FEED_KEY=releases.json] [NOTES_REF=main] bun tools/scripts/release-feed.ts publish [--file releases.json] [--keys <json>]`,
     '  RELEASE_FEED_R2_ENDPOINT= RELEASE_FEED_R2_BUCKET= RELEASE_FEED_R2_ACCESS_KEY_ID= RELEASE_FEED_R2_SECRET_ACCESS_KEY= [FEED_KEY=releases.json] bun tools/scripts/release-feed.ts pull --out <file> [--keys <json>]   exit 0 verified, 3 missing or mismatched .sig, 4 invalid',

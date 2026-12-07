@@ -8,6 +8,12 @@ on:
       - releases.json
       - docs/install/reference/releases/**
   workflow_dispatch:
+    inputs:
+      sync-all-release-bodies:
+        description: 'Also put every release note file at the top of its GitHub Release (backfill). Unchanged bodies are left as they are.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -56,4 +62,47 @@ jobs:
         run: |
           jq -n --arg url "$RUN_URL" \
             '{content: "🚨 **Publish Release Feed Workflow Failed** 🚨\n\n**Action URL:** \($url)\n\nreleases.json on main was not published to the CDN. Please check the logs for more details."}' \
+            | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"
+
+  release-bodies:
+    needs: publish
+    if: ${{ !cancelled() && github.repository == 'activepieces/activepieces' && (github.event_name == 'push' || inputs.sync-all-release-bodies) }}
+    runs-on: ubuntu-latest
+    environment: release-feed
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Put the written release notes at the top of the GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            bun tools/scripts/release-feed.ts release-body --changed-from "$BEFORE" --changed-to "$AFTER"
+          else
+            bun tools/scripts/release-feed.ts release-body --all
+          fi
+
+      - name: Notify Discord on failure
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg url "$RUN_URL" \
+            '{content: "⚠️ **Publish Release Feed: GitHub Release bodies not updated** ⚠️\n\n**Action URL:** \($url)\n\nThe release feed is not affected. Some written release notes are not at the top of their GitHub Release; the log names them. Rerun this job, or run the workflow with sync-all-release-bodies."}' \
             | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"
