@@ -41,14 +41,14 @@ export const formatUtils = {
     }
   },
   formatDateOnly(date: Date) {
-    return Intl.DateTimeFormat(i18next.language, {
+    return getDateFormatter({
       month: 'numeric',
       day: 'numeric',
       year: 'numeric',
     }).format(date);
   },
   formatDateTime(date: Date) {
-    return Intl.DateTimeFormat(i18next.language, {
+    return getDateFormatter({
       month: 'numeric',
       day: 'numeric',
       year: 'numeric',
@@ -64,7 +64,7 @@ export const formatUtils = {
     const isYesterday = inputDate.isSame(now.subtract(1, 'day'), 'day');
     const isSameYear = inputDate.isSame(now, 'year');
 
-    const timeFormat = new Intl.DateTimeFormat(i18next.language, {
+    const timeFormat = getDateFormatter({
       hour: 'numeric',
       minute: 'numeric',
       hour12: true,
@@ -77,7 +77,7 @@ export const formatUtils = {
     }
 
     if (isSameYear && !hideCurrentYear) {
-      return Intl.DateTimeFormat(i18next.language, {
+      return getDateFormatter({
         month: 'short',
         day: 'numeric',
         hour: 'numeric',
@@ -86,7 +86,7 @@ export const formatUtils = {
       }).format(date);
     }
 
-    return Intl.DateTimeFormat(i18next.language, {
+    return getDateFormatter({
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -124,13 +124,13 @@ export const formatUtils = {
     }
 
     if (isSameYear) {
-      return Intl.DateTimeFormat(i18next.language, {
+      return getDateFormatter({
         month: 'short',
         day: 'numeric',
       }).format(date);
     }
 
-    return Intl.DateTimeFormat(i18next.language, {
+    return getDateFormatter({
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -248,3 +248,17 @@ function isPrivateIpv4(hostname: string): boolean {
     (first === 192 && second === 168)
   );
 }
+
+function getDateFormatter(options: Intl.DateTimeFormatOptions) {
+  const language = i18next.language;
+  const key = `${language}|${JSON.stringify(options)}`;
+  const cached = dateFormatterByKey.get(key);
+  if (cached) {
+    return cached;
+  }
+  const formatter = new Intl.DateTimeFormat(language, options);
+  dateFormatterByKey.set(key, formatter);
+  return formatter;
+}
+
+const dateFormatterByKey = new Map<string, Intl.DateTimeFormat>();
