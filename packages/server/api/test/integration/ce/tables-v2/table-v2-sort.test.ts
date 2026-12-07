@@ -1,6 +1,7 @@
-import { ErrorCode, FieldType, TableV2FilterOperator, TableV2SortKey, TableV2SortOrder } from '@activepieces/shared'
+import { assertNotNullOrUndefined, ErrorCode, FieldType, TableV2FilterOperator, TableV2SortKey, TableV2SortOrder } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -206,6 +207,48 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         expect(response.statusCode).toBe(StatusCodes.BAD_REQUEST)
         expect(response.json().code).toBe(ErrorCode.TABLES_INVALID_LIST_REQUEST)
     })
+
+    it('reads the next page of an unsorted list through the (created, seq) index', async () => {
+        const ctx = await setupTable()
+        const firstPage = await list({ ctx, body: { limit: 2 } })
+        const logQuery = vi.spyOn(databaseConnection().logger, 'logQuery')
+        await list({ ctx, body: { limit: 2, cursor: firstPage.json().next } })
+        const pageQuery = logQuery.mock.calls.find(([sql]) => sql.includes('ap_cursor_seq'))
+        logQuery.mockRestore()
+        assertNotNullOrUndefined(pageQuery, 'the next page query')
+
+        const plan = await explainWithoutSequentialScan({ sql: pageQuery[0], parameters: pageQuery[1] })
+
+        expect(plan).toContain('_created_seq')
+        expect(plan).toMatch(/Index Cond: .*created.*seq/)
+    })
+
+    it('pages without a skip or a repeat when values differ only in the 17th digit or in letter case', async () => {
+        const ctx = await setupTable()
+        const query = { projectId: ctx.project.id }
+        await ctx.post('/v1/tables-v2/orders/records', {
+            records: [
+                { fields: { name: 'a10', amount: 0.3 } },
+                { fields: { name: 'A10', amount: 0.30000000000000004 } },
+                { fields: { name: 'a2', amount: 0.30000000000000004 } },
+            ],
+        }, { query })
+        const sorts = [
+            [{ fieldExternalId: 'amount', order: TableV2SortOrder.ASC }],
+            [{ fieldExternalId: 'amount', order: TableV2SortOrder.DESC }],
+            [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }],
+            [{ fieldExternalId: 'name', order: TableV2SortOrder.DESC }],
+        ]
+
+        for (const sort of sorts) {
+            const all = await names({ ctx, body: { sort } })
+            const forward = await pageThrough({ ctx, body: { sort, limit: 1 }, direction: 'next' })
+            expect({ sort, pages: forward.pages.flat() }).toEqual({ sort, pages: all })
+
+            const backward = await pageThrough({ ctx, body: { sort, limit: 1, cursor: forward.lastPrevious }, direction: 'previous' })
+            expect({ sort, pages: backward.pages.reverse().flat() }).toEqual({ sort, pages: all.slice(0, -1) })
+        }
+    })
 })
 
 async function setupTable(): Promise<TestContext> {
@@ -272,6 +315,14 @@ function editCursor({ cursor, edit }: { cursor: string, edit: (cursorParam: Reco
 function readCursor(cursor: string): Record<string, unknown> {
     const [, cursorText] = Buffer.from(cursor, 'base64').toString('binary').split('_')
     return JSON.parse(Buffer.from(cursorText, 'base64').toString())
+}
+
+async function explainWithoutSequentialScan({ sql, parameters }: { sql: string, parameters: unknown[] | undefined }): Promise<string> {
+    return databaseConnection().transaction(async (manager) => {
+        await manager.query('SET LOCAL enable_seqscan = off')
+        const planRows: Record<string, string>[] = await manager.query(`EXPLAIN ${sql}`, parameters)
+        return planRows.map((planRow) => Object.values(planRow).join('')).join('\n')
+    })
 }
 
 function nameOf(record: { fields: Record<string, unknown> }): unknown {
