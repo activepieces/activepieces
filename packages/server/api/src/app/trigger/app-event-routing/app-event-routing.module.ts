@@ -130,7 +130,7 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
                             request.log.info({ flow: { id: listener.flowId }, appEvent: { id: eventId } }, '[AppEventRoutingController#event] skipped a redelivered event')
                             return
                         }
-                        await queueRun({ listener, payload, log: request.log })
+                        await queueRun({ listener, payload, jobId: `app-event-${pieceUrl}-${listener.flowId}-${eventId}`, log: request.log })
                         await distributedStore.put(queuedKey, true, REDELIVERY_WINDOW_SECONDS)
                     },
                 })
@@ -141,7 +141,7 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
     )
 }
 
-async function queueRun({ listener, payload, log }: QueueRunParams): Promise<void> {
+async function queueRun({ listener, payload, jobId, log }: QueueRunParams): Promise<void> {
     const requestId = apId()
     const flow = await flowService(log).getOne({ id: listener.flowId, projectId: listener.projectId })
     if (isNil(flow)) {
@@ -158,7 +158,7 @@ async function queueRun({ listener, payload, log }: QueueRunParams): Promise<voi
     const platformId = await projectService(log).getPlatformId(listener.projectId)
     const jobPayload = await payloadOffloader.offloadPayload(log, payload, listener.projectId, platformId)
     await jobQueue(log).add({
-        id: requestId,
+        id: jobId ?? requestId,
         type: JobType.ONE_TIME,
         data: {
             platformId,
@@ -189,5 +189,6 @@ const REDELIVERY_LOCK_TIMEOUT_SECONDS = 30
 type QueueRunParams = {
     listener: { flowId: string, projectId: string }
     payload: EventPayload
+    jobId?: string
     log: FastifyBaseLogger
 }
