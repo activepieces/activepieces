@@ -33,8 +33,24 @@ const ValueCondition = z.object({
         TableV2FilterOperator.EQ_MATCH_CASE,
         TableV2FilterOperator.NEQ_MATCH_CASE,
         TableV2FilterOperator.CO_MATCH_CASE,
+        TableV2FilterOperator.NOT_CO,
+        TableV2FilterOperator.NOT_CO_MATCH_CASE,
+        TableV2FilterOperator.STARTS_WITH,
+        TableV2FilterOperator.STARTS_WITH_MATCH_CASE,
+        TableV2FilterOperator.ENDS_WITH,
+        TableV2FilterOperator.ENDS_WITH_MATCH_CASE,
     ]),
     value: FilterValue,
+})
+const OptionListCondition = z.object({
+    fieldExternalId: z.string(),
+    operator: z.enum([
+        TableV2FilterOperator.ANY_OF,
+        TableV2FilterOperator.NONE_OF,
+        TableV2FilterOperator.ANY_OF_MATCH_CASE,
+        TableV2FilterOperator.NONE_OF_MATCH_CASE,
+    ]),
+    value: z.array(z.string()).min(1, formErrors.required).max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions),
 })
 const PresenceCondition = z.object({
     fieldExternalId: z.string(),
@@ -102,7 +118,7 @@ export const UpdateTableV2FieldRequest = z.object({
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 
-export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, PresenceCondition])
+export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, OptionListCondition, PresenceCondition])
 
 export type TableV2FilterCondition = z.infer<typeof TableV2FilterCondition>
 
