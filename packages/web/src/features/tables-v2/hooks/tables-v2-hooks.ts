@@ -1,5 +1,10 @@
 import { ErrorCode, Permission } from '@activepieces/core-utils';
-import { TableV2 } from '@activepieces/shared';
+import {
+  FieldType,
+  TableV2,
+  tryCatch,
+  UncategorizedFolderId,
+} from '@activepieces/shared';
 import {
   MutationState,
   QueryClient,
@@ -55,6 +60,52 @@ export const tablesV2Hooks = {
       refetchOnMount: 'always',
       retry: retryUnlessTableNotFound,
     }),
+
+  useCreateTable: () => {
+    const queryClient = useQueryClient();
+    const navigate = useNavigate();
+    return useMutation({
+      mutationFn: async ({
+        name,
+        folderId,
+      }: {
+        name: string;
+        folderId?: string;
+      }) => {
+        const table = await tablesV2Api.create({
+          name,
+          folderId: folderId === UncategorizedFolderId ? null : folderId,
+        });
+        const { error } = await tryCatch(() =>
+          tablesV2Api.createField({
+            tableExternalId: table.externalId,
+            request: {
+              name: t('Name'),
+              type: FieldType.TEXT,
+              description: null,
+            },
+          }),
+        );
+        if (error) {
+          internalErrorToast();
+        }
+        return table;
+      },
+      onSuccess: async (table) => {
+        await Promise.all(
+          AUTOMATIONS_QUERY_KEYS.map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey: [queryKey] }),
+          ),
+        );
+        navigate(
+          authenticationSession.appendProjectRoutePrefix(
+            `/tables-v2/${table.externalId}`,
+          ),
+        );
+      },
+      onError: () => internalErrorToast(),
+    });
+  },
 
   useRenameTable: ({ tableExternalId }: { tableExternalId: string }) => {
     const queryClient = useQueryClient();

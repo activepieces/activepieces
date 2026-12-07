@@ -84,6 +84,10 @@ export const ListTablesV2Request = TableV2ProjectQuery.extend({
     cursor: z.string().optional(),
     name: z.string().optional(),
     externalIds: OptionalArrayFromQuery(z.string()),
+    folderId: z.string().optional(),
+    folderIds: OptionalArrayFromQuery(z.string()),
+    sortBy: z.enum(['NAME']).optional(),
+    order: z.enum(['ASC', 'DESC']).optional(),
 })
 
 export type ListTablesV2Request = z.infer<typeof ListTablesV2Request>

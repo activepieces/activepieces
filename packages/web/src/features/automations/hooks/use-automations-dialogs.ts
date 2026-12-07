@@ -15,7 +15,6 @@ export function useAutomationsDialogs({
 }: DialogsDeps) {
   const [isFolderDialogOpen, setIsFolderDialogOpen] = useState(false);
   const [isImportFlowDialogOpen, setIsImportFlowDialogOpen] = useState(false);
-  const [isImportTableDialogOpen, setIsImportTableDialogOpen] = useState(false);
   const [importTargetFolderId, setImportTargetFolderId] = useState<
     string | undefined
   >(undefined);
@@ -48,8 +47,6 @@ export function useAutomationsDialogs({
     setIsFolderDialogOpen,
     isImportFlowDialogOpen,
     setIsImportFlowDialogOpen,
-    isImportTableDialogOpen,
-    setIsImportTableDialogOpen,
     importTargetFolderId,
     setImportTargetFolderId,
     moveToDialogOpen,

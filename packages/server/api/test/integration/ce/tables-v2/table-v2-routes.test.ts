@@ -1,9 +1,9 @@
-import { ColorName, DefaultProjectRole, FieldType, TableV2FilterOperator, TableWebhookEventType } from '@activepieces/shared'
+import { ColorName, DefaultProjectRole, FieldType, TableV2FilterOperator, TableWebhookEventType, UncategorizedFolderId } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { webhookService } from '../../../../src/app/webhooks/webhook.service'
 import { db } from '../../../helpers/db'
-import { createMockFlow } from '../../../helpers/mocks'
+import { createMockFlow, createMockFolder } from '../../../helpers/mocks'
 import { createMemberContext, createServiceContext, createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -50,6 +50,43 @@ describe('Tables v2 routes', () => {
             const found = await ctx.get('/v1/tables-v2', { ...query, name: '50%' })
 
             expect(found.json().data.map((table: { name: string }) => table.name)).toEqual(['50% off'])
+        })
+
+        it('lists the Tables of one folder, of no folder with the uncategorized id, and of several folders', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const folderA = createMockFolder({ projectId: ctx.project.id })
+            const folderB = createMockFolder({ projectId: ctx.project.id })
+            await db.save('folder', folderA)
+            await db.save('folder', folderB)
+            await ctx.post('/v1/tables-v2', { name: 'In A', externalId: 'in-a', folderId: folderA.id }, { query })
+            await ctx.post('/v1/tables-v2', { name: 'In B', externalId: 'in-b', folderId: folderB.id }, { query })
+            await ctx.post('/v1/tables-v2', { name: 'Loose', externalId: 'loose' }, { query })
+
+            const inA = await ctx.get('/v1/tables-v2', { ...query, folderId: folderA.id })
+            const uncategorized = await ctx.get('/v1/tables-v2', { ...query, folderId: UncategorizedFolderId })
+            const inBoth = await ctx.get('/v1/tables-v2', { ...query, folderIds: [folderA.id, folderB.id] })
+
+            expect(externalIdsOf(inA)).toEqual(['in-a'])
+            expect(externalIdsOf(uncategorized)).toEqual(['loose'])
+            expect(externalIdsOf(inBoth).sort()).toEqual(['in-a', 'in-b'])
+        })
+
+        it('sorts Tables by name ignoring letter case, in both orders, and refuses a sort with a cursor', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            for (const name of ['banana', 'Cherry', 'Apple']) {
+                await ctx.post('/v1/tables-v2', { name, externalId: name.toLowerCase() }, { query })
+            }
+
+            const ascending = await ctx.get('/v1/tables-v2', { ...query, sortBy: 'NAME' })
+            const descending = await ctx.get('/v1/tables-v2', { ...query, sortBy: 'NAME', order: 'DESC' })
+            const withCursor = await ctx.get('/v1/tables-v2', { ...query, sortBy: 'NAME', cursor: 'abc' })
+
+            expect(externalIdsOf(ascending)).toEqual(['apple', 'banana', 'cherry'])
+            expect(externalIdsOf(descending)).toEqual(['cherry', 'banana', 'apple'])
+            expect(ascending.json().next).toBeNull()
+            expect(withCursor.statusCode).toBe(StatusCodes.BAD_REQUEST)
         })
 
         it('refuses an external id that is not URL-safe', async () => {
@@ -443,3 +480,7 @@ async function setupTable(ctx: TestContext): Promise<{ name: string, amount: str
 }
 
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+function externalIdsOf(response: { json: () => { data: { externalId: string }[] } }): string[] {
+    return response.json().data.map((table) => table.externalId)
+}
