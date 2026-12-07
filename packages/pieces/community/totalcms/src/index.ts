@@ -42,7 +42,7 @@ export const totalcms = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/totalcms.png',
   categories: [PieceCategory.MARKETING],
-  authors: ['joeworkman', 'kishanprmr', 'MoShizzle', 'abuaboud'],
+  authors: ['joeworkman', 'kishanprmr', 'MoShizzle', 'abuaboud', 'Talaljaber'],
   actions: [
     listCollectionsAction,
     getCollectionSchemaAction,
