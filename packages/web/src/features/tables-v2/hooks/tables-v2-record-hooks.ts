@@ -1,5 +1,11 @@
 import { chunk, SeekPage } from '@activepieces/core-utils';
-import { TableV2Record } from '@activepieces/shared';
+import {
+  isNil,
+  TableV2FieldResponse,
+  TableV2Record,
+  tableV2RecordOrder,
+  TableV2SortKey,
+} from '@activepieces/shared';
 import {
   InfiniteData,
   keepPreviousData,
@@ -13,11 +19,7 @@ import { CellChange } from '@/components/custom/data-grid/lib/data-grid-types';
 import { internalErrorToast } from '@/components/ui/sonner';
 
 import { tablesV2Api } from '../api/tables-v2-api';
-import {
-  tablesV2QueryKeys,
-  RecordsRef,
-  TableRef,
-} from '../lib/tables-v2-query-keys';
+import { tablesV2QueryKeys, RecordsRef } from '../lib/tables-v2-query-keys';
 
 export const tablesV2RecordHooks = {
   useRecordPages: ({ tableExternalId, sort }: RecordsRef) =>
@@ -44,9 +46,15 @@ export const tablesV2RecordHooks = {
       refetchOnMount: 'always',
     }),
 
-  useSaveCellChanges: ({ tableExternalId }: TableRef) => {
+  useSaveCellChanges: ({ tableExternalId, sort, fields }: SaveCellsRef) => {
     const queryClient = useQueryClient();
     const recordsKey = tablesV2QueryKeys.records({ tableExternalId });
+    const viewRecordsKey = tablesV2QueryKeys.viewRecords({
+      tableExternalId,
+      sort,
+    });
+    const sortedFieldIds = new Set(sort.map((key) => key.fieldExternalId));
+    const mutationKey = tablesV2QueryKeys.saveCells({ tableExternalId });
 
     const writeCellValuesToQueryData = ({
       changes,
@@ -67,6 +75,7 @@ export const tablesV2RecordHooks = {
       scope: {
         id: tablesV2QueryKeys.pendingChangesQueueId({ tableExternalId }),
       },
+      mutationKey,
       mutationFn: async (changes: CellChange[]) => {
         for (const records of chunk(
           toUpdatedRecords(changes),
@@ -78,11 +87,30 @@ export const tablesV2RecordHooks = {
           });
         }
       },
-      onMutate: (changes) => {
+      onMutate: async (changes) => {
+        const editedRecordIds = recordIdsChangedIn({
+          changes,
+          fieldIds: sortedFieldIds,
+        });
+        if (editedRecordIds.size > 0) {
+          await queryClient.cancelQueries({ queryKey: viewRecordsKey });
+        }
         writeCellValuesToQueryData({
           changes,
           pickValue: (change) => change.newValue,
         });
+        if (editedRecordIds.size > 0) {
+          queryClient.setQueryData<RecordPages>(viewRecordsKey, (recordPages) =>
+            recordPages
+              ? moveEditedRecords({
+                  recordPages,
+                  editedRecordIds,
+                  sort,
+                  fields,
+                })
+              : recordPages,
+          );
+        }
       },
       onError: (_error, changes) => {
         writeCellValuesToQueryData({
@@ -91,9 +119,70 @@ export const tablesV2RecordHooks = {
         });
         internalErrorToast();
       },
+      onSettled: (_data, _error, changes) => {
+        const isLastPendingSave = queryClient.isMutating({ mutationKey }) === 1;
+        if (
+          isLastPendingSave &&
+          recordIdsChangedIn({ changes, fieldIds: sortedFieldIds }).size > 0
+        ) {
+          queryClient
+            .invalidateQueries({ queryKey: viewRecordsKey })
+            .catch(() => undefined);
+        }
+      },
     });
   },
 };
+
+function recordIdsChangedIn({
+  changes,
+  fieldIds,
+}: {
+  changes: CellChange[];
+  fieldIds: Set<string>;
+}): Set<string> {
+  return new Set(
+    changes
+      .filter((change) => fieldIds.has(change.columnId))
+      .map((change) => change.rowId),
+  );
+}
+
+function moveEditedRecords({
+  recordPages,
+  editedRecordIds,
+  sort,
+  fields,
+}: {
+  recordPages: RecordPages;
+  editedRecordIds: Set<string>;
+  sort: TableV2SortKey[];
+  fields: TableV2FieldResponse[];
+}): RecordPages {
+  const { pages } = recordPages;
+  const records = tableV2RecordOrder.moveEditedRecords({
+    loadedRecordsFromServer: pages.flatMap((page) => page.data),
+    editedRecordIds,
+    sort,
+    fields,
+    hasLoadedAllRecordsFromServer: isNil(pages.at(-1)?.next),
+  });
+  const pageEnds = pages.map((_page, index) =>
+    pages
+      .slice(0, index + 1)
+      .reduce((total, page) => total + page.data.length, 0),
+  );
+  return {
+    ...recordPages,
+    pages: pages.map((page, index) => ({
+      ...page,
+      data: records.slice(
+        index === 0 ? 0 : pageEnds[index - 1],
+        index === pages.length - 1 ? undefined : pageEnds[index],
+      ),
+    })),
+  };
+}
 
 function toUpdatedRecords(changes: CellChange[]): UpdatedRecord[] {
   return [...Map.groupBy(changes, (change) => change.rowId)].map(
@@ -144,6 +233,10 @@ function applyCellChanges({
 
 const RECORDS_PAGE_SIZE = 200;
 const MAX_RECORDS_PER_REQUEST = 200;
+
+type SaveCellsRef = RecordsRef & {
+  fields: TableV2FieldResponse[];
+};
 
 type RecordPages = InfiniteData<SeekPage<TableV2Record>>;
 

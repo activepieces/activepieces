@@ -2,6 +2,7 @@ import {
   isNil,
   TABLE_V2_SORT_LIMITS,
   TableV2FieldResponse,
+  TableV2SortKey,
 } from '@activepieces/shared';
 import {
   ColumnOrderState,
@@ -57,6 +58,7 @@ export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
       fields={fields}
       recordPages={recordPages}
       sorting={view.sorting}
+      sort={sort}
       onSortingChange={view.setSorting}
     />
   );
@@ -67,12 +69,15 @@ function LoadedRecordsGrid({
   fields,
   recordPages,
   sorting,
+  sort,
   onSortingChange,
 }: LoadedRecordsGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { height } = useElementSize(containerRef);
   const saveCellChanges = tablesV2RecordHooks.useSaveCellChanges({
     tableExternalId,
+    sort,
+    fields,
   });
   const moveField = tablesV2FieldHooks.useMoveField({ tableExternalId });
   const rows = useMemo(
@@ -186,6 +191,7 @@ type TableV2GridProps = {
 
 type LoadedRecordsGridProps = TableV2GridProps & {
   sorting: SortingState;
+  sort: TableV2SortKey[];
   onSortingChange: (sortingOrUpdater: Updater<SortingState>) => void;
   recordPages: ReturnType<typeof tablesV2RecordHooks.useRecordPages>;
 };

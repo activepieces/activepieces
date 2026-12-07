@@ -20,6 +20,11 @@ export const tablesV2QueryKeys = {
   ],
   pendingChangesQueueId: ({ tableExternalId }: TableRef) =>
     `tables-v2-pending-changes-${tableExternalId}`,
+  saveCells: ({ tableExternalId }: TableRef) => [
+    'tables-v2',
+    tableExternalId,
+    'save-cells',
+  ],
 };
 
 export type TableRef = {
