@@ -1,25 +1,21 @@
-"use client";
+'use client';
 
-import type { Cell, RowData } from "@tanstack/react-table";
+import type { Cell, RowData } from '@tanstack/react-table';
+import * as React from 'react';
 
-import { cn } from "@/lib/utils";
-import { useComposedRefs } from "@/components/custom/data-grid/lib/compose-refs";
-import * as React from "react";
-
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
+import { useComposedRefs } from '@/components/custom/data-grid/lib/compose-refs';
+import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
+import { dataGridDom } from '@/components/custom/data-grid/lib/data-grid-dom';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type {
   DataGridCellProps,
   StopEditingOptions,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
-import {
-  CELL_TINTS,
-  getCellFocusTarget,
-  getCellLayoutStyle,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
+} from '@/components/custom/data-grid/lib/data-grid-types';
+import { cn } from '@/lib/utils';
 
 interface DataGridCellElementProps<TData extends RowData>
-  extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
+  extends DataGridCellProps<TData>,
+    React.ComponentProps<'div'> {
   onCommit?: (options?: StopEditingOptions) => void;
   onCancel?: () => void;
   commitOnEnter?: boolean;
@@ -31,23 +27,14 @@ export function DataGridCell<TData extends RowData>({
   isEditing,
   isFocused,
   isSelected,
-  isSearchMatch,
-  isActiveSearchMatch,
-  presence,
   readOnly,
   rowHeight,
   width,
   pinned,
   pinnedOffset,
-  grow,
-  showStartBorder,
-  showEndBorder,
   onCommit,
   onCancel,
-  onKeyDown: onKeyDownProp,
   commitOnEnter = false,
-  className,
-  style,
   ref,
   ...props
 }: DataGridCellElementProps<TData>) {
@@ -67,18 +54,13 @@ export function DataGridCell<TData extends RowData>({
       ?.closest('[data-slot="data-grid-cell"]')
       ?.closest('[role="grid"]');
     if (!isPageFocused && active !== grid && activeGrid !== grid) return;
-    getCellFocusTarget(element).focus({ preventScroll: true });
+    dataGridDom.getCellFocusTarget(element).focus({ preventScroll: true });
   }, [isFocused, isEditing]);
 
   const isSelectionTinted = isSelected && !isEditing;
-  const isTinted = isSelectionTinted || isSearchMatch || isActiveSearchMatch;
 
   const onKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      const wasPrevented = event.defaultPrevented;
-      onKeyDownProp?.(event);
-      if (!wasPrevented && event.defaultPrevented) return;
-
       if (isEditing) {
         const commit = (options?: StopEditingOptions) => {
           event.preventDefault();
@@ -90,7 +72,7 @@ export function DataGridCell<TData extends RowData>({
           }
         };
 
-        if (event.key === "Escape") {
+        if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           if (onCancel) {
@@ -98,13 +80,16 @@ export function DataGridCell<TData extends RowData>({
           } else {
             cell.table.stopEditing();
           }
-        } else if (event.key === "Tab") {
-          commit({ direction: event.shiftKey ? "shift+tab" : "tab" });
-        } else if (event.key === "Enter") {
-          if (commitOnEnter) {
-            commit({ moveToNextRow: true });
-          } else if (event.ctrlKey || event.metaKey) {
+        } else if (event.key === 'Tab') {
+          commit({ direction: event.shiftKey ? 'shift+tab' : 'tab' });
+        } else if (event.key === 'Enter') {
+          if (event.ctrlKey || event.metaKey) {
             commit();
+          } else if (
+            commitOnEnter &&
+            !(event.shiftKey && event.target instanceof HTMLTextAreaElement)
+          ) {
+            commit({ moveToNextRow: true });
           }
         }
         return;
@@ -113,15 +98,15 @@ export function DataGridCell<TData extends RowData>({
       if (event.defaultPrevented) return;
 
       if (
-        event.key === "ArrowUp" ||
-        event.key === "ArrowDown" ||
-        event.key === "ArrowLeft" ||
-        event.key === "ArrowRight" ||
-        event.key === "Home" ||
-        event.key === "End" ||
-        event.key === "PageUp" ||
-        event.key === "PageDown" ||
-        event.key === "Tab"
+        event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight' ||
+        event.key === 'Home' ||
+        event.key === 'End' ||
+        event.key === 'PageUp' ||
+        event.key === 'PageDown' ||
+        event.key === 'Tab'
       ) {
         return;
       }
@@ -131,22 +116,13 @@ export function DataGridCell<TData extends RowData>({
       const isPrintable =
         event.key.length === 1 && !event.ctrlKey && !event.metaKey;
 
-      if (event.key === "F2" || event.key === "Enter" || isPrintable) {
+      if (event.key === 'F2' || event.key === 'Enter' || isPrintable) {
         event.preventDefault();
         event.stopPropagation();
         cell.startEditing(isPrintable ? { pendingChar: event.key } : undefined);
       }
     },
-    [
-      cell,
-      onKeyDownProp,
-      isFocused,
-      isEditing,
-      readOnly,
-      onCommit,
-      onCancel,
-      commitOnEnter,
-    ],
+    [cell, isFocused, isEditing, readOnly, onCommit, onCancel, commitOnEnter],
   );
 
   return (
@@ -158,53 +134,34 @@ export function DataGridCell<TData extends RowData>({
       {...props}
       ref={composedRef}
       data-slot="data-grid-cell"
+      data-testid={`data-grid-cell-${rowId}-${columnId}`}
       data-row-id={rowId}
       data-column-id={columnId}
-      data-editing={isEditing ? "" : undefined}
-      data-focused={isFocused ? "" : undefined}
-      data-selected={isSelected ? "" : undefined}
+      data-editing={isEditing ? '' : undefined}
+      data-focused={isFocused ? '' : undefined}
+      data-selected={isSelected ? '' : undefined}
       tabIndex={isFocused && !isEditing ? 0 : -1}
       className={cn(
-        "h-full px-2 pt-1.75 pb-2 text-start text-sm outline-none has-data-[slot=checkbox]:pt-2.5 has-data-[slot=switch]:pt-2.5 **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:w-fit **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:max-w-full **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:wrap-anywhere",
+        'border-e border-b px-2 pt-1.75 pb-2 text-start text-sm outline-none has-data-[slot=checkbox]:pt-2.5 has-data-[slot=switch]:pt-2.5 **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:w-fit **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:max-w-full **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:wrap-anywhere',
         {
-          grow,
-          "border-s": showStartBorder,
-          "border-e": showEndBorder,
-          "ring-1 ring-inset": isFocused || !!presence,
-          "ring-ring": isFocused,
-          "bg-background": !isTinted,
-          [CELL_TINTS.tinted]: isTinted,
-          [CELL_TINTS.selected]: isSelectionTinted,
-          [CELL_TINTS.activeSearchMatch]:
-            isActiveSearchMatch && !isSelectionTinted,
-          [CELL_TINTS.searchMatch]:
-            isSearchMatch && !isActiveSearchMatch && !isSelectionTinted,
-          [CELL_TINTS.darkActiveSearchMatch]: isActiveSearchMatch,
-          [CELL_TINTS.darkSearchMatch]: isSearchMatch && !isActiveSearchMatch,
-          "cursor-default": !isEditing,
-          "pointer-coarse:text-base": isEditing,
-          "**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:block **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:truncate":
-            rowHeight === "short",
-          "**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:line-clamp-2":
-            rowHeight === "medium",
-          "**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:line-clamp-3":
-            rowHeight === "tall",
-          "**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:line-clamp-4":
-            rowHeight === "extra-tall",
+          'ring-1 ring-inset': isFocused,
+          'ring-gray-8': isFocused,
+          'bg-gray-1': !isSelectionTinted,
+          [dataGridColumnLayout.CELL_TINTS.tinted]: isSelectionTinted,
+          [dataGridColumnLayout.CELL_TINTS.selected]: isSelectionTinted,
+          'cursor-default': !isEditing,
+          'pointer-coarse:text-base': isEditing,
+          '**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:block **:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:truncate':
+            rowHeight === 'short',
+          '**:data-[slot=data-grid-cell-content]:not-[[contenteditable=true]]:whitespace-pre-wrap':
+            rowHeight === 'auto',
         },
-        className,
       )}
-      style={{
-        ...getCellLayoutStyle({
-          width,
-          pinned,
-          pinnedOffset,
-        }),
-        ...(presence && !isFocused
-          ? ({ "--tw-ring-color": presence.color } as React.CSSProperties)
-          : null),
-        ...style,
-      }}
+      style={dataGridColumnLayout.getCellLayoutStyle({
+        width,
+        pinned,
+        pinnedOffset,
+      })}
       onKeyDown={onKeyDown}
     />
   );
