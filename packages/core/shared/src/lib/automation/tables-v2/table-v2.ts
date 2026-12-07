@@ -45,6 +45,20 @@ export const TableV2OptionRef = z.object({
     id: z.string(),
 })
 
+export const TableV2DropdownOption = TableV2FieldOption.pick({ id: true, value: true, color: true })
+
+export type TableV2DropdownOption = z.infer<typeof TableV2DropdownOption>
+
+export const TableV2FieldResponse = z.discriminatedUnion('type', [
+    TableV2Field.extend({ type: z.literal(FieldType.TEXT) }),
+    TableV2Field.extend({ type: z.literal(FieldType.NUMBER) }),
+    TableV2Field.extend({ type: z.literal(FieldType.DATE) }),
+    TableV2Field.extend({ type: z.literal(FieldType.DATETIME) }),
+    TableV2Field.extend({ type: z.literal(FieldType.STATIC_DROPDOWN), options: z.array(TableV2DropdownOption) }),
+])
+
+export type TableV2FieldResponse = z.infer<typeof TableV2FieldResponse>
+
 export const TableV2Record = z.object({
     id: z.string(),
     created: z.string(),
