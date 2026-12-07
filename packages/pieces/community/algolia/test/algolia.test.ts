@@ -127,6 +127,15 @@ describe('bug hunt fixes', () => {
     expect(Math.max(...pollTimeouts)).toBeLessThanOrEqual(5_000);
   });
 
+  it('shows the vendor message when the task status check is refused with 403', async () => {
+    sendRequest.mockResolvedValueOnce({ status: 200, headers: {}, body: { taskID: 7 } });
+    sendRequest.mockRejectedValueOnce(httpError({ status: 403, body: { message: 'Method not allowed with this API key' } }));
+    const result = await deleteAlgoliaRecordsByFilter({ auth, indexName: 'i', filters: 'category:books' });
+    expect(result.status).toBe('notPublished');
+    expect(result.note).toContain('refused the status check');
+    expect(result.note).toContain('Method not allowed with this API key');
+  });
+
   it('accepts any browse limit of at least 1 and rejects invalid ones', () => {
     const parseLimit = ({ value }: { value: unknown }) => parseIntegerInRange({ value, fieldName: 'Limit', min: 1, max: Number.MAX_SAFE_INTEGER, defaultValue: 10_000 });
     expect(parseLimit({ value: 50_000 })).toBe(50_000);

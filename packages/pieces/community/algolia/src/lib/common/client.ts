@@ -367,7 +367,7 @@ async function waitForTask({
 
   while (Date.now() < deadline) {
     const remaining = deadline - Date.now();
-    const { data: response } = await tryRequest(() =>
+    const { data: response, error } = await tryRequest(() =>
       sendRequest<AlgoliaTaskStatusResponse>({
         auth,
         operation: `${operation} (task status)`,
@@ -378,9 +378,12 @@ async function waitForTask({
     );
 
     if (response === null) {
+      const rejected = error !== null && /\((401|403)\)/.test(error.message);
       return {
         status: 'notPublished',
-        note: `Algolia accepted the write (task ${taskId}) but its status could not be checked; it may still be applied. Check the index before retrying.`,
+        note: rejected
+          ? `Algolia accepted the write (task ${taskId}) but refused the status check: ${error.message} Check the index before retrying.`
+          : `Algolia accepted the write (task ${taskId}) but its status could not be checked; it may still be applied. Check the index before retrying.`,
       };
     }
 
