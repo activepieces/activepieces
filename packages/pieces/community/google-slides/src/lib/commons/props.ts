@@ -18,24 +18,28 @@ function presentationProp() {
   });
 }
 
-function slideSelectorProps() {
-  return {
-    slide_selector_info: Property.MarkDown({
-      value: 'Fill in **Slide Number** or **Slide Object ID**, not both.',
-      variant: MarkdownVariant.INFO,
-    }),
-    slide_number: Property.Number({
-      displayName: 'Slide Number',
-      description: 'Position in the deck. 1 is the first slide.',
-      required: false,
-    }),
-    slide_object_id: Property.ShortText({
-      displayName: 'Slide Object ID',
-      description: 'From Get Presentation Outline, or a slide URL ending in #slide=id.…',
-      placeholder: 'g2c8d1e5a7f_0_12',
-      required: false,
-    }),
-  };
+function slideSelectorInfo() {
+  return Property.MarkDown({
+    value: 'Fill in **Slide Number** or **Slide Object ID**, not both.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function slideNumberField() {
+  return Property.Number({
+    displayName: 'Slide Number',
+    description: 'Position in the deck. 1 is the first slide.',
+    required: false,
+  });
+}
+
+function slideObjectIdField() {
+  return Property.ShortText({
+    displayName: 'Slide Object ID',
+    description: 'From Get Presentation Outline, or a slide URL ending in #slide=id.…',
+    placeholder: 'g2c8d1e5a7f_0_12',
+    required: false,
+  });
 }
 
 function textTokenInfo() {
@@ -177,7 +181,9 @@ export const slidesProps = {
   enumProp,
   presentationIdProp,
   presentationProp,
-  slideSelectorProps,
+  slideSelectorInfo,
+  slideNumberField,
+  slideObjectIdField,
   textTokenInfo,
   folderIdProp,
   slideNumberProp,

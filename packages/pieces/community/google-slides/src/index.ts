@@ -38,14 +38,12 @@ import { getAccessToken, googleSlidesAuth, GoogleSlidesAuthValue } from './lib/a
 
 export { googleSlidesAuth, getAccessToken, GoogleSlidesAuthValue } from './lib/auth';
 
-const SLIDES_BASE_URL = 'https://slides.googleapis.com/v1/presentations/';
-
 export const googleSlide = createPiece({
   displayName: 'Google Slides',
   auth: googleSlidesAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/google-slides.png',
-  authors: ['Kevinyu-alan', 'OdaiAhmed99'],
+  authors: ['Kevinyu-alan', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     getPresentation,
     refreshSheetsCharts,
@@ -82,7 +80,7 @@ export const googleSlide = createPiece({
     insertVideo,
     replaceImage,
     createCustomApiCallAction({
-      baseUrl: () => SLIDES_BASE_URL,
+      baseUrl: () => 'https://slides.googleapis.com/v1/presentations/',
       auth: googleSlidesAuth,
       props: {
         url: {

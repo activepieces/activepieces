@@ -32,7 +32,9 @@ export const getSlideThumbnail = createAction({
   ],
   props: {
     presentation_id: slidesProps.presentationProp(),
-    ...slidesProps.slideSelectorProps(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
     size: Property.StaticDropdown({
       displayName: 'Size',
       required: false,

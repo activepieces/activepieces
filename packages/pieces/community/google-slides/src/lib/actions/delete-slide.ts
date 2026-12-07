@@ -30,7 +30,9 @@ export const deleteSlide = createAction({
   ],
   props: {
     presentation_id: slidesProps.presentationProp(),
-    ...slidesProps.slideSelectorProps(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
     delete_warning: Property.MarkDown({
       value: 'Deleting by Slide Number can hit a different slide if the deck changed. Slide Object ID is safer.',
       variant: MarkdownVariant.WARNING,

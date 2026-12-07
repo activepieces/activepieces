@@ -31,7 +31,9 @@ export const moveSlide = createAction({
   ],
   props: {
     presentation_id: slidesProps.presentationProp(),
-    ...slidesProps.slideSelectorProps(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
     position: Property.Number({
       displayName: 'Position',
       description: '1 is the first slide.',

@@ -30,7 +30,9 @@ export const getSlide = createAction({
   ],
   props: {
     presentation_id: slidesProps.presentationProp(),
-    ...slidesProps.slideSelectorProps(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
   },
   async run(context) {
     const presentationId = slidesIds.parsePresentationId(context.propsValue.presentation_id);

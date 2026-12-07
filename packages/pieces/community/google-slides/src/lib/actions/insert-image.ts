@@ -37,7 +37,9 @@ export const insertImage = createAction({
   ],
   props: {
     presentation_id: slidesProps.presentationProp(),
-    ...slidesProps.slideSelectorProps(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
     image_url: Property.ShortText({
       displayName: 'Image URL',
       description: 'Public link to a PNG, JPEG or GIF under 50 MB.',
