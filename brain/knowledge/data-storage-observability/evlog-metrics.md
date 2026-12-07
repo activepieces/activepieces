@@ -63,6 +63,8 @@ CPU / RAM / disk / per-executor RSS travel from worker to app **piggyback on eve
 - **Worker machine info is in-band with polling, not scheduled.** If a worker stops polling (crash, network partition), its numbers on the health page freeze — there is no separate heartbeat.
 - **Stay on evlog 2.33 or later.** Before 2.33, evlog's `mergeInto` (behind request-scoped `log.info/warn/error(fields)`, `wideEvent.set` and `apLogger.child`) followed a `__proto__` key in logged fields straight into `Object.prototype`, so logging one raw-`JSON.parse`d object polluted every object in the process. Fastify's JSON parser rejects `__proto__`; axios, socket.io, Redis, jsonb columns and any parser built with `getDefaultJsonParser('ignore', …)` keep it. `ap-logger-prototype-pollution.test.ts` fails on an older evlog. When proving a test against another dependency version, delete `node_modules/.vite` first: vitest caches transformed files with the old import path baked in and quietly tests the old copy.
 
+- **Every Redis-backed object needs an `error` listener, or its errors skip the logger.** ioredis, every BullMQ `Queue`/`Worker` and the Socket.IO Redis adapter print raw multi-line `console.error` when nothing listens, which log collectors split into several entries (GIT-2118). Attach `redisHelper.logErrors({ emitter, source })` right after each `new Queue`/`new Worker`. A client you use directly comes from `redisConnections.createWithErrorLog()`. A client handed to BullMQ comes from plain `create()`: BullMQ already listens on it and re-emits on the queue, so a second listener would log each error twice.
+
 ### Key files
 
 - `packages/server/utils/src/evlog-setup.ts` — `evlogSetup.init` / `.flush`
