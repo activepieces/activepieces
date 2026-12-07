@@ -3,6 +3,7 @@ import {
   TableV2FieldResponse,
 } from '@activepieces/shared';
 import { ColumnPinningState } from '@tanstack/react-table';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { TableV2ViewFilters } from '../lib/table-v2-filters';
@@ -79,12 +80,17 @@ function useHiddenFieldIds({
   );
   const setHiddenFieldIds = useUiStore((state) => state.setHiddenFieldIds);
   const fieldIds = fields.map((field) => field.externalId);
-  const hiddenFieldIds = withOneFieldShown({
-    hiddenFieldIds:
-      storedHiddenFieldIds ??
-      tableV2ViewState.readHiddenFieldIds({ tableExternalId }),
-    fieldIds,
-  });
+  const fieldIdsKey = fieldIds.join(',');
+  const hiddenFieldIds = useMemo(
+    () =>
+      withOneFieldShown({
+        hiddenFieldIds:
+          storedHiddenFieldIds ??
+          tableV2ViewState.readHiddenFieldIds({ tableExternalId }),
+        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+      }),
+    [storedHiddenFieldIds, tableExternalId, fieldIdsKey],
+  );
   return {
     hiddenFieldIds,
     canHideField:
@@ -122,10 +128,14 @@ function usePinnedFieldIds({ tableExternalId }: { tableExternalId: string }) {
     (state) => state.pinnedFieldIdsByTable[tableExternalId],
   );
   const setPinnedFieldIds = useUiStore((state) => state.setPinnedFieldIds);
-  return {
-    pinnedFieldIds:
+  const pinnedFieldIds = useMemo(
+    () =>
       storedPinnedFieldIds ??
       tableV2ViewState.readPinnedFieldIds({ tableExternalId }),
+    [storedPinnedFieldIds, tableExternalId],
+  );
+  return {
+    pinnedFieldIds,
     setPinnedFieldIds: (pinnedFieldIds: ColumnPinningState) =>
       setPinnedFieldIds({ tableExternalId, pinnedFieldIds }),
   };
@@ -142,9 +152,12 @@ function useUnwrappedFieldIds({
   const setUnwrappedFieldIds = useUiStore(
     (state) => state.setUnwrappedFieldIds,
   );
-  const unwrappedFieldIds =
-    storedUnwrappedFieldIds ??
-    tableV2ViewState.readUnwrappedFieldIds({ tableExternalId });
+  const unwrappedFieldIds = useMemo(
+    () =>
+      storedUnwrappedFieldIds ??
+      tableV2ViewState.readUnwrappedFieldIds({ tableExternalId }),
+    [storedUnwrappedFieldIds, tableExternalId],
+  );
   return {
     unwrappedFieldIds,
     setFieldWrap: ({

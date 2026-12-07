@@ -25,11 +25,14 @@ export const tablesV2Hooks = {
       retry: retryUnlessTableNotFound,
     }),
 
-  useFields: ({ tableExternalId }: TableRef) =>
+  useFields: ({
+    tableExternalId,
+    refetchOnMount = 'always',
+  }: TableRef & { refetchOnMount?: boolean | 'always' }) =>
     useQuery({
       queryKey: tablesV2QueryKeys.fields({ tableExternalId }),
       queryFn: () => tablesV2Api.listFields({ tableExternalId }),
-      refetchOnMount: 'always',
+      refetchOnMount,
       retry: retryUnlessTableNotFound,
     }),
 

@@ -49,26 +49,29 @@ function useColumnLayout({
   const fieldInsert = tablesV2UiHooks.useOpenFieldInsert({ tableExternalId });
   const { hiddenFieldIds, setHiddenFieldIds } =
     tablesV2UiHooks.useHiddenFieldIds({ tableExternalId, fields });
-  const columnVisibility: ColumnVisibilityState = Object.fromEntries(
-    hiddenFieldIds.map((fieldId) => [fieldId, false]),
+  const columnVisibility: ColumnVisibilityState = useMemo(
+    () => Object.fromEntries(hiddenFieldIds.map((fieldId) => [fieldId, false])),
+    [hiddenFieldIds],
   );
   const { pinnedFieldIds, setPinnedFieldIds } =
     tablesV2UiHooks.usePinnedFieldIds({ tableExternalId });
-  const knownFieldIds = new Set(fields.map((field) => field.externalId));
-  const endPinnedFieldIds =
-    pinnedFieldIds.end?.filter((fieldId) => knownFieldIds.has(fieldId)) ?? [];
-  const columnPinning: ColumnPinningState = {
-    start: [
-      SELECT_COLUMN_ID,
-      ...(pinnedFieldIds.start?.filter((fieldId) =>
-        knownFieldIds.has(fieldId),
-      ) ?? []),
-    ],
-    end:
-      endPinnedFieldIds.length > 0
-        ? [...endPinnedFieldIds, ADD_FIELD_COLUMN_ID]
-        : [],
-  };
+  const columnPinning: ColumnPinningState = useMemo(() => {
+    const knownFieldIds = new Set(fields.map((field) => field.externalId));
+    const endPinnedFieldIds =
+      pinnedFieldIds.end?.filter((fieldId) => knownFieldIds.has(fieldId)) ?? [];
+    return {
+      start: [
+        SELECT_COLUMN_ID,
+        ...(pinnedFieldIds.start?.filter((fieldId) =>
+          knownFieldIds.has(fieldId),
+        ) ?? []),
+      ],
+      end:
+        endPinnedFieldIds.length > 0
+          ? [...endPinnedFieldIds, ADD_FIELD_COLUMN_ID]
+          : [],
+    };
+  }, [fields, pinnedFieldIds]);
   const { unwrappedFieldIds } = tablesV2UiHooks.useUnwrappedFieldIds({
     tableExternalId,
   });

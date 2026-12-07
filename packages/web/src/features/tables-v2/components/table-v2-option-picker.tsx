@@ -31,7 +31,10 @@ export function TableV2OptionPicker({
   onCommit,
 }: CellEditorProps) {
   const tableExternalId = useContext(TableV2GridTableContext) ?? '';
-  const { data: fields } = tablesV2Hooks.useFields({ tableExternalId });
+  const { data: fields } = tablesV2Hooks.useFields({
+    tableExternalId,
+    refetchOnMount: false,
+  });
   const optionEdits = tablesV2FieldHooks.useOptionEdits({
     tableExternalId,
     fieldExternalId: columnId,

@@ -34,7 +34,10 @@ export function TableV2AddFieldButton({
   tableExternalId,
   position,
 }: TableV2AddFieldButtonProps) {
-  const { data: fields } = tablesV2Hooks.useFields({ tableExternalId });
+  const { data: fields } = tablesV2Hooks.useFields({
+    tableExternalId,
+    refetchOnMount: false,
+  });
   return (
     <div className="flex items-center gap-0.5">
       <TableV2NewFieldPopover

@@ -56,6 +56,7 @@ export function TableV2NewRecordSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        overlayClassName="bg-transparent"
         className="flex w-full flex-col gap-0 p-0 sm:w-[480px] sm:max-w-[480px]"
         data-testid="table-v2-new-record-sheet"
       >
