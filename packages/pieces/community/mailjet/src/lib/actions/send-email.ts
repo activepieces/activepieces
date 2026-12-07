@@ -60,6 +60,7 @@ export const sendEmailAction = createAction({
       toEmails: propsValue.toEmails,
       subject: propsValue.subject,
       textPart: propsValue.textPart,
+      htmlPart: propsValue.htmlPart || undefined,
       templateId: propsValue.templateId,
       templateVariables: propsValue.templateVariables,
     });
