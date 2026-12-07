@@ -1,25 +1,28 @@
-"use client";
+'use client';
 
 import {
   type ReactTable,
   type RowData,
   Subscribe,
-} from "@tanstack/react-table";
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { toast } from "sonner";
+} from '@tanstack/react-table';
+import { t } from 'i18next';
+import {
+  ClipboardPasteIcon,
+  CopyIcon,
+  EraserIcon,
+  ScissorsIcon,
+} from 'lucide-react';
+import * as React from 'react';
+import { createPortal } from 'react-dom';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { ContextMenuState } from "@/components/custom/data-grid/lib/data-grid-types";
-
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { ContextMenuState } from '@/components/custom/data-grid/lib/data-grid-types';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from "lucide-react";
+} from '@/components/ui/dropdown-menu';
 
 interface DataGridContextMenuProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>;
@@ -40,9 +43,8 @@ export function DataGridContextMenu<TData extends RowData>(
   );
 }
 
-interface ContextMenuProps<
-  TData extends RowData,
-> extends DataGridContextMenuProps<TData> {
+interface ContextMenuProps<TData extends RowData>
+  extends DataGridContextMenuProps<TData> {
   contextMenu: ContextMenuState;
 }
 
@@ -60,21 +62,18 @@ function ContextMenuImpl<TData extends RowData>({
   dataGridRef,
   contextMenu,
 }: ContextMenuProps<TData>) {
-  const readOnly = table.getIsReadOnly();
-  const canDeleteRows = !readOnly && !!table.options.enableRowDeletion;
-
   const triggerStyle = React.useMemo<React.CSSProperties>(
     () => ({
-      position: "fixed",
+      position: 'fixed',
       left: `${contextMenu.x}px`,
       top: `${contextMenu.y}px`,
-      width: "1px",
-      height: "1px",
+      width: '1px',
+      height: '1px',
       padding: 0,
       margin: 0,
-      border: "none",
-      background: "transparent",
-      pointerEvents: "none",
+      border: 'none',
+      background: 'transparent',
+      pointerEvents: 'none',
       opacity: 0,
     }),
     [contextMenu.x, contextMenu.y],
@@ -103,12 +102,18 @@ function ContextMenuImpl<TData extends RowData>({
     [table],
   );
 
+  const readOnly = !!table.options.readOnly;
+
   const onCopy = React.useCallback(() => {
-    void table.copySelectedCells();
+    table.copySelectedCells().catch(() => undefined);
   }, [table]);
 
   const onCut = React.useCallback(() => {
-    void table.cutSelectedCells();
+    table.cutSelectedCells().catch(() => undefined);
+  }, [table]);
+
+  const onPaste = React.useCallback(() => {
+    table.pasteCells().catch(() => undefined);
   }, [table]);
 
   const onClear = React.useCallback(() => {
@@ -116,24 +121,14 @@ function ContextMenuImpl<TData extends RowData>({
     if (cells.length === 0) return;
 
     table.clearCells(cells);
-
-    toast.success(
-      `${cells.length} cell${cells.length !== 1 ? "s" : ""} cleared`,
-    );
-  }, [table]);
-
-  const onDelete = React.useCallback(() => {
-    const rowIds = new Set(table.getSelectedCells().map((cell) => cell.rowId));
-    if (rowIds.size === 0) return;
-
-    table.deleteRows(Array.from(rowIds));
-
-    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? "s" : ""} deleted`);
   }, [table]);
 
   return (
     <DropdownMenu open={contextMenu.open} onOpenChange={onOpenChange}>
-      {createPortal(<DropdownMenuTrigger style={triggerStyle} />, document.body)}
+      {createPortal(
+        <DropdownMenuTrigger style={triggerStyle} />,
+        document.body,
+      )}
       <DropdownMenuContent
         data-grid-popover=""
         align="start"
@@ -142,25 +137,20 @@ function ContextMenuImpl<TData extends RowData>({
       >
         <DropdownMenuItem onSelect={onCopy}>
           <CopyIcon />
-          Copy
+          {t('Copy')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onCut} disabled={readOnly}>
           <ScissorsIcon />
-          Cut
+          {t('Cut')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onPaste} disabled={readOnly}>
+          <ClipboardPasteIcon />
+          {t('Paste')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onClear} disabled={readOnly}>
           <EraserIcon />
-          Clear
+          {t('Clear')}
         </DropdownMenuItem>
-        {canDeleteRows && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2Icon />
-              Delete rows
-            </DropdownMenuItem>
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

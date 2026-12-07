@@ -1,57 +1,39 @@
-"use client";
+'use client';
 
-import { type Cell, flexRender, type RowData } from "@tanstack/react-table";
-import * as React from "react";
+import { type Cell, flexRender, type RowData } from '@tanstack/react-table';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
-import type { DataGridCellProps } from "@/components/custom/data-grid/lib/data-grid-types";
-
+import { DataGridCell } from '@/components/custom/data-grid/data-grid-cell';
+import { EditorCell } from '@/components/custom/data-grid/data-grid-cell-editor';
+import { DataGridCellPreview } from '@/components/custom/data-grid/data-grid-cell-preview';
 import {
-  getHasCustomCell,
-  getHasCustomCellContent,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { DataGridCell } from "@/components/custom/data-grid/data-grid-cell";
-import { DataGridCellPreview } from "@/components/custom/data-grid/data-grid-cell-preview";
-import {
-  BooleanCell,
   DateCell,
-  EditorCell,
-  FileCell,
   LongTextCell,
-  MultiSelectCell,
   NumberCell,
   SelectCell,
-  ShortTextCell,
-  UrlCell,
-} from "@/components/custom/data-grid/data-grid-cell-variants";
+} from '@/components/custom/data-grid/data-grid-cell-variants';
+import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { DataGridCellProps } from '@/components/custom/data-grid/lib/data-grid-types';
 
-interface DataGridDataCellProps<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
+interface DataGridDataCellProps<TData extends RowData>
+  extends DataGridCellProps<TData> {
   isScrolling: boolean;
 }
 
 export const DataGridDataCell = React.memo(
   DataGridDataCellImpl,
   (prev, next) => {
-    // Only the end of a scroll matters, when previews switch to full cells.
     if (prev.isScrolling && !next.isScrolling) return false;
     if (prev.columnIndex !== next.columnIndex) return false;
     if (prev.isFocused !== next.isFocused) return false;
     if (prev.isEditing !== next.isEditing) return false;
     if (prev.isSelected !== next.isSelected) return false;
-    if (prev.isSearchMatch !== next.isSearchMatch) return false;
-    if (prev.isActiveSearchMatch !== next.isActiveSearchMatch) return false;
-    if (prev.presence?.color !== next.presence?.color) return false;
-    if (prev.presence?.name !== next.presence?.name) return false;
     if (prev.readOnly !== next.readOnly) return false;
     if (prev.rowHeight !== next.rowHeight) return false;
     if (prev.width !== next.width) return false;
     if (prev.pinned !== next.pinned) return false;
     if (prev.pinnedOffset !== next.pinnedOffset) return false;
-    if (prev.grow !== next.grow) return false;
-    if (prev.showStartBorder !== next.showStartBorder) return false;
-    if (prev.showEndBorder !== next.showEndBorder) return false;
     if (prev.cell.row.id !== next.cell.row.id) return false;
     if (prev.cell.column.id !== next.cell.column.id) return false;
     if (prev.cell.column.columnDef.cell !== next.cell.column.columnDef.cell) {
@@ -61,9 +43,10 @@ export const DataGridDataCell = React.memo(
       return false;
     }
     const meta = next.cell.column.columnDef.meta;
-    // Written cells take their values straight from `updateCells`.
-    if (!meta?.editor && meta?.writeCell) return true;
-    if (meta?.editor || getHasCustomCell(next.cell.column)) {
+    if (
+      meta?.editor ||
+      dataGridColumnLayout.getHasCustomCell(next.cell.column)
+    ) {
       return prev.cell.row.original === next.cell.row.original;
     }
     return prev.cell.getValue() === next.cell.getValue();
@@ -72,12 +55,18 @@ export const DataGridDataCell = React.memo(
 
 function DataGridDataCellImpl<TData extends RowData>({
   isScrolling,
-  ...props
+  ...cellProps
 }: DataGridDataCellProps<TData>) {
+  const meta = cellProps.cell.column.columnDef.meta;
+  const props: DataGridCellProps<TData> = {
+    ...cellProps,
+    rowHeight:
+      cellProps.rowHeight === 'auto' && meta?.wrap === false
+        ? 'short'
+        : cellProps.rowHeight,
+  };
   const { cell } = props;
-  const meta = cell.column.columnDef.meta;
-  const writeCell = meta?.writeCell;
-  const hasCustomCell = getHasCustomCell(cell.column);
+  const hasCustomCell = dataGridColumnLayout.getHasCustomCell(cell.column);
 
   const rowId = cell.row.id;
   const [isPreview, setIsPreview] = React.useState(isScrolling);
@@ -91,15 +80,11 @@ function DataGridDataCellImpl<TData extends RowData>({
   if (meta?.editor) {
     return (
       <EditorCell key={rowId} {...props}>
-        {getHasCustomCellContent(cell.column) ? (
+        {dataGridColumnLayout.getHasCustomCellContent(cell.column) ? (
           <DataGridCustomCellContent cell={cell} />
         ) : null}
       </EditorCell>
     );
-  }
-
-  if (writeCell) {
-    return <DataGridWrittenCell key={rowId} {...props} writeCell={writeCell} />;
   }
 
   if (isPreview && !props.isFocused && !props.isEditing && !hasCustomCell) {
@@ -110,14 +95,9 @@ function DataGridDataCellImpl<TData extends RowData>({
         width={props.width}
         rowHeight={props.rowHeight}
         isSelected={props.isSelected}
-        isSearchMatch={props.isSearchMatch}
-        isActiveSearchMatch={props.isActiveSearchMatch}
         readOnly={props.readOnly}
         pinned={props.pinned}
         pinnedOffset={props.pinnedOffset}
-        grow={props.grow}
-        showStartBorder={props.showStartBorder}
-        showEndBorder={props.showEndBorder}
       />
     );
   }
@@ -130,74 +110,27 @@ function DataGridDataCellImpl<TData extends RowData>({
     );
   }
 
-  const variant = cell.column.columnDef.meta?.variant ?? "text";
+  const variant = cell.column.columnDef.meta?.variant ?? 'long-text';
 
   let Comp: React.ComponentType<DataGridCellProps<TData>>;
 
   switch (variant) {
-    case "text":
-      Comp = ShortTextCell;
-      break;
-    case "long-text":
-      Comp = LongTextCell;
-      break;
-    case "number":
+    case 'number':
       Comp = NumberCell;
       break;
-    case "url":
-      Comp = UrlCell;
-      break;
-    case "boolean":
-      Comp = BooleanCell;
-      break;
-    case "select":
+    case 'select':
       Comp = SelectCell;
       break;
-    case "multi-select":
-      Comp = MultiSelectCell;
-      break;
-    case "date":
+    case 'date':
+    case 'datetime':
       Comp = DateCell;
       break;
-    case "file":
-      Comp = FileCell;
-      break;
-
-    default:
-      Comp = ShortTextCell;
+    case 'long-text':
+      Comp = LongTextCell;
       break;
   }
 
   return <Comp key={rowId} {...props} />;
-}
-
-interface DataGridWrittenCellProps<
-  TData extends RowData,
-> extends DataGridCellProps<TData> {
-  writeCell: (element: HTMLElement, value: unknown) => void;
-}
-
-function DataGridWrittenCell<TData extends RowData>({
-  writeCell,
-  ...props
-}: DataGridWrittenCellProps<TData>) {
-  const { table } = props.cell;
-  const rowId = props.cell.row.id;
-  const columnId = props.cell.column.id;
-  const ref = React.useRef<HTMLDivElement>(null);
-
-  React.useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const write = () => {
-      const row = table.getRowModel().rowsById[rowId];
-      writeCell(element, row?.getValue(columnId));
-    };
-    write();
-    return table.subscribeCell(rowId, columnId, write);
-  }, [table, rowId, columnId, writeCell]);
-
-  return <DataGridCell {...props} ref={ref} />;
 }
 
 interface DataGridCustomCellContentProps<TData extends RowData> {
@@ -211,18 +144,16 @@ const DataGridCustomCellContent = React.memo(
 function DataGridCustomCellContentImpl<TData extends RowData>({
   cell: cellProp,
 }: DataGridCustomCellContentProps<TData>) {
-  "use no memo";
+  'use no memo';
   const cell = useUpdatedCell(cellProp);
 
   return flexRender(cell.column.columnDef.cell, cell.getContext());
 }
 
-// Live updates patch rows in place, so the `cell` prop never changes; this
-// re-renders on each update and skips the compiler, which would cache on it.
 function useUpdatedCell<TData extends RowData>(
   cell: Cell<DataGridFeatures, TData>,
 ) {
-  "use no memo";
+  'use no memo';
   const { table } = cell;
   const rowId = cell.row.id;
   const columnId = cell.column.id;
