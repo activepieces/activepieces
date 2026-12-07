@@ -1,6 +1,6 @@
-import * as React from "react";
+import * as React from 'react';
 
-import { useIsomorphicLayoutEffect } from "@/components/custom/data-grid/hooks/use-isomorphic-layout-effect";
+import { useIsomorphicLayoutEffect } from '@/components/custom/data-grid/hooks/use-isomorphic-layout-effect';
 
 function useValueAsRef<T>(value: T) {
   const ref = React.useRef<T>(value);

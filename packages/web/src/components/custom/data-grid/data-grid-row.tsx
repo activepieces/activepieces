@@ -1,63 +1,47 @@
-"use client";
-
-import type { VirtualItem } from "@tanstack/react-virtual";
+'use client';
 
 import {
   type Cell,
   type CellSelectionBounds,
   type Column,
-  type ColumnPinningPosition,
   flexRender,
   type Row,
   type RowData,
   Subscribe,
   type Table,
   type TableState,
-} from "@tanstack/react-table";
-import { cn } from "@/lib/utils";
-import { useComposedRefs } from "@/components/custom/data-grid/lib/compose-refs";
-import * as React from "react";
+} from '@tanstack/react-table';
+import type { VirtualItem } from '@tanstack/react-virtual';
+import { t } from 'i18next';
+import { Plus } from 'lucide-react';
+import * as React from 'react';
 
-import type { DataGridFeatures } from "@/components/custom/data-grid/lib/data-grid-features";
+import { DataGridDataCell } from '@/components/custom/data-grid/data-grid-data-cell';
+import type { useDataGrid } from '@/components/custom/data-grid/hooks/use-data-grid';
+import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import { dataGridSelection } from '@/components/custom/data-grid/lib/data-grid-selection';
 import type {
-  CellPresence,
-  ColumnWindow,
+  OnScreenColumns,
   RowHeightValue,
-} from "@/components/custom/data-grid/lib/data-grid-types";
-
-import {
-  CELL_TINTS,
-  getCellLayoutStyle,
-  getColumnBorderVisibility,
-  getFocusedCellPosition,
-  getIsDataColumn,
-  getRowCellSelectionKey,
-  getRowHeightValue,
-  getWindowedColumns,
-} from "@/components/custom/data-grid/lib/data-grid-utils";
-import { DataGridDataCell } from "@/components/custom/data-grid/data-grid-data-cell";
+} from '@/components/custom/data-grid/lib/data-grid-types';
+import { cn } from '@/lib/utils';
 
 const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = [];
 
 interface DataGridRowContextValue {
-  stretchColumns: boolean;
-  adjustLayout: boolean;
   readOnlyColumnIds: Set<string>;
   rowMapRef: React.RefObject<Map<number, HTMLDivElement>>;
   headerRowCount: number;
   isRowSelectionEnabled: boolean;
+  measureRow: ((node: HTMLDivElement | null) => void) | null;
 }
 
-export const DataGridRowContext =
-  React.createContext<DataGridRowContextValue | null>(null);
-
-interface DataGridRowProps<
-  TData extends RowData,
-> extends React.ComponentProps<"div"> {
+interface DataGridRowProps<TData extends RowData> {
   row: Row<DataGridFeatures, TData>;
   leafColumns: Column<DataGridFeatures, TData>[];
   virtualItem: VirtualItem;
-  columnWindow: ColumnWindow | null;
+  onScreenColumns: OnScreenColumns | null;
   isScrolling: boolean;
 }
 
@@ -69,7 +53,7 @@ export const DataGridRow = React.memo(
     prev.leafColumns === next.leafColumns &&
     prev.virtualItem.index === next.virtualItem.index &&
     prev.virtualItem.start === next.virtualItem.start &&
-    prev.columnWindow === next.columnWindow &&
+    prev.onScreenColumns === next.onScreenColumns &&
     prev.isScrolling === next.isScrolling,
 ) as typeof DataGridRowImpl;
 
@@ -79,8 +63,7 @@ function DataGridRowImpl<TData extends RowData>({
   virtualItem,
   ...props
 }: DataGridRowProps<TData>) {
-  // Re-renders on `leafColumns` changes so the selector re-reads the row's cells.
-  "use no memo";
+  'use no memo';
   const table = row.table;
   const rowIndex = virtualItem.index;
 
@@ -102,14 +85,10 @@ function DataGridRowImpl<TData extends RowData>({
 
 interface RowState<TData extends RowData> {
   visibleCells: Cell<DataGridFeatures, TData>[];
-  columnSizing: TableState<DataGridFeatures>["columnSizing"];
   rowHeight: RowHeightValue;
   focusedColumnId: string | null;
   editingColumnId: string | null;
   cellSelectionKey: string;
-  searchMatchColumns: Set<string> | null;
-  activeSearchColumnId: string | null;
-  presenceColumns: Map<string, CellPresence> | null;
   isRowSelected: boolean;
 }
 
@@ -122,11 +101,9 @@ function selectRowState<TData extends RowData>(
   const rowId = row.id;
   const activeRange = state.cellSelection[state.cellSelection.length - 1];
   const editingCell = state.editingCell;
-  const activeSearchMatch = table.getActiveSearchMatch();
-  const cellSelectionBounds =
-    table.options.enableSingleCellSelection || table.getHasCellRangeSelection()
-      ? table.getCellSelectionBounds()
-      : EMPTY_CELL_SELECTION_BOUNDS;
+  const cellSelectionBounds = table.getHasCellRangeSelection()
+    ? table.getCellSelectionBounds()
+    : EMPTY_CELL_SELECTION_BOUNDS;
   const isRowSelected = !!state.rowSelection[rowId];
   const currentRow = table.getRowModel().rows[rowIndex];
 
@@ -135,7 +112,6 @@ function selectRowState<TData extends RowData>(
       ? currentRow
       : row
     ).getVisibleCells(),
-    columnSizing: state.columnSizing,
     rowHeight: state.rowHeight,
     focusedColumnId:
       state.focusedHeaderColumnId === null && activeRange?.anchorRowId === rowId
@@ -144,12 +120,11 @@ function selectRowState<TData extends RowData>(
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
     cellSelectionKey:
       !isRowSelected && getHasKeys(state.rowSelection)
-        ? ""
-        : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-    searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
-    activeSearchColumnId:
-      activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-    presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
+        ? ''
+        : dataGridSelection.getRowCellSelectionKey(
+            cellSelectionBounds,
+            rowIndex,
+          ),
     isRowSelected,
   };
 }
@@ -159,30 +134,23 @@ function getHasKeys(object: object) {
   return false;
 }
 
-interface DataGridRowContentProps<TData extends RowData> extends Omit<
-  DataGridRowProps<TData>,
-  "row" | "leafColumns"
-> {
+interface DataGridRowContentProps<TData extends RowData>
+  extends Omit<DataGridRowProps<TData>, 'row' | 'leafColumns'> {
   rowState: RowState<TData>;
 }
 
 function DataGridRowContent<TData extends RowData>({
-  ref,
   virtualItem,
-  columnWindow,
+  onScreenColumns,
   rowState,
   isScrolling,
-  className,
-  style,
-  ...props
 }: DataGridRowContentProps<TData>) {
   const {
-    stretchColumns,
-    adjustLayout,
     readOnlyColumnIds,
     rowMapRef,
     headerRowCount,
     isRowSelectionEnabled,
+    measureRow,
   } = useDataGridRowContext();
   const virtualRowIndex = virtualItem.index;
   const {
@@ -191,9 +159,6 @@ function DataGridRowContent<TData extends RowData>({
     focusedColumnId,
     editingColumnId,
     cellSelectionKey,
-    searchMatchColumns,
-    activeSearchColumnId,
-    presenceColumns,
     isRowSelected,
   } = rowState;
 
@@ -204,11 +169,10 @@ function DataGridRowContent<TData extends RowData>({
       } else {
         rowMapRef.current.delete(virtualRowIndex);
       }
+      measureRow?.(node);
     },
-    [virtualRowIndex, rowMapRef],
+    [virtualRowIndex, rowMapRef, measureRow],
   );
-
-  const rowRef = useComposedRefs(ref, onRowChange);
 
   return (
     <div
@@ -218,97 +182,82 @@ function DataGridRowContent<TData extends RowData>({
       data-index={virtualRowIndex}
       data-slot="data-grid-row"
       tabIndex={-1}
-      {...props}
-      ref={rowRef}
-      className={cn("absolute flex w-full border-b", className)}
+      ref={onRowChange}
+      className="absolute flex w-full"
       style={{
-        height: `${getRowHeightValue(rowHeight)}px`,
-        ...(adjustLayout
-          ? { top: `${virtualItem.start}px` }
-          : { transform: `translateY(${virtualItem.start}px)` }),
-        ...style,
+        [rowHeight === 'auto'
+          ? 'minHeight'
+          : 'height']: `${dataGridColumnLayout.getRowHeightValue(rowHeight)}px`,
+        transform: `translateY(${virtualItem.start}px)`,
       }}
     >
-      {getWindowedColumns(visibleCells, columnWindow).map((entry) => {
-        if (entry.type === "spacer") {
-          return (
-            <div
-              key={entry.key}
-              aria-hidden="true"
-              className="shrink-0"
-              style={{ width: entry.size }}
-            />
+      {dataGridColumnLayout
+        .getOnScreenColumnsWithSpacers(visibleCells, onScreenColumns)
+        .map((entry) => {
+          if (entry.type === 'spacer') {
+            return (
+              <div
+                key={entry.key}
+                aria-hidden="true"
+                className="shrink-0 border-b"
+                style={{ width: entry.size }}
+              />
+            );
+          }
+
+          const { item: cell, colIndex: columnIndex } = entry;
+          const columnId = cell.column.id;
+          if (cell.column.columnDef.meta?.hideCells) {
+            return null;
+          }
+
+          const isCellFocused = focusedColumnId === columnId;
+          const isCellEditing = editingColumnId === columnId;
+          const isCellSelected =
+            cellSelectionKey !== '' && cell.getIsSelected();
+          const isNonSelectableCell =
+            !dataGridColumnLayout.getIsSelectableColumn(cell.column);
+
+          const { pinned, pinnedOffset } = dataGridColumnLayout.getPinnedLayout(
+            cell.column,
           );
-        }
 
-        const { item: cell, colIndex: columnIndex } = entry;
-        const columnId = cell.column.id;
+          if (isNonSelectableCell) {
+            const isSelectColumn = columnId === 'select';
 
-        const isCellFocused = focusedColumnId === columnId;
-        const isCellEditing = editingColumnId === columnId;
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected();
-        const isUtilityCell = !getIsDataColumn(cell.column);
-
-        const isSearchMatch = searchMatchColumns?.has(columnId) ?? false;
-        const isActiveSearchMatch = activeSearchColumnId === columnId;
-
-        const nextCell = visibleCells[columnIndex + 1];
-        const { showEndBorder, showStartBorder } = getColumnBorderVisibility({
-          column: cell.column,
-          nextColumn: nextCell?.column,
-        });
-
-        const pinned = cell.column.getIsPinned();
-        const pinnedOffset =
-          pinned === "start"
-            ? cell.column.getStart("start")
-            : pinned === "end"
-              ? cell.column.getAfter("end")
-              : 0;
-
-        if (isUtilityCell) {
-          const isSelectColumn = columnId === "select";
+            return (
+              <DataGridNonSelectableCell
+                key={columnId}
+                cell={cell}
+                columnIndex={columnIndex}
+                width={dataGridColumnLayout.getColumnSizeVar(columnId)}
+                isFocused={isCellFocused}
+                isRowSelected={isRowSelected}
+                showEndBorder={
+                  !isSelectColumn && columnIndex !== visibleCells.length - 1
+                }
+                showBottomBorder={isSelectColumn}
+              />
+            );
+          }
 
           return (
-            <DataGridUtilityCell
+            <DataGridDataCell
               key={columnId}
               cell={cell}
               columnIndex={columnIndex}
-              width={cell.column.getSize()}
+              width={dataGridColumnLayout.getColumnSizeVar(columnId)}
+              rowHeight={rowHeight}
               isFocused={isCellFocused}
-              isRowSelected={isRowSelected}
+              isEditing={isCellEditing}
+              isSelected={isCellSelected}
+              readOnly={readOnlyColumnIds.has(columnId)}
               pinned={pinned}
               pinnedOffset={pinnedOffset}
-              grow={stretchColumns && !isSelectColumn}
-              showStartBorder={showStartBorder && !isSelectColumn}
-              showEndBorder={showEndBorder && !isSelectColumn}
+              isScrolling={isScrolling}
             />
           );
-        }
-
-        return (
-          <DataGridDataCell
-            key={columnId}
-            cell={cell}
-            columnIndex={columnIndex}
-            width={cell.column.getSize()}
-            rowHeight={rowHeight}
-            isFocused={isCellFocused}
-            isEditing={isCellEditing}
-            isSelected={isCellSelected}
-            isSearchMatch={isSearchMatch}
-            isActiveSearchMatch={isActiveSearchMatch}
-            presence={presenceColumns?.get(columnId) ?? null}
-            readOnly={readOnlyColumnIds.has(columnId)}
-            pinned={pinned}
-            pinnedOffset={pinnedOffset}
-            grow={stretchColumns}
-            showStartBorder={showStartBorder}
-            showEndBorder={showEndBorder}
-            isScrolling={isScrolling}
-          />
-        );
-      })}
+        })}
     </div>
   );
 }
@@ -316,46 +265,39 @@ function DataGridRowContent<TData extends RowData>({
 function useDataGridRowContext() {
   const context = React.use(DataGridRowContext);
   if (!context) {
-    throw new Error("`DataGridRow` must be rendered within `DataGrid`");
+    throw new Error('`DataGridRow` must be rendered within `DataGrid`');
   }
   return context;
 }
 
-interface DataGridUtilityCellProps<TData extends RowData> {
+interface DataGridNonSelectableCellProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>;
   columnIndex: number;
-  width: number;
+  width: string;
   isFocused: boolean;
   isRowSelected: boolean;
-  pinned: ColumnPinningPosition;
-  pinnedOffset: number;
-  grow: boolean;
-  showStartBorder: boolean;
   showEndBorder: boolean;
+  showBottomBorder: boolean;
 }
 
-const DataGridUtilityCell = React.memo(
-  DataGridUtilityCellImpl,
-) as typeof DataGridUtilityCellImpl;
+const DataGridNonSelectableCell = React.memo(
+  DataGridNonSelectableCellImpl,
+) as typeof DataGridNonSelectableCellImpl;
 
-function DataGridUtilityCellImpl<TData extends RowData>({
+function DataGridNonSelectableCellImpl<TData extends RowData>({
   cell,
   columnIndex,
   width,
   isFocused,
   isRowSelected,
-  pinned,
-  pinnedOffset,
-  grow,
-  showStartBorder,
   showEndBorder,
-}: DataGridUtilityCellProps<TData>) {
-  // Utility renderers read row state, like selection, through the stable `cell`.
-  "use no memo";
+  showBottomBorder,
+}: DataGridNonSelectableCellProps<TData>) {
+  'use no memo';
   const onFocus = React.useCallback(() => {
     const { table, row, column } = cell;
     const ranges = table.atoms.cellSelection.get();
-    const focusedCell = getFocusedCellPosition(ranges);
+    const focusedCell = dataGridSelection.getFocusedCellPosition(ranges);
     if (focusedCell?.rowId === row.id && focusedCell.columnId === column.id) {
       return;
     }
@@ -381,24 +323,76 @@ function DataGridUtilityCellImpl<TData extends RowData>({
       role="gridcell"
       aria-colindex={columnIndex + 1}
       data-slot="data-grid-cell"
-      data-utility=""
+      data-non-selectable=""
       data-row-id={cell.row.id}
       data-column-id={cell.column.id}
-      data-focused={isFocused ? "" : undefined}
+      data-focused={isFocused ? '' : undefined}
       tabIndex={-1}
       onFocus={onFocus}
-      className={cn("h-full px-3 pt-1.75 pb-2 outline-none", {
-        grow,
-        "border-s": showStartBorder,
-        "border-e": showEndBorder,
-        "bg-background": !isRowSelected,
-        [CELL_TINTS.tinted]: isRowSelected,
-        [CELL_TINTS.selected]: isRowSelected,
-        "ring-1 ring-ring ring-inset": isFocused,
+      className={cn('px-3 pt-1.75 pb-2 outline-none', {
+        'border-e': showEndBorder,
+        'border-b': showBottomBorder,
+        'bg-gray-1': !isRowSelected,
+        [dataGridColumnLayout.CELL_TINTS.tinted]: isRowSelected,
+        [dataGridColumnLayout.CELL_TINTS.selected]: isRowSelected,
       })}
-      style={getCellLayoutStyle({ width, pinned, pinnedOffset })}
+      style={dataGridColumnLayout.getCellLayoutStyle({
+        width,
+        pinned: false,
+        pinnedOffset: '0px',
+      })}
     >
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
     </div>
   );
 }
+
+export function DataGridPlaceholderRows<TData extends RowData>({
+  table,
+  count,
+  onRowAdd,
+}: Pick<ReturnType<typeof useDataGrid<TData>>, 'table'> & {
+  count: number;
+  onRowAdd: () => void;
+}) {
+  const columns = table
+    .getVisibleLeafColumns()
+    .filter((column) => !column.columnDef.meta?.hideCells);
+  const labelColumnId = columns.find((column) => column.id !== 'select')?.id;
+  return (
+    <div data-slot="data-grid-placeholder-rows" className="grid">
+      {Array.from({ length: count }, (_, index) => (
+        <button
+          key={index}
+          type="button"
+          tabIndex={-1}
+          aria-label={t('New record')}
+          data-testid="data-grid-placeholder-row"
+          className="group/placeholder flex text-start hover:bg-gray-2"
+          style={{ height: `${table.getRowSize()}px` }}
+          onClick={onRowAdd}
+        >
+          {columns.map((column) => (
+            <div
+              key={column.id}
+              className="flex shrink-0 items-center border-e border-b px-3 text-sm text-gray-11"
+              style={{
+                width: dataGridColumnLayout.getColumnSizeVar(column.id),
+              }}
+            >
+              {column.id === labelColumnId && (
+                <span className="flex items-center gap-2 opacity-0 group-hover/placeholder:opacity-100">
+                  <Plus className="size-3.5" />
+                  {t('New record')}
+                </span>
+              )}
+            </div>
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const DataGridRowContext =
+  React.createContext<DataGridRowContextValue | null>(null);

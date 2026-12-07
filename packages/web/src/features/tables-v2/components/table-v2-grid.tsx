@@ -6,7 +6,8 @@ import {
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { useEffect, useMemo, useRef } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { useMemo, useRef } from 'react';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { DataGrid } from '@/components/custom/data-grid/data-grid';
@@ -14,19 +15,38 @@ import { useDataGrid } from '@/components/custom/data-grid/hooks/use-data-grid';
 import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
 import { LoadingSpinner } from '@/components/custom/spinner';
+import { Button } from '@/components/ui/button';
 import { useElementSize } from '@/hooks/use-element-size';
 
 import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
 
 export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
   const recordPages = tablesV2Hooks.useRecordPages({ tableExternalId });
+
+  if (recordPages.isError && isNil(recordPages.data)) {
+    return (
+      <DataFetchErrorState
+        entity={t('records')}
+        onRetry={() => recordPages.refetch()}
+      />
+    );
+  }
+  if (recordPages.isPending) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+  return <LoadedRecordsGrid fields={fields} recordPages={recordPages} />;
+}
+
+function LoadedRecordsGrid({ fields, recordPages }: LoadedRecordsGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { height } = useElementSize(containerRef);
 
   const rows = useMemo(
-    () =>
-      recordPages.data?.pages.flatMap((page) => page.data) ??
-      [],
+    () => recordPages.data?.pages.flatMap((page) => page.data) ?? [],
     [recordPages.data],
   );
   const columns = useMemo(() => fields.map(toColumn), [fields]);
@@ -36,51 +56,50 @@ export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
     data: rows,
     getRowId: (row) => row.id,
     readOnly: true,
+    hasMoreRows: recordPages.hasNextPage,
+    onRowsEndReached,
   });
 
-  const { dataGridRef } = dataGridProps;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, isPending } =
-    recordPages;
-
-  useEffect(() => {
-    const scrollElement = dataGridRef.current;
-    if (isNil(scrollElement)) {
-      return;
+  function onRowsEndReached() {
+    if (
+      recordPages.hasNextPage &&
+      !recordPages.isFetchingNextPage &&
+      !recordPages.isFetchNextPageError
+    ) {
+      recordPages.fetchNextPage().catch(() => undefined);
     }
-    const loadNextPageNearBottom = () => {
-      const distanceToBottom =
-        scrollElement.scrollHeight -
-        scrollElement.scrollTop -
-        scrollElement.clientHeight;
-      if (
-        distanceToBottom < LOAD_NEXT_PAGE_DISTANCE_PX &&
-        hasNextPage &&
-        !isFetchingNextPage
-      ) {
-        fetchNextPage().catch(() => undefined);
-      }
-    };
-    scrollElement.addEventListener('scroll', loadNextPageNearBottom, {
-      passive: true,
-    });
-    return () =>
-      scrollElement.removeEventListener('scroll', loadNextPageNearBottom);
-  }, [dataGridRef, hasNextPage, isFetchingNextPage, fetchNextPage, isPending]);
+  }
 
   return (
-    <div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
-      {recordPages.isError ? (
-        <DataFetchErrorState
-          entity={t('records')}
-          onRetry={() => recordPages.refetch()}
-        />
-      ) : isPending ? (
-        <div className="flex flex-1 items-center justify-center">
-          <LoadingSpinner />
-        </div>
-      ) : (
-        <DataGrid {...dataGridProps} table={table} height={height} />
-      )}
+    <div ref={containerRef} className="relative flex min-h-0 flex-1 flex-col">
+      <DataGrid
+        {...dataGridProps}
+        table={table}
+        height={height}
+        loadingRowCount={recordPages.hasNextPage ? LOADING_ROW_COUNT : 0}
+        loadMoreError={
+          recordPages.isFetchNextPageError ? (
+            <div
+              className="flex items-center gap-3 text-sm text-gray-11"
+              data-testid="table-v2-load-more-error"
+            >
+              {t('Trouble loading more records')}
+              <Button
+                variant="outline"
+                size="sm"
+                loading={recordPages.isFetchingNextPage}
+                onClick={() =>
+                  recordPages.fetchNextPage().catch(() => undefined)
+                }
+              >
+                <RefreshCw className="size-4" />
+                {t('Try again')}
+              </Button>
+            </div>
+          ) : null
+        }
+        emptyState={null}
+      />
     </div>
   );
 }
@@ -103,16 +122,22 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
       return { label: field.name, variant: 'number' };
     case FieldType.DATE:
       return { label: field.name, variant: 'date' };
-    case FieldType.TEXT:
     case FieldType.DATETIME:
+      return { label: field.name, variant: 'datetime' };
+    case FieldType.TEXT:
     case FieldType.STATIC_DROPDOWN:
-      return { label: field.name, variant: 'text' };
+      return { label: field.name, variant: 'long-text' };
   }
 }
 
-const LOAD_NEXT_PAGE_DISTANCE_PX = 600;
+const LOADING_ROW_COUNT = 3;
 
 type TableV2GridProps = {
   tableExternalId: string;
   fields: TableV2FieldResponse[];
+};
+
+type LoadedRecordsGridProps = {
+  fields: TableV2FieldResponse[];
+  recordPages: ReturnType<typeof tablesV2Hooks.useRecordPages>;
 };

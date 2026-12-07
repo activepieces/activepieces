@@ -11,10 +11,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 
 export const tablesV2Api = {
   get({ tableExternalId }: TableRef): Promise<TableV2> {
-    return api.get<TableV2>(
-      `/v1/tables-v2/${tableExternalId}`,
-      projectQuery(),
-    );
+    return api.get<TableV2>(`/v1/tables-v2/${tableExternalId}`, projectQuery());
   },
 
   listFields({ tableExternalId }: TableRef): Promise<TableV2FieldResponse[]> {
