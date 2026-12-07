@@ -65,8 +65,8 @@ describe('error mapping', () => {
 
   it('cuts a long HTML error page down', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 502, responseBody: `<html>${'x'.repeat(5000)}</html>` }));
-    const error = await alttextifyApi.request({ apiKey: 'k', method: HttpMethod.GET, path: '/image', operation: 'list images' }).catch((e: Error) => e);
-    expect((error as Error).message.length).toBeLessThan(400);
+    const error: unknown = await alttextifyApi.request({ apiKey: 'k', method: HttpMethod.GET, path: '/image', operation: 'list images' }).catch((e: unknown) => e);
+    expect(error instanceof Error ? error.message.length : Infinity).toBeLessThan(400);
   });
 
   it('falls back to a status hint without a vendor body', async () => {
