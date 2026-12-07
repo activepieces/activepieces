@@ -9,7 +9,7 @@ const MAX_GPT_PROMPT_LENGTH = 768;
 const PLACEHOLDER_PATTERN = /\[alttext\]/i;
 const PLACEHOLDER_PATTERN_GLOBAL = /\[alttext\]/gi;
 const EXISTING_IMAGE_NOTE =
-  'An image with this URL already existed, so AltText.ai returned its stored alt text (no credit spent; your asset ID, keywords and prompt were not applied). Set Overwrite Existing to Yes to regenerate.';
+  'This image already existed in your AltText.ai library, so AltText.ai returned its stored alt text (no credit spent; your asset ID, keywords and prompt were not applied). Set Overwrite Existing to Yes to regenerate.';
 const REUSED_IMAGE_AGE_MS = 60_000;
 
 export const generateAltTextAction = createAction({
@@ -102,6 +102,9 @@ export const generateAltTextAction = createAction({
       body,
     });
     const image = normalizeImage(response);
+    if (context.propsValue.overwrite === 'yes') {
+      return { ...image, note: null };
+    }
     const requestedAssetId = context.propsValue.assetId?.trim();
     const idDiffers = Boolean(requestedAssetId) && image.asset_id !== null && image.asset_id !== requestedAssetId;
     const createdBeforeRequest =

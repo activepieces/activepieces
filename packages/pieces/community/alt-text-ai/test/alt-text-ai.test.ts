@@ -281,3 +281,52 @@ describe('actions (mocked httpClient)', () => {
     expect(() => buildGenerateBody({ image: { base64: 'QQ', filename: 'photo' } })).not.toThrow();
   });
 });
+
+describe('fix-loop regressions', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function ctx({ props }: { props: Record<string, unknown> }) {
+    return { auth: { secret_text: 'sk-1', type: 'SECRET_TEXT' }, propsValue: props };
+  }
+
+  it('reads keywords mapped as a JSON string or a single string', () => {
+    const body = buildGenerateBody({
+      imageUrl: 'https://x.test/a.jpg',
+      keywords: '["red shoe", " leather "]' as unknown as unknown[],
+      negativeKeywords: 'blurry' as unknown as unknown[],
+    });
+    expect(body['keywords']).toEqual(['red shoe', 'leather']);
+    expect(body['negative_keywords']).toEqual(['blurry']);
+    expect(buildGenerateBody({ imageUrl: 'https://x.test/a.jpg', keywords: '  ' as unknown as unknown[] })['keywords']).toBeUndefined();
+  });
+
+  it('sets the existing-image note for an old created_at, but not when Overwrite Existing is Yes', async () => {
+    const { generateAltTextAction } = await import('../src/lib/actions/generate-alt-text');
+    const oldCreatedAt = Math.floor(Date.now() / 1000) - 3600;
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => ({ status: 200, headers: {}, body: { asset_id: 'a1', created_at: oldCreatedAt } }));
+    expect((await generateAltTextAction.run(ctx({ props: { imageUrl: 'https://x.test/a.jpg' } }))).note).toContain('already existed');
+    expect((await generateAltTextAction.run(ctx({ props: { imageUrl: 'https://x.test/a.jpg', overwrite: 'yes' } }))).note).toBeNull();
+    const fresh = Math.floor(Date.now() / 1000);
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => ({ status: 200, headers: {}, body: { asset_id: 'a1', created_at: fresh } }));
+    expect((await generateAltTextAction.run(ctx({ props: { imageUrl: 'https://x.test/a.jpg' } }))).note).toBeNull();
+  });
+
+  it('connection check says Invalid API Key only on 401/403', async () => {
+    const { altTextAiAuth } = await import('../src/lib/common/auth');
+    const validate = altTextAiAuth.validate as unknown as (params: { auth: string }) => Promise<{ valid: boolean; error?: string }>;
+    vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => ({ status: 200, headers: {}, body: {} }));
+    expect(await validate({ auth: 'k' })).toEqual({ valid: true });
+    vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
+      throw httpError({ status: 403, body: {} });
+    });
+    expect(await validate({ auth: 'k' })).toEqual({ valid: false, error: 'Invalid API Key' });
+    vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
+      throw httpError({ status: 503, body: {} });
+    });
+    expect((await validate({ auth: 'k' })).error).toBe('Could not reach AltText.ai to verify the API key (status 503). Please try again.');
+    vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
+      throw new Error('ECONNRESET');
+    });
+    expect((await validate({ auth: 'k' })).error).toBe('Could not reach AltText.ai to verify the API key. Please try again.');
+  });
+});

@@ -8,7 +8,7 @@ export const searchImagesAction = createAction({
   name: 'search-images',
   auth: altTextAiAuth,
   displayName: 'Search Images',
-  description: 'Searches your AltText.ai library for images whose alt text matches a query.',
+  description: 'Searches your AltText.ai library by alt text, image URL or asset ID.',
   classification: 'SEARCH',
   audience: 'both',
   aiMetadata: {
@@ -20,7 +20,7 @@ export const searchImagesAction = createAction({
   props: {
     query: Property.ShortText({
       displayName: 'Search Query',
-      description: 'Text to search for in the alt text of your images.',
+      description: 'Alt text words, an exact asset ID, or part of an image URL (start with http).',
       required: true,
     }),
     page: Property.Number({
