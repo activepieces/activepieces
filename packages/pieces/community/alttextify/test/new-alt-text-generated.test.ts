@@ -132,8 +132,8 @@ describe('new-alt-text-generated', () => {
         })),
       };
     });
-    await expect(runTrigger({ store })).rejects.toThrow('More than 2,000 new AltTextify images');
-    expect(send).toHaveBeenCalledTimes(20);
+    await expect(runTrigger({ store })).rejects.toThrow('More than 10,000 new AltTextify images');
+    expect(send).toHaveBeenCalledTimes(100);
     expect(store.put).not.toHaveBeenCalled();
   });
 

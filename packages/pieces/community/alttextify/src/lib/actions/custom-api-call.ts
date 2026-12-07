@@ -1,5 +1,6 @@
 import { createCustomApiCallAction, httpClient, HttpMethod, HttpRequest, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
+import mime from 'mime-types';
 import { alttextifyAuth } from '../common/auth';
 import { ALTTEXTIFY_BASE_URL, verifiedTlsDispatcher } from '../common/client';
 import { alttextifySchemas } from '../common/schemas';
@@ -41,7 +42,7 @@ export const customApiCallAction = createAction({
       const data: unknown = response.body;
       if (binary && (data instanceof ArrayBuffer || Buffer.isBuffer(data))) {
         const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName: 'output.bin', data: buffer }) };
+        return { status: response.status, headers: response.headers, body: await files.write({ fileName: `output.${extensionOf(response.headers)}`, data: buffer }) };
       }
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
@@ -83,8 +84,12 @@ function stringMap(value: unknown): Record<string, string> {
   const entries: [string, string][] = [];
   for (const [key, item] of Object.entries(value)) {
     if (key.toLowerCase() === 'x-api-key') continue;
-    if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
+    if (Array.isArray(item)) {
+      entries.push([key, item.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(',')]);
+    } else if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
       entries.push([key, String(item)]);
+    } else if (item !== null && item !== undefined) {
+      entries.push([key, JSON.stringify(item)]);
     }
   }
   return Object.fromEntries(entries);
@@ -95,14 +100,14 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): HttpR
     return undefined;
   }
   if (!bodyType) {
-    return isRecord(body) || Array.isArray(body) || typeof body === 'string' ? body : undefined;
+    return jsonBody(body);
   }
   if (bodyType === 'none' || !isRecord(body)) {
     return undefined;
   }
   const data = body['data'];
   if (bodyType !== 'form_data') {
-    return isRecord(data) || Array.isArray(data) || typeof data === 'string' ? data : undefined;
+    return jsonBody(data);
   }
   const form = new FormData();
   for (const field of Array.isArray(data) ? data : []) {
@@ -118,4 +123,21 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): HttpR
     }
   }
   return form;
+}
+
+function jsonBody(value: unknown): HttpRequest['body'] {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return JSON.stringify(value);
+  }
+  return isRecord(value) || Array.isArray(value) || typeof value === 'string' ? value : undefined;
+}
+
+function extensionOf(headers: unknown): string {
+  const raw = isRecord(headers) ? headers['content-type'] : undefined;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const extension = typeof value === 'string' ? mime.extension(value.split(';')[0].trim()) : false;
+  return typeof extension === 'string' ? extension : 'bin';
 }

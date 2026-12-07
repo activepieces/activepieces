@@ -31,13 +31,13 @@ describe('list-images', () => {
     expect(send.mock.calls[1][0].queryParams).toEqual({ page: '2', limit: '100' });
   });
 
-  it('stops when a full page brings no new images', async () => {
+  it('stops after 10 pages when pages keep repeating', async () => {
     const send = vi
       .spyOn(httpClient, 'sendRequest')
       .mockResolvedValue({ status: 200, headers: {}, body: makeImages({ start: 0, count: 100 }) });
     const output = await runList({ maxResults: 500 });
     expect(output).toMatchObject({ count: 100 });
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(10);
   });
 
   it('stops at the cap', async () => {

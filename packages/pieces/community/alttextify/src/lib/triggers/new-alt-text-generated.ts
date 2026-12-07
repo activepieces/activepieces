@@ -6,7 +6,7 @@ import { alttextifySchemas } from '../common/schemas';
 
 const STATE_KEY = 'alttextify_new_alt_text_state';
 const PAGE_SIZE = 100;
-const MAX_SCAN_PAGES = 20;
+const MAX_SCAN_PAGES = 100;
 const MAX_ITEMS_PER_POLL = 100;
 
 async function fetchPage({ apiKey, page, limit }: { apiKey: string; page: number; limit: number }): Promise<AlttextifyImage[]> {
@@ -52,7 +52,7 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
   }
   if (!finished) {
     throw new Error(
-      `More than ${(MAX_SCAN_PAGES * PAGE_SIZE).toLocaleString('en-US')} new AltTextify images since the last check; the trigger stopped without skipping any. Disable and re-enable the trigger to start from the newest image.`,
+      `More than ${(MAX_SCAN_PAGES * PAGE_SIZE).toLocaleString('en-US')} new AltTextify images since the last check, so this poll stopped without emitting any. Disabling and re-enabling the trigger starts again from the newest image and skips that backlog.`,
     );
   }
 

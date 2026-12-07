@@ -85,7 +85,8 @@ function describeStatus({
 
 function readVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string' && body.trim().length > 0) {
-    return body.trim();
+    const text = body.trim();
+    return text.length > MAX_VENDOR_MESSAGE ? `${text.slice(0, MAX_VENDOR_MESSAGE)}…` : text;
   }
   if (body !== null && typeof body === 'object') {
     const nested = 'error' in body ? body.error : undefined;
@@ -166,6 +167,8 @@ class AlttextifyError extends Error {
     this.httpStatus = httpStatus;
   }
 }
+
+const MAX_VENDOR_MESSAGE = 300;
 
 const STATUS_HINTS: Record<number, string> = {
   401: 'The API key is missing or invalid. Check the key in your AltTextify connection.',

@@ -29,14 +29,13 @@ async function fetchImages({
       operation: 'list images',
     });
     const items = Array.isArray(batch) ? batch : [];
-    const before = images.length;
     for (const item of items) {
       if (images.length >= maxResults) break;
       if (seen.has(item.asset_id)) continue;
       seen.add(item.asset_id);
       images.push(normalizeImage(item));
     }
-    if (items.length < pageSize || images.length === before) break;
+    if (items.length < pageSize) break;
     page += 1;
   }
   return images;
