@@ -285,9 +285,10 @@ describe('Google models that Google has deprecated', () => {
         expect(runnable.slice(offered.length)).toEqual(deprecated)
     })
 
-    it('still run on Activepieces credits, so steps saved with them keep working', () => {
+    it('are not accepted on Activepieces credits, since OpenRouter, which serves those credits, no longer routes them', () => {
         for (const model of deprecated) {
-            expect(ALLOWED_CHAT_MODELS_BY_PROVIDER[AIProviderName.ACTIVEPIECES]).toContain(`google/${model}`)
+            expect(ALLOWED_CHAT_MODELS_BY_PROVIDER[AIProviderName.ACTIVEPIECES]).not.toContain(`google/${model}`)
+            expect(aiProviderUtils.isManagedChatModelId({ modelId: `google/${model}` })).toBe(false)
         }
     })
 
