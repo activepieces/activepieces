@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { TableV2Grid } from '@/features/tables-v2/components/table-v2-grid';
+import { TableV2ViewBar } from '@/features/tables-v2/components/table-v2-view-bar';
 import { tablesV2Hooks } from '@/features/tables-v2/hooks/tables-v2-hooks';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -16,6 +17,7 @@ export function TableV2Page() {
   const { tableExternalId = '' } = useParams<{ tableExternalId: string }>();
   const table = tablesV2Hooks.useTable({ tableExternalId });
   const fields = tablesV2Hooks.useFields({ tableExternalId });
+  const heading = <h1 className="text-lg font-semibold">{table.data?.name}</h1>;
 
   if (
     api.isApError(table.error, ErrorCode.ENTITY_NOT_FOUND) ||
@@ -26,7 +28,11 @@ export function TableV2Page() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-4">
-      <h1 className="text-lg font-semibold">{table.data?.name}</h1>
+      {fields.data ? (
+        <TableV2ViewBar fields={fields.data} heading={heading} />
+      ) : (
+        heading
+      )}
       {table.isError || fields.isError ? (
         <DataFetchErrorState
           entity={t('table')}
@@ -39,7 +45,9 @@ export function TableV2Page() {
           <LoadingSpinner />
         </div>
       ) : (
-        <TableV2Grid tableExternalId={tableExternalId} fields={fields.data} />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <TableV2Grid tableExternalId={tableExternalId} fields={fields.data} />
+        </div>
       )}
     </div>
   );

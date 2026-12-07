@@ -1,15 +1,14 @@
-import { ErrorCode, SeekPage } from '@activepieces/core-utils';
-import { TableV2Record } from '@activepieces/shared';
-import {
-  InfiniteData,
-  QueryKey,
-  useInfiniteQuery,
-  useQuery,
-} from '@tanstack/react-query';
+import { ErrorCode } from '@activepieces/core-utils';
+import { TableV2FieldResponse } from '@activepieces/shared';
+import { useQuery } from '@tanstack/react-query';
+import { functionalUpdate, SortingState, Updater } from '@tanstack/react-table';
+import { useSearchParams } from 'react-router-dom';
 
 import { api } from '@/lib/api';
 
 import { tablesV2Api } from '../api/tables-v2-api';
+import { tableV2ViewState } from '../lib/table-v2-view-state';
+import { tablesV2QueryKeys, TableRef } from '../lib/tables-v2-query-keys';
 
 export const tablesV2Hooks = {
   useTable: ({ tableExternalId }: TableRef) =>
@@ -28,24 +27,28 @@ export const tablesV2Hooks = {
       retry: retryUnlessTableNotFound,
     }),
 
-  useRecordPages: ({ tableExternalId }: TableRef) =>
-    useInfiniteQuery<
-      SeekPage<TableV2Record>,
-      Error,
-      InfiniteData<SeekPage<TableV2Record>>,
-      QueryKey,
-      string | undefined
-    >({
-      queryKey: tablesV2QueryKeys.records({ tableExternalId }),
-      initialPageParam: undefined,
-      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
-      queryFn: ({ pageParam }) =>
-        tablesV2Api.listRecords({
-          tableExternalId,
-          request: { limit: RECORDS_PAGE_SIZE, cursor: pageParam },
-        }),
-      refetchOnMount: 'always',
-    }),
+  useView: ({ fields }: { fields: TableV2FieldResponse[] }) => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const fieldIds = fields.map((field) => field.externalId);
+    return {
+      sorting: tableV2ViewState.readSorting({ searchParams, fieldIds }),
+      setSorting: (sortingOrUpdater: Updater<SortingState>) =>
+        setSearchParams(
+          (current) =>
+            tableV2ViewState.withSorting({
+              searchParams: current,
+              sorting: functionalUpdate(
+                sortingOrUpdater,
+                tableV2ViewState.readSorting({
+                  searchParams: current,
+                  fieldIds,
+                }),
+              ),
+            }),
+          { replace: true },
+        ),
+    };
+  },
 };
 
 function retryUnlessTableNotFound(failureCount: number, error: Error) {
@@ -55,23 +58,4 @@ function retryUnlessTableNotFound(failureCount: number, error: Error) {
   );
 }
 
-const tablesV2QueryKeys = {
-  table: ({ tableExternalId }: TableRef) => ['tables-v2', tableExternalId],
-  fields: ({ tableExternalId }: TableRef) => [
-    'tables-v2',
-    tableExternalId,
-    'fields',
-  ],
-  records: ({ tableExternalId }: TableRef) => [
-    'tables-v2',
-    tableExternalId,
-    'records',
-  ],
-};
-
-const RECORDS_PAGE_SIZE = 200;
 const MAX_QUERY_RETRIES = 3;
-
-type TableRef = {
-  tableExternalId: string;
-};

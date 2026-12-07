@@ -1,10 +1,14 @@
-import { isNil } from '@activepieces/core-utils';
 import {
-  FieldType,
+  isNil,
+  TABLE_V2_SORT_LIMITS,
   TableV2FieldResponse,
-  TableV2Record,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
+import {
+  ColumnOrderState,
+  functionalUpdate,
+  SortingState,
+  Updater,
+} from '@tanstack/react-table';
 import { t } from 'i18next';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -12,16 +16,24 @@ import { useMemo, useRef } from 'react';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { DataGrid } from '@/components/custom/data-grid/data-grid';
 import { useDataGrid } from '@/components/custom/data-grid/hooks/use-data-grid';
-import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
-import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
+import { DataChangeDetails } from '@/components/custom/data-grid/lib/data-grid-types';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { Button } from '@/components/ui/button';
 import { useElementSize } from '@/hooks/use-element-size';
 
+import { tablesV2FieldHooks } from '../hooks/tables-v2-field-hooks';
 import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
+import { tablesV2RecordHooks } from '../hooks/tables-v2-record-hooks';
+
+import { GridRow, tableV2GridColumns } from './table-v2-grid-columns';
 
 export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
-  const recordPages = tablesV2Hooks.useRecordPages({ tableExternalId });
+  const view = tablesV2Hooks.useView({ fields });
+  const sort = view.sorting.map(tableV2GridColumns.toSortKey);
+  const recordPages = tablesV2RecordHooks.useRecordPages({
+    tableExternalId,
+    sort,
+  });
 
   if (recordPages.isError && isNil(recordPages.data)) {
     return (
@@ -38,27 +50,88 @@ export function TableV2Grid({ tableExternalId, fields }: TableV2GridProps) {
       </div>
     );
   }
-  return <LoadedRecordsGrid fields={fields} recordPages={recordPages} />;
+  return (
+    <LoadedRecordsGrid
+      key={JSON.stringify({ sort })}
+      tableExternalId={tableExternalId}
+      fields={fields}
+      recordPages={recordPages}
+      sorting={view.sorting}
+      onSortingChange={view.setSorting}
+    />
+  );
 }
 
-function LoadedRecordsGrid({ fields, recordPages }: LoadedRecordsGridProps) {
+function LoadedRecordsGrid({
+  tableExternalId,
+  fields,
+  recordPages,
+  sorting,
+  onSortingChange,
+}: LoadedRecordsGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { height } = useElementSize(containerRef);
-
+  const saveCellChanges = tablesV2RecordHooks.useSaveCellChanges({
+    tableExternalId,
+  });
+  const moveField = tablesV2FieldHooks.useMoveField({ tableExternalId });
   const rows = useMemo(
-    () => recordPages.data?.pages.flatMap((page) => page.data) ?? [],
+    () =>
+      recordPages.data?.pages
+        .flatMap((page) => page.data)
+        .map(tableV2GridColumns.toGridRow) ?? [],
     [recordPages.data],
   );
-  const columns = useMemo(() => fields.map(toColumn), [fields]);
+  const { columns, columnWidths, onColumnSizingChange } =
+    tableV2GridColumns.useColumnLayout({ tableExternalId, fields });
 
   const { table, ...dataGridProps } = useDataGrid({
     columns,
     data: rows,
-    getRowId: (row) => row.id,
-    readOnly: true,
+    getRowId: (row) => tableV2GridColumns.recordIdOf(row),
+    enableUndoRedo: true,
+    enablePaste: true,
     hasMoreRows: recordPages.hasNextPage,
+    manualSorting: true,
+    maxMultiSortColCount: TABLE_V2_SORT_LIMITS.maxKeys,
+    state: {
+      sorting,
+      columnSizing: columnWidths,
+    },
+    onColumnSizingChange,
+    onSortingChange,
+    onDataChange,
+    onColumnOrderChange,
     onRowsEndReached,
   });
+
+  function onDataChange(
+    _rows: GridRow[],
+    { changes }: DataChangeDetails<GridRow>,
+  ) {
+    if (changes.length > 0) {
+      saveCellChanges.mutate(changes);
+    }
+  }
+
+  function onColumnOrderChange(orderOrUpdater: Updater<ColumnOrderState>) {
+    const fieldIds = fields.map((field) => field.externalId);
+    const nextOrder = functionalUpdate(orderOrUpdater, fieldIds);
+    const nextFieldIds = nextOrder.filter((id) => fieldIds.includes(id));
+    const movedFieldId = tableV2GridColumns.findMovedFieldId({
+      before: fieldIds,
+      after: nextFieldIds,
+    });
+    const movedField = fields.find(
+      (field) => field.externalId === movedFieldId,
+    );
+    if (movedField) {
+      moveField.mutate({
+        field: movedField,
+        position: nextFieldIds.indexOf(movedField.externalId),
+      });
+    }
+  }
 
   function onRowsEndReached() {
     if (
@@ -104,32 +177,6 @@ function LoadedRecordsGrid({ fields, recordPages }: LoadedRecordsGridProps) {
   );
 }
 
-function toColumn(
-  field: TableV2FieldResponse,
-): ColumnDef<DataGridFeatures, TableV2Record> {
-  return {
-    id: field.externalId,
-    accessorFn: (record) => record.fields[field.externalId],
-    header: field.name,
-    meta: toColumnMeta(field),
-    minSize: 160,
-  };
-}
-
-function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
-  switch (field.type) {
-    case FieldType.NUMBER:
-      return { label: field.name, variant: 'number' };
-    case FieldType.DATE:
-      return { label: field.name, variant: 'date' };
-    case FieldType.DATETIME:
-      return { label: field.name, variant: 'datetime' };
-    case FieldType.TEXT:
-    case FieldType.STATIC_DROPDOWN:
-      return { label: field.name, variant: 'long-text' };
-  }
-}
-
 const LOADING_ROW_COUNT = 3;
 
 type TableV2GridProps = {
@@ -137,7 +184,8 @@ type TableV2GridProps = {
   fields: TableV2FieldResponse[];
 };
 
-type LoadedRecordsGridProps = {
-  fields: TableV2FieldResponse[];
-  recordPages: ReturnType<typeof tablesV2Hooks.useRecordPages>;
+type LoadedRecordsGridProps = TableV2GridProps & {
+  sorting: SortingState;
+  onSortingChange: (sortingOrUpdater: Updater<SortingState>) => void;
+  recordPages: ReturnType<typeof tablesV2RecordHooks.useRecordPages>;
 };
