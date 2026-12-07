@@ -3,6 +3,7 @@ import { FlowStatus, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { jobQueue } from '../../../../src/app/workers/job-queue/job-queue'
+import { payloadOffloader } from '../../../../src/app/workers/payload-offloader'
 import { db } from '../../../helpers/db'
 import { createMockFlow, createMockFlowVersion, mockAndSaveBasicSetup } from '../../../helpers/mocks'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -17,6 +18,10 @@ afterAll(async () => {
     await teardownTestEnvironment()
 })
 
+afterEach(() => {
+    vi.restoreAllMocks()
+})
+
 describe('Slack redelivery of one app event', () => {
     it('queues one run when Slack retries the same event_id', async () => {
         const { flowId, teamId } = await createSlackListener()
@@ -28,6 +33,20 @@ describe('Slack redelivery of one app event', () => {
         expect(original).toBe(StatusCodes.OK)
         expect(retry).toBe(StatusCodes.OK)
         expect(await countWebhookJobs({ flowId, atLeast: 2 })).toBe(1)
+    })
+
+    it('queues the run from an overlapping retry when the first delivery fails to queue', async () => {
+        const { flowId, teamId } = await createSlackListener()
+        const envelope = slackEnvelope({ teamId, eventId: `Ev${apId()}` })
+        vi.spyOn(payloadOffloader, 'offloadPayload').mockImplementationOnce(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            throw new Error('queue unavailable')
+        })
+
+        await deliver({ envelope })
+        await deliver({ envelope, retryNum: '1' })
+
+        expect(await countWebhookJobs({ flowId, atLeast: 1 })).toBe(1)
     })
 
     it('queues one run per distinct event_id', async () => {

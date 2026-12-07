@@ -1,5 +1,5 @@
 import { EventPayload } from '@activepieces/core-piece-types'
-import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil } from '@activepieces/core-utils'
 import { facebookLeads } from '@activepieces/piece-facebook-leads'
 import { intercom } from '@activepieces/piece-intercom'
 import { microsoftTeamsBot } from '@activepieces/piece-microsoft-teams-bot'
@@ -11,7 +11,7 @@ import { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
-import { distributedStore } from '../../database/redis-connections'
+import { distributedLock, distributedStore } from '../../database/redis-connections'
 import { flowService } from '../../flows/flow/flow.service'
 import { domainHelper } from '../../helper/domain-helper'
 import { rejectedPromiseHandler } from '../../helper/promise-handler'
@@ -118,18 +118,22 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
             })
             const eventId = providerEventId({ body: request.body })
             const eventsQueue = listeners.map(async (listener) => {
-                const redeliveryKey = isNil(eventId) ? null : `app-event-redelivery:${pieceUrl}:${listener.flowId}:${eventId}`
-                if (!isNil(redeliveryKey) && !await distributedStore.putIfAbsent(redeliveryKey, 1, REDELIVERY_WINDOW_SECONDS)) {
-                    request.log.info({ flow: { id: listener.flowId }, appEvent: { id: eventId } }, '[AppEventRoutingController#event] skipped a redelivered event')
-                    return
+                if (isNil(eventId)) {
+                    return queueRun({ listener, payload, log: request.log })
                 }
-                const { error } = await tryCatch(() => queueRun({ listener, payload, log: request.log }))
-                if (!isNil(error)) {
-                    if (!isNil(redeliveryKey)) {
-                        await distributedStore.delete(redeliveryKey)
-                    }
-                    throw error
-                }
+                const queuedKey = `app-event-queued:${pieceUrl}:${listener.flowId}:${eventId}`
+                return distributedLock(request.log).runExclusive({
+                    key: `${queuedKey}:lock`,
+                    timeoutInSeconds: REDELIVERY_LOCK_TIMEOUT_SECONDS,
+                    fn: async () => {
+                        if (!isNil(await distributedStore.get(queuedKey))) {
+                            request.log.info({ flow: { id: listener.flowId }, appEvent: { id: eventId } }, '[AppEventRoutingController#event] skipped a redelivered event')
+                            return
+                        }
+                        await queueRun({ listener, payload, log: request.log })
+                        await distributedStore.put(queuedKey, true, REDELIVERY_WINDOW_SECONDS)
+                    },
+                })
             })
             rejectedPromiseHandler(Promise.all(eventsQueue), request.log)
             return requestReply.status(StatusCodes.OK).send({})
@@ -180,6 +184,7 @@ function providerEventId({ body }: { body: unknown }): string | null {
 }
 
 const REDELIVERY_WINDOW_SECONDS = 60 * 60
+const REDELIVERY_LOCK_TIMEOUT_SECONDS = 30
 
 type QueueRunParams = {
     listener: { flowId: string, projectId: string }
