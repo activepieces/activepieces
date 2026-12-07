@@ -25,15 +25,23 @@ const PLATFORM_CARRIED_PIECES = [
 ]
 const NOT_CLASSIFIED = ['docs/', 'brain/']
 const PIECES_ONLY_BOX = /^\s*-\s*\[[xX]\]\s*no\b.*pieces only/im
+const BREAKING_HEADING = /^#{2,3}\s*Breaking change\?/im
 
-function sectionChoice({ body, heading }: { body: string, heading: RegExp }): TemplateChoice {
+function sectionText({ body, heading }: { body: string, heading: RegExp }): string | undefined {
     const match = heading.exec(body)
     if (!match) {
-        return 'unset'
+        return undefined
     }
     const rest = body.slice(match.index + match[0].length)
     const nextHeading = rest.search(/^\s{0,3}#{2,3}\s/m)
-    const section = nextHeading === -1 ? rest : rest.slice(0, nextHeading)
+    return nextHeading === -1 ? rest : rest.slice(0, nextHeading)
+}
+
+function sectionChoice({ body, heading }: { body: string, heading: RegExp }): TemplateChoice {
+    const section = sectionText({ body, heading })
+    if (section === undefined) {
+        return 'unset'
+    }
 
     const checked = [...section.matchAll(/^\s*-\s*\[([ xX])\]\s*(no|yes)\b/gim)]
         .filter((box) => box[1].toLowerCase() === 'x')
@@ -69,7 +77,7 @@ function isNotClassified({ file }: { file: string }): boolean {
 }
 
 function isPiecesOnlyBoxTicked({ body }: { body: string }): boolean {
-    return PIECES_ONLY_BOX.test(body)
+    return PIECES_ONLY_BOX.test(sectionText({ body, heading: BREAKING_HEADING }) ?? '')
 }
 
 function changedPieceDirs({ files }: { files: string[] }): string[] {
@@ -233,7 +241,8 @@ function runSelfCheck(): void {
     assert(touchesOnlyPieces({ files: ['packages/pieces/community/github/src/index.ts', 'packages/server/api/src/app/app.ts'] }) === false, 'the pieces-only box is not for a PR that also changes the server')
     assert(isPiecesOnlyBoxTicked({ body: '### Breaking change?\n- [ ] no — reviewed, not breaking\n- [x] no (pieces only): changes how an existing action or trigger behaves' }) === true, 'the ticked pieces-only box is read')
     assert(isPiecesOnlyBoxTicked({ body: '### Breaking change?\n- [x] no — reviewed, not breaking\n- [ ] no (pieces only): changes how an existing action or trigger behaves' }) === false, 'an unticked pieces-only box is not read as ticked')
-    assert(sectionChoice({ body: '### Breaking change?\n- [x] no (pieces only): changes how an existing action or trigger behaves', heading: /^#{2,3}\s*Breaking change\?/im }) === 'no', 'the pieces-only box counts as no')
+    assert(isPiecesOnlyBoxTicked({ body: '## How was this tested?\n- [x] no (pieces only): an example\n\n### Breaking change?\n- [x] no — reviewed, not breaking\n\n### Security impact?\n- [x] no (pieces only): another example' }) === false, 'a ticked example outside the Breaking change section is not the answer')
+    assert(sectionChoice({ body: '### Breaking change?\n- [x] no (pieces only): changes how an existing action or trigger behaves', heading: BREAKING_HEADING }) === 'no', 'the pieces-only box counts as no')
     assert.deepStrictEqual(changedPieceDirs({ files: ['packages/pieces/community/github/src/index.ts', 'packages/pieces/community/github/package.json', 'bun.lock'] }), ['packages/pieces/community/github'], 'changed files collapse to their piece folder')
     assert(isMinorOrMajorBump({ from: '0.5.3', to: '0.6.0' }) === true, 'a minor bump is the breaking level below 1.0')
     assert(isMinorOrMajorBump({ from: '0.9.0', to: '0.10.0' }) === true, 'versions compare as numbers')

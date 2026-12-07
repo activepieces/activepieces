@@ -47,3 +47,5 @@ The rule of thumb: **any removal is breaking, any required addition is breaking,
 A breaking piece change does not break a flow when the platform is upgraded. Each step is pinned to an exact piece version and moves to a new one only when someone upgrades the step in the builder. See [Piece syncing & versioning](/install/architecture/piece-syncing). For that reason, piece changes are not listed on the platform's [Breaking Changes](/install/reference/breaking-changes) page.
 
 When you open the pull request, tick **no (pieces only)** under "Breaking change?" and leave the `breaking-change` label off. The check fails when that box is ticked and the piece version only moves by a patch.
+
+Nine pieces are the exception, because the platform runs part of their code itself and does not go through a step's pinned version: Slack, Square, Facebook Leads, Intercom, Microsoft Teams Bot, MCP, Forms, Webhook and Subflows. A change to that part, such as how Slack events are parsed or how a webhook answers, reaches every flow when the platform is upgraded. Treat it as a platform breaking change: tick a **yes** box, apply the label and add a Breaking Changes entry.

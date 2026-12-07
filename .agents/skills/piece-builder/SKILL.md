@@ -114,6 +114,8 @@ Rule of thumb: **any removal is breaking, any new required prop is breaking, eve
 
 A breaking piece change is not a platform breaking change, because steps stay on their pinned piece version until someone upgrades them. In the PR, tick `no (pieces only)` under "Breaking change?", leave the `⛓️‍💥 breaking-change` label off and add no file under `docs/install/reference/breaking-changes/entries/`. CI fails the PR when that box is ticked and no changed piece bumps its minor or major version.
 
+Exception: the platform runs part of these pieces itself, without going through a step's pinned version: Slack, Square, Facebook Leads, Intercom, Microsoft Teams Bot, MCP, Forms, Webhook and Subflows. A breaking change to that part (how Slack events are parsed, how a webhook answers) reaches every flow on a platform upgrade, so it is a platform breaking change: tick a `yes` box, apply the label and add an entry file.
+
 ---
 
 ## Piece Types
