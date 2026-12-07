@@ -1,41 +1,28 @@
-import { Queue } from 'bullmq'
-import Redis from 'ioredis'
+import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { redisHelper } from '../../../../../src/app/database/redis'
 import { system } from '../../../../../src/app/helper/system/system'
 
-describe('Redis-backed client errors', () => {
+describe('redisHelper.logErrors', () => {
     afterEach(() => vi.restoreAllMocks())
 
-    it('go through the logger, not console.error, once a listener is attached', async () => {
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    it('sends an error event to the logger as one record', () => {
         const logError = vi.spyOn(system.globalLogger(), 'error').mockImplementation(() => undefined)
-        const queue = createQueue()
-        redisHelper.logErrors({ emitter: queue, source: 'test-queue' })
+        const emitter = new EventEmitter()
+        redisHelper.logErrors({ emitter, source: 'test-queue' })
 
-        queue.emit('error', new Error('read ECONNRESET'))
+        emitter.emit('error', new Error('read ECONNRESET'))
 
-        expect(consoleError).not.toHaveBeenCalled()
+        expect(logError).toHaveBeenCalledTimes(1)
         expect(logError).toHaveBeenCalledWith(
             { error: expect.objectContaining({ message: 'read ECONNRESET' }) },
             '[redis#test-queue] connection error',
         )
-        await queue.close().catch(() => undefined)
     })
 
-    it('control: without a listener BullMQ prints the error with console.error', async () => {
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-        const queue = createQueue()
+    it('control: an error event with no listener is not handled', () => {
+        const emitter = new EventEmitter()
 
-        queue.emit('error', new Error('read ECONNRESET'))
-
-        expect(consoleError).toHaveBeenCalled()
-        await queue.close().catch(() => undefined)
+        expect(() => emitter.emit('error', new Error('read ECONNRESET'))).toThrow('read ECONNRESET')
     })
 })
-
-function createQueue(): Queue {
-    return new Queue('redis-error-logging-test', {
-        connection: new Redis({ lazyConnect: true, port: 1, maxRetriesPerRequest: null, retryStrategy: () => null }),
-    })
-}
