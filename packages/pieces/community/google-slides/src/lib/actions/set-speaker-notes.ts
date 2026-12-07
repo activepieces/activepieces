@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
 import { slidesIds } from '../commons/ids';
@@ -20,18 +20,32 @@ export const setSpeakerNotes = createAction({
     idempotent: true,
   },
   outputSchema: setSpeakerNotesOutputSchema,
+  propertyGroups: [
+    {
+      key: 'slide',
+      display: 'section',
+      label: 'Slide',
+      icon: 'file',
+      props: ['presentation_id', 'slide_selector_info', 'slide_number', 'slide_object_id'],
+    },
+    { key: 'notes', display: 'section', label: 'Notes', icon: 'text', props: ['notes_info', 'notes', 'clear_notes'] },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
-    slide_number: slidesProps.slideNumberProp(),
-    slide_object_id: slidesProps.slideObjectIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    ...slidesProps.slideSelectorProps(),
+    notes_info: Property.MarkDown({
+      value: 'Write new notes or turn on **Clear Notes**, not both.',
+      variant: MarkdownVariant.INFO,
+    }),
     notes: Property.LongText({
       displayName: 'Notes',
-      description: 'The new speaker notes. They replace the current notes.',
+      description: "Replaces the slide's current speaker notes.",
+      placeholder: 'Open with the Q3 revenue chart.',
       required: false,
     }),
     clear_notes: Property.Checkbox({
       displayName: 'Clear Notes',
-      description: 'Turn on to remove the slide\'s speaker notes. Leave Notes empty when using this.',
+      description: "Remove the slide's speaker notes.",
       required: false,
       defaultValue: false,
     }),

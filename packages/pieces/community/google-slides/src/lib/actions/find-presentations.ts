@@ -22,25 +22,40 @@ export const findPresentations = createAction({
     idempotent: true,
   },
   outputSchema: findPresentationsOutputSchema,
+  propertyGroups: [
+    { key: 'name', display: 'builder', label: 'Name', icon: 'text', props: ['name_contains'] },
+    { key: 'folder', display: 'builder', label: 'Folder', icon: 'file', props: ['folder_id'] },
+    { key: 'paging', display: 'builder', label: 'Next Page', icon: 'tag', props: ['page_token'] },
+    { key: 'footer', display: 'footer', props: ['limit'] },
+  ],
   props: {
     name_contains: Property.ShortText({
       displayName: 'Name Contains',
-      description: 'Return presentations whose name contains this text (case-insensitive). Leave empty to list all.',
+      description: 'Names containing this text, any case.',
+      placeholder: 'Q3 review',
+      icon: 'text',
       required: false,
     }),
-    folder_id: slidesProps.folderIdProp(
-      'Only presentations directly in this Drive folder: its ID or URL (https://drive.google.com/drive/folders/<id>). Leave empty to search all of Drive.'
-    ),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: `Maximum number of presentations to return (1-${MAX_LIMIT}). Default 50.`,
-      required: false,
-      defaultValue: 50,
-    }),
+    folder_id: {
+      ...slidesProps.folderIdProp({ description: 'Only presentations directly in this folder.' }),
+      icon: 'file',
+    },
     page_token: Property.ShortText({
       displayName: 'Page Token',
-      description: 'The nextPageToken of a previous call, to get the next results. Leave empty for the first page.',
+      description: 'Continue a previous search from its nextPageToken.',
+      placeholder: 'nextPageToken from a previous run',
+      icon: 'tag',
       required: false,
+    }),
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'Most presentations to return, 1 to 1000.',
+      display: 'stepper',
+      min: 1,
+      max: 1000,
+      step: 1,
+      required: false,
+      defaultValue: 50,
     }),
   },
   async run(context) {

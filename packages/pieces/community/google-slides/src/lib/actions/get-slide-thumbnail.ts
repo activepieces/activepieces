@@ -20,13 +20,21 @@ export const getSlideThumbnail = createAction({
     idempotent: true,
   },
   outputSchema: getSlideThumbnailOutputSchema,
+  propertyGroups: [
+    {
+      key: 'slide',
+      display: 'section',
+      label: 'Slide',
+      icon: 'file',
+      props: ['presentation_id', 'slide_selector_info', 'slide_number', 'slide_object_id'],
+    },
+    { key: 'image', display: 'section', label: 'Image', icon: 'paperclip', props: ['size', 'save_as_file'] },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
-    slide_number: slidesProps.slideNumberProp(),
-    slide_object_id: slidesProps.slideObjectIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    ...slidesProps.slideSelectorProps(),
     size: Property.StaticDropdown({
       displayName: 'Size',
-      description: 'Width of the image.',
       required: false,
       defaultValue: 'LARGE',
       options: {
@@ -39,7 +47,7 @@ export const getSlideThumbnail = createAction({
     }),
     save_as_file: Property.Checkbox({
       displayName: 'Save as File',
-      description: 'Also download the image and return it as a file (the image link expires after about 30 minutes).',
+      description: 'Also return the image as a file; the image link expires in ~30 min.',
       required: false,
       defaultValue: false,
     }),

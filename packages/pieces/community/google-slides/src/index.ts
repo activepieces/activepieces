@@ -38,6 +38,8 @@ import { getAccessToken, googleSlidesAuth, GoogleSlidesAuthValue } from './lib/a
 
 export { googleSlidesAuth, getAccessToken, GoogleSlidesAuthValue } from './lib/auth';
 
+const SLIDES_BASE_URL = 'https://slides.googleapis.com/v1/presentations/';
+
 export const googleSlide = createPiece({
   displayName: 'Google Slides',
   auth: googleSlidesAuth,
@@ -80,8 +82,14 @@ export const googleSlide = createPiece({
     insertVideo,
     replaceImage,
     createCustomApiCallAction({
-      baseUrl: () => 'https://slides.googleapis.com/v1/presentations/',
+      baseUrl: () => SLIDES_BASE_URL,
       auth: googleSlidesAuth,
+      props: {
+        url: {
+          description: 'Path after slides.googleapis.com/v1/presentations/, or a full URL.',
+          placeholder: '<presentationId>/pages/<pageId>',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${await getAccessToken(auth as GoogleSlidesAuthValue)}`,
       }),

@@ -19,13 +19,22 @@ export const moveSlide = createAction({
     idempotent: false,
   },
   outputSchema: moveSlideOutputSchema,
+  propertyGroups: [
+    {
+      key: 'slide',
+      display: 'section',
+      label: 'Slide',
+      icon: 'file',
+      props: ['presentation_id', 'slide_selector_info', 'slide_number', 'slide_object_id'],
+    },
+    { key: 'destination', display: 'section', label: 'Move To', icon: 'location', props: ['position'] },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
-    slide_number: slidesProps.slideNumberProp(),
-    slide_object_id: slidesProps.slideObjectIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    ...slidesProps.slideSelectorProps(),
     position: Property.Number({
-      displayName: 'New Position',
-      description: 'Position the slide should end up at, starting at 1 for the first slide.',
+      displayName: 'Position',
+      description: '1 is the first slide.',
       required: true,
     }),
   },
@@ -46,7 +55,7 @@ export const moveSlide = createAction({
     const slide = slidesRequests.resolveSlide({ slides, selector });
     const targetIndex = slidesRequests.readPosition({ position: context.propsValue.position, maxPosition: slides.length });
     if (targetIndex === undefined) {
-      throw new Error('New Position is required.');
+      throw new Error('Position is required.');
     }
     const moved = targetIndex !== slide.index;
     if (moved) {
