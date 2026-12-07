@@ -231,23 +231,37 @@ function changedNoteVersions({ from, to, notesDir }: { from: string, to: string,
     return releaseBody.versionsFromChangedPaths({ paths: diff.stdout.toString().split('\n').filter((path) => path.length > 0), notesDir })
 }
 
-function releaseBodyVersions({ tags, all, from, to, notesDir }: { tags: string[], all: boolean, from: string | undefined, to: string | undefined, notesDir: string }): string[] {
+function releaseBodyVersions({ tags, all, from, to, notesDir, repo }: { tags: string[], all: boolean, from: string | undefined, to: string | undefined, notesDir: string, repo: string | undefined }): { versions: string[], error?: string } {
     if (all) {
-        return readReleaseNoteFiles({ dir: notesDir }).map((note) => note.version)
+        return allReleaseBodyVersions({ notesDir, repo })
     }
     if (from !== undefined && to !== undefined) {
         const changed = changedNoteVersions({ from, to, notesDir })
         if (changed !== undefined) {
             console.log(`${notesDir}: ${changed.length} release note file(s) changed between ${from} and ${to}${changed.length === 0 ? '' : `: ${changed.join(', ')}`}.`)
-            return changed
+            return { versions: changed }
         }
-        console.log(`::warning::Could not diff ${from}..${to}, so every release note file is synced instead (an unchanged body is left as it is).`)
-        return readReleaseNoteFiles({ dir: notesDir }).map((note) => note.version)
+        console.log(`::warning::Could not diff ${from}..${to}, so every release note file and every release that already has written notes is synced instead (an unchanged body is left as it is).`)
+        return allReleaseBodyVersions({ notesDir, repo })
     }
     if (tags.length === 0) {
         fail({ message: USAGE })
     }
-    return tags
+    return { versions: tags }
+}
+
+function allReleaseBodyVersions({ notesDir, repo }: { notesDir: string, repo: string | undefined }): { versions: string[], error?: string } {
+    const files = existsSync(notesDir) ? readdirSync(notesDir).filter((fileName) => fileName.endsWith('.md')).map((fileName) => fileName.slice(0, -'.md'.length)) : []
+    const marked = Bun.spawnSync([
+        'gh', 'api', '--paginate', `repos/${repo === undefined || repo.length === 0 ? '{owner}/{repo}' : repo}/releases`,
+        '--jq', `.[] | select((.body // "") | contains("${releaseBody.START_MARKER}")) | .tag_name`,
+    ], { stdout: 'pipe', stderr: 'pipe' })
+    if (marked.exitCode !== 0) {
+        return { versions: [...new Set(files)].sort(), error: `could not list the GitHub Releases that already have written notes, so a release whose file was deleted keeps them: ${marked.stderr.toString().trim()}` }
+    }
+    const withMarkers = marked.stdout.toString().split('\n').filter((tag) => tag.length > 0)
+    console.log(`${notesDir}: ${files.length} release note file(s); ${withMarkers.length} GitHub Release(s) already have written notes.`)
+    return { versions: [...new Set([...files, ...withMarkers])].sort() }
 }
 
 function readNotesBody({ notesDir, version }: { notesDir: string, version: string }): string | undefined {
@@ -354,15 +368,19 @@ async function main(): Promise<void> {
         process.exit(VERIFY_EXIT_CODES[check])
     }
     if (command === 'release-body') {
-        const versions = releaseBodyVersions({ tags: values.tag ?? [], all: values.all, from: values['changed-from'], to: values['changed-to'], notesDir })
+        const repo = values.repo ?? process.env.GITHUB_REPOSITORY
+        const { versions, error: listError } = releaseBodyVersions({ tags: values.tag ?? [], all: values.all, from: values['changed-from'], to: values['changed-to'], notesDir, repo })
+        if (listError !== undefined) {
+            console.log(`::error::${listError}`)
+        }
         const result = await releaseBody.sync({
             versions,
             readNotes: ({ version }) => readNotesBody({ notesDir, version }),
-            ops: releaseBodyOps({ repo: values.repo ?? process.env.GITHUB_REPOSITORY }),
+            ops: releaseBodyOps({ repo }),
             dryRun: values['dry-run'],
         })
         console.log(`GitHub Release bodies${values['dry-run'] ? ' (dry run)' : ''}: ${result.updated.length} updated, ${result.unchanged.length} unchanged, ${result.skipped.length} skipped, ${result.failed.length} failed${result.failed.length === 0 ? '' : ` (${result.failed.join(', ')})`}.`)
-        process.exit(result.failed.length === 0 ? 0 : 1)
+        process.exit(result.failed.length === 0 && listError === undefined ? 0 : 1)
     }
     if (command === 'check-notes') {
         const releaseNotes = readReleaseNoteFiles({ dir: notesDir })
