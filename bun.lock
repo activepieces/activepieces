@@ -10353,6 +10353,17 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/workel": {
+      "name": "@activepieces/piece-workel",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/wrike": {
       "name": "@activepieces/piece-wrike",
       "version": "0.2.3",
@@ -13142,6 +13153,8 @@
     "@activepieces/piece-workable": ["@activepieces/piece-workable@workspace:packages/pieces/community/workable"],
 
     "@activepieces/piece-workday": ["@activepieces/piece-workday@workspace:packages/pieces/community/workday"],
+
+    "@activepieces/piece-workel": ["@activepieces/piece-workel@workspace:packages/pieces/community/workel"],
 
     "@activepieces/piece-wrike": ["@activepieces/piece-wrike@workspace:packages/pieces/community/wrike"],
 
