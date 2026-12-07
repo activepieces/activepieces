@@ -11,7 +11,6 @@ import {
 
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { AutomationsFilters as AutomationsFiltersComponent } from '@/features/automations/components/automations-filters';
 import { AutomationsNoResultsState } from '@/features/automations/components/automations-no-results-state';
@@ -39,7 +38,6 @@ import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog
 import { projectMembersHooks } from '@/features/members';
 import { piecesHooks } from '@/features/pieces';
 import { projectCollectionUtils, getProjectName } from '@/features/projects';
-import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -54,7 +52,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
   const [, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { embedState } = useEmbedding();
 
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
   const currentProjectName = (() => {
@@ -95,6 +92,7 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
     folders,
     rootFlows,
     rootTables,
+    rootTablesV2,
     agents,
     agentsVisible,
     isLoading,
@@ -237,6 +235,26 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
         } else {
           navigate(href);
         }
+      } else if (item.type === 'table-v2') {
+        const href = authenticationSession.appendProjectRoutePrefix(
+          `/tables-v2/${item.id}`,
+        );
+        const folderName = item.folderId
+          ? folders.find((f) => f.id === item.folderId)?.displayName ?? null
+          : null;
+        recordAccess({
+          id: `table-${item.id}`,
+          type: 'table',
+          label: item.name,
+          href,
+          folderName,
+          projectName: currentProjectName,
+        });
+        if (ctrlKey) {
+          window.open(href, '_blank');
+        } else {
+          navigate(href);
+        }
       } else if (item.type === 'agent') {
         const href = `/projects/${projectId}/agents/${item.id}`;
         if (ctrlKey) {
@@ -277,11 +295,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
           dialogs.setImportTargetFolderId(folderId);
           dialogs.setIsImportFlowDialogOpen(true);
           break;
-        case 'import-table':
-          expandFolderIfCollapsed(folderId);
-          dialogs.setImportTargetFolderId(folderId);
-          dialogs.setIsImportTableDialogOpen(true);
-          break;
       }
     },
     [expandFolderIfCollapsed, mutations, dialogs],
@@ -305,12 +318,14 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
   const hasAnyItems =
     rootFlows.length > 0 ||
     rootTables.length > 0 ||
+    rootTablesV2.length > 0 ||
     agents.length > 0 ||
     folders.length > 0;
   const isSortTruncated =
     sort !== 'default' &&
     (rootFlows.length >= ROOT_ITEMS_LIMIT ||
-      rootTables.length >= ROOT_ITEMS_LIMIT);
+      rootTables.length >= ROOT_ITEMS_LIMIT ||
+      rootTablesV2.length >= ROOT_ITEMS_LIMIT);
   const isErrorState = isError && !hasAnyItems && !isLoading;
   const isEmptyState =
     !hasAnyItems && !isLoading && !filtersActive && !isErrorState;
@@ -360,10 +375,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
         onImportFlow={() => {
           dialogs.setImportTargetFolderId(undefined);
           dialogs.setIsImportFlowDialogOpen(true);
-        }}
-        onImportTable={() => {
-          dialogs.setImportTargetFolderId(undefined);
-          dialogs.setIsImportTableDialogOpen(true);
         }}
         onClearAllFilters={clearAllFilters}
         hasActiveFilters={filtersActive}
@@ -421,7 +432,8 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
             {isSortTruncated && (
               <span className="text-xs text-gray-11">
                 {t('Showing the first {count}', {
-                  count: rootFlows.length + rootTables.length,
+                  count:
+                    rootFlows.length + rootTables.length + rootTablesV2.length,
                 })}
               </span>
             )}
@@ -492,19 +504,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
           }}
         />
       </ImportFlowDialog>
-
-      {!embedState.hideTables && (
-        <ImportTableDialog
-          open={dialogs.isImportTableDialogOpen}
-          setIsOpen={(open) => {
-            dialogs.setIsImportTableDialogOpen(open);
-            if (!open) dialogs.setImportTargetFolderId(undefined);
-          }}
-          showTrigger={false}
-          folderId={dialogs.importTargetFolderId}
-          onImportSuccess={() => invalidateAll()}
-        />
-      )}
     </div>
   );
 };

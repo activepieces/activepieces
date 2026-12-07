@@ -25,8 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
-import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
-import { tableHooks } from '@/features/tables/hooks/table-hooks';
+import { tablesV2Hooks } from '@/features/tables-v2/hooks/tables-v2-hooks';
 import { TemplatesBrowseDialog } from '@/features/templates';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';
 import { templatesHooks } from '@/features/templates/hooks/templates-hook';
@@ -211,7 +210,6 @@ export const AutomationsEmptyState = ({
 }: AutomationsEmptyStateProps) => {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
-  const [isImportTableDialogOpen, setIsImportTableDialogOpen] = useState(false);
   const [isTemplatesBrowseDialogOpen, setIsTemplatesBrowseDialogOpen] =
     useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
@@ -235,7 +233,7 @@ export const AutomationsEmptyState = ({
     flowHooks.useStartFromScratch(UncategorizedFolderId);
 
   const { mutate: createTable, isPending: isCreateTablePending } =
-    tableHooks.useCreateTable(UncategorizedFolderId);
+    tablesV2Hooks.useCreateTable();
 
   const handleTemplateSelect = (template: Template) => {
     if (embedState.isEmbedded) {
@@ -330,12 +328,6 @@ export const AutomationsEmptyState = ({
                 disabled={isCreateTablePending}
                 hasPermission={userHasPermissionToWriteTable}
               />
-              <ActionRow
-                icon={<Upload className="h-4 w-4" />}
-                label={t('Import')}
-                onClick={() => setIsImportTableDialogOpen(true)}
-                hasPermission={userHasPermissionToWriteTable}
-              />
             </GetStartedCard>
           )}
 
@@ -393,13 +385,6 @@ export const AutomationsEmptyState = ({
         </div>
       )}
 
-      {!embedState.hideTables && (
-        <ImportTableDialog
-          open={isImportTableDialogOpen}
-          setIsOpen={setIsImportTableDialogOpen}
-          showTrigger={false}
-        />
-      )}
       <TemplatesBrowseDialog
         open={isTemplatesBrowseDialogOpen}
         onOpenChange={setIsTemplatesBrowseDialogOpen}

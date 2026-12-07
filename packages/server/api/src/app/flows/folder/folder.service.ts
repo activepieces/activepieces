@@ -6,10 +6,12 @@ import { distributedLock } from '../../database/redis-connections'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { tableService } from '../../tables/table/table.service'
+import { TableV2Entity } from '../../tables-v2/table/table-v2.entity'
 import { flowService } from '../flow/flow.service'
 import { FolderEntity } from './folder.entity'
 
 export const folderRepo = repoFactory(FolderEntity)
+const tableV2Repo = repoFactory(TableV2Entity)
 
 export const flowFolderService = (log: FastifyBaseLogger) => ({
     async delete(params: DeleteParams): Promise<void> {
@@ -123,10 +125,8 @@ export const flowFolderService = (log: FastifyBaseLogger) => ({
                 .select('COUNT(*)::int')
                 .from('flow', 'flow')
                 .where('flow."folderId" = folder.id'), 'numberOfFlows')
-            .addSelect((subQuery) => subQuery
-                .select('COUNT(*)::int')
-                .from('table', 'tbl')
-                .where('tbl."folderId" = folder.id'), 'numberOfTables')
+            .addSelect(`(SELECT COUNT(*)::int FROM "table" tbl WHERE tbl."folderId" = folder.id)
+                + (SELECT COUNT(*)::int FROM "table_v2" tbl_v2 WHERE tbl_v2."folderId" = folder.id)`, 'numberOfTables')
 
         const paginationResponse = await paginator.paginate<FolderDto>(queryBuilder)
         return paginationHelper.createPage(paginationResponse.data, paginationResponse.cursor)
@@ -149,14 +149,15 @@ export const flowFolderService = (log: FastifyBaseLogger) => ({
                 },
             })
         }
-        const [numberOfFlows, numberOfTables] = await Promise.all([
+        const [numberOfFlows, numberOfV1Tables, numberOfV2Tables] = await Promise.all([
             flowService(log).count({ projectId, folderId }),
             tableService.count({ projectId, folderId }),
+            tableV2Repo().countBy({ projectId, folderId }),
         ])
         return {
             ...folder,
             numberOfFlows,
-            numberOfTables,
+            numberOfTables: numberOfV1Tables + numberOfV2Tables,
         }
     },
 })
