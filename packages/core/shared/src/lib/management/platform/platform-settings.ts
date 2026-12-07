@@ -7,7 +7,7 @@ export const PlatformSettingsUpdate = z.object({
     smtpPort: Nullable(wholeNumberAtLeastOne().max(65_535, formErrors.invalidPort)),
     smtpUsername: Nullable(nonEmptyText()),
     smtpPassword: Nullable(z.string().min(1, formErrors.required)),
-    smtpSenderEmail: Nullable(nonEmptyText()),
+    smtpSenderEmail: Nullable(z.email({ error: formErrors.invalidEmail })),
     smtpSenderName: Nullable(nonEmptyText()),
     smtpTlsRejectUnauthorized: Nullable(z.boolean()),
 })
@@ -15,6 +15,10 @@ export type PlatformSettingsUpdate = z.infer<typeof PlatformSettingsUpdate>
 
 export const PlatformSettingKey = PlatformSettingsUpdate.keyof()
 export type PlatformSettingKey = z.infer<typeof PlatformSettingKey>
+
+export const SMTP_CONNECTION_SETTING_KEYS: PlatformSettingKey[] = ['smtpHost', 'smtpPort', 'smtpUsername', 'smtpPassword', 'smtpTlsRejectUnauthorized']
+
+export const SMTP_REQUIRED_CONNECTION_SETTING_KEYS: PlatformSettingKey[] = ['smtpHost', 'smtpPort', 'smtpUsername', 'smtpPassword']
 
 export const PlatformSettingSource = z.enum(['SAVED', 'ENV', 'DEFAULT'])
 export type PlatformSettingSource = z.infer<typeof PlatformSettingSource>

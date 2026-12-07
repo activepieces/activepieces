@@ -1,5 +1,5 @@
 import { ActivepiecesError, AIProviderName, apId, chunk, ErrorCode, isEmpty, isNil, spreadIfNotUndefined, tryCatch } from '@activepieces/core-utils'
-import { ApEdition, maxBarrierSignalsBounds, ModelChoice, PlatformConfiguration, PlatformSettingsUpdate, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
+import { ApEdition, maxBarrierSignalsBounds, ModelChoice, PlatformConfiguration, PlatformSettingsUpdate, SMTP_CONNECTION_SETTING_KEYS, SMTP_REQUIRED_CONNECTION_SETTING_KEYS, UpdatePlatformConfigurationRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
 import { aiModelOptionsService, aiModelOptionsUtils } from '../ai/ai-model-options-service'
@@ -21,6 +21,7 @@ const CREATE_LOCK_TIMEOUT_SECONDS = 60
 const CONFIGURATION_FILTER_BATCH_SIZE = 1_000
 const DEFAULT_CHAT_MODEL_UNAVAILABLE = 'This model is not available for chat on this platform'
 const SETTINGS_NOT_EDITABLE_ON_CLOUD = 'These settings can not be changed on Activepieces Cloud'
+const SMTP_CONNECTION_INCOMPLETE = 'Saved SMTP settings replace the environment variables as a group, so the host, port, username and password must all be saved together.'
 
 export const platformConfigurationService = (log: FastifyBaseLogger) => ({
     async getOrCreateForPlatform({ platformId }: GetOrCreateParams): Promise<PlatformConfiguration> {
@@ -103,6 +104,10 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
     async update({ platformId, isProductTelemetryEnabled, isInfraSetupTelemetryEnabled, maxBarrierSignals, aiSpecificModelsVisible, defaultChatModel, settings }: UpdateParams): Promise<PlatformConfiguration> {
         await this.getOrCreateForPlatform({ platformId })
         const settingsPatch = isNil(settings) ? {} : await buildSettingsPatch({ settings })
+        if (!isEmpty(settingsPatch)) {
+            const current = await platformConfigurationRepo().findOneByOrFail({ platformId })
+            assertSmtpConnectionIsComplete({ columns: { ...current, ...settingsPatch } })
+        }
         const chatModel = isNil(defaultChatModel) ? defaultChatModel : await offeredChatModelOrThrow({ platformId, choice: defaultChatModel, log })
         const patch = {
             ...spreadIfNotUndefined('isProductTelemetryEnabled', isProductTelemetryEnabled),
@@ -134,6 +139,14 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
         return platformConfigurationRepo().findOneByOrFail({ platformId })
     },
 })
+
+function assertSmtpConnectionIsComplete({ columns }: { columns: PlatformSettingsColumns }): void {
+    const isAnySaved = SMTP_CONNECTION_SETTING_KEYS.some((key) => !isNil(columns[key]))
+    const missing = SMTP_REQUIRED_CONNECTION_SETTING_KEYS.filter((key) => isNil(columns[key]))
+    if (isAnySaved && missing.length > 0) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `${SMTP_CONNECTION_INCOMPLETE} Missing: ${missing.join(', ')}` } })
+    }
+}
 
 async function offeredChatModelOrThrow({ platformId, choice, log }: { platformId: string, choice: ModelChoice, log: FastifyBaseLogger }): Promise<ModelChoice> {
     const { data: options } = await tryCatch(() => aiModelOptionsService(log).listForPlatform({ platformId, surface: 'chat', platformDefault: choice }))

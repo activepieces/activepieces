@@ -5,8 +5,9 @@ import {
   PlatformConfiguration,
   PlatformConfigurationSettings,
   PlatformSettingKey,
-  PlatformSettingsUpdate,
   PlatformSettingView,
+  PlatformSettingsUpdate,
+  SMTP_CONNECTION_SETTING_KEYS,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -158,11 +159,29 @@ const ConfigurationsContent = ({
       );
       return;
     }
+    const missingKeys = settingsFormUtils.missingConnectionKeys({
+      views: settings,
+      update: result.update,
+    });
+    if (missingKeys.length > 0) {
+      missingKeys.forEach((key) =>
+        settingsForm.setError(key, {
+          type: 'manual',
+          message: 'smtpConnectionSavedTogether',
+        }),
+      );
+      return;
+    }
     saveConfiguration({ values, settingsUpdate: result.update });
   };
 
   const handleReset = (view: PlatformSettingView) => {
-    settingsForm.setValue(view.key, null, { shouldDirty: true });
+    const keys = SMTP_CONNECTION_SETTING_KEYS.includes(view.key)
+      ? SMTP_CONNECTION_SETTING_KEYS
+      : [view.key];
+    keys.forEach((key) =>
+      settingsForm.setValue(key, null, { shouldDirty: true }),
+    );
   };
 
   return (

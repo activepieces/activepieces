@@ -81,7 +81,7 @@ function getSections(): SectionDefinition[] {
           key: 'smtpPassword',
           title: t('SMTP password'),
           description: t(
-            'Leave empty to keep the current password. It is never shown.',
+            'Leave empty to keep a password saved here. It is never shown.',
           ),
         },
         {

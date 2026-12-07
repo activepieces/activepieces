@@ -20,6 +20,7 @@ export const formErrors = {
     wholeNumber: translationKey('wholeNumber'),
     atMostTenThousand: translationKey('atMostTenThousand'),
     invalidPort: translationKey('invalidPort'),
+    invalidEmail: translationKey('invalidEmail'),
     tierNameTooLong: translationKey('tierNameTooLong'),
     tierDescriptionTooLong: translationKey('tierDescriptionTooLong'),
     invalidEmoji: translationKey('invalidEmoji'),

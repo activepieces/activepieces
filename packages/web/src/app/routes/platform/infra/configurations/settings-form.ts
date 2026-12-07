@@ -2,6 +2,8 @@ import {
   PlatformSettingKey,
   PlatformSettingsUpdate,
   PlatformSettingView,
+  SMTP_CONNECTION_SETTING_KEYS,
+  SMTP_REQUIRED_CONNECTION_SETTING_KEYS,
 } from '@activepieces/shared';
 
 function toFormValues(views: PlatformSettingView[]): SettingsFormValues {
@@ -64,9 +66,29 @@ function buildUpdate(params: ToRawUpdateParams): BuildUpdateResult {
   };
 }
 
+function missingConnectionKeys({
+  views,
+  update,
+}: MissingConnectionKeysParams): PlatformSettingKey[] {
+  const willBeSaved = (key: PlatformSettingKey): boolean => {
+    const updated = update[key];
+    if (updated !== undefined) {
+      return updated !== null;
+    }
+    return views.find((view) => view.key === key)?.source === 'SAVED';
+  };
+  if (!SMTP_CONNECTION_SETTING_KEYS.some(willBeSaved)) {
+    return [];
+  }
+  return SMTP_REQUIRED_CONNECTION_SETTING_KEYS.filter(
+    (key) => !willBeSaved(key),
+  );
+}
+
 export const settingsFormUtils = {
   toFormValues,
   buildUpdate,
+  missingConnectionKeys,
 };
 
 export type SettingsFormValues = Partial<
@@ -82,3 +104,8 @@ type ToRawUpdateParams = {
 type BuildUpdateResult =
   | { success: true; update: Partial<PlatformSettingsUpdate> }
   | { success: false; errors: { key: PlatformSettingKey; message: string }[] };
+
+type MissingConnectionKeysParams = {
+  views: PlatformSettingView[];
+  update: Partial<PlatformSettingsUpdate>;
+};

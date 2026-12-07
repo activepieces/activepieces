@@ -337,10 +337,11 @@ Outbound mail for invitations, notifications, and password resets.
 | `AP_SMTP_SENDER_NAME` | Sender name shown on outgoing mail. | `None` |
 
 SMTP can be configured in **Platform Admin → Configurations** or through these
-variables. A value saved in Platform Admin replaces the matching variable and
-applies without a restart; the variable is used only while nothing is saved.
-Mail is sent only when the host, port, username and password are all set. TLS
-is supported.
+variables. Values saved in Platform Admin apply without a restart. The host,
+port, username, password and TLS check are saved as one group: once you save
+them in Platform Admin, those five variables are ignored. The sender name and
+sender email each replace their own variable. Mail is sent only when the host,
+port, username and password are all set. TLS is supported.
 
 ---
 
