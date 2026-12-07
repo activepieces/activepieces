@@ -36,7 +36,7 @@ export const getRecordAction = createAction({
     const record = await getAlgoliaRecord({
       auth: context.auth,
       indexName: parseRequiredString(propsValue.indexName, 'Index Name'),
-      objectID: parseRequiredId(propsValue.objectID, 'Object ID'),
+      objectID: parseRequiredId({ value: propsValue.objectID, fieldName: 'Object ID' }),
       attributesToRetrieve: parseOptionalStringArray({
         value: propsValue.attributesToRetrieve,
         fieldName: 'Attributes To Retrieve',

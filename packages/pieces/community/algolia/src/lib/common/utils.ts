@@ -23,7 +23,7 @@ export function parseRequiredString(value: unknown, fieldName: string): string {
   return value.trim();
 }
 
-export function parseRequiredId(value: unknown, fieldName: string): string {
+export function parseRequiredId({ value, fieldName }: { value: unknown; fieldName: string }): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error(`${fieldName} is required.`);
   }

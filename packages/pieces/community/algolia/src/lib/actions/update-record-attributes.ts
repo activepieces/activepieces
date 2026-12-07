@@ -49,7 +49,7 @@ export const updateRecordAttributesAction = createAction({
     return partialUpdateAlgoliaRecord({
       auth: context.auth,
       indexName: parseRequiredString(propsValue.indexName, 'Index Name'),
-      objectID: parseRequiredId(propsValue.objectID, 'Object ID'),
+      objectID: parseRequiredId({ value: propsValue.objectID, fieldName: 'Object ID' }),
       attributes: parseAlgoliaRecord({ value: propsValue.attributes, fieldName: 'Attributes' }),
       createIfNotExists: propsValue.createIfNotExists === 'yes',
     });

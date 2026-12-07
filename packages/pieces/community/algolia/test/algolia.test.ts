@@ -297,8 +297,8 @@ describe('algolia actions and helpers', () => {
     await getRecordAction.run(actionContext({ propsValue: { indexName: 'i', objectID: ' sku-1' } }));
     expect(sendRequest.mock.calls[0][0].method).toBe('GET');
     expect(sendRequest.mock.calls[0][0].url).toBe('https://APP.algolia.net/1/indexes/i/%20sku-1');
-    expect(parseRequiredId(' a ', 'Object ID')).toBe(' a ');
-    expect(() => parseRequiredId('  ', 'Object ID')).toThrow('Object ID is required.');
+    expect(parseRequiredId({ value: ' a ', fieldName: 'Object ID' })).toBe(' a ');
+    expect(() => parseRequiredId({ value: '  ', fieldName: 'Object ID' })).toThrow('Object ID is required.');
   });
 
   it('marks Delete Records by Filter as not idempotent', () => {
