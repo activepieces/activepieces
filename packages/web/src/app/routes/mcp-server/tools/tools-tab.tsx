@@ -1,4 +1,9 @@
-import { ApFlagId, isNil, SuggestionType } from '@activepieces/shared';
+import {
+  ApFlagId,
+  isNil,
+  PieceAudienceFilter,
+  SuggestionType,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { useMemo, useState } from 'react';
 
@@ -52,6 +57,7 @@ export function ToolsTab({
   const { pieces } = piecesHooks.usePieces({
     projectId: selectedProjectId ?? undefined,
     suggestionType: SuggestionType.ACTION,
+    audience: PieceAudienceFilter.AI,
     enabled: !isNil(selectedProjectId),
   });
 

@@ -191,7 +191,7 @@
   "The tab inside that spreadsheet.": "そのスプレッドシート内の、対象のワークシートです。",
   "Also include spreadsheets stored in shared drives.": "オンにすると、共有ドライブにあるスプレッドシートも候補に含めます。",
   "Enter values by column name instead of left to right.": "オンにすると、値を左の列から順にではなく、列名を指定して入力します。",
-  "Store dates and formulas as plain text instead of evaluating them.": "オンにすると、日付や数式を計算せずに、そのままの文字列として保存します。",
+  "Store dates and formulas as plain text instead of evaluating them.": "オンにすると、日付や数式を計算せずに、そのままの文字列として入力し保存します。",
   "The values to add": "追加する値",
   "Insert the new row below this row. Defaults to 1, the header row.": "この行のすぐ下に新しい行を入れます。初期値は1（見出し行）です。",
   "Select the format of the input values to be added into the worksheet.": "ワークシートに追加する入力値の書式を選択します。",

@@ -2,7 +2,7 @@ import { sftpAuth } from '../auth';
 import { endClient, getClient, getProtocolBackwardCompatibility } from '../common';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
-import { Client as FTPClient, FTPError } from 'basic-ftp';
+import { Client as FTPClient, FileType, FTPError } from 'basic-ftp';
 import { getSftpError } from './common';
 import { listFolderContentsActionOutputSchema } from '../output-schemas';
 
@@ -15,7 +15,7 @@ async function listSFTP(client: Client, directoryPath: string) {
 async function listFTP(client: FTPClient, directoryPath: string) {
   const contents = await client.list(directoryPath);
   return contents.map(item => ({
-    type: item.type === 1 ? 'd' : '-',
+    type: item.type === FileType.Directory ? 'd' : '-',
     name: item.name,
     size: item.size,
     modifyTime: item.modifiedAt,

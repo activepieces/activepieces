@@ -92,6 +92,7 @@ import { scimModule } from './ee/scim/scim-module'
 import { secretManagersModule } from './ee/secret-managers/secret-managers.module'
 import { signingKeyModule } from './ee/signing-key/signing-key-module'
 import { userEnterpriseHooks } from './ee/users/ee-user-hooks'
+import { emailChangeModule } from './ee/users/email-change/email-change.module'
 import { userModule } from './ee/users/user.module'
 import { eventDestinationHooks } from './event-destinations/event-destinations-hooks'
 import { fileModule } from './file/file.module'
@@ -388,6 +389,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(platformPieceModule)
             await app.register(pieceSetModule)
             await app.register(otpModule)
+            await app.register(emailChangeModule)
             await app.register(enterpriseLocalAuthnModule)
             await app.register(passwordlessAuthModule)
             await app.register(federatedAuthModule)

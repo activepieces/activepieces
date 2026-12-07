@@ -1,14 +1,12 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { copyFile } from './lib/actions/copy-file';
 import { downloadFile } from './lib/actions/download-file';
 import { listFiles } from './lib/actions/list-files';
 import { listFolders } from './lib/actions/list-folders';
+import { onedriveCustomApiCall } from './lib/actions/custom-api-call';
 import { uploadFile } from './lib/actions/upload-file';
 import { oneDriveAuth } from './lib/auth';
-import { oneDriveCommon } from './lib/common/common';
-import { getCloudProp } from './lib/common/microsoft-cloud';
 import { newFile } from './lib/triggers/new-file';
 import { onedriveAddItemToBundle } from './lib/actions/onedrive-add-item-to-bundle';
 import { onedriveCheckinItem } from './lib/actions/onedrive-checkin-item';
@@ -50,7 +48,7 @@ export const microsoftOneDrive = createPiece({
   displayName: 'Microsoft OneDrive',
   description: 'Cloud storage by Microsoft',
   auth: oneDriveAuth,
-  minimumSupportedRelease: '0.87.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/oneDrive.png',
   categories: [PieceCategory.CONTENT_AND_FILES],
   authors: ['BastienMe', 'kishanprmr', 'MoShizzle', 'abuaboud', 'ikus060'],
@@ -95,15 +93,7 @@ export const microsoftOneDrive = createPiece({
     onedriveUpdateItemPermission,
     onedriveUpdateItem,
     onedriveUploadFile,
-    createCustomApiCallAction({
-      baseUrl: (auth) => {
-        return oneDriveCommon.getBaseUrl(getCloudProp(auth));
-      },
-      auth: oneDriveAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    onedriveCustomApiCall,
   ],
   triggers: [newFile],
 });
