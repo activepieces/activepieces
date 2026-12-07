@@ -1,6 +1,7 @@
 {
   "actions.return_response.description": "Return a file or text (markdown) as a response.",
   "actions.return_response.displayName": "Respond on UI",
+  "actions.return_response.propertyGroups[key=reply].label": "Response",
   "actions.return_response.props.file.description": "A file the person can download with the response.",
   "actions.return_response.props.file.displayName": "Attachment",
   "actions.return_response.props.markdown.description": "Shown to the person waiting. Markdown is supported.",
@@ -17,6 +18,8 @@
   "triggers.chat_submission.props.responseMarkdown.displayName": "Markdown",
   "triggers.form_submission.description": "Trigger the flow by submitting a form.",
   "triggers.form_submission.displayName": "Web Form",
+  "triggers.form_submission.propertyGroups[key=form].label": "Form",
+  "triggers.form_submission.propertyGroups[key=reply].label": "Response",
   "triggers.form_submission.props.about.description": "**Published Form URL:**\n```text\n{{formUrl}}\n```\nProduction link. Serves the published version of the form.\n\n**Draft Form URL:**\n```text\n{{formUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\n",
   "triggers.form_submission.props.about.displayName": "Markdown",
   "triggers.form_submission.props.inputs.description": "One row per field shown on the form.",
