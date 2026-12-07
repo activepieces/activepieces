@@ -9,6 +9,7 @@ import {
     EngineResponseStatus,
     WebsocketServerEvent,
 } from '@activepieces/shared'
+import { systemUsage } from '@activepieces/server-utils'
 import { JobResultKind } from '../../src/lib/execute/types'
 import type {
     WorkerToApiContract,
@@ -715,6 +716,171 @@ describe('worker integration', () => {
         }, 15_000)
     })
 
+    describe('poll loop of a dropped connection', () => {
+        it('does not poll for a job once its connection was replaced', async () => {
+            const realFetch = globalThis.fetch
+            let releaseHeldProbe: () => void = () => undefined
+            let firstPollLoopProbeHeld = false
+            vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+                const url = typeof input === 'string' ? input : input.toString()
+                if (!url.endsWith('/v1/health')) {
+                    return realFetch(input, init)
+                }
+                const isFirstPollLoopProbe = createdRuntimes.length === 1 && !firstPollLoopProbeHeld
+                if (!isFirstPollLoopProbe) {
+                    return Promise.resolve(new Response('{}', { status: 200 }))
+                }
+                firstPollLoopProbeHeld = true
+                return new Promise((resolve) => {
+                    releaseHeldProbe = () => resolve(new Response('{}', { status: 200 }))
+                })
+            })
+
+            const serverSockets: Socket[] = []
+            ioServer.on('connection', (serverSocket) => serverSockets.push(serverSocket))
+            let pollCount = 0
+            registerRpcServer({
+                poll: vi.fn(() => {
+                    pollCount++
+                    return new Promise<null>(() => undefined)
+                }),
+            })
+
+            worker.start({
+                apiUrl: `http://127.0.0.1:${port}/api/`,
+                socketUrl: { url: `http://127.0.0.1:${port}`, path: '/api/socket.io' },
+                workerToken: 'test-token',
+            })
+
+            await waitFor(() => firstPollLoopProbeHeld)
+            serverSockets[0].disconnect(true)
+            await waitFor(() => createdRuntimes.length === 2 && pollCount === 1)
+
+            releaseHeldProbe()
+            await new Promise<void>((resolve) => setTimeout(resolve, 500))
+
+            expect(pollCount).toBe(1)
+        }, 15_000)
+    })
+
+    describe('settings handshake', () => {
+        function acceptConnections({ ignoredSettingsRequests }: { ignoredSettingsRequests: number }): ConnectionsHarness {
+            const harness: ConnectionsHarness = { serverSockets: [], settingsRequests: [], polls: 0 }
+            ioServer.on('connection', (serverSocket) => {
+                const index = harness.serverSockets.push(serverSocket) - 1
+                harness.settingsRequests[index] = 0
+                serverSocket.on(WebsocketServerEvent.FETCH_WORKER_SETTINGS, (...args: unknown[]) => {
+                    harness.settingsRequests[index]++
+                    const callback = args[args.length - 1]
+                    if (harness.settingsRequests[index] > ignoredSettingsRequests && typeof callback === 'function') {
+                        callback(WORKER_SETTINGS)
+                    }
+                })
+                createRpcServer<WorkerToApiContract>(serverSocket, {
+                    poll: vi.fn(() => {
+                        harness.polls++
+                        return new Promise(() => {})
+                    }),
+                    beginShutdown: vi.fn(),
+                } as unknown as WorkerToApiContract)
+            })
+            return harness
+        }
+
+        function startWorker(): void {
+            worker.start({
+                apiUrl: `http://127.0.0.1:${port}/api/`,
+                socketUrl: { url: `http://127.0.0.1:${port}`, path: '/api/socket.io' },
+                workerToken: 'test-token',
+            })
+        }
+
+        it('sends one settings request on a new connection when the old one dropped while it built machine info', async () => {
+            const realFetch = globalThis.fetch
+            let releaseHeldProbe: () => void = () => undefined
+            let probeHeld = false
+            vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+                const url = typeof input === 'string' ? input : input.toString()
+                if (!url.endsWith('/v1/health')) {
+                    return realFetch(input, init)
+                }
+                if (probeHeld) {
+                    return Promise.resolve(new Response('{}', { status: 200 }))
+                }
+                probeHeld = true
+                return new Promise((resolve) => {
+                    releaseHeldProbe = () => resolve(new Response('{}', { status: 200 }))
+                })
+            })
+            const harness = acceptConnections({ ignoredSettingsRequests: 0 })
+
+            startWorker()
+            await waitFor(() => probeHeld)
+            harness.serverSockets[0].disconnect(true)
+            await waitFor(() => harness.serverSockets.length === 2 && harness.settingsRequests[1] === 1)
+            releaseHeldProbe()
+            await sleepMs(500)
+
+            expect(harness.settingsRequests).toEqual([0, 1])
+        }, 15_000)
+
+        it('retries on the same connection, and polls only after settings, when it could not build machine info', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+            try {
+                vi.spyOn(systemUsage, 'getContainerMemoryUsage').mockRejectedValueOnce(new Error('cannot read cgroup memory'))
+                const harness = acceptConnections({ ignoredSettingsRequests: 0 })
+
+                startWorker()
+                await sleepMs(1_000)
+                expect(harness.settingsRequests).toEqual([0])
+                expect(harness.polls).toBe(0)
+
+                await vi.advanceTimersByTimeAsync(PAST_SETTINGS_RETRY_MS)
+                await waitFor(() => harness.polls > 0)
+                expect(harness.settingsRequests).toEqual([1])
+            }
+            finally {
+                vi.useRealTimers()
+            }
+        }, 15_000)
+
+        it('retries the settings request on the same connection when its acknowledgment does not come', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+            try {
+                const harness = acceptConnections({ ignoredSettingsRequests: 1 })
+
+                startWorker()
+                await waitFor(() => harness.settingsRequests[0] === 1)
+                expect(harness.polls).toBe(0)
+
+                await vi.advanceTimersByTimeAsync(PAST_SETTINGS_ACK_TIMEOUT_AND_RETRY_MS)
+                await waitFor(() => harness.polls > 0)
+                expect(harness.serverSockets).toHaveLength(1)
+                expect(harness.settingsRequests).toEqual([2])
+            }
+            finally {
+                vi.useRealTimers()
+            }
+        }, 15_000)
+
+        it('exits when it stays connected without settings past the poll liveness timeout', async () => {
+            vi.useFakeTimers({ toFake: ['setInterval', 'Date'] })
+            try {
+                const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+                const harness = acceptConnections({ ignoredSettingsRequests: Infinity })
+
+                startWorker()
+                await waitFor(() => harness.settingsRequests[0] === 1)
+                vi.advanceTimersByTime(PAST_POLL_LIVENESS_TIMEOUT_MS)
+
+                expect(exit).toHaveBeenCalledWith(1)
+            }
+            finally {
+                vi.useRealTimers()
+            }
+        }, 15_000)
+    })
+
     describe('health endpoint', () => {
         let healthPort: number
 
@@ -903,6 +1069,16 @@ const WORKER_SETTINGS = {
     S3_USE_SIGNED_URLS: 'false',
     EVENT_DESTINATION_TIMEOUT_SECONDS: 30,
     EDITION: 'community',
+}
+
+const PAST_POLL_LIVENESS_TIMEOUT_MS = 11 * 60_000
+const PAST_SETTINGS_RETRY_MS = 6_000
+const PAST_SETTINGS_ACK_TIMEOUT_AND_RETRY_MS = 21_000
+
+type ConnectionsHarness = {
+    serverSockets: Socket[]
+    settingsRequests: number[]
+    polls: number
 }
 
 type CompleteJobCall = {

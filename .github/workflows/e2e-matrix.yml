@@ -25,6 +25,8 @@ on:
       - benchmark/docker-compose.yml
       - benchmark/docker-compose.minio.yml
       - benchmark/docker-compose.mail.yml
+      - benchmark/docker-compose.searxng.yml
+      - benchmark/searxng-fake/**
       - packages/tests-e2e/**
       - packages/pieces/community/mcp/**
       - packages/pieces/core/approval/**
@@ -129,7 +131,7 @@ jobs:
             executionMode: UNSANDBOXED
             grepInvert: Piece isolation|@quarantine|@surface
     env:
-      # The EE configs add the mail catcher. The CE configs keep no SMTP, so the invite dialog still shows the link.
+      # The EE configs add the mail catcher and a fake SearXNG. The CE configs keep no SMTP, so the invite dialog still shows the link.
       COMPOSE_FILE: benchmark/docker-compose.yml${{ matrix.fileStorage == 'S3' && ':benchmark/docker-compose.minio.yml' || '' }}${{ matrix.edition == 'ee' && ':benchmark/docker-compose.mail.yml' || '' }}
       AP_EDITION: ${{ matrix.edition }}
       AP_CONTAINER_TYPE: ${{ matrix.containerType }}
@@ -138,6 +140,9 @@ jobs:
       AP_EXECUTION_MODE: ${{ matrix.executionMode }}
       # The compose file passes an unset value as "", which the worker reads as invalid and replaces with 1 slot.
       AP_WORKER_CONCURRENCY: 5
+      # The compose default (0.5 CPU, 1 GiB) fits one slot. Five slots peak near 1.5 GiB, and at the default the kernel kills the split cells' worker for memory.
+      WORKER_CPUS: 2
+      WORKER_MEMORY: 3G
       AP_PIECES_SYNC_MODE: NONE
       AP_LOG_LEVEL: info
       AP_FILE_STORAGE_LOCATION: ${{ matrix.fileStorage }}
@@ -153,13 +158,19 @@ jobs:
       E2E_INSTANCE_URL: http://172.30.0.10
       E2E_PIECES_MANIFEST: ${{ github.workspace }}/e2e-pieces/pieces.json
       E2E_MAIL_URL: ${{ matrix.edition == 'ee' && 'http://mailpit:8025' || '' }}
+      E2E_SEARXNG_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.12:8080' || '' }}
       # Global setup activates this key on the new platform; the app reads no license from its env.
       E2E_LICENSE_KEY: ${{ matrix.edition == 'ee' && secrets.E2E_LICENSE_KEY || '' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/packages/tests-e2e/test-results/results.json
+      E2E_UPLOAD_PATH: ${{ matrix.edition == 'ee' && 'packages/tests-e2e/test-results/results.json' || 'packages/tests-e2e/test-results/' }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Add the fake SearXNG when this commit has it
+        if: matrix.edition == 'ee' && hashFiles('benchmark/docker-compose.searxng.yml') != ''
+        run: echo "COMPOSE_FILE=$COMPOSE_FILE:benchmark/docker-compose.searxng.yml" >> "$GITHUB_ENV"
 
       # The Playwright image ships Chromium and its system libraries, so no apt mirror is involved.
       # Its pull runs in the background while the app image loads and the stack boots.
@@ -223,15 +234,17 @@ jobs:
       # The container joins the stack network and mounts the workspace at the same path, so the env paths hold.
       # If the background pull is still running, this pull joins it.
       # Piece isolation exercises the Cloud piece sync, which this stack turns off.
-      # The CLI --grep-invert replaces the config's, so it repeats @quarantine.
+      # The filter goes in E2E_GREP_INVERT, not --grep-invert: Playwright runs a dependency project, here the parallel one before platform-state, without the CLI filters.
       - name: Run E2E tests
+        env:
+          E2E_GREP_INVERT: ${{ matrix.grepInvert }}
         run: |
           docker pull -q "$PLAYWRIGHT_IMAGE"
           docker run --rm --ipc=host --network benchmark_bench \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE/packages/tests-e2e" \
-            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_LICENSE_KEY -e PLAYWRIGHT_JSON_OUTPUT_FILE \
+            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_SEARXNG_URL -e E2E_LICENSE_KEY -e E2E_GREP_INVERT -e PLAYWRIGHT_JSON_OUTPUT_FILE \
             "$PLAYWRIGHT_IMAGE" \
-            npx playwright test --config=playwright.config.ts --reporter=github,json --grep-invert "${{ matrix.grepInvert }}"
+            npx playwright test --config=playwright.config.ts --reporter=github,json
 
       - name: Summarize results
         if: always()
@@ -242,16 +255,34 @@ jobs:
           fi
 
       - name: Show app and worker logs on failure
-        if: failure()
-        run: docker compose logs --tail=2000 app worker
+        if: failure() || cancelled()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=2000 app worker
 
-      # The stack lives only for this job, so traces hold no real credentials.
-      - name: Upload test results
+      - name: Check the results hold no license key
+        id: license-key-check
         if: always()
+        run: |
+          [ -n "$E2E_LICENSE_KEY" ] || exit 0
+          if grep -rqsF -- "$E2E_LICENSE_KEY" "$E2E_UPLOAD_PATH"; then
+            echo "::error::The test results hold E2E_LICENSE_KEY, so they are not uploaded"
+            exit 1
+          fi
+          # The JSON reporter stores attachment bodies and binary output as base64, which the grep cannot see.
+          if [ -f "$PLAYWRIGHT_JSON_OUTPUT_FILE" ] && ! jq -e --arg key "$E2E_LICENSE_KEY" \
+            'all(.. | objects | (.attachments[]?.body, .stdout[]?.buffer, .stderr[]?.buffer) | strings | @base64d; contains($key) | not)' \
+            "$PLAYWRIGHT_JSON_OUTPUT_FILE" > /dev/null; then
+            echo "::error::The base64 attachments or output in results.json hold E2E_LICENSE_KEY, or the file does not parse, so the results are not uploaded"
+            exit 1
+          fi
+
+      - name: Upload test results
+        if: always() && steps.license-key-check.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: e2e-matrix-${{ strategy.job-index }}
-          path: packages/tests-e2e/test-results/
+          path: ${{ env.E2E_UPLOAD_PATH }}
           retention-days: 14
 
       - name: Teardown
