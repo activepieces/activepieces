@@ -140,6 +140,12 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
     return sandbox
 }
 
+// The program deno runs to load a code step and call its code() function.
+// Importing node:module starts Deno's Node compatibility layer, which costs about
+// 40 ms per step (90 ms with a cold cache). A transpiled index.cjs that never mentions
+// require, __filename or __dirname does not need it, so we run its source directly as
+// a CommonJS function. Every other step (raw index.ts, ESM, anything using require)
+// goes through the real node require / import below.
 function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: StepLoaderBodyParams): string {
     return `
     const source = Deno.readTextFileSync(${JSON.stringify(realCodePath)});
