@@ -92,6 +92,21 @@ describe('Tables v2 routes', () => {
             expect(listed.json().map((field: { externalId: string, position: number }) => [field.externalId, field.position])).toEqual([['c', 0], ['b', 2]])
         })
 
+        it('sets, keeps and clears a Field description', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Email', type: FieldType.TEXT, externalId: 'email' }, { query })
+
+            const described = await ctx.post('/v1/tables-v2/orders/fields/email', { description: 'Work email of the buyer' }, { query })
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/email', { name: 'Buyer email' }, { query })
+            const cleared = await ctx.post('/v1/tables-v2/orders/fields/email', { description: null }, { query })
+
+            expect(described.json()).toMatchObject({ name: 'Email', description: 'Work email of the buyer' })
+            expect(renamed.json()).toMatchObject({ name: 'Buyer email', description: 'Work email of the buyer' })
+            expect(cleared.json()).toMatchObject({ name: 'Buyer email', description: null })
+        })
+
         it('refuses a blank Table or Field name and trims the name it keeps', async () => {
             const ctx = await createTestContext(app!)
             const query = { projectId: ctx.project.id }
@@ -148,7 +163,7 @@ describe('Tables v2 routes', () => {
             const [record] = inserted.json().records
             const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
             const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
-            const updated = await ctx.post(`/v1/tables-v2/orders/records/${record.id}`, { fields: { [amount]: 20 } }, { query })
+            const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { [amount]: 20 } }] }, { query })
             const deleted = await app!.inject({
                 method: 'DELETE',
                 url: '/api/v1/tables-v2/orders/records',
@@ -161,8 +176,29 @@ describe('Tables v2 routes', () => {
             expect(record.fields).toEqual({ [name]: 'Ann', [amount]: 12.5 })
             expect(listed.json().data).toEqual([record])
             expect(got.json()).toEqual(record)
-            expect(updated.json().fields).toEqual({ [name]: 'Ann', [amount]: 20 })
+            expect(updated.json().records[0].fields).toEqual({ [name]: 'Ann', [amount]: 20 })
             expect(deleted.json()).toEqual({ records: [{ id: record.id, deleted: true }] })
+        })
+
+        it('updates many records and counts the records that match a filter', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name, amount } = await setupTable(ctx)
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }, { fields: { [name]: 'Bob' } }] }, { query })
+            const [ann, bob] = inserted.json().records
+
+            const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: bob.id, fields: { [amount]: 20 } }, { id: ann.id, fields: { [amount]: 5 } }] }, { query })
+            const counted = await ctx.post('/v1/tables-v2/orders/records/count', { filters: { operator: 'and', items: [{ fieldExternalId: amount, operator: 'gt', value: 10 }] } }, { query })
+            const countedAll = await ctx.post('/v1/tables-v2/orders/records/count', {}, { query })
+            const unknownField = await ctx.post('/v1/tables-v2/orders/records/count', { filters: { operator: 'and', items: [{ fieldExternalId: 'missing', operator: 'exists' }] } }, { query })
+            const unknownRecord = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: 'missing', fields: { [amount]: 1 } }] }, { query })
+
+            expect(updated.statusCode).toBe(StatusCodes.OK)
+            expect(updated.json().records.map((record: { id: string, fields: Record<string, unknown> }) => [record.id, record.fields[amount]])).toEqual(expect.arrayContaining([[bob.id, 20], [ann.id, 5]]))
+            expect(counted.json()).toEqual({ count: 1 })
+            expect(countedAll.json()).toEqual({ count: 2 })
+            expect(unknownField.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(unknownRecord.statusCode).toBe(StatusCodes.NOT_FOUND)
         })
 
         it('gives 409 with the Field and the record index for a value that does not fit', async () => {
@@ -252,7 +288,7 @@ describe('Tables v2 routes', () => {
             const webhook = await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
             const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }] }, { query })
             const [record] = inserted.json().records
-            await ctx.post(`/v1/tables-v2/orders/records/${record.id}`, { fields: { [name]: 'Bob' } }, { query })
+            await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { [name]: 'Bob' } }] }, { query })
 
             expect(webhook.statusCode).toBe(StatusCodes.CREATED)
             expect(handleWebhook).toHaveBeenCalledTimes(1)

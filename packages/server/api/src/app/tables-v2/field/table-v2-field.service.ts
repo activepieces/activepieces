@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, TableV2Field, TableV2FieldOption, tryCatch } from '@activepieces/shared'
+import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, spreadIfNotUndefined, TableV2Field, TableV2FieldOption, tryCatch } from '@activepieces/shared'
 import { EntityManager, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
@@ -58,7 +58,7 @@ export const tableV2FieldService = {
         return tableV2FieldService.getAll({ tableId: table.id })
     },
 
-    async update({ projectId, tableExternalId, fieldExternalId, name, position }: UpdateParams): Promise<TableV2Field> {
+    async update({ projectId, tableExternalId, fieldExternalId, name, description, position }: UpdateParams): Promise<TableV2Field> {
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
             const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
@@ -66,8 +66,9 @@ export const tableV2FieldService = {
             if (isNil(field)) {
                 throw fieldNotFound(fieldExternalId)
             }
-            if (!isNil(name)) {
-                await fieldRepo(manager).update({ id: field.id, tableId: table.id }, { name })
+            const changes = { ...spreadIfDefined('name', name), ...spreadIfNotUndefined('description', description) }
+            if (Object.keys(changes).length > 0) {
+                await fieldRepo(manager).update({ id: field.id, tableId: table.id }, changes)
             }
             if (!isNil(position)) {
                 const others = fields.filter((candidate) => candidate.id !== field.id)
@@ -171,6 +172,7 @@ type UpdateParams = {
     tableExternalId: string
     fieldExternalId: string
     name?: string
+    description?: string | null
     position?: number
 }
 

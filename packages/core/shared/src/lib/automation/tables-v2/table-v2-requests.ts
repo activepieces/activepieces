@@ -113,6 +113,7 @@ export type CreateTableV2FieldRequest = z.infer<typeof CreateTableV2FieldRequest
 
 export const UpdateTableV2FieldRequest = z.object({
     name: Name.optional(),
+    description: Nullable(z.string()),
     position: z.number().int().min(0).optional(),
 })
 
@@ -168,12 +169,26 @@ export const InsertTableV2RecordsResponse = z.object({
 
 export type InsertTableV2RecordsResponse = z.infer<typeof InsertTableV2RecordsResponse>
 
-export const UpdateTableV2RecordRequest = z.object({
-    fields: RecordFields,
+export const UpdateTableV2RecordsRequest = z.object({
+    records: z.array(z.object({ id: z.string(), fields: RecordFields })),
     typecast: z.boolean().optional(),
 })
 
-export type UpdateTableV2RecordRequest = z.infer<typeof UpdateTableV2RecordRequest>
+export type UpdateTableV2RecordsRequest = z.infer<typeof UpdateTableV2RecordsRequest>
+
+export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
+
+export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
+
+export const CountTableV2RecordsRequest = ListTableV2RecordsRequest.pick({ filters: true })
+
+export type CountTableV2RecordsRequest = z.infer<typeof CountTableV2RecordsRequest>
+
+export const CountTableV2RecordsResponse = z.object({
+    count: z.number(),
+})
+
+export type CountTableV2RecordsResponse = z.infer<typeof CountTableV2RecordsResponse>
 
 export const DeleteTableV2RecordsRequest = z.object({
     ids: z.array(z.string()),

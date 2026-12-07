@@ -3,7 +3,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { tableV2FieldService } from '../field/table-v2-field.service'
-import { dataTableDml } from '../store/data-table-dml'
+import { DataRow, dataTableDml } from '../store/data-table-dml'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
@@ -91,25 +91,51 @@ export const tableV2RecordService = {
         })
     },
 
-    async update({ projectId, tableExternalId, recordId, fields: values, typecast, log }: UpdateParams): Promise<UpdateResult> {
+    async count({ projectId, tableExternalId, filters }: CountParams): Promise<number> {
+        return tablesDatabase.transaction({
+            access: TablesAccess.READ,
+            operation: async (manager) => {
+                const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
+                return dataTableDml.countRows({ manager, tableId: table.id, fields, filters: recordFilters.withInternalFieldIds({ filters, fields }) })
+            },
+        })
+    },
+
+    async update({ projectId, tableExternalId, records, typecast, log }: UpdateParams): Promise<UpdateResult> {
+        assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
+        assertNoRepeatedRecordId(records.map((record) => record.id))
         const { tableId, result } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const [fieldValues] = await recordValues.validateAndCast({ manager, fields, records: [values], typecast })
-                const changedRow = Object.keys(fieldValues).length === 0
-                    ? null
-                    : await dataTableDml.updateRow({ manager, tableId: table.id, fields, recordId, values: fieldValues })
-                const row = changedRow ?? await dataTableDml.getRow({ manager, tableId: table.id, fields, recordId })
-                if (isNil(row)) {
-                    throw recordNotFound(recordId)
+                const castValuesPerRecord = await recordValues.validateAndCast({ manager, fields, records: records.map((record) => record.fields), typecast })
+                const changedRows = await dataTableDml.updateRows({
+                    manager,
+                    tableId: table.id,
+                    fields,
+                    rows: records.map((record, recordIndex) => ({ id: record.id, values: castValuesPerRecord[recordIndex] })),
+                })
+                const changedRecordIds = new Set(changedRows.map((row) => row.id))
+                const unchangedRows = await dataTableDml.getRows({
+                    manager,
+                    tableId: table.id,
+                    fields,
+                    recordIds: records.map((record) => record.id).filter((recordId) => !changedRecordIds.has(recordId)),
+                })
+                const updatedRows = [...changedRows, ...unchangedRows]
+                assertEveryRecordFound({ recordIds: records.map((record) => record.id), rows: updatedRows })
+                const updatedRecords = recordValues.keyByExternalId({ rows: updatedRows, fields })
+                return {
+                    tableId: table.id,
+                    result: {
+                        records: updatedRecords,
+                        changedRecords: updatedRecords.filter((record) => changedRecordIds.has(record.id)),
+                    },
                 }
-                const [record] = recordValues.keyByExternalId({ rows: [row], fields })
-                return { tableId: table.id, result: { record, changed: !isNil(changedRow) } }
             },
         })
-        if (result.changed) {
-            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: [result.record], log })
+        if (result.changedRecords.length > 0) {
+            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: result.changedRecords, log })
         }
         return result
     },
@@ -148,6 +174,14 @@ async function loadTable({ manager, projectId, tableExternalId }: LoadTableParam
     return { table, fields }
 }
 
+function assertEveryRecordFound({ recordIds, rows }: { recordIds: string[], rows: DataRow[] }): void {
+    const foundRecordIds = new Set(rows.map((row) => row.id))
+    const missingRecordId = recordIds.find((recordId) => !foundRecordIds.has(recordId))
+    if (!isNil(missingRecordId)) {
+        throw recordNotFound(missingRecordId)
+    }
+}
+
 function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): RecordSortKey[] {
     const sortedFieldExternalIds = sort.map((key) => key.fieldExternalId)
     const repeatedFieldExternalId = sortedFieldExternalIds.find((externalId, index) => sortedFieldExternalIds.indexOf(externalId) !== index)
@@ -181,6 +215,16 @@ function assertCountWithinRange({ count, max }: { count: number, max: number }):
         throw new ActivepiecesError({
             code: ErrorCode.TABLES_LIMIT_EXCEEDED,
             params: { message: `Send between 1 and ${max} items in one request.` },
+        })
+    }
+}
+
+function assertNoRepeatedRecordId(recordIds: string[]): void {
+    const repeatedRecordId = recordIds.find((recordId, index) => recordIds.indexOf(recordId) !== index)
+    if (!isNil(repeatedRecordId)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: `The record "${repeatedRecordId}" is in the request more than once.` },
         })
     }
 }
@@ -223,20 +267,24 @@ type ListParams = {
     cursor?: string
 }
 
+type CountParams = {
+    projectId: string
+    tableExternalId: string
+    filters?: TableV2FilterGroup
+}
+
 type UpdateParams = {
     projectId: string
     tableExternalId: string
-    recordId: string
-    fields: RecordFields
+    records: { id: string, fields: RecordFields }[]
     typecast: boolean
     log: FastifyBaseLogger
 }
 
 type UpdateResult = {
-    record: TableV2Record
-    changed: boolean
+    records: TableV2Record[]
+    changedRecords: TableV2Record[]
 }
-
 type DeleteParams = {
     projectId: string
     tableExternalId: string
