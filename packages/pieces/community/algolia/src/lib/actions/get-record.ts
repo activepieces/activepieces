@@ -22,7 +22,7 @@ export const getRecordAction = createAction({
     indexName: algoliaProps.indexName(),
     objectID: Property.ShortText({
       displayName: 'Object ID',
-      description: 'The objectID of the record Surrounding spaces are removed.',
+      description: 'The objectID of the record. Surrounding spaces are removed.',
       required: true,
     }),
     attributesToRetrieve: Property.Array({

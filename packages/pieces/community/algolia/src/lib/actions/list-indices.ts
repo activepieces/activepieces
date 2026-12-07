@@ -13,7 +13,7 @@ export const listIndicesAction = createAction({
   description: 'Lists the indices in your Algolia application.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Lists the indices in the connected Algolia application with their record count, data size in bytes, last update time, and primary/replica links. Use this first to find the exact index name to pass to the other Algolia tools. hasMore is true when the application has more indices than the limit; raise the limit to see them. Read-only and idempotent.',
+    description: 'Lists the indices in the connected Algolia application with their record count, data size in bytes, last update time, and primary/replica links. Use this first to find the exact index name to pass to the other Algolia tools. hasMore is true when the application has more indices than the limit; raise the limit (at most 10000) to see more. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: algoliaOutputSchemas.listIndices,
