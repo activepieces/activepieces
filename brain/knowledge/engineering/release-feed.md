@@ -49,10 +49,12 @@ Only jobs in the GitHub environment `release-feed`. Its deployment rules allow b
 - **SigV4 region is `auto`**, with path-style URLs on the account endpoint. Cloudflare documents `us-east-1` as an alias.
 - **A failed `.sig` upload repairs itself on the next publish**, but after 3 mismatched reads the publisher publishes from the repo file only. That drops tags whose bot PR has not merged, and the run's warning names them; rerun `add-release-to-feed.yml` for each.
 - **R2 returns a weak ETag (`W/"…"`) on a compressed response, and `If-Match` never matches a weak ETag.** Over `fetch`'s default `Accept-Encoding`, every update of an existing feed got 412 until the publisher gave up. `s3-client.ts` sends and signs `Accept-Encoding: identity`, and the publisher stops with an error on a weak ETag. Found only by the real-bucket test: neither the fake S3 server nor DigitalOcean Spaces did this.
+- **The `<!-- written-notes:start -->` … `<!-- written-notes:end -->` block at the top of a GitHub Release is ours.** `release-feed.ts release-body` rewrites it from `docs/install/reference/releases/<version>.md` on publish and on every change to that file on `main`, so edit the file, never the release page. Text outside the markers (release-drafter's PR list) is never touched. A push whose feed run was cancelled while queued (concurrency) skips its sync; run Publish Release Feed with `sync-all-release-bodies` to catch up.
 - **A throwaway branch can test against the real bucket only through a temporary deployment rule.** The `release-feed` environment rejects every branch except `main` and release tags, so add a rule for that one branch, write only under a `test-…/` key with a key generated in the job, then remove the rule and the branch. See the [Release Feed playbook](https://www.activepieces.com/docs/handbook/engineering/playbooks/release-feed).
 
 ## Key files
-- `tools/scripts/release-feed.ts`: the `publish`, `pull`, `sign` and `verify` commands
+- `tools/scripts/release-feed.ts`: the `publish`, `pull`, `sign`, `verify` and `release-body` commands
+- `tools/scripts/release-body.ts`: `releaseBody.applyWrittenNotes`, the marker block in the GitHub Release body
 - `tools/scripts/release-feed-publish.ts` and `tools/scripts/s3-client.ts`: the publish loop and the SigV4 client
 - `.github/actions/publish-release-feed`: the action both feed workflows call
 - `packages/server/api/src/app/release-feed`: the instance side (`releaseFeedService`, the signature check and the embedded keys)

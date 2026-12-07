@@ -22,6 +22,8 @@ jobs:
     if: github.repository == 'activepieces/activepieces'
     runs-on: ubuntu-24.04
     environment: release-feed
+    outputs:
+      release: ${{ steps.tag.outputs.release }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -214,4 +216,43 @@ jobs:
         run: |
           jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
             '{content: "🚨 **Add Release To Feed Workflow Failed** 🚨\n\n**Tag:** \($tag)\n**Action URL:** \($url)\n\nThe release was not added to the release feed. Rerun it with workflow_dispatch and the tag after fixing the cause."}' \
+            | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"
+
+  release-body:
+    needs: add-release
+    if: ${{ !cancelled() && needs.add-release.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: release-feed
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Put the written release notes at the top of the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun tools/scripts/release-feed.ts release-body --tag "$TAG"
+
+      - name: Notify Discord on failure
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
+            '{content: "⚠️ **Add Release To Feed: GitHub Release body not updated** ⚠️\n\n**Tag:** \($tag)\n**Action URL:** \($url)\n\nThe release feed is not affected. The written release notes are not at the top of the GitHub Release; rerun this job after fixing the cause."}' \
             | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"
