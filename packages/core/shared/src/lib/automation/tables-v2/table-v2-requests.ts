@@ -63,6 +63,7 @@ const CreateFieldBase = z.object({
 })
 const UpdateFieldBase = z.object({
     name: Name.optional(),
+    description: Nullable(z.string()),
     position: z.number().int().min(0).optional(),
 })
 
@@ -185,6 +186,16 @@ export type UpdateTableV2RecordsRequest = z.infer<typeof UpdateTableV2RecordsReq
 export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
 
 export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
+
+export const CountTableV2RecordsRequest = ListTableV2RecordsRequest.pick({ filters: true })
+
+export type CountTableV2RecordsRequest = z.infer<typeof CountTableV2RecordsRequest>
+
+export const CountTableV2RecordsResponse = z.object({
+    count: z.number(),
+})
+
+export type CountTableV2RecordsResponse = z.infer<typeof CountTableV2RecordsResponse>
 
 export const DeleteTableV2RecordsRequest = z.object({
     ids: z.array(z.string()),

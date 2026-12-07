@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, TableV2Field, TableV2FieldOption, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
+import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, spreadIfNotUndefined, TableV2Field, TableV2FieldOption, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
 import { EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
@@ -98,7 +98,7 @@ export const tableV2FieldService = {
     },
 
     async update({ projectId, tableExternalId, fieldExternalId, request }: UpdateParams): Promise<TableV2Field> {
-        const { name, position } = request
+        const { name, description, position } = request
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
             const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
@@ -112,7 +112,7 @@ export const tableV2FieldService = {
                     params: { message: `Field "${field.name}" is a ${field.type} Field, not ${request.type}. Send its own type; changing a Field's type is not supported yet.` },
                 })
             }
-            const changes = { ...spreadIfDefined('name', name) }
+            const changes = { ...spreadIfDefined('name', name), ...spreadIfNotUndefined('description', description) }
             if (Object.keys(changes).length > 0) {
                 await fieldRepo(manager).update({ id: field.id, tableId: table.id }, changes)
             }

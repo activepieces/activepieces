@@ -59,6 +59,23 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters })).toEqual(['Ann', 'carl'])
     })
 
+    it('counts with the same AND and OR groups as the list', async () => {
+        const ctx = await setupTable()
+        const filters = anyOf(
+            { fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Open' },
+            { fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Done' },
+            allOf(
+                { fieldExternalId: 'amount', operator: TableV2FilterOperator.GTE, value: 100 },
+                { fieldExternalId: 'due', operator: TableV2FilterOperator.LT, value: '2026-04-01' },
+            ),
+        )
+
+        expect(await names({ ctx, filters })).toEqual(['Ann', 'Bob 50% off', 'carl'])
+        const counted = await ctx.post('/v1/tables-v2/orders/records/count', { filters }, { query: { projectId: ctx.project.id } })
+        expect(counted.statusCode).toBe(StatusCodes.OK)
+        expect(counted.json()).toEqual({ count: 3 })
+    })
+
     it('skips empty groups', async () => {
         const ctx = await setupTable()
 
