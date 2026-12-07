@@ -8,7 +8,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { CheckCircle2Icon, LayoutGridIcon, PuzzleIcon } from 'lucide-react';
-import { ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
@@ -28,11 +28,13 @@ export const PieceSelectorPreview = ({
   config,
   pinnedPieces,
   pieceSetConfig,
-  headerAction,
+  initialTabKey,
   className,
 }: PieceSelectorPreviewProps) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTabKey, setSelectedTabKey] = useState<string | null>(null);
+  const [selectedTabKey, setSelectedTabKey] = useState<string | null>(
+    initialTabKey ?? null,
+  );
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
   const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
     includeHidden: false,
@@ -79,12 +81,6 @@ export const PieceSelectorPreview = ({
         className,
       )}
     >
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
-        <h2 className="text-base font-semibold text-gray-12">
-          {t('What builders see')}
-        </h2>
-        {headerAction}
-      </div>
       <div className="flex flex-col gap-3 border-b px-5 py-4">
         <SearchInput
           value={searchQuery}
@@ -312,6 +308,6 @@ type PieceSelectorPreviewProps = {
   config: PieceSelectorConfig | null;
   pinnedPieces: string[];
   pieceSetConfig: PieceSetConfig | null;
-  headerAction?: ReactNode;
+  initialTabKey?: string;
   className?: string;
 };
