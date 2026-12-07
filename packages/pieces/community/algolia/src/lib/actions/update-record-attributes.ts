@@ -4,7 +4,7 @@ import { algoliaAuth } from '../common/auth';
 import { partialUpdateAlgoliaRecord } from '../common/client';
 import { algoliaOutputSchemas } from '../common/output-schemas';
 import { algoliaProps } from '../common/props';
-import { parseAlgoliaRecord, parseRequiredString } from '../common/utils';
+import { parseAlgoliaRecord, parseRequiredId, parseRequiredString } from '../common/utils';
 
 export const updateRecordAttributesAction = createAction({
   auth: algoliaAuth,
@@ -49,7 +49,7 @@ export const updateRecordAttributesAction = createAction({
     return partialUpdateAlgoliaRecord({
       auth: context.auth,
       indexName: parseRequiredString(propsValue.indexName, 'Index Name'),
-      objectID: parseRequiredString(propsValue.objectID, 'Object ID'),
+      objectID: parseRequiredId(propsValue.objectID, 'Object ID'),
       attributes: parseAlgoliaRecord({ value: propsValue.attributes, fieldName: 'Attributes' }),
       createIfNotExists: propsValue.createIfNotExists === 'yes',
     });

@@ -21,7 +21,7 @@ export const algolia = createPiece({
   minimumSupportedRelease: '0.86.4',
   logoUrl: 'https://cdn.activepieces.com/pieces/algolia.png',
   categories: [PieceCategory.DEVELOPER_TOOLS],
-  authors: ['veri5ied'],
+  authors: ['veri5ied', 'OdaiAhmed99'],
   auth: algoliaAuth,
   actions: [
     saveRecordsAction,

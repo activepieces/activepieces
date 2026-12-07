@@ -45,6 +45,7 @@ const listIndicesSchema: OutputSchema = {
       ],
     },
     { key: 'count', label: 'Count', format: 'number' },
+    { key: 'hasMore', label: 'Has More', description: 'True when the application has more indices than the limit.' },
   ],
 };
 
@@ -92,14 +93,8 @@ const getIndexSettingsSchema: OutputSchema = {
     {
       key: 'settings',
       label: 'Settings',
-      children: [
-        { key: 'searchableAttributes', label: 'Searchable Attributes' },
-        { key: 'attributesForFaceting', label: 'Attributes For Faceting' },
-        { key: 'attributesToRetrieve', label: 'Attributes To Retrieve' },
-        { key: 'customRanking', label: 'Custom Ranking' },
-        { key: 'replicas', label: 'Replicas' },
-        { key: 'hitsPerPage', label: 'Hits Per Page', format: 'number' },
-      ],
+      dynamicKey: true,
+      description: 'Every setting Algolia returns for the index, such as searchableAttributes, attributesForFaceting, customRanking and replicas.',
     },
   ],
 };

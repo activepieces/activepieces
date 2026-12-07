@@ -4,7 +4,7 @@ import { algoliaAuth } from '../common/auth';
 import { getAlgoliaRecord } from '../common/client';
 import { algoliaOutputSchemas } from '../common/output-schemas';
 import { algoliaProps } from '../common/props';
-import { parseOptionalStringArray, parseRequiredString } from '../common/utils';
+import { parseOptionalStringArray, parseRequiredId, parseRequiredString } from '../common/utils';
 
 export const getRecordAction = createAction({
   auth: algoliaAuth,
@@ -36,7 +36,7 @@ export const getRecordAction = createAction({
     const record = await getAlgoliaRecord({
       auth: context.auth,
       indexName: parseRequiredString(propsValue.indexName, 'Index Name'),
-      objectID: parseRequiredString(propsValue.objectID, 'Object ID'),
+      objectID: parseRequiredId(propsValue.objectID, 'Object ID'),
       attributesToRetrieve: parseOptionalStringArray({
         value: propsValue.attributesToRetrieve,
         fieldName: 'Attributes To Retrieve',

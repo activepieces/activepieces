@@ -12,12 +12,18 @@ import {
   browseAlgoliaRecords,
   deleteAlgoliaRecordsByFilter,
   getAlgoliaRecord,
+  listAlgoliaIndices,
   mapAlgoliaError,
   partialUpdateAlgoliaRecord,
   saveAlgoliaRecords,
   searchAlgoliaRecords,
 } from '../src/lib/common/client';
-import { parseIntegerInRange, parseRequiredString } from '../src/lib/common/utils';
+import { parseIntegerInRange, parseOptionalStringArray, parseRequiredId, parseRequiredString, stripHighlights } from '../src/lib/common/utils';
+import { algolia } from '../src/index';
+import { algoliaAuth } from '../src/lib/common/auth';
+import { deleteRecordsByFilterAction } from '../src/lib/actions/delete-records-by-filter';
+import { getRecordAction } from '../src/lib/actions/get-record';
+import { listIndicesAction } from '../src/lib/actions/list-indices';
 
 const auth = { props: { applicationId: 'APP', apiKey: 'KEY' } };
 
@@ -227,5 +233,99 @@ describe('qa edge cases', () => {
     const result = await saveAlgoliaRecords({ auth, indexName: 'i', records: [{ a: 1 }] });
     expect(result.status).toBe('notPublished');
     expect(result.note).toContain('may still be applied');
+  });
+});
+
+function actionContext({ propsValue }: { propsValue: Record<string, unknown> }) {
+  return Object.assign(Object.create(null), { auth, propsValue });
+}
+
+function indexPage({ names, nbPages }: { names: string[]; nbPages: number }) {
+  return {
+    items: names.map((name) => ({ name, entries: 1, dataSize: 1, updatedAt: '2026-01-01T00:00:00Z' })),
+    nbPages,
+  };
+}
+
+describe('algolia actions and helpers', () => {
+  beforeEach(() => {
+    sendRequest.mockReset();
+  });
+
+  it('registers every action on the piece', () => {
+    expect(Object.keys(algolia.actions())).toEqual(
+      expect.arrayContaining([
+        'save-records',
+        'browse-records',
+        'delete-records',
+        'list_indices',
+        'search_records',
+        'get_record',
+        'update_record_attributes',
+        'delete_records_by_filter',
+        'get_index_settings',
+      ]),
+    );
+  });
+
+  it('pages index lists until nbPages and stops at the limit', async () => {
+    respondWith({ bodies: [indexPage({ names: ['a', 'b'], nbPages: 2 }), indexPage({ names: ['c'], nbPages: 2 })] });
+    const all = await listAlgoliaIndices({ auth, limit: 10 });
+    expect(all.map((index) => index.name)).toEqual(['a', 'b', 'c']);
+    expect(sendRequest).toHaveBeenCalledTimes(2);
+    expect(sendRequest.mock.calls[0][0].method).toBe('GET');
+    expect(sendRequest.mock.calls[1][0].queryParams).toEqual({ page: '1', hitsPerPage: '1000' });
+
+    sendRequest.mockReset();
+    respondWith({ bodies: [indexPage({ names: ['a', 'b', 'c'], nbPages: 5 })] });
+    expect(await listAlgoliaIndices({ auth, limit: 2 })).toHaveLength(2);
+    expect(sendRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('List Indices says when more indices exist than the limit', async () => {
+    respondWith({ bodies: [indexPage({ names: ['a', 'b', 'c'], nbPages: 1 })] });
+    const cut = await listIndicesAction.run(actionContext({ propsValue: { limit: 2 } }));
+    expect(cut).toMatchObject({ count: 2, hasMore: true });
+
+    respondWith({ bodies: [indexPage({ names: ['a', 'b'], nbPages: 1 })] });
+    const whole = await listIndicesAction.run(actionContext({ propsValue: { limit: 2 } }));
+    expect(whole).toMatchObject({ count: 2, hasMore: false });
+  });
+
+  it('Get Record keeps spaces that are part of the objectID', async () => {
+    respondWith({ bodies: [{ objectID: ' sku-1' }] });
+    await getRecordAction.run(actionContext({ propsValue: { indexName: 'i', objectID: ' sku-1' } }));
+    expect(sendRequest.mock.calls[0][0].method).toBe('GET');
+    expect(sendRequest.mock.calls[0][0].url).toBe('https://APP.algolia.net/1/indexes/i/%20sku-1');
+    expect(parseRequiredId(' a ', 'Object ID')).toBe(' a ');
+    expect(() => parseRequiredId('  ', 'Object ID')).toThrow('Object ID is required.');
+  });
+
+  it('marks Delete Records by Filter as not idempotent', () => {
+    expect(deleteRecordsByFilterAction.aiMetadata?.idempotent).toBe(false);
+  });
+
+  it('parses optional attribute lists', () => {
+    expect(parseOptionalStringArray({ value: [' title ', '', 'price'], fieldName: 'A' })).toEqual(['title', 'price']);
+    expect(parseOptionalStringArray({ value: [], fieldName: 'A' })).toBeUndefined();
+    expect(parseOptionalStringArray({ value: undefined, fieldName: 'A' })).toBeUndefined();
+  });
+
+  it('strips only top-level highlight keys', () => {
+    expect(stripHighlights({ objectID: '1', _highlightResult: {}, _snippetResult: {}, nested: { _highlightResult: 1 } })).toEqual({
+      objectID: '1',
+      nested: { _highlightResult: 1 },
+    });
+  });
+
+  it('tells a rejected key apart from an unreachable application', async () => {
+    const server = Object.assign(Object.create(null), { apiUrl: 'http://localhost', publicUrl: 'http://localhost' });
+    sendRequest.mockRejectedValueOnce(httpError({ status: 403, body: { message: 'Invalid Application-ID or API key' } }));
+    const rejected = await algoliaAuth.validate?.({ auth: { applicationId: 'APP', apiKey: 'KEY' }, server });
+    expect(rejected).toMatchObject({ valid: false, error: expect.stringContaining('lacks the listIndexes ACL') });
+
+    sendRequest.mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND'));
+    const unreachable = await algoliaAuth.validate?.({ auth: { applicationId: 'APP', apiKey: 'KEY' }, server });
+    expect(unreachable).toMatchObject({ valid: false, error: expect.stringContaining('Could not reach Algolia') });
   });
 });

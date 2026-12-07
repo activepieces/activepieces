@@ -334,7 +334,7 @@ async function sendBatches({
         throw error;
       }
       throw new Error(
-        `${error.message} The first ${start} of ${requests.length} records were already sent in earlier batches.`,
+        `${error.message.replace(/\.?$/, '.')} The first ${start} of ${requests.length} records were already sent in earlier batches.`,
       );
     }
 

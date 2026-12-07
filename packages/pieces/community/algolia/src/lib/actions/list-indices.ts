@@ -8,12 +8,12 @@ import { parseIntegerInRange } from '../common/utils';
 export const listIndicesAction = createAction({
   auth: algoliaAuth,
   name: 'list_indices',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'List Indices',
   description: 'Lists the indices in your Algolia application.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Lists the indices in the connected Algolia application with their record count, data size in bytes, last update time, and primary/replica links. Use this first to find the exact index name to pass to the other Algolia tools. Read-only and idempotent.',
+    description: 'Lists the indices in the connected Algolia application with their record count, data size in bytes, last update time, and primary/replica links. Use this first to find the exact index name to pass to the other Algolia tools. hasMore is true when the application has more indices than the limit; raise the limit to see them. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: algoliaOutputSchemas.listIndices,
@@ -33,7 +33,8 @@ export const listIndicesAction = createAction({
       max: 10_000,
       defaultValue: 100,
     });
-    const indices = await listAlgoliaIndices({ auth: context.auth, limit });
+    const fetched = await listAlgoliaIndices({ auth: context.auth, limit: limit + 1 });
+    const indices = fetched.slice(0, limit);
 
     return {
       indices: indices.map((index) => ({
@@ -45,6 +46,7 @@ export const listIndicesAction = createAction({
         ...(index.replicas ? { replicas: index.replicas } : {}),
       })),
       count: indices.length,
+      hasMore: fetched.length > limit,
     };
   },
 });
