@@ -3,6 +3,7 @@ import {
   PieceSelectorConfig,
   PieceSelectorTabConfig,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import {
   ActivityIcon,
   AppWindowIcon,
@@ -220,6 +221,29 @@ const getBuiltinTabDisplay = (
 ): { defaultLabel: string; defaultIconKey: string } | undefined =>
   builtinTab ? BUILTIN_TAB_DISPLAY[builtinTab] : undefined;
 
+const getTabName = (tab: PieceSelectorTabConfig): string => {
+  const display = getBuiltinTabDisplay(tab.builtinTab);
+  return tab.title || (display ? t(display.defaultLabel) : t('Tab name'));
+};
+
+const getTabPieceNames = ({
+  tab,
+  pinnedPieces,
+}: {
+  tab: PieceSelectorTabConfig;
+  pinnedPieces: string[];
+}): string[] => {
+  if (tab.builtinTab === 'EXPLORE') {
+    return pinnedPieces;
+  }
+  return [
+    ...new Set([
+      ...(tab.pieceNames ?? []),
+      ...(tab.sections ?? []).flatMap((section) => section.pieceNames),
+    ]),
+  ];
+};
+
 const getCustomTab = ({
   config,
   customTabId,
@@ -243,6 +267,8 @@ export const pieceSelectorCustomization = {
   getCustomTab,
   getDefaultTabConfigs,
   getBuiltinTabDisplay,
+  getTabName,
+  getTabPieceNames,
   getRandomIconKey,
   renderIcon,
 };
