@@ -72,7 +72,11 @@ async function syncOne({ version, readNotes, ops, dryRun }: { version: string } 
         ops.log(`${version}: the GitHub Release is a draft, skipped.`)
         return 'skipped'
     }
-    const notes = readNotes({ version })
+    const { data: notes, error: readError } = tryCatchSync(() => readNotes({ version }))
+    if (readError !== null) {
+        ops.log(`::error::${version}: could not read the release note file: ${readError.message}`)
+        return 'failed'
+    }
     const { data: next, error } = tryCatchSync(() => applyWrittenNotes({ body: release.body, notes }))
     if (next === null) {
         ops.log(`::error::${version}: ${error.message}`)
