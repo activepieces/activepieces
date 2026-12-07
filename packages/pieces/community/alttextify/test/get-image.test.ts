@@ -31,6 +31,22 @@ describe('get-image', () => {
     });
   });
 
+  it('reports an unknown asset id when AltTextify returns an empty body', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: null });
+    await expect(runGet({ assetId: 'missing' })).rejects.toThrow('no image with this asset ID');
+  });
+
+  it('sends the API key without surrounding spaces', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({
+      status: 200,
+      headers: {},
+      body: { asset_id: 'a', alt_text: 'x' },
+    });
+    const context = { auth: { secret_text: ' key \n' }, propsValue: { asset_id: 'a' } };
+    await Reflect.apply(getImageAction.run, undefined, [context]);
+    expect(send.mock.calls[0][0].headers).toMatchObject({ 'X-API-Key': 'key' });
+  });
+
   it('passes through a DELETED status', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({
       status: 200,

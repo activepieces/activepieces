@@ -13,7 +13,7 @@ export const alttextifyAuth = PieceAuth.SecretText({
       await httpClient.sendRequest({
         method: HttpMethod.GET,
         url: `${ALTTEXTIFY_BASE_URL}/image`,
-        headers: { 'X-API-Key': auth, Accept: 'application/json' },
+        headers: { 'X-API-Key': auth.trim(), Accept: 'application/json' },
         queryParams: { page: '1', limit: '1' },
       }, { dispatcher });
       return { valid: true };

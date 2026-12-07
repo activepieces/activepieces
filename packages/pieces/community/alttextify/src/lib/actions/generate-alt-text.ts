@@ -1,11 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { alttextifyAuth } from '../common/auth';
-import { alttextifyApi, AlttextifyError, AlttextifyImage, toDataUri } from '../common/client';
+import { alttextifyApi, AlttextifyError, AlttextifyImage, normalizeImage, toDataUri } from '../common/client';
 import { alttextifySchemas } from '../common/schemas';
 
 const MATCH_WINDOW_MS = 2000;
-const FALLBACK_WINDOW_MS = 30000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|gif|bmp|webp|avif|svg)$/i;
 
@@ -195,11 +194,9 @@ export const generateAltTextAction = createAction({
       job_id: response.asset_id,
       alt_text: altText,
       created_at: stored?.created_at ?? createdAt,
-      note: match?.exact
+      note: match
         ? null
-        : match
-          ? 'Matched the stored image by time only (alt text differed); if other images were generated at the same moment, check asset_id with List Images.'
-          : 'Could not find the stored image record, so asset_id is the job ID. Use List Images to find the record.',
+        : 'Could not find the stored image record, so asset_id is the job ID. Use List Images to find the record.',
     };
   },
 });
@@ -234,16 +231,13 @@ async function findStoredImage({
     })
     .sort((a, b) => a.distance - b.distance);
   const exact = withDistance.find(
-    (entry) => entry.distance <= MATCH_WINDOW_MS && firstAltText(entry.image) === altText,
+    (entry) => entry.distance <= MATCH_WINDOW_MS && storedAltText(entry.image) === altText,
   );
-  if (exact) return { image: exact.image, exact: true };
-  const closest = withDistance[0];
-  return closest && closest.distance <= FALLBACK_WINDOW_MS ? { image: closest.image, exact: false } : undefined;
+  return exact ? { image: exact.image, exact: true } : undefined;
 }
 
-function firstAltText(image: AlttextifyImage): string {
-  if (Array.isArray(image.alt_text)) return image.alt_text[0] ?? '';
-  return image.alt_text ?? '';
+function storedAltText(image: AlttextifyImage): string {
+  return normalizeImage(image).alt_text;
 }
 
 function approximateBytes(dataUri: string): number {

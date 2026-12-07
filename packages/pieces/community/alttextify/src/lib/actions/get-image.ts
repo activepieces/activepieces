@@ -35,6 +35,9 @@ export const getImageAction = createAction({
       path: `/image/${encodeURIComponent(assetId)}`,
       operation: 'get image',
     });
+    if (image === null || typeof image !== 'object' || !image.asset_id) {
+      throw new Error('AltTextify has no image with this asset ID.');
+    }
     return normalizeImage(image);
   },
 });

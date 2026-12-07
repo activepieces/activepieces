@@ -149,7 +149,26 @@ describe('generate-alt-text', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('notes a time-only match when the alt text differs', async () => {
+  it('matches a stored record with several alt texts', async () => {
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: {},
+        body: { asset_id: 'job1', alt_text: ['A dog', 'A brown dog'], created_at: '2025-03-21T08:39:29.751Z' },
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: {},
+        body: [
+          { asset_id: 'other', alt_text: ['A cat'], created_at: '2025-03-21T08:39:29.801Z' },
+          { asset_id: 'real', alt_text: ['A dog', 'A brown dog'], created_at: '2025-03-21T08:39:30.000Z' },
+        ],
+      });
+    const output = await runGenerate({ props: { image_url: 'https://x.test/a.jpg' } });
+    expect(output).toMatchObject({ asset_id: 'real', job_id: 'job1', alt_text: 'A dog\nA brown dog', note: null });
+  });
+
+  it('keeps the job id when only a record with other alt text is near in time', async () => {
     vi.spyOn(httpClient, 'sendRequest')
       .mockResolvedValueOnce({
         status: 200,
@@ -162,7 +181,7 @@ describe('generate-alt-text', () => {
         body: [{ asset_id: 'near', alt_text: ['Something else'], created_at: '2025-03-21T08:39:40.000Z' }],
       });
     const output = await runGenerate({ props: { image_url: 'https://x.test/a.jpg' } });
-    expect(output).toMatchObject({ asset_id: 'near', job_id: 'job1' });
-    expect(output.note).toContain('Matched the stored image by time only');
+    expect(output).toMatchObject({ asset_id: 'job1', job_id: 'job1' });
+    expect(output.note).toContain('Could not find');
   });
 });

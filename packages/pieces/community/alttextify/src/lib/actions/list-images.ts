@@ -7,6 +7,7 @@ import { alttextifySchemas } from '../common/schemas';
 const PAGE_SIZE = 100;
 const DEFAULT_MAX_RESULTS = 25;
 const MAX_RESULTS_CAP = 500;
+const MAX_PAGES = 10;
 
 async function fetchImages({
   apiKey,
@@ -19,7 +20,7 @@ async function fetchImages({
   const seen = new Set<string>();
   const pageSize = Math.min(PAGE_SIZE, maxResults);
   let page = 1;
-  while (images.length < maxResults) {
+  while (images.length < maxResults && page <= MAX_PAGES) {
     const batch = await alttextifyApi.request<AlttextifyImage[]>({
       apiKey,
       method: HttpMethod.GET,
@@ -28,13 +29,14 @@ async function fetchImages({
       operation: 'list images',
     });
     const items = Array.isArray(batch) ? batch : [];
+    const before = images.length;
     for (const item of items) {
       if (images.length >= maxResults) break;
       if (seen.has(item.asset_id)) continue;
       seen.add(item.asset_id);
       images.push(normalizeImage(item));
     }
-    if (items.length < pageSize) break;
+    if (items.length < pageSize || images.length === before) break;
     page += 1;
   }
   return images;

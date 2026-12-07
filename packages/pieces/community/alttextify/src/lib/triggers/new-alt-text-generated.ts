@@ -6,7 +6,7 @@ import { alttextifySchemas } from '../common/schemas';
 
 const STATE_KEY = 'alttextify_new_alt_text_state';
 const PAGE_SIZE = 100;
-const MAX_SCAN_PAGES = 100;
+const MAX_SCAN_PAGES = 20;
 const MAX_ITEMS_PER_POLL = 100;
 
 async function fetchPage({ apiKey, page, limit }: { apiKey: string; page: number; limit: number }): Promise<AlttextifyImage[]> {
@@ -121,8 +121,8 @@ export const newAltTextGeneratedTrigger = createTrigger({
     const state = await seedState({ apiKey: context.auth.secret_text });
     await context.store.put<PollState>(STATE_KEY, state);
   },
-  async onDisable(context) {
-    await context.store.delete(STATE_KEY);
+  async onDisable() {
+    return;
   },
   async test(context) {
     const items = await fetchPage({ apiKey: context.auth.secret_text, page: 1, limit: 5 });

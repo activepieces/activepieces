@@ -29,7 +29,7 @@ async function request<T>({
       method,
       url: `${ALTTEXTIFY_BASE_URL}${path}`,
       headers: {
-        'X-API-Key': apiKey,
+        'X-API-Key': apiKey.trim(),
         Accept: 'application/json',
       },
       body,
@@ -56,7 +56,7 @@ function mapError({
     const vendorMessage = readVendorMessage(vendorBody);
     const message =
       status >= 500
-        ? `AltTextify failed to process the request (HTTP ${status}). Try again or use another image; no alt text was generated.`
+        ? `AltTextify ${operation} failed (HTTP ${status}): ${vendorMessage ?? 'AltTextify had an internal error. Try again later.'}`
         : `AltTextify ${operation} failed (HTTP ${status}): ${describeStatus({ status, vendorMessage })}`;
     return new AlttextifyError({ message, responseBody: vendorBody, httpStatus: status });
   }

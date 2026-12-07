@@ -132,8 +132,8 @@ describe('new-alt-text-generated', () => {
         })),
       };
     });
-    await expect(runTrigger({ store })).rejects.toThrow('More than 10,000 new AltTextify images');
-    expect(send).toHaveBeenCalledTimes(100);
+    await expect(runTrigger({ store })).rejects.toThrow('More than 2,000 new AltTextify images');
+    expect(send).toHaveBeenCalledTimes(20);
     expect(store.put).not.toHaveBeenCalled();
   });
 
@@ -156,6 +156,14 @@ describe('new-alt-text-generated', () => {
     expect(call).toBe(13);
     expect(items).toHaveLength(100);
     expect(items[0].asset_id).toBe('id-1199');
+  });
+
+  it('keeps the state when the trigger is disabled', async () => {
+    const existing = { cursorMs: 123, seenIds: ['a'] };
+    const store = makeStore({ initial: { [KEY]: existing } });
+    await Reflect.apply(newAltTextGeneratedTrigger.onDisable, undefined, [{ auth: { secret_text: 'key' }, store, propsValue: {} }]);
+    expect(store.delete).not.toHaveBeenCalled();
+    expect(store.data[KEY]).toEqual(existing);
   });
 
   it('keeps existing state on republish', async () => {

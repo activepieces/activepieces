@@ -54,13 +54,13 @@ describe('error mapping', () => {
     ).rejects.toThrow('(HTTP 400): body/image Invalid image format. (FST_ERR_VALIDATION)');
   });
 
-  it('explains a 500 as a processing failure', async () => {
+  it('names the operation and the vendor message on a 500', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError({}, { status: 500, responseBody: { error: 'InternalServerError', message: 'internal server error' } }),
     );
     await expect(
       alttextifyApi.request({ apiKey: 'k', method: HttpMethod.POST, path: '/image/url', operation: 'generate alt text' }),
-    ).rejects.toThrow('AltTextify failed to process the request (HTTP 500)');
+    ).rejects.toThrow('AltTextify generate alt text failed (HTTP 500): internal server error (InternalServerError)');
   });
 
   it('falls back to a status hint without a vendor body', async () => {
