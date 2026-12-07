@@ -151,6 +151,11 @@ function DataGridViewport<TData extends RowData>({
     table.options.enableRowSelection !== false &&
     leafColumns.some((column) => column.id === 'select');
 
+  const slotOrderedVirtualRows = [...virtualRows].sort(
+    (first, second) =>
+      getVirtualRowKey(first.index) - getVirtualRowKey(second.index),
+  );
+
   const measureRow =
     table.getRowHeight() === 'auto' ? rowVirtualizer.measureElement : null;
   const rowContext = React.useMemo(
@@ -248,7 +253,7 @@ function DataGridViewport<TData extends RowData>({
           }
         >
           <DataGridRowContext value={rowContext}>
-            {virtualRows.map((virtualItem) => {
+            {slotOrderedVirtualRows.map((virtualItem) => {
               const row = rows[virtualItem.index];
               if (!row) return null;
 
