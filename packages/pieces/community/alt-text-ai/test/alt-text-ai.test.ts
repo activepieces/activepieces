@@ -292,12 +292,12 @@ describe('fix-loop regressions', () => {
   it('reads keywords mapped as a JSON string or a single string', () => {
     const body = buildGenerateBody({
       imageUrl: 'https://x.test/a.jpg',
-      keywords: '["red shoe", " leather "]' as unknown as unknown[],
-      negativeKeywords: 'blurry' as unknown as unknown[],
+      keywords: '["red shoe", " leather "]',
+      negativeKeywords: 'blurry',
     });
     expect(body['keywords']).toEqual(['red shoe', 'leather']);
     expect(body['negative_keywords']).toEqual(['blurry']);
-    expect(buildGenerateBody({ imageUrl: 'https://x.test/a.jpg', keywords: '  ' as unknown as unknown[] })['keywords']).toBeUndefined();
+    expect(buildGenerateBody({ imageUrl: 'https://x.test/a.jpg', keywords: '  ' })['keywords']).toBeUndefined();
   });
 
   it('sets the existing-image note for an old created_at, but not when Overwrite Existing is Yes', async () => {
@@ -313,7 +313,12 @@ describe('fix-loop regressions', () => {
 
   it('connection check says Invalid API Key only on 401/403', async () => {
     const { altTextAiAuth } = await import('../src/lib/common/auth');
-    const validate = altTextAiAuth.validate as unknown as (params: { auth: string }) => Promise<{ valid: boolean; error?: string }>;
+    const validator = altTextAiAuth.validate;
+    if (!validator) {
+      throw new Error('validate missing');
+    }
+    const server = { apiUrl: 'http://localhost', publicUrl: 'http://localhost', mintOidcToken: async () => '' };
+    const validate = ({ auth }: { auth: string }) => validator({ auth, server });
     vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => ({ status: 200, headers: {}, body: {} }));
     expect(await validate({ auth: 'k' })).toEqual({ valid: true });
     vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
@@ -323,10 +328,10 @@ describe('fix-loop regressions', () => {
     vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
       throw httpError({ status: 503, body: {} });
     });
-    expect((await validate({ auth: 'k' })).error).toBe('Could not reach AltText.ai to verify the API key (status 503). Please try again.');
+    expect(await validate({ auth: 'k' })).toEqual({ valid: false, error: 'Could not reach AltText.ai to verify the API key (status 503). Please try again.' });
     vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => {
       throw new Error('ECONNRESET');
     });
-    expect((await validate({ auth: 'k' })).error).toBe('Could not reach AltText.ai to verify the API key. Please try again.');
+    expect(await validate({ auth: 'k' })).toEqual({ valid: false, error: 'Could not reach AltText.ai to verify the API key. Please try again.' });
   });
 });

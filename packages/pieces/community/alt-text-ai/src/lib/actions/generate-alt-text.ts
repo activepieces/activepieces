@@ -188,8 +188,8 @@ type GenerateProps = {
   imageUrl?: string;
   image?: unknown;
   lang?: string;
-  keywords?: unknown[];
-  negativeKeywords?: unknown[];
+  keywords?: unknown;
+  negativeKeywords?: unknown;
   keywordSource?: string;
   gptPrompt?: string;
   ecommProduct?: string;
