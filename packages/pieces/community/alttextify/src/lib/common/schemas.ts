@@ -42,9 +42,18 @@ const deleteImageOutputSchema: OutputSchema = {
   ],
 };
 
+const customApiCallOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+  ],
+};
+
 export const alttextifySchemas = {
   generate: generateOutputSchema,
   image: imageOutputSchema,
   listImages: listImagesOutputSchema,
   deleteImage: deleteImageOutputSchema,
+  customApiCall: customApiCallOutputSchema,
 };

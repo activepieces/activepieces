@@ -2,6 +2,7 @@ import { createCustomApiCallAction, httpClient, HttpMethod, HttpRequest, toFails
 import { createAction } from '@activepieces/pieces-framework';
 import { alttextifyAuth } from '../common/auth';
 import { ALTTEXTIFY_BASE_URL, verifiedTlsDispatcher } from '../common/client';
+import { alttextifySchemas } from '../common/schemas';
 
 const base = createCustomApiCallAction({
   auth: alttextifyAuth,
@@ -18,6 +19,7 @@ export const customApiCallAction = createAction({
   classification: 'WRITE',
   props: base.props,
   propertyGroups: base.propertyGroups,
+  outputSchema: alttextifySchemas.customApiCall,
   async run({ auth, propsValue, files }) {
     const binary = propsValue['response_is_binary'] === true;
     const timeout = propsValue['timeout'];
