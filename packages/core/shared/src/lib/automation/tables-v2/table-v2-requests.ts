@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -119,12 +119,22 @@ export const tableV2FilterGroup = {
     isGroup,
 }
 
+export const TableV2SortKey = z.object({
+    fieldExternalId: z.string(),
+    order: z.enum(TableV2SortOrder),
+})
+
+export type TableV2SortKey = z.infer<typeof TableV2SortKey>
+
 export const ListTableV2RecordsRequest = z.object({
     limit: z.number().optional(),
     filters: TableV2FilterGroup
         .refine((group) => depthOf(group) <= TABLE_V2_FILTER_LIMITS.maxDepth, formErrors.filterTooDeep)
         .refine((group) => conditionsOf(group).length <= TABLE_V2_FILTER_LIMITS.maxConditions, formErrors.tooManyFilterConditions)
         .optional(),
+    sort: z.array(TableV2SortKey).max(TABLE_V2_SORT_LIMITS.maxKeys, formErrors.tooManySortKeys).optional(),
+    fieldExternalIds: z.array(z.string()).optional(),
+    cursor: z.string().optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>

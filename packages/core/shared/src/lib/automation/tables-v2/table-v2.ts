@@ -83,6 +83,11 @@ export enum TableV2FilterGroupOperator {
     OR = 'or',
 }
 
+export enum TableV2SortOrder {
+    ASC = 'ASC',
+    DESC = 'DESC',
+}
+
 export const TABLE_V2_FILTER_LIMITS = {
     maxConditions: 300,
     maxDepth: 3,
@@ -121,6 +126,10 @@ export const TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE: Record<FieldType, TableV2F
     [FieldType.DATE]: COMPARISON_FILTER_OPERATORS,
     [FieldType.DATETIME]: COMPARISON_FILTER_OPERATORS,
 }
+
+export const TABLE_V2_SORT_LIMITS = {
+    maxKeys: 10,
+} as const
 
 export const TABLE_V2_OPTION_LIMITS = {
     maxLength: 255,

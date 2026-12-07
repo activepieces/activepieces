@@ -4,6 +4,7 @@ import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { tableV2RecordService } from '../../../../src/app/tables-v2/record/table-v2-record.service'
+import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
 import { tableV2Errors } from '../../../../src/app/tables-v2/table-v2-errors'
 import { createTestContext } from '../../../helpers/test-context'
@@ -104,8 +105,10 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const [added] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann', [fields.amount]: 1 }] })
         const update = (values: Record<string, unknown>) => tableV2RecordService.update({ projectId: project.id, tableExternalId, recordId: added.id, fields: values, typecast: false, log: app!.log })
+        expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(false)
 
         const changed = await update({ [fields.amount]: 2 })
+        expect(await isUpdatedAfterCreated({ tableExternalId, recordId: added.id })).toBe(true)
         const same = await update({ [fields.amount]: 2.0, [fields.name]: 'Ann' })
 
         expect(changed.changed).toBe(true)
@@ -175,6 +178,15 @@ async function optionId({ fieldExternalId, value }: { fieldExternalId: string, v
         [fieldExternalId, value],
     )
     return rows[0].id
+}
+
+async function isUpdatedAfterCreated({ tableExternalId, recordId }: { tableExternalId: string, recordId: string }): Promise<boolean> {
+    const tables: { id: string }[] = await databaseConnection().query('SELECT "id" FROM "table_v2" WHERE "externalId" = $1', [tableExternalId])
+    const rows: { isUpdatedAfterCreated: boolean }[] = await databaseConnection().query(
+        `SELECT "updated" > "created" AS "isUpdatedAfterCreated" FROM ${sqlNames.dataTable(tables[0].id)} WHERE "id" = $1`,
+        [recordId],
+    )
+    return rows[0].isUpdatedAfterCreated
 }
 
 async function recordCount(tableExternalId: string): Promise<number> {

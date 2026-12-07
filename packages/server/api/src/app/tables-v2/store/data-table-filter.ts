@@ -178,6 +178,7 @@ const FALSE: SqlCondition = { sql: 'FALSE', parameters: {} }
 
 export const dataTableFilter = {
     toWhere,
+    and,
 }
 
 type SqlParameters = Record<string, unknown>

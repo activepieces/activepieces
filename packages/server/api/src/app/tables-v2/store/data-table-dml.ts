@@ -1,7 +1,9 @@
-import { FieldType, isNil } from '@activepieces/shared'
+import { FieldType, isNil, unique } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { TableV2Entity } from '../table/table-v2.entity'
+import { dataTableCursor } from './data-table-cursor'
 import { DataField, DataFilterGroup, dataTableFilter } from './data-table-filter'
+import { CursorStartAfterValues, DataPagePosition, DataSortKey, dataTableOrder, PageDirection } from './data-table-order'
 import { sqlNames } from './sql-names'
 
 async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
@@ -51,14 +53,28 @@ async function getRow({ manager, tableId, fields, recordId }: GetRowParams): Pro
     return row ?? null
 }
 
-async function listRows({ manager, tableId, fields, filters, limit }: ListRowsParams): Promise<DataRow[]> {
+async function listRows({ manager, tableId, fields, returnFields, filters, sort, position, limit }: ListRowsParams): Promise<DataPageRow[]> {
+    const orderByExpressions = dataTableOrder.buildOrderByExpressions({ sort, pageDirection: position?.pageDirection ?? PageDirection.NEXT })
     const where = dataTableFilter.toWhere({ filters, fields })
-    return selectRows({ manager, source: sqlNames.dataTablePath(tableId), fields })
-        .where(where.sql, where.parameters)
-        .orderBy(`${ROW}."created"`)
-        .addOrderBy(`${ROW}."seq"`)
+    const condition = isNil(position)
+        ? where
+        : dataTableFilter.and([where, dataTableCursor.buildCursorCondition({ sort, orderByExpressions, startAfterValues: position.startAfterValues })])
+    const query = selectRows({
+        manager,
+        source: sqlNames.dataTablePath(tableId),
+        fields: returnFields,
+        sortedDropdownFieldIds: sort.filter((key) => key.type === FieldType.STATIC_DROPDOWN).map((key) => key.fieldId),
+    })
+        .where(condition.sql, condition.parameters)
         .limit(limit)
-        .getRawMany<DataRow>()
+    for (const { sql, alias } of orderByExpressions) {
+        query.addSelect(`CAST(${sql} AS text)`, alias)
+    }
+    for (const { sql, order, emptyValues } of orderByExpressions) {
+        query.addOrderBy(sql, order, emptyValues)
+    }
+    const rows = await query.getRawMany<DataRow>()
+    return rows.map((row) => ({ row, cursorStartAfterValues: dataTableCursor.readCursorStartAfterValues({ row, sort }) }))
 }
 
 async function updateRow({ manager, tableId, fields, recordId, values }: UpdateRowParams): Promise<DataRow | null> {
@@ -125,7 +141,7 @@ async function lockRecordCount({ manager, tableId }: DataTableParams): Promise<n
     return counter?.recordCount ?? null
 }
 
-function selectRows({ manager, source, fields }: SelectRowsParams): SelectQueryBuilder<ObjectLiteral> {
+function selectRows({ manager, source, fields, sortedDropdownFieldIds = [] }: SelectRowsParams): SelectQueryBuilder<ObjectLiteral> {
     const returnedDropdownFieldIds = fields.filter((field) => field.type === FieldType.STATIC_DROPDOWN).map((field) => field.id)
     const query = manager.createQueryBuilder()
         .select(`${ROW}."id"`, 'id')
@@ -135,7 +151,7 @@ function selectRows({ manager, source, fields }: SelectRowsParams): SelectQueryB
     for (const field of fields) {
         query.addSelect(fieldSelect(field), field.id)
     }
-    for (const fieldId of returnedDropdownFieldIds) {
+    for (const fieldId of unique([...returnedDropdownFieldIds, ...sortedDropdownFieldIds])) {
         query.leftJoin(sqlNames.OPTION_TABLE, sqlNames.optionJoinAliasName(fieldId), `${sqlNames.optionJoinAlias(fieldId)}."id" = ${ROW}.${sqlNames.field(fieldId)}`)
     }
     return query
@@ -183,6 +199,11 @@ export type DataRow = Record<string, unknown> & {
     updated: string
 }
 
+export type DataPageRow = {
+    row: DataRow
+    cursorStartAfterValues: CursorStartAfterValues
+}
+
 type DataTableParams = {
     manager: EntityManager
     tableId: string
@@ -190,7 +211,10 @@ type DataTableParams = {
 
 type ListRowsParams = DataTableParams & {
     fields: DataField[]
+    returnFields: DataField[]
     filters: DataFilterGroup | undefined
+    sort: DataSortKey[]
+    position: DataPagePosition | null
     limit: number
 }
 
@@ -198,6 +222,7 @@ type SelectRowsParams = {
     manager: EntityManager
     source: string
     fields: DataField[]
+    sortedDropdownFieldIds?: string[]
 }
 
 type IncreaseRecordCountParams = DataTableParams & {

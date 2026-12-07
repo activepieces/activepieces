@@ -1,11 +1,14 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterGroup, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterGroup, TableV2Record, TableV2SortKey, TableWebhookEventType, tryCatch } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
+import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { dataTableDml } from '../store/data-table-dml'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
+import { tableV2Errors } from '../table-v2-errors'
+import { recordCursor, RecordSortKey } from './record-cursor'
 import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
 import { tableV2RecordEvents } from './table-v2-record-events'
@@ -60,20 +63,30 @@ export const tableV2RecordService = {
         })
     },
 
-    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters }: ListParams): Promise<SeekPage<TableV2Record>> {
+    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters, sort = [], fieldExternalIds, cursor }: ListParams): Promise<SeekPage<TableV2Record>> {
         assertCountWithinRange({ count: limit, max: MAX_PAGE_SIZE })
         return tablesDatabase.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.listRows({
+                const returnFields = pickReturnedFields({ fieldExternalIds, fields })
+                const sortWithFieldIds = sortWithInternalFieldIds({ sort, fields })
+                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: { tableExternalId, sort: sortWithFieldIds } })
+                const { data: pageRows, error } = await tryCatch(() => dataTableDml.listRows({
                     manager,
                     tableId: table.id,
                     fields,
+                    returnFields,
                     filters: recordFilters.withInternalFieldIds({ filters, fields }),
-                    limit,
-                })
-                return { data: recordValues.keyByExternalId({ rows, fields }), next: null, previous: null }
+                    sort: sortWithFieldIds,
+                    position,
+                    limit: limit + 1,
+                }))
+                if (error !== null) {
+                    throw !isNil(position) && tableV2Errors.isDataException(error) ? tableV2Errors.invalidCursor() : error
+                }
+                const page = recordCursor.toPage({ pageRows, limit, position, tableExternalId, sort: sortWithFieldIds })
+                return paginationHelper.createPage(recordValues.keyByExternalId({ rows: page.rows, fields: returnFields }), page.cursor)
             },
         })
     },
@@ -135,6 +148,34 @@ async function loadTable({ manager, projectId, tableExternalId }: LoadTableParam
     return { table, fields }
 }
 
+function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): RecordSortKey[] {
+    const sortedFieldExternalIds = sort.map((key) => key.fieldExternalId)
+    const repeatedFieldExternalId = sortedFieldExternalIds.find((externalId, index) => sortedFieldExternalIds.indexOf(externalId) !== index)
+    if (!isNil(repeatedFieldExternalId)) {
+        throw tableV2Errors.invalidListRequest(`The sort names the Field "${repeatedFieldExternalId}" more than once.`)
+    }
+    return sort.map((key) => {
+        const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId })
+        return { fieldExternalId: key.fieldExternalId, fieldId: field.id, type: field.type, order: key.order }
+    })
+}
+
+function pickReturnedFields({ fieldExternalIds, fields }: { fieldExternalIds: string[] | undefined, fields: TableV2Field[] }): TableV2Field[] {
+    if (isNil(fieldExternalIds)) {
+        return fields
+    }
+    const requestedFieldIdsToBeInResponse = new Set(fieldExternalIds.map((externalId) => getFieldByExternalIdOrThrow({ fields, externalId }).id))
+    return fields.filter((field) => requestedFieldIdsToBeInResponse.has(field.id))
+}
+
+function getFieldByExternalIdOrThrow({ fields, externalId }: { fields: TableV2Field[], externalId: string }): TableV2Field {
+    const field = fields.find((candidate) => candidate.externalId === externalId)
+    if (isNil(field)) {
+        throw tableV2Errors.invalidListRequest(`The Field "${externalId}" is not in this Table.`)
+    }
+    return field
+}
+
 function assertCountWithinRange({ count, max }: { count: number, max: number }): void {
     if (!Number.isInteger(count) || count < 1 || count > max) {
         throw new ActivepiecesError({
@@ -177,6 +218,9 @@ type ListParams = {
     tableExternalId: string
     limit?: number
     filters?: TableV2FilterGroup
+    sort?: TableV2SortKey[]
+    fieldExternalIds?: string[]
+    cursor?: string
 }
 
 type UpdateParams = {
