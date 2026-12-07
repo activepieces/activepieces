@@ -6,28 +6,29 @@ const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 const MAX_ITEMS = 1000;
 
 export const shopperProps = {
-  email: Property.ShortText({ displayName: 'Customer Email', description: 'Email of the customer. Either this or Drip Person ID is required.', required: false }),
-  personId: Property.ShortText({ displayName: 'Drip Person ID', description: 'Drip subscriber ID of the customer. Used instead of the email when both are given.', required: false }),
+  email: Property.ShortText({ displayName: 'Customer Email', description: 'Required unless Drip Person ID is set.', placeholder: 'jane@example.com', required: false, width: 'half' }),
+  personId: Property.ShortText({ displayName: 'Drip Person ID', description: 'Used instead of the email when both are set.', required: false, width: 'half' }),
   provider: Property.ShortText({
     displayName: 'Provider',
-    description: 'Lower snake_case name of the store platform, e.g. shopify or my_store. Drip treats provider + ID as the unique key.',
+    description: 'Store platform in lower snake_case. Provider + ID identify the record.',
+    placeholder: 'shopify',
     required: true,
     defaultValue: 'activepieces',
   }),
   initialStatus: Property.StaticDropdown({
     displayName: 'New Person Status',
-    description: 'Status for a person Drip creates from this activity. Drip subscribes them (active) when left empty; choose Unsubscribed if they have not consented to marketing.',
+    description: 'For new people only. Pick Unsubscribed if they have not opted in.',
     required: false,
     options: {
       disabled: false,
       options: [
-        { label: 'Active (subscribed)', value: 'active' },
+        { label: 'Subscribed', value: 'active' },
         { label: 'Unsubscribed', value: 'unsubscribed' },
       ],
     },
   }),
-  occurredAt: Property.DateTime({ displayName: 'Occurred At', description: 'When it happened (ISO-8601). Defaults to now.', required: false }),
-  currency: Property.ShortText({ displayName: 'Currency', description: 'ISO 4217 code, e.g. USD.', required: false }),
+  occurredAt: Property.DateTime({ displayName: 'Occurred At', description: 'When it happened. Empty: now.', required: false }),
+  currency: Property.ShortText({ displayName: 'Currency', description: 'Three-letter currency code.', placeholder: 'USD', required: false }),
 };
 
 export const shopperInput = {
