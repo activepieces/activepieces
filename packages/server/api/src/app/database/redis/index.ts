@@ -60,6 +60,10 @@ export const redisConnections = {
     },
 }
 
+function errorCodeOf(error: Error): string | undefined {
+    return 'code' in error && typeof error.code === 'string' ? error.code : undefined
+}
+
 async function createConnection(): Promise<Redis> {
     const settings = getSettings()
     switch (settings.REDIS_TYPE) {
@@ -75,7 +79,7 @@ async function createConnection(): Promise<Redis> {
 export const redisHelper = {
     logErrors({ emitter, source }: LogErrorsParams): void {
         emitter.on('error', (error: Error) => {
-            system.globalLogger().error({ error }, `[redis#${source}] connection error`)
+            system.globalLogger().error({ error, errorCode: errorCodeOf(error) }, `[redis#${source}] connection error`)
         })
     },
     scanAll: async (redis: Redis, match: string): Promise<string[]> => {
