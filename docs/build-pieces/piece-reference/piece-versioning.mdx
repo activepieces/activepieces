@@ -18,11 +18,13 @@ The version number is `MAJOR.MINOR.PATCH`:
 - **MINOR**: bump when you add functionality without breaking existing flows.
 - **PATCH**: bump for bug fixes that don't change behavior.
 
+Below `1.0.0`, **MINOR is the breaking level**: going from `0.5.3` to `0.6.0` signals a breaking change. MAJOR applies once a piece reaches `1.0.0`.
+
 ## Classifying changes
 
 Use this checklist when deciding which segment to bump.
 
-### Breaking changes (MAJOR)
+### Breaking changes (MAJOR, or MINOR below 1.0)
 
 - Remove an existing action or trigger.
 - Add a required prop to an existing action or trigger.
@@ -39,3 +41,9 @@ Use this checklist when deciding which segment to bump.
 - Fix a bug without changing the public surface (PATCH).
 
 The rule of thumb: **any removal is breaking, any required addition is breaking, everything else is not.**
+
+## Breaking piece changes and platform upgrades
+
+A breaking piece change does not break a flow when the platform is upgraded. Each step is pinned to an exact piece version and moves to a new one only when someone upgrades the step in the builder. See [Piece syncing & versioning](/install/architecture/piece-syncing). For that reason, piece changes are not listed on the platform's [Breaking Changes](/install/reference/breaking-changes) page.
+
+When you open the pull request, tick **no (pieces only)** under "Breaking change?" and leave the `breaking-change` label off. The check fails when that box is ticked and the piece version only moves by a patch.
