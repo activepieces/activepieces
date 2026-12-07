@@ -38,6 +38,7 @@
   "duplicateOptionName": "Each option must have a different name, whatever its letter case",
   "tooManyFilterConditions": "Filters can have at most 300 conditions",
   "filterTooDeep": "Filter groups can be nested at most 3 levels deep",
+  "tooManySortKeys": "Sort can have at most 10 Fields",
   "Actions": "Actions",
   "Support": "Support",
   "Runs": "Runs",
