@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { SendRequest } from './crowdin-http-client'
 import { crowdinProjectApi } from './crowdin-project-api'
 import { Clock, renameAfterSync } from './rename-after-sync'
-import { JournalEntry, RenameEntry } from './rename-journal'
+import { JournalEntry, PreTranslationEntry, RenameEntry } from './rename-journal'
 
 describe('renameAfterSync.finishRenames for a string the Crowdin sync re-created', () => {
     it('puts the kept human translation back without its approval after a rewording, drops the new machine translation and opens the review issue again', async () => {
@@ -162,12 +162,24 @@ describe('renameAfterSync.finishRenames pre-translation', () => {
         expect(journalEntries.filter(({ kind }) => kind === 'pre-translation').map(({ status }) => status)).toEqual(['finished', 'finished'])
     })
 
-    it('counts a failed pre-translation', async () => {
-        const fake = createFakeCrowdin({ oldStringExists: true, preTranslationStatus: 'failed' })
+    it.each(['failed', 'canceled'])('counts a %s pre-translation as failed', async (preTranslationStatus) => {
+        const fake = createFakeCrowdin({ oldStringExists: true, preTranslationStatus })
 
-        const { totals } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })] })
+        const { totals, journalEntries } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })] })
 
         expect(totals).toMatchObject({ preTranslated: 0, stillRunning: 0, failed: 2 })
+        expect(journalEntries.filter((entry): entry is PreTranslationEntry => entry.kind === 'pre-translation').map(({ message }) => message)).toEqual([`pre-translation ${preTranslationStatus}`, `pre-translation ${preTranslationStatus}`])
+    })
+
+    it('counts a pre-translation Crowdin never started within 60 minutes as failed, not still running', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: true, preTranslationStatus: 'created' })
+        const clock = fakeClock()
+
+        const { totals, journalEntries } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })], clock })
+
+        expect(clock.waitedMinutes()).toBe(120)
+        expect(totals).toMatchObject({ preTranslated: 0, stillRunning: 0, failed: 2 })
+        expect(journalEntries.filter((entry): entry is PreTranslationEntry => entry.kind === 'pre-translation').map(({ message }) => message)).toEqual(['pre-translation still created after 60 minutes', 'pre-translation still created after 60 minutes'])
     })
 
     it('waits 60 minutes for each pre-translation, then counts one Crowdin is still working on as still running, not failed', async () => {

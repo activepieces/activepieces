@@ -1,5 +1,5 @@
 import { AfterSyncTotals } from './rename-after-sync'
-import { JournalEntry, PendingEntry, RestoreEntry, SkipEntry } from './rename-journal'
+import { JournalEntry, PendingEntry, PreTranslationEntry, RestoreEntry, SkipEntry } from './rename-journal'
 import { RenameTotals } from './rename-run'
 import { UndoTotals } from './rename-undo'
 
@@ -61,13 +61,15 @@ function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalE
     return [`${RENAME_HEADING} after the sync`, '', totalsSentence, ...restoreTable, ...preTranslationTable, ''].join('\n')
 }
 
-function afterSyncWarning({ totals }: { totals: AfterSyncTotals }): string | undefined {
-    if (totals.stillRunning === 0) {
+function afterSyncWarning({ journalEntries }: { journalEntries: JournalEntry[] }): string | undefined {
+    const stillRunning = journalEntries.filter((entry): entry is PreTranslationEntry => entry.kind === 'pre-translation' && entry.status === 'still-running')
+    if (stillRunning.length === 0) {
         return undefined
     }
-    return totals.stillRunning === 1
-        ? '1 pre-translation run was still working in Crowdin when this step stopped waiting. Crowdin finishes it on its own, so nothing needs doing.'
-        : `${totals.stillRunning} pre-translation runs were still working in Crowdin when this step stopped waiting. Crowdin finishes them on their own, so nothing needs doing.`
+    const runs = stillRunning.map((entry) => `${entry.preTranslationMethod} ${entry.preTranslationId}`).join(', ')
+    return stillRunning.length === 1
+        ? `1 pre-translation run (${runs}) was still working in Crowdin when this step stopped waiting. Crowdin finishes it on its own, so nothing needs doing.`
+        : `${stillRunning.length} pre-translation runs (${runs}) were still working in Crowdin when this step stopped waiting. Crowdin finishes them on their own, so nothing needs doing.`
 }
 
 function undoSummary({ totals }: { totals: UndoTotals }): string {

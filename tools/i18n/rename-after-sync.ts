@@ -273,10 +273,10 @@ async function runPreTranslation({ crowdin, request, clock }: { crowdin: Crowdin
         if (status === 'finished') {
             return { status: 'finished', preTranslationId }
         }
-        if (!FINAL_PRE_TRANSLATION_STATUSES.includes(status)) {
+        if (status === RUNNING_PRE_TRANSLATION_STATUS) {
             return { status: 'still-running', preTranslationId, message: `still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes, Crowdin finishes it on its own` }
         }
-        return { status: 'error', preTranslationId, message: `pre-translation ${status}` }
+        return { status: 'error', preTranslationId, message: FINAL_PRE_TRANSLATION_STATUSES.includes(status) ? `pre-translation ${status}` : `pre-translation still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes` }
     }
     catch (error) {
         return { status: 'error', message: crowdinProjectApi.shortErrorMessageOf({ error }) }
@@ -291,6 +291,7 @@ const PRE_TRANSLATION_POLL_SECONDS = 10
 const MILLISECONDS_PER_SECOND = 1000
 const MILLISECONDS_PER_MINUTE = 60 * MILLISECONDS_PER_SECOND
 const FINAL_PRE_TRANSLATION_STATUSES = ['finished', 'failed', 'canceled']
+const RUNNING_PRE_TRANSLATION_STATUS = 'in_progress'
 const REAL_CLOCK: Clock = {
     now: () => Date.now(),
     sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),

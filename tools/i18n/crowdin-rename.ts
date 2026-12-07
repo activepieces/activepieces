@@ -1,7 +1,7 @@
 import { appendFileSync } from 'fs'
 import { crowdinProjectApi } from './crowdin-project-api'
 import { jobSummary } from './job-summary'
-import { renameAfterSync } from './rename-after-sync'
+import { AfterSyncTotals, renameAfterSync } from './rename-after-sync'
 import { JournalEntry, renameJournal } from './rename-journal'
 import { renamePlan } from './rename-plan'
 import { renameRun, RenameTotals } from './rename-run'
@@ -32,6 +32,10 @@ function commandOf({ commandLineArguments }: { commandLineArguments: string[] })
 
 function renameExitCodeOf({ totals }: { totals: RenameTotals }): number {
     return totals.failed > 0 && totals.crowdinWrites === 0 ? 1 : 0
+}
+
+function afterSyncExitCodeOf({ totals }: { totals: AfterSyncTotals }): number {
+    return totals.failed > 0 ? 1 : 0
 }
 
 function publishToGithubJob({ summary, outputs }: { summary: string, outputs: Record<string, number> }): void {
@@ -100,11 +104,11 @@ async function finishAfterSync({ token, projectId, command }: { token: string, p
         },
     })
     publishToGithubJob({ summary: jobSummary.afterSyncSummary({ journalEntries, totals }), outputs: { restored: totals.restored, failed: totals.failed } })
-    const warning = jobSummary.afterSyncWarning({ totals })
+    const warning = jobSummary.afterSyncWarning({ journalEntries })
     if (warning !== undefined) {
         console.log(`::warning::${warning}`)
     }
-    process.exitCode = totals.failed > 0 ? 1 : 0
+    process.exitCode = afterSyncExitCodeOf({ totals })
 }
 
 async function renameFromDirectories({ token, projectId, command }: { token: string, projectId: number, command: RenameCommand }): Promise<void> {
@@ -130,7 +134,7 @@ async function renameFromDirectories({ token, projectId, command }: { token: str
 
 const DEFAULT_JOURNAL_FILE = 'crowdin-rename-journal.jsonl'
 
-export const crowdinRename = { commandOf, renameExitCodeOf }
+export const crowdinRename = { commandOf, renameExitCodeOf, afterSyncExitCodeOf }
 
 type RenameCommand = {
     kind: 'rename'
