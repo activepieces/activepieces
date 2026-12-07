@@ -170,6 +170,29 @@ function listOf({ items, extra = [] }: { items: Fields; extra?: Fields }): Outpu
   };
 }
 
+const customApiCall: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+    {
+      key: 'response',
+      label: 'Error Response',
+      description: 'Only when the request fails and Return Error as Output is on.',
+      children: [
+        { key: 'status', label: 'Error Status Code', format: 'number' },
+        { key: 'body', label: 'Error Body' },
+      ],
+    },
+    {
+      key: 'request',
+      label: 'Failed Request',
+      description: 'Only when the request fails and Return Error as Output is on.',
+      children: [{ key: 'body', label: 'Request Body' }],
+    },
+  ],
+};
+
 export const emailitSchemas = {
   sendEmailLegacy: {
     fields: [
@@ -309,4 +332,5 @@ export const emailitSchemas = {
     ],
   } satisfies OutputSchema,
   templateList: listOf({ items: templateFields }),
+  customApiCall,
 };

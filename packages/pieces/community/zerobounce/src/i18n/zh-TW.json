@@ -1,0 +1,9 @@
+{
+  "Validate email addresses to reduce bounces and improve deliverability.": "驗證電子郵件地址以減少退信並提升送達率。",
+  "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.": "取得您的 API 金鑰：\n1. 登入 [ZeroBounce](https://www.zerobounce.net/members/signin)。\n2. 在控制台選單中點擊 **API**。\n3. 複製您的金鑰，或使用 **+ 建立新的 API 金鑰** 建立一個。",
+  "Validate Email": "Validate Email",
+  "Check if an email address is valid and safe to send to.": "檢查電子郵件地址是否有效且可安全寄送。",
+  "Email": "电子邮件地址",
+  "Cache Response": "Cache Response",
+  "Reuse an earlier result for this address. Saved results never expire.": "重複使用此地址的先前結果。已儲存的結果永不過期。"
+}
