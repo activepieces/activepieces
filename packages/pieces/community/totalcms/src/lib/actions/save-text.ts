@@ -18,15 +18,17 @@ export const saveTextAction = createAction({
     idempotent: true,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'text', label: 'Text' }),
-    object_id: totalcmsProps.objectIdText({
-      description: 'The ID of the text object, for example headline. A new ID creates the object.',
-    }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'text', label: 'Text', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'headline', width: 'half' }),
     text: Property.LongText({
       displayName: 'Text',
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'value', display: 'section', label: 'Value to Save', icon: 'text', props: ['text'] },
+  ],
   outputSchema: totalcmsOutputSchemas.text,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

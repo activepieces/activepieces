@@ -18,11 +18,15 @@ export const saveBlogGalleryAction = createAction({
     idempotent: false,
   },
   props: {
-    collection: totalcmsProps.collection({ displayName: 'Blog', description: 'The blog collection.', schemas: ['blog'] }),
-    object_id: totalcmsProps.object({ displayName: 'Post', description: 'The blog post to update.' }),
+    collection: totalcmsProps.collection({ displayName: 'Blog', description: 'Only collections that use the blog schema.', schemas: ['blog'] }),
+    object_id: totalcmsProps.object({ displayName: 'Post' }),
     ...totalcmsUpload.fileProps({ fileLabel: 'Image' }),
     alt: totalcmsUpload.altProp(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Blog Post', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'file', display: 'section', label: 'Image to Upload', icon: 'file', props: ['file', 'file_url', 'alt'] },
+  ],
   outputSchema: totalcmsOutputSchemas.blogPostUpload,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection' });

@@ -18,11 +18,15 @@ export const saveGalleryAction = createAction({
     idempotent: false,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'gallery', label: 'Gallery' }),
-    object_id: totalcmsProps.objectIdText({ description: 'The ID of the gallery object. A new ID creates the object.' }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'gallery', label: 'Gallery', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'home-gallery', width: 'half' }),
     ...totalcmsUpload.fileProps({ fileLabel: 'Image' }),
     alt: totalcmsUpload.altProp(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'file', display: 'section', label: 'Image to Upload', icon: 'file', props: ['file', 'file_url', 'alt'] },
+  ],
   outputSchema: totalcmsOutputSchemas.gallery,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

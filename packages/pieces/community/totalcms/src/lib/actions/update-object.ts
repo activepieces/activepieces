@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { cmsAuth } from '../auth';
 import { totalcmsOperations } from '../common/operations';
 import { totalcmsProps } from '../common/props';
@@ -19,8 +19,13 @@ export const updateObjectAction = createAction({
   props: {
     collection: totalcmsProps.collection(),
     object_id: totalcmsProps.object(),
+    changes_note: Property.MarkDown({ value: 'Fields you leave out keep their current value.', variant: MarkdownVariant.INFO }),
     fields: totalcmsOperations.updateFieldsProp(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Update', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'code', props: ['changes_note', 'fields'] },
+  ],
   outputSchema: totalcmsOutputSchemas.object,
   async run(context) {
     return totalcmsOperations.updateObject({
