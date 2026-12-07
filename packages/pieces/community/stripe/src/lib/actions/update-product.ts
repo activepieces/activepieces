@@ -37,7 +37,7 @@ export const stripeUpdateProduct = createAction({
     }),
     active: stripeCommon.triStateProp({
       displayName: 'Active',
-      description: 'No ("false") archives the product, Yes ("true") restores it.',
+      description: 'No archives the product, Yes restores it (no list: "true"/"false").',
     }),
     metadata: Property.Json({
       displayName: 'Metadata',

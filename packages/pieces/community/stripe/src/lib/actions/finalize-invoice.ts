@@ -30,7 +30,7 @@ export const stripeFinalizeInvoice = createAction({
     auto_advance: stripeCommon.triStateProp({
       displayName: 'Auto Advance',
       description:
-        'Yes ("true") turns on automatic collection, No ("false") turns it off.',
+        'Yes enables auto-collection, No disables it (no list: "true"/"false").',
     }),
   },
   outputSchema: invoiceOutputSchema,
