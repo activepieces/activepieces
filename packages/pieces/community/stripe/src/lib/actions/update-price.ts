@@ -29,7 +29,7 @@ export const stripeUpdatePrice = createAction({
     }),
     active: stripeCommon.triStateProp({
       displayName: 'Active',
-      description: 'No archives the price, Yes restores it (no list: "true"/"false").',
+      description: 'Yes restores the price, No archives it (no list: "true"/"false").',
     }),
     nickname: Property.ShortText({
       displayName: 'Nickname',
