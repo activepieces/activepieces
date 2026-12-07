@@ -8733,6 +8733,18 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/skavio": {
+      "name": "@activepieces/piece-skavio",
+      "version": "0.1.0",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/skyprep": {
       "name": "@activepieces/piece-skyprep",
       "version": "0.0.11",
@@ -12890,6 +12902,8 @@
     "@activepieces/piece-simplyprint": ["@activepieces/piece-simplyprint@workspace:packages/pieces/community/simplyprint"],
 
     "@activepieces/piece-sitespeakai": ["@activepieces/piece-sitespeakai@workspace:packages/pieces/community/sitespeakai"],
+
+    "@activepieces/piece-skavio": ["@activepieces/piece-skavio@workspace:packages/pieces/community/skavio"],
 
     "@activepieces/piece-skyprep": ["@activepieces/piece-skyprep@workspace:packages/pieces/community/skyprep"],
 
