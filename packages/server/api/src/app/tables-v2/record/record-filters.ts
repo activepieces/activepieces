@@ -1,0 +1,92 @@
+import { ActivepiecesError, FieldType, isNil, TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE, TableV2Field, TableV2FilterCondition, TableV2FilterGroup, tableV2FilterGroup, TableV2FilterOperator, tableV2Values } from '@activepieces/shared'
+import { DataFilterCondition, DataFilterGroup, DataFilterItem } from '../store/data-table-filter'
+import { tableV2Errors } from '../table-v2-errors'
+import { recordValues } from './record-values'
+
+function withInternalFieldIds({ filters, fields }: WithInternalFieldIdsParams): DataFilterGroup | undefined {
+    if (isNil(filters)) {
+        return undefined
+    }
+    const fieldsByExternalId = new Map(fields.map((field) => [field.externalId, field]))
+    return groupWithInternalFieldIds({ group: filters, fieldsByExternalId })
+}
+
+function groupWithInternalFieldIds({ group, fieldsByExternalId }: GroupWithInternalFieldIdsParams): DataFilterGroup | undefined {
+    const items = group.items.flatMap((item): DataFilterItem[] => {
+        if (tableV2FilterGroup.isGroup(item)) {
+            const nestedGroup = groupWithInternalFieldIds({ group: item, fieldsByExternalId })
+            return isNil(nestedGroup) ? [] : [nestedGroup]
+        }
+        const field = fieldsByExternalId.get(item.fieldExternalId)
+        if (isNil(field)) {
+            throw tableV2Errors.invalidListRequest(`The Field "${item.fieldExternalId}" is not in this Table.`)
+        }
+        return [buildCondition({ condition: item, field })]
+    })
+    return items.length === 0 ? undefined : { operator: group.operator, items }
+}
+
+function buildCondition({ condition, field }: { condition: TableV2FilterCondition, field: TableV2Field }): DataFilterCondition {
+    if (!TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE[field.type].includes(condition.operator)) {
+        throw unsupportedOperator({ field, operator: condition.operator })
+    }
+    switch (condition.operator) {
+        case TableV2FilterOperator.EXISTS:
+        case TableV2FilterOperator.NOT_EXISTS:
+            return { fieldId: field.id, operator: condition.operator }
+        case TableV2FilterOperator.EQ:
+        case TableV2FilterOperator.NEQ:
+        case TableV2FilterOperator.EQ_MATCH_CASE:
+        case TableV2FilterOperator.NEQ_MATCH_CASE:
+        case TableV2FilterOperator.CO:
+        case TableV2FilterOperator.CO_MATCH_CASE:
+        case TableV2FilterOperator.GT:
+        case TableV2FilterOperator.GTE:
+        case TableV2FilterOperator.LT:
+        case TableV2FilterOperator.LTE:
+            return { fieldId: field.id, operator: condition.operator, value: toFilterValue({ field, value: condition.value }) }
+    }
+}
+
+function toFilterValue({ field, value }: { field: TableV2Field, value: string | number }): string {
+    switch (field.type) {
+        case FieldType.TEXT:
+        case FieldType.STATIC_DROPDOWN:
+            return String(value).trim()
+        case FieldType.NUMBER:
+            return castFilterValue({ field, value, typecast: true })
+        case FieldType.DATE:
+        case FieldType.DATETIME:
+            return castFilterValue({ field, value, typecast: false })
+    }
+}
+
+function castFilterValue({ field, value, typecast }: { field: TableV2Field, value: string | number, typecast: boolean }): string {
+    const result = tableV2Values.toFieldValue({ type: field.type, options: [], value, typecast })
+    if (!isNil(result.error)) {
+        throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
+    }
+    if (isNil(result.data)) {
+        throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the value is empty. Use exists or not_exists to find empty values.`)
+    }
+    return result.data
+}
+
+function unsupportedOperator({ field, operator }: { field: TableV2Field, operator: TableV2FilterOperator }): ActivepiecesError {
+    return tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the operator ${operator} does not work on a ${field.type} Field.`)
+}
+
+export const recordFilters = {
+    withInternalFieldIds,
+}
+
+type WithInternalFieldIdsParams = {
+    filters: TableV2FilterGroup | undefined
+    fields: TableV2Field[]
+}
+
+type GroupWithInternalFieldIdsParams = {
+    group: TableV2FilterGroup
+    fieldsByExternalId: Map<string, TableV2Field>
+}
+

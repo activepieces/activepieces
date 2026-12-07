@@ -43,6 +43,10 @@ function postgresCodeOf(error: unknown): string | undefined {
     return undefined
 }
 
+function invalidListRequest(message: string): ActivepiecesError {
+    return new ActivepiecesError({ code: ErrorCode.TABLES_INVALID_LIST_REQUEST, params: { message } })
+}
+
 function conflict(message: string): ActivepiecesError {
     return new ActivepiecesError({
         code: ErrorCode.VALIDATION,
@@ -59,6 +63,7 @@ export const tableV2Errors = {
     toTableV2Error,
     toRecordsError,
     isLockNotAvailable,
+    invalidListRequest,
 }
 
 type ToTableV2ErrorParams = {

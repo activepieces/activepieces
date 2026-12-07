@@ -146,7 +146,7 @@ describe('Tables v2 routes', () => {
 
             const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann', [amount]: 12.5 } }] }, { query })
             const [record] = inserted.json().records
-            const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+            const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
             const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
             const updated = await ctx.post(`/v1/tables-v2/orders/records/${record.id}`, { fields: { [amount]: 20 } }, { query })
             const deleted = await app!.inject({
@@ -187,7 +187,7 @@ describe('Tables v2 routes', () => {
 
                 const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { due: '2026-02-01', at: '2026-02-01T00:30:00+02:00' } }] }, { query })
                 const [record] = inserted.json().records
-                const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+                const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
                 const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
 
                 expect(record.fields).toEqual({ due: '2026-02-01', at: '2026-01-31T22:30:00.000Z' })
@@ -221,7 +221,7 @@ describe('Tables v2 routes', () => {
             const query = { projectId: owner.project.id }
             await setupTable(owner)
 
-            const read = await viewer.get('/v1/tables-v2/orders/records', query)
+            const read = await viewer.post('/v1/tables-v2/orders/records/list', {}, { query })
             const write = await viewer.post('/v1/tables-v2/orders/records', { records: [{ fields: {} }] }, { query })
 
             expect(read.statusCode).toBe(StatusCodes.OK)

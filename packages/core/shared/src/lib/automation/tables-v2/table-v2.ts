@@ -63,6 +63,65 @@ export const TableV2Webhook = z.object({
 
 export type TableV2Webhook = z.infer<typeof TableV2Webhook>
 
+export enum TableV2FilterOperator {
+    EQ = 'eq',
+    NEQ = 'neq',
+    GT = 'gt',
+    GTE = 'gte',
+    LT = 'lt',
+    LTE = 'lte',
+    CO = 'co',
+    EXISTS = 'exists',
+    NOT_EXISTS = 'not_exists',
+    EQ_MATCH_CASE = 'eq_cs',
+    NEQ_MATCH_CASE = 'neq_cs',
+    CO_MATCH_CASE = 'co_cs',
+}
+
+export enum TableV2FilterGroupOperator {
+    AND = 'and',
+    OR = 'or',
+}
+
+export const TABLE_V2_FILTER_LIMITS = {
+    maxConditions: 300,
+    maxDepth: 3,
+} as const
+
+const PRESENCE_FILTER_OPERATORS = [TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]
+
+const COMPARISON_FILTER_OPERATORS = [
+    ...PRESENCE_FILTER_OPERATORS,
+    TableV2FilterOperator.EQ,
+    TableV2FilterOperator.NEQ,
+    TableV2FilterOperator.GT,
+    TableV2FilterOperator.GTE,
+    TableV2FilterOperator.LT,
+    TableV2FilterOperator.LTE,
+]
+
+export const TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE: Record<FieldType, TableV2FilterOperator[]> = {
+    [FieldType.TEXT]: [
+        ...PRESENCE_FILTER_OPERATORS,
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.CO,
+        TableV2FilterOperator.CO_MATCH_CASE,
+    ],
+    [FieldType.STATIC_DROPDOWN]: [
+        ...PRESENCE_FILTER_OPERATORS,
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+    ],
+    [FieldType.NUMBER]: COMPARISON_FILTER_OPERATORS,
+    [FieldType.DATE]: COMPARISON_FILTER_OPERATORS,
+    [FieldType.DATETIME]: COMPARISON_FILTER_OPERATORS,
+}
+
 export const TABLE_V2_OPTION_LIMITS = {
     maxLength: 255,
     maxPerField: 1000,

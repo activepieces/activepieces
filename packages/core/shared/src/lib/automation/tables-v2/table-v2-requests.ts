@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_OPTION_LIMITS, TableV2Record } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -18,6 +18,27 @@ const DropdownSettings = z.object({
         .max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions)
         .refine(tableV2Values.hasUniqueOptionNames, formErrors.duplicateOptionName)
         .optional(),
+})
+const FilterValue = z.union([z.string(), z.number()])
+const ValueCondition = z.object({
+    fieldExternalId: z.string(),
+    operator: z.enum([
+        TableV2FilterOperator.EQ,
+        TableV2FilterOperator.NEQ,
+        TableV2FilterOperator.GT,
+        TableV2FilterOperator.GTE,
+        TableV2FilterOperator.LT,
+        TableV2FilterOperator.LTE,
+        TableV2FilterOperator.CO,
+        TableV2FilterOperator.EQ_MATCH_CASE,
+        TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.CO_MATCH_CASE,
+    ]),
+    value: FilterValue,
+})
+const PresenceCondition = z.object({
+    fieldExternalId: z.string(),
+    operator: z.enum([TableV2FilterOperator.EXISTS, TableV2FilterOperator.NOT_EXISTS]),
 })
 const CreateFieldBase = z.object({
     name: Name,
@@ -81,8 +102,29 @@ export const UpdateTableV2FieldRequest = z.object({
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 
-export const ListTableV2RecordsRequest = TableV2ProjectQuery.extend({
-    limit: z.coerce.number().optional(),
+export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, PresenceCondition])
+
+export type TableV2FilterCondition = z.infer<typeof TableV2FilterCondition>
+
+export const TableV2FilterGroup: z.ZodType<TableV2FilterGroup, TableV2FilterGroup> = z.object({
+    operator: z.enum(TableV2FilterGroupOperator),
+    get items() {
+        return z.array(z.union([TableV2FilterCondition, TableV2FilterGroup]))
+    },
+})
+
+export const tableV2FilterGroup = {
+    conditionsOf,
+    depthOf,
+    isGroup,
+}
+
+export const ListTableV2RecordsRequest = z.object({
+    limit: z.number().optional(),
+    filters: TableV2FilterGroup
+        .refine((group) => depthOf(group) <= TABLE_V2_FILTER_LIMITS.maxDepth, formErrors.filterTooDeep)
+        .refine((group) => conditionsOf(group).length <= TABLE_V2_FILTER_LIMITS.maxConditions, formErrors.tooManyFilterConditions)
+        .optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>
@@ -125,3 +167,22 @@ export const CreateTableV2WebhookRequest = z.object({
 })
 
 export type CreateTableV2WebhookRequest = z.infer<typeof CreateTableV2WebhookRequest>
+
+function conditionsOf(group: TableV2FilterGroup): TableV2FilterCondition[] {
+    return group.items.flatMap((item) => isGroup(item) ? conditionsOf(item) : [item])
+}
+
+function depthOf(group: TableV2FilterGroup): number {
+    return 1 + group.items.reduce((depth, item) => isGroup(item) ? Math.max(depth, depthOf(item)) : depth, 0)
+}
+
+function isGroup(item: TableV2FilterItem): item is TableV2FilterGroup {
+    return 'items' in item
+}
+
+export type TableV2FilterGroup = {
+    operator: TableV2FilterGroupOperator
+    items: TableV2FilterItem[]
+}
+
+export type TableV2FilterItem = TableV2FilterCondition | TableV2FilterGroup
