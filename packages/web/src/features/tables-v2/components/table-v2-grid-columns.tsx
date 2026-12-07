@@ -83,7 +83,13 @@ function findMovedFieldId({
 }
 
 function toGridRow(record: TableV2Record): GridRow {
-  return { ...record.fields, [RECORD_ID_KEY]: record.id };
+  const cached = gridRowByRecord.get(record);
+  if (cached) {
+    return cached;
+  }
+  const row = { ...record.fields, [RECORD_ID_KEY]: record.id };
+  gridRowByRecord.set(record, row);
+  return row;
 }
 
 function recordIdOf(row: GridRow): string {
@@ -163,6 +169,7 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
 const RECORD_ID_KEY = '$recordId';
 const FIELD_MIN_WIDTH = 160;
 const SAVE_COLUMN_WIDTHS_DELAY_MS = 300;
+const gridRowByRecord = new WeakMap<TableV2Record, GridRow>();
 
 export const tableV2GridColumns = {
   useColumnLayout,
