@@ -2,6 +2,7 @@ import { FieldType, isNil } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { TableV2Entity } from '../table/table-v2.entity'
 import { dataTableDdl } from './data-table-ddl'
+import { DataField, DataFilterGroup, dataTableFilter } from './data-table-filter'
 import { sqlNames } from './sql-names'
 
 async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<boolean> {
@@ -43,8 +44,10 @@ async function getRow({ manager, tableId, fields, recordId }: GetRowParams): Pro
     return row ?? null
 }
 
-async function listRows({ manager, tableId, fields, limit }: ListRowsParams): Promise<DataRow[]> {
+async function listRows({ manager, tableId, fields, filters, limit }: ListRowsParams): Promise<DataRow[]> {
+    const where = dataTableFilter.toWhere({ filters, fields })
     return selectRows({ manager, source: sqlNames.dataTablePath(tableId), fields })
+        .where(where.sql, where.parameters)
         .orderBy(`${ROW}."created"`)
         .addOrderBy(`${ROW}."seq"`)
         .limit(limit)
@@ -215,11 +218,6 @@ export type DataRow = Record<string, unknown> & {
     updated: string
 }
 
-type DataField = {
-    id: string
-    type: FieldType
-}
-
 type DataTableParams = {
     manager: EntityManager
     tableId: string
@@ -227,6 +225,7 @@ type DataTableParams = {
 
 type ListRowsParams = DataTableParams & {
     fields: DataField[]
+    filters: DataFilterGroup | undefined
     limit: number
 }
 

@@ -36,6 +36,8 @@
   "optionTooLong": "An option must be 255 characters or fewer",
   "tooManyOptions": "A Field can have at most 1,000 options",
   "duplicateOptionName": "Each option must have a different name, whatever its letter case",
+  "tooManyFilterConditions": "Filters can have at most 300 conditions",
+  "filterTooDeep": "Filter groups can be nested at most 3 levels deep",
   "Actions": "Actions",
   "Support": "Support",
   "Runs": "Runs",
