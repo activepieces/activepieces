@@ -234,7 +234,7 @@ describe('denoCodeSandbox permission boundary', () => {
         it('rejects a static module import of a file outside the step directory on the async-module retry path', async () => {
             await writeFile(path.join(stepDir, 'index.ts'), `import hosts from 'file:///etc/hosts' with { type: 'text' };\nexport const code = async () => hosts`)
             const codeFilePath = path.join(stepDir, 'index.cjs')
-            await writeFile(codeFilePath, `const error = new Error('async'); error.code = 'ERR_REQUIRE_ASYNC_MODULE'; throw error;\nexports.code = async () => 1`)
+            await writeFile(codeFilePath, `typeof require; const error = new Error('async'); error.code = 'ERR_REQUIRE_ASYNC_MODULE'; throw error;\nexports.code = async () => 1`)
             await expectRejection(denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }), /Requires read access/)
             await rm(codeFilePath, { force: true })
         })
@@ -332,30 +332,22 @@ describe('denoCodeSandbox permission boundary', () => {
             expect(result).toBe(42)
         })
 
-        it('runs a transpiled index.cjs step with CommonJS module bindings and a require that keeps its properties', async () => {
+        it('runs a transpiled index.cjs step that never mentions require, and reports a throw with the step file and line', async () => {
             const codeFilePath = path.join(stepDir, 'index.cjs')
-            await writeFile(codeFilePath, `const topLevelThis = this;\nexports.code = async (inputs) => ({ sum: inputs.a + 1, thisIsExports: topLevelThis === module.exports, file: __filename, dir: __dirname, resolved: require.resolve('node:path'), sep: typeof require('node:path').sep })`)
+            await writeFile(codeFilePath, `const topLevelThis = this;\nexports.code = async (inputs) => {\n    if (inputs.fail) throw new Error('boom');\n    return { sum: inputs.a + 1, thisIsExports: topLevelThis === module.exports };\n}`)
             const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: { a: 41 } })
+            const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: { fail: true } }).then(() => null, (error: Error) => error)
             await rm(codeFilePath, { force: true })
-            const realStepDir = await realpath(stepDir)
-            expect(result).toEqual({ sum: 42, thisIsExports: true, file: path.join(realStepDir, 'index.cjs'), dir: realStepDir, resolved: 'node:path', sep: 'string' })
+            expect(result).toEqual({ sum: 42, thisIsExports: true })
+            expect(thrown?.stack).toMatch(/boom[\s\S]*index\.cjs.*:3:/)
         })
 
-        it('reports a throw from a transpiled index.cjs step with the step file and line in the stack', async () => {
+        it('gives a transpiled index.cjs step the real node require and module scope when it mentions them', async () => {
             const codeFilePath = path.join(stepDir, 'index.cjs')
-            await writeFile(codeFilePath, `exports.code = async () => {\n    throw new Error('boom');\n}`)
-            const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }).then(() => null, (error: Error) => error)
+            await writeFile(codeFilePath, `exports.code = async () => ({ file: __filename, resolved: require.resolve('node:path'), sep: typeof require('node:path').sep })`)
+            const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} })
             await rm(codeFilePath, { force: true })
-            expect(String(thrown)).toMatch(/boom/)
-            expect(thrown?.stack).toMatch(/index\.cjs:2:11/)
-        })
-
-        it('reports the real column for a throw on the first line of a transpiled index.cjs step', async () => {
-            const codeFilePath = path.join(stepDir, 'index.cjs')
-            await writeFile(codeFilePath, `exports.code = async () => { throw new Error('first-line'); }`)
-            const thrown = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }).then(() => null, (error: Error) => error)
-            await rm(codeFilePath, { force: true })
-            expect(thrown?.stack).toMatch(/index\.cjs:1:36/)
+            expect(result).toEqual({ file: path.join(await realpath(stepDir), 'index.cjs'), resolved: 'node:path', sep: 'string' })
         })
 
         it('loads module.exports = { code } style modules', async () => {

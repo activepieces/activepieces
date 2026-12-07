@@ -24,55 +24,24 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
 
             return deno.run({
                 body: `
-    const stepPath = ${JSON.stringify(realCodePath)};
+    const source = Deno.readTextFileSync(${JSON.stringify(realCodePath)});
     const stepModuleUrl = ${JSON.stringify(entryUrl)};
     const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
-    const source = Deno.readTextFileSync(stepPath);
-    let nodeRequire;
-    const resolveNodeRequire = () => {
-        nodeRequire ??= process.getBuiltinModule('node:module').createRequire(stepModuleUrl);
-        return nodeRequire;
-    };
-    const lazyRequire = new Proxy(function () {}, {
-        apply: (target, thisArg, args) => resolveNodeRequire()(...args),
-        get: (target, key) => resolveNodeRequire()[key],
-    });
-    globalThis.require = lazyRequire;
-    const commonJsPrefix = '(function (exports, require, module, __filename, __dirname) {';
-    const compileCommonJs = () => (0, eval)(commonJsPrefix + source + '\\n})\\n//# sourceURL=' + stepModuleUrl);
-    const evalFrameMarker = stepModuleUrl + ', <anonymous>:';
-    const restoreStepFrames = (error) => {
-        if (!(error instanceof Error) || typeof error.stack !== 'string') {
-            return error;
-        }
-        error.stack = error.stack.split(evalFrameMarker).map((part, index) => index === 0
-            ? part
-            : part.replace(/^(\\d+):(\\d+)/, (match, line, column) => line + ':' + (line === '1' ? Number(column) - commonJsPrefix.length : column))).join(stepModuleUrl + ':');
-        return error;
-    };
-    const loadCommonJs = () => {
-        let compiled;
-        try {
-            compiled = compileCommonJs();
-        }
-        catch (error) {
-            if (!(error instanceof SyntaxError)) {
-                throw error;
-            }
-            return lazyRequire(stepPath);
-        }
+    const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
+    const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
+    const needsNodeModuleScope = /\\b(require|__filename|__dirname)\\b/.test(source);
+    let mod;
+    if (${JSON.stringify(realCodePath.endsWith('.cjs'))} && !needsNodeModuleScope) {
         const module = { exports: {} };
-        compiled.call(module.exports, module.exports, lazyRequire, module, stepPath, ${JSON.stringify(stepDir)});
-        return module.exports;
-    };
-    let result;
-    try {
-        const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
-        const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
-        let mod;
+        (0, eval)('(function (exports, module) {' + source + '\\n})\\n//# sourceURL=' + stepModuleUrl).call(module.exports, module.exports, module);
+        mod = module.exports;
+    }
+    else {
+        const { createRequire } = await import('node:module');
+        globalThis.require = createRequire(${JSON.stringify(entryUrl)});
         if (!hasEsmSyntax && hasCjsExports) {
             try {
-                mod = loadCommonJs();
+                mod = globalThis.require(${JSON.stringify(realCodePath)});
             }
             catch (error) {
                 if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
@@ -90,17 +59,14 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
                 if (!isCommonJsSignature) {
                     throw error;
                 }
-                mod = loadCommonJs();
+                mod = globalThis.require(${JSON.stringify(realCodePath)});
             }
         }
-        if (typeof mod.code !== 'function') {
-            throw new Error('Code step must export a "code" function');
-        }
-        result = await mod.code(data);
     }
-    catch (error) {
-        throw restoreStepFrames(error);
+    if (typeof mod.code !== 'function') {
+        throw new Error('Code step must export a "code" function');
     }
+    const result = await mod.code(data);
 `,
                 data: inputs,
                 permissions,
