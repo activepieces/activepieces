@@ -36,7 +36,7 @@ import { rateLimitModule } from './core/security/rate-limit'
 import { authenticationMiddleware } from './core/security/v2/authn/authentication-middleware'
 import { authorizationMiddleware } from './core/security/v2/authz/authorization-middleware'
 import { backgroundMigrationRunner } from './database/background-migration-runner'
-import { distributedLock, redisConnections } from './database/redis-connections'
+import { distributedLock, redisConnections, redisHelper } from './database/redis-connections'
 import { agentConversationCreditsHooks } from './ee/agent/agent-conversation-credits'
 import { agentEvalModule } from './ee/agent/agent-eval-controller'
 import { agentHelpers } from './ee/agent/agent-helpers'
@@ -516,6 +516,8 @@ export async function getAdapter() {
     const redisConnectionInstance = await redisConnections.useExisting()
     const sub = redisConnectionInstance.duplicate()
     const pub = redisConnectionInstance.duplicate()
+    redisHelper.logErrors({ emitter: sub, source: 'socket-adapter-sub' })
+    redisHelper.logErrors({ emitter: pub, source: 'socket-adapter-pub' })
     return createAdapter(pub, sub, {
         requestsTimeout: 30000,
     })
