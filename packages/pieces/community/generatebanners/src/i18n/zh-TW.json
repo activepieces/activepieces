@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "Image generation API for banners and social media posts",
+  "Create banners and social media images from templates.": "從範本建立橫幅和社群媒體圖片。",
   "Public API Key": "Public API Key",
+  "Shown on your GenerateBanners account page.": "顯示在你的 GenerateBanners 帳戶頁面上。",
   "Secret API Key": "Secret API Key",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
+  "Shown next to the public key; keep it private.": "顯示在公開金鑰旁；請將其保密。",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. 登入 [GenerateBanners](https://www.generatebanners.com/)。\n2. 開啟你的 [帳戶頁面](https://www.generatebanners.com/app/account)。\n3. 將公開與私密 API 金鑰複製到下方欄位中。\n",
   "Render Template": "Render Template",
-  "Render a GenerateBanners template": "Render a GenerateBanners template",
+  "Create an image or PDF from one of your templates.": "從你的其中一個範本建立圖片或 PDF。",
   "Template": "模板",
-  "File type": "File type",
-  "Variables": "Variables",
-  "Image (jpg)": "Image (jpg)",
-  "Image (png)": "Image (png)",
-  "Document (pdf)": "Document (pdf)"
+  "File Type": "File type",
+  "Template Fields": "Template Fields",
+  "Its fields appear below once you pick one.": "當你選擇一個後，其欄位會顯示在下方。",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }
