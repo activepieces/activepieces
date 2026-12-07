@@ -97,7 +97,7 @@ test.describe('Users and project roles', { tag: ['@feature:users', '@surface'] }
     await listResponse.empty({ resource: 'users/with-invitations' });
     const usersPage = new PlatformUsersPage(page);
 
-    await usersPage.visit();
+    await usersPage.open();
 
     await expect(usersPage.emptyState()).toContainText('No users match this filter');
   });

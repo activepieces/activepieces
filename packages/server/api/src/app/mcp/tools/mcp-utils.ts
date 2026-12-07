@@ -444,7 +444,7 @@ function normalizePieceName(pieceName: string | undefined): string | undefined {
     return `@activepieces/piece-${normalized}`
 }
 
-async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
+async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, version, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
     const normalized = normalizePieceName(pieceName)
     if (isNil(normalized)) {
         return { error: mcpToolError('Validation failed', new Error('pieceName is required')) }
@@ -460,7 +460,7 @@ async function lookupPieceComponent({ pieceName, componentName, componentType, p
     else {
         return { error: mcpToolError('Validation failed', new Error('Either platformId or projectId is required to look up a piece')) }
     }
-    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId })
+    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId, ...spreadIfDefined('version', version) })
     return pickPieceComponent({ piece, pieceName: normalized, componentName, componentType })
 }
 
@@ -1109,6 +1109,7 @@ type LookupPieceComponentParams = {
     componentType: 'action' | 'trigger'
     projectId: string | undefined
     platformId?: string
+    version?: string
     log: FastifyBaseLogger
 }
 
