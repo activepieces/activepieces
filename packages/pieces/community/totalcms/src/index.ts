@@ -82,6 +82,12 @@ export const totalcms = createPiece({
         return `${totalcmsBaseUrl(auth.props.domain)}/api`;
       },
       auth: cmsAuth,
+      props: {
+        url: {
+          description: "Full URL, or a path relative to your site's /api address.",
+          placeholder: '/collections',
+        },
+      },
       authMapping: async (auth) => ({
         'X-API-Key': auth.props.apiKey.trim(),
       }),
