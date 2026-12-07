@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Hootsuite 0.2.0: New Scheduled Post and New Published Post fire for every post
+
+**New Scheduled Post** and **New Published Post** read Hootsuite messages without the time window the Hootsuite API requires, and New Published Post filtered on a field the API does not return, so the triggers missed posts or never fired. From 0.2.0 both triggers read the documented time window and every page of results. **New Scheduled Post** fires once for each newly scheduled post, including a post scheduled earlier than ones already seen; rescheduling a post within the next four weeks does not fire it again (a post moved further out can fire again when it comes back within four weeks), and posts scheduled more than four weeks ahead fire once they come within four weeks of sending. **New Published Post** fires once for each sent post. The `social_profile_ids` output now holds the post's social profile.
+
+#### What you need to do
+
+- Flows on these triggers can start runs they did not start before. Check any later steps that relied on the old, incomplete output.
+- The Hootsuite connection now sends the app's client credentials in the Authorization header and asks only for the `offline` scope. Reconnect any Hootsuite connection made before 0.2.0 so its token refresh uses the new settings.
+
 #### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
 
 When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.
