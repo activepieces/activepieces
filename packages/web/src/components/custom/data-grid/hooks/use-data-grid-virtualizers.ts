@@ -53,7 +53,7 @@ export function useDataGridVirtualizers<TData extends RowData>({
       const total = getRowWindowSize({
         viewportHeight: rowVirtualizerRef.current?.scrollRect?.height ?? 0,
         rowSize,
-        overscan,
+        overscan: overscanProp,
         count,
         fallbackVisibleCount: endIndex - startIndex + 1,
       });
@@ -313,7 +313,7 @@ function getRowSlots(
     focusedRowIndex !== -1 &&
     items.some((item) => item.index === focusedRowIndex);
   return {
-    windowLength,
+    windowLength: spareKey,
     spareKey,
     anchorIndex: pinnedIndex ?? (isFocusedRowMounted ? focusedRowIndex : null),
   };
