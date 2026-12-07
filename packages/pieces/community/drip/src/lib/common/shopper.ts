@@ -17,7 +17,7 @@ export const shopperProps = {
   }),
   initialStatus: Property.StaticDropdown({
     displayName: 'New Person Status',
-    description: 'For new people only. Pick Unsubscribed if they have not opted in.',
+    description: 'Empty subscribes them. Pick Unsubscribed if they have not opted in.',
     required: false,
     options: {
       disabled: false,
