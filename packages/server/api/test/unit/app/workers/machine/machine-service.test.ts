@@ -16,6 +16,7 @@ vi.mock('../../../../../src/app/helper/system/system', () => ({
         getEdition: vi.fn().mockReturnValue(ApEdition.COMMUNITY),
         getBoolean: vi.fn().mockReturnValue(undefined),
         get: vi.fn().mockReturnValue(undefined),
+        getList: vi.fn().mockReturnValue([]),
     },
 }))
 
