@@ -9,7 +9,7 @@ const MAX_GPT_PROMPT_LENGTH = 768;
 const PLACEHOLDER_PATTERN = /\[alttext\]/i;
 const PLACEHOLDER_PATTERN_GLOBAL = /\[alttext\]/gi;
 const EXISTING_IMAGE_NOTE =
-  'This image already existed in your AltText.ai library, so AltText.ai returned its stored alt text (no credit spent; your asset ID, keywords and prompt were not applied). Set Overwrite Existing to Yes to regenerate.';
+  'This image already existed in your AltText.ai library, so AltText.ai returned its stored alt text and only generated languages it did not have yet (your asset ID, keywords and prompt were not applied). Set Overwrite Existing to Yes to regenerate.';
 const REUSED_IMAGE_AGE_MS = 60_000;
 
 export const generateAltTextAction = createAction({
@@ -21,7 +21,7 @@ export const generateAltTextAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Sends an image (public image URL, or an uploaded file) to AltText.ai and returns AI-generated alt text for accessibility and SEO, plus the asset ID of the stored image. Spends credits only when a new image is described (one credit per language) or when Overwrite Existing is Yes; an image URL already in the library returns its stored alt text at no cost, and then the note output explains that the asset ID, keywords and prompt were not applied. Optionally choose languages, bias the text with keywords, negative keywords, a keyword-source text, plain-English rewrite instructions (Custom Prompt), or e-commerce product/brand names. To read alt text that already exists, use Get Image or List Images instead. Not idempotent.',
+      'Sends an image (public image URL, or an uploaded file) to AltText.ai and returns AI-generated alt text for accessibility and SEO, plus the asset ID of the stored image. Spends credits only when a new image is described (one credit per language) or when Overwrite Existing is Yes; an image URL already in the library returns its stored alt text at no cost unless a requested language is missing (that language is generated and costs a credit), and then the note output explains that the asset ID, keywords and prompt were not applied. Optionally choose languages, bias the text with keywords, negative keywords, a keyword-source text, plain-English rewrite instructions (Custom Prompt), or e-commerce product/brand names. To read alt text that already exists, use Get Image or List Images instead. Not idempotent.',
     idempotent: false,
   },
   outputSchema: altTextAiOutputSchemas.generatedImage,
@@ -81,7 +81,7 @@ export const generateAltTextAction = createAction({
     overwrite: Property.StaticDropdown<string>({
       displayName: 'Overwrite Existing',
       required: false,
-      description: 'Whether to regenerate alt text if an image with this URL already exists. If not Yes, AltText.ai returns the stored alt text of the existing image (no credit spent) and ignores your asset ID, keywords and prompt.',
+      description: 'Whether to regenerate alt text if an image with this URL already exists. If not Yes, AltText.ai returns the stored alt text of the existing image and ignores your asset ID, keywords and prompt; a requested language the image does not have yet is still generated and costs a credit.',
       options: {
         disabled: false,
         options: [
