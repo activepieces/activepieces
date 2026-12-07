@@ -3,6 +3,7 @@ import {
   FolderDto,
   PopulatedFlow,
   Table,
+  TableV2,
 } from '@activepieces/shared';
 
 import {
@@ -18,7 +19,7 @@ export const FOLDER_PAGE_SIZE = 50;
 export const ROOT_ITEMS_LIMIT = 1000;
 
 export function getUpdatedDate(
-  item: PopulatedFlow | Table | AgentSummary | FolderDto,
+  item: PopulatedFlow | Table | TableV2 | AgentSummary | FolderDto,
 ): number {
   return new Date(item.updated).getTime();
 }
@@ -26,16 +27,18 @@ export function getUpdatedDate(
 export function mergeAndSortItems({
   flows,
   tables,
+  tablesV2,
   agents,
   sort,
 }: {
   flows: PopulatedFlow[];
   tables: Table[];
+  tablesV2: TableV2[];
   agents: AgentSummary[];
   sort: AutomationsSort;
 }): TreeItem[] {
   return toTreeItems({
-    content: { flows, tables, agents },
+    content: { flows, tables, tablesV2, agents },
     placeIn: () => null,
   }).sort(treeItemComparator(sort));
 }
@@ -79,6 +82,7 @@ export function buildTreeItems({
   folders,
   rootFlows,
   rootTables,
+  rootTablesV2,
   rootAgents,
   folderContents,
   folderCounts,
@@ -91,6 +95,7 @@ export function buildTreeItems({
   folders: FolderDto[];
   rootFlows: PopulatedFlow[];
   rootTables: Table[];
+  rootTablesV2: TableV2[];
   rootAgents: AgentSummary[];
   folderContents: Map<string, FolderContent>;
   folderCounts: Map<string, number>;
@@ -121,6 +126,9 @@ export function buildTreeItems({
   const dedupedTables = rootTables.filter(
     (t) => !t.folderId || !folderIdSet.has(t.folderId),
   );
+  const dedupedTablesV2 = rootTablesV2.filter(
+    (t) => !t.folderId || !folderIdSet.has(t.folderId),
+  );
   const dedupedAgents = rootAgents.filter(
     (a) => !a.folderId || !folderIdSet.has(a.folderId),
   );
@@ -128,6 +136,7 @@ export function buildTreeItems({
   const rootItems = mergeAndSortItems({
     flows: dedupedFlows,
     tables: dedupedTables,
+    tablesV2: dedupedTablesV2,
     agents: dedupedAgents,
     sort,
   });
@@ -184,6 +193,7 @@ export function buildTreeItems({
 export function buildFilteredTreeItems({
   flows,
   tables,
+  tablesV2,
   agents,
   folders,
   folderVisibleCounts,
@@ -197,6 +207,7 @@ export function buildFilteredTreeItems({
 }: {
   flows: PopulatedFlow[];
   tables: Table[];
+  tablesV2: TableV2[];
   agents: AgentSummary[];
   folders: FolderDto[];
   folderVisibleCounts: Map<string, number>;
@@ -216,7 +227,7 @@ export function buildFilteredTreeItems({
   const rootItems: TreeItem[] = [];
 
   toTreeItems({
-    content: { flows, tables, agents },
+    content: { flows, tables, tablesV2, agents },
     placeIn: (entityFolderId) =>
       entityFolderId && folderMap.has(entityFolderId) ? entityFolderId : null,
   }).forEach((item) => {
@@ -388,6 +399,13 @@ function toTreeItems({
     ...content.tables.map((table) => ({
       id: table.id,
       type: 'table' as const,
+      name: table.name,
+      data: table,
+      entityFolderId: table.folderId ?? null,
+    })),
+    ...content.tablesV2.map((table) => ({
+      id: table.externalId,
+      type: 'table-v2' as const,
       name: table.name,
       data: table,
       entityFolderId: table.folderId ?? null,

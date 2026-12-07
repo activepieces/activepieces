@@ -115,17 +115,21 @@ export function useAutomationsSelection(treeItems: TreeItem[]) {
 export function getSelectedIdsByType(selected: SelectedItemsMap) {
   const flowIds: string[] = [];
   const tableIds: string[] = [];
+  const tableV2Ids: string[] = [];
   const agentIds: string[] = [];
   const folderIds: string[] = [];
 
   for (const [key, type] of selected) {
-    const id = key.slice(key.indexOf('-') + 1);
+    const id = key.slice(type.length + 1);
     switch (type) {
       case 'flow':
         flowIds.push(id);
         break;
       case 'table':
         tableIds.push(id);
+        break;
+      case 'table-v2':
+        tableV2Ids.push(id);
         break;
       case 'agent':
         agentIds.push(id);
@@ -136,7 +140,7 @@ export function getSelectedIdsByType(selected: SelectedItemsMap) {
     }
   }
 
-  return { flowIds, tableIds, agentIds, folderIds };
+  return { flowIds, tableIds, tableV2Ids, agentIds, folderIds };
 }
 
 export function hasMovableItems(selected: SelectedItemsMap) {

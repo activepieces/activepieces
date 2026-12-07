@@ -10,7 +10,6 @@ import {
   FolderIcon,
   Link2,
   Search,
-  Table2,
   ToggleLeft,
   User,
   Workflow,
@@ -68,7 +67,6 @@ type AutomationsFiltersProps = {
   onCreateAgent: () => void;
   onCreateFolder: () => void;
   onImportFlow: () => void;
-  onImportTable: () => void;
   onClearAllFilters: () => void;
   hasActiveFilters: boolean;
   isCreatingFlow?: boolean;
@@ -103,7 +101,6 @@ export const AutomationsFilters = ({
   onCreateAgent,
   onCreateFolder,
   onImportFlow,
-  onImportTable,
   onClearAllFilters,
   hasActiveFilters,
   isCreatingFlow = false,
@@ -278,20 +275,6 @@ export const AutomationsFilters = ({
                       {t('Import Flow')}
                     </DropdownMenuItem>
                   </PermissionNeededTooltip>
-                  {!embedState.hideTables && (
-                    <PermissionNeededTooltip
-                      hasPermission={userHasPermissionToWriteTable}
-                    >
-                      <DropdownMenuItem
-                        disabled={!userHasPermissionToWriteTable}
-                        onClick={onImportTable}
-                        className="cursor-pointer"
-                      >
-                        <Table2 className="h-4 w-4 mr-2" />
-                        {t('Import Table')}
-                      </DropdownMenuItem>
-                    </PermissionNeededTooltip>
-                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -311,7 +294,6 @@ export const AutomationsFilters = ({
               onCreateAgent={agentsVisible ? onCreateAgent : undefined}
               onCreateFolder={onCreateFolder}
               onImportFlow={onImportFlow}
-              onImportTable={onImportTable}
               onSelectTemplate={() => {
                 if (embedState.isEmbedded) {
                   setIsTemplatesBrowseDialogOpen(true);

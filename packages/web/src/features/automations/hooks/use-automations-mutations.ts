@@ -6,7 +6,7 @@ import {
   Table,
   UncategorizedFolderId,
 } from '@activepieces/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -20,10 +20,11 @@ import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { tablesUtils } from '@/features/tables';
 import { tablesApi } from '@/features/tables/api/tables-api';
-import { tableHooks } from '@/features/tables/hooks/table-hooks';
+import { tablesV2Api } from '@/features/tables-v2/api/tables-v2-api';
+import { tablesV2Hooks } from '@/features/tables-v2/hooks/tables-v2-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { useNewWindow } from '@/lib/navigation-utils';
-import { NEW_FLOW_QUERY_PARAM, NEW_TABLE_QUERY_PARAM } from '@/lib/route-utils';
+import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
 
 import { SelectedItemsMap, TreeItem } from '../lib/types';
 
@@ -42,7 +43,6 @@ export function useAutomationsMutations(deps: MutationDeps) {
   const openNewWindow = useNewWindow();
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const projectId = authenticationSession.getProjectId() ?? '';
 
   const { mutate: startFromScratch, isPending: isCreateFlowPending } =
@@ -64,22 +64,7 @@ export function useAutomationsMutations(deps: MutationDeps) {
     });
 
   const { mutate: createTableMutation, isPending: isCreatingTable } =
-    useMutation<Table, Error, { name: string; folderId?: string }>({
-      mutationFn: async ({ name, folderId }) => {
-        return tableHooks.createTableWithDefaults({
-          name,
-          folderId,
-          projectId,
-        });
-      },
-      onSuccess: (table) => {
-        queryClient.invalidateQueries({ queryKey: ['tables'] });
-        deps.invalidateRoot();
-        navigate(
-          `/projects/${projectId}/tables/${table.id}?${NEW_TABLE_QUERY_PARAM}=true`,
-        );
-      },
-    });
+    tablesV2Hooks.useCreateTable();
 
   const { mutate: createAgentMutation, isPending: isCreatingAgent } =
     useMutation<Agent, Error, string | undefined>({
@@ -111,6 +96,9 @@ export function useAutomationsMutations(deps: MutationDeps) {
         case 'table':
           await tablesApi.delete(item.id);
           break;
+        case 'table-v2':
+          await tablesV2Api.delete({ tableExternalId: item.id });
+          break;
         case 'folder':
           await foldersApi.delete(item.id);
           break;
@@ -125,12 +113,13 @@ export function useAutomationsMutations(deps: MutationDeps) {
 
   const { mutateAsync: bulkDelete, isPending: isDeleting } = useMutation({
     mutationFn: async (selectedItems: SelectedItemsMap) => {
-      const { flowIds, tableIds, agentIds, folderIds } =
+      const { flowIds, tableIds, tableV2Ids, agentIds, folderIds } =
         getSelectedIdsByType(selectedItems);
       await assertAgentsNotInUse(agentIds);
       await Promise.all([
         ...flowIds.map((id) => flowsApi.delete(id)),
         ...tableIds.map((id) => tablesApi.delete(id)),
+        ...tableV2Ids.map((id) => tablesV2Api.delete({ tableExternalId: id })),
         ...agentIds.map((id) => agentsApi.delete(id)),
       ]);
       await Promise.all(folderIds.map((id) => foldersApi.delete(id)));
@@ -151,7 +140,7 @@ export function useAutomationsMutations(deps: MutationDeps) {
       selectedItems: SelectedItemsMap;
       targetFolderId: string;
     }) => {
-      const { flowIds, tableIds, agentIds } =
+      const { flowIds, tableIds, tableV2Ids, agentIds } =
         getSelectedIdsByType(selectedItems);
       const folderId = toFolderId(targetFolderId);
       await Promise.all([
@@ -165,6 +154,12 @@ export function useAutomationsMutations(deps: MutationDeps) {
           }),
         ),
         ...tableIds.map((id) => tablesApi.update(id, { folderId })),
+        ...tableV2Ids.map((id) =>
+          tablesV2Api.update({
+            tableExternalId: id,
+            request: { folderId },
+          }),
+        ),
       ]);
     },
     onSuccess: (_data, { selectedItems, targetFolderId }) => {
@@ -195,6 +190,11 @@ export function useAutomationsMutations(deps: MutationDeps) {
         });
       } else if (item.type === 'table') {
         await tablesApi.update(item.id, { name: newName });
+      } else if (item.type === 'table-v2') {
+        await tablesV2Api.update({
+          tableExternalId: item.id,
+          request: { name: newName },
+        });
       } else if (item.type === 'agent') {
         await agentsApi.update(item.id, {
           displayName: newName,
@@ -254,6 +254,11 @@ export function useAutomationsMutations(deps: MutationDeps) {
         });
       } else if (item.type === 'table') {
         await tablesApi.update(item.id, { folderId });
+      } else if (item.type === 'table-v2') {
+        await tablesV2Api.update({
+          tableExternalId: item.id,
+          request: { folderId },
+        });
       } else if (item.type === 'agent') {
         await agentsApi.update(item.id, { folderId, goLive: false });
       }

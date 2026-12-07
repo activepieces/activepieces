@@ -1,11 +1,12 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch, UncategorizedFolderId } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import { EntityManager, ILike, In } from 'typeorm'
+import { EntityManager, ILike, In, IsNull } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { flowFolderService } from '../../flows/folder/folder.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
+import { CURSOR_SELECT_PREFIX } from '../../helper/pagination/paginator'
 import { dataTableDdl } from '../store/data-table-ddl'
 import { sqlNames } from '../store/sql-names'
 import { tableV2Errors } from '../table-v2-errors'
@@ -40,8 +41,9 @@ export const tableV2Service = {
         return data
     },
 
-    async list({ projectId, cursor, limit, name, externalIds }: ListParams): Promise<SeekPage<TableV2>> {
+    async list({ projectId, cursor, limit, name, externalIds, folderId, folderIds, sortBy, order }: ListParams): Promise<SeekPage<TableV2>> {
         assertNotEmpty({ projectId })
+        assertSortIsNotCombinedWithCursor({ sortBy, cursor })
         const decodedCursor = paginationHelper.decodeCursor(cursor ?? null)
         const paginator = buildPaginator({
             entity: TableV2Entity,
@@ -56,9 +58,18 @@ export const tableV2Service = {
             projectId,
             ...spreadIfDefined('name', isNil(name) ? undefined : ILike(`%${sqlNames.escapeLikePattern(name)}%`)),
             ...spreadIfDefined('externalId', isNil(externalIds) ? undefined : In(externalIds)),
+            ...spreadIfDefined('folderId', isNil(folderId) ? undefined : folderId === UncategorizedFolderId ? IsNull() : folderId),
         })
+        if (!isNil(folderIds)) {
+            query.andWhere({ folderId: In(folderIds) })
+        }
+        if (!isNil(sortBy)) {
+            const nameSortAlias = `${CURSOR_SELECT_PREFIX}name`
+            query.addSelect('LOWER(COALESCE("table_v2"."name", \'\'))', nameSortAlias)
+            query.addOrderBy(nameSortAlias, order ?? 'ASC')
+        }
         const { data, cursor: nextCursor } = await paginator.paginate(query)
-        return paginationHelper.createPage(data, nextCursor)
+        return paginationHelper.createPage(data, isNil(sortBy) ? nextCursor : null)
     },
 
     async update({ projectId, externalId, name, folderId: requestFolderId, log }: UpdateParams): Promise<TableV2> {
@@ -138,12 +149,26 @@ type CreateParams = {
     log: FastifyBaseLogger
 }
 
+function assertSortIsNotCombinedWithCursor({ sortBy, cursor }: { sortBy: 'NAME' | undefined, cursor: string | undefined }): void {
+    if (isNil(sortBy) || isNil(cursor)) {
+        return
+    }
+    throw new ActivepiecesError({
+        code: ErrorCode.GENERIC_ERROR,
+        params: { message: 'sortBy cannot be combined with cursor' },
+    })
+}
+
 type ListParams = {
     projectId: string
     cursor?: string
     limit?: number
     name?: string
     externalIds?: string[]
+    folderId?: string
+    folderIds?: string[]
+    sortBy?: 'NAME'
+    order?: 'ASC' | 'DESC'
 }
 
 type UpdateParams = {

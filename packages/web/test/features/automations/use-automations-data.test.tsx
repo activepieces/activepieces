@@ -26,6 +26,7 @@ vi.mock('@/lib/authentication-session', () => ({
 const listFlows = vi.fn();
 const listFolders = vi.fn();
 const listTables = vi.fn();
+const listTablesV2 = vi.fn();
 const listAgents = vi.fn();
 const agentsNavVisible = vi.fn();
 vi.mock('@/features/agents', () => ({
@@ -42,6 +43,9 @@ vi.mock('@/features/folders/api/folders-api', () => ({
 }));
 vi.mock('@/features/tables/api/tables-api', () => ({
   tablesApi: { list: (request: unknown) => listTables(request) },
+}));
+vi.mock('@/features/tables-v2/api/tables-v2-api', () => ({
+  tablesV2Api: { list: (request: unknown) => listTablesV2(request) },
 }));
 
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';
@@ -120,6 +124,7 @@ describe('useAutomationsData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listFolders.mockResolvedValue([]);
+    listTablesV2.mockResolvedValue({ data: [], next: null, previous: null });
     listFlows.mockResolvedValue({ data: [flow], next: null, previous: null });
     listTables.mockResolvedValue({ data: [table], next: null, previous: null });
     agentsNavVisible.mockReturnValue(false);

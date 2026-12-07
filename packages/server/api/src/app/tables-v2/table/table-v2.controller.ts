@@ -13,8 +13,8 @@ export const tableV2Controller: FastifyPluginAsyncZod = async (app) => {
     app.addHook('preSerialization', entitiesMustBeOwnedByCurrentProject)
 
     app.get('/', ListRequest, async (request) => {
-        const { cursor, limit, name, externalIds } = request.query
-        return tableV2Service.list({ projectId: request.projectId, cursor, limit, name, externalIds })
+        const { cursor, limit, name, externalIds, folderId, folderIds, sortBy, order } = request.query
+        return tableV2Service.list({ projectId: request.projectId, cursor, limit, name, externalIds, folderId, folderIds, sortBy, order })
     })
 
     app.post('/', CreateRequest, async (request, reply) => {

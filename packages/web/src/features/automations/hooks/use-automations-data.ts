@@ -5,6 +5,7 @@ import {
   FolderDto,
   PopulatedFlow,
   Table,
+  TableV2,
   MAX_AGENT_PAGE_SIZE,
   UncategorizedFolderId,
 } from '@activepieces/shared';
@@ -18,6 +19,7 @@ import { agentsApi } from '@/features/agents/api/agents';
 import { flowsApi } from '@/features/flows/api/flows-api';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { tablesApi } from '@/features/tables/api/tables-api';
+import { tablesV2Api } from '@/features/tables-v2/api/tables-v2-api';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import {
@@ -114,7 +116,7 @@ export function useAutomationsData({
     queryFn: async () => {
       const folders = foldersQuery.data!;
       const allFolderIds = folders.map((f) => f.id);
-      const [flowsPage, tablesPage] = await Promise.all([
+      const [flowsPage, tablesPage, tablesV2Page] = await Promise.all([
         flowsApi.list({
           projectId,
           folderIds: allFolderIds,
@@ -122,8 +124,16 @@ export function useAutomationsData({
           cursor: undefined,
         }),
         hideTables
-          ? Promise.resolve(emptyTablePage())
+          ? Promise.resolve(emptyPage<Table>())
           : tablesApi.list({
+              projectId,
+              folderIds: allFolderIds,
+              limit: FOLDER_CONTENTS_LIMIT,
+              cursor: undefined,
+            }),
+        hideTables
+          ? Promise.resolve(emptyPage<TableV2>())
+          : tablesV2Api.list({
               projectId,
               folderIds: allFolderIds,
               limit: FOLDER_CONTENTS_LIMIT,
@@ -134,6 +144,7 @@ export function useAutomationsData({
         folders,
         flows: flowsPage.data,
         tables: tablesPage.data,
+        tablesV2: tablesV2Page.data,
       });
     },
     enabled: !!foldersQuery.data && foldersQuery.data.length > 0,
@@ -169,6 +180,23 @@ export function useAutomationsData({
     queryKey: ['root-tables', projectId, filters, sort],
     queryFn: () =>
       tablesApi.list({
+        projectId,
+        folderId: isFiltered ? undefined : UncategorizedFolderId,
+        limit: ROOT_ITEMS_LIMIT,
+        cursor: undefined,
+        name: filters.searchTerm || undefined,
+        sortBy: sort === 'default' ? undefined : 'NAME',
+        order: sortOrder(sort),
+      }),
+    enabled: !skipTables && !hideTables,
+    staleTime: STALE_TIME,
+    refetchOnMount: 'always',
+  });
+
+  const rootTablesV2Query = useQuery({
+    queryKey: ['root-tables-v2', projectId, filters, sort],
+    queryFn: () =>
+      tablesV2Api.list({
         projectId,
         folderId: isFiltered ? undefined : UncategorizedFolderId,
         limit: ROOT_ITEMS_LIMIT,
@@ -225,6 +253,7 @@ export function useAutomationsData({
     let folders = foldersQuery.data ?? [];
     let rootFlows = rootFlowsQuery.data?.data ?? [];
     let rootTables = rootTablesQuery.data?.data ?? [];
+    let rootTablesV2 = rootTablesV2Query.data?.data ?? [];
     let rootAgents = matchingAgents({
       agents: allAgents,
       searchTerm: filters.searchTerm,
@@ -247,6 +276,7 @@ export function useAutomationsData({
             folderId,
             content.flows.length +
               content.tables.length +
+              content.tablesV2.length +
               content.agents.length,
           ]),
         )
@@ -263,6 +293,9 @@ export function useAutomationsData({
         rootTables = rootTables.filter(
           (t) => t.folderId && folderSet.has(t.folderId),
         );
+        rootTablesV2 = rootTablesV2.filter(
+          (t) => t.folderId && folderSet.has(t.folderId),
+        );
         rootAgents = rootAgents.filter(
           (a) => a.folderId && folderSet.has(a.folderId),
         );
@@ -271,6 +304,7 @@ export function useAutomationsData({
       const { items, totalItems } = buildFilteredTreeItems({
         flows: rootFlows,
         tables: rootTables,
+        tablesV2: rootTablesV2,
         agents: rootAgents,
         folders,
         folderVisibleCounts,
@@ -290,6 +324,7 @@ export function useAutomationsData({
       folders = folders.filter((f) => folderSet.has(f.id));
       rootFlows = [];
       rootTables = [];
+      rootTablesV2 = [];
       rootAgents = [];
     }
 
@@ -297,6 +332,7 @@ export function useAutomationsData({
       folders,
       rootFlows,
       rootTables,
+      rootTablesV2,
       rootAgents,
       folderContents,
       folderCounts,
@@ -314,6 +350,7 @@ export function useAutomationsData({
     rootTablesQuery.data,
     allAgents,
     agentsByFolder,
+    rootTablesV2Query.data,
     folderContentsQuery.data,
     folderCounts,
     folderVisibleCounts,
@@ -347,6 +384,7 @@ export function useAutomationsData({
     foldersQuery.isLoading ||
     (rootFlowsQuery.isLoading && !skipFlows) ||
     (rootTablesQuery.isLoading && !skipTables && !hideTables) ||
+    (rootTablesV2Query.isLoading && !skipTables && !hideTables) ||
     (agentsQuery.isLoading && !skipAgents) ||
     folderContentsQuery.isLoading;
 
@@ -354,6 +392,7 @@ export function useAutomationsData({
     foldersQuery.isError ||
     (rootFlowsQuery.isError && !skipFlows) ||
     (rootTablesQuery.isError && !skipTables && !hideTables) ||
+    (rootTablesV2Query.isError && !skipTables && !hideTables) ||
     (agentsQuery.isError && !skipAgents) ||
     folderContentsQuery.isError;
 
@@ -362,6 +401,7 @@ export function useAutomationsData({
       queryClient.invalidateQueries({ queryKey: ['folders'] }),
       queryClient.invalidateQueries({ queryKey: ['root-flows'] }),
       queryClient.invalidateQueries({ queryKey: ['root-tables'] }),
+      queryClient.invalidateQueries({ queryKey: ['root-tables-v2'] }),
       queryClient.invalidateQueries({ queryKey: ['all-folder-contents'] }),
       queryClient.invalidateQueries({ queryKey: ['agents'] }),
     ]);
@@ -370,12 +410,14 @@ export function useAutomationsData({
   const invalidateRoot = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['root-flows'] });
     queryClient.invalidateQueries({ queryKey: ['root-tables'] });
+    queryClient.invalidateQueries({ queryKey: ['root-tables-v2'] });
     queryClient.invalidateQueries({ queryKey: ['agents'] });
   }, [queryClient]);
 
   const invalidateFolder = useCallback(
     (_folderId: string) => {
       queryClient.invalidateQueries({ queryKey: ['all-folder-contents'] });
+      queryClient.invalidateQueries({ queryKey: ['root-tables-v2'] });
       queryClient.invalidateQueries({ queryKey: ['folders'] });
       queryClient.invalidateQueries({ queryKey: ['agents'] });
     },
@@ -387,6 +429,7 @@ export function useAutomationsData({
     folders: foldersQuery.data ?? [],
     rootFlows: rootFlowsQuery.data?.data ?? [],
     rootTables: rootTablesQuery.data?.data ?? [],
+    rootTablesV2: rootTablesV2Query.data?.data ?? [],
     agents: allAgents,
     agentsVisible,
     isLoading,
@@ -473,13 +516,18 @@ function buildFolderContentsMap({
   folders,
   flows,
   tables,
+  tablesV2,
 }: {
   folders: FolderDto[];
   flows: PopulatedFlow[];
   tables: Table[];
+  tablesV2: TableV2[];
 }): FolderContentsMap {
   const map: FolderContentsMap = new Map(
-    folders.map((folder) => [folder.id, { flows: [], tables: [], agents: [] }]),
+    folders.map((folder) => [
+      folder.id,
+      { flows: [], tables: [], tablesV2: [], agents: [] },
+    ]),
   );
   flows.forEach((flow) => {
     if (flow.folderId) {
@@ -489,6 +537,11 @@ function buildFolderContentsMap({
   tables.forEach((table) => {
     if (table.folderId) {
       map.get(table.folderId)?.tables.push(table);
+    }
+  });
+  tablesV2.forEach((table) => {
+    if (table.folderId) {
+      map.get(table.folderId)?.tablesV2.push(table);
     }
   });
   return map;
@@ -520,13 +573,14 @@ function filterFolderContents({
       {
         flows: skipFlows ? [] : content.flows.filter(keepFlow),
         tables: skipTables ? [] : content.tables,
+        tablesV2: skipTables ? [] : content.tablesV2,
         agents: content.agents,
       },
     ]),
   );
 }
 
-function emptyTablePage(): SeekPage<Table> {
+function emptyPage<T>(): SeekPage<T> {
   return { data: [], next: null, previous: null };
 }
 
