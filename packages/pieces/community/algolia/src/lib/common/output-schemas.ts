@@ -45,7 +45,7 @@ const listIndicesSchema: OutputSchema = {
       ],
     },
     { key: 'count', label: 'Count', format: 'number' },
-    { key: 'hasMore', label: 'Has More', description: 'True when the application has more indices than the limit.' },
+    { key: 'hasMore', label: 'Has More', format: 'boolean', description: 'True when the application has more indices than the limit.' },
   ],
 };
 

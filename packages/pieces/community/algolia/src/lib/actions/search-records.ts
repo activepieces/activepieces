@@ -20,7 +20,7 @@ export const searchRecordsAction = createAction({
   description: 'Runs a relevance-ranked search on an Algolia index.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Runs a relevance-ranked full-text search on one Algolia index and returns the matching records (hits) with total hit and page counts. Use an empty query with filters to list records matching attribute conditions. The filters string uses Algolia syntax, e.g. `category:books AND price < 20`; an attribute only filters if it is listed in attributesForFaceting (check with Get Index Settings) — otherwise the filter silently matches nothing (numeric comparisons work without it). Algolia only returns the first 1,000 hits in total (page × hitsPerPage beyond that comes back empty), so narrow the query or filters instead of paging further. Highlight/snippet data is removed unless includeHighlights is true. Read-only and idempotent.',
+    description: 'Runs a relevance-ranked full-text search on one Algolia index and returns the matching records (hits) with total hit and page counts. Use an empty query with filters to list records matching attribute conditions. The filters string uses Algolia syntax, e.g. `category:books AND price < 20`; an attribute only filters if it is listed in attributesForFaceting (check with Get Index Settings) — otherwise the filter silently matches nothing (numeric comparisons work without it). By default Algolia only returns the first 1,000 hits in total (set by the index paginationLimitedTo setting; page × hitsPerPage beyond that comes back empty), so narrow the query or filters instead of paging further. Highlight/snippet data is removed unless includeHighlights is true. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: algoliaOutputSchemas.searchRecords,
@@ -44,7 +44,7 @@ export const searchRecordsAction = createAction({
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Zero-based page number. Defaults to 0. Algolia returns only the first 1,000 hits in total.',
+      description: 'Zero-based page number. Defaults to 0. Algolia caps results at 1,000 hits by default.',
       required: false,
       defaultValue: 0,
     }),

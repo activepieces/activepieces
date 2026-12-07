@@ -23,14 +23,6 @@ export function parseRequiredString(value: unknown, fieldName: string): string {
   return value.trim();
 }
 
-export function parseRequiredId({ value, fieldName }: { value: unknown; fieldName: string }): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${fieldName} is required.`);
-  }
-
-  return value;
-}
-
 export function parseStringArray(value: unknown, fieldName: string): string[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new Error(`${fieldName} must contain at least one value.`);

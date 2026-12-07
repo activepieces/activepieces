@@ -18,7 +18,7 @@ import {
   saveAlgoliaRecords,
   searchAlgoliaRecords,
 } from '../src/lib/common/client';
-import { parseIntegerInRange, parseOptionalStringArray, parseRequiredId, parseRequiredString, stripHighlights } from '../src/lib/common/utils';
+import { parseIntegerInRange, parseOptionalStringArray, parseRequiredString, stripHighlights } from '../src/lib/common/utils';
 import { algolia } from '../src/index';
 import { algoliaAuth } from '../src/lib/common/auth';
 import { deleteRecordsByFilterAction } from '../src/lib/actions/delete-records-by-filter';
@@ -195,6 +195,16 @@ describe('qa edge cases', () => {
     await expect(saveAlgoliaRecords({ auth, indexName: 'i', records })).rejects.toThrow('The first 1000 of 1500 records were already sent');
   });
 
+  it('keeps one period before the already-sent note', async () => {
+    sendRequest.mockResolvedValueOnce({ status: 200, headers: {}, body: { taskID: 1, objectIDs: ['a'] } });
+    sendRequest.mockRejectedValueOnce(httpError({ status: 400, body: { message: 'Record is too big.' } }));
+    const records = Array.from({ length: 1500 }, (_, index) => ({ objectID: String(index) }));
+    const error = await saveAlgoliaRecords({ auth, indexName: 'i', records }).catch((caught: Error) => caught);
+    expect(error.message).toContain('Record is too big');
+    expect(error.message).not.toContain('..');
+    expect(error.message).toMatch(/[^.]\. The first 1000 of 1500 records were already sent in earlier batches\.$/);
+  });
+
   it('pages browse with the cursor only and stops at the limit', async () => {
     const page = ({ prefix, cursor }: { prefix: string; cursor?: string }) => ({ hits: Array.from({ length: 1000 }, (_, i) => ({ objectID: `${prefix}${i}` })), ...(cursor ? { cursor } : {}) });
     respondWith({ bodies: [page({ prefix: 'a', cursor: 'c1' }), page({ prefix: 'b', cursor: 'c2' })] });
@@ -292,13 +302,12 @@ describe('algolia actions and helpers', () => {
     expect(whole).toMatchObject({ count: 2, hasMore: false });
   });
 
-  it('Get Record keeps spaces that are part of the objectID', async () => {
-    respondWith({ bodies: [{ objectID: ' sku-1' }] });
-    await getRecordAction.run(actionContext({ propsValue: { indexName: 'i', objectID: ' sku-1' } }));
+  it('Get Record trims a mapped objectID before the lookup', async () => {
+    respondWith({ bodies: [{ objectID: 'sku-1' }] });
+    await getRecordAction.run(actionContext({ propsValue: { indexName: 'i', objectID: 'sku-1\n' } }));
     expect(sendRequest.mock.calls[0][0].method).toBe('GET');
-    expect(sendRequest.mock.calls[0][0].url).toBe('https://APP.algolia.net/1/indexes/i/%20sku-1');
-    expect(parseRequiredId({ value: ' a ', fieldName: 'Object ID' })).toBe(' a ');
-    expect(() => parseRequiredId({ value: '  ', fieldName: 'Object ID' })).toThrow('Object ID is required.');
+    expect(sendRequest.mock.calls[0][0].url).toBe('https://APP.algolia.net/1/indexes/i/sku-1');
+    await expect(getRecordAction.run(actionContext({ propsValue: { indexName: 'i', objectID: '  ' } }))).rejects.toThrow('Object ID is required.');
   });
 
   it('marks Delete Records by Filter as not idempotent', () => {
