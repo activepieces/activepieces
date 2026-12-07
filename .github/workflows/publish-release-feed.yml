@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       sync-all-release-bodies:
-        description: 'Also put every release note file at the top of its GitHub Release (backfill). Unchanged bodies are left as they are.'
+        description: 'Also sync every GitHub Release body: each release note file goes to the top of its release, and releases whose file was deleted lose their written notes (backfill). Unchanged bodies are left as they are.'
         required: false
         default: false
         type: boolean

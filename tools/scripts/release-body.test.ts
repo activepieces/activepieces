@@ -170,6 +170,24 @@ describe('releaseBody.sync', () => {
         expect(refusedResult.failed).toEqual(['0.97.0'])
     })
 
+    it('fails only the release whose note file cannot be read', async () => {
+        const { ops, edits } = fakeOps({ releases: { '0.97.0': { status: 'found', body: PR_LIST, isDraft: false }, '0.96.0': { status: 'found', body: PR_LIST, isDraft: false } } })
+        const result = await releaseBody.sync({
+            versions: ['0.96.0', '0.97.0'],
+            readNotes: ({ version }) => {
+                if (version === '0.96.0') {
+                    throw new Error('0.96.0.md: missing YAML front-matter between --- lines')
+                }
+                return NOTES
+            },
+            ops,
+            dryRun: false,
+        })
+        expect(result.failed).toEqual(['0.96.0'])
+        expect(result.updated).toEqual(['0.97.0'])
+        expect(edits.map((edit) => edit.tag)).toEqual(['0.97.0'])
+    })
+
     it('edits nothing in a dry run', async () => {
         const { ops, edits, logs } = fakeOps({ releases: { '0.97.0': { status: 'found', body: PR_LIST, isDraft: false } } })
         const result = await releaseBody.sync({ versions: ['0.97.0'], readNotes: () => NOTES, ops, dryRun: true })
