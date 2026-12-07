@@ -1,4 +1,4 @@
-import { FieldType, TableV2FilterGroup, TableV2FilterGroupOperator, TableV2FilterItem, TableV2FilterOperator } from '@activepieces/shared'
+import { FieldType, TableV2FilterCondition, TableV2FilterGroup, TableV2FilterGroupOperator, TableV2FilterItem, TableV2FilterOperator } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
@@ -51,7 +51,7 @@ describe('Tables v2 record filters', () => {
                 { fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Open' },
                 allOf(
                     { fieldExternalId: 'amount', operator: TableV2FilterOperator.GT, value: 50 },
-                    { fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: 'c' },
+                    { fieldExternalId: 'name', operator: TableV2FilterOperator.STARTS_WITH, value: 'c' },
                 ),
             ),
         )
@@ -79,6 +79,20 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: '50%' }) })).toEqual(['Bob 50% off'])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: '%' }) })).toEqual(['Bob 50% off'])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: '_' }) })).toEqual([])
+    })
+
+    it('finds text with nco, sw and ew, ignoring case unless the operator ends in _cs', async () => {
+        const ctx = await setupTable()
+        const nameFilter = ({ operator, value }: { operator: SingleValueOperator, value: string }): TableV2FilterGroup => ({ operator: TableV2FilterGroupOperator.AND, items: [{ fieldExternalId: 'name', operator, value }] })
+
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.NOT_CO, value: 'BOB' }) })).toEqual(['Ann', '', 'carl'])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.NOT_CO_MATCH_CASE, value: 'BOB' }) })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.STARTS_WITH, value: 'C' }) })).toEqual(['carl'])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.STARTS_WITH_MATCH_CASE, value: 'C' }) })).toEqual([])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.STARTS_WITH, value: '%' }) })).toEqual([])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.ENDS_WITH, value: '% OFF' }) })).toEqual(['Bob 50% off'])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.ENDS_WITH_MATCH_CASE, value: 'OFF' }) })).toEqual([])
+        expect(await names({ ctx, filters: nameFilter({ operator: TableV2FilterOperator.ENDS_WITH, value: '_' }) })).toEqual([])
     })
 
     it('treats empty text and a missing value as empty', async () => {
@@ -109,6 +123,10 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ_MATCH_CASE, value: 'done' }) })).toEqual([])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'DONE' }) })).toEqual(['Ann', '', 'carl'])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ_MATCH_CASE, value: 'DONE' }) })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['OPEN', 'done'] }) })).toEqual(['Ann', 'Bob 50% off'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF_MATCH_CASE, value: ['OPEN', 'Done'] }) })).toEqual(['Bob 50% off'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['OPEN'] }) })).toEqual(['Bob 50% off', '', 'carl'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF_MATCH_CASE, value: ['OPEN'] }) })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
     })
 
     it('trims filter values and option names, and compares stored text as written', async () => {
@@ -120,6 +138,7 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.EQ, value: ' Dave ' }) })).toEqual([])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: ' dave ' }) })).toEqual(['  Dave  '])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: ' bob ' }) })).toEqual(['Bob 50% off'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: [' in progress '] }) })).toEqual(['carl'])
 
         const created = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Priority', type: FieldType.STATIC_DROPDOWN, externalId: 'priority', settings: { options: [' High ', 'Low'] } }, { query })
         expect(created.statusCode).toBe(StatusCodes.CREATED)
@@ -135,6 +154,10 @@ describe('Tables v2 record filters', () => {
 
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Done' }) })).toEqual(['Bob 50% off'])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'Done' }) })).toEqual(['Ann', '', 'carl'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['Open', 'Done'] }) })).toEqual(['Ann', 'Bob 50% off'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['Open', 'Done'] }) })).toEqual(['', 'carl'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: ['Nope'] }) })).toEqual([])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['Nope'] }) })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: 'Nope' }) })).toEqual([])
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'status', operator: TableV2FilterOperator.NEQ, value: 'Nope' }) })).toEqual(['Ann', 'Bob 50% off', '', 'carl'])
     })
@@ -153,6 +176,10 @@ describe('Tables v2 record filters', () => {
             { operator: 'and', items: [{ fieldExternalId: 'due', operator: TableV2FilterOperator.EQ, value: 'March' }] },
             { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO, value: 'O' }] },
             { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.CO_MATCH_CASE, value: 'O' }] },
+            { operator: 'and', items: [{ fieldExternalId: 'name', operator: TableV2FilterOperator.ANY_OF, value: ['Ann'] }] },
+            { operator: 'and', items: [{ fieldExternalId: 'amount', operator: TableV2FilterOperator.NONE_OF, value: ['9'] }] },
+            { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: [] }] },
+            { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: 'Open' }] },
             { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.EQ, value: ['Open'] }] },
             { operator: 'or', items: Array.from({ length: 301 }, () => ({ fieldExternalId: 'name', operator: TableV2FilterOperator.EXISTS })) },
             { operator: 'and', items: [{ operator: 'and', items: [{ operator: 'and', items: [{ operator: 'and', items: [{ fieldExternalId: 'name', operator: TableV2FilterOperator.EXISTS }] }] }] }] },
@@ -218,3 +245,5 @@ function allOf(...items: TableV2FilterItem[]): TableV2FilterGroup {
 function anyOf(...items: TableV2FilterItem[]): TableV2FilterGroup {
     return { operator: TableV2FilterGroupOperator.OR, items }
 }
+
+type SingleValueOperator = Extract<TableV2FilterCondition, { value: string | number }>['operator']
