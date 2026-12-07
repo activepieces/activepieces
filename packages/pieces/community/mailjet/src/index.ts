@@ -13,7 +13,7 @@ export const mailjet = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/mailjet.svg',
   categories: [PieceCategory.COMMUNICATION],
-  authors: ['christian-schab'],
+  authors: ['christian-schab', 'Talaljaber'],
   actions: [
     sendEmailAction,
     ...mailjetAiActions,
