@@ -62,9 +62,7 @@ const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
     [WorkerSystemProp.LOG_PRETTY]: 'false',
     [WorkerSystemProp.LOG_FILE]: 'false',
     [WorkerSystemProp.OTEL_ENABLED]: 'false',
-    // Transitional default (ADR 0004): N boxes per worker preserves main's historical behavior.
-    // The destination is concurrency 1 + horizontal replicas (ADR 0003).
-    [WorkerSystemProp.WORKER_CONCURRENCY]: '5',
+    [WorkerSystemProp.WORKER_CONCURRENCY]: '1',
     [WorkerSystemProp.ENABLE_PREWARM_PIECES]: 'false',
 }
 

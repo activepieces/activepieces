@@ -8,6 +8,69 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Microsoft OneDrive 0.7.0: Custom API Call only sends requests to Microsoft Graph
+
+**Custom API Call** now refuses a full URL on any host other than the Microsoft Graph host of the connection's cloud (`https://graph.microsoft.com`, or `https://graph.microsoft.us` for US Government), so your Microsoft token is never sent elsewhere. Paths such as `/root/children` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Emailit 0.3.0: Custom API Call only sends requests to the Emailit API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.emailit.com`, so the connection's API key is never sent elsewhere. Paths such as `/emails` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+
+#### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
+
+From ConvertKit 0.5.0, **Link Clicked** and **Product Purchased** run the flow once per event, with the subscriber as the trigger output. Before, each event also started a second run whose trigger output was only the watched link URL or the product ID.
+
+#### What you need to do
+
+If a flow on Link Clicked or Product Purchased handled that second run on purpose, read the link URL or product ID from the trigger's settings instead.
+
+#### Teable 0.4.0: Update Record no longer empties fields you leave blank
+
+Before 0.4.0, every **Update Record** step sent the form's blank defaults for the record's fields: untouched Multiple select, Link and User fields were emptied, and untouched Checkbox fields were unchecked. From 0.4.0 an empty list is skipped, so those fields keep their current value. On new steps a Checkbox field is a Checked / Unchecked dropdown that starts empty and is skipped when left empty.
+
+Steps saved before 0.4.0 keep the `false` value the old checkbox stored, so they still uncheck that checkbox (it now shows as Unchecked).
+
+#### What you need to do
+
+- To empty a Multiple select, Link or User field with Update Record, pick it in **Fields to Clear** instead of deselecting every option.
+- In an existing step that should not touch a checkbox, open the step and clear that checkbox's value.
+
+#### Acuity Scheduling 0.3.0: trigger filters now match, and Reschedule keeps the calendar when none is picked
+
+From Acuity Scheduling 0.3.0:
+
+- **New Appointment** and **Appointment Canceled** with a **Calendar** or **Appointment Type** filter now run the flow for matching appointments. Before, a set filter never matched, so these flows never ran.
+- **Reschedule Appointment** with an empty **New Calendar** keeps the appointment on its current calendar. Before, a cleared calendar was sent as empty and Acuity could move the appointment to another available calendar.
+- **Create Appointment** now applies the chosen **Label**. Before, the label was sent under a field name Acuity ignores.
+
+#### What you need to do
+
+If a flow uses one of the two triggers with a filter and was left on, expect it to start running for matching appointments; turn it off if you do not want those runs. No change is needed for Reschedule Appointment or Create Appointment.
+
+#### Workers run one flow at a time by default
+
+`AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
+
+#### What you need to do
+
+If you do not set `AP_WORKER_CONCURRENCY`, choose one before you upgrade:
+
+- Keep today's behaviour: set `AP_WORKER_CONCURRENCY=5` on every worker.
+- Move to the recommended setup: leave it unset and run five times as many workers, each sized for one flow (about 0.5 vCPU and 1 GB).
+
 #### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
 
 **Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
