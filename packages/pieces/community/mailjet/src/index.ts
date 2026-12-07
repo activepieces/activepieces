@@ -20,6 +20,12 @@ export const mailjet = createPiece({
     createCustomApiCallAction({
       auth: mailjetAuth,
       baseUrl: () => mailjetClient.baseUrl(),
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${mailjetClient.baseUrl()}`,
+          placeholder: '/v3/REST/contact',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString('base64')}`,
       }),
