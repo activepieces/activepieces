@@ -1,4 +1,4 @@
-import { HttpError, httpClient } from '@activepieces/pieces-common';
+import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { airparserAuth } from '../src/lib/auth';
 import { airparserTransport, buildUploadForm, buildUrl, docIdOf } from '../src/lib/common';
@@ -12,6 +12,7 @@ import { documentParsedTrigger } from '../src/lib/triggers/document-parsed';
 import { documentIdDropdown } from '../src/lib/common/props';
 import { getDocumentAiAction } from '../src/lib/actions/ai/get-document';
 import { listInboxesAiAction } from '../src/lib/actions/ai/list-inboxes';
+import { createInboxAiAction } from '../src/lib/actions/ai/create-inbox';
 
 const sendRequest = vi.spyOn(httpClient, 'sendRequest');
 
@@ -51,6 +52,15 @@ describe('client', () => {
 		expect(nameOf(buildUploadForm({ file: { filename: 'a', extension: 'txt', data }, fileName: 'noext' }))).toBe('noext.txt');
 		expect(nameOf(buildUploadForm({ file: { filename: 'a.pdf', data }, fileName: 'b.png' }))).toBe('b.png');
 		expect(nameOf(buildUploadForm({ file: { filename: 'a', data }, fileName: 'noext' }))).toBe('noext');
+		expect(nameOf(buildUploadForm({ file: { filename: 'a.pdf', data }, fileName: 'Invoice 2024.12' }))).toBe('Invoice 2024.12.pdf');
+		expect(nameOf(buildUploadForm({ file: { filename: 'a.pdf', data }, fileName: 'scan.JPG' }))).toBe('scan.JPG');
+	});
+
+	it('names the network cause when fetch fails', async () => {
+		sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND api.airparser.com') }));
+		await expect(runAction({ action: getInboxAiAction, propsValue: { inboxId: 'in1' } })).rejects.toThrow(
+			'Airparser get inbox failed (network error: fetch failed (getaddrinfo ENOTFOUND api.airparser.com)).',
+		);
 	});
 
 	it('maps gpt_engine when llm_engine is missing', async () => {
@@ -132,6 +142,23 @@ describe('human actions', () => {
 });
 
 describe('ai actions', () => {
+	it('create inbox posts the trimmed name and the text engine by default', async () => {
+		sendRequest.mockResolvedValueOnce(reply({ body: { _id: 'in9' } }));
+		const out = await runAction({ action: createInboxAiAction, propsValue: { name: ' Invoices ' } });
+		const { request } = lastRequest();
+		expect(request.method).toBe(HttpMethod.POST);
+		expect(request.url).toBe('https://api.airparser.com/inboxes/create');
+		expect(request.body).toEqual({ name: 'Invoices', llm_engine: 'text' });
+		expect(out).toMatchObject({ id: 'in9', name: 'Invoices', llm_engine: 'text' });
+	});
+
+	it('create inbox sends vision only when asked', async () => {
+		sendRequest.mockResolvedValueOnce(reply({ body: '"in10"' }));
+		const out = await runAction({ action: createInboxAiAction, propsValue: { name: 'Scans', llmEngine: 'vision' } });
+		expect(lastRequest().request.body).toEqual({ name: 'Scans', llm_engine: 'vision' });
+		expect(out).toMatchObject({ id: 'in10', llm_engine: 'vision' });
+	});
+
 	it('list documents caps per_page and returns hasNextPage', async () => {
 		await expect(runAction({ action: listDocumentsAiAction, propsValue: { inboxId: 'in1', perPage: 500 } })).rejects.toThrow('1 to 100');
 		sendRequest.mockResolvedValueOnce(reply({ body: { docs: [{ _id: 'd1', name: 'n', status: 'parsed' }], hasNextPage: true } }));
@@ -179,6 +206,21 @@ describe('props', () => {
 		expect(sendRequest).toHaveBeenCalledTimes(5);
 		expect(result).toMatchObject({ disabled: false, placeholder: expect.stringContaining('newest 5') });
 		sendRequest.mockReset();
+	});
+
+	it('keeps the documents already loaded when a later page fails or time runs out', async () => {
+		sendRequest
+			.mockResolvedValueOnce(reply({ body: { docs: [{ _id: 'd1', name: 'one' }], hasNextPage: true } }))
+			.mockRejectedValueOnce(new TypeError('fetch failed'));
+		const failed = await documentIdDropdown.options({ auth: { secret_text: 'k' }, inboxId: 'in1' }, { searchValue: undefined, server: { apiUrl: '', publicUrl: '', token: '' } });
+		expect(failed).toMatchObject({ disabled: false, options: [{ label: 'one', value: 'd1' }], placeholder: expect.stringContaining('newest 1') });
+		const now = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(50_000);
+		sendRequest.mockResolvedValueOnce(reply({ body: { docs: [{ _id: 'd2', name: 'two' }], hasNextPage: true } }));
+		const slow = await documentIdDropdown.options({ auth: { secret_text: 'k' }, inboxId: 'in1' }, { searchValue: undefined, server: { apiUrl: '', publicUrl: '', token: '' } });
+		now.mockRestore();
+		expect(sendRequest).toHaveBeenCalledTimes(3);
+		expect(lastRequest().request.timeout).toBe(45_000);
+		expect(slow).toMatchObject({ disabled: false, options: [{ label: 'two', value: 'd2' }], placeholder: expect.stringContaining('newest 1') });
 	});
 });
 

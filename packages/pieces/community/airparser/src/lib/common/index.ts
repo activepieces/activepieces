@@ -149,10 +149,18 @@ function transportError({
 	const aborted = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
 	const reason = aborted
 		? `no response within ${Math.round(timeoutMs / 1000)} seconds`
-		: `network error: ${error instanceof Error ? error.message : String(error)}`;
+		: `network error: ${error instanceof Error ? error.message : String(error)}${causeText(error)}`;
 	const applied =
 		method === HttpMethod.GET ? '' : ' The request may still have been applied in Airparser; check before retrying.';
 	return new Error(`Airparser ${operation} failed (${reason}).${applied}`);
+}
+
+function causeText(error: unknown): string {
+	const cause = error instanceof Error ? error.cause : undefined;
+	if (cause instanceof Error && cause.message !== '') {
+		return ` (${cause.message})`;
+	}
+	return '';
 }
 
 export function stringOrNull(value: unknown): string | null {
@@ -249,7 +257,8 @@ export function buildUploadForm({ file, fileName, meta }: UploadFormParams): For
 }
 
 function withExtension({ name, file }: { name: string; file: UploadFile }): string {
-	if (/\.[A-Za-z0-9]+$/.test(name)) {
+	const own = /\.([A-Za-z0-9]+)$/.exec(name)?.[1];
+	if (own !== undefined && UPLOAD_EXTENSIONS.includes(own.toLowerCase())) {
 		return name;
 	}
 	const fromFilename = typeof file.filename === 'string' ? /\.([A-Za-z0-9]+)$/.exec(file.filename)?.[1] : undefined;
@@ -343,6 +352,7 @@ const inboxDetailFields: OutputSchemaField[] = [
 ];
 
 const MAX_ERROR_TEXT = 500;
+const UPLOAD_EXTENSIONS = ['pdf', 'eml', 'msg', 'html', 'htm', 'txt', 'md', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'tif', 'tiff', 'zip'];
 const DEFAULT_TIMEOUT_MS = 30_000;
 let verifiedTlsAgent: Promise<unknown> | undefined;
 

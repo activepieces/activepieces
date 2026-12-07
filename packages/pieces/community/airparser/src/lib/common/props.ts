@@ -33,15 +33,21 @@ export const documentIdDropdown = Property.Dropdown<string, true, typeof airpars
 		if (!auth || typeof inboxId !== 'string' || inboxId === '') {
 			return { disabled: true, placeholder: 'Select an inbox first.', options: [] };
 		}
+		const options: { label: string; value: string }[] = [];
+		const deadline = Date.now() + DOC_DROPDOWN_BUDGET_MS;
 		try {
-			const options: { label: string; value: string }[] = [];
 			for (let page = 1; page <= DOC_DROPDOWN_MAX_PAGES; page++) {
+				const remaining = deadline - Date.now();
+				if (remaining <= 0) {
+					return partialDocumentOptions(options);
+				}
 				const response = await airparserClient.call({
 					apiKey: auth.secret_text,
 					method: HttpMethod.GET,
 					path: `/inboxes${pathFor([inboxId])}/docs`,
 					operation: 'list documents',
 					query: { page, per_page: DOC_DROPDOWN_PAGE_SIZE },
+					timeoutMs: remaining,
 				});
 				const docs = isRecord(response) && Array.isArray(response['docs']) ? response['docs'] : [];
 				for (const doc of docs) {
@@ -54,12 +60,11 @@ export const documentIdDropdown = Property.Dropdown<string, true, typeof airpars
 					return { disabled: false, options };
 				}
 			}
-			return {
-				disabled: false,
-				placeholder: `Showing the newest ${options.length} documents. Map a document ID from a previous step for older ones.`,
-				options,
-			};
+			return partialDocumentOptions(options);
 		} catch (error) {
+			if (options.length > 0) {
+				return partialDocumentOptions(options);
+			}
 			return { disabled: true, placeholder: errorText(error), options: [] };
 		}
 	},
@@ -81,9 +86,18 @@ export async function listInboxes({ apiKey }: { apiKey: string }): Promise<{ id:
 	});
 }
 
+function partialDocumentOptions(options: { label: string; value: string }[]) {
+	return {
+		disabled: false,
+		placeholder: `Showing the newest ${options.length} documents. Map a document ID from a previous step for older ones.`,
+		options,
+	};
+}
+
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message.slice(0, 200) : 'Could not load options from Airparser.';
 }
 
 const DOC_DROPDOWN_PAGE_SIZE = 100;
 const DOC_DROPDOWN_MAX_PAGES = 5;
+const DOC_DROPDOWN_BUDGET_MS = 45_000;
