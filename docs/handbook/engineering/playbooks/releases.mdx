@@ -117,7 +117,7 @@ Publishes the embed SDK bundle (`packages/ee/embed-sdk`) to `https://cdn.activep
 
 ## Release feed
 
-Every published self-hosted release is added to the release feed, the signed `releases.json` that instances read to show the latest release. `add-release-to-feed.yml` runs on `release: published`, and `publish-release-feed.yml` runs when `releases.json` or a release note file changes on `main`. Both publish to the Cloudflare R2 bucket behind `https://releases.activepieces.com/` from the `release-feed` GitHub environment. To rerun one release, dispatch `add-release-to-feed.yml` from `main` with its tag.
+Every published self-hosted release is added to the release feed, the signed `releases.json` that instances read to show the latest release. `add-release-to-feed.yml` runs on `release: published`, and `publish-release-feed.yml` runs when `releases.json` or a release note file changes on `main`. Both publish to the Cloudflare R2 bucket behind `https://releases.activepieces.com/` from the `release-feed` GitHub environment. Both also put the release note file (`docs/install/reference/releases/<version>.md`) at the top of the GitHub Release, above release-drafter's PR list. To rerun one release, dispatch `add-release-to-feed.yml` from `main` with its tag.
 
 How to operate it (a missing release, marking a release to skip, a "Feed signature invalid" report, rotating the signing key) is on the [Release Feed playbook](/handbook/engineering/playbooks/release-feed). The design and its reasons are on the [Release Feed brain page](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/release-feed.md).
 

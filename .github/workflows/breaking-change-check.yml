@@ -41,7 +41,7 @@ jobs:
         env:
           ROWS_NEEDED: ${{ steps.rows.outputs.needed }}
         run: |
-          bun test tools/scripts/breaking-changes-rollover.test.ts tools/scripts/breaking-changes-render.test.ts tools/scripts/release-feed.test.ts tools/scripts/publish-release-feed.test.ts
+          bun test tools/scripts/breaking-changes-rollover.test.ts tools/scripts/breaking-changes-render.test.ts tools/scripts/release-feed.test.ts tools/scripts/release-body.test.ts tools/scripts/publish-release-feed.test.ts
           if [ "$ROWS_NEEDED" = "true" ]; then bun test tools/scripts/upgrade-rows-check.test.ts; fi
           bun tools/scripts/breaking-change-check.ts --self-check
 
