@@ -3,12 +3,7 @@ import { OutputSchema, OutputSchemaField } from '@activepieces/pieces-framework'
 const imageFields: OutputSchemaField[] = [
   { key: 'asset_id', label: 'Asset ID', description: 'AltTextify ID of the image record.' },
   { key: 'alt_text', label: 'Alt Text', description: 'Generated alt text as one string.' },
-  {
-    key: 'alt_texts',
-    label: 'Alt Texts',
-    description: 'All alt text values stored for the image.',
-    listItems: [{ key: 'value', label: 'Alt Text', value: '' }],
-  },
+  { key: 'alt_texts', label: 'Alt Texts', description: 'All alt text values stored for the image, as a list of strings.' },
   { key: 'image_source', label: 'Image Source', description: 'Stored file name of the image.' },
   { key: 'tag', label: 'Tag' },
   { key: 'created_at', label: 'Created At', format: 'datetime' },
