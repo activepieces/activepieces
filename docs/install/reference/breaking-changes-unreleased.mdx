@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### AltTextify 0.3.0: Generate Image Alt Text returns a new output
+
+**Generate Image Alt Text** used to return AltTextify's raw response. From AltTextify 0.3.0 it returns `asset_id` (the stored image's ID, so Get Alt Text and Delete Image work with it), `job_id`, `alt_text` as one string (several alt texts are joined with a new line), `created_at` and `note`. Other fields of the raw response are no longer returned.
+
+#### What you need to do
+
+- If a later step maps a field other than `asset_id`, `alt_text` or `created_at` from Generate Image Alt Text, or reads `alt_text` as a list, update that mapping after upgrading the step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
 
 When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.
