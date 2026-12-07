@@ -1,9 +1,11 @@
 import {
   FieldType,
+  isNil,
   TableV2FieldResponse,
   TableV2Record,
   TableV2SortKey,
   TableV2SortOrder,
+  tableV2Values,
 } from '@activepieces/shared';
 import {
   ColumnDef,
@@ -102,9 +104,38 @@ function toColumn({
       icon: tableV2FieldType.iconOf(field.type),
       iconLabel: tableV2FieldType.labelOf(field.type),
       description: field.description ?? undefined,
+      parseValue: (text) => toPastedCellValue({ field, text }),
     },
     minSize: FIELD_MIN_WIDTH,
   };
+}
+
+function toPastedCellValue({
+  field,
+  text,
+}: {
+  field: TableV2FieldResponse;
+  text: string;
+}): unknown {
+  const { data, error } = tableV2Values.toFieldValue({
+    type: field.type,
+    options: field.type === FieldType.STATIC_DROPDOWN ? field.options : [],
+    value: text,
+    typecast: true,
+  });
+  if (!isNil(error) || isNil(data)) {
+    return null;
+  }
+  switch (field.type) {
+    case FieldType.NUMBER:
+      return Number(data);
+    case FieldType.STATIC_DROPDOWN:
+      return field.options.find((option) => option.id === data)?.value ?? null;
+    case FieldType.TEXT:
+    case FieldType.DATE:
+    case FieldType.DATETIME:
+      return data;
+  }
 }
 
 function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
