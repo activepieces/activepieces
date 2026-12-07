@@ -8,6 +8,20 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Webling 0.2.0: triggers fire only for real changes
+
+**On Changed Data** used to start a run on every check, even when nothing in Webling had changed. It now starts a run only when the check finds added, updated or deleted records, changed field definitions or changed settings.
+
+**New or Updated Event** used to ask Webling for changes since 1970 and then pick events by their last-modified time. It now follows Webling's change revisions, so it starts one run per event changed in the selected calendar since the previous check. Deleted events still don't start a run.
+
+When you upgrade the step and publish the flow while it is on, both triggers pick up the changes made since the old version's last check (at most the last 7 days) once. If the flow was off, or the trigger settings changed, they start from the current state of your Webling data instead.
+
+#### What you need to do
+
+- Flows that relied on On Changed Data running on every check (for example as a timer): use the **Schedule** trigger instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
 
 When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.

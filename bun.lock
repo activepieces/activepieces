@@ -10123,7 +10123,7 @@
     },
     "packages/pieces/community/webling": {
       "name": "@activepieces/piece-webling",
-      "version": "0.1.8",
+      "version": "0.2.0",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -10133,6 +10133,7 @@
       },
       "devDependencies": {
         "tslib": "2.6.2",
+        "vitest": "5.0.5",
       },
     },
     "packages/pieces/community/webscraping-ai": {
