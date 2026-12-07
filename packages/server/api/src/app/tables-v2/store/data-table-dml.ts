@@ -151,10 +151,12 @@ async function lockRecordCount({ manager, tableId }: DataTableParams): Promise<n
     return counter?.recordCount ?? null
 }
 
-async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
+async function countRows({ manager, tableId, fields = [], filters }: CountRowsParams): Promise<number> {
+    const where = dataTableFilter.toWhere({ filters, fields })
     const counted = await manager.createQueryBuilder()
         .select('CAST(count(*) AS int)', 'count')
         .from(sqlNames.dataTablePath(tableId), ROW)
+        .where(where.sql, where.parameters)
         .getRawOne<{ count: number }>()
     return counted?.count ?? 0
 }
@@ -251,6 +253,11 @@ type ListRowsParams = DataTableParams & {
     sort: DataSortKey[]
     position: DataPagePosition | null
     limit: number
+}
+
+type CountRowsParams = DataTableParams & {
+    fields?: DataField[]
+    filters?: DataFilterGroup
 }
 
 type SelectRowsParams = {

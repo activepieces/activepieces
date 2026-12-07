@@ -367,6 +367,7 @@ export type TablesBusyErrorParams = BaseErrorParams<
 ErrorCode.TABLES_BUSY,
 {
     message: string
+    retryAfterSeconds: number
 }
 >
 

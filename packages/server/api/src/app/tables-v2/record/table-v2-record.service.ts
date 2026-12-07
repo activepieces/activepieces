@@ -163,6 +163,16 @@ export const tableV2RecordService = {
         })
     },
 
+    async count({ projectId, tableExternalId, filters }: CountParams): Promise<number> {
+        return tablesDatabase.transaction({
+            access: TablesAccess.READ,
+            operation: async (manager) => {
+                const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
+                return dataTableDml.countRows({ manager, tableId: table.id, fields, filters: recordFilters.withInternalFieldIds({ filters, fields }) })
+            },
+        })
+    },
+
     async update({ projectId, tableExternalId, records, typecast, log }: UpdateParams): Promise<UpdateResult> {
         assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
         assertNoRepeatedRecordId(records.map((record) => record.id))
@@ -255,6 +265,12 @@ type ListParams = {
     sort?: TableV2SortKey[]
     fieldExternalIds?: string[]
     cursor?: string
+}
+
+type CountParams = {
+    projectId: string
+    tableExternalId: string
+    filters?: TableV2FilterGroup
 }
 
 type UpdateParams = {

@@ -17,7 +17,7 @@ async function transaction<T>({ access, operation }: TransactionParams<T>): Prom
     if (error instanceof Error && error.message.includes(POOL_WAIT_TIMEOUT_MESSAGE)) {
         throw new ActivepiecesError({
             code: ErrorCode.TABLES_BUSY,
-            params: { message: 'Tables are busy right now. Try again in a few seconds.' },
+            params: { message: `Tables are busy right now. Try again in ${BUSY_RETRY_AFTER_SECONDS} seconds.`, retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS },
         })
     }
     throw tableV2Errors.toRecordsError(error)
@@ -77,6 +77,7 @@ const NODE_POSTGRES_DEFAULT_POOL_SIZE = 10
 const POOL_WAIT_MS = 2_000
 const POOL_WAIT_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect'
 const WRITE_TIMEOUT_MS = 30_000
+const BUSY_RETRY_AFTER_SECONDS = 5
 
 export const tablesDatabase = {
     transaction,

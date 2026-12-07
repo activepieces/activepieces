@@ -1,5 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils'
-import { DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
+import { CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -17,6 +17,15 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             fieldExternalIds: request.body.fieldExternalIds,
             cursor: request.body.cursor,
         })
+    })
+
+    app.post('/count', CountRequest, async (request) => {
+        const count = await tableV2RecordService.count({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            filters: request.body.filters,
+        })
+        return { count }
     })
 
     app.post('/update', UpdateRequest, async (request) => {
@@ -74,6 +83,19 @@ const ListRequest = {
         querystring: TableV2ProjectQuery,
         body: ListTableV2RecordsRequest,
         response: { [StatusCodes.OK]: SeekPage(TableV2Record) },
+    },
+}
+
+const CountRequest = {
+    config: { security: tableV2Security.read() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Count the records of a v2 Table that match the filters, with the same filters as the list. With no filters, count every record.',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: CountTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: CountTableV2RecordsResponse },
     },
 }
 

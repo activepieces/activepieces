@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2FilterGroup, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -187,6 +187,25 @@ describe('Tables v2 records', () => {
         await expect(updateRecords({ project, tableExternalId, records: records(2) })).rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
         await expect(updateRecords({ project, tableExternalId, records: [] })).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_LIMIT_EXCEEDED } })
         await expect(updateRecords({ project, tableExternalId, records: records(201) })).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_LIMIT_EXCEEDED } })
+    })
+
+    it('counts the records that match the filters, and every record with no filters', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        await insert({ project, tableExternalId, records: [
+            { [fields.name]: 'Ann', [fields.amount]: 5, [fields.status]: 'Open' },
+            { [fields.name]: 'Bob', [fields.amount]: 15, [fields.status]: 'Done' },
+            { [fields.name]: 'Cy', [fields.amount]: 25, [fields.status]: 'Open' },
+        ] })
+        const count = (filters?: TableV2FilterGroup) => tableV2RecordService.count({ projectId: project.id, tableExternalId, filters })
+
+        expect(await count()).toBe(3)
+        expect(await count({ operator: TableV2FilterGroupOperator.AND, items: [{ fieldExternalId: fields.status, operator: TableV2FilterOperator.EQ, value: 'Open' }] })).toBe(2)
+        expect(await count({ operator: TableV2FilterGroupOperator.OR, items: [
+            { fieldExternalId: fields.amount, operator: TableV2FilterOperator.GT, value: 20 },
+            { fieldExternalId: fields.name, operator: TableV2FilterOperator.EQ, value: 'ann' },
+        ] })).toBe(2)
+        await expect(count({ operator: TableV2FilterGroupOperator.AND, items: [{ fieldExternalId: 'missing', operator: TableV2FilterOperator.EXISTS }] }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_INVALID_LIST_REQUEST } })
     })
 
     it('deletes records, lowers the counter, and skips ids that do not exist', async () => {
