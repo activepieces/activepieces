@@ -29,7 +29,11 @@ export function TableV2Page() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-4">
       {fields.data ? (
-        <TableV2ViewBar fields={fields.data} heading={heading} />
+        <TableV2ViewBar
+          tableExternalId={tableExternalId}
+          fields={fields.data}
+          heading={heading}
+        />
       ) : (
         heading
       )}

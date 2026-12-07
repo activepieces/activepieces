@@ -5,6 +5,10 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   ChevronDownIcon,
+  ListFilterIcon,
+  ListFilterPlusIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
 } from 'lucide-react';
 import * as React from 'react';
 
@@ -15,28 +19,99 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Separator } from '@/components/ui/separator';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 
 import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
+import { tablesV2UiHooks, ViewPopover } from '../hooks/tables-v2-ui-hooks';
+import { tableV2Filters } from '../lib/table-v2-filters';
 
 import { TableV2FieldPicker } from './table-v2-field-picker';
+import { TableV2FieldVisibilityPanel } from './table-v2-field-visibility-panel';
+import { TableV2FilterChips, ViewChip } from './table-v2-filter-chips';
 import { TableV2SortList } from './table-v2-sort-list';
 
-export function TableV2ViewBar({ fields, heading }: TableV2ViewBarProps) {
-  const { sorting, setSorting } = tablesV2Hooks.useView({ fields });
-  const [openPopover, setOpenPopover] = React.useState<ViewPopover | null>(
-    null,
-  );
+export function TableV2ViewBar({
+  tableExternalId,
+  fields,
+  heading,
+}: TableV2ViewBarProps) {
+  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds({
+    tableExternalId,
+    fields,
+  });
+  const {
+    sorting,
+    filters,
+    advancedFilter,
+    setSorting,
+    setFilters,
+    setViewFilters,
+  } = tablesV2Hooks.useView({
+    tableExternalId,
+    fields,
+  });
+  const {
+    openPopover,
+    openViewPopover,
+    openFilter,
+    closeViewPopover: closePopover,
+  } = tablesV2UiHooks.useUiStore();
   const fieldById = new Map(fields.map((field) => [field.externalId, field]));
+  const unfilteredFields = fields.filter(
+    (field) =>
+      !filters.some((filter) => filter.fieldExternalId === field.externalId),
+  );
+  const hasFilters = filters.length > 0 || advancedFilter !== null;
+  const showChipRow = sorting.length > 0 || hasFilters;
+
+  function addFilter(field: TableV2FieldResponse) {
+    setFilters([...filters, tableV2Filters.emptyFilterFor(field)]);
+    openFilter(field.externalId);
+  }
+
+  function addAdvancedFilter() {
+    const [firstField] = fields;
+    if (firstField) {
+      setViewFilters({
+        simple: filters,
+        advanced: tableV2Filters.emptyGroupFor(firstField),
+      });
+      openViewPopover(ViewPopover.ADVANCED_FILTER);
+    }
+  }
+
+  const filterPicker = (
+    <>
+      <TableV2FieldPicker
+        fields={unfilteredFields}
+        placeholder={t('Filter by…')}
+        onPick={addFilter}
+      />
+      {advancedFilter === null && (
+        <div className="border-t border-gray-5 p-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-gray-11"
+            data-testid="table-v2-add-advanced-filter-button"
+            onClick={addAdvancedFilter}
+          >
+            <ListFilterPlusIcon />
+            {t('Add advanced filter')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
 
   function addFirstSort(field: TableV2FieldResponse) {
     setSorting([{ id: field.externalId, desc: false }]);
-    setOpenPopover(ViewPopover.SORT_LIST);
+    openViewPopover(ViewPopover.SORT_LIST);
   }
 
   return (
@@ -45,15 +120,40 @@ export function TableV2ViewBar({ fields, heading }: TableV2ViewBarProps) {
         {heading}
         <div className="ms-auto flex items-center gap-0.5">
           <Popover
+            open={openPopover === ViewPopover.FILTER_PICKER}
+            onOpenChange={(open) =>
+              open ? openViewPopover(ViewPopover.FILTER_PICKER) : closePopover()
+            }
+          >
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={hasFilters ? 'basic' : 'ghost'}
+                    size="icon-sm"
+                    aria-label={t('Filter')}
+                    data-testid="table-v2-filter-button"
+                  >
+                    <ListFilterIcon />
+                  </Button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('Filter')}</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="end" className="w-64 p-0">
+              {filterPicker}
+            </PopoverContent>
+          </Popover>
+          <Popover
             open={openPopover === ViewPopover.SORT_PICKER}
             onOpenChange={(open) =>
-              setOpenPopover(
-                open
-                  ? sorting.length > 0
-                    ? ViewPopover.SORT_LIST
-                    : ViewPopover.SORT_PICKER
-                  : null,
-              )
+              open
+                ? openViewPopover(
+                    sorting.length > 0
+                      ? ViewPopover.SORT_LIST
+                      : ViewPopover.SORT_PICKER,
+                  )
+                : closePopover()
             }
           >
             <Tooltip>
@@ -79,46 +179,110 @@ export function TableV2ViewBar({ fields, heading }: TableV2ViewBarProps) {
               />
             </PopoverContent>
           </Popover>
+          <Popover>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={hiddenFieldIds.length > 0 ? 'basic' : 'ghost'}
+                    size="icon-sm"
+                    aria-label={t('Field visibility')}
+                    data-testid="table-v2-field-visibility-button"
+                  >
+                    <SlidersHorizontalIcon />
+                  </Button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('Show or hide fields')}</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="end" className="w-64 p-0">
+              <TableV2FieldVisibilityPanel
+                tableExternalId={tableExternalId}
+                fields={fields}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
-      <Collapsible open={sorting.length > 0}>
+      <Collapsible open={showChipRow}>
         <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
           <div className="flex flex-wrap items-center gap-1.5 pt-2">
             {sorting.length > 0 && (
+              <>
+                <Popover
+                  open={openPopover === ViewPopover.SORT_LIST}
+                  onOpenChange={(open) =>
+                    open
+                      ? openViewPopover(ViewPopover.SORT_LIST)
+                      : closePopover()
+                  }
+                >
+                  <PopoverTrigger asChild>
+                    <ViewChip isActive data-testid="table-v2-sort-chip">
+                      {sorting.length === 1 ? (
+                        <>
+                          {sorting[0].desc ? (
+                            <ArrowDownIcon />
+                          ) : (
+                            <ArrowUpIcon />
+                          )}
+                          <span className="truncate">
+                            {fieldById.get(sorting[0].id)?.name}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <ArrowUpDownIcon />
+                          {t('{count} sorts', { count: sorting.length })}
+                        </>
+                      )}
+                      <ChevronDownIcon />
+                    </ViewChip>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-auto p-0">
+                    <TableV2SortList
+                      sorting={sorting}
+                      fields={fields}
+                      onSortingChange={setSorting}
+                      onDeleteAll={() => {
+                        closePopover();
+                        setSorting([]);
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <Separator orientation="vertical" className="mx-1 h-5" />
+              </>
+            )}
+            <TableV2FilterChips
+              fields={fields}
+              filters={filters}
+              advancedFilter={advancedFilter}
+              onFiltersChange={setFilters}
+              onViewFiltersChange={setViewFilters}
+            />
+            {(unfilteredFields.length > 0 || advancedFilter === null) && (
               <Popover
-                open={openPopover === ViewPopover.SORT_LIST}
+                open={openPopover === ViewPopover.ADD_FILTER}
                 onOpenChange={(open) =>
-                  setOpenPopover(open ? ViewPopover.SORT_LIST : null)
+                  open
+                    ? openViewPopover(ViewPopover.ADD_FILTER)
+                    : closePopover()
                 }
               >
                 <PopoverTrigger asChild>
-                  <ViewChip isActive data-testid="table-v2-sort-chip">
-                    {sorting.length === 1 ? (
-                      <>
-                        {sorting[0].desc ? <ArrowDownIcon /> : <ArrowUpIcon />}
-                        <span className="truncate">
-                          {fieldById.get(sorting[0].id)?.name}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <ArrowUpDownIcon />
-                        {t('{count} sorts', { count: sorting.length })}
-                      </>
-                    )}
-                    <ChevronDownIcon />
-                  </ViewChip>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="text-gray-11"
+                    data-testid="table-v2-add-filter-button"
+                  >
+                    <PlusIcon />
+                    {t('Filter')}
+                  </Button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="w-auto p-0">
-                  <TableV2SortList
-                    sorting={sorting}
-                    fields={fields}
-                    onSortingChange={setSorting}
-                    onDeleteAll={() => {
-                      setOpenPopover(null);
-                      setSorting([]);
-                    }}
-                  />
+                <PopoverContent align="start" className="w-64 p-0">
+                  {filterPicker}
                 </PopoverContent>
               </Popover>
             )}
@@ -129,31 +293,8 @@ export function TableV2ViewBar({ fields, heading }: TableV2ViewBarProps) {
   );
 }
 
-function ViewChip({ isActive, ...props }: ViewChipProps) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        'flex h-7 max-w-80 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0',
-        isActive
-          ? 'bg-accent-3 text-accent-11 hover:bg-accent-4'
-          : 'text-gray-11 hover:bg-gray-3',
-      )}
-      {...props}
-    />
-  );
-}
-
-enum ViewPopover {
-  SORT_PICKER = 'SORT_PICKER',
-  SORT_LIST = 'SORT_LIST',
-}
-
 type TableV2ViewBarProps = {
+  tableExternalId: string;
   fields: TableV2FieldResponse[];
   heading: React.ReactNode;
-};
-
-type ViewChipProps = React.ComponentProps<'button'> & {
-  isActive: boolean;
 };

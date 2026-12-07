@@ -1,6 +1,10 @@
 import { tryCatchSync } from '@activepieces/core-utils';
 import { TABLE_V2_SORT_LIMITS } from '@activepieces/shared';
-import { ColumnSizingState, SortingState } from '@tanstack/react-table';
+import {
+  ColumnPinningState,
+  ColumnSizingState,
+  SortingState,
+} from '@tanstack/react-table';
 
 import { ApStorage } from '@/lib/ap-browser-storage';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -61,8 +65,9 @@ function readColumnWidths({
 }): ColumnSizingState {
   const { data } = tryCatchSync(() =>
     JSON.parse(
-      ApStorage.getInstance().getItem(columnWidthsKey({ tableExternalId })) ??
-        '{}',
+      ApStorage.getInstance().getItem(
+        storageKey({ kind: StorageKind.COLUMN_WIDTHS, tableExternalId }),
+      ) ?? '{}',
     ),
   );
   if (typeof data !== 'object' || data === null) {
@@ -85,23 +90,148 @@ function saveColumnWidths({
 }): void {
   tryCatchSync(() =>
     ApStorage.getInstance().setItem(
-      columnWidthsKey({ tableExternalId }),
+      storageKey({ kind: StorageKind.COLUMN_WIDTHS, tableExternalId }),
       JSON.stringify(columnWidths),
     ),
   );
 }
 
-function columnWidthsKey({
+function readHiddenFieldIds({
   tableExternalId,
 }: {
+  tableExternalId: string;
+}): string[] {
+  return readFieldIds({ kind: StorageKind.HIDDEN_FIELDS, tableExternalId });
+}
+
+function saveHiddenFieldIds({
+  tableExternalId,
+  hiddenFieldIds,
+}: {
+  tableExternalId: string;
+  hiddenFieldIds: string[];
+}): void {
+  saveFieldIds({
+    kind: StorageKind.HIDDEN_FIELDS,
+    tableExternalId,
+    fieldIds: hiddenFieldIds,
+  });
+}
+
+function readUnwrappedFieldIds({
+  tableExternalId,
+}: {
+  tableExternalId: string;
+}): string[] {
+  return readFieldIds({ kind: StorageKind.UNWRAPPED_FIELDS, tableExternalId });
+}
+
+function saveUnwrappedFieldIds({
+  tableExternalId,
+  unwrappedFieldIds,
+}: {
+  tableExternalId: string;
+  unwrappedFieldIds: string[];
+}): void {
+  saveFieldIds({
+    kind: StorageKind.UNWRAPPED_FIELDS,
+    tableExternalId,
+    fieldIds: unwrappedFieldIds,
+  });
+}
+
+function readFieldIds({
+  kind,
+  tableExternalId,
+}: {
+  kind: StorageKind;
+  tableExternalId: string;
+}): string[] {
+  const { data } = tryCatchSync(() =>
+    JSON.parse(
+      ApStorage.getInstance().getItem(storageKey({ kind, tableExternalId })) ??
+        '[]',
+    ),
+  );
+  return toFieldIds(data);
+}
+
+function saveFieldIds({
+  kind,
+  tableExternalId,
+  fieldIds,
+}: {
+  kind: StorageKind;
+  tableExternalId: string;
+  fieldIds: string[];
+}): void {
+  tryCatchSync(() =>
+    ApStorage.getInstance().setItem(
+      storageKey({ kind, tableExternalId }),
+      JSON.stringify(fieldIds),
+    ),
+  );
+}
+
+function readPinnedFieldIds({
+  tableExternalId,
+}: {
+  tableExternalId: string;
+}): ColumnPinningState {
+  const { data } = tryCatchSync(() =>
+    JSON.parse(
+      ApStorage.getInstance().getItem(
+        storageKey({ kind: StorageKind.PINNED_FIELDS, tableExternalId }),
+      ) ?? '{}',
+    ),
+  );
+  return {
+    start: toFieldIds(data?.start),
+    end: toFieldIds(data?.end),
+  };
+}
+
+function savePinnedFieldIds({
+  tableExternalId,
+  pinnedFieldIds,
+}: {
+  tableExternalId: string;
+  pinnedFieldIds: ColumnPinningState;
+}): void {
+  tryCatchSync(() =>
+    ApStorage.getInstance().setItem(
+      storageKey({ kind: StorageKind.PINNED_FIELDS, tableExternalId }),
+      JSON.stringify(pinnedFieldIds),
+    ),
+  );
+}
+
+function toFieldIds(data: unknown): string[] {
+  return Array.isArray(data)
+    ? data.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function storageKey({
+  kind,
+  tableExternalId,
+}: {
+  kind: StorageKind;
   tableExternalId: string;
 }): string {
   return [
     'tables-v2',
-    'column-widths',
+    kind,
     authenticationSession.getProjectId(),
     tableExternalId,
   ].join(':');
+}
+
+enum StorageKind {
+  COLUMN_WIDTHS = 'column-widths',
+  HIDDEN_FIELDS = 'hidden-fields',
+  PINNED_FIELDS = 'pinned-fields',
+  UNWRAPPED_FIELDS = 'unwrapped-fields',
 }
 
 enum SortDirection {
@@ -117,4 +247,10 @@ export const tableV2ViewState = {
   withSorting,
   readColumnWidths,
   saveColumnWidths,
+  readHiddenFieldIds,
+  saveHiddenFieldIds,
+  readPinnedFieldIds,
+  savePinnedFieldIds,
+  readUnwrappedFieldIds,
+  saveUnwrappedFieldIds,
 };

@@ -1,4 +1,4 @@
-import { TableV2SortKey } from '@activepieces/shared';
+import { TableV2FilterGroup, TableV2SortKey } from '@activepieces/shared';
 
 export const tablesV2QueryKeys = {
   table: ({ tableExternalId }: TableRef) => ['tables-v2', tableExternalId],
@@ -12,11 +12,17 @@ export const tablesV2QueryKeys = {
     tableExternalId,
     'records',
   ],
-  viewRecords: ({ tableExternalId, sort }: RecordsRef) => [
+  viewRecords: ({ tableExternalId, sort, filters }: RecordsRef) => [
     'tables-v2',
     tableExternalId,
     'records',
-    { sort },
+    { sort, filters },
+  ],
+  addedRecords: ({ tableExternalId }: TableRef) => [
+    'tables-v2',
+    tableExternalId,
+    'records',
+    'added',
   ],
   pendingChangesQueueId: ({ tableExternalId }: TableRef) =>
     `tables-v2-pending-changes-${tableExternalId}`,
@@ -33,4 +39,5 @@ export type TableRef = {
 
 export type RecordsRef = TableRef & {
   sort: TableV2SortKey[];
+  filters: TableV2FilterGroup | undefined;
 };

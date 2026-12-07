@@ -156,6 +156,7 @@ const REFERENCE_DATE = new Date(0)
 
 export const tableV2Values = {
     toFieldValue,
+    findOptionByName,
     optionNameKey,
     hasUniqueOptionNames,
 }
