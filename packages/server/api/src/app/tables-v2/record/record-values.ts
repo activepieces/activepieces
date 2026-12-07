@@ -123,6 +123,7 @@ export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
     keyByExternalId,
+    valueErrorMessage,
 }
 
 type FieldValues = Record<string, string | null>

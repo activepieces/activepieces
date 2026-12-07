@@ -59,6 +59,7 @@ export type ApErrorParams =
     | ValidationErrorParams
     | TablesValidationErrorParams
     | TablesLimitExceededErrorParams
+    | TablesInvalidListRequestErrorParams
     | AgentRunSupersededErrorParams
     | AgentRunBusyErrorParams
     | RequiredActionsMissingErrorParams
@@ -367,6 +368,13 @@ ValidationErrorParams['params'] & {
 
 export type TablesLimitExceededErrorParams = BaseErrorParams<
 ErrorCode.TABLES_LIMIT_EXCEEDED,
+{
+    message: string
+}
+>
+
+export type TablesInvalidListRequestErrorParams = BaseErrorParams<
+ErrorCode.TABLES_INVALID_LIST_REQUEST,
 {
     message: string
 }
@@ -724,6 +732,7 @@ export enum ErrorCode {
     VALIDATION = 'VALIDATION',
     TABLES_VALIDATION = 'TABLES_VALIDATION',
     TABLES_LIMIT_EXCEEDED = 'TABLES_LIMIT_EXCEEDED',
+    TABLES_INVALID_LIST_REQUEST = 'TABLES_INVALID_LIST_REQUEST',
     AGENT_RUN_SUPERSEDED = 'AGENT_RUN_SUPERSEDED',
     AGENT_RUN_BUSY = 'AGENT_RUN_BUSY',
     REQUIRED_ACTIONS_MISSING = 'REQUIRED_ACTIONS_MISSING',
