@@ -1,4 +1,5 @@
 import { ApId } from '@activepieces/shared'
+import { CURSOR_SELECT_PREFIX } from '../../helper/pagination/paginator'
 
 function quoteIdentifier(name: string): string {
     return `"${name.replaceAll('"', '""')}"`
@@ -30,6 +31,10 @@ function optionJoinAlias(fieldId: string): string {
 
 function optionJoinAliasName(fieldId: string): string {
     return `${OPTION_JOIN_ALIAS_PREFIX}${assertServerId(fieldId)}`
+}
+
+function cursorAlias(suffix: string): string {
+    return `${CURSOR_SELECT_PREFIX}${suffix}`
 }
 
 function escapeLikePattern(text: string): string {
@@ -72,6 +77,7 @@ export const sqlNames = {
     field,
     fieldName,
     optionJoinAlias,
+    cursorAlias,
     optionJoinAliasName,
     isDataTableName,
     tableIdOfDataTableName,
