@@ -54,6 +54,8 @@ describe('client', () => {
 		expect(nameOf(buildUploadForm({ file: { filename: 'a', data }, fileName: 'noext' }))).toBe('noext');
 		expect(nameOf(buildUploadForm({ file: { filename: 'a.pdf', data }, fileName: 'Invoice 2024.12' }))).toBe('Invoice 2024.12.pdf');
 		expect(nameOf(buildUploadForm({ file: { filename: 'a.pdf', data }, fileName: 'scan.JPG' }))).toBe('scan.JPG');
+		expect(nameOf(buildUploadForm({ file: { filename: 'photo.heic', data } }))).toBe('photo.heic');
+		expect(nameOf(buildUploadForm({ file: { filename: 'a.rtf', data }, fileName: 'notes.rtf' }))).toBe('notes.rtf');
 	});
 
 	it('names the network cause when fetch fails', async () => {
@@ -61,6 +63,8 @@ describe('client', () => {
 		await expect(runAction({ action: getInboxAiAction, propsValue: { inboxId: 'in1' } })).rejects.toThrow(
 			'Airparser get inbox failed (network error: fetch failed (getaddrinfo ENOTFOUND api.airparser.com)).',
 		);
+		sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause: Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' }) }));
+		await expect(runAction({ action: getInboxAiAction, propsValue: { inboxId: 'in1' } })).rejects.toThrow('fetch failed (ECONNREFUSED)');
 	});
 
 	it('maps gpt_engine when llm_engine is missing', async () => {
@@ -213,14 +217,19 @@ describe('props', () => {
 			.mockResolvedValueOnce(reply({ body: { docs: [{ _id: 'd1', name: 'one' }], hasNextPage: true } }))
 			.mockRejectedValueOnce(new TypeError('fetch failed'));
 		const failed = await documentIdDropdown.options({ auth: { secret_text: 'k' }, inboxId: 'in1' }, { searchValue: undefined, server: { apiUrl: '', publicUrl: '', token: '' } });
-		expect(failed).toMatchObject({ disabled: false, options: [{ label: 'one', value: 'd1' }], placeholder: expect.stringContaining('newest 1') });
+		expect(failed).toMatchObject({ disabled: false, options: [{ label: 'one', value: 'd1' }], placeholder: expect.stringContaining('Loading more failed: Airparser list documents failed (network error: fetch failed)') });
 		const now = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(50_000);
 		sendRequest.mockResolvedValueOnce(reply({ body: { docs: [{ _id: 'd2', name: 'two' }], hasNextPage: true } }));
 		const slow = await documentIdDropdown.options({ auth: { secret_text: 'k' }, inboxId: 'in1' }, { searchValue: undefined, server: { apiUrl: '', publicUrl: '', token: '' } });
 		now.mockRestore();
 		expect(sendRequest).toHaveBeenCalledTimes(3);
 		expect(lastRequest().request.timeout).toBe(45_000);
-		expect(slow).toMatchObject({ disabled: false, options: [{ label: 'two', value: 'd2' }], placeholder: expect.stringContaining('newest 1') });
+		expect(slow).toMatchObject({ disabled: false, options: [{ label: 'two', value: 'd2' }], placeholder: expect.stringContaining('took too long') });
+		const empty = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(50_000);
+		sendRequest.mockResolvedValueOnce(reply({ body: { docs: [], hasNextPage: true } }));
+		const none = await documentIdDropdown.options({ auth: { secret_text: 'k' }, inboxId: 'in1' }, { searchValue: undefined, server: { apiUrl: '', publicUrl: '', token: '' } });
+		empty.mockRestore();
+		expect(none).toEqual({ disabled: true, placeholder: 'Airparser took too long to list more documents.', options: [] });
 	});
 });
 

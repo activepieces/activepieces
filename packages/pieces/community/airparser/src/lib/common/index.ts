@@ -157,10 +157,12 @@ function transportError({
 
 function causeText(error: unknown): string {
 	const cause = error instanceof Error ? error.cause : undefined;
-	if (cause instanceof Error && cause.message !== '') {
-		return ` (${cause.message})`;
+	if (!(cause instanceof Error)) {
+		return '';
 	}
-	return '';
+	const code = Reflect.get(cause, 'code');
+	const detail = cause.message !== '' ? cause.message : typeof code === 'string' ? code : '';
+	return detail === '' ? '' : ` (${detail})`;
 }
 
 export function stringOrNull(value: unknown): string | null {
@@ -257,12 +259,12 @@ export function buildUploadForm({ file, fileName, meta }: UploadFormParams): For
 }
 
 function withExtension({ name, file }: { name: string; file: UploadFile }): string {
-	const own = /\.([A-Za-z0-9]+)$/.exec(name)?.[1];
-	if (own !== undefined && UPLOAD_EXTENSIONS.includes(own.toLowerCase())) {
-		return name;
-	}
 	const fromFilename = typeof file.filename === 'string' ? /\.([A-Za-z0-9]+)$/.exec(file.filename)?.[1] : undefined;
 	const extension = (typeof file.extension === 'string' && file.extension.trim() !== '' ? file.extension.trim().replace(/^\./, '') : undefined) ?? fromFilename;
+	const own = /\.([A-Za-z0-9]+)$/.exec(name)?.[1];
+	if (own !== undefined && (UPLOAD_EXTENSIONS.includes(own.toLowerCase()) || own.toLowerCase() === extension?.toLowerCase())) {
+		return name;
+	}
 	return extension === undefined ? name : `${name}.${extension}`;
 }
 

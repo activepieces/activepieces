@@ -39,7 +39,7 @@ export const documentIdDropdown = Property.Dropdown<string, true, typeof airpars
 			for (let page = 1; page <= DOC_DROPDOWN_MAX_PAGES; page++) {
 				const remaining = deadline - Date.now();
 				if (remaining <= 0) {
-					return partialDocumentOptions(options);
+					return partialDocumentOptions({ options, problem: 'Airparser took too long to list more documents.' });
 				}
 				const response = await airparserClient.call({
 					apiKey: auth.secret_text,
@@ -60,10 +60,10 @@ export const documentIdDropdown = Property.Dropdown<string, true, typeof airpars
 					return { disabled: false, options };
 				}
 			}
-			return partialDocumentOptions(options);
+			return partialDocumentOptions({ options });
 		} catch (error) {
 			if (options.length > 0) {
-				return partialDocumentOptions(options);
+				return partialDocumentOptions({ options, problem: `Loading more failed: ${errorText(error)}` });
 			}
 			return { disabled: true, placeholder: errorText(error), options: [] };
 		}
@@ -86,10 +86,14 @@ export async function listInboxes({ apiKey }: { apiKey: string }): Promise<{ id:
 	});
 }
 
-function partialDocumentOptions(options: { label: string; value: string }[]) {
+function partialDocumentOptions({ options, problem }: { options: { label: string; value: string }[]; problem?: string }) {
+	if (options.length === 0) {
+		return { disabled: true, placeholder: problem ?? 'No documents found in this inbox.', options };
+	}
+	const prefix = problem === undefined ? '' : `${problem} `;
 	return {
 		disabled: false,
-		placeholder: `Showing the newest ${options.length} documents. Map a document ID from a previous step for older ones.`,
+		placeholder: `${prefix}Showing the newest ${options.length} documents. Map a document ID from a previous step for older ones.`,
 		options,
 	};
 }
