@@ -65,6 +65,18 @@ function textCondition({ condition, parameterName }: ConditionParams): SqlCondit
             return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.CO_MATCH_CASE:
             return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+        case TableV2FilterOperator.NOT_CO:
+            return { sql: `${text} NOT ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+        case TableV2FilterOperator.NOT_CO_MATCH_CASE:
+            return { sql: `${text} NOT LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+        case TableV2FilterOperator.STARTS_WITH:
+            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
+        case TableV2FilterOperator.STARTS_WITH_MATCH_CASE:
+            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
+        case TableV2FilterOperator.ENDS_WITH:
+            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
+        case TableV2FilterOperator.ENDS_WITH_MATCH_CASE:
+            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
         case TableV2FilterOperator.EQ:
         case TableV2FilterOperator.NEQ:
             return { sql: negateIfNegativeOperator({ operator: condition.operator, value: text, matches: `lower(${text}) = lower(${placeholder})` }), parameters: { [parameterName]: condition.value } }
@@ -89,7 +101,7 @@ function dropdownCondition({ condition, parameterName }: ConditionParams): SqlCo
                 sql: negateIfNegativeOperator({ operator: condition.operator, value: field, matches }),
                 parameters: {
                     [optionFieldParameterName(parameterName)]: condition.fieldId,
-                    [parameterName]: condition.value,
+                    [parameterName]: 'values' in condition ? condition.values : condition.value,
                 },
             }
         }
@@ -113,6 +125,14 @@ function selectNonSoftDeletedOptionIds({ operator, parameterName }: SelectNonSof
         case TableV2FilterOperator.EQ_MATCH_CASE:
         case TableV2FilterOperator.NEQ_MATCH_CASE:
             whereConditions.push(`${optionText} = :${parameterName}`)
+            break
+        case TableV2FilterOperator.ANY_OF:
+        case TableV2FilterOperator.NONE_OF:
+            whereConditions.push(`lower(${optionText}) IN (SELECT lower("listed") FROM unnest(CAST(:${parameterName} AS text[])) AS "listed")`)
+            break
+        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
+        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
+            whereConditions.push(`${optionText} = ANY(CAST(:${parameterName} AS text[]))`)
             break
         default:
             throw new Error(`operator ${operator} does not apply to a Dropdown Field`)
@@ -180,6 +200,8 @@ function mergeParameters(parameterSets: SqlParameters[]): SqlParameters {
 const NEGATIVE_OPERATORS: ReadonlySet<TableV2FilterOperator> = new Set([
     TableV2FilterOperator.NEQ,
     TableV2FilterOperator.NEQ_MATCH_CASE,
+    TableV2FilterOperator.NONE_OF,
+    TableV2FilterOperator.NONE_OF_MATCH_CASE,
 ])
 const OPTION_ALIAS = sqlNames.quoteIdentifier('option')
 const TRUE: SqlCondition = { sql: 'TRUE', parameters: {} }
@@ -211,7 +233,8 @@ export type DataFilterItem = DataFilterCondition | DataFilterGroup
 
 export type DataFilterCondition =
     | { fieldId: string, operator: PresenceOperator }
-    | { fieldId: string, operator: Exclude<TableV2FilterOperator, PresenceOperator>, value: string }
+    | { fieldId: string, operator: OptionListOperator, values: string[] }
+    | { fieldId: string, operator: Exclude<TableV2FilterOperator, PresenceOperator | OptionListOperator>, value: string }
 
 enum BooleanOperator {
     AND = 'AND',
@@ -250,6 +273,12 @@ type ComparisonConditionParams = ConditionParams & {
 }
 
 type PresenceOperator = TableV2FilterOperator.EXISTS | TableV2FilterOperator.NOT_EXISTS
+
+type OptionListOperator =
+    | TableV2FilterOperator.ANY_OF
+    | TableV2FilterOperator.NONE_OF
+    | TableV2FilterOperator.ANY_OF_MATCH_CASE
+    | TableV2FilterOperator.NONE_OF_MATCH_CASE
 
 type SelectNonSoftDeletedOptionIdsParams = {
     operator: TableV2FilterOperator
