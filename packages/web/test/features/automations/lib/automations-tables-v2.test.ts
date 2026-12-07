@@ -1,9 +1,8 @@
 import { TableV2 } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
-import { getSelectedIdsByType } from '../hooks/use-automations-selection';
-
-import { mergeAndSortItems } from './utils';
+import { getSelectedIdsByType } from '@/features/automations/hooks/use-automations-selection';
+import { mergeAndSortItems } from '@/features/automations/lib/utils';
 
 describe('v2 Tables in the Automations list', () => {
   it('lists a v2 Table with its external id and its own item type', () => {
