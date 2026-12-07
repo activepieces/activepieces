@@ -61,6 +61,7 @@ export type ApErrorParams =
     | TablesLimitExceededErrorParams
     | TablesBusyErrorParams
     | TablesQueryTimeoutErrorParams
+    | TablesInvalidListRequestErrorParams
     | AgentRunSupersededErrorParams
     | AgentRunBusyErrorParams
     | RequiredActionsMissingErrorParams
@@ -383,6 +384,13 @@ ErrorCode.TABLES_BUSY,
 
 export type TablesQueryTimeoutErrorParams = BaseErrorParams<
 ErrorCode.TABLES_QUERY_TIMEOUT,
+{
+    message: string
+}
+>
+
+export type TablesInvalidListRequestErrorParams = BaseErrorParams<
+ErrorCode.TABLES_INVALID_LIST_REQUEST,
 {
     message: string
 }
@@ -742,6 +750,7 @@ export enum ErrorCode {
     TABLES_LIMIT_EXCEEDED = 'TABLES_LIMIT_EXCEEDED',
     TABLES_BUSY = 'TABLES_BUSY',
     TABLES_QUERY_TIMEOUT = 'TABLES_QUERY_TIMEOUT',
+    TABLES_INVALID_LIST_REQUEST = 'TABLES_INVALID_LIST_REQUEST',
     AGENT_RUN_SUPERSEDED = 'AGENT_RUN_SUPERSEDED',
     AGENT_RUN_BUSY = 'AGENT_RUN_BUSY',
     REQUIRED_ACTIONS_MISSING = 'REQUIRED_ACTIONS_MISSING',

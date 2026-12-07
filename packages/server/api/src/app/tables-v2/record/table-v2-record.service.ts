@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableV2RecordEventSource, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2FilterGroup, TableV2Record, TableV2RecordEventSource, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -8,6 +8,7 @@ import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2WebhookService } from '../table/table-v2-webhook.service'
 import { tableV2Service } from '../table/table-v2.service'
 import { tableV2Errors } from '../table-v2-errors'
+import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
 import { tableV2RecordEvents } from './table-v2-record-events'
 
@@ -120,13 +121,19 @@ export const tableV2RecordService = {
         })
     },
 
-    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE }: ListParams): Promise<SeekPage<TableV2Record>> {
+    async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE, filters }: ListParams): Promise<SeekPage<TableV2Record>> {
         assertCountWithinRange({ count: limit, max: MAX_PAGE_SIZE })
         return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.listRows({ manager, tableId: table.id, fields, limit })
+                const rows = await dataTableDml.listRows({
+                    manager,
+                    tableId: table.id,
+                    fields,
+                    filters: recordFilters.withInternalFieldIds({ filters, fields }),
+                    limit,
+                })
                 return { data: recordValues.keyFieldValuesByFieldExternalId({ rows, fields }), next: null, previous: null }
             },
         })
@@ -236,6 +243,7 @@ type ListParams = {
     projectId: string
     tableExternalId: string
     limit?: number
+    filters?: TableV2FilterGroup
 }
 
 type UpdateParams = {
