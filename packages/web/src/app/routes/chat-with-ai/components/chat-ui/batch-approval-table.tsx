@@ -58,7 +58,10 @@ export function BatchApprovalTable({
     };
   }, []);
 
-  const maxHeight = samples.length > OPENED_ROWS ? metrics?.opened : undefined;
+  const maxHeight = Math.min(
+    samples.length > OPENED_ROWS && metrics ? metrics.opened : MAX_HEIGHT,
+    MAX_HEIGHT,
+  );
 
   return (
     <div className="@container">
@@ -70,7 +73,6 @@ export function BatchApprovalTable({
           tabIndex={metrics?.scrollable ? 0 : undefined}
           className={cn(
             'overflow-auto overscroll-x-contain rounded-lg border border-gray-4 outline-none [scrollbar-color:auto] [scrollbar-width:auto] [&::-webkit-scrollbar]:size-2 [&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-7 [&::-webkit-scrollbar-thumb:hover]:bg-gray-8 [&::-webkit-scrollbar-track]:bg-transparent [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-color:var(--color-gray-7)_transparent] [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-width:thin] focus-visible:ring-1 focus-visible:ring-gray-8',
-            samples.length > OPENED_ROWS && 'max-h-[300px]',
           )}
           style={{ maxHeight }}
         >
@@ -221,6 +223,7 @@ function unionKeys(samples: Record<string, unknown>[]): string[] {
 }
 
 const OPENED_ROWS = 6;
+const MAX_HEIGHT = 300;
 const BORDER_HEIGHT = 2;
 const OTHER_COLUMN_WIDTH = 120;
 const FADE_CLASS =
