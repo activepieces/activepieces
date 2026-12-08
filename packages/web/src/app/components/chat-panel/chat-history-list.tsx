@@ -4,10 +4,9 @@ import { t } from 'i18next';
 import {
   Ellipsis,
   Pencil,
-  Plus,
   RefreshCw,
-  Search,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react';
 import {
   ReactNode,
@@ -18,7 +17,6 @@ import {
   useState,
 } from 'react';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
@@ -29,6 +27,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   chatConversations,
   useChatConversations,
@@ -51,12 +54,10 @@ export function ChatHistoryList({
   selectedId,
   onSelect,
   onCurrentDeleted,
-  onNewChat,
 }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCurrentDeleted: () => void;
-  onNewChat: () => void;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
@@ -69,6 +70,7 @@ export function ChatHistoryList({
     isLoading,
     isError,
     isSuccess,
+    isRefetching,
     refetch,
     hasNextPage,
     isFetching,
@@ -161,10 +163,14 @@ export function ChatHistoryList({
     fetchNextPage().catch(() => undefined);
   };
 
-  const searchShown = chatHistoryUtils.showsSearch({
-    total: all.length,
-    query,
-  });
+  useEffect(() => {
+    if (searching && older === 'available' && !isFetching) {
+      fetchNextPage().catch(() => undefined);
+    }
+  }, [searching, older, isFetching, fetchNextPage]);
+
+  const searchShown =
+    isLoading || chatHistoryUtils.showsSearch({ total: all.length, query });
 
   return (
     <nav
@@ -197,27 +203,29 @@ export function ChatHistoryList({
             <HistorySkeleton />
           ) : isError && all.length === 0 ? (
             <CenteredState>
-              <DataFetchErrorState entity={t('chats')} onRetry={refetch} />
+              <TriangleAlert className="size-5 text-warning-11" aria-hidden />
+              <p className="text-sm text-gray-12">{t("Couldn't load chats")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                loading={isRefetching}
+                onClick={() => refetch().catch(() => undefined)}
+              >
+                <RefreshCw />
+                {t('Try again')}
+              </Button>
             </CenteredState>
-          ) : groups.length === 0 && searching && older !== 'loading' ? (
-            <CenteredState>
-              <p className="text-sm text-gray-11">
-                {t('No chats match “{query}”', { query: query.trim() })}
-              </p>
-              {older === 'available' && (
-                <Button variant="outline" size="sm" onClick={loadOlder}>
-                  <Search />
-                  {t('Search older chats')}
-                </Button>
-              )}
-            </CenteredState>
+          ) : groups.length === 0 && searching ? (
+            older === 'none' && (
+              <CenteredState>
+                <p className="text-sm text-gray-11">
+                  {t('No chats match “{query}”', { query: query.trim() })}
+                </p>
+              </CenteredState>
+            )
           ) : groups.length === 0 && older !== 'loading' ? (
             <CenteredState>
               <p className="text-sm text-gray-11">{t('No chats yet')}</p>
-              <Button variant="outline" size="sm" onClick={onNewChat}>
-                <Plus />
-                {t('New chat')}
-              </Button>
             </CenteredState>
           ) : (
             groups.map((group) => (
@@ -260,12 +268,9 @@ export function ChatHistoryList({
             ))
           )}
           {!isLoading &&
-            (groups.length > 0 ||
-              older === 'loading' ||
-              older === 'failed') && (
+            (groups.length > 0 || searching || older !== 'none') && (
               <OlderChatsRow
-                state={older}
-                searching={searching}
+                state={searching && older === 'available' ? 'loading' : older}
                 onLoad={loadOlder}
               />
             )}
@@ -300,6 +305,12 @@ function HistoryRow({
 }) {
   const title = chatUtils.displayTitle(conversation.title);
   const renameChosen = useRef(false);
+  const status =
+    indicator === 'waiting'
+      ? t('Needs your answer')
+      : indicator === 'working'
+      ? t('Working')
+      : null;
 
   if (renaming) {
     return (
@@ -314,27 +325,40 @@ function HistoryRow({
     );
   }
 
+  const row = (
+    <Button
+      variant="ghost"
+      autoFocus={refocus}
+      aria-current={selected ? 'true' : undefined}
+      onClick={onOpen}
+      className={cn(
+        'flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-gray-12 outline-hidden transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:bg-gray-3 focus-visible:ring-2 focus-visible:ring-gray-8 group-has-[[data-state=open]]:bg-gray-3 [@media(hover:none)]:pr-10',
+        selected &&
+          'bg-gray-3 hover:bg-gray-4 focus-visible:bg-gray-4 group-has-[[data-state=open]]:bg-gray-4',
+        indicator === 'unread' && 'font-semibold',
+      )}
+    >
+      <TextWithTooltip tooltipMessage={title}>
+        <span className="min-w-0 flex-1">{title}</span>
+      </TextWithTooltip>
+      <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums transition-opacity duration-(--dur-micro) ease-[ease] group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[data-state=open]]:opacity-0 [@media(hover:none)]:opacity-100">
+        <RowStatus conversation={conversation} indicator={indicator} />
+      </span>
+    </Button>
+  );
+
   return (
     <li className="group relative">
-      <Button
-        variant="ghost"
-        autoFocus={refocus}
-        aria-current={selected ? 'true' : undefined}
-        onClick={onOpen}
-        className={cn(
-          'flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-gray-12 outline-hidden transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:bg-gray-3 focus-visible:ring-2 focus-visible:ring-gray-8 group-has-[[data-state=open]]:bg-gray-3 [@media(hover:none)]:pr-10',
-          selected &&
-            'bg-gray-3 hover:bg-gray-4 focus-visible:bg-gray-4 group-has-[[data-state=open]]:bg-gray-4',
-          indicator === 'unread' && 'font-semibold',
-        )}
-      >
-        <TextWithTooltip tooltipMessage={title}>
-          <span className="min-w-0 flex-1">{title}</span>
-        </TextWithTooltip>
-        <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums transition-opacity duration-(--dur-micro) ease-[ease] group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[data-state=open]]:opacity-0 [@media(hover:none)]:opacity-100">
-          <RowStatus conversation={conversation} indicator={indicator} />
-        </span>
-      </Button>
+      {status ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{row}</TooltipTrigger>
+          <TooltipContent side="bottom" align="end">
+            {status}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        row
+      )}
       <div className="absolute inset-y-0 right-1 flex items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -397,7 +421,7 @@ function RowStatus({
           />
           <circle cx="8" cy="8" r="2.5" fill="currentColor" />
         </svg>
-        <span className="sr-only">{t('Needs you')}</span>
+        <span className="sr-only">{t('Needs your answer')}</span>
       </>
     );
   }
@@ -416,7 +440,7 @@ function RowStatus({
             fill="none"
             stroke="currentColor"
             strokeWidth="1.75"
-            className="text-accent-4"
+            className="text-accent-4 dark:text-accent-6"
           />
           <path
             d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25"
@@ -450,30 +474,17 @@ function CenteredState({ children }: { children: ReactNode }) {
 
 function OlderChatsRow({
   state,
-  searching,
   onLoad,
 }: {
   state: OlderChats;
-  searching: boolean;
   onLoad: () => void;
 }) {
   switch (state) {
     case 'none':
+    case 'available':
       return null;
     case 'loading':
-      return <HistorySkeleton />;
-    case 'available':
-      return searching ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-2 justify-start text-gray-11"
-          onClick={onLoad}
-        >
-          <Search />
-          {t('Search older chats')}
-        </Button>
-      ) : null;
+      return <HistorySkeleton rows={2} />;
     case 'failed':
       return (
         <div
@@ -492,17 +503,25 @@ function OlderChatsRow({
   }
 }
 
-function HistorySkeleton() {
+function HistorySkeleton({ rows = SKELETON_WIDTHS.length }: { rows?: number }) {
   return (
-    <div className="flex flex-col gap-px pt-4">
-      {SKELETON_WIDTHS.map((width) => (
-        <div key={width} className="flex h-9 items-center px-3">
-          <Skeleton className={cn('h-3.5', width)} />
-        </div>
-      ))}
+    <div aria-hidden className="flex flex-col">
+      <div className="flex h-4 items-center px-3 pt-4 pb-1 box-content">
+        <Skeleton className="h-3 w-12" />
+      </div>
+      <div className="flex flex-col gap-px">
+        {SKELETON_WIDTHS.slice(0, rows).map((width) => (
+          <div key={width} className="flex h-9 items-center gap-3 px-3">
+            <div className="min-w-0 flex-1">
+              <Skeleton className={cn('h-3.5', width)} />
+            </div>
+            <Skeleton className="h-3 w-6 shrink-0" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 const LOAD_MORE_OFFSET_PX = 200;
-const SKELETON_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/4', 'w-2/5'];
+const SKELETON_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/4', 'w-2/5', 'w-3/5', 'w-1/2'];
