@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, observedProviderFetch, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createImageModel, createLanguageModel, withAutoToolChoice } from '@activepieces/ai-providers';
+import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createImageModel, createLanguageModel, createTypedEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
 import { ACTIVEPIECES_IMAGE_TIERS, AI_PROVIDER_CAPABILITIES, AiProviderCredentials, aiProviderUtils, getEffectiveProviderAndModel } from '@activepieces/shared';
 import { anthropic } from '@ai-sdk/anthropic'
 import { createAzure } from '@ai-sdk/azure'
@@ -308,27 +308,25 @@ function toStorageEmbedding(embedding: number[]): number[] {
 
 function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId }: {
     credentials: AiProviderCredentials
-    modelId?: string
+    modelId: string
     billing: ActivepiecesAiBilling | null
     platformId?: string
     providerConfigId?: string
 }): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    const embeddingModelId = modelId ?? AI_PROVIDER_CAPABILITIES[credentials.provider].defaultEmbeddingModel
-    if (isNil(embeddingModelId)) {
-        throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
-    }
-    const built = buildEmbeddingModel({ credentials, embeddingModelId, fetch: observedProviderFetch(keyHealthReporterFor({ platformId, providerConfigId })) })
+    const onOutcome = keyHealthReporterFor({ platformId, providerConfigId })
+    const built = buildEmbeddingModel({ credentials, embeddingModelId: modelId, onOutcome })
     return {
-        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId: embeddingModelId, billing }),
+        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId, billing }),
         providerOptions: built.providerOptions,
     }
 }
 
-function buildEmbeddingModel({ credentials, embeddingModelId, fetch }: {
+function buildEmbeddingModel({ credentials, embeddingModelId, onOutcome }: {
     credentials: AiProviderCredentials
     embeddingModelId: string
-    fetch: typeof globalThis.fetch | undefined
+    onOutcome: ProviderOutcomeReporter | undefined
 }): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
+    const fetch = observedProviderFetch(onOutcome)
     switch (credentials.provider) {
         case AIProviderName.OPENAI:
             return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
@@ -348,8 +346,13 @@ function buildEmbeddingModel({ credentials, embeddingModelId, fetch }: {
                     .textEmbeddingModel(embeddingModelId, EMBEDDING_REPORTS_WHAT_IT_COST),
                 providerOptions: OPENROUTER_EMBEDDING_PROVIDER_OPTIONS,
             }
-        default:
-            throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
+        default: {
+            const typed = createTypedEmbeddingModel({ credentials, modelId: embeddingModelId, options: { ...spreadIfDefined('onOutcome', onOutcome) } })
+            if (isNil(typed)) {
+                throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
+            }
+            return { model: typed, providerOptions: {} }
+        }
     }
 }
 

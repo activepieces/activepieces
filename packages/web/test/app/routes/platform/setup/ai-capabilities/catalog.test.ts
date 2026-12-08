@@ -1,6 +1,7 @@
 import { AIProviderName } from '@activepieces/core-utils';
 import {
   AI_TOOL_SERVICES,
+  AIProviderModelType,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
 } from '@activepieces/shared';
@@ -32,6 +33,39 @@ const key = ({
   status: 'active',
   statusReason: null,
   statusUpdated: null,
+});
+
+describe('Embeddings sources from typed models', () => {
+  const litellm = ({
+    modelType,
+  }: {
+    modelType: AIProviderModelType;
+  }): AIProviderWithoutSensitiveData => ({
+    ...key({ provider: AIProviderName.LITELLM, projectScope: 'all' }),
+    config: {
+      apiKeyHeader: 'Authorization',
+      baseUrl: 'http://litellm:4000/v1',
+      models: [{ modelId: 'm-1', modelName: 'm-1', modelType }],
+    },
+  });
+
+  it('offers a LiteLLM key that has an embedding model', () => {
+    const eligible = aiCapabilitySources.eligibleProviders({
+      capability: AiToolCapability.EMBEDDINGS,
+      providers: [litellm({ modelType: AIProviderModelType.EMBEDDING })],
+    });
+
+    expect(eligible).toHaveLength(1);
+  });
+
+  it('does not offer a LiteLLM key with only chat models', () => {
+    const eligible = aiCapabilitySources.eligibleProviders({
+      capability: AiToolCapability.EMBEDDINGS,
+      providers: [litellm({ modelType: AIProviderModelType.TEXT })],
+    });
+
+    expect(eligible).toHaveLength(0);
+  });
 });
 
 describe('the Embeddings capability', () => {
