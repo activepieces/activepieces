@@ -1,6 +1,6 @@
-import { AdminChangeGroup, AdminChangeRow, AdminChangeText, isNil } from '@activepieces/core-utils'
+import { AdminChangeGroup, AdminChangeRow, AdminChangeText, AdminChangeValue, isNil } from '@activepieces/core-utils'
 import { PieceSelectorConfig, PieceSelectorTabConfig, PlatformThemeColors, UpdatePlatformRequestBody } from '@activepieces/shared'
-import { platformService } from '../../../platform/platform.service'
+import { assertPersonalProjectsCanBeTurnedOff, platformService } from '../../../platform/platform.service'
 import { AdminChangeTemplate, kit, SETTING_KEYS } from './admin-change-kit'
 
 const { k, text, row, group, summary, value } = kit
@@ -14,8 +14,21 @@ function pinnedRows({ before, after, nameOf }: { before: string[], after: string
     return [row(text(k.pin), undefined, added.length > 0 ? kit.list(added) : undefined), row(text(k.unpin), undefined, removed.length > 0 ? kit.list(removed) : undefined)]
 }
 
+function tabTitle(tab: PieceSelectorTabConfig): string | AdminChangeText {
+    return tab.kind === 'BUILTIN' && !isNil(tab.builtinTab) ? text(BUILTIN_TABS[tab.builtinTab]) : tab.title ?? ''
+}
+
 function tabName(tab: PieceSelectorTabConfig): AdminChangeText['params'] {
-    return { tab: tab.kind === 'BUILTIN' && !isNil(tab.builtinTab) ? { key: BUILTIN_TABS[tab.builtinTab] } : tab.title ?? '' }
+    return { tab: tabTitle(tab) }
+}
+
+function iconOf(icon: string | undefined): AdminChangeValue {
+    return isNil(icon) ? value.label(k.valueNotSet) : value.text(icon)
+}
+
+function tabOrderRow({ before, after }: { before: PieceSelectorTabConfig[], after: PieceSelectorTabConfig[] }): AdminChangeRow | null {
+    const idsIn = (tabs: PieceSelectorTabConfig[], others: PieceSelectorTabConfig[]) => tabs.filter((tab) => others.some((other) => other.id === tab.id)).map((tab) => tab.id)
+    return kit.same(idsIn(before, after), idsIn(after, before)) ? null : row(text(k.tabOrder), kit.list(before.map(tabTitle)), kit.list(after.map(tabTitle)))
 }
 
 function pickerRows({ before, after, nameOf }: { before: PieceSelectorConfig | null | undefined, after: PieceSelectorConfig | null | undefined, nameOf: (name: string) => string }): (AdminChangeRow | null)[] {
@@ -39,8 +52,9 @@ function pickerRows({ before, after, nameOf }: { before: PieceSelectorConfig | n
             row(label, value.text(old.title ?? ''), kit.defined(tab.title, value.text)),
             row(label, value.label(old.hidden ? k.valueHidden : k.valueShown), value.label(tab.hidden ? k.valueHidden : k.valueShown)),
             row(label, piecesOf(old), piecesOf(tab)),
+            row(text(k.tabIcon, tabName(old)), iconOf(old.icon), iconOf(tab.icon)),
         ]
-    }), ...removed]
+    }), ...removed, tabOrderRow({ before: before?.tabs ?? [], after: after.tabs })]
 }
 
 function assertOnlyStatusColors({ before, after }: { before: object | null | undefined, after: object | null | undefined }): void {
@@ -65,6 +79,9 @@ export const generalTemplates: Record<string, AdminChangeTemplate> = {
         const before = await platformService(log).getOneOrThrow(platformId)
         const request = body as UpdatePlatformRequestBody
         assertOnlyStatusColors({ before: before.themeColors, after: request.themeColors })
+        if (request.autoCreatePersonalProjects === false && before.autoCreatePersonalProjects) {
+            await assertPersonalProjectsCanBeTurnedOff({ platform: before, log })
+        }
         const nameOf = request.pinnedPieces || request.pieceSelectorConfig ? await kit.pieceNames({ platformId, log }) : (name: string) => name
         const statusColor = (colors: PlatformThemeColors | null | undefined, tone: 'danger' | 'warning' | 'success') => value.color(colors?.status?.[tone])
         const groups = [

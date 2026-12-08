@@ -1,4 +1,4 @@
-import { AdminChangeValue, isNil, tryCatch } from '@activepieces/core-utils'
+import { AdminChangeValue, AIProviderName, isNil, tryCatch } from '@activepieces/core-utils'
 import { AiToolCapability, CreatePlatformModelTierRequest, ModelChoice, PlatformModelTier, PlatformModelTierEntry, UpdateAIProviderRequest, UpdatePlatformConfigurationRequestBody, UpdatePlatformModelTierRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { aiProviderService } from '../../../ai/ai-provider-service'
@@ -97,6 +97,9 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     },
     'POST /api/v1/ai-providers/:id': async (input) => {
         const { key, names } = await keyOf(input)
+        if (key.provider === AIProviderName.ACTIVEPIECES) {
+            kit.refuse('Nothing to change: Activepieces manages this key, so it can\'t be renamed or limited. Tell the user.')
+        }
         const request = input.body as UpdateAIProviderRequest
         await aiProviderService(input.log).assertCanUpdate({ platformId: input.platformId, providerId: key.id, request })
         const after = { name: request.displayName ?? key.name, scope: request.modelScope ?? key.modelScope, ids: request.modelIds ?? key.modelIds }

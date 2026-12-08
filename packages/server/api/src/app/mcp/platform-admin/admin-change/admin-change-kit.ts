@@ -52,8 +52,8 @@ function list(items: (string | AdminChangeText)[]): AdminChangeValue {
     return { type: 'list', items: items.slice(0, MAX_LIST_ITEMS), total: items.length }
 }
 
-function refuse(message: string): never {
-    throw new AdminChangeRefusal(message)
+function refuse(message: string, blocked?: AdminChangeText): never {
+    throw new AdminChangeRefusal(message, blocked)
 }
 
 async function found<T>(value: Promise<T | null | undefined>, entityType: string): Promise<T> {
@@ -70,7 +70,11 @@ async function pieceNames({ platformId, log }: { platformId: string, log: Fastif
     return (name) => byName.get(name) ?? name.replace(/^@[^/]+\/piece-/, '')
 }
 
-export class AdminChangeRefusal extends Error {}
+export class AdminChangeRefusal extends Error {
+    constructor(message: string, readonly blocked?: AdminChangeText) {
+        super(message)
+    }
+}
 
 export const kit = {
     k: adminChangeText,
@@ -101,6 +105,8 @@ export const SETTING_KEYS: SettingKeys = {
     off: [adminChangeText.turnOffSetting, adminChangeText.turnedOffSetting],
     many: [adminChangeText.changeSettings, adminChangeText.changedSettings],
 }
+
+export const ADMIN_CHANGE_REFUSED = 'ADMIN_CHANGE_REFUSED'
 
 const MAX_LIST_ITEMS = 50
 const MAX_ROWS = 3

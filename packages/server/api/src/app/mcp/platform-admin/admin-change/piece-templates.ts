@@ -1,10 +1,11 @@
-import { isNil } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { isPieceVisible, PieceSet, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { FastifyBaseLogger } from 'fastify'
 import { In, IsNull } from 'typeorm'
 import { pieceSetRepo, pieceSetService } from '../../../ee/pieces/piece-set/piece-set.service'
 import { pieceMetadataService, pieceRepos } from '../../../pieces/metadata/piece-metadata-service'
 import { projectRepo } from '../../../project/project-repo'
-import { AdminChangeTemplate, DescribeInput, kit } from './admin-change-kit'
+import { AdminChangeRefusal, AdminChangeTemplate, DescribeInput, kit } from './admin-change-kit'
 
 const { k, text, row, group, summary, value } = kit
 const PAGE = '/platform/pieces/piece-sets'
@@ -20,6 +21,15 @@ async function projectsOn({ platformId, pieceSetId }: { platformId: string, piec
 
 function actionCount(selected: string[] | undefined) {
     return isNil(selected) ? value.label(k.valueAllActions) : value.label(k.valueSomeActions, { count: selected.length })
+}
+
+async function inUseRefusal({ error, id, platformId, log }: { error: Error, id: string, platformId: string, log: FastifyBaseLogger }): Promise<Error> {
+    if (!(error instanceof ActivepiecesError) || error.error.code !== ErrorCode.VALIDATION) {
+        return error
+    }
+    const piece = await kit.found(pieceRepos().findOneBy({ id }), 'piece')
+    const flows = await pieceMetadataService(log).flowsUsing({ pieceName: piece.name, platformId })
+    return new AdminChangeRefusal(error.error.params.message, text(k.blockedInUse, { count: flows.length }))
 }
 
 export const pieceTemplates: Record<string, AdminChangeTemplate> = {
@@ -96,7 +106,10 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         return summary({ risk: 'access', page: PAGE, verb: text(k.verbMove), headline: text(k.unassignPieceSet, params), done: text(k.unassignedPieceSet, params) })
     },
     'DELETE /api/v1/pieces/:id': async ({ platformId, params, log }) => {
-        const piece = await pieceMetadataService(log).getDeletableOrThrow({ id: params.id, platformId })
+        const { data: piece, error } = await tryCatch(() => pieceMetadataService(log).getDeletableOrThrow({ id: params.id, platformId }))
+        if (error !== null) {
+            throw await inUseRefusal({ error, id: params.id, platformId, log })
+        }
         const versions = await pieceRepos().countBy({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
         const names = { piece: piece.displayName }
         return summary({ risk: 'destructive', page: '/platform/pieces', verb: text(k.verbDelete), warning: false, headline: text(k.deletePiece, names), done: text(k.deletedPiece, names), consequences: [text(k.pieceVersionsGone, { count: versions })] })

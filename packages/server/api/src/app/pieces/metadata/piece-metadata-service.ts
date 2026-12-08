@@ -180,6 +180,8 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
 
         getDeletableOrThrow: async ({ id, platformId }: DeleteParams) => getDeletableOrThrow({ id, platformId, log }),
 
+        flowsUsing: async ({ pieceName, platformId }: Omit<FindFlowsUsingPieceParams, 'log'>) => findFlowsUsingPiece({ pieceName, platformId, log }),
+
         async delete({ id, platformId }: DeleteParams): Promise<void> {
             const piece = await getDeletableOrThrow({ id, platformId, log })
             await pieceRepos().delete({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
