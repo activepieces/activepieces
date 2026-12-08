@@ -103,7 +103,7 @@ export function TiersTab() {
       <AdminPageHeader
         title={t('Tiers')}
         description={t(
-          'Named model groups your builders pick. Each one is a main model plus fallbacks.',
+          "Named model groups your builders pick. Change a tier's model and every flow and agent using it switches right away.",
         )}
         resources={adminPageResources.aiTiers}
       >
@@ -321,7 +321,9 @@ function NoTiersState({
           {t('Create your first tier')}
         </p>
         <p className="max-w-md text-sm text-gray-11">
-          {t('Name it, pick a main model, add fallbacks.')}
+          {t(
+            'Name it and pick a model. Swap the model any time, and every flow and agent using the tier follows.',
+          )}
         </p>
       </div>
       <Button
