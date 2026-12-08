@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Airparser 0.2.0: Upload Document and Get Data from Document are no longer AI agent tools
+
+**Upload Document** and **Get Data from Document** are now shown only in the flow builder. AI agents and MCP clients get **Parse Document**, **Get Document**, **List Documents**, **List Inboxes** and **Get Inbox** instead. Existing flow steps keep working.
+
+After you upgrade, **Get Data from Document** no longer returns the document `secret` or `owner_id`, and **Upload Document** returns `{ docId }` as a string.
+
+#### What you need to do
+
+- Agents that used Upload Document or Get Data from Document as tools: switch to Parse Document or Get Document.
+- Steps that read `secret` or `owner_id` from Get Data from Document: those fields are gone; use the Airparser dashboard.
+
 #### Invalid environment variables now stop the app from starting
 
 Before, a variable with an invalid value was only reported as a warning in the logs and the app started with it. Now the app and the workers refuse to start and print every invalid variable with the value they expect.
