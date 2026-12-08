@@ -7,6 +7,7 @@ const gmailFake = vi.hoisted(() => ({
   currentHistoryId: '1000',
   deletedMessageIds: new Set<string>(),
   internalDates: new Map<string, string>(),
+  pageTokens: [] as (string | undefined)[],
 }));
 
 vi.mock('@googleapis/gmail', () => ({
@@ -23,6 +24,7 @@ vi.mock('@googleapis/gmail', () => ({
           startHistoryId: string;
           pageToken?: string;
         }) => {
+          gmailFake.pageTokens.push(pageToken);
           const after = gmailFake.records.filter(
             (record) => Number(record.id) > Number(startHistoryId)
           );
@@ -78,9 +80,10 @@ describe('gmailNewLabeledEmailTrigger.run history handling', () => {
     gmailFake.currentHistoryId = '1000';
     gmailFake.deletedMessageIds.clear();
     gmailFake.internalDates.clear();
+    gmailFake.pageTokens = [];
   });
 
-  it('reads every page of history, not just the first (PIE-984)', async () => {
+  it('delivers every one of 150 labelled emails across checks', async () => {
     gmailFake.records = range(150).map((i) =>
       labelAddedRecord({ historyId: 101 + i, messageId: `m${i}` })
     );
@@ -89,6 +92,25 @@ describe('gmailNewLabeledEmailTrigger.run history handling', () => {
     const emitted = await runUntilCaughtUp(store);
 
     expect(emitted).toHaveLength(150);
+    expect(await store.get('lastHistoryId')).toBe('1000');
+  });
+
+  it('follows nextPageToken when the first page has no matching email (PIE-984)', async () => {
+    gmailFake.records = [
+      ...range(150).map((i) => ({
+        id: String(101 + i),
+        labelsAdded: [
+          { labelIds: ['STARRED'], message: { id: `starred${i}` } },
+        ],
+      })),
+      labelAddedRecord({ historyId: 251, messageId: 'on-page-two' }),
+    ];
+    const store = memoryStore({ lastHistoryId: '100' });
+
+    const emitted = await gmailNewLabeledEmailTrigger.run(makeContext(store));
+
+    expect(emitted.map(messageIdOf)).toEqual(['on-page-two']);
+    expect(gmailFake.pageTokens).toEqual([undefined, '100']);
     expect(await store.get('lastHistoryId')).toBe('1000');
   });
 
