@@ -1,8 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-/* eslint-disable jest-dom/prefer-in-document -- this vitest setup has no jest-dom matchers and no auto cleanup */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -51,16 +56,37 @@ describe('MultiQuestionForm answers', () => {
     expect(onSubmit).toHaveBeenCalledWith('- **Which fields?** Owner, Value');
   });
 
-  it('ignores a held-down Enter', () => {
-    const { onSubmit } = renderForm([FIELDS]);
+  it('does not send the old choice from an empty Something else field after Back', async () => {
+    const { onSubmit } = renderForm([INBOX, WHEN]);
 
-    const owner = screen.getByRole('checkbox', { name: 'Owner' });
-    fireEvent.click(owner);
-    fireEvent.keyDown(owner, { key: 'Enter', repeat: true });
+    fireEvent.click(screen.getByRole('radio', { name: 'Gmail' }));
+    await screen.findByRole('radio', { name: 'Monday' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('radio', { name: 'Monday' })).toBeNull(),
+    );
+    fireEvent.click(screen.getByText('Something else…'));
+    const field = screen.getByRole('textbox', { name: 'Something else…' });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    expect(
+      screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('radio', { name: 'Monday' })).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('ignores a held-down Enter', () => {
+    const { onSubmit } = renderForm([INBOX]);
+
+    fireEvent.click(screen.getByText('Something else…'));
+    const field = screen.getByRole('textbox', { name: 'Something else…' });
+    fireEvent.change(field, { target: { value: 'Fastmail' } });
+    fireEvent.keyDown(field, { key: 'Enter', repeat: true });
     expect(onSubmit).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(owner, { key: 'Enter' });
-    expect(onSubmit).toHaveBeenCalledWith('- **Which fields?** Owner');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Fastmail');
   });
 
   it('answers the open question with text typed in the composer', async () => {
@@ -83,16 +109,6 @@ describe('MultiQuestionForm answers', () => {
     expect(onSubmit).toHaveBeenCalledWith(
       '- **Which inbox?** Gmail\n- **When?** Every other Tuesday',
     );
-  });
-
-  it('answers a choice question with typed text', () => {
-    const { onSubmit } = renderForm([INBOX]);
-
-    const field = screen.getByRole('textbox', { name: 'Type your answer...' });
-    fireEvent.change(field, { target: { value: ' Yahoo ' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-
-    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Yahoo');
   });
 });
 

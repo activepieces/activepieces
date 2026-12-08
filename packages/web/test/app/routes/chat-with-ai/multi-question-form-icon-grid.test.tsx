@@ -15,13 +15,28 @@ afterEach(() => {
 });
 
 describe('MultiQuestionForm icon grid', () => {
+  it('lets you type your own answer under the icon grid', () => {
+    const onSubmit = vi.fn();
+    render(
+      <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={onSubmit} />,
+    );
+
+    fireEvent.click(screen.getByText('Something else…'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Something else…' }), {
+      target: { value: 'Fastmail' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Fastmail');
+  });
+
   it('answers on a tile click', () => {
     const onSubmit = vi.fn();
     render(
       <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={onSubmit} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Outlook' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Outlook' }));
 
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Outlook');
   });

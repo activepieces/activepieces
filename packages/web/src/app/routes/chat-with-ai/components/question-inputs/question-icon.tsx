@@ -195,13 +195,16 @@ export function OptionIcon({
   piece?: string;
   icon?: string;
   selected?: boolean;
-  variant: 'grid' | 'list' | 'row';
+  variant: 'grid' | 'list' | 'row' | 'tile';
 }) {
-  if (variant === 'row') {
+  if (variant === 'row' || variant === 'tile') {
+    const box = variant === 'tile' ? 'size-4 @chat-sm/chat:size-5.5' : 'size-4';
     return piece ? (
-      <PieceRowLogo piece={piece} />
+      <PieceRowLogo piece={piece} className={box} />
     ) : (
-      <DynamicLucideIcon name={icon} className="text-gray-11" />
+      <span aria-hidden className={cn('flex shrink-0 items-center', box)}>
+        <DynamicLucideIcon name={icon} className="m-auto text-gray-11" />
+      </span>
     );
   }
   if (piece) {
@@ -234,7 +237,13 @@ export function OptionIcon({
   );
 }
 
-function PieceRowLogo({ piece }: { piece: string }) {
+function PieceRowLogo({
+  piece,
+  className,
+}: {
+  piece: string;
+  className: string;
+}) {
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(piece),
   });
@@ -243,7 +252,7 @@ function PieceRowLogo({ piece }: { piece: string }) {
       src={summary?.logoUrl}
       alt=""
       size="xxs"
-      className="rounded-sm bg-transparent"
+      className={cn('rounded-sm bg-transparent', className)}
       innerClassName="p-0"
     />
   );

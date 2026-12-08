@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { Check, Pencil } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   forwardRef,
@@ -11,7 +11,6 @@ import {
   useState,
 } from 'react';
 
-import { Input } from '@/components/ui/input';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
@@ -19,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { MultiQuestion } from '../lib/message-parsers';
 
 import { CardFooter } from './chat-ui/card-footer';
-import { ChoiceRow } from './chat-ui/choice-row';
+import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
 import { StatusCard } from './chat-ui/status-card';
 import { OptionIcon } from './question-inputs/question-icon';
 import { RichQuestionInput } from './question-inputs/rich-question-input';
@@ -57,6 +56,8 @@ export const MultiQuestionForm = forwardRef<
   const [direction, setDirection] = useState(1);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [values, setValues] = useState<Record<number, unknown>>({});
+  const [customOpen, setCustomOpen] = useState<Record<number, boolean>>({});
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const changingStep = useRef(false);
   const focusedStep = useRef<number | null>(null);
@@ -131,6 +132,7 @@ export const MultiQuestionForm = forwardRef<
     if (changingStep.current) return;
     const final = { ...answers, [step]: label };
     setAnswers(final);
+    setCustomOpen((prev) => ({ ...prev, [step]: false }));
     advance(final);
   }
 
@@ -145,6 +147,16 @@ export const MultiQuestionForm = forwardRef<
     setAnswers((prev) => ({ ...prev, [step]: next.join(', ') }));
   }
 
+  function openCustom() {
+    setAnswers((prev) => ({ ...prev, [step]: drafts[step] ?? '' }));
+    setCustomOpen((prev) => ({ ...prev, [step]: true }));
+  }
+
+  function changeCustom(text: string) {
+    setDrafts((prev) => ({ ...prev, [step]: text }));
+    setAnswers((prev) => ({ ...prev, [step]: text }));
+  }
+
   function handleNext() {
     if (!currentAnswer) return;
     advance(answers);
@@ -157,6 +169,7 @@ export const MultiQuestionForm = forwardRef<
     );
     setAnswers(rest);
     setValues((prev) => ({ ...prev, [step]: undefined }));
+    setCustomOpen((prev) => ({ ...prev, [step]: false }));
     if (isLastStep) finish(rest);
     else goTo(step + 1);
   }
@@ -198,7 +211,7 @@ export const MultiQuestionForm = forwardRef<
   ]
     .filter((part) => part !== null)
     .join(' · ');
-  const showPrimary = q.type !== 'choice';
+  const showPrimary = q.type !== 'choice' || customOpen[step] === true;
   const primaryLabel = !isLastStep
     ? t('Next')
     : pickedCount > 0
@@ -269,7 +282,10 @@ export const MultiQuestionForm = forwardRef<
                 picked={
                   Array.isArray(values[step]) ? (values[step] as string[]) : []
                 }
+                customOpen={customOpen[step] === true}
                 onPick={q.type === 'choice' ? pick : toggle}
+                onOpenCustom={openCustom}
+                onCustomChange={changeCustom}
               />
             ) : (
               <RichQuestionInput
@@ -311,17 +327,23 @@ function ChoiceBody({
   describedBy,
   answer,
   picked,
+  customOpen,
   onPick,
+  onOpenCustom,
+  onCustomChange,
 }: ChoiceBodyProps) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const options = question.options;
   const multi = question.type === 'multi_choice';
+  const allowCustom = !multi && question.allowCustom !== false;
+  const customIndex = options.length;
+  const itemCount = options.length + (allowCustom ? 1 : 0);
   const isSelected = (label: string) =>
-    multi ? picked.includes(label) : answer === label;
-  const tabStop = Math.max(
-    options.findIndex((o) => isSelected(o.label)),
-    0,
-  );
+    multi ? picked.includes(label) : !customOpen && answer === label;
+  const selectedIndex = customOpen
+    ? customIndex
+    : options.findIndex((o) => isSelected(o.label));
+  const tabStop = Math.max(selectedIndex, 0);
   const hasLogos = options.some((o) => !!o.icon || !!o.piece);
   const useIconGrid =
     !multi &&
@@ -337,9 +359,7 @@ function ChoiceBody({
   }
 
   function move(index: number, delta: number) {
-    itemRefs.current[
-      (index + delta + options.length) % options.length
-    ]?.focus();
+    itemRefs.current[(index + delta + itemCount) % itemCount]?.focus();
   }
 
   function handleItemKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
@@ -351,107 +371,82 @@ function ChoiceBody({
       move(index, -1);
     } else if (e.key === ' ' || (e.key === 'Enter' && !multi)) {
       e.preventDefault();
-      onPick(options[index].label);
+      if (index === customIndex) onOpenCustom();
+      else onPick(options[index].label);
     }
   }
+
+  function handleFieldKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      move(customIndex, e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Escape') {
+      chatDom.claimEscape(e.nativeEvent);
+      itemRefs.current[0]?.focus();
+    }
+  }
+
+  const customRow = (
+    <ChoiceCustomRow
+      open={customOpen}
+      value={answer ?? ''}
+      tabIndex={tabStop === customIndex ? 0 : -1}
+      leadingSlot={hasLogos}
+      tile={useIconGrid}
+      onOpen={onOpenCustom}
+      onChange={onCustomChange}
+      onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
+      onFieldKeyDown={handleFieldKeyDown}
+      itemRef={register(customIndex)}
+    />
+  );
 
   return (
     <div
       role={multi ? 'group' : 'radiogroup'}
       aria-labelledby={labelId}
       aria-describedby={describedBy}
-      className="flex flex-col gap-1"
+      className={cn(
+        'flex flex-col gap-1',
+        useIconGrid &&
+          '@chat-sm/chat:grid @chat-sm/chat:grid-cols-2 @chat-sm/chat:gap-2 @chat-md/chat:grid-cols-3',
+      )}
     >
-      {useIconGrid ? (
-        <div className="mb-1 grid grid-cols-2 gap-2 @xs/chat:grid-cols-3">
-          {options.map((option, i) => {
-            const selected = isSelected(option.label);
-            return (
-              <button
-                key={option.label}
-                ref={register(i)}
-                type="button"
-                tabIndex={i === tabStop ? 0 : -1}
-                onClick={() => onPick(option.label)}
-                onKeyDown={(e) => handleItemKeyDown(i, e)}
-                aria-pressed={selected}
-                className={cn(
-                  'flex flex-col items-center gap-2 rounded-xl border border-gray-6/60 px-3 py-4 text-center text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
-                  selected && 'border-accent-7 bg-accent-3 hover:bg-accent-4',
+      {options.map((option, i) => (
+        <ChoiceRow
+          key={option.label}
+          ref={register(i)}
+          kind={multi ? 'check' : 'radio'}
+          selected={isSelected(option.label)}
+          label={option.label}
+          description={option.description}
+          tile={useIconGrid}
+          leading={
+            useIconGrid ? (
+              <OptionIcon
+                piece={option.piece}
+                icon={option.icon}
+                variant="tile"
+              />
+            ) : hasLogos ? (
+              <span aria-hidden className="flex size-4 shrink-0">
+                {(option.piece || option.icon) && (
+                  <OptionIcon
+                    piece={option.piece}
+                    icon={option.icon}
+                    variant="row"
+                  />
                 )}
-              >
-                <OptionIcon
-                  piece={option.piece}
-                  icon={option.icon}
-                  selected={selected}
-                  variant="grid"
-                />
-                <span className="leading-snug">{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        options.map((option, i) => (
-          <ChoiceRow
-            key={option.label}
-            ref={register(i)}
-            kind={multi ? 'check' : 'radio'}
-            selected={isSelected(option.label)}
-            label={option.label}
-            description={option.description}
-            leading={
-              hasLogos ? (
-                <span aria-hidden className="flex size-4 shrink-0">
-                  {(option.piece || option.icon) && (
-                    <OptionIcon
-                      piece={option.piece}
-                      icon={option.icon}
-                      variant="row"
-                    />
-                  )}
-                </span>
-              ) : undefined
-            }
-            tabIndex={i === tabStop ? 0 : -1}
-            onSelect={() => onPick(option.label)}
-            onKeyDown={(e) => handleItemKeyDown(i, e)}
-          />
-        ))
-      )}
-      {!multi && question.allowCustom !== false && (
-        <FreeTextRow leadingSlot={hasLogos} onSubmit={onPick} />
-      )}
+              </span>
+            ) : undefined
+          }
+          tabIndex={i === tabStop ? 0 : -1}
+          onSelect={() => onPick(option.label)}
+          onKeyDown={(e) => handleItemKeyDown(i, e)}
+        />
+      ))}
+      {allowCustom && customRow}
     </div>
-  );
-}
-
-function FreeTextRow({
-  leadingSlot,
-  onSubmit,
-}: {
-  leadingSlot: boolean;
-  onSubmit: (text: string) => void;
-}) {
-  const [text, setText] = useState('');
-  return (
-    <label className="flex min-h-11 cursor-text items-center gap-3 rounded-lg px-3 py-2.75 text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-within:bg-gray-3">
-      <Pencil aria-hidden className="size-4 shrink-0 text-gray-11" />
-      {leadingSlot && <span aria-hidden className="size-4 shrink-0" />}
-      <Input
-        value={text}
-        enterKeyHint="send"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          if (text.trim()) onSubmit(text.trim());
-        }}
-        placeholder={t('Type your answer...')}
-        aria-label={t('Type your answer...')}
-        className="h-5 flex-1 border-0 bg-transparent p-0 text-sm text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
-      />
-    </label>
   );
 }
 
@@ -472,5 +467,8 @@ type ChoiceBodyProps = {
   describedBy?: string;
   answer: string | undefined;
   picked: string[];
+  customOpen: boolean;
   onPick: (label: string) => void;
+  onOpenCustom: () => void;
+  onCustomChange: (text: string) => void;
 };
