@@ -20,10 +20,10 @@ it('opens a row so a long value can be read without hovering', () => {
       ]}
     />,
   );
-  expect(screen.getByText(message).className).toContain('line-clamp-2');
+  expect(screen.getByText(message).className).toContain('truncate');
 
   fireEvent.click(screen.getByRole('button', { expanded: false }));
 
   expect(screen.getByRole('button', { expanded: true })).toBeTruthy();
-  expect(screen.getByText(message).className).not.toContain('line-clamp');
+  expect(screen.getByText(message).className).not.toContain('truncate');
 });
