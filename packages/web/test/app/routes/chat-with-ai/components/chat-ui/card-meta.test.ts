@@ -8,15 +8,27 @@ vi.mock('i18next', () => ({
 }));
 
 describe('cardMeta.failedTitle', () => {
-  it('keeps app names as written', () => {
+  it('turns an action that starts with a verb into a sentence, keeping app names as written', () => {
     expect(
       cardMeta.failedTitle('Add Row In Google Sheets', 'Google Sheets'),
     ).toBe("Couldn't add row in Google Sheets");
     expect(cardMeta.failedTitle('Send Slack Message', 'Slack')).toBe(
       "Couldn't send Slack message",
     );
-    expect(cardMeta.failedTitle('Update deal in HubSpot', 'HubSpot')).toBe(
-      "Couldn't update deal in HubSpot",
+    expect(cardMeta.failedTitle('Create HubSpot contact', 'HubSpot')).toBe(
+      "Couldn't create HubSpot contact",
+    );
+  });
+
+  it('says "run" before an action name that is not a verb', () => {
+    expect(cardMeta.failedTitle('Custom API Call', 'Slack')).toBe(
+      "Couldn't run Custom API Call",
+    );
+    expect(cardMeta.failedTitle('New Row', 'Google Sheets')).toBe(
+      "Couldn't run New Row",
+    );
+    expect(cardMeta.failedTitle('Recap email')).toBe(
+      "Couldn't run Recap email",
     );
   });
 
