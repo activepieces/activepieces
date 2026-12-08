@@ -115,8 +115,8 @@ describe('ChatBottomBar skip', () => {
     renderBar();
 
     expect(screen.getAllByRole('button', { name: 'Skip' })).toHaveLength(1);
-    expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe(
-      'Or type a reply…',
+    expect(screen.getByPlaceholderText('Or type a reply…').tagName).toBe(
+      'TEXTAREA',
     );
   });
 

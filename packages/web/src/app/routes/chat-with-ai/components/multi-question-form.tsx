@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { Check } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   forwardRef,
@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 
+import { Input } from '@/components/ui/input';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
@@ -420,7 +421,39 @@ function ChoiceBody({
           />
         ))
       )}
+      {!multi && question.allowCustom !== false && (
+        <FreeTextRow leadingSlot={hasLogos} onSubmit={onPick} />
+      )}
     </div>
+  );
+}
+
+function FreeTextRow({
+  leadingSlot,
+  onSubmit,
+}: {
+  leadingSlot: boolean;
+  onSubmit: (text: string) => void;
+}) {
+  const [text, setText] = useState('');
+  return (
+    <label className="flex min-h-11 cursor-text items-center gap-3 rounded-lg px-3 py-2.75 text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-within:bg-gray-3">
+      <Pencil aria-hidden className="size-4 shrink-0 text-gray-11" />
+      {leadingSlot && <span aria-hidden className="size-4 shrink-0" />}
+      <Input
+        value={text}
+        enterKeyHint="send"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (text.trim()) onSubmit(text.trim());
+        }}
+        placeholder={t('Type your answer...')}
+        aria-label={t('Type your answer...')}
+        className="h-5 flex-1 border-0 bg-transparent p-0 text-sm text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+      />
+    </label>
   );
 }
 
