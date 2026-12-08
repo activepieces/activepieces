@@ -2,7 +2,7 @@ import { FileProducedEvent } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ChevronDown, FileIcon } from 'lucide-react';
-import { ReactElement, useState } from 'react';
+import { ReactElement, useMemo, useState } from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -162,22 +162,14 @@ function FilePreview({
   const fileName = previewUtils.baseFileName(file.fileName);
   const shared = { label, fileName, defaultOpen };
   switch (kind) {
-    case 'csv': {
-      const table = previewUtils.parseCsv(content);
-      return table ? (
-        <SpreadsheetPreview table={table} kindLabel={t('CSV')} {...shared} />
-      ) : (
-        fallback
+    case 'csv':
+      return (
+        <CsvFilePreview content={content} fallback={fallback} {...shared} />
       );
-    }
-    case 'json': {
-      const parsed = previewUtils.parseJsonSafe(content);
-      return parsed.ok ? (
-        <JsonPreview data={parsed.value} kindLabel={t('JSON')} {...shared} />
-      ) : (
-        fallback
+    case 'json':
+      return (
+        <JsonFilePreview content={content} fallback={fallback} {...shared} />
       );
-    }
     case 'html':
       return <HtmlArtifact html={content} {...shared} />;
     case 'code':
@@ -196,7 +188,33 @@ function FilePreview({
   }
 }
 
+function CsvFilePreview({ content, fallback, ...shared }: ParsedPreviewProps) {
+  const table = useMemo(() => previewUtils.parseCsv(content), [content]);
+  return table ? (
+    <SpreadsheetPreview table={table} kindLabel={t('CSV')} {...shared} />
+  ) : (
+    fallback
+  );
+}
+
+function JsonFilePreview({ content, fallback, ...shared }: ParsedPreviewProps) {
+  const parsed = useMemo(() => previewUtils.parseJsonSafe(content), [content]);
+  return parsed.ok ? (
+    <JsonPreview data={parsed.value} kindLabel={t('JSON')} {...shared} />
+  ) : (
+    fallback
+  );
+}
+
 function fileTypeLabel(file: FileProducedEvent): string | undefined {
   const ext = previewUtils.fileExtension(file.fileName);
   return ext ? ext.toUpperCase() : undefined;
 }
+
+type ParsedPreviewProps = {
+  content: string;
+  fallback: ReactElement;
+  label: string;
+  fileName: string;
+  defaultOpen: boolean;
+};

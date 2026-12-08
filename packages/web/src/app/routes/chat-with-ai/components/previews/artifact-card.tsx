@@ -116,7 +116,9 @@ export function ArtifactCard({
           {views && (
             <Tabs
               value={view}
-              onValueChange={(value) => setView(value as ArtifactView)}
+              onValueChange={(value) => {
+                if (isArtifactView(value)) setView(value);
+              }}
             >
               <TabsList size="sm">
                 <TabsTrigger value="preview" size="sm">
@@ -203,18 +205,25 @@ function ArtifactTile({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-type ArtifactView = 'preview' | 'code';
+function isArtifactView(value: string): value is ArtifactView {
+  return value === 'preview' || value === 'code';
+}
+
+function resolveText(text: LazyText): string {
+  return typeof text === 'function' ? text() : text;
+}
 
 export const artifactActions = {
-  copy: (value: string): ArtifactAction => ({
+  copy: (value: LazyText): ArtifactAction => ({
     icon: Copy,
     label: t('Copy'),
-    onSelect: () => void clipboardUtils.copy({ value }),
+    onSelect: () => void clipboardUtils.copy({ value: resolveText(value) }),
   }),
-  download: (params: DownloadTextParams): ArtifactAction => ({
+  download: (params: LazyDownloadParams): ArtifactAction => ({
     icon: Download,
     label: t('Download'),
-    onSelect: () => downloadUtils.downloadText(params),
+    onSelect: () =>
+      downloadUtils.downloadText({ ...params, text: resolveText(params.text) }),
   }),
   downloadUrl: (url: string, fileName?: string): ArtifactAction => ({
     icon: Download,
@@ -231,6 +240,14 @@ function openDownload(url: string, fileName?: string) {
   link.rel = 'noreferrer';
   link.click();
 }
+
+type ArtifactView = 'preview' | 'code';
+
+type LazyText = string | (() => string);
+
+type LazyDownloadParams = Omit<DownloadTextParams, 'text'> & {
+  text: LazyText;
+};
 
 export type ArtifactAction = {
   icon: LucideIcon;

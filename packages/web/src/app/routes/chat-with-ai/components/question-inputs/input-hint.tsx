@@ -1,7 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import { ReactNode } from 'react';
 
-/* One short line under a field that says what to type. Red only on the icon. */
 export function InputHint({
   id,
   children,

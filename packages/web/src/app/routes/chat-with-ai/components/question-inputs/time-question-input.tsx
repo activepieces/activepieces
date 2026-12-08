@@ -145,7 +145,10 @@ export function TimeQuestionInput({
           onOpenAutoFocus={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => chatDom.claimEscape(e)}
           onInteractOutside={(e) => {
-            if (anchorRef.current?.contains(e.target as Node))
+            if (
+              e.target instanceof Node &&
+              anchorRef.current?.contains(e.target)
+            )
               e.preventDefault();
           }}
           className="max-h-[min(15rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) overflow-y-auto rounded-lg p-1"

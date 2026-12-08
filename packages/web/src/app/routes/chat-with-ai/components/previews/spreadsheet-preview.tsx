@@ -117,10 +117,10 @@ export function SpreadsheetPreview({
           : size
       }
       actions={[
-        artifactActions.copy(previewUtils.buildTsv(table)),
+        artifactActions.copy(() => previewUtils.buildTsv(table)),
         artifactActions.download({
           fileName,
-          text: previewUtils.buildCsv(table),
+          text: () => previewUtils.buildCsv(table),
           mimeType: 'text/csv',
           extension: 'csv',
         }),

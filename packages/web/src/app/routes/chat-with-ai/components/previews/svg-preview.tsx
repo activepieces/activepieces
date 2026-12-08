@@ -68,7 +68,10 @@ export function SvgPreview({
   fileName?: string;
   streaming?: boolean;
 }) {
-  const valid = useMemo(() => previewUtils.isRenderableSvg(svg), [svg]);
+  const valid = useMemo(
+    () => !streaming && previewUtils.isRenderableSvg(svg),
+    [svg, streaming],
+  );
   const renderable = valid || streaming;
   const code = (
     <ArtifactWell>

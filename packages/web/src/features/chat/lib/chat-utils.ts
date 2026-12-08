@@ -49,19 +49,18 @@ function humanizePieceName(raw: string): string {
 // get extracted and are translated when they're shown.
 const translationKey = (key: string): string => key;
 
+const RUN_ACTION_LABEL = {
+  active: translationKey('Running action'),
+  done: translationKey('Ran action'),
+};
+
 const TOOL_LABELS: Record<string, { active: string; done: string }> = {
   [LAZY_TOOL_NAME]: {
     active: translationKey('Working on it'),
     done: translationKey('Finished a step'),
   },
-  ap_execute_action: {
-    active: translationKey('Running action'),
-    done: translationKey('Ran action'),
-  },
-  ap_run_action: {
-    active: translationKey('Running action'),
-    done: translationKey('Ran action'),
-  },
+  ap_execute_action: RUN_ACTION_LABEL,
+  ap_run_action: RUN_ACTION_LABEL,
   ap_discover_action_auth: {
     active: translationKey('Checking connections'),
     done: translationKey('Checked connections'),

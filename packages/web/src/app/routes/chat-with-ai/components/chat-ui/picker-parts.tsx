@@ -133,7 +133,13 @@ export function PickerLink({
   );
 }
 
-export function matchesQuery(query: string, ...texts: string[]): boolean {
+export function matchesQuery({
+  query,
+  texts,
+}: {
+  query: string;
+  texts: string[];
+}): boolean {
   const needle = query.trim().toLowerCase();
   return (
     needle === '' || texts.some((text) => text.toLowerCase().includes(needle))

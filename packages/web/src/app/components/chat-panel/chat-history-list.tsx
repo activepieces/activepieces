@@ -91,10 +91,11 @@ export function ChatHistoryList({
     () => chatHistoryUtils.filterByTitle({ conversations: all, query }),
     [all, query],
   );
-  const groups = chatHistoryUtils.groupByDay({
-    conversations: shown,
-    now: new Date(),
-  });
+  const groups = useMemo(
+    () =>
+      chatHistoryUtils.groupByDay({ conversations: shown, now: new Date() }),
+    [shown],
+  );
 
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;

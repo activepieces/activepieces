@@ -62,7 +62,9 @@ export function ProjectPickerCard({
   const chosen =
     projects.find(({ project }) => project.id === pickedId) ??
     (pickedId === null ? projects[0] : undefined);
-  const matching = projects.filter(({ name }) => matchesQuery(search, name));
+  const matching = projects.filter(({ name }) =>
+    matchesQuery({ query: search, texts: [name] }),
+  );
   const rows =
     chosen && !customOpen && !matching.includes(chosen)
       ? [chosen, ...matching]

@@ -272,19 +272,15 @@ export function ConnectionPickerCard({
     isConnectionHealthy(statusOf(c)),
   );
 
-  const defaultExternalId = useMemo(
-    () =>
-      pickDefaultConnectionExternalId({
-        healthy: healthyConnections,
-        updatedByExternalId: Object.fromEntries(
-          healthyConnections.map((c) => [
-            c.externalId,
-            fullConnections[c.externalId]?.updated,
-          ]),
-        ),
-      }),
-    [healthyConnections, fullConnections],
-  );
+  const defaultExternalId = pickDefaultConnectionExternalId({
+    healthy: healthyConnections,
+    updatedByExternalId: Object.fromEntries(
+      healthyConnections.map((c) => [
+        c.externalId,
+        fullConnections[c.externalId]?.updated,
+      ]),
+    ),
+  });
 
   const selectedExternalId =
     userSelectedExternalId &&
@@ -298,7 +294,7 @@ export function ConnectionPickerCard({
     healthyConnections.find((c) => c.externalId === selectedExternalId) ?? null;
   const searchable = connections.length >= PICKER_SEARCH_MIN;
   const matching = connections.filter((c) =>
-    matchesQuery(search, c.label, c.project),
+    matchesQuery({ query: search, texts: [c.label, c.project] }),
   );
   const rows =
     chosen && !matching.includes(chosen) ? [chosen, ...matching] : matching;

@@ -141,9 +141,7 @@ export const MultiQuestionForm = forwardRef<
   }
 
   function toggle(label: string) {
-    const picked = Array.isArray(values[step])
-      ? (values[step] as string[])
-      : [];
+    const picked = pickedLabels(values[step]);
     const next = picked.includes(label)
       ? picked.filter((l) => l !== label)
       : [...picked, label];
@@ -197,9 +195,8 @@ export const MultiQuestionForm = forwardRef<
 
   if (!q) return null;
 
-  const pickedCount = Array.isArray(values[step])
-    ? (values[step] as unknown[]).length
-    : 0;
+  const picked = pickedLabels(values[step]);
+  const pickedCount = picked.length;
   const meta = [
     questions.length > 1
       ? t('Question {current} of {total}', {
@@ -228,18 +225,18 @@ export const MultiQuestionForm = forwardRef<
     <AskCard
       onBlurCapture={(e) => delete e.target.dataset.quiet}
       onKeyDownCapture={(e) => {
-        delete (e.target as HTMLElement).dataset.quiet;
+        if (e.target instanceof HTMLElement) delete e.target.dataset.quiet;
         if (e.key !== 'Enter' || !e.repeat) return;
         e.preventDefault();
         e.stopPropagation();
       }}
       onKeyDown={(e) => {
-        const target = e.target as HTMLElement;
+        const { target } = e;
         if (
           e.key !== 'Enter' ||
           e.defaultPrevented ||
           e.nativeEvent.isComposing ||
-          target.closest('button') ||
+          (target instanceof HTMLElement && target.closest('button')) ||
           !showPrimary ||
           !primaryEnabled
         ) {
@@ -284,9 +281,7 @@ export const MultiQuestionForm = forwardRef<
               labelId={titleId}
               describedBy={meta ? metaId : undefined}
               answer={answers[step]}
-              picked={
-                Array.isArray(values[step]) ? (values[step] as string[]) : []
-              }
+              picked={picked}
               customOpen={customOpen[step] === true}
               onPick={q.type === 'choice' ? pick : toggle}
               onOpenCustom={openCustom}
@@ -324,6 +319,12 @@ export const MultiQuestionForm = forwardRef<
     </AskCard>
   );
 });
+
+function pickedLabels(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string')
+    : [];
+}
 
 function ChoiceBody({
   question,
