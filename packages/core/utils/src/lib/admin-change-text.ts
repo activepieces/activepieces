@@ -29,6 +29,7 @@ export const adminChangeText = {
     valueDefaultLayout: translationKey('Default layout'),
     valueAllActions: translationKey('All actions'),
     valueSomeActions: translationKey('{count, plural, =1 {1 action} other {# actions}}'),
+    valueSwappedActions: translationKey('{count, plural, =1 {1 action, swapped} other {# actions, swapped}}'),
     valueThinkingTokens: translationKey('{count, number} tokens'),
     valueCountIn: translationKey('{name} ({count})'),
 
@@ -184,6 +185,7 @@ export const adminChangeText = {
     pieceSetKey: translationKey('Key'),
     piecesAllowed: translationKey('Allow'),
     piecesHidden: translationKey('Hide'),
+    newPieces: translationKey('New pieces'),
     actionsIn: translationKey('{piece} actions'),
     triggersIn: translationKey('{piece} triggers'),
     requiredActions: translationKey('Required actions'),
