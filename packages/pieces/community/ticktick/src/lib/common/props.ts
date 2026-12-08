@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
+import { Property } from '@activepieces/pieces-framework';
 import { tickTickApiCall } from './client';
 import { ticktickAuth } from '../auth';
 
@@ -20,7 +20,7 @@ export const projectId = (params: DropdownParams) =>
 			if (!auth) {
 				return {
 					disabled: true,
-					placeholder: 'Please authenticate first',
+					placeholder: 'Connect your TickTick account first.',
 					options: [],
 				};
 			}
@@ -32,7 +32,7 @@ export const projectId = (params: DropdownParams) =>
 				resourceUri: '/project',
 			});
 
-			const projects = [...(response || []), { id: 'inbox', name: 'inbox' }];
+			const projects = [...(response || []), { id: 'inbox', name: 'Inbox' }];
 
 			return {
 				disabled: false,
@@ -54,24 +54,42 @@ export const taskId = (params: DropdownParams) =>
 		required: params.required,
 		refreshers: ['projectId'],
 		options: async ({ auth, projectId }) => {
-			if (!auth || !projectId) {
+			if (!auth) {
 				return {
 					disabled: true,
-					placeholder: 'Please authenticate first and select list.',
+					placeholder: 'Connect your TickTick account first.',
+					options: [],
+				};
+			}
+
+			if (!projectId) {
+				return {
+					disabled: true,
+					placeholder: 'Select a list first.',
 					options: [],
 				};
 			}
 
 			const authValue = auth;
-			const response = await tickTickApiCall<{ tasks: { id: string; title: string }[] }>({
+			const response = await tickTickApiCall<{ tasks?: { id: string; title: string }[] }>({
 				accessToken: authValue.access_token,
 				method: HttpMethod.GET,
 				resourceUri: `/project/${projectId}/data`,
 			});
 
+			const tasks = response.tasks ?? [];
+
+			if (tasks.length === 0) {
+				return {
+					disabled: false,
+					options: [],
+					placeholder: 'No open tasks in this list.',
+				};
+			}
+
 			return {
 				disabled: false,
-				options: response.tasks.map((task) => {
+				options: tasks.map((task) => {
 					return {
 						label: task.title,
 						value: task.id,

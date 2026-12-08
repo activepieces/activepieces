@@ -1,5 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils';
 import {
+  AI_PROVIDER_CAPABILITIES,
   AIProviderModelType,
   AIProviderWithoutSensitiveData,
   AiProviderModelScope,
@@ -110,6 +111,13 @@ export function ConfigDetail({
     provider: config.provider,
   });
   const syncsModels = config.provider === AIProviderName.LITELLM;
+  const modelTypes = [
+    AIProviderModelType.TEXT,
+    AIProviderModelType.IMAGE,
+    ...(AI_PROVIDER_CAPABILITIES[config.provider].typedEmbeddingModels
+      ? [AIProviderModelType.EMBEDDING]
+      : []),
+  ];
   const { mutate: refreshModels, isPending: isRefreshing } =
     aiProviderMutations.useRefreshAiProviderModels({
       onSuccess: async () => {
@@ -203,9 +211,10 @@ export function ConfigDetail({
   };
 
   const save = async (): Promise<boolean> => {
-    const manualConfigParse = manualModels
-      ? ManualProviderConfig.safeParse(config.config)
-      : undefined;
+    const manualConfigParse =
+      manualModels || (syncsModels && modelsChanged({ draft, config }))
+        ? ManualProviderConfig.safeParse(config.config)
+        : undefined;
     const manualConfig = manualConfigParse?.success
       ? manualConfigParse.data
       : undefined;
@@ -228,7 +237,10 @@ export function ConfigDetail({
         projectIds: draft.projectIds,
         ...(manualConfig
           ? {
-              config: { ...manualConfig, models: draft.models },
+              config: {
+                ...manualConfig,
+                models: [...draft.models, ...syncedModelsOf(config)],
+              },
             }
           : {}),
       });
@@ -299,37 +311,60 @@ export function ConfigDetail({
                 models={draft.models}
                 suggestedModelIds={suggestedModelIds}
                 tiersByModel={tiersByModel}
+                modelTypes={modelTypes}
+                emptyMessage={t(
+                  'This provider cannot list models automatically — add the model ids you want to expose.',
+                )}
                 onChange={(models) => setDraft({ ...draft, models })}
               />
             </SettingsPanel>
           ) : (
-            <KeyModelList
-              config={config}
-              models={draft.modelScope === 'all' ? models : selectableModels}
-              staleIds={staleIds}
-              tiersByModel={tiersByModel}
-              selection={{
-                modelScope: draft.modelScope,
-                modelIds: draft.modelIds,
-              }}
-              isLoading={isLoadingModels || isRefreshing}
-              action={
-                syncsModels && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={isRefreshing}
-                    disabled={dirty}
-                    title={dirty ? t('Save your changes first') : undefined}
-                    onClick={() => refreshModels(config.id)}
-                  >
-                    <RefreshCw className="size-4" />
-                    {t('Refresh models')}
-                  </Button>
-                )
-              }
-              onChange={(selection) => setDraft({ ...draft, ...selection })}
-            />
+            <div className="flex flex-col gap-4">
+              <KeyModelList
+                config={config}
+                models={draft.modelScope === 'all' ? models : selectableModels}
+                staleIds={staleIds}
+                tiersByModel={tiersByModel}
+                selection={{
+                  modelScope: draft.modelScope,
+                  modelIds: draft.modelIds,
+                }}
+                isLoading={isLoadingModels || isRefreshing}
+                action={
+                  syncsModels && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={isRefreshing}
+                      disabled={dirty}
+                      title={dirty ? t('Save your changes first') : undefined}
+                      onClick={() => refreshModels(config.id)}
+                    >
+                      <RefreshCw className="size-4" />
+                      {t('Refresh models')}
+                    </Button>
+                  )
+                }
+                onChange={(selection) => setDraft({ ...draft, ...selection })}
+              />
+              {syncsModels && (
+                <SettingsPanel flush>
+                  <PanelHeader
+                    title={t('Models you add by hand')}
+                    description={t(
+                      'For models LiteLLM does not list, like an embedding model on an older proxy.',
+                    )}
+                  />
+                  <ManualModelList
+                    models={draft.models}
+                    tiersByModel={tiersByModel}
+                    modelTypes={modelTypes}
+                    emptyMessage={t('No models added by hand.')}
+                    onChange={(models) => setDraft({ ...draft, models })}
+                  />
+                </SettingsPanel>
+              )}
+            </div>
           )}
         </TabsContent>
 
@@ -624,10 +659,36 @@ function draftOf(config: AIProviderWithoutSensitiveData): ConfigDraft {
     modelScope: config.modelScope,
     modelIds: manualModels ? [] : config.modelIds,
     models:
-      manualModels && 'models' in config.config ? config.config.models : [],
+      manualModels || config.provider === AIProviderName.LITELLM
+        ? savedModelsOf(config).filter((model) => model.discovered !== true)
+        : [],
     projectScope: config.projectScope,
     projectIds: config.projectIds,
   };
+}
+
+function modelsChanged({
+  draft,
+  config,
+}: {
+  draft: ConfigDraft;
+  config: AIProviderWithoutSensitiveData;
+}): boolean {
+  return (
+    JSON.stringify(draft.models) !== JSON.stringify(draftOf(config).models)
+  );
+}
+
+function savedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return 'models' in config.config ? config.config.models : [];
+}
+
+function syncedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return savedModelsOf(config).filter((model) => model.discovered === true);
 }
 
 function manualModelIdsToSave({

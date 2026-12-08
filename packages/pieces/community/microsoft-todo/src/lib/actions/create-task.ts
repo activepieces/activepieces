@@ -1,4 +1,4 @@
-import { Property, createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
+import { Property, createAction, OAuth2PropertyValue, MarkdownVariant } from '@activepieces/pieces-framework';
 import { getTaskListsDropdown, createTodoClient } from '../common';
 import { microsoftToDoAuth } from '../auth';
 import { Importance, TaskStatus, TodoTask } from '@microsoft/microsoft-graph-types';
@@ -10,14 +10,14 @@ export const createTask = createAction({
 	outputSchema: createTaskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Task',
-	description: 'Creates a new task.',
+	description: 'Creates a task in a list.',
 	audience: 'human',
 	aiMetadata: { description: 'Create a new to-do task inside a specific Microsoft To Do task list, optionally setting title, body/notes, importance, status, due/reminder/start dates, and categories. Use to add an item to a user\'s list; requires a target task list id (resolve via the list-tasks/find actions if you only have a name). Not idempotent — each call appends a new task even with identical input.', idempotent: false },
 	props: {
 		task_list_id: Property.Dropdown({
 			auth: microsoftToDoAuth,
 			displayName: 'Task List',
-			description: 'The task list to create the task in.',
+			description: 'The list to add the task to.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -33,18 +33,18 @@ export const createTask = createAction({
 		}),
 		title: Property.ShortText({
 			displayName: 'Title',
-			description: 'The title of the task.',
+			placeholder: 'Buy groceries',
 			required: true,
 		}),
 		body_content: Property.LongText({
-			displayName: 'Body Content',
-			description: 'The body or notes for the task.',
+			displayName: 'Notes',
+			description: 'Plain text added to the task\'s notes.',
 			required: false,
 		}),
 		importance: Property.StaticDropdown({
 			displayName: 'Importance',
-			description: 'The importance of the task.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Low', value: 'low' },
@@ -55,8 +55,8 @@ export const createTask = createAction({
 		}),
 		status: Property.StaticDropdown({
 			displayName: 'Status',
-			description: 'The status of the task.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Not Started', value: 'notStarted' },
@@ -68,25 +68,40 @@ export const createTask = createAction({
 			},
 			defaultValue: 'notStarted',
 		}),
-		due_date_time: Property.DateTime({
-			displayName: 'Due Date',
+		categories: Property.ShortText({
+			displayName: 'Categories',
+			description: 'Separate categories with commas.',
+			placeholder: 'Work, Personal',
 			required: false,
 		}),
-		reminder_date_time: Property.DateTime({
-			displayName: 'Reminder Date',
-			required: false,
+		dates_info: Property.MarkDown({
+			value: 'Times without a time zone are read as UTC.',
+			variant: MarkdownVariant.INFO,
 		}),
 		start_date_time: Property.DateTime({
 			displayName: 'Start Date',
-			description: 'The date and time the task is scheduled to start.',
+			placeholder: '2026-12-31T09:00',
 			required: false,
+			width: 'half',
 		}),
-		categories: Property.ShortText({
-			displayName: 'Categories',
-			description: 'Comma-separated categories for the task (e.g., Work, Personal).',
+		due_date_time: Property.DateTime({
+			displayName: 'Due Date',
+			placeholder: '2026-12-31T17:00',
+			required: false,
+			width: 'half',
+		}),
+		reminder_date_time: Property.DateTime({
+			displayName: 'Reminder',
+			description: 'Turns on a reminder for this time.',
+			placeholder: '2026-12-31T08:00',
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'inbox', props: ['task_list_id', 'title', 'body_content'] },
+		{ key: 'details', display: 'section', label: 'Details', icon: 'sliders', props: ['importance', 'status', 'categories'] },
+		{ key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['dates_info', 'start_date_time', 'due_date_time', 'reminder_date_time'] },
+	],
 	async run(context) {
 		const { auth, propsValue } = context;
 		const {

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
 import { slidesIds } from '../commons/ids';
@@ -19,34 +19,58 @@ export const insertImage = createAction({
     idempotent: false,
   },
   outputSchema: insertImageOutputSchema,
+  propertyGroups: [
+    {
+      key: 'slide',
+      display: 'section',
+      label: 'Slide',
+      icon: 'file',
+      props: ['presentation_id', 'slide_selector_info', 'slide_number', 'slide_object_id'],
+    },
+    {
+      key: 'image',
+      display: 'section',
+      label: 'Image',
+      icon: 'paperclip',
+      props: ['image_url', 'geometry_info', 'x', 'y', 'width', 'height'],
+    },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
-    slide_number: slidesProps.slideNumberProp(),
-    slide_object_id: slidesProps.slideObjectIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
     image_url: Property.ShortText({
       displayName: 'Image URL',
-      description: 'Public link to a PNG, JPEG or GIF image (under 50 MB), e.g. https://example.com/chart.png.',
+      description: 'Public link to a PNG, JPEG or GIF under 50 MB.',
+      placeholder: 'https://example.com/chart.png',
       required: true,
     }),
+    geometry_info: Property.MarkDown({
+      value: "In points. Set X with Y, and Width with Height. Empty Width and Height keep the image's own size.",
+      variant: MarkdownVariant.INFO,
+    }),
     x: Property.Number({
-      displayName: 'X (pt)',
-      description: 'Distance from the left edge of the slide, in points. Set together with Y.',
+      displayName: 'X',
+      description: 'From the left edge.',
       required: false,
+      width: 'half',
     }),
     y: Property.Number({
-      displayName: 'Y (pt)',
-      description: 'Distance from the top edge of the slide, in points. Set together with X.',
+      displayName: 'Y',
+      description: 'From the top edge.',
       required: false,
+      width: 'half',
     }),
     width: Property.Number({
-      displayName: 'Width (pt)',
-      description: "Width of the image box, in points. Set together with Height. Leave both empty for the image's own size.",
+      displayName: 'Width',
       required: false,
+      width: 'half',
     }),
     height: Property.Number({
-      displayName: 'Height (pt)',
-      description: 'Height of the image box, in points. Set together with Width.',
+      displayName: 'Height',
       required: false,
+      width: 'half',
     }),
   },
   async run(context) {

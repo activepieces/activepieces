@@ -175,8 +175,8 @@ export const systemeIoProps = {
 
   contactIdDropdown: Property.Dropdown({
     auth: systemeIoAuth,
-    displayName: 'Contact ID',
-    description: 'Select a contact. Type a name (searches the newest 100), a full email address or a contact id.',
+    displayName: 'Contact',
+    description: 'Type a name, a full email address or a contact ID to search.',
     required: true,
     refreshers: [],
     refreshOnSearch: true,
@@ -191,7 +191,7 @@ export const systemeIoProps = {
       return contactDropdownOptions({
         apiKey: auth.secret_text,
         searchValue: ctx?.searchValue,
-        label: (contact) => `ID: ${contact.id} - ${contactLabel(contact)}`,
+        label: (contact) => contactLabel(contact),
       });
     },
   }),
@@ -254,17 +254,17 @@ export const systemeIoProps = {
 
   contactFields: Property.Array({
     displayName: 'Custom Contact Fields',
-    description: 'Add custom contact field values (e.g., country, company, etc.)',
+    description: 'Fields not listed above, set by their slug.',
     required: false,
     properties: {
       field: Property.ShortText({
         displayName: 'Field Slug',
-        description: 'Enter the field slug (e.g., country, company, custom1)',
+        placeholder: 'country',
         required: true,
       }),
       value: Property.ShortText({
         displayName: 'Value',
-        description: 'Enter the field value',
+        placeholder: 'Germany',
         required: false,
       }),
     },
