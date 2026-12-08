@@ -41,7 +41,7 @@ export function NoteStrip({
         </span>
       </TextWithTooltip>
       {secondary !== undefined && (
-        <span className="shrink-0 text-xs leading-4 text-gray-10">
+        <span className="shrink-0 text-xs leading-4 text-gray-11">
           {secondary}
         </span>
       )}

@@ -574,7 +574,7 @@ const ICON_BUTTON_CLASS = cn(
   'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
   focusRing,
 );
-const COMPOSER_MAX_HEIGHT_PX = 176;
+const COMPOSER_MAX_HEIGHT_PX = 182;
 
 const fileKeys = new WeakMap<File, number>();
 let nextFileKey = 0;
