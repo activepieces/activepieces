@@ -54,7 +54,7 @@ const PAGE_KEYS: Record<string, string[]> = {
   '/platform/mcp': ['platform-mcp-server'],
 };
 const PROJECT_PATH =
-  /^\/api\/v1\/(projects|personal-projects|piece-sets\/[^/]+\/projects)(\/|$)/;
+  /^\/api\/v1\/(projects|personal-projects|piece-sets\/[^/]+)(\/|$)/;
 const DESTINATION_PATH = /^\/api\/v1\/event-destinations(\/|$)/;
 
 const tracked = new Map<string, unknown>();
