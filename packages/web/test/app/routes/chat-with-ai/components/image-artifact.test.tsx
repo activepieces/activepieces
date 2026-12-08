@@ -21,7 +21,7 @@ describe('ImageArtifact width', () => {
     const { container } = render(
       <TooltipProvider>
         <ImageArtifact url="https://example.com/a.png" title="Chart" />
-      </TooltipProvider>
+      </TooltipProvider>,
     );
     // eslint-disable-next-line testing-library/no-node-access -- the width sits on the card's own wrapper
     const wrapper = container.firstElementChild as HTMLElement;
@@ -36,7 +36,7 @@ describe('ImageArtifact width', () => {
     const { container } = render(
       <TooltipProvider>
         <ImageArtifact url="https://example.com/a.png" title="Chart" />
-      </TooltipProvider>
+      </TooltipProvider>,
     );
     // eslint-disable-next-line testing-library/no-node-access -- the width sits on the card's own wrapper
     const wrapper = container.firstElementChild as HTMLElement;

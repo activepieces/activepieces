@@ -104,7 +104,7 @@ export function ArtifactCard({
                 ariaExpanded={open}
                 className={cn(
                   '[&_svg]:transition-transform [&_svg]:duration-(--dur-base) [&_svg]:ease-(--ease-ap-out) motion-reduce:[&_svg]:transition-none',
-                  open && '[&_svg]:rotate-180'
+                  open && '[&_svg]:rotate-180',
                 )}
               />
             )}
