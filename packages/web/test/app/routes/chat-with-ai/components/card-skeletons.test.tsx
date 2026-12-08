@@ -74,7 +74,10 @@ it('lets a failed step open its full reason without hovering', () => {
       cardKind="action-receipt"
       phase="failed"
       part={{
-        ...part({ title: 'Insert row' }),
+        type: 'dynamic-tool',
+        toolName: 'ap_execute_action',
+        toolCallId: 'tc-1',
+        input: { title: 'Insert row' },
         state: 'output-error',
         errorText,
       }}
