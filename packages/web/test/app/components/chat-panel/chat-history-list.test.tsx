@@ -258,14 +258,29 @@ describe('ChatHistoryList', () => {
     );
   });
 
-  it('says No chats yet when there are none, with a way to start one', async () => {
+  it('says No chats yet when there are none, without a second New chat button', async () => {
     listReturns([]);
-    const { onNewChat } = renderList();
+    renderList();
 
     expect(await screen.findByText('No chats yet')).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
-    expect(onNewChat).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+  });
+
+  it('says it could not load chats and loads them again on Try again', async () => {
+    mocks.listConversations
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce({
+        data: [conversation({ id: 'a', title: 'First' })],
+        next: null,
+        previous: null,
+      });
+    renderList();
+
+    expect(await screen.findByText("Couldn't load chats")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('First')).toBeTruthy();
   });
 
   it('hides search at the threshold and shows it above', async () => {
@@ -294,7 +309,7 @@ describe('ChatHistoryList', () => {
     expect(screen.getByText(NO_MATCH)).toBeTruthy();
   });
 
-  it('searches only the loaded chats until asked to search older ones', async () => {
+  it('searches every chat, loading older pages on its own', async () => {
     pagesReturn([
       manyConversations(9),
       [conversation({ id: 'old', title: 'Ancient report' })],
@@ -303,18 +318,17 @@ describe('ChatHistoryList', () => {
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
 
     fireEvent.change(search, { target: { value: 'Ancient' } });
-    await screen.findByText(NO_MATCH);
-    expect(mocks.listConversations).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Search older chats' }));
 
     expect(await screen.findByText('Ancient report')).toBeTruthy();
     expect(mocks.listConversations).toHaveBeenLastCalledWith(
       expect.objectContaining({ cursor: 'page-2' })
     );
+    expect(
+      screen.queryByRole('button', { name: 'Search older chats' })
+    ).toBeNull();
   });
 
-  it('shows loading, not No chats found, while older chats load', async () => {
+  it('says No chats match only once every chat is searched', async () => {
     mocks.listConversations
       .mockResolvedValueOnce({
         data: manyConversations(9),
@@ -326,16 +340,22 @@ describe('ChatHistoryList', () => {
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Search older chats' })
-    );
-
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Search older chats' })
-      ).toBeNull()
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2)
     );
     expect(screen.queryByText(NO_MATCH)).toBeNull();
+    cleanup();
+
+    pagesReturn([
+      manyConversations(9),
+      [conversation({ id: 'old', title: 'Ancient report' })],
+    ]);
+    renderList();
+    const again = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.change(again, { target: { value: 'zzz' } });
+
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(mocks.listConversations).toHaveBeenCalledTimes(4);
   });
 
   it('offers a retry when older chats fail to load', async () => {
@@ -354,12 +374,9 @@ describe('ChatHistoryList', () => {
     renderList();
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Search older chats' })
-    );
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText("Couldn't load older chats.")).toBeTruthy();
+    expect(screen.queryByText(NO_MATCH)).toBeNull();
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('Ancient report')).toBeTruthy();
@@ -374,7 +391,7 @@ describe('ChatHistoryList', () => {
     renderList();
     await screen.findByText('Second');
 
-    const marks = screen.getAllByText('Needs you');
+    const marks = screen.getAllByText('Needs your answer');
     expect(marks).toHaveLength(1);
     expect(
       screen.getByText('Second').closest('button')?.contains(marks[0])
@@ -396,7 +413,7 @@ describe('ChatHistoryList', () => {
       within(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
     expect(row('Idle').getByText('Now')).toBeTruthy();
     expect(row('Asking').queryByText('Now')).toBeNull();
-    expect(row('Asking').getByText('Needs you')).toBeTruthy();
+    expect(row('Asking').getByText('Needs your answer')).toBeTruthy();
     expect(row('Running').queryByText('Now')).toBeNull();
     expect(row('Running').getByText('Working')).toBeTruthy();
   });
@@ -431,7 +448,6 @@ function renderList({
 }: { selectedId?: string | null } = {}) {
   const onSelect = vi.fn();
   const onCurrentDeleted = vi.fn();
-  const onNewChat = vi.fn();
   render(
     <QueryClientProvider
       client={
@@ -442,11 +458,10 @@ function renderList({
         selectedId={selectedId}
         onSelect={onSelect}
         onCurrentDeleted={onCurrentDeleted}
-        onNewChat={onNewChat}
       />
     </QueryClientProvider>
   );
-  return { onSelect, onCurrentDeleted, onNewChat };
+  return { onSelect, onCurrentDeleted };
 }
 
 function conversation({
