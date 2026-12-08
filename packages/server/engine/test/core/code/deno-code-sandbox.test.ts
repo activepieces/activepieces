@@ -355,8 +355,11 @@ describe('denoCodeSandbox permission boundary', () => {
             await expectRejection(runModule(`exports.notCode = 1`), /must export a "code" function/)
         })
 
-        it('evaluates module-scope statements of a CJS step exactly once', async () => {
-            const result = await runModule(`globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+        it('evaluates module-scope statements of a transpiled index.cjs step exactly once', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+            const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} })
+            await rm(codeFilePath, { force: true })
             expect(result).toBe(1)
         })
 

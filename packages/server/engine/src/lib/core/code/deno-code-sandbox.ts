@@ -141,19 +141,17 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
 }
 
 // The program deno runs to load a code step and call its code() function.
-// A step with no imports and no CommonJS syntax runs as a native ES module. Importing
-// node:module starts Deno's Node compatibility layer, which costs about 130 ms per step
-// on a 0.5 CPU worker, so it is loaded only for steps that need it (the builder transpiles
-// those to index.cjs) or when an import fails because the step expected `exports`.
+// It loads whatever the builder produced: index.cjs (a step with imports or CommonJS
+// syntax, transpiled) goes through node require, the raw index.ts is imported as a
+// native ES module. Importing node:module starts Deno's Node compatibility layer, which
+// costs about 130 ms per step on a 0.5 CPU worker, so the ES module path loads it only
+// when the source needs it or when the import fails because the step expected `exports`.
 function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: StepLoaderBodyParams): string {
     return `
     const stepPath = ${JSON.stringify(realCodePath)};
     const stepModuleUrl = ${JSON.stringify(entryUrl)};
     const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
-    const source = Deno.readTextFileSync(stepPath);
-    const needsNode = new RegExp(${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.source)}, ${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.flags)}).test(source);
-    const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
-    const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
+    const isTranspiledCommonJs = ${JSON.stringify(realCodePath.endsWith('.cjs'))};
     const loadNodeRequire = async () => {
         if (typeof globalThis.require !== 'function') {
             const { createRequire } = await import('node:module');
@@ -161,13 +159,11 @@ function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: St
         }
         return globalThis.require;
     };
-    if (needsNode) {
-        await loadNodeRequire();
-    }
     let mod;
-    if (!hasEsmSyntax && hasCjsExports) {
+    if (isTranspiledCommonJs) {
+        const nodeRequire = await loadNodeRequire();
         try {
-            mod = globalThis.require(stepPath);
+            mod = nodeRequire(stepPath);
         }
         catch (error) {
             if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
@@ -177,6 +173,11 @@ function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: St
         }
     }
     else {
+        const source = Deno.readTextFileSync(stepPath);
+        const needsNode = new RegExp(${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.source)}, ${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.flags)}).test(source);
+        if (needsNode) {
+            await loadNodeRequire();
+        }
         try {
             mod = await import(stepModuleUrl);
         }
