@@ -219,7 +219,7 @@ function BuildCard({
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <StatusCard className="gap-0 motion-safe:animate-none">
-        <Collapsible open={isOpen} onOpenChange={(open) => setUserOpen(open)}>
+        <Collapsible open={isOpen} onOpenChange={setUserOpen}>
           <StatusCardHeader
             tile={<StatusCardTile kind="bits" icon={Workflow} />}
             title={build.tagline ?? build.flowName ?? t('New flow')}
@@ -255,9 +255,7 @@ function BuildCard({
                   </CollapsibleTrigger>
                 </>
               ) : interrupted ? (
-                <ChatStatusText status={ChatStatus.INTERRUPTED}>
-                  {t('Stopped')}
-                </ChatStatusText>
+                <ChatStatusText status={ChatStatus.STOPPED} />
               ) : (
                 <ChatStatusText
                   status={isFailed ? ChatStatus.FAILED : ChatStatus.WORKING}
@@ -418,10 +416,10 @@ function FlowActions({
           disabled={state !== 'ready' || !onSendPrompt || chatBusy}
           onClick={() => {
             if (!onSendPrompt) return;
-            void lockUntilDropped({
+            lockUntilDropped({
               send: () => onSendPrompt(prompt),
               setLocked: (locked) => setLockedAt(locked ? Date.now() : null),
-            });
+            }).catch(() => undefined);
           }}
         >
           {state === 'on' ? t('On') : t('Turn on')}
@@ -640,7 +638,6 @@ type LiveSource = {
   reasoning: string;
 };
 
-// Builds saved before rows carried flowId kept the flow id in the row id.
 function legacyFlowId(step: BuildPlanStep): string | undefined {
   return !step.flowName && ApId.safeParse(step.id).success
     ? step.id

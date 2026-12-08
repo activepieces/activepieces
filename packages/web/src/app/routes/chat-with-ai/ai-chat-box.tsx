@@ -146,7 +146,9 @@ function ChatBoxContent({
     onTitleUpdate,
     onConversationCreated,
     onTurnEnd: () => {
-      void queryClient.invalidateQueries({ queryKey: ['chat-card-flow'] });
+      queryClient
+        .invalidateQueries({ queryKey: ['chat-card-flow'] })
+        .catch(() => undefined);
       onTurnEnd?.();
     },
     onConversationMissing,
@@ -216,7 +218,9 @@ function ChatBoxContent({
     [modelOptions, modelPick],
   );
   const pickModel = useCallback(
-    (choice: ModelChoice) => void setModelPick(chatUtils.pickOf({ choice })),
+    (choice: ModelChoice) => {
+      setModelPick(chatUtils.pickOf({ choice })).catch(() => undefined);
+    },
     [setModelPick],
   );
   const awaitingSavedPick =

@@ -53,17 +53,12 @@ export function ChatBottomBar({
   replyStopped,
 }: ChatBottomBarProps) {
   const [composerEngaged, setComposerEngaged] = useState(false);
-  const [skipped, setSkipped] = useState<{ label: string; at: number } | null>(
-    null,
-  );
-  const showSkipped = (label: string) => {
-    const at = performance.now();
-    setSkipped({ label, at });
-    setTimeout(
-      () => setSkipped((current) => (current?.at === at ? null : current)),
-      SKIPPED_VISIBLE_MS,
-    );
-  };
+  const [skipped, setSkipped] = useState<{ label: string } | null>(null);
+  useEffect(() => {
+    if (isNil(skipped)) return;
+    const timer = setTimeout(() => setSkipped(null), SKIPPED_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [skipped]);
   const sendBlocked = !isNil(sendBlockedReason);
   const pendingActionPreview = useChatStoreContext((s) =>
     chatStoreSelectors.pendingActionPreview({
@@ -123,7 +118,7 @@ export function ChatBottomBar({
         toolCallId={toolCallId}
         activeQuestions={activeQuestions}
         onResolve={(payload) => approveGate(toolCallId, payload)}
-        onSkip={() => skipCard(skip)}
+        onSkip={() => skipCard()}
       />
     );
   } else if (hasActiveForm && !isStreaming) {
@@ -131,7 +126,7 @@ export function ChatBottomBar({
       label: t('Skipped the questions'),
       run: () => {
         if (lastMessageId) dismissForm(lastMessageId);
-        void onSend(t('Skip these questions'));
+        onSend(t('Skip these questions')).catch(() => undefined);
       },
       blocked: sendBlocked,
     };
@@ -142,17 +137,17 @@ export function ChatBottomBar({
         blockedReason={sendBlockedReason}
         onSubmit={(text) => {
           if (lastMessageId) dismissForm(lastMessageId);
-          void onSend(text);
+          onSend(text).catch(() => undefined);
         }}
-        onDismiss={() => skipCard(skip)}
+        onDismiss={() => skipCard()}
       />
     );
   }
 
-  function skipCard(current: typeof skip) {
-    if (isNil(current) || current.blocked) return;
-    current.run();
-    showSkipped(current.label);
+  function skipCard() {
+    if (isNil(skip) || skip.blocked) return;
+    skip.run();
+    setSkipped({ label: skip.label });
     rootRef.current?.querySelector('textarea')?.focus();
   }
 
@@ -165,7 +160,7 @@ export function ChatBottomBar({
     if (skip && !skip.blocked) {
       if (activeDisplayTool || pendingActionPreview) {
         skip.run();
-        showSkipped(skip.label);
+        setSkipped({ label: skip.label });
       } else if (lastMessageId) dismissForm(lastMessageId);
     }
     return sent;

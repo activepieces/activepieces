@@ -51,7 +51,7 @@ function decideGate(
       },
     }),
   }));
-  void chatApi.approveToolCall({ gateId, approved, payload }).catch(() => {
+  chatApi.approveToolCall({ gateId, approved, payload }).catch(() => {
     const now = store.get();
     const sameSession =
       now.conversationId === conversationId &&

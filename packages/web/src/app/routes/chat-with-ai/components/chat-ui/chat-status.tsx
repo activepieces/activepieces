@@ -37,10 +37,7 @@ export function ChatStatusText({ status, children }: ChatStatusTextProps) {
           statusColors.of(status).text,
         )}
       >
-        {children ??
-          (status === ChatStatus.INTERRUPTED
-            ? null
-            : chatStatusUtils.statusLabel(status))}
+        {children ?? chatStatusUtils.statusLabel(status)}
       </span>
     </span>
   );
@@ -134,6 +131,7 @@ type ChatStatusIconProps = {
   className?: string;
 };
 
-type ChatStatusTextProps =
-  | { status: LabelledChatStatus; children?: ReactNode }
-  | { status: ChatStatus.INTERRUPTED; children: ReactNode };
+type ChatStatusTextProps = {
+  status: LabelledChatStatus;
+  children?: ReactNode;
+};

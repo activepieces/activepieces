@@ -2,7 +2,15 @@ import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Check, ChevronDown, LucideIcon, TriangleAlert } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { memo, ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -188,7 +196,19 @@ function PillPanel<T>({
     [groups],
   );
 
-  const placeHighlight = (element: HTMLDivElement | null) => {
+  const pickById = useCallback(
+    (id: string) => {
+      const row = groups
+        .flatMap((group) => group.rows)
+        .find((candidate) => candidate.id === id);
+      if (!isNil(row)) onPick(row);
+    },
+    [groups, onPick],
+  );
+
+  const highlightRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = highlightRef.current;
     if (isNil(element)) return;
     const row = Array.from(
       element.parentElement?.querySelectorAll<HTMLElement>('[data-row-id]') ??
@@ -204,7 +224,7 @@ function PillPanel<T>({
         : 'none';
     element.style.transform = `translateY(${row.offsetTop}px)`;
     element.style.opacity = '1';
-  };
+  }, [highlighted, reduced, visibleGroups]);
 
   return (
     <Command
@@ -254,7 +274,7 @@ function PillPanel<T>({
         >
           <div className="relative flex flex-col gap-0.5 p-1.5">
             <div
-              ref={placeHighlight}
+              ref={highlightRef}
               aria-hidden
               className="pointer-events-none absolute inset-x-1.5 top-0 h-9 rounded-[10px] bg-gray-3 opacity-0"
             />
@@ -273,7 +293,7 @@ function PillPanel<T>({
                   </div>
                 )}
                 {group.rows.map((row) => (
-                  <PillRowItem key={row.id} row={row} onPick={onPick} />
+                  <PillRowItem key={row.id} row={row} onPick={pickById} />
                 ))}
               </div>
             ))}
@@ -319,19 +339,19 @@ function PillPanel<T>({
   );
 }
 
-const PillRowItem = memo(function PillRowItem<T>({
+const PillRowItem = memo(function PillRowItem({
   row,
   onPick,
 }: {
-  row: PillRow<T>;
-  onPick: (row: PillRow<T>) => void;
+  row: PillRowView;
+  onPick: (id: string) => void;
 }) {
   return (
     <CommandItem
       value={row.id}
       data-row-id={row.id}
       aria-current={row.selected ? 'true' : undefined}
-      onSelect={() => onPick(row)}
+      onSelect={() => onPick(row.id)}
       className="h-9 gap-2.5 rounded-[10px] px-2.5 data-[selected=true]:bg-transparent"
     >
       <PillIconView icon={row.icon} size="row" />
@@ -358,10 +378,7 @@ const PillRowItem = memo(function PillRowItem<T>({
       {row.selected && <span className="sr-only">{t('Current')}</span>}
     </CommandItem>
   );
-}) as <T>(props: {
-  row: PillRow<T>;
-  onPick: (row: PillRow<T>) => void;
-}) => ReactNode;
+});
 
 function PanelMessage({
   title,
@@ -458,6 +475,8 @@ export type PillCurrent = {
   icon: PillIcon | null;
   warn: boolean;
 };
+
+type PillRowView = Omit<PillRow<unknown>, 'value'>;
 
 type ModelPillPickerProps<T> = {
   groups: PillGroup<T>[];
