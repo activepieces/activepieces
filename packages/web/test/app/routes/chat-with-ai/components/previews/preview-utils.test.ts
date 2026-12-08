@@ -178,3 +178,35 @@ describe('previewUtils.baseFileName', () => {
     expect(previewUtils.baseFileName('noext')).toBe('noext');
   });
 });
+
+describe('previewUtils.numericColumns', () => {
+  it('right-aligns only columns where every filled cell is a number', () => {
+    const table = {
+      headers: ['Name', 'Value', 'Share', 'Zip'],
+      rows: [
+        ['Ana Lima', '$12,000', '12%', '02139'],
+        ['Ben Ortiz', '', '8.5%', 'N/A'],
+        ['Chloé Martin', '-4.2k', '0', '10001'],
+      ],
+    };
+    expect(previewUtils.numericColumns(table)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('keeps a column with no filled cells left-aligned', () => {
+    expect(
+      previewUtils.numericColumns({ headers: ['Notes'], rows: [['']] }),
+    ).toEqual([false]);
+  });
+});
+
+describe('previewUtils.countLines', () => {
+  it('ignores the trailing newline a code fence leaves', () => {
+    expect(previewUtils.countLines('import csv\n\nprint(1)\n')).toBe(3);
+    expect(previewUtils.countLines('\n')).toBe(0);
+  });
+});

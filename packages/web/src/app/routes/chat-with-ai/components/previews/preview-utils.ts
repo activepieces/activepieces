@@ -120,6 +120,66 @@ function languageToExtension(language: string): string {
   return /^[a-z0-9]{1,8}$/.test(lang) ? lang : 'txt';
 }
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  typescript: 'TypeScript',
+  ts: 'TypeScript',
+  tsx: 'TypeScript',
+  javascript: 'JavaScript',
+  js: 'JavaScript',
+  jsx: 'JavaScript',
+  python: 'Python',
+  py: 'Python',
+  json: 'JSON',
+  yaml: 'YAML',
+  yml: 'YAML',
+  bash: 'Shell',
+  shell: 'Shell',
+  sh: 'Shell',
+  sql: 'SQL',
+  java: 'Java',
+  kotlin: 'Kotlin',
+  go: 'Go',
+  rust: 'Rust',
+  rs: 'Rust',
+  ruby: 'Ruby',
+  php: 'PHP',
+  css: 'CSS',
+  scss: 'SCSS',
+  html: 'HTML',
+  xml: 'XML',
+};
+
+function languageLabel(language: string): string | null {
+  const lang = language.trim().toLowerCase();
+  if (LANGUAGE_LABELS[lang]) return LANGUAGE_LABELS[lang];
+  if (!lang || lang === 'plaintext' || lang === 'text') return null;
+  return lang;
+}
+
+function countLines(code: string): number {
+  const trimmed = code.replace(/\n+$/, '');
+  return trimmed === '' ? 0 : trimmed.split('\n').length;
+}
+
+const NUMBER_CELL = /^[-+]?[$€£¥]?\s?\d[\d,]*(\.\d+)?\s?(%|[kKmMbB])?$/;
+
+function numericColumns(table: TableData): boolean[] {
+  return table.headers.map((_, col) => {
+    const cells = table.rows
+      .map((row) => row[col]?.trim() ?? '')
+      .filter((cell) => cell !== '');
+    return cells.length > 0 && cells.every((cell) => NUMBER_CELL.test(cell));
+  });
+}
+
+function jsonSize(value: unknown): { count: number; kind: 'fields' | 'items' } {
+  if (Array.isArray(value)) return { count: value.length, kind: 'items' };
+  if (value !== null && typeof value === 'object') {
+    return { count: Object.keys(value).length, kind: 'fields' };
+  }
+  return { count: 1, kind: 'items' };
+}
+
 function parseJsonSafe(
   code: string,
 ): { ok: true; value: unknown } | { ok: false } {
@@ -181,6 +241,10 @@ export const previewUtils = {
   buildCsv,
   buildTsv,
   languageToExtension,
+  languageLabel,
+  countLines,
+  numericColumns,
+  jsonSize,
   parseJsonSafe,
   detectFileKind,
   baseFileName,
