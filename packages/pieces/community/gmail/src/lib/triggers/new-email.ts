@@ -151,6 +151,7 @@ async function pollRecentMessages({
         epochMilliSeconds: Number(rawMailResponse.data.internalDate),
         data: {
           message: {
+            id: message.id,
             ...parsedMailResponse,
             attachments: await convertAttachment(
               parsedMailResponse.attachments,
