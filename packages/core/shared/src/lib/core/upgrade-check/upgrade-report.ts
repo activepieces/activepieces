@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BreakingChangeImpact } from '../breaking-change'
-import { ReleaseFeedStatus, ReleaseNote, ReleaseTag } from '../release-feed'
+import { ReleaseFeedStatus, ReleaseMigrations, ReleaseNote, ReleaseTag } from '../release-feed'
 import { UpgradeFinding } from './upgrade-finding'
 
 export enum UpgradeInstallMethod {
@@ -24,6 +24,11 @@ export enum UpgradeReviewReason {
     CHECK_LIMIT = 'check-limit',
 }
 
+export enum BuiltInUpgradeCheckId {
+    MIGRATIONS = 'built-in/migrations',
+    STATEMENT_TIMEOUT = 'built-in/statement-timeout',
+}
+
 export const UpgradeReportItem = z.object({
     noteId: z.string(),
     release: z.string(),
@@ -33,6 +38,7 @@ export const UpgradeReportItem = z.object({
     status: z.enum(UpgradeReportItemStatus),
     reviewReason: z.enum(UpgradeReviewReason).optional(),
     runnableFrom: z.string().optional(),
+    migrations: ReleaseMigrations.optional(),
     findings: z.array(UpgradeFinding),
 })
 
@@ -40,14 +46,22 @@ export const GetUpgradeReportRequest = z.object({
     target: ReleaseTag,
 })
 
+export const UpgradeFeedFreshness = z.object({
+    fetchedAt: z.iso.datetime().nullable(),
+    ageSeconds: z.number().int().min(0).nullable(),
+    stale: z.boolean(),
+})
+
 export const UpgradeReport = z.object({
     runningTag: z.string(),
     target: z.string(),
     installMethod: z.enum(UpgradeInstallMethod),
     feedStatus: z.enum(ReleaseFeedStatus),
+    feedFreshness: UpgradeFeedFreshness,
     items: z.array(UpgradeReportItem),
 })
 
 export type UpgradeReportItem = z.infer<typeof UpgradeReportItem>
+export type UpgradeFeedFreshness = z.infer<typeof UpgradeFeedFreshness>
 export type GetUpgradeReportRequest = z.infer<typeof GetUpgradeReportRequest>
 export type UpgradeReport = z.infer<typeof UpgradeReport>
