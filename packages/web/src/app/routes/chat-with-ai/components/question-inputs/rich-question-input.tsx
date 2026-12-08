@@ -7,6 +7,7 @@ import { DateQuestionInput, dateQuestionMeta } from './date-question-input';
 import { SliderQuestionInput } from './slider-question-input';
 import {
   DEFAULT_TIME,
+  timeAnswer,
   TimeQuestionInput,
   timeZoneMeta,
 } from './time-question-input';
@@ -34,7 +35,7 @@ export function RichQuestionInput({
       });
     }
     if (question.type === 'time') {
-      onChange({ display: DEFAULT_TIME, value: DEFAULT_TIME });
+      onChange({ display: timeAnswer(DEFAULT_TIME), value: DEFAULT_TIME });
     }
     if (question.type === 'color') {
       const initial = colorSwatches(question.presets)[0];
@@ -110,7 +111,7 @@ export function inputMeta(question: MultiQuestion, value: unknown) {
 function sliderStart(
   question: Extract<MultiQuestion, { type: 'slider' }>,
 ): number {
-  return question.defaultValue ?? Math.round((question.min + question.max) / 2);
+  return question.defaultValue ?? question.min;
 }
 
 function formatSliderDisplay(value: number, unit?: string): string {

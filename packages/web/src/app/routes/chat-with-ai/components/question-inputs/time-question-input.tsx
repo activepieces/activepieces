@@ -32,6 +32,7 @@ export function TimeQuestionInput({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [draft, setDraft] = useState<string>();
+  const [checked, setChecked] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollTo = useCallback((el: HTMLElement | null) => {
@@ -43,7 +44,7 @@ export function TimeQuestionInput({
   }, []);
   const text = draft ?? (value ? formatTime(value) : '');
   const invalid =
-    draft !== undefined && draft.trim() !== '' && !parseTime(draft);
+    checked && draft !== undefined && draft.trim() !== '' && !parseTime(draft);
   const listId = `${fieldId}-times`;
   const selectedIndex = TIME_SLOTS.indexOf(value);
 
@@ -55,15 +56,16 @@ export function TimeQuestionInput({
   function choose(slot: string) {
     setDraft(undefined);
     changeOpen(false);
-    onChange({ display: slot, value: slot });
+    onChange({ display: timeAnswer(slot), value: slot });
     inputRef.current?.focus();
   }
 
   function type(next: string) {
     setDraft(next);
+    setChecked(false);
     setActive(null);
     const parsed = parseTime(next) ?? '';
-    onChange({ display: parsed, value: parsed });
+    onChange({ display: timeAnswer(parsed), value: parsed });
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -79,6 +81,8 @@ export function TimeQuestionInput({
     } else if (e.key === 'Enter' && open && active !== null) {
       e.preventDefault();
       choose(TIME_SLOTS[active]);
+    } else if (e.key === 'Enter') {
+      setChecked(true);
     } else if (e.key === 'Escape' && open) {
       chatDom.claimEscape(e.nativeEvent);
       changeOpen(false);
@@ -125,6 +129,7 @@ export function TimeQuestionInput({
               onBlur={() => {
                 if (draft !== undefined && parseTime(draft))
                   setDraft(undefined);
+                else setChecked(true);
               }}
               className="h-7 flex-1 border-0 bg-transparent p-0 text-[22px] leading-7 font-semibold tracking-[-0.01em] text-gray-12 shadow-none placeholder:text-gray-9 focus-visible:border-0 focus-visible:ring-0 md:text-[22px] dark:bg-transparent @chat-md/chat:text-base!"
             />
@@ -186,15 +191,23 @@ export function TimeQuestionInput({
 }
 
 export function timeZoneMeta(): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = timeZone();
   const city = zone.split('/').pop()?.replace(/_/g, ' ') ?? zone;
   return t('Your time zone · {city}', { city });
+}
+
+export function timeAnswer(value: string): string {
+  return value ? `${formatTime(value)} (${timeZone()})` : '';
 }
 
 const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
   const hours = String(Math.floor(i / 2)).padStart(2, '0');
   return `${hours}:${i % 2 === 0 ? '00' : '30'}`;
 });
+
+function timeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 function formatTime(value: string): string {
   const [hours, minutes] = value.split(':').map(Number);
