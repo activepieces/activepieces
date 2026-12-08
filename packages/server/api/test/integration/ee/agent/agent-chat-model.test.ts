@@ -3,6 +3,7 @@ import { aiUtils, modelCatalog, modelTierCatalog } from '@activepieces/server-ut
 import { AgentConversation, AIProviderModelType, aiProviderUtils, AiToolCapability, AiToolProvider, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { MockEmbeddingModelV3 } from 'ai/test'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { aiProviderService } from '../../../../src/app/ai/ai-provider-service'
 import { aiToolConfigService } from '../../../../src/app/ai/ai-tool-config-service'
@@ -413,6 +414,54 @@ describe('knowledge base embeddings', () => {
         }
     })
 
+    it('saves a LiteLLM embedding model after one test embed, and indexes with it', async () => {
+        const ctx = await context()
+        const key = await litellmKey({ ctx })
+        const createEmbeddingModel = vi.spyOn(aiUtils, 'createEmbeddingModel').mockReturnValue({ model: stubEmbeddingModel({ dimensions: 1024 }), providerOptions: {} })
+
+        await aiToolConfigService(app.log).upsert(ctx.platform.id, { capability: AiToolCapability.EMBEDDINGS, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: key.id, modelId: 'nomic-embed' } })
+        await knowledgeBaseService(app.log).embedderFor({ platformId: ctx.platform.id, projectId: ctx.project.id })
+
+        expect(createEmbeddingModel).toHaveBeenNthCalledWith(1, expect.objectContaining({ modelId: 'nomic-embed', billing: null }))
+        expect(createEmbeddingModel).toHaveBeenLastCalledWith(expect.objectContaining({ providerConfigId: key.id, modelId: 'nomic-embed' }))
+    })
+
+    it('refuses a LiteLLM embedding model under 768 dimensions', async () => {
+        const ctx = await context()
+        const key = await litellmKey({ ctx })
+        vi.spyOn(aiUtils, 'createEmbeddingModel').mockReturnValue({ model: stubEmbeddingModel({ dimensions: 384 }), providerOptions: {} })
+
+        await expect(aiToolConfigService(app.log).upsert(ctx.platform.id, { capability: AiToolCapability.EMBEDDINGS, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: key.id, modelId: 'nomic-embed' } }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION, params: { message: expect.stringContaining('384 dimensions') } } })
+    })
+
+    it('refuses a LiteLLM chat model for embeddings', async () => {
+        const ctx = await context()
+        const key = await litellmKey({ ctx })
+
+        await expect(aiToolConfigService(app.log).upsert(ctx.platform.id, { capability: AiToolCapability.EMBEDDINGS, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: key.id, modelId: 'ap-fast' } }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
+    })
+
+    it('saves a built-in embedding model without a test embed', async () => {
+        const ctx = await context()
+        const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
+        const createEmbeddingModel = vi.spyOn(aiUtils, 'createEmbeddingModel')
+
+        await aiToolConfigService(app.log).upsert(ctx.platform.id, { capability: AiToolCapability.EMBEDDINGS, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: key.id, modelId: 'text-embedding-3-large' } })
+
+        expect(createEmbeddingModel).not.toHaveBeenCalled()
+    })
+
+    it('embeds with the first LiteLLM embedding model when the Default AI key is LiteLLM', async () => {
+        const ctx = await context()
+        await litellmKey({ ctx, enabledForChat: true })
+
+        const response = await ctx.get(EMBEDDING_SOURCE_URL, { projectId: ctx.project.id })
+
+        expect(response.json()).toEqual({ provider: AIProviderName.LITELLM, modelId: 'nomic-embed' })
+    })
+
     it('refuses an Embeddings choice that is not one of the platform\'s AI keys', async () => {
         const ctx = await context()
 
@@ -492,3 +541,23 @@ function curatedOpenAiModel(): string {
 
 const CONVERSATIONS_URL = '/v1/agents/conversations'
 const EMBEDDING_SOURCE_URL = '/v1/knowledge-base/files/embedding-source'
+
+async function litellmKey({ ctx, enabledForChat = false }: { ctx: TestContext, enabledForChat?: boolean }): ReturnType<typeof mockAndSaveAIProvider> {
+    return mockAndSaveAIProvider({
+        platformId: ctx.platform.id,
+        provider: AIProviderName.LITELLM,
+        enabledForChat,
+        config: {
+            baseUrl: 'http://litellm.internal:4000/v1',
+            apiKeyHeader: 'Authorization',
+            models: [
+                { modelId: 'ap-fast', modelName: 'ap-fast', modelType: AIProviderModelType.TEXT },
+                { modelId: 'nomic-embed', modelName: 'nomic-embed', modelType: AIProviderModelType.EMBEDDING },
+            ],
+        },
+    })
+}
+
+function stubEmbeddingModel({ dimensions }: { dimensions: number }): MockEmbeddingModelV3 {
+    return new MockEmbeddingModelV3({ doEmbed: async ({ values }) => ({ embeddings: values.map(() => Array.from({ length: dimensions }, () => 0.1)), warnings: [] }) })
+}

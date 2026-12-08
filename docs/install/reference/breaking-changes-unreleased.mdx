@@ -17,6 +17,122 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - Flows on these triggers can start runs they did not start before. Check any later steps that relied on the old, incomplete output.
 - The Hootsuite connection now sends the app's client credentials in the Authorization header and asks only for the `offline` scope. Reconnect any Hootsuite connection made before 0.2.0 so its token refresh uses the new settings.
 
+#### Pdfcrowd 0.4.0: Custom API Call only sends requests to the Pdfcrowd API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.pdfcrowd.com`, so the connection's username and API key are never sent elsewhere. Paths such as `/info/` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Zendesk 0.6.0: Update actions keep tags and lists you leave empty
+
+**Update Ticket**, **Update User** and **Update Organization** no longer send an empty list (Tags, Domain Names, or a multi-select custom field). Before, an empty list was sent and cleared the existing values on every update. Update Ticket also no longer clears collaborators or followers when none of the given emails belong to a Zendesk user.
+
+#### What you need to do
+
+If a flow relied on an empty list to clear tags or other list values, remove them with **Remove Tag from Ticket** or a **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Microsoft SharePoint 0.6.0: Update List Item no longer clears empty fields
+
+From Microsoft SharePoint 0.6.0, Update List Item leaves a column unchanged when its field is empty, instead of clearing it, and yes/no columns are a Yes/No dropdown that starts empty on new steps. Get Folder Contents with Root Folder now lists the document library you picked; before, it always listed the site's default library. Create Folder now adds a `/` between the parent folder and the folder name when the parent path does not end with one.
+
+#### What you need to do
+
+- If a flow relied on Update List Item clearing a column by leaving it empty, clear that column with the Custom API Call action (PATCH `/sites/{site-id}/lists/{list-id}/items/{item-id}/fields`).
+- Update List Item steps saved before 0.6.0 stored No for every yes/no column and keep sending it. Open those steps and empty the yes/no columns you do not want to change.
+- Check Get Folder Contents steps that use Root Folder with a library other than the site's default: they now return that library's items.
+
+#### Mailjet 0.3.0: Send Email now sends the HTML Body
+
+**Send Email** ignored the **HTML part** field (now **HTML Body**): Mailjet received only the text part, and a step that filled only the HTML part failed. From Mailjet 0.3.0 the HTML Body is sent, so inboxes that show HTML display it.
+
+#### What you need to do
+
+- Check steps that fill both the text and the HTML field: recipients now see the HTML version, so make sure it says what the text version says.
+- Steps keep running on the version they were built with until you upgrade them.
+
+#### Xero 0.9.0: Update steps no longer mark documents as not sent
+
+**Update Purchase Order** and **Update Sales Invoice** used to send `SentToContact: false` on every run, so updating a purchase order or invoice that was already sent marked it as not sent in Xero. They now send `SentToContact` only when **Mark as Sent to Contact** is on; otherwise Xero keeps its current value.
+
+#### What you need to do
+
+- If a flow relied on an update step to clear the sent flag, clear it in Xero or with a **Custom API Call** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Microsoft Outlook Calendar 0.5.0: List Events returns every event
+
+**List Events** returned only the first page of events (10 by default) together with Microsoft Graph's `@odata.context` and `@odata.nextLink` fields. From 0.5.0 it follows every page and returns `{ value: [...] }` with all matching events. Large calendars take one request per 100 events.
+
+#### What you need to do
+
+- Flows that read `@odata.nextLink` or `@odata.context` from the step output: remove those references.
+- Flows that relied on getting only 10 events: add a **Filter** or limit the list in a later step.
+
+#### Attio 0.4.0: update and find steps no longer send untouched yes/no fields
+
+**Update Record** and **Update List Entry** no longer set yes/no (checkbox) attributes you leave untouched to "off", and **Find Record** and **Find List Entry** no longer filter on them. New steps show these attributes as a Checked / Unchecked dropdown that starts empty. **Find Record** and **Find List Entry** now page through results past 500 instead of repeating the first page, **List Tasks** returns every matching task instead of the first 500, and the **Record Created**, **List Entry Created**, **List Entry Updated** and **Call Recording Created** triggers run once per record or entry when Attio sends several events in one delivery.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored "off" value. Open each Update Record, Update List Entry, Find Record and Find List Entry step and clear any yes/no attribute you did not mean to set.
+
+#### Activepieces Platform 0.5.6: List Projects returns every project
+
+**List Projects** now pages through all projects and returns them in one list. Before, it returned only the first 50 projects and a `next` cursor; now `next` is always empty.
+
+#### What you need to do
+
+- Nothing, unless a flow relied on getting at most 50 projects or read `next`: filter or slice the list in a later step instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Grist 0.4.0: Create Record and Update Record skip empty values
+
+Fields that resolve to an empty value (null) are no longer sent to Grist. Before, an untouched Choice field cleared that cell on **Update Record**, and a cleared number was saved as 0.
+
+#### What you need to do
+
+Nothing for most flows. If a flow relied on an empty mapped value to clear a cell, clear it with **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Airparser 0.2.0: Upload Document and Get Data from Document are no longer AI agent tools
+
+**Upload Document** and **Get Data from Document** are now shown only in the flow builder. AI agents and MCP clients get **Parse Document**, **Get Document**, **List Documents**, **List Inboxes** and **Get Inbox** instead. Existing flow steps keep working.
+
+After you upgrade, **Get Data from Document** no longer returns the document `secret` or `owner_id`, and **Upload Document** returns `{ docId }` as a string.
+
+#### What you need to do
+
+- Agents that used Upload Document or Get Data from Document as tools: switch to Parse Document or Get Document.
+- Steps that read `secret` or `owner_id` from Get Data from Document: those fields are gone; use the Airparser dashboard.
+
+#### Invalid environment variables now stop the app from starting
+
+Before, a variable with an invalid value was only reported as a warning in the logs and the app started with it. Now the app and the workers refuse to start and print every invalid variable with the value they expect.
+
+The checks are also stricter:
+
+- Numbers must be whole numbers in range. Ports accept 1 to 65535; timeouts, limits, pool sizes and retention days accept 1 or more. `0`, `-1`, `10.5` and `30s` are refused.
+- Booleans must be exactly `true` or `false`. `TRUE`, `1` and `yes` are refused.
+- Lists are checked entry by entry: `AP_ALLOWED_EMBED_ORIGINS` (exact origins, no trailing slash) and `AP_REDIS_SENTINEL_HOSTS` (`host:port`).
+- `AP_POSTGRES_URL` must start with `postgres://` or `postgresql://`; `AP_INTERNAL_URL` and `AP_S3_ENDPOINT` must be http or https URLs; `AP_APP_WEBHOOK_SECRETS` must be a JSON object; `AP_REDIS_SENTINEL_ROLE` must be `master` or `slave`.
+- Values are checked exactly as set: a trailing space or newline makes a boolean, number or enum invalid. An empty value (`AP_X=`) is not checked and behaves as before.
+- On workers, an invalid `AP_WORKER_CONCURRENCY` no longer falls back to 1.
+
+#### What you need to do
+
+- If you set `AP_REDIS_TYPE=DEFAULT` (an older Helm values comment suggested it), nothing breaks: it is read as `STANDALONE`.
+- Before upgrading, search your current logs for `[validateEnvPropsOnStartup]`. Every variable listed there will stop the new version from starting; fix or remove it first.
+- Check the variables above against the stricter rules, in particular booleans written in upper case and numbers with units.
+
 #### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
 
 When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.
