@@ -19,7 +19,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-    ctx = await createTestContext(app, { plan: { apiKeysEnabled: true, managePiecesEnabled: true } })
+    ctx = await createTestContext(app, { plan: { apiKeysEnabled: true, managePiecesEnabled: true, aiProvidersEnabled: true } })
 })
 
 describe('describing a platform admin write before asking', () => {
@@ -166,6 +166,39 @@ describe('describing a platform admin write before asking', () => {
         const asked = summaryOf(await describeWrite(input))
         await db.update('api_key', key.id, { lastUsedAt: new Date().toISOString() })
         expect(adminChangeMeaning(summaryOf(await describeWrite(input)))).toEqual(adminChangeMeaning(asked))
+    })
+
+    it('sends mixed or large changes back to the AI to split, instead of one big card', async () => {
+        const mixed = await describeWrite({ method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, body: { name: 'Northwind Cloud', primaryColor: '#2563eb', autoCreatePersonalProjects: true } })
+        expect(refusalText(mixed)).toMatch(/^HTTP 400[\s\S]*separate calls/)
+        await db.update('platform', ctx.platform.id, { themeColors: { status: { danger: '#dc2626', warning: '#f59e0b', success: '#16a34a' } } })
+        const fourColors = await describeWrite({ method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, body: { primaryColor: '#2563eb', themeColors: { status: { danger: '#991b1b', warning: '#b45309', success: '#15803d' } } } })
+        expect(refusalText(fourColors)).toMatch(/^HTTP 400[\s\S]*at most 3/)
+        await db.save('platform_model_tier', [tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, isFast: true, entries: [] })])
+        const settings = await describeWrite({ method: 'POST', path: '/api/v1/platform-configurations', body: { isProductTelemetryEnabled: true, isInfraSetupTelemetryEnabled: false, maxBarrierSignals: 7, aiSpecificModelsVisible: false } })
+        expect(refusalText(settings)).toMatch(/^HTTP 400[\s\S]*at most 3/)
+    })
+
+    it('refuses a key scope that would break a tier, before any card', async () => {
+        const plan = await createTestContext(app, { plan: { aiProvidersEnabled: true } })
+        const key = await mockAndSaveAIProvider({ platformId: plan.platform.id, provider: AIProviderName.OPENAI })
+        await db.save('platform_model_tier', [{ ...tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, isFast: true, entries: [{ configId: key.id, modelId: 'gpt-5' }] }), platformId: plan.platform.id }])
+        const described = await platformAdminWrites.describe({ userId: plan.user.id, toolInput: { method: 'POST', path: `/api/v1/ai-providers/${key.id}`, body: { displayName: 'Prod', modelScope: 'selected', modelIds: ['gpt-5-mini'] } }, log: app.log })
+        expect(refusalText(described)).toMatch(/^HTTP 409[\s\S]*used by tiers: Smart/)
+    })
+
+    it('shows a piece set key change on the card', async () => {
+        const set = { id: apId(), platformId: ctx.platform.id, name: 'Sales', key: 'sales', isDefault: false, generatedForProjectId: null }
+        await db.save('piece_set', set)
+        const summary = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/piece-sets/${set.id}`, body: { key: 'sales-eu' } }))
+        expect(summary.groups[0].rows).toEqual([{ label: { key: adminChangeText.pieceSetKey }, from: { type: 'text', text: 'sales' }, to: { type: 'text', text: 'sales-eu' } }])
+    })
+
+    it('shows clearing a tier description', async () => {
+        const tier = tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, isFast: true, description: 'Best answers', entries: [] })
+        await db.save('platform_model_tier', [tier])
+        const summary = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/platform-model-tiers/${tier.id}`, body: { description: null } }))
+        expect(summary.groups[0].rows[0].to).toEqual({ type: 'label', label: { key: adminChangeText.valueNotSet } })
     })
 
     it('has a change template for every write the chat can reach', () => {

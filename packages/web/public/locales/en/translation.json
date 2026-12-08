@@ -2469,6 +2469,7 @@
   "New chats start on this model.": "New chats start on this model.",
   "Use default": "Use default",
   "Not set": "Not set",
+  "New key made from the name": "New key made from the name",
   "Not set · uses {model}": "Not set · uses {model}",
   "This model is no longer available.": "This model is no longer available.",
   "This model is no longer available. New chats use {model}.": "This model is no longer available. New chats use {model}.",

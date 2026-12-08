@@ -1,7 +1,7 @@
 import { isNil } from '@activepieces/core-utils'
-import { isPieceVisible, PieceSet, pieceSetConfigUtil, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { isPieceVisible, PieceSet, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
 import { In, IsNull } from 'typeorm'
-import { pieceSetRepo } from '../../../ee/pieces/piece-set/piece-set.service'
+import { pieceSetRepo, pieceSetService } from '../../../ee/pieces/piece-set/piece-set.service'
 import { pieceMetadataService, pieceRepos } from '../../../pieces/metadata/piece-metadata-service'
 import { projectRepo } from '../../../project/project-repo'
 import { AdminChangeTemplate, DescribeInput, kit } from './admin-change-kit'
@@ -30,7 +30,7 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
     'POST /api/v1/piece-sets/:id': async (input) => {
         const { set, names } = await setOf(input)
         const request = input.body as UpdatePieceSetRequestBody
-        const after = pieceSetConfigUtil.applyUpdate({ current: set.config, request })
+        const after = pieceSetService(input.log).nextConfigOrThrow({ current: set.config, request })
         const pieces = await pieceMetadataService(input.log).list({ platformId: input.platformId, includeHidden: true })
         const flipped = (visibleNow: boolean) => pieces.filter((piece) => isPieceVisible({ pieces: set.config.pieces, name: piece.name }) !== visibleNow && isPieceVisible({ pieces: after.pieces, name: piece.name }) === visibleNow).map((piece) => piece.displayName)
         const nameOf = await kit.pieceNames(input)
@@ -39,6 +39,7 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         const requiredCount = (config: PieceSet['config']) => Object.values(config.requiredActions.actions).flat().length
         const changed = group(undefined, [
             row(text(k.pieceSetName), value.text(set.name), kit.defined(request.name, value.text)),
+            row(text(k.pieceSetKey), kit.defined(set.key ?? undefined, value.text), request.key === undefined ? undefined : isNil(request.key) || request.key.trim() === '' ? value.label(k.valueGeneratedKey) : value.text(request.key)),
             row(text(k.piecesAllowed), undefined, flipped(true).length > 0 ? kit.list(flipped(true)) : undefined),
             row(text(k.piecesHidden), undefined, flipped(false).length > 0 ? kit.list(flipped(false)) : undefined),
             ...componentRows(k.actionsIn, set.config.selectedActions, after.selectedActions),
@@ -72,8 +73,9 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
             kit.refuse('Some project ids are not projects on this platform. Read GET /v1/projects first and send only real ids.')
         }
         const moving = projects.filter((project) => project.pieceSetId !== set.id)
-        const sets = new Map((await pieceSetRepo().findBy({ platformId: input.platformId })).map((item) => [item.id, item.name]))
-        const counts = moving.reduce((acc, project) => acc.set(sets.get(project.pieceSetId ?? '') ?? '', (acc.get(sets.get(project.pieceSetId ?? '') ?? '') ?? 0) + 1), new Map<string, number>())
+        const sets = await pieceSetRepo().findBy({ platformId: input.platformId })
+        const setName = (id: string | null | undefined) => (sets.find((item) => item.id === id) ?? sets.find((item) => item.isDefault))?.name ?? set.name
+        const counts = moving.reduce((acc, project) => acc.set(setName(project.pieceSetId), (acc.get(setName(project.pieceSetId)) ?? 0) + 1), new Map<string, number>())
         const params = { ...names, count: moving.length }
         return summary({
             risk: 'access', page: PAGE, verb: text(k.verbMove), changes: true,

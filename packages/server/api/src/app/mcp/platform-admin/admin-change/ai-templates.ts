@@ -1,5 +1,5 @@
 import { AdminChangeValue, isNil, tryCatch } from '@activepieces/core-utils'
-import { AiToolCapability, ModelChoice, PlatformModelTier, PlatformModelTierEntry, UpdateAIProviderRequest, UpdatePlatformModelTierRequest } from '@activepieces/shared'
+import { AiToolCapability, CreatePlatformModelTierRequest, ModelChoice, PlatformModelTier, PlatformModelTierEntry, UpdateAIProviderRequest, UpdatePlatformConfigurationRequestBody, UpdatePlatformModelTierRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { aiProviderService } from '../../../ai/ai-provider-service'
 import { aiToolConfigService } from '../../../ai/ai-tool-config-service'
@@ -52,6 +52,10 @@ async function modelChoiceName({ platformId, choice, log }: { platformId: string
     return value.text(names.get(choice.modelId) ?? choice.modelId)
 }
 
+function descriptionOf(description: string | null | undefined): AdminChangeValue {
+    return isNil(description) || description === '' ? value.label(k.valueNotSet) : value.text(description)
+}
+
 function thinking(budget: number | null | undefined): AdminChangeValue {
     return isNil(budget) || budget === 0 ? value.label(k.valueOff) : value.label(k.valueThinkingTokens, { count: budget })
 }
@@ -70,8 +74,10 @@ async function capabilityOf({ platformId, params, log }: DescribeInput) {
 
 export const aiTemplates: Record<string, AdminChangeTemplate> = {
     'POST /api/v1/platform-configurations': async ({ platformId, body, log }) => {
+        const request = body as UpdatePlatformConfigurationRequestBody
+        await platformConfigurationService(log).assertCanUpdate({ platformId, aiSpecificModelsVisible: request.aiSpecificModelsVisible, defaultChatModel: request.defaultChatModel })
         const before = await platformConfigurationService(log).getOrCreateForPlatform({ platformId })
-        const after = { ...before, ...body }
+        const after = { ...before, ...request }
         const rows = [
             row(text(k.productAnalytics), value.on(before.isProductTelemetryEnabled), value.on(after.isProductTelemetryEnabled)),
             row(text(k.infraAnalytics), value.on(before.isInfraSetupTelemetryEnabled), value.on(after.isInfraSetupTelemetryEnabled)),
@@ -92,6 +98,7 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     'POST /api/v1/ai-providers/:id': async (input) => {
         const { key, names } = await keyOf(input)
         const request = input.body as UpdateAIProviderRequest
+        await aiProviderService(input.log).assertCanUpdate({ platformId: input.platformId, providerId: key.id, request })
         const after = { name: request.displayName ?? key.name, scope: request.modelScope ?? key.modelScope, ids: request.modelIds ?? key.modelIds }
         const models = await modelNames({ platformId: input.platformId, configId: key.id, log: input.log })
         const modelsOf = (scope: string, ids: string[]) => scope === 'all' ? value.label(k.valueAllModels) : kit.list(ids.map((id) => models.get(id) ?? id))
@@ -136,7 +143,8 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         })
     },
     'POST /api/v1/platform-model-tiers': async ({ platformId, body, log }) => {
-        const request = body as { name: string, emoji: string, description?: string | null, entries: PlatformModelTierEntry[], thinkingBudget?: number | null }
+        const request = body as CreatePlatformModelTierRequest
+        await platformModelTierService.assertCanSave({ platformId, request })
         const tier = { tier: tierName(request) }
         const isFirst = (await liveTiers(platformId)).length === 0
         return summary({
@@ -164,12 +172,13 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         const tiers = await liveTiers(platformId)
         const tier = await tierOf({ platformId, id: params.id })
         const request = body as UpdatePlatformModelTierRequest
+        await platformModelTierService.assertCanSave({ platformId, id: params.id, request })
         const names = { tier: tierName(tier) }
         const holder = (flag: 'isDefault' | 'isFast') => tiers.find((item) => item[flag])
         const flagRow = (flag: 'isDefault' | 'isFast', label: string) => request[flag] === true && !tier[flag] ? row(text(label), kit.defined(holder(flag), (item) => value.text(tierName(item))) ?? value.label(k.valueNotSet), value.text(tierName(tier))) : null
         const rows = [
             row(text(k.tierName), value.text(tierLabel(tier)), value.text(tierLabel({ emoji: request.emoji ?? tier.emoji, name: request.name ?? tier.name }))),
-            row(text(k.tierDescription), value.text(tier.description ?? ''), kit.defined(request.description ?? undefined, value.text)),
+            row(text(k.tierDescription), descriptionOf(tier.description), request.description === undefined ? undefined : descriptionOf(request.description)),
             request.entries ? row(text(k.tierModels), kit.list(await entryNames({ platformId, entries: tier.entries, log })), kit.list(await entryNames({ platformId, entries: request.entries, log }))) : null,
             request.thinkingBudget === undefined ? null : row(text(k.tierThinking), thinking(tier.thinkingBudget), thinking(request.thinkingBudget)),
             flagRow('isDefault', k.defaultTier),
