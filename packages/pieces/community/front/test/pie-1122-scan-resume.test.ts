@@ -486,6 +486,42 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         expect(rawCursor(store)['baselineNextUrl']).toBeUndefined()
     })
 
+    it('does not fire an imported event emitted 3 hours ago after a quiet day, and still fires a new one once', async () => {
+        const store = createStore()
+        vendor.events = [{ id: 'first', type: 'inbound', emitted_at: clockMs / 1000 + 1, conversation: { id: 'cnv' } }]
+        await trigger.onEnable(ctx(store))
+        clockMs += 60_000
+        vendor.visible = 1
+        const seen: string[] = (await trigger.run(ctx(store))).map(idOf)
+        for (let i = 0; i < 24 * 4; i++) {
+            clockMs += 15 * 60_000
+            seen.push(...(await trigger.run(ctx(store))).map(idOf))
+        }
+        vendor.events.push({ id: 'imported', type: 'inbound', emitted_at: clockMs / 1000 - 3 * 3600, conversation: { id: 'cnv' } })
+        clockMs += 60_000
+        vendor.events.push({ id: 'evt_new', type: 'inbound', emitted_at: clockMs / 1000, conversation: { id: 'cnv' } })
+        vendor.visible = vendor.events.length
+        for (let i = 0; i < 6; i++) {
+            clockMs += 5 * 60_000
+            seen.push(...(await trigger.run(ctx(store))).map(idOf))
+        }
+        expect(seen).toEqual(['first', 'evt_new'])
+    })
+
+    it('still delivers a pending backlog of 1600 events once when polls are 30 minutes apart', async () => {
+        seed({ count: 1600, startSeconds: clockMs / 1000 - 3600, stepSeconds: 2 })
+        const store = createStore()
+        await trigger.onEnable(ctx(store))
+        vendor.visible = 1600
+        const seen: string[] = []
+        for (let i = 0; i < 20; i++) {
+            clockMs += 30 * 60_000
+            seen.push(...(await trigger.run(ctx(store))).map(idOf))
+        }
+        expect(seen.length).toBe(1600)
+        expect(new Set(seen).size).toBe(1600)
+    })
+
     it('fires a new event that arrives while the first scan is still running, and no existing ones', async () => {
         const nowSeconds = clockMs / 1000
         vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))

@@ -424,7 +424,7 @@ function resolveFloor({ state, scan, resuming, leftovers, resumeBeforeMs, newest
   if (resuming && state.resumeBeforeMs !== undefined) {
     return Math.max(state.floorMs, Math.min(state.resumeBeforeMs - 1, lateArrivalFloorMs));
   }
-  return Math.max(state.floorMs, lateArrivalFloorMs);
+  return Math.max(state.floorMs, lateArrivalFloorMs, Date.now() - LATE_ARRIVAL_WINDOW_MS);
 }
 
 async function sampleSince({ auth, filter, afterMs, deadline }: {
