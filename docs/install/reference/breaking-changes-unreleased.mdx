@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Senja 0.3.0: Create Testimonial picks its form and images in new fields
+
+In **Create Testimonial**, **Form** is now a dropdown of the project's forms instead of a text field for the form ID, and **Media (Images)** becomes **Media**, which takes one entry per image or video, with a **Media URL**, an optional **Media Type** and an optional **Alt Text**, instead of a JSON object typed on each line. Steps keep running the old code until you upgrade them to 0.3.0.
+
+#### What you need to do
+
+Upgrading a Senja step to 0.3.0 in the builder resets its settings, as with any minor version change: fill them in again. In Create Testimonial, pick the form from the dropdown and enter each image or video in the new fields.
+
 #### Invalid environment variables now stop the app from starting
 
 Before, a variable with an invalid value was only reported as a warning in the logs and the app started with it. Now the app and the workers refuse to start and print every invalid variable with the value they expect.
