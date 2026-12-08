@@ -25,6 +25,7 @@ vi.mock('@/features/connections/api/app-connections', () => ({
   appConnectionsApi: {},
 }));
 vi.mock('@/lib/api', () => ({ api: {} }));
+vi.mock('@/app/connections/secret-input', () => ({ SecretInput: () => null }));
 vi.mock('@/app/builder/piece-properties/generic-properties-form', () => ({
   GenericPropertiesForm: () => null,
 }));
@@ -213,5 +214,70 @@ describe('OAuth2ConnectionSettings scope search', () => {
       document.querySelector<HTMLInputElement>('[cmdk-input]')?.value,
     ).toBe('');
     expect(listedItems()).toEqual(['Select All', ...SCOPES]);
+  });
+});
+
+const DISCOVERY_AUTH = PieceAuth.OAuth2({
+  authUrl: '{authUrl}',
+  tokenUrl: '{tokenUrl}',
+  required: true,
+  scope: ['{scopes}'],
+  discovery: {
+    serverUrlProp: 'serverUrl',
+    authUrlProp: 'authUrl',
+    tokenUrlProp: 'tokenUrl',
+    scopesProp: 'scopes',
+  },
+});
+
+function ClientIdErrorHarness({ authProperty }: { authProperty: typeof AUTH }) {
+  const form = useForm({
+    defaultValues: {
+      request: {
+        value: { client_id: '', client_secret: 'secret', scope: '{scopes}' },
+      },
+    },
+  });
+  React.useEffect(() => {
+    form.setError('request.value.client_id', { message: 'required' });
+  }, [form]);
+  return (
+    <FormProvider {...form}>
+      <OAuth2ConnectionSettings
+        authProperty={authProperty}
+        oauth2App={{ oauth2Type: AppConnectionType.OAUTH2, clientId: '' }}
+        piece={PIECE}
+        grantType={OAuth2GrantType.AUTHORIZATION_CODE}
+      />
+    </FormProvider>
+  );
+}
+
+describe('OAuth2ConnectionSettings Connect button with an empty client_id error', () => {
+  let root: Root | undefined;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+  });
+
+  const connectButton = (authProperty: typeof AUTH) => {
+    act(() => {
+      root = createRoot(
+        document.body.appendChild(document.createElement('div')),
+      );
+      root.render(<ClientIdErrorHarness authProperty={authProperty} />);
+    });
+    return Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Connect',
+    );
+  };
+
+  it('stays enabled under discovery, which fills client_id on Connect', () => {
+    expect(connectButton(DISCOVERY_AUTH)?.disabled).toBe(false);
+  });
+
+  it('stays disabled without discovery', () => {
+    expect(connectButton(AUTH)?.disabled).toBe(true);
   });
 });
