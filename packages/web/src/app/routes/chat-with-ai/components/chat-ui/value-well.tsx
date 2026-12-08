@@ -23,10 +23,9 @@ export function KeyValueWell({ entries, className }: KeyValueWellProps) {
 
 function ValueRow({ label, value }: { label: string; value: unknown }) {
   const text = formatValue(value);
-  const structured = typeof value === 'object' && value !== null;
   const html = typeof value === 'string' && looksLikeHtml(value);
   const [expanded, setExpanded] = useState(false);
-  const { overflowing, ref } = useOverflow(!expanded && !structured);
+  const { overflowing, ref } = useOverflow(!expanded);
   const id = useId();
 
   const showPreview = expanded && html;
@@ -40,25 +39,19 @@ function ValueRow({ label, value }: { label: string; value: unknown }) {
           </div>
         </TextWithTooltip>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          {structured ? (
-            <TextWithTooltip tooltipMessage={text}>
-              <div className="w-full text-sm text-gray-12">{text}</div>
-            </TextWithTooltip>
-          ) : (
-            !showPreview && (
-              <div
-                ref={ref}
-                id={id}
-                className={cn(
-                  'w-full break-words whitespace-pre-line text-sm text-gray-12',
-                  !expanded && 'line-clamp-2',
-                )}
-              >
-                {expanded ? text : collapseBlankLines(text)}
-              </div>
-            )
+          {!showPreview && (
+            <div
+              ref={ref}
+              id={id}
+              className={cn(
+                'w-full break-words whitespace-pre-line text-sm text-gray-12',
+                !expanded && 'line-clamp-2',
+              )}
+            >
+              {expanded ? text : collapseBlankLines(text)}
+            </div>
           )}
-          {!structured && (overflowing || expanded || html) && (
+          {(overflowing || expanded || html) && (
             <ToggleButton
               preview={html}
               expanded={expanded}

@@ -84,6 +84,44 @@ describe('ActionPreviewCard footer', () => {
   });
 });
 
+describe('ActionPreviewCard values', () => {
+  it('gives a long list value a keyboard-reachable Show more', () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(120);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(40);
+    renderCard({
+      input: {
+        to: Array.from({ length: 30 }, (_, i) => `person${i}@acme.com`),
+      },
+    });
+    height.mockRestore();
+    client.mockRestore();
+
+    const more = screen.getByRole('button', { name: 'Show more' });
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('lets every batch row be reached without a Show all toggle', () => {
+    renderCard({
+      actionDisplayName: 'Create row',
+      isBatch: true,
+      batchCount: 10,
+      batchSamples: Array.from({ length: 10 }, (_, i) => ({
+        name: `Row ${i}`,
+      })),
+    });
+
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+    expect(
+      screen.getAllByRole('row').some((row) => row.hasAttribute('inert')),
+    ).toBe(false);
+  });
+});
+
 function renderCard(overrides: Partial<ActionPreviewEvent>) {
   const onRun = vi.fn();
   const onCancel = vi.fn();
