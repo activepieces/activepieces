@@ -1,11 +1,12 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
 
 const markdown = `
-Activepieces Platform API is available under the Platform Edition.
-(https://www.activepieces.com/docs/admin-console/overview)
+Connect with an API key from your Activepieces platform.
 
-**Note**: The API Key is available in the Platform Dashboard.
+1. Open **Platform Admin → Developers → API Keys**.
+2. Create a key and paste it below.
 
+API keys are not available on the self-hosted Community Edition.
 `;
 
 export const activePieceAuth = PieceAuth.CustomAuth({
@@ -14,11 +15,15 @@ export const activePieceAuth = PieceAuth.CustomAuth({
   props: {
     baseApiUrl: Property.ShortText({
       displayName: 'Base URL',
+      description:
+        "Your instance's API address. Keep the default for Activepieces Cloud.",
+      placeholder: 'https://cloud.activepieces.com/api/v1',
       required: true,
       defaultValue: 'https://cloud.activepieces.com/api/v1',
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
+      description: 'Found in Platform Admin → Developers → API Keys.',
       required: true,
     }),
   },

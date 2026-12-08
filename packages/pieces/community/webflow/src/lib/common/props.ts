@@ -8,7 +8,7 @@ import {
 import { webflowAuth } from '../auth';
 import { webflowApi } from './api';
 import { webflowClient } from './client';
-import type { WebflowCollectionItemsPage, WebflowOrdersPage } from './types';
+import type { WebflowCollectionItemsPage, WebflowOrder, WebflowOrdersPage } from './types';
 
 function siteId<R extends boolean>({ required, displayName = 'Site', description }: PropParams<R>) {
 	return Property.Dropdown({
@@ -19,13 +19,13 @@ function siteId<R extends boolean>({ required, displayName = 'Site', description
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
-				return disabledOptions({ placeholder: 'Please connect account first.' });
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
 			}
 			const sites = await webflowApi.listSites({ auth });
-			return {
-				disabled: false,
+			return optionsOrEmpty({
 				options: sites.map((site) => ({ label: site.displayName, value: site.id })),
-			};
+				emptyPlaceholder: 'No sites found for this account.',
+			});
 		},
 	});
 }
@@ -38,14 +38,17 @@ function collectionId<R extends boolean>({ required, displayName = 'Collection',
 		required,
 		refreshers: ['site_id'],
 		options: async ({ auth, site_id }) => {
-			if (!auth || !site_id) {
-				return disabledOptions({ placeholder: 'Please connect account first.' });
+			if (!auth) {
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
+			}
+			if (!site_id) {
+				return disabledOptions({ placeholder: 'Select a site first.' });
 			}
 			const collections = await webflowApi.listCollections({ auth, siteId: String(site_id) });
-			return {
-				disabled: false,
+			return optionsOrEmpty({
 				options: collections.map((collection) => ({ label: collection.displayName, value: collection.id })),
-			};
+				emptyPlaceholder: 'This site has no CMS collections.',
+			});
 		},
 	});
 }
@@ -105,16 +108,14 @@ function collectionFields<R extends boolean>({
 						collectionFields[field.slug] = Property.ShortText({
 							displayName: field.displayName,
 							required: !optionalFields && field.isRequired,
-							description:
-								'Images must be hosted on a publicly accessible URL to be uploaded via the API.The maximum file size for images is 4MB.',
+							description: 'Public image URL, up to 4 MB.',
 						});
 						break;
 					case 'MultiImage':
 						collectionFields[field.slug] = Property.Array({
 							displayName: field.displayName,
 							required: !optionalFields && field.isRequired,
-							description:
-								' Images must be hosted on a publicly accessible URL to be uploaded via the API.The maximum file size for images is 4MB.',
+							description: 'Public image URLs, up to 4 MB each.',
 						});
 						break;
 					case 'MultiReference':
@@ -160,8 +161,11 @@ function collectionItemId<R extends boolean>({
 		required,
 		refreshers: ['collection_id'],
 		options: async ({ auth, collection_id }) => {
-			if (!auth || !collection_id) {
-				return disabledOptions({ placeholder: 'Please connect account first.' });
+			if (!auth) {
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
+			}
+			if (!collection_id) {
+				return disabledOptions({ placeholder: 'Select a collection first.' });
 			}
 			const options: DropdownOption<string>[] = [];
 
@@ -181,10 +185,7 @@ function collectionItemId<R extends boolean>({
 				}
 			} while (response.items.length > 0 && offset < Math.min(response.pagination.total, MAX_OPTIONS));
 
-			return {
-				disabled: false,
-				options,
-			};
+			return optionsOrEmpty({ options, emptyPlaceholder: 'This collection has no items yet.' });
 		},
 	});
 }
@@ -197,8 +198,11 @@ function orderId<R extends boolean>({ required, displayName = 'Order', descripti
 		required,
 		refreshers: ['site_id'],
 		options: async ({ auth, site_id }) => {
-			if (!auth || !site_id) {
-				return disabledOptions({ placeholder: 'Please connect account first.' });
+			if (!auth) {
+				return disabledOptions({ placeholder: 'Connect your Webflow account first.' });
+			}
+			if (!site_id) {
+				return disabledOptions({ placeholder: 'Select a site first.' });
 			}
 			const options: DropdownOption<string>[] = [];
 
@@ -214,20 +218,39 @@ function orderId<R extends boolean>({ required, displayName = 'Order', descripti
 				offset += PAGE_SIZE;
 
 				for (const order of response.orders) {
-					options.push({ label: order.orderId, value: order.orderId });
+					options.push({ label: orderOptionLabel(order), value: order.orderId });
 				}
 			} while (response.orders.length > 0 && offset < Math.min(response.pagination.total, MAX_OPTIONS));
 
-			return {
-				disabled: false,
-				options,
-			};
+			return optionsOrEmpty({ options, emptyPlaceholder: 'This site has no orders yet.' });
 		},
 	});
 }
 
 function disabledOptions({ placeholder }: { placeholder: string }): DropdownState<never> {
 	return { disabled: true, options: [], placeholder };
+}
+
+function optionsOrEmpty({
+	options,
+	emptyPlaceholder,
+}: {
+	options: DropdownOption<string>[];
+	emptyPlaceholder: string;
+}): DropdownState<string> {
+	if (options.length === 0) {
+		return { disabled: false, options: [], placeholder: emptyPlaceholder };
+	}
+	return { disabled: false, options };
+}
+
+function orderOptionLabel(order: WebflowOrder): string {
+	const fullName = order.customerInfo?.fullName;
+	return [
+		`#${order.orderId}`,
+		...(fullName ? [`· ${fullName}`] : []),
+		...(order.status ? [`(${order.status})`] : []),
+	].join(' ');
 }
 
 export const webflowProps = { siteId, collectionId, collectionFields, collectionItemId, orderId };

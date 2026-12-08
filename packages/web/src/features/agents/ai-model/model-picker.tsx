@@ -251,7 +251,13 @@ export function modelPickerView({
             id: 'tiers',
             section: 'tiers',
             sectionHeading: (
-              <SectionHeading dot="bg-swatch-12-mark" label={t('Tiers')} />
+              <SectionHeading
+                dot="bg-swatch-12-mark"
+                label={t('Tiers')}
+                hint={t(
+                  "A tier's model can be swapped later without editing this step.",
+                )}
+              />
             ),
             heading: t('Tiers'),
             items: tierItems.map(({ item }) => item),

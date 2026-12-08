@@ -53,6 +53,12 @@ export const webflow = createPiece({
 			authMapping: async (auth) => ({
 				Authorization: `Bearer ${auth.access_token}`,
 			}),
+			props: {
+				url: {
+					description: 'Full URL, or a path relative to https://api.webflow.com',
+					placeholder: '/v2/sites',
+				},
+			},
 		}),
 	],
 	triggers: [formSubmittedTrigger],
