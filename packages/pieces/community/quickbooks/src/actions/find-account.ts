@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { quickbooksAuth } from '../lib/auth';
 import { quickbooksQuery, QuickbooksEntityResponse } from '../lib/common';
 import { QuickbooksAccount } from '../lib/types';
@@ -8,21 +8,35 @@ export const findAccountAction = createAction({
 	name: 'find_account',
 	classification: 'SEARCH',
 	displayName: 'Find Account',
-	description: 'List or search the chart of accounts to get an account Id (e.g. an expense account for a bill).',
+	description: 'Lists active accounts, optionally filtered by name or type.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'List QuickBooks chart-of-accounts entries to resolve an account name to its Id. Optionally filter by a name substring and/or account type (e.g. Expense, Bank, Accounts Payable). Use this to find the expense-account Id required by Create Bill / Create Expense line items. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'filters',
+			display: 'section',
+			label: 'Filters',
+			icon: 'filter',
+			props: ['filters_info', 'search_term', 'accountType'],
+		},
+	],
 	props: {
+		filters_info: Property.MarkDown({
+			value: "Returns up to 1,000 active accounts. Use an account's Id in bill or expense lines.",
+			variant: MarkdownVariant.INFO,
+		}),
 		search_term: Property.ShortText({
-			displayName: 'Account Name Contains',
-			description: 'Optional. Filter accounts whose name contains this text.',
+			displayName: 'Name Contains',
+			description: 'Only accounts whose name contains this text.',
+			placeholder: 'Office',
 			required: false,
 		}),
 		accountType: Property.StaticDropdown({
 			displayName: 'Account Type',
-			description: 'Optional. Filter by account type.',
+			description: 'Only accounts of this type.',
 			required: false,
 			options: {
 				options: [

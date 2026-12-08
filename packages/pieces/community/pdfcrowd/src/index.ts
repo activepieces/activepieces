@@ -10,14 +10,13 @@ import { pdfToImageAction } from './lib/actions/pdf-to-image';
 import { pdfToTextAction } from './lib/actions/pdf-to-text';
 import { pdfToHtmlAction } from './lib/actions/pdf-to-html';
 import { imageToPdfAction } from './lib/actions/image-to-pdf';
+import { pdfcrowdCustomApiCall } from './lib/actions/custom-api-call';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { BASE_URL } from './lib/common/client';
 
 export const pdfcrowd = createPiece({
   displayName: 'Pdfcrowd',
   auth: pdfcrowdAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/pdfcrowd.png',
   authors: ['pdfcrowd', 'sanket-a11y'],
   categories: [PieceCategory.CONTENT_AND_FILES],
@@ -34,17 +33,7 @@ export const pdfcrowd = createPiece({
     pdfToTextAction,
     pdfToHtmlAction,
     imageToPdfAction,
-    createCustomApiCallAction({
-      auth: pdfcrowdAuth,
-      baseUrl: () => BASE_URL,
-      authMapping: async (auth) => {
-        return {
-          Authorization: `Basic ${Buffer.from(
-            `${auth.username}:${auth.password}`
-          ).toString('base64')}`,
-        };
-      },
-    }),
+    pdfcrowdCustomApiCall,
   ],
   triggers: [],
 });
