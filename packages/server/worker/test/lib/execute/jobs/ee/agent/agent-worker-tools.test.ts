@@ -1161,6 +1161,38 @@ describe('buildPlanSync', () => {
 
         expect(rows(next)).toEqual(['Morning digest flow=done', 'Midday check-in flow=pending', 'Evening recap flow=pending'])
         expect(next.steps.slice(1).map((step) => step.flowName)).toEqual(['Midday check-in flow', 'Evening recap flow'])
+        expect(next.steps.map((step) => step.flowId)).toEqual(['f1', undefined, undefined])
+    })
+
+    it('matches a flow built under another name to its planned row, with no extra done row', () => {
+        const plannedRows = [
+            { id: 'digest', label: 'Morning digest', status: 'pending' as const, flowName: 'Morning digest flow' },
+            { id: 'deals', label: 'Deals to Slack', status: 'pending' as const, flowName: 'Post new deals to Slack' },
+            { id: 'recap', label: 'Weekly recap', status: 'pending' as const, flowName: 'Weekly recap flow' },
+        ]
+        const flows = [
+            built(result({ flowId: 'f1', name: 'Morning digest flow', steps: [['every_day', 'ok']] })),
+            built(result({ flowId: 'f2', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] })),
+        ]
+
+        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: flows, plannedRows })
+
+        expect(next.steps.map((step) => step.flowId)).toEqual(['f1', 'f2', undefined])
+        expect(next.steps.map((step) => step.status)).toEqual(['done', 'done', 'pending'])
+    })
+
+    it('carries the first setup problem onto a failed flow row', () => {
+        const flows = [
+            built(result({ flowId: 'f1', name: 'Morning digest', steps: [['every_day', 'ok']] })),
+            built({ structuredContent: { flowId: 'f2', displayName: 'Deals to Slack', flowSteps: [
+                { displayName: 'New deal', state: 'ok' },
+                { displayName: 'Post to Slack', state: 'problem', problem: 'Choose a Slack connection for this step' },
+            ] } }),
+        ]
+
+        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: flows, plannedRows: [] })
+
+        expect(next.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Slack connection for this step'])
     })
 
     it('shows a planned flow once when two rows name it', () => {
