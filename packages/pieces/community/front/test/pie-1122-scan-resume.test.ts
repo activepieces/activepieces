@@ -10,7 +10,7 @@ const trigger: PollingTrigger = newInboundMessage
 
 type FakeEvent = { id: string, type: string, emitted_at: number, conversation: { id: string } }
 
-const vendor: { events: FakeEvent[], visible: number, calls: number, nextHost: string | null, msPerCall: number, failOnCall: number | null, creationOrder: boolean } = { events: [], visible: 0, calls: 0, nextHost: null, msPerCall: 0, failOnCall: null, creationOrder: false }
+const vendor: { events: FakeEvent[], visible: number, calls: number, nextHost: string | null, msPerCall: number, failOnCall: number | null, creationOrder: boolean, failLinks: boolean } = { events: [], visible: 0, calls: 0, nextHost: null, msPerCall: 0, failOnCall: null, creationOrder: false, failLinks: false }
 let clockMs = 0
 
 function installFakeFront() {
@@ -18,7 +18,8 @@ function installFakeFront() {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: string | URL | Request) => {
         vendor.calls += 1
         clockMs += vendor.msPerCall
-        if (vendor.failOnCall === vendor.calls) {
+        const isLink = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).searchParams.has('page_token')
+        if (vendor.failOnCall === vendor.calls || (vendor.failLinks && isLink)) {
             return new Response(JSON.stringify({ _error: { status: 429, title: 'Too Many Requests' } }), { status: 429, headers: { 'content-type': 'application/json' } })
         }
         const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -101,6 +102,7 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         vendor.msPerCall = 0
         vendor.failOnCall = null
         vendor.creationOrder = false
+        vendor.failLinks = false
         installFakeFront()
     })
     afterEach(() => {
@@ -354,6 +356,33 @@ describe('Front event poller resumes incomplete scans without losing events', ()
             vendor.events.push({ id: 'evt_new', type: 'inbound', emitted_at: clockMs / 1000, conversation: { id: 'cnv' } })
             vendor.visible = vendor.events.length
             for (let i = 0; i < 6; i++) {
+                clockMs += 5 * 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            expect(seen).toEqual(['evt_new'])
+            expect(rawCursor(store)['baselineNextUrl']).toBeUndefined()
+        })
+    }
+
+    for (const failingPolls of [1, 3, 8]) {
+        it(`keeps the unfinished first scan after its next-page link fails on ${failingPolls} poll(s), and replays no existing event`, async () => {
+            const nowSeconds = clockMs / 1000
+            vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))
+            vendor.visible = 900
+            const store = createStore()
+            await trigger.onEnable(ctx(store))
+            expect(typeof rawCursor(store)['baselineNextUrl']).toBe('string')
+            const seen: string[] = []
+            vendor.failLinks = true
+            for (let i = 0; i < failingPolls; i++) {
+                clockMs += 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            vendor.failLinks = false
+            clockMs += 60_000
+            vendor.events.push({ id: 'evt_new', type: 'inbound', emitted_at: clockMs / 1000, conversation: { id: 'cnv' } })
+            vendor.visible = vendor.events.length
+            for (let i = 0; i < 8; i++) {
                 clockMs += 5 * 60_000
                 seen.push(...(await trigger.run(ctx(store))).map(idOf))
             }

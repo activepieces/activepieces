@@ -21,6 +21,7 @@ const MAX_DELIVERED_IDS = 5000;
 const MAX_DELIVERED_IDS_WHILE_HELD = 15000;
 const TEST_DEADLINE_MS = 120000;
 const FULL_SCAN_INTERVAL_MS = 15 * 60 * 1000;
+const MAX_BASELINE_LINK_FAILURES = 5;
 
 function toEpochMs(emittedAt: unknown): number | null {
   const value = Number(emittedAt);
@@ -197,7 +198,7 @@ async function baselineState({ auth, filter, propsKey }: {
   if (complete) {
     return { propsKey, ...pruned, caughtUp: true, lastFullScanMs: Date.now() };
   }
-  return nextUrl !== null && isFrontApiUrl(nextUrl) ? { propsKey, ...pruned, caughtUp: false, baselineNextUrl: nextUrl } : { propsKey, ...pruned, caughtUp: false };
+  return nextUrl !== null && isFrontApiUrl(nextUrl) ? { propsKey, ...pruned, caughtUp: false, baselineNextUrl: nextUrl, baselineStartedMs: Date.now() } : { propsKey, ...pruned, caughtUp: false };
 }
 
 async function readState({ store, propsKey, adoptAnyProps = false }: {
@@ -305,12 +306,19 @@ async function continueBaseline({ auth, store, filter, state, baselineNextUrl }:
   const baseFilter = { types: filter.types, inboxId: filter.inboxId };
   const head = await scanWindow({ auth, filter: baseFilter, floorMs: state.floorMs, delivered: state.delivered, stopAtSeen: true, deadline, maxPages: MAX_PAGES_PER_POLL - MAX_RESUME_PAGES_PER_POLL });
   const headIds = new Set(head.events.map((item) => item.event.id));
+  const failedRead: ScanResult = { events: [], complete: false, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: baselineNextUrl };
   const rest = isFrontApiUrl(baselineNextUrl)
     ? await scanWindow({ auth, filter: baseFilter, floorMs: state.floorMs, startUrl: baselineNextUrl, delivered: state.delivered, deadline, maxPages: MAX_RESUME_PAGES_PER_POLL }).catch((error: unknown) => {
-      console.warn('Front trigger: the saved next-page link of the first scan could not be read; the first scan stops here.', error instanceof Error ? error.message : error);
-      return { events: [], complete: true, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: null };
+      console.warn('Front trigger: the saved next-page link of the first scan could not be read; it is retried on the next poll.', error instanceof Error ? error.message : error);
+      return failedRead;
     })
-    : { events: [], complete: true, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: null };
+    : failedRead;
+  const linkFailed = rest === failedRead;
+  const failures = linkFailed ? (state.baselineFailures ?? 0) + 1 : 0;
+  const givingUp = failures >= MAX_BASELINE_LINK_FAILURES;
+  if (givingUp) {
+    console.warn(`Front trigger: the first scan's next-page link failed ${failures} times in a row; the floor is raised to the time the trigger was enabled so existing events are not fired.`);
+  }
   const ordered = [...head.events].sort((a, b) => compareTimed({ a, b }));
   const taken = ordered.slice(0, MAX_EVENTS_PER_POLL);
   if (ordered.length > taken.length || !head.complete) {
@@ -322,11 +330,13 @@ async function continueBaseline({ auth, store, filter, state, baselineNextUrl }:
     ...Object.fromEntries(baselineIds.map((item) => [item.event.id, item.epochMs])),
     ...Object.fromEntries(taken.map((item) => [item.event.id, item.epochMs])),
   };
-  const nextBaselineUrl = !rest.complete && rest.nextUrl !== null && isFrontApiUrl(rest.nextUrl) ? rest.nextUrl : undefined;
-  const pruned = pruneDelivered({ delivered, floorMs: state.floorMs, held: true });
-  const { baselineNextUrl: _previous, ...withoutBaseline } = state;
+  const nextBaselineUrl = !givingUp && !rest.complete && rest.nextUrl !== null && isFrontApiUrl(rest.nextUrl) ? rest.nextUrl : undefined;
+  const floorMs = givingUp ? Math.max(state.floorMs, state.baselineStartedMs ?? state.floorMs) : state.floorMs;
+  const pruned = pruneDelivered({ delivered, floorMs, held: true });
+  const { baselineNextUrl: _previousUrl, baselineFailures: _previousFailures, baselineStartedMs, ...withoutBaseline } = state;
   const base: FrontState = { ...withoutBaseline, ...pruned, caughtUp: false, lastFullScanMs: undefined };
-  await writeState({ store, state: nextBaselineUrl === undefined ? base : { ...base, baselineNextUrl: nextBaselineUrl } });
+  const pending: FrontState = nextBaselineUrl === undefined ? base : { ...base, baselineNextUrl: nextBaselineUrl, ...(baselineStartedMs === undefined ? {} : { baselineStartedMs }) };
+  await writeState({ store, state: failures > 0 && nextBaselineUrl !== undefined ? { ...pending, baselineFailures: failures } : pending });
   return taken.filter((item) => isMatch({ event: item.event, filter })).map((item) => item.event);
 }
 
@@ -483,6 +493,8 @@ type FrontState = {
   resumeBeforeMs?: number;
   resumeNextUrl?: string;
   baselineNextUrl?: string;
+  baselineStartedMs?: number;
+  baselineFailures?: number;
   caughtUp?: boolean;
   lastFullScanMs?: number;
   chainFullScanMs?: number;
