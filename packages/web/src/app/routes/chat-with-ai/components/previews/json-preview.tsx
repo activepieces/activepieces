@@ -69,7 +69,6 @@ export function JsonPreview({
   );
 }
 
-/* A list of flat records reads best as a table; anything else stays a tree with calm (not orange) strings. */
 function JsonTree({
   data,
   table,

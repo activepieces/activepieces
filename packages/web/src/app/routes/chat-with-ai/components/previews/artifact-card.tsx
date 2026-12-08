@@ -67,7 +67,7 @@ export function ArtifactCard({
         title={title}
         meta={meta}
         trailing={
-          <div className="-me-1.5 flex items-center gap-0.5">
+          <div className="flex items-center gap-0.5">
             {allActions.map((action) => (
               <PreviewIconButton
                 key={action.label}
@@ -144,7 +144,6 @@ export function ArtifactWell({ className, children }: ArtifactWellProps) {
   );
 }
 
-/* In the dock the title needs the room: every action moves into one menu. */
 function ArtifactMenu({ actions }: { actions: ArtifactAction[] }) {
   return (
     <DropdownMenu modal={false}>

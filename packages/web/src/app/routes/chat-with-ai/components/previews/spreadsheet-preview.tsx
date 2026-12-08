@@ -36,7 +36,7 @@ export function SpreadsheetTable({
                 scope="col"
                 className={cn(
                   CELL_CLASS,
-                  'bg-gray-3 font-medium! text-gray-11',
+                  'bg-gray-3 truncate font-medium! text-gray-11',
                   col === 0 && 'sticky start-0 z-10',
                   numeric[col] ? 'text-end!' : 'text-start!',
                 )}
@@ -52,12 +52,13 @@ export function SpreadsheetTable({
               {row.map((cell, col) => (
                 <td
                   key={col}
-                  title={cell.length > 40 ? cell : undefined}
                   className={cn(
                     CELL_CLASS,
                     'text-gray-12',
                     col === 0 && 'sticky start-0 z-10 bg-panel',
-                    numeric[col] ? 'text-end! tabular-nums' : 'text-start!',
+                    numeric[col]
+                      ? 'text-end! whitespace-nowrap tabular-nums'
+                      : 'min-w-32 text-start! break-words',
                   )}
                 >
                   {cell === '' ? <span className="text-gray-9">—</span> : cell}
@@ -125,6 +126,4 @@ export function SpreadsheetPreview({
   );
 }
 
-/* Reply markdown styles every th/td under it ([&_th]:text-left, p-2.5, borders): the card's own grid wins with !. */
-const CELL_CLASS =
-  'max-w-64 truncate whitespace-nowrap border-0! px-3! py-2! align-top';
+const CELL_CLASS = 'max-w-64 border-0! px-3! py-2! align-top';
