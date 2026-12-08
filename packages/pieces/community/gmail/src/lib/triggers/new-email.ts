@@ -8,7 +8,7 @@ import { GmailLabel } from '../common/models';
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient, GmailAuthValue } from '../auth';
 import {
-  parseStream,
+  parseRawMessage,
   convertAttachment,
   getFirstFiveOrAll,
 } from '../common/data';
@@ -141,10 +141,8 @@ async function pollRecentMessages({
         id: message.threadId!,
       });
 
-      const parsedMailResponse = await parseStream(
-        Buffer.from(rawMailResponse.data.raw as string, 'base64').toString(
-          'utf-8'
-        )
+      const parsedMailResponse = await parseRawMessage(
+        rawMailResponse.data.raw as string
       );
 
       pollingResponse.push({
