@@ -1,3 +1,4 @@
+import { httpClient } from '@activepieces/pieces-common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newScheduledPostTrigger } from '../src/lib/triggers/new-scheduled-post';
 import { newPublishedPostTrigger } from '../src/lib/triggers/new-published-post';
@@ -103,4 +104,31 @@ describe('New Scheduled Post: a full window does not re-fire old posts', () => {
     expect(fired).toEqual([]);
     expect(largestValue(store)).toBeLessThan(STORE_VALUE_MAX_SIZE);
   }, 120_000);
+});
+
+describe('New Published Post: baseline boundary and failed continuation', () => {
+  it('a post sent 30 hours before enable never fires when the last day was quiet', async () => {
+    const { vendor, ctx } = setup();
+    vendor.messages.push(message({ id: 'old', state: 'SENT', at: base - 30 * 60 * MIN }));
+    await newPublishedPostTrigger.onEnable(ctx());
+    vi.setSystemTime(base + 5 * MIN);
+    expect(idsOf(await newPublishedPostTrigger.run(ctx()))).toEqual([]);
+    vendor.messages.push(message({ id: 'new', state: 'SENT', at: base + 4 * MIN }));
+    expect(idsOf(await newPublishedPostTrigger.run(ctx()))).toEqual(['new']);
+  });
+
+  it('a failed baseline continuation does not swallow posts sent after enable', async () => {
+    const { vendor, ctx } = setup();
+    vendor.messages.push(...Array.from({ length: 5_050 }, (_, i) => message({ id: 'old' + i, state: 'SENT', at: base - 2 * MIN })));
+    await newPublishedPostTrigger.onEnable(ctx());
+    vi.setSystemTime(base + 5 * MIN);
+    vendor.messages.push(message({ id: 'new', state: 'SENT', at: base + 4 * MIN }));
+    vi.mocked(httpClient.sendRequest).mockRejectedValueOnce(new Error('Hootsuite 500'));
+    await expect(newPublishedPostTrigger.run(ctx())).rejects.toThrow('Hootsuite 500');
+    const fired: string[] = [];
+    for (let poll = 0; poll < 6; poll++) {
+      fired.push(...idsOf(await newPublishedPostTrigger.run(ctx())));
+    }
+    expect(fired).toEqual(['new']);
+  });
 });

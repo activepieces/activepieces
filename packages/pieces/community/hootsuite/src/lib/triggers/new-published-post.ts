@@ -72,7 +72,10 @@ export const newPublishedPostTrigger = createTrigger({
       startCursor: state.resume?.cursor,
     }).catch(async (error: unknown) => {
       if (state.resume) {
-        await context.store.put<CursorState>(STORE_KEY, { ...state, resume: undefined });
+        await context.store.put<CursorState>(STORE_KEY, {
+          ...state,
+          resume: { startMs: state.resume.startMs, endMs: state.resume.endMs },
+        });
       }
       throw error;
     });
@@ -112,7 +115,7 @@ async function takeBaseline({
   await store.put<CursorState>(
     STORE_KEY,
     nextState({
-      previous: { cursorMs: startMs, seen: {} },
+      previous: { cursorMs: startMs, seen: {}, notBeforeMs: startMs },
       messages: valid,
       resume,
       seeding: resume !== undefined,
@@ -121,7 +124,11 @@ async function takeBaseline({
 }
 
 function openWindow({ state, now }: { state: CursorState; now: number }): { startMs: number; endMs: number } {
-  const startMs = Math.max(state.cursorMs - OVERLAP_MS, now - hootsuiteMessages.MAX_WINDOW_MS);
+  const startMs = Math.max(
+    state.cursorMs - OVERLAP_MS,
+    state.notBeforeMs ?? Number.NEGATIVE_INFINITY,
+    now - hootsuiteMessages.MAX_WINDOW_MS
+  );
   return { startMs, endMs: now };
 }
 
@@ -175,7 +182,14 @@ function nextState({
     (value): value is number => value !== undefined && value >= cutoff
   );
   const floor = candidates.length > 0 ? Math.max(...candidates) : undefined;
-  return { cursorMs, seen: seenIds.encode(seen), floor, resume, seeding: seeding ? true : undefined };
+  return {
+    cursorMs,
+    seen: seenIds.encode(seen),
+    floor,
+    resume,
+    seeding: seeding ? true : undefined,
+    notBeforeMs: previous.notBeforeMs,
+  };
 }
 
 const STORE_KEY = 'hootsuite_new_published_post_cursor';
@@ -195,6 +209,7 @@ type CursorState = {
   cursorMs: number;
   seen: SeenBuckets;
   floor?: number;
-  resume?: { startMs: number; endMs: number; cursor: string };
+  resume?: { startMs: number; endMs: number; cursor?: string };
   seeding?: true;
+  notBeforeMs?: number;
 };

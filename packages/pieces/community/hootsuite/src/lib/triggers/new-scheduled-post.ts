@@ -74,7 +74,10 @@ export const newScheduledPostTrigger = createTrigger({
       startCursor: resume?.cursor,
     }).catch(async (error: unknown) => {
       if (resume) {
-        await context.store.put<SeenState>(STORE_KEY, { ...state, resume: undefined });
+        await context.store.put<SeenState>(STORE_KEY, {
+          ...state,
+          resume: { startMs: resume.startMs, endMs: resume.endMs },
+        });
       }
       throw error;
     });
@@ -188,6 +191,6 @@ type HootsuiteMessage = Parameters<typeof hootsuiteMessages.toScheduledOutput>[0
 type SeenState = {
   seen: SeenBuckets;
   floor?: number;
-  resume?: { startMs: number; endMs: number; cursor: string };
+  resume?: { startMs: number; endMs: number; cursor?: string };
   seeding?: true;
 };
