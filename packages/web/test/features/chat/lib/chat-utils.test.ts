@@ -10,7 +10,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { AnyToolPart } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
 
-vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('i18next', () => ({
+  t: (key: string, vars?: Record<string, string>) =>
+    key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ''),
+}));
 
 function buildPlanMessage(
   data: Record<string, unknown>,
@@ -286,6 +289,22 @@ describe('chatUtils — tool pill active/done labels', () => {
     );
     expect(chatUtils.formatToolDoneTitle({ part })).toBe(
       'Google Calendar Get Events',
+    );
+  });
+
+  it('names admin reads and guides by the page they touch', () => {
+    const read = toolPart('ap_platform_read', { path: '/api/v1/api-keys' });
+    expect(chatUtils.formatToolActionName({ part: read })).toBe(
+      'Checking the API Keys page',
+    );
+    expect(chatUtils.formatToolDoneTitle({ part: read })).toBe(
+      'Checked the API Keys page',
+    );
+    const guide = toolPart('ap_platform_guide', {
+      page: 'admin-guide/guides/permissions',
+    });
+    expect(chatUtils.formatToolDoneTitle({ part: guide })).toBe(
+      'Checked the Users guide',
     );
   });
 

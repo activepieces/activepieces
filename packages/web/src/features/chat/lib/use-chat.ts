@@ -368,7 +368,11 @@ export function useAgentChat({
   onCreditsExhausted,
   onTurnEnd,
   onConversationMissing,
+  onToolChunks,
+  onPendingGate,
 }: {
+  onToolChunks?: (chunks: readonly unknown[]) => void;
+  onPendingGate?: (gate: PendingGate) => void;
   agentId?: string;
   builder?: boolean;
   projectId?: string | null;
@@ -446,6 +450,8 @@ export function useAgentChat({
   onConversationCreatedRef.current = onConversationCreated;
   const onConversationMissingRef = useRef(onConversationMissing);
   onConversationMissingRef.current = onConversationMissing;
+  const onPendingGateRef = useRef(onPendingGate);
+  onPendingGateRef.current = onPendingGate;
   const sessionGenRef = useRef(0);
   const [session, setSession] = useState(0);
   const createAbortRef = useRef<AbortController | null>(null);
@@ -635,6 +641,7 @@ export function useAgentChat({
     onFileProduced: handleFileProduced,
     onBuildPlan: handleBuildPlan,
     onSubagentProgress: handleSubagentProgress,
+    onChunks: onToolChunks,
     onStreamFinished: (convId) => {
       chatDebug.info({ conversation: { id: convId } }, 'stream finished');
       settleStreamRef.current(convId);
@@ -1156,6 +1163,7 @@ export function useAgentChat({
           initialParts: gatePart ? [...(baseParts ?? []), gatePart] : baseParts,
         });
         if (gate) {
+          onPendingGateRef.current?.(gate);
           store.setState((prev) => ({
             toolCallMeta: {
               ...prev.toolCallMeta,

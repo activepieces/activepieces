@@ -44,6 +44,7 @@ export function buildMessageBlocks({
   const sources: SourceItem[] = [];
   const seenSourceKeys = new Set<string>();
   const startedBuildIds = new Set<string>();
+  const refusedPages = new Set<string | null>();
   const approvalShowingId = findShowingApprovalId({ parts, toolCallMeta });
 
   function addSource(source: SourceItem) {
@@ -112,6 +113,10 @@ export function buildMessageBlocks({
       const outcome = platformWriteOutcome.of(p);
       if (!outcome && !toolCallMeta[toolCallId]?.approvedPreview) return;
       if (outcome) {
+        if (outcome.kind === 'refused') {
+          if (refusedPages.has(outcome.page)) return;
+          refusedPages.add(outcome.page);
+        }
         result.push({ kind: 'platform-write', part: p, outcome });
         return;
       }
