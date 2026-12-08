@@ -169,6 +169,7 @@ function renderControl({
       return (
         <DateQuestionInput
           mode={question.type === 'date' ? 'single' : 'range'}
+          futureOnly={question.futureOnly === true}
           value={value}
           labelId={labelId}
           onChange={onChange}

@@ -34,8 +34,20 @@ describe('date question', () => {
     );
   });
 
-  it('does not let a past day be picked', () => {
-    renderForm([DATE]);
+  it('lets a past day be picked by default', () => {
+    const { onSubmit } = renderForm([RANGE]);
+
+    fireEvent.click(dayButton('June 1st'));
+    fireEvent.click(dayButton('June 9th'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      '- **Which week?** Jun 1 – Jun 9, 2026',
+    );
+  });
+
+  it('blocks past days only when the question asks for a future date', () => {
+    renderForm([{ ...DATE, futureOnly: true }]);
 
     expect(dayButton('June 9th').disabled).toBe(true);
     expect(dayButton('June 11th').disabled).toBe(false);
@@ -56,15 +68,16 @@ describe('date question', () => {
     );
   });
 
-  it('starts a new range when a day is clicked after a full range', () => {
-    const { onSubmit } = renderForm([RANGE]);
+  it('starts a new range when a day is clicked after a full range, and waits for its end', () => {
+    renderForm([RANGE]);
 
     fireEvent.click(screen.getByRole('button', { name: /^Next week/ }));
     fireEvent.click(dayButton('June 25th'));
     screen.getByText('Thu, Jun 25 · Pick the last day');
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('- **Which week?** Jun 25, 2026');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send' }).disabled,
+    ).toBe(true);
   });
 
   it('starts the week on the locale first day', () => {
