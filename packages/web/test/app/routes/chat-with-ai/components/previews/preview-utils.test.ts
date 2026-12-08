@@ -253,3 +253,45 @@ describe('previewUtils.isShortSnippet', () => {
     expect(previewUtils.isShortSnippet('npm i x')).toBe(true);
   });
 });
+
+describe('previewUtils.parseEmail', () => {
+  it('reads subject and recipient in any order and keeps the body as written', () => {
+    const email = previewUtils.parseEmail(
+      '**To:** sales@northwind.com\n**Subject:** Weekly leads: 6 new\n\nHi team,\n\nThanks,\nAna',
+    );
+    expect(email).toEqual({
+      subject: 'Weekly leads: 6 new',
+      to: 'sales@northwind.com',
+      body: 'Hi team,\n\nThanks,\nAna',
+    });
+  });
+
+  it('keeps a body line that only looks like a header after the body starts', () => {
+    const email = previewUtils.parseEmail('Hi team,\nSubject: see below');
+    expect(email.subject).toBeNull();
+    expect(email.body).toBe('Hi team,\nSubject: see below');
+  });
+});
+
+describe('previewUtils.splitDocument', () => {
+  it('lifts the first heading into the title and counts sections', () => {
+    const doc = previewUtils.splitDocument(
+      '# Pipeline **notes**\n\n## Highlights\n- one\n\n## Risks\n1. two',
+    );
+    expect(doc.title).toBe('Pipeline notes');
+    expect(doc.body.startsWith('## Highlights')).toBe(true);
+    expect(doc.sections).toBe(2);
+  });
+});
+
+describe('previewUtils.htmlTitle', () => {
+  it('prefers the page title, then the first h1, without tags', () => {
+    expect(
+      previewUtils.htmlTitle('<title> Weekly  report </title><h1>Other</h1>'),
+    ).toBe('Weekly report');
+    expect(
+      previewUtils.htmlTitle('<h1 class="x">Weekly <em>pipeline</em></h1>'),
+    ).toBe('Weekly pipeline');
+    expect(previewUtils.htmlTitle('<p>No title</p>')).toBeNull();
+  });
+});

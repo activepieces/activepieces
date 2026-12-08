@@ -1372,7 +1372,6 @@
   "Open in new tab": "Open in new tab",
   "HTML template": "HTML template",
   "SVG preview": "SVG preview",
-  "SVG": "SVG",
   "Which project?": "Which project?",
   "Project selected": "Project selected",
   "Search projects...": "Search projects...",
@@ -4626,5 +4625,10 @@
   "{count, plural, =1 {Checked 1 thing} other {Checked # things}}": "{count, plural, =1 {Checked 1 thing} other {Checked # things}}",
   "{seconds}s": "{seconds}s",
   "{minutes}m": "{minutes}m",
-  "{hours}h {minutes}m": "{hours}h {minutes}m"
+  "{hours}h {minutes}m": "{hours}h {minutes}m",
+  "Email draft": "Email draft",
+  "to {recipient}": "to {recipient}",
+  "HTML page": "HTML page",
+  "SVG image": "SVG image",
+  "{count, plural, =1 {# section} other {# sections}}": "{count, plural, =1 {# section} other {# sections}}"
 }

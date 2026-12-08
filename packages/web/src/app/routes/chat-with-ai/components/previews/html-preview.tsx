@@ -21,7 +21,13 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
-function HtmlFrame({ html, className }: { html: string; className?: string }) {
+export function HtmlFrame({
+  html,
+  className,
+}: {
+  html: string;
+  className?: string;
+}) {
   const stableHtml = useDebouncedValue(html, 250);
   return (
     <iframe
@@ -31,6 +37,25 @@ function HtmlFrame({ html, className }: { html: string; className?: string }) {
       className={className ?? 'h-[360px] w-full border-0 bg-white'}
     />
   );
+}
+
+export function useOpenHtmlInNewTab(html: string): () => void {
+  const blobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+    };
+  }, []);
+
+  return () => {
+    if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+    const blob = new Blob([lockedHtmlPage(html, t('HTML preview'))], {
+      type: 'text/html',
+    });
+    blobUrlRef.current = URL.createObjectURL(blob);
+    window.open(blobUrlRef.current, '_blank', 'noopener,noreferrer');
+  };
 }
 
 export function HtmlPreview({
@@ -43,22 +68,7 @@ export function HtmlPreview({
   fileName?: string;
 }) {
   const [tab, setTab] = useState<'preview' | 'code'>('preview');
-  const blobUrlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-    };
-  }, []);
-
-  const openInNewTab = () => {
-    if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-    const blob = new Blob([lockedHtmlPage(html, t('HTML preview'))], {
-      type: 'text/html',
-    });
-    blobUrlRef.current = URL.createObjectURL(blob);
-    window.open(blobUrlRef.current, '_blank', 'noopener,noreferrer');
-  };
+  const openInNewTab = useOpenHtmlInNewTab(html);
 
   const actions = (
     <>
