@@ -16,6 +16,147 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - Steps saved before 0.4.0 keep their stored "off" value. Open each Update Record, Update List Entry, Find Record and Find List Entry step and clear any yes/no attribute you did not mean to set.
 
+#### Activepieces Platform 0.5.6: List Projects returns every project
+
+**List Projects** now pages through all projects and returns them in one list. Before, it returned only the first 50 projects and a `next` cursor; now `next` is always empty.
+
+#### What you need to do
+
+- Nothing, unless a flow relied on getting at most 50 projects or read `next`: filter or slice the list in a later step instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Grist 0.4.0: Create Record and Update Record skip empty values
+
+Fields that resolve to an empty value (null) are no longer sent to Grist. Before, an untouched Choice field cleared that cell on **Update Record**, and a cleared number was saved as 0.
+
+#### What you need to do
+
+Nothing for most flows. If a flow relied on an empty mapped value to clear a cell, clear it with **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Airparser 0.2.0: Upload Document and Get Data from Document are no longer AI agent tools
+
+**Upload Document** and **Get Data from Document** are now shown only in the flow builder. AI agents and MCP clients get **Parse Document**, **Get Document**, **List Documents**, **List Inboxes** and **Get Inbox** instead. Existing flow steps keep working.
+
+After you upgrade, **Get Data from Document** no longer returns the document `secret` or `owner_id`, and **Upload Document** returns `{ docId }` as a string.
+
+#### What you need to do
+
+- Agents that used Upload Document or Get Data from Document as tools: switch to Parse Document or Get Document.
+- Steps that read `secret` or `owner_id` from Get Data from Document: those fields are gone; use the Airparser dashboard.
+
+#### Invalid environment variables now stop the app from starting
+
+Before, a variable with an invalid value was only reported as a warning in the logs and the app started with it. Now the app and the workers refuse to start and print every invalid variable with the value they expect.
+
+The checks are also stricter:
+
+- Numbers must be whole numbers in range. Ports accept 1 to 65535; timeouts, limits, pool sizes and retention days accept 1 or more. `0`, `-1`, `10.5` and `30s` are refused.
+- Booleans must be exactly `true` or `false`. `TRUE`, `1` and `yes` are refused.
+- Lists are checked entry by entry: `AP_ALLOWED_EMBED_ORIGINS` (exact origins, no trailing slash) and `AP_REDIS_SENTINEL_HOSTS` (`host:port`).
+- `AP_POSTGRES_URL` must start with `postgres://` or `postgresql://`; `AP_INTERNAL_URL` and `AP_S3_ENDPOINT` must be http or https URLs; `AP_APP_WEBHOOK_SECRETS` must be a JSON object; `AP_REDIS_SENTINEL_ROLE` must be `master` or `slave`.
+- Values are checked exactly as set: a trailing space or newline makes a boolean, number or enum invalid. An empty value (`AP_X=`) is not checked and behaves as before.
+- On workers, an invalid `AP_WORKER_CONCURRENCY` no longer falls back to 1.
+
+#### What you need to do
+
+- If you set `AP_REDIS_TYPE=DEFAULT` (an older Helm values comment suggested it), nothing breaks: it is read as `STANDALONE`.
+- Before upgrading, search your current logs for `[validateEnvPropsOnStartup]`. Every variable listed there will stop the new version from starting; fix or remove it first.
+- Check the variables above against the stricter rules, in particular booleans written in upper case and numbers with units.
+
+#### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
+
+When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.
+
+#### What you need to do
+
+Nothing to configure. A Run Agent tool with one of these fields set to true or false in its settings keeps working, because Yes and No are still `true` and `false`. From this release, a tool's model is shown the options and picks **Yes**, **No** or **Leave unchanged**. On 0.94.0 the model is not shown the options and sets the field by sending the text `"true"` or `"false"`. Servers before 0.94.0 refuse that text, so on them a tool's model can leave these fields out but cannot set them. A flow step that shows **No** in one of these fields after the upgrade keeps sending it: pick **Leave unchanged** there if nobody chose No on purpose. If an agent ran these actions on an earlier Stripe version, check for products and prices it archived, subscriptions whose scheduled cancellation it removed, invoices it finalized with automatic collection off, and products or promotion codes it created inactive.
+
+#### Microsoft OneDrive 0.7.0: Custom API Call only sends requests to Microsoft Graph
+
+**Custom API Call** now refuses a full URL on any host other than the Microsoft Graph host of the connection's cloud (`https://graph.microsoft.com`, or `https://graph.microsoft.us` for US Government), so your Microsoft token is never sent elsewhere. Paths such as `/root/children` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Emailit 0.3.0: Custom API Call only sends requests to the Emailit API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.emailit.com`, so the connection's API key is never sent elsewhere. Paths such as `/emails` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+
+#### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
+
+From ConvertKit 0.5.0, **Link Clicked** and **Product Purchased** run the flow once per event, with the subscriber as the trigger output. Before, each event also started a second run whose trigger output was only the watched link URL or the product ID.
+
+#### What you need to do
+
+If a flow on Link Clicked or Product Purchased handled that second run on purpose, read the link URL or product ID from the trigger's settings instead.
+
+#### Teable 0.4.0: Update Record no longer empties fields you leave blank
+
+Before 0.4.0, every **Update Record** step sent the form's blank defaults for the record's fields: untouched Multiple select, Link and User fields were emptied, and untouched Checkbox fields were unchecked. From 0.4.0 an empty list is skipped, so those fields keep their current value. On new steps a Checkbox field is a Checked / Unchecked dropdown that starts empty and is skipped when left empty.
+
+Steps saved before 0.4.0 keep the `false` value the old checkbox stored, so they still uncheck that checkbox (it now shows as Unchecked).
+
+#### What you need to do
+
+- To empty a Multiple select, Link or User field with Update Record, pick it in **Fields to Clear** instead of deselecting every option.
+- In an existing step that should not touch a checkbox, open the step and clear that checkbox's value.
+
+#### Acuity Scheduling 0.3.0: trigger filters now match, and Reschedule keeps the calendar when none is picked
+
+From Acuity Scheduling 0.3.0:
+
+- **New Appointment** and **Appointment Canceled** with a **Calendar** or **Appointment Type** filter now run the flow for matching appointments. Before, a set filter never matched, so these flows never ran.
+- **Reschedule Appointment** with an empty **New Calendar** keeps the appointment on its current calendar. Before, a cleared calendar was sent as empty and Acuity could move the appointment to another available calendar.
+- **Create Appointment** now applies the chosen **Label**. Before, the label was sent under a field name Acuity ignores.
+
+#### What you need to do
+
+If a flow uses one of the two triggers with a filter and was left on, expect it to start running for matching appointments; turn it off if you do not want those runs. No change is needed for Reschedule Appointment or Create Appointment.
+
+#### Workers run one flow at a time by default
+
+`AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
+
+#### What you need to do
+
+If you do not set `AP_WORKER_CONCURRENCY`, choose one before you upgrade:
+
+- Keep today's behaviour: set `AP_WORKER_CONCURRENCY=5` on every worker.
+- Move to the recommended setup: leave it unset and run five times as many workers, each sized for one flow (about 0.5 vCPU and 1 GB).
+
+#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
+
+**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
+
+After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
+
+#### What you need to do
+
+- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
+
+#### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
+
+**Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
 
 **Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.

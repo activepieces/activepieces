@@ -19,6 +19,7 @@ export type SubmitPayloadsRequest = {
     streamStepProgress: StreamStepProgress
     parentRunId?: string
     failParentOnFailure?: boolean
+    reservedRunId?: string
 }
 
 export type SavePayloadRequest = {

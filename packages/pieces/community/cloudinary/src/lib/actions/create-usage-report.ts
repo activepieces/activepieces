@@ -15,12 +15,12 @@ export const createUsageReport = createAction({
   props: {
     date: Property.DateTime({
       displayName: 'Report Date',
-      description: 'Date for the usage report. Must be within the last 3 months. Leave empty for current date.',
+      description: 'Must be within the last 3 months. Leave empty for today.',
       required: false,
     }),
     include_breakdown: Property.Checkbox({
       displayName: 'Include Detailed Breakdown',
-      description: 'Whether to include detailed breakdown of transformation types and add-on usage in the response.',
+      description: 'Turn off for a short summary of usage and limits.',
       required: false,
       defaultValue: true,
     }),

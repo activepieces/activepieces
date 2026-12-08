@@ -109,6 +109,7 @@ Flows are the core automation primitive: a versioned directed graph of trigger +
   test-run subscription's `AbortSignal` therefore comes from the builder store (`startTestRunSubscription`), and only
   `BuilderPage`'s unmount and `useSwitchToDraft` abort it (`abortTestRunSubscription`). Still open: `chat-drawer.tsx`'s
   `listenToTestRun` registers `TEST_FLOW_RUN_STARTED` after an `await` and has no cleanup at all.
+- **The Automations page lists flows with `summary=true`, so its rows hold a stripped version.** `GET /v1/flows?summary=true` keeps the step tree, piece names and `connectionIds`, but empties every step's `input`, `propertySettings` and Code `sourceCode`, and drops `backupFiles` and `notes` (GIT-2129: 85 flows were 11.5 MB). An action on that page that needs the real definition must fetch the flow by id first, as Duplicate does. The default response is unchanged for API users.
 
 ### Editions
 CE has full authoring/publishing/folders/forms. EE/Cloud add owner transfer, piece filtering, template sharing, and active-flow quota enforcement on publish/enable.

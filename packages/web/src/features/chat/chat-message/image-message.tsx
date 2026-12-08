@@ -20,7 +20,7 @@ export const ImageMessage: React.FC<ImageMessageProps> = ({
       <div className="relative group">
         <ImageWithFallback
           src={content}
-          alt="Received image"
+          alt={t('Received image')}
           className="w-80 h-auto rounded-md cursor-pointer"
           imageClassName="rounded-md"
           onClick={() => setSelectedImage(content)}
