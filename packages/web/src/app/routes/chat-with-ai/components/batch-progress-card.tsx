@@ -1,5 +1,6 @@
 import { BatchProgressData } from '@activepieces/shared';
 import { t } from 'i18next';
+import { useState } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { statusColors } from '@/lib/status-colors';
@@ -190,24 +191,45 @@ function BarSegment({
 }
 
 function FailedRows({ results }: { results: BatchProgressData['results'] }) {
+  const [openRows, setOpenRows] = useState<Set<number>>(new Set());
   return (
     <div className="flex max-h-60 flex-col overflow-y-auto">
-      {results.map((r) => (
-        <div
-          key={r.index}
-          className="flex items-center gap-3 border-b border-gray-4 py-2.5 last:border-b-0"
-        >
-          <span className="w-16 shrink-0 text-sm text-gray-12">
-            {t('Item {number}', { number: r.index + 1 })}
-          </span>
-          <span
-            title={cardMeta.reason(r.error)}
-            className="min-w-0 flex-1 truncate text-end text-sm text-gray-11"
+      {results.map((r) => {
+        const open = openRows.has(r.index);
+        const text = cardMeta.reason(r.error) ?? t('Unknown error');
+        return (
+          <button
+            key={r.index}
+            type="button"
+            aria-expanded={open}
+            onClick={() => {
+              if (window.getSelection()?.toString()) return;
+              setOpenRows((prev) => {
+                const next = new Set(prev);
+                if (!next.delete(r.index)) next.add(r.index);
+                return next;
+              });
+            }}
+            className={cn(
+              'flex gap-3 border-b border-gray-4 py-2.5 text-start outline-none last:border-b-0 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-gray-8',
+              open ? 'items-start' : 'items-center',
+            )}
           >
-            {cardMeta.reason(r.error) ?? t('Unknown error')}
-          </span>
-        </div>
-      ))}
+            <span className="w-16 shrink-0 text-sm text-gray-12">
+              {t('Item {number}', { number: r.index + 1 })}
+            </span>
+            <span
+              title={open ? undefined : text}
+              className={cn(
+                'min-w-0 flex-1 text-sm text-gray-11',
+                open ? 'break-words whitespace-pre-line' : 'truncate text-end',
+              )}
+            >
+              {text}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
