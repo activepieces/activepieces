@@ -204,11 +204,8 @@ function jsonToTable(value: unknown): TableData | null {
 
 const SHORT_SNIPPET_MAX_LINES = 3;
 
-function isShortSnippet(language: string, code: string): boolean {
-  return (
-    languageLabel(language) === null &&
-    countLines(code) <= SHORT_SNIPPET_MAX_LINES
-  );
+function isShortSnippet(code: string): boolean {
+  return countLines(code) <= SHORT_SNIPPET_MAX_LINES;
 }
 
 function parseJsonSafe(
