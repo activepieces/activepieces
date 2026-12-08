@@ -53,7 +53,7 @@ export const MultiQuestionForm = forwardRef<
   MultiQuestionFormProps
 >(function MultiQuestionForm(
   { questions, onSubmit, onDismiss, blockedReason },
-  ref
+  ref,
 ) {
   const blocked = blockedReason !== undefined;
   const [step, setStep] = useState(0);
@@ -79,7 +79,7 @@ export const MultiQuestionForm = forwardRef<
       setAnswers((prev) => ({ ...prev, [step]: next.display }));
       setValues((prev) => ({ ...prev, [step]: next.value }));
     },
-    [step]
+    [step],
   );
 
   const onStepBody = useCallback(
@@ -92,13 +92,13 @@ export const MultiQuestionForm = forwardRef<
         return;
       }
       const target = FOCUS_TARGETS.map((s) =>
-        el.querySelector<HTMLElement>(s)
+        el.querySelector<HTMLElement>(s),
       ).find(Boolean);
       if (!target) return;
       target.dataset.quiet = '';
       target.focus({ preventScroll: true });
     },
-    [step]
+    [step],
   );
 
   function finish(final: Record<number, string>): boolean {
@@ -169,7 +169,7 @@ export const MultiQuestionForm = forwardRef<
   function handleSkip() {
     if (changingStep.current || (blocked && isLastStep)) return;
     const rest = Object.fromEntries(
-      Object.entries(answers).filter(([key]) => Number(key) !== step)
+      Object.entries(answers).filter(([key]) => Number(key) !== step),
     );
     setAnswers(rest);
     setValues((prev) => ({ ...prev, [step]: undefined }));
@@ -260,7 +260,7 @@ export const MultiQuestionForm = forwardRef<
           className={cn(
             'flex flex-col gap-3',
             (q.type === 'time' || q.type === 'color') &&
-              '@chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-4'
+              '@chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-4',
           )}
           custom={reduceMotion ? 0 : direction}
           variants={stepVariants}
@@ -354,7 +354,7 @@ function ChoiceBody({
     !multi &&
     options.length >= 3 &&
     options.every(
-      (o) => (!!o.icon || !!o.piece) && o.label.length <= MAX_ICON_GRID_LABEL
+      (o) => (!!o.icon || !!o.piece) && o.label.length <= MAX_ICON_GRID_LABEL,
     );
 
   function handleItemKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
@@ -399,7 +399,7 @@ function ChoiceBody({
       className={cn(
         'flex flex-col gap-1',
         useIconGrid &&
-          '@chat-sm/chat:grid @chat-sm/chat:grid-cols-2 @chat-sm/chat:gap-2 @chat-md/chat:grid-cols-3'
+          '@chat-sm/chat:grid @chat-sm/chat:grid-cols-2 @chat-sm/chat:gap-2 @chat-md/chat:grid-cols-3',
       )}
     >
       {options.map((option, i) => (

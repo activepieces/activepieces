@@ -486,9 +486,13 @@ export function ConnectionPickerCard({
             if (e.key === 'ArrowDown') {
               e.preventDefault();
               roving.focus();
-            } else if (e.key === 'Enter' && chosen && canContinue) {
+            } else if (e.key === 'Enter' && canContinue) {
+              const top = search.trim()
+                ? matching.find((c) => !rowDisabled(c))
+                : chosen;
+              if (!top) return;
               e.preventDefault();
-              resolveWith(chosen);
+              resolveWith(top);
             }
           }}
         />

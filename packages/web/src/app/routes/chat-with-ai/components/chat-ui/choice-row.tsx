@@ -33,7 +33,7 @@ export const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(
       onSelect,
       onKeyDown,
     },
-    ref
+    ref,
   ) {
     return (
       <div
@@ -49,7 +49,7 @@ export const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(
           tile && TILE_CLASS,
           selected ? SELECTED_CLASS : tile && '@chat-sm/chat:border-gray-6',
           disabled && 'cursor-default hover:bg-transparent',
-          className
+          className,
         )}
       >
         <Lead tile={tile}>
@@ -69,7 +69,7 @@ export const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(
         {trailing}
       </div>
     );
-  }
+  },
 );
 
 export function ChoiceText({
@@ -116,7 +116,7 @@ export function ChoiceCustomRow({
           ROW_CLASS,
           tile && TILE_CLASS,
           SELECTED_CLASS,
-          'cursor-text focus-within:border-accent-7'
+          'cursor-text focus-within:border-accent-7',
         )}
       >
         <Lead tile={tile}>
@@ -154,8 +154,8 @@ export function ChoiceCustomRow({
         tile &&
           cn(
             TILE_CLASS,
-            '@chat-sm/chat:border-dashed @chat-sm/chat:border-gray-7'
-          )
+            '@chat-sm/chat:border-dashed @chat-sm/chat:border-gray-7',
+          ),
       )}
     >
       <Lead tile={tile}>
@@ -172,7 +172,7 @@ function Lead({ tile, children }: { tile: boolean; children: ReactNode }) {
     <span
       className={cn(
         'flex h-5 shrink-0 items-center gap-3',
-        tile && '@chat-sm/chat:h-auto'
+        tile && '@chat-sm/chat:h-auto',
       )}
     >
       {children}
