@@ -107,10 +107,14 @@ Every change to an existing piece needs a version bump in its `package.json`. Wi
 
 | Bump | When |
 |---|---|
-| **MAJOR** | Remove an action/trigger/prop; add a **required** prop to an existing action/trigger; change existing behavior |
+| **MINOR** below 1.0, **MAJOR** from 1.0 | Remove an action/trigger/prop; add a **required** prop to an existing action/trigger; change existing behavior |
 | **PATCH** | Add a new action or trigger; add an **optional** prop; add an output attribute; fix a bug |
 
-Rule of thumb: **any removal is breaking, any new required prop is breaking, everything else is PATCH.** When in doubt, prefer MAJOR.
+Rule of thumb: **any removal is breaking, any new required prop is breaking, everything else is PATCH.**
+
+A breaking piece change is not a platform breaking change, because steps stay on their pinned piece version until someone upgrades them. In the PR, tick `no (pieces only)` under "Breaking change?", leave the `⛓️‍💥 breaking-change` label off and add no file under `docs/install/reference/breaking-changes/entries/`. CI fails the PR when that box is ticked and no changed piece has that bump.
+
+Exception: the platform runs part of these pieces itself, without going through a step's pinned version: Slack, Square, Facebook Leads, Intercom, Microsoft Teams Bot, MCP, Forms, Webhook and Subflows. A breaking change to that part (how Slack events are parsed, how a webhook answers) reaches every flow on a platform upgrade, so it is a platform breaking change: tick a `yes` box, apply the label and add an entry file. HTTP, Delay, Approval and Data Mapper follow the same normal rule, because the engine depends on them.
 
 ---
 

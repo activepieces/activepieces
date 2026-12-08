@@ -382,7 +382,7 @@ Run these checks, show what you'd fix as one preview (see **Preview before every
 4. **Labels,** from the repo's CLAUDE.md:
    - exactly one of `🌟 feature`, `🐛 bug` or `skip-changelog`;
    - the pieces label if pieces changed;
-   - `⛓️‍💥 breaking-change` only together with a docs entry.
+   - `⛓️‍💥 breaking-change` only together with a docs entry, and never on a PR that only changes pieces (tick `no (pieces only)` there). The pieces the platform runs itself are the exception, see "A PR that only changes pieces" in CLAUDE.md.
 5. **Size:** if a reviewer can't read it in about 20 minutes, suggest how to split it before opening.
 6. **Lint:** run `npm run lint-dev` and report the result. Don't hide failures.
 7. **AI behavior check.** If the diff touches chat or agent prompts (`packages/server/api/src/assets/prompts/`), tool descriptions or the agent loop (`packages/server/worker/src/lib/execute/jobs/ee/agent/`), run `npm run agent-evals:ci`. It calls a model, so say so first. Report pass, or which fixtures regressed. Without a key in `.env.dev`, say it under **Heads up** and continue.
