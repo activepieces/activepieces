@@ -86,7 +86,7 @@ function describeStatus({
 function readVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string' && body.trim().length > 0) {
     const text = body.trim();
-    return text.length > MAX_VENDOR_MESSAGE ? `${text.slice(0, MAX_VENDOR_MESSAGE)}…` : text;
+    return text.startsWith('<') ? undefined : capped(text);
   }
   if (body !== null && typeof body === 'object') {
     const nested = 'error' in body ? body.error : undefined;
@@ -97,15 +97,17 @@ function readVendorMessage(body: unknown): string | undefined {
     const code = 'code' in body ? body.code : 'error' in body ? body.error : undefined;
     const message = 'message' in body ? body.message : undefined;
     if (typeof message === 'string' && message.length > 0) {
-      return typeof code === 'string' && code.length > 0
-        ? `${message} (${code})`
-        : message;
+      return capped(typeof code === 'string' && code.length > 0 ? `${message} (${code})` : message);
     }
     if (typeof code === 'string' && code.length > 0) {
-      return code;
+      return capped(code);
     }
   }
   return undefined;
+}
+
+function capped(text: string): string {
+  return text.length > MAX_VENDOR_MESSAGE ? `${text.slice(0, MAX_VENDOR_MESSAGE)}…` : text;
 }
 
 function toDataUri(file: unknown): string {

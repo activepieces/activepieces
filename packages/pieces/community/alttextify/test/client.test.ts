@@ -63,8 +63,15 @@ describe('error mapping', () => {
     ).rejects.toThrow('AltTextify generate alt text failed (HTTP 500): internal server error (InternalServerError)');
   });
 
-  it('cuts a long HTML error page down', async () => {
+  it('shows the status hint instead of an HTML error page', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 502, responseBody: `<html>${'x'.repeat(5000)}</html>` }));
+    await expect(
+      alttextifyApi.request({ apiKey: 'k', method: HttpMethod.GET, path: '/image', operation: 'list images' }),
+    ).rejects.toThrow('AltTextify list images failed (HTTP 502): AltTextify had an internal error. Try again later.');
+  });
+
+  it('cuts a long JSON error message down', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 500, responseBody: { message: 'y'.repeat(5000) } }));
     const error: unknown = await alttextifyApi.request({ apiKey: 'k', method: HttpMethod.GET, path: '/image', operation: 'list images' }).catch((e: unknown) => e);
     expect(error instanceof Error ? error.message.length : Infinity).toBeLessThan(400);
   });
