@@ -132,3 +132,21 @@ describe('New Published Post: baseline boundary and failed continuation', () => 
     expect(fired).toEqual(['new']);
   });
 });
+
+describe('New Published Post: retry after a multi-day gap', () => {
+  it('a failed continuation after a catch-up does not re-fire posts whose ids were pruned', async () => {
+    const { vendor, ctx } = setup();
+    await newPublishedPostTrigger.onEnable(ctx());
+    vendor.messages.push(...Array.from({ length: 2_001 }, (_, i) => message({ id: 'gap' + i, state: 'SENT', at: base + MIN + i * 2 * MIN })));
+    vi.setSystemTime(base + 3 * DAY);
+    const fired = idsOf(await newPublishedPostTrigger.run(ctx()));
+    expect(fired.length).toBe(2_000);
+    vi.mocked(httpClient.sendRequest).mockRejectedValueOnce(new Error('Hootsuite 500'));
+    await expect(newPublishedPostTrigger.run(ctx())).rejects.toThrow('Hootsuite 500');
+    for (let poll = 0; poll < 4; poll++) {
+      fired.push(...idsOf(await newPublishedPostTrigger.run(ctx())));
+    }
+    expect(new Set(fired).size).toBe(fired.length);
+    expect(fired).toContain('gap2000');
+  });
+});

@@ -74,7 +74,13 @@ export const newPublishedPostTrigger = createTrigger({
       if (state.resume) {
         await context.store.put<CursorState>(STORE_KEY, {
           ...state,
-          resume: { startMs: state.resume.startMs, endMs: state.resume.endMs },
+          resume: {
+            startMs:
+              state.seeding === true
+                ? state.resume.startMs
+                : Math.min(Math.max(state.resume.startMs, state.cursorMs - OVERLAP_MS), state.resume.endMs),
+            endMs: state.resume.endMs,
+          },
         });
       }
       throw error;
@@ -82,10 +88,15 @@ export const newPublishedPostTrigger = createTrigger({
     const valid = sortByTime({ messages: validMessages({ messages, now }) });
     const seen = seenIds.decode(state.seen);
     const floor = state.floor;
+    const horizon = bucketOf(state.cursorMs - OVERLAP_MS);
     const seeding = state.seeding === true;
     const fresh = seeding ? [] : valid.filter((message) => {
       const bucket = bucketOf(hootsuiteMessages.messageTimeMs(message));
-      return !seen.has(seenIds.keyOf(message.id)) && (floor === undefined || bucket > floor);
+      return (
+        !seen.has(seenIds.keyOf(message.id)) &&
+        bucket >= horizon &&
+        (floor === undefined || bucket > floor)
+      );
     });
     const resume = !complete && nextCursor ? { startMs: window.startMs, endMs: window.endMs, cursor: nextCursor } : undefined;
     await context.store.put<CursorState>(STORE_KEY, nextState({ previous: state, messages: valid, resume, seeding: seeding && resume !== undefined }));
