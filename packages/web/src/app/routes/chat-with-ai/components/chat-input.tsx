@@ -496,11 +496,11 @@ export function ChatInput({
                   }
                   aria-disabled={!showStop && !sendOn}
                   className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-full text-on-accent transition-colors duration-(--dur-micro) ease-[ease]',
+                    'flex size-9 shrink-0 sm:size-8 items-center justify-center rounded-full text-on-accent transition-colors duration-(--dur-micro) ease-[ease]',
                     focusRing,
                     showStop || sendOn
                       ? 'cursor-pointer bg-accent-9 hover:bg-accent-10'
-                      : 'cursor-default bg-gray-5',
+                      : 'cursor-default bg-gray-4 text-gray-9',
                   )}
                 >
                   {showStop ? (
@@ -576,7 +576,7 @@ function ComposerTextarea({
 
 const INPUT_AREA_CLASS = 'min-h-11 px-1.75 pt-1.5 text-base leading-5.5';
 const ICON_BUTTON_CLASS = cn(
-  'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
+  'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
   focusRing,
 );
 const COMPOSER_MAX_HEIGHT_PX = 182;
