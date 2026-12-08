@@ -439,7 +439,7 @@ const BUILT_IN_EMBEDDING_MODELS: Partial<Record<AIProviderName, readonly string[
     [AIProviderName.OPENROUTER]: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
 }
 
-const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM])
+const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM, AIProviderName.CLOUDFLARE_GATEWAY])
 
 function builtInEmbeddingModels({ provider }: { provider: AIProviderName }): readonly string[] {
     return BUILT_IN_EMBEDDING_MODELS[provider] ?? []
