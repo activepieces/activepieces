@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { attioAuth } from '../auth';
 import { attioApiCall } from '../common/client';
@@ -12,36 +12,48 @@ export const updateTaskAction = createAction({
 	outputSchema: updateTaskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Update Task',
-	description: 'Update an existing task in Attio.',
+	description: 'Updates a task. Fields left empty keep their current value.',
 	audience: 'human',
 	aiMetadata: { description: 'Updates an existing task by ID, changing any supplied fields: content, deadline, completion status, linked record, or assignee email. At least one field must be provided. Choose this to modify a task you already know the ID of. Idempotent — re-applying the same values leaves the task in the same state.', idempotent: true },
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task to Update', icon: 'inbox', props: ['task_id'] },
+		{ key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['emptyFieldsNote', 'deadline_at', 'is_completed', 'assignee_email'] },
+		{ key: 'link', display: 'section', label: 'Linked To', icon: 'paperclip', props: ['linkNote', 'linked_object', 'linked_record_id'] },
+	],
 	props: {
 		task_id: taskIdDropdown({
 			displayName: 'Task',
-			description: 'The task to update.',
 			required: true,
 		}),
-		content: Property.LongText({
-			displayName: 'Task Content',
-			description: 'Update the text content of the task.',
-			required: false,
+		emptyFieldsNote: Property.MarkDown({
+			value: 'Fields left empty keep their current value.',
+			variant: MarkdownVariant.INFO,
 		}),
 		deadline_at: Property.DateTime({
 			displayName: 'Deadline',
-			description: 'Update the task deadline. Leave empty to keep existing value.',
+			width: 'half',
 			required: false,
 		}),
 		is_completed: Property.StaticDropdown({
 			displayName: 'Completion Status',
-			description: 'Update the completion status of the task.',
+			width: 'half',
 			required: false,
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Mark as Completed', value: 'true' },
-					{ label: 'Mark as Incomplete', value: 'false' },
+					{ label: 'Completed', value: 'true' },
+					{ label: 'Incomplete', value: 'false' },
 				],
 			},
+		}),
+		assignee_email: Property.ShortText({
+			displayName: 'Assignee Email',
+			description: "Workspace member's email. Replaces the current assignees.",
+			required: false,
+		}),
+		linkNote: Property.MarkDown({
+			value: 'Fill both fields to change the linked record.',
+			variant: MarkdownVariant.INFO,
 		}),
 		linked_object: objectTypeIdDropdown({
 			displayName: 'Linked Object',
@@ -50,12 +62,13 @@ export const updateTaskAction = createAction({
 		}),
 		linked_record_id: linkedRecordDropdown({
 			displayName: 'Linked Record',
-			description: 'The record to link this task to.',
+			description: 'The record to link the task to.',
 			required: false,
 		}),
-		assignee_email: Property.ShortText({
-			displayName: 'Assignee Email',
-			description: 'Email address of the workspace member to assign this task to.',
+		content: Property.LongText({
+			displayName: 'Task Content',
+			description: "Attio can't change a task's text. Leave this empty.",
+			advanced: true,
 			required: false,
 		}),
 	},
@@ -63,12 +76,12 @@ export const updateTaskAction = createAction({
 		const { task_id, content, deadline_at, is_completed, linked_object, linked_record_id, assignee_email } =
 			context.propsValue;
 
+		if (content) {
+			throw new Error("Attio can't change a task's text. Clear Task Content and try again.");
+		}
+
 		const body: Record<string, unknown> = {};
 
-		if (content) {
-			body['content'] = content;
-			body['format'] = 'plaintext';
-		}
 		if (!isNil(deadline_at)) body['deadline_at'] = deadline_at;
 		if (!isNil(is_completed)) body['is_completed'] = is_completed === 'true';
 

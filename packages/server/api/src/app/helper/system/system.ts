@@ -160,7 +160,7 @@ export const system = {
         if (isNil(values)) {
             return []
         }
-        return values.split(',').map((value) => value.trim())
+        return values.split(',').map((value) => value.trim()).filter((value) => value.length > 0)
     },
     getOrThrow<T extends string>(prop: SystemProp): T {
         const value = getEnvVarOrReturnDefaultValue(prop) as T | undefined

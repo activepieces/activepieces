@@ -1,4 +1,4 @@
-import { createAction, DynamicPropsValue, Property } from '@activepieces/pieces-framework';
+import { createAction, DynamicPropsValue, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { createGoogleClient, getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
@@ -11,8 +11,8 @@ import { generateFromTemplateOutputSchema } from '../output-schemas';
 export const generateFromTemplate = createAction({
   name: 'generate_from_template',
   classification: 'WRITE',
-  displayName: 'Generate from template',
-  description: 'Generate a new slide from a template',
+  displayName: 'Generate from Template',
+  description: 'Create a new presentation from a template.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,28 +21,44 @@ export const generateFromTemplate = createAction({
   },
   auth: googleSlidesAuth,
   outputSchema: generateFromTemplateOutputSchema,
+  propertyGroups: [
+    {
+      key: 'template',
+      display: 'section',
+      label: 'Template',
+      icon: 'file',
+      props: ['template_presentation_id', 'placeholder_format'],
+    },
+    { key: 'values', display: 'section', label: 'Values', icon: 'text', props: ['values_info', 'table_data'] },
+  ],
   props: {
     template_presentation_id: Property.ShortText({
-      displayName: 'Template presentation ID',
-      description: 'The template presentation ID (between /d/ and /edit in its URL), or the full URL.',
+      displayName: 'Template Presentation',
+      description: "The template's URL or ID.",
+      placeholder: 'https://docs.google.com/presentation/d/…/edit',
       required: true,
     }),
     placeholder_format: Property.StaticDropdown({
       displayName: 'Placeholder Format',
-      description: 'Choose the format of placeholders in your template',
+      description: 'How placeholders are written in your template.',
+      display: 'cards',
       required: true,
       defaultValue: '{{}}',
       options: {
         disabled: false,
         options: [
-          { label: 'Curly Braces {{}}', value: '{{}}' },
-          { label: 'Square Brackets [[]]', value: '[[]]' },
+          { label: '{{ }}', value: '{{}}', description: 'Curly braces', icon: 'code' },
+          { label: '[[ ]]', value: '[[]]', description: 'Square brackets', icon: 'code' },
         ],
       },
     }),
+    values_info: Property.MarkDown({
+      value: 'Placeholders you leave empty are removed from the copy.',
+      variant: MarkdownVariant.INFO,
+    }),
     table_data: Property.DynamicProperties({
       auth: googleSlidesAuth,
-      displayName: 'Table Data',
+      displayName: 'Placeholder Values',
       required: true,
       refreshers: ['template_presentation_id', 'placeholder_format'],
       props: async ({ auth, template_presentation_id, placeholder_format }) => {
@@ -78,9 +94,10 @@ export const generateFromTemplate = createAction({
         };
       },
     }),
-    folder_id: slidesProps.folderIdProp(
-      'Optional Drive folder for the new presentation: its ID or URL (https://drive.google.com/drive/folders/<id>). Leave empty to use the default location. A service account needs a folder in a Shared Drive here.'
-    ),
+    folder_id: slidesProps.folderIdProp({
+      description: 'Empty: default location. Service accounts need a Shared Drive folder.',
+      advanced: true,
+    }),
   },
   async run(context) {
     const { placeholder_format, table_data } = context.propsValue;

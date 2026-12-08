@@ -6,7 +6,7 @@ import { createMauticCompanyOutputSchema } from '../output-schemas';
 
 export const createCompanyAction = createAction({
   auth: mauticAuth,
-  description: 'Creates a new company in Mautic CRM',
+  description: 'Create a company in Mautic.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,6 +20,9 @@ export const createCompanyAction = createAction({
   props: {
     fields: mauticProps.companyFields({ required: true }),
   },
+  propertyGroups: [
+    { key: 'company', display: 'section', label: 'Company details', icon: 'users', props: ['fields'] },
+  ],
   run: async function (context) {
     return await mauticApi.createCompany({ auth: context.auth, fields: context.propsValue.fields });
   },

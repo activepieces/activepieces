@@ -1,5 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
+  MarkdownVariant,
   Property,
   StaticPropsValue,
   TriggerStrategy,
@@ -16,26 +17,61 @@ import { xeroOutputSchemas } from '../output-schemas';
 const triggerProps = {
   tenant_id: props.tenant_id,
   statuses: Property.StaticMultiSelectDropdown({
-    displayName: 'Filter by Status (optional)',
+    displayName: 'Statuses',
+    description: 'Only these statuses. Empty: all.',
     required: false,
     options: {
       options: [
-        { label: 'DRAFT', value: 'DRAFT' },
-        { label: 'SENT', value: 'SENT' },
-        { label: 'ACCEPTED', value: 'ACCEPTED' },
-        { label: 'DECLINED', value: 'DECLINED' },
-        { label: 'INVOICED', value: 'INVOICED' },
-        { label: 'DELETED', value: 'DELETED' },
+        { label: 'Draft', value: 'DRAFT' },
+        { label: 'Sent', value: 'SENT' },
+        { label: 'Accepted', value: 'ACCEPTED' },
+        { label: 'Declined', value: 'DECLINED' },
+        { label: 'Invoiced', value: 'INVOICED' },
+        { label: 'Deleted', value: 'DELETED' },
       ],
     },
   }),
   contact_id: props.contact_dropdown(false),
-  quote_number: Property.ShortText({ displayName: 'Quote Number (partial match)', required: false }),
-  date_from: Property.ShortText({ displayName: 'Date From (YYYY-MM-DD)', required: false }),
-  date_to: Property.ShortText({ displayName: 'Date To (YYYY-MM-DD)', required: false }),
-  expiry_date_from: Property.ShortText({ displayName: 'Expiry Date From (YYYY-MM-DD)', required: false }),
-  expiry_date_to: Property.ShortText({ displayName: 'Expiry Date To (YYYY-MM-DD)', required: false }),
-  page_size: Property.Number({ displayName: 'Page Size (1-1000)', required: false }),
+  quote_number: Property.ShortText({
+    displayName: 'Quote Number',
+    description: 'Partial match.',
+    placeholder: 'QU-0042',
+    required: false,
+  }),
+  date_from: Property.ShortText({
+    displayName: 'Date From',
+    description: 'Quote date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  date_to: Property.ShortText({
+    displayName: 'Date To',
+    description: 'Quote date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  expiry_date_from: Property.ShortText({
+    displayName: 'Expiry From',
+    description: 'Expiry date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  expiry_date_to: Property.ShortText({
+    displayName: 'Expiry To',
+    description: 'Expiry date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  page_size: Property.Number({
+    displayName: 'Page Size',
+    description: 'Records per request, 1 to 1000. Default 200.',
+    required: false,
+    advanced: true,
+  }),
 };
 
 type QuoteProps = StaticPropsValue<typeof triggerProps>;
@@ -58,13 +94,17 @@ export const xeroUpdatedQuote = createTrigger({
   name: 'xero_updated_quote',
   classification: 'READ',
   displayName: 'Updated Quote',
-  description: 'Fires when a quote is created or updated.',
+  description: 'Fires each time a quote is created or changed.',
   aiMetadata: {
     description:
       'Fires each time a quote is created or edited after the trigger is enabled (whenever its UpdatedDateUTC moves forward), optionally filtered by status, contact, quote number, or date and expiry ranges. Each item is one full quote; use New Quote to fire only once per quote.',
   },
   props: {
     tenant_id: triggerProps.tenant_id,
+    info: Property.MarkDown({
+      value: 'Checks Xero every few minutes and sends a quote each time it changes.',
+      variant: MarkdownVariant.INFO,
+    }),
     statuses: triggerProps.statuses,
     contact_id: triggerProps.contact_id,
     quote_number: triggerProps.quote_number,
@@ -74,6 +114,10 @@ export const xeroUpdatedQuote = createTrigger({
     expiry_date_to: triggerProps.expiry_date_to,
     page_size: triggerProps.page_size,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['tenant_id', 'info', 'statuses', 'contact_id', 'quote_number'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['date_from', 'date_to', 'expiry_date_from', 'expiry_date_to'] },
+  ],
   type: TriggerStrategy.POLLING,
   outputSchema: xeroOutputSchemas.quote,
   sampleData: xeroSamples.quote,

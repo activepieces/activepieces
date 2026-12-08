@@ -17,10 +17,10 @@ export const newThreadTrigger = createTrigger({
     description: 'Fires once when a thread is posted in a posts channel (any channel, or only the chosen one) and returns the thread with content, author ID, channel ID and link, re-read from Heartbeat.',
   },
   props: {
-    channelId: heartbeatProps.id({ displayName: 'Channel ID', description: 'Only threads in this posts channel. Leave empty for all channels. Use List Channels to find the ID.', required: false }),
+    channelId: heartbeatProps.id({ displayName: 'Channel ID', description: 'Only threads in this posts channel. Empty: every channel.', required: false }),
     includeMovedThreads: Property.Checkbox({
       displayName: 'Include Threads Moved Into the Channel',
-      description: 'Also fire when an existing thread is moved into the chosen channel.',
+      description: 'Also fire when a thread is moved into the channel. Needs a Channel ID.',
       required: false,
       defaultValue: false,
     }),
