@@ -62,7 +62,7 @@ export function PlatformWriteResult({
 }
 
 function StatusSlot({ children }: { children: ReactNode }) {
-  return <span className="flex w-22 shrink-0">{children}</span>;
+  return <span className="flex shrink-0">{children}</span>;
 }
 
 function ResultStatus({
