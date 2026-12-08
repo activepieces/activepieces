@@ -114,6 +114,7 @@ async function pollRecentMessages({
   if (props.to) query.push(`to:(${props.to})`);
   if (props.subject) query.push(`subject:(${props.subject})`);
   if (props.category) query.push(`category:${props.category}`);
+  if (props.label?.id !== 'DRAFT') query.push('-in:drafts');
   if (afterUnixSeconds != null && afterUnixSeconds > 0)
     query.push(`after:${afterUnixSeconds}`);
 
