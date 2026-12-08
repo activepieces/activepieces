@@ -32,7 +32,7 @@ The page has two groups.
 
 | Capability | What it does | Works with |
 | --- | --- | --- |
-| **Embeddings** | Indexes knowledge-base files so agents can search them. | An AI provider key plus the embedding model to use, for example OpenAI, Google, Azure or OpenRouter. |
+| **Embeddings** | Indexes knowledge-base files so agents can search them. | An AI provider key plus the embedding model to use, for example OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model. |
 
 An AI provider key used for a capability must serve **all projects**. Add or edit keys on the [Providers](/admin-guide/guides/setup-ai-providers) page.
 
@@ -64,9 +64,11 @@ When you haven't set a capability up, it may still work through your chat key. W
 
 If no key can serve **Embeddings**, the card shows **Connect a provider** instead. Add a key that serves all projects and supports embeddings first.
 
-<Warning>
-  Changing the Embeddings key or model doesn't re-index files. Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.
-</Warning>
+On a LiteLLM or OpenAI-compatible key, an embedding model is one with the type **Embedding**: LiteLLM keys pick them up from your proxy, and you can also add them by hand on the key. Saving runs one test embed. Knowledge bases store 768-dimension vectors, so a model that returns fewer (for example a 384-dimension one) is refused.
+
+<Note>
+  Changing the Embeddings key or model re-indexes the files already in knowledge bases in the background. While a file is re-indexing, agents search only the parts that already use the new model, and the file shows **Updating index**. Re-indexing calls the new model, so it's billed like an upload.
+</Note>
 
 ## Use your own SearXNG
 

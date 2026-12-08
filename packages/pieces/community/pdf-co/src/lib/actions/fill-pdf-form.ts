@@ -19,21 +19,26 @@ export const fillPdfForm = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+		{ key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fields', 'flatten'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		fields: Property.Array({
 			displayName: 'Fields',
-			description: 'One entry per form field. Use Get PDF Form Fields to see the exact names.',
+			description: 'One row per form field. Get PDF Form Fields lists the exact names.',
 			required: true,
 			properties: {
 				fieldName: Property.ShortText({ displayName: 'Field Name', description: 'Exact form field name.', required: true }),
 				text: Property.ShortText({
 					displayName: 'Value',
-					description: 'Text to enter. For a checkbox use "true"; for a list or radio button use the option value.',
+					description: 'For a checkbox use "true"; for a list, the option value.',
 					required: true,
 				}),
-				pages: Property.ShortText({ displayName: 'Page', description: 'Page of the field (first page is 0). Optional.', required: false }),
+				pages: Property.ShortText({ displayName: 'Page', description: 'First page is 0.', required: false }),
 			},
 		}),
 		flatten: Property.Checkbox({

@@ -236,6 +236,7 @@ export function KeyModelList({
             return (
               <label
                 key={model.id}
+                data-testid="ai-provider-model-row"
                 className={cn(
                   ROW_GRID,
                   'min-h-12 border-b border-gray-6 py-2.5 transition-colors last:border-b-0',
@@ -322,6 +323,11 @@ function ModelBadges({
       {model.type === AIProviderModelType.IMAGE && (
         <Badge variant="secondary" className="shrink-0">
           {t('Image')}
+        </Badge>
+      )}
+      {model.type === AIProviderModelType.EMBEDDING && (
+        <Badge variant="secondary" className="shrink-0">
+          {t('Embedding')}
         </Badge>
       )}
       {stale && (

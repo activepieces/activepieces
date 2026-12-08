@@ -8,7 +8,7 @@ const DEFAULT_LIMIT = 25;
 
 const threadDepthDropdown = Property.StaticDropdown({
   displayName: 'Thread Depth',
-  description: 'How many levels deep to retrieve replies',
+  description: 'How many levels of replies to include.',
   required: false,
   defaultValue: '10',
   options: {
@@ -20,14 +20,14 @@ const threadDepthDropdown = Property.StaticDropdown({
       { label: '10 levels', value: '10' },
       { label: '20 levels', value: '20' },
       { label: '50 levels', value: '50' },
-      { label: '100 levels (max)', value: '100' },
+      { label: '100 levels', value: '100' },
     ],
   },
 });
 
 const parentHeightDropdown = Property.StaticDropdown({
   displayName: 'Parent Height',
-  description: 'How many parent posts to retrieve',
+  description: 'How many parent posts to include above the post.',
   required: false,
   defaultValue: '3',
   options: {
@@ -39,51 +39,55 @@ const parentHeightDropdown = Property.StaticDropdown({
       { label: '5 parents', value: '5' },
       { label: '10 parents', value: '10' },
       { label: '20 parents', value: '20' },
-      { label: 'All parents (80 max)', value: '80' },
+      { label: '80 parents', value: '80' },
     ],
   },
 });
 
 const postUrlProperty = Property.ShortText({
-  displayName: 'Post URL',
-  description: 'Paste the Bluesky post URL (e.g., https://bsky.app/profile/username.bsky.social/post/xxx)',
+  displayName: 'Post',
+  description: 'Link to the post, or its at:// URI.',
+  placeholder: 'https://bsky.app/profile/…/post/3kq…',
   required: true,
 });
 
 const postTextProperty = Property.LongText({
   displayName: 'Post Text',
-  description: 'What do you want to post? (Max 300 characters, counted as visible characters so emoji and non-Latin text count once each)',
+  description: 'Up to 300 characters, hashtags included. Emoji count as one.',
   required: true,
 });
 
 const imageUrlsProperty = Property.Array({
   displayName: 'Image URLs',
-  description: 'Add up to 4 images by URL (PNG, JPEG, GIF or WebP, max 1 MB each)',
+  description: 'Up to 4 image links. PNG, JPEG, GIF or WebP, 1 MB each.',
   required: false,
 });
 
 const imageDescriptionsProperty = Property.Array({
   displayName: 'Image Descriptions',
-  description: 'Describe each image for accessibility',
+  description: 'Alt text for each image, in the same order.',
   required: false,
 });
 
 const linkUrlProperty = Property.ShortText({
   displayName: 'Link to Share',
-  description: 'URL to share with your post',
+  description: 'Shown as a preview card when no images or video are added.',
+  placeholder: 'https://example.com/article',
   required: false,
 });
 
 const replyToPostProperty = Property.ShortText({
   displayName: 'Reply to Post',
-  description: 'URL of post to reply to',
+  description: 'Link to the post to reply to, or its at:// URI.',
+  placeholder: 'https://bsky.app/profile/…/post/3kq…',
   required: false,
 });
 
 const postTypeDropdown = Property.StaticDropdown({
   displayName: 'Post Type',
-  description: 'Informational only. To quote a post, fill in "Quote Post URL"; to reply, fill in "Reply to Post".',
+  description: 'Has no effect; kept for older flows.',
   required: false,
+  advanced: true,
   defaultValue: 'text',
   options: {
     options: [
@@ -98,7 +102,7 @@ const postTypeDropdown = Property.StaticDropdown({
 
 const simpleLanguageDropdown = Property.StaticDropdown({
   displayName: 'Post Language',
-  description: 'Language of your post',
+  description: 'Language of your post. Other sends no language.',
   required: false,
   defaultValue: 'en',
   options: {
@@ -125,7 +129,7 @@ const simpleLanguageDropdown = Property.StaticDropdown({
 const contentWarningDropdown = Property.StaticMultiSelectDropdown({
   displayName: 'Content Warnings',
   description:
-    'Self-labels Bluesky shows as content warnings. "Adult Content" is sent as Bluesky\'s Adult (porn) label, "Violence" as Graphic Media, "Sensitive Topic" as Suggestive (sexual); "Spam/Promotional" has no Bluesky label and is ignored.',
+    'Shown before the post. Adult Content is sent as Adult (porn), Sensitive Topic as Suggestive (sexual), Violence as Graphic Content; Spam is ignored.',
   required: false,
   options: {
     options: [
@@ -143,8 +147,9 @@ const contentWarningDropdown = Property.StaticMultiSelectDropdown({
 
 const audienceDropdown = Property.StaticDropdown({
   displayName: 'Audience',
-  description: 'Bluesky posts are always public; this setting has no effect and is kept only for older flows.',
+  description: 'Has no effect: Bluesky posts are always public.',
   required: false,
+  advanced: true,
   defaultValue: 'public',
   options: {
     options: [
@@ -158,7 +163,7 @@ const audienceDropdown = Property.StaticDropdown({
 function limitProperty({ description }: { description?: string } = {}) {
   return Property.Number({
     displayName: 'Limit',
-    description: description ?? `How many results to return per page (1-${MAX_LIMIT}, default ${DEFAULT_LIMIT}).`,
+    description: description ?? `Results per page, 1 to ${MAX_LIMIT}.`,
     required: false,
     defaultValue: DEFAULT_LIMIT,
   });
@@ -167,23 +172,25 @@ function limitProperty({ description }: { description?: string } = {}) {
 function cursorProperty() {
   return Property.ShortText({
     displayName: 'Cursor',
-    description: 'Leave empty for the first page. To get the next page, pass the "cursor" value returned by the previous run.',
+    description: 'Empty for the first page. Paste the last run\'s cursor for the next.',
     required: false,
+    advanced: true,
   });
 }
 
 function actorProperty({ description }: { description: string }) {
-  return Property.ShortText({ displayName: 'Account', description, required: true });
+  return Property.ShortText({ displayName: 'Account', description, placeholder: 'alice.bsky.social', required: true });
 }
 
 function optionalActorProperty({ description }: { description: string }) {
-  return Property.ShortText({ displayName: 'Account', description, required: false });
+  return Property.ShortText({ displayName: 'Account', description, placeholder: 'alice.bsky.social', required: false });
 }
 
 function postInputProperty() {
   return Property.ShortText({
     displayName: 'Post',
-    description: 'The post link (https://bsky.app/profile/alice.bsky.social/post/3k...) or its at:// URI.',
+    description: 'Link to the post, or its at:// URI.',
+    placeholder: 'https://bsky.app/profile/…/post/3kq…',
     required: true,
   });
 }
@@ -191,7 +198,8 @@ function postInputProperty() {
 function listInputProperty() {
   return Property.ShortText({
     displayName: 'List',
-    description: 'The list link (https://bsky.app/profile/alice.bsky.social/lists/3k...) or its at:// URI.',
+    description: 'Link to the list, or its at:// URI.',
+    placeholder: 'https://bsky.app/profile/…/lists/3kq…',
     required: true,
   });
 }
@@ -222,14 +230,15 @@ function notificationReasonsProperty({ defaultValue, description }: { defaultVal
 }
 
 const selectionMethodDropdown = Property.StaticDropdown({
-  displayName: 'Select Method',
-  description: 'How to choose the post',
+  displayName: 'Post Source',
+  description: 'Pick a recent timeline post or paste a link.',
   required: true,
   defaultValue: 'timeline',
+  display: 'cards',
   options: {
     options: [
-      { label: 'From my timeline', value: 'timeline' },
-      { label: 'Enter URL manually', value: 'manual' },
+      { label: 'From Timeline', value: 'timeline' },
+      { label: 'Paste Link', value: 'manual' },
     ],
   },
 });
@@ -245,17 +254,17 @@ function selectedPostInput({
 }): string {
   if (selectionMethod === 'timeline') {
     if (typeof postSelection !== 'string' || postSelection.trim() === '') {
-      throw new Error('Please select a post from your timeline dropdown');
+      throw new Error('Pick a post from Timeline Post, or switch Post Source to Paste Link');
     }
     return postSelection.trim();
   }
   if (selectionMethod === 'manual') {
     if (typeof postUrl !== 'string' || postUrl.trim() === '') {
-      throw new Error('Post URL is required when using manual entry method');
+      throw new Error('Paste a post link, or switch Post Source to From Timeline');
     }
     return postUrl.trim();
   }
-  throw new Error('Please select a post selection method');
+  throw new Error('Choose a Post Source');
 }
 
 function parseLimit(raw: unknown): number {
@@ -282,8 +291,8 @@ function postLabel({ handle, text, indexedAt }: { handle: string; text: unknown;
 function timelinePostDropdown() {
   return Property.Dropdown({
     auth: blueskyAuth,
-    displayName: 'Select Post',
-    description: 'Choose from your 50 most recent timeline posts (only when "From my timeline" is selected above)',
+    displayName: 'Timeline Post',
+    description: 'The 50 latest posts in your timeline. Used with From Timeline.',
     required: false,
     refreshers: ['auth'],
     options: async ({ auth }) => {
@@ -314,8 +323,8 @@ function timelinePostDropdown() {
 function followingDropdown() {
   return Property.Dropdown({
     auth: blueskyAuth,
-    displayName: 'Select Author',
-    description: 'Choose from accounts you follow',
+    displayName: 'Followed Account',
+    description: 'Used with From Following.',
     required: false,
     refreshers: ['auth'],
     options: async ({ auth }) => {
@@ -338,7 +347,7 @@ function followingDropdown() {
           cursor = page.data.cursor && page.data.cursor !== cursor ? page.data.cursor : undefined;
         } while (cursor && options.length < MAX_DROPDOWN_FOLLOWS);
         if (options.length === 0) {
-          return { disabled: true, options: [], placeholder: 'You do not follow anyone yet. Use "Enter handle manually" instead.' };
+          return { disabled: true, options: [], placeholder: 'You do not follow anyone yet. Use "Enter Handle" instead.' };
         }
         return { disabled: false, options };
       } catch (error) {
