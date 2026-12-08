@@ -4,8 +4,8 @@
 /* eslint-disable no-var, testing-library/no-unnecessary-act */
 import { Check } from 'lucide-react';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { createRoot, Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('i18next', () => ({
   t: (key: string) => key,
@@ -39,10 +39,17 @@ const row = (id: string, selected: boolean) => ({
   footer: { title: id, facts: '', capabilities: '' },
 });
 
+const roots: Root[] = [];
+afterEach(() => {
+  act(() => roots.splice(0).forEach((root) => root.unmount()));
+  document.body.innerHTML = '';
+});
+
 function renderPicker(onPick: (value: string) => void) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
+  roots.push(root);
   act(() => {
     root.render(
       <ModelPillPicker
@@ -67,6 +74,17 @@ function renderPicker(onPick: (value: string) => void) {
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 }
+
+const press = (key: string) => {
+  act(() => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+  });
+};
+
+const pickerIsOpen = () =>
+  document.querySelector('[data-row-id="heavy"]') !== null;
 
 const click = (id: string) => {
   act(() => {
@@ -98,5 +116,25 @@ describe('ModelPillPicker', () => {
         (child) => child.getAttribute('aria-hidden') !== 'true',
       ),
     ).toHaveLength(1);
+  });
+
+  it('moves focus into the list so arrows and Enter pick a model', () => {
+    const onPick = vi.fn();
+    renderPicker(onPick);
+    expect(document.activeElement?.closest('[cmdk-list]')).not.toBeNull();
+
+    press('ArrowDown');
+    press('Enter');
+    expect(onPick).toHaveBeenCalledExactlyOnceWith('heavy');
+  });
+
+  it('closes on Escape without changing the model', () => {
+    const onPick = vi.fn();
+    renderPicker(onPick);
+    expect(pickerIsOpen()).toBe(true);
+    press('ArrowDown');
+    press('Escape');
+    expect(onPick).not.toHaveBeenCalled();
+    expect(pickerIsOpen()).toBe(false);
   });
 });
