@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import {
   act,
   fireEvent,
