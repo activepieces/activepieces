@@ -2,6 +2,7 @@ import { adminChangeMeaning, AdminChangeSummary, adminChangeText, AIProviderName
 import { AiToolCapability, AiToolProvider, FlowTriggerType, PackageType, PieceType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { encryptUtils } from '../../../../src/app/helper/encryption'
 import { adminChange } from '../../../../src/app/mcp/platform-admin/admin-change/admin-change'
 import { platformAdminApi } from '../../../../src/app/mcp/platform-admin/platform-admin-api'
 import { platformAdminWrites } from '../../../../src/app/mcp/platform-admin/platform-admin-tools'
@@ -111,6 +112,15 @@ describe('describing a platform admin write before asking', () => {
         const id = apId()
         await db.save('ai_tool_config', { id, created: new Date().toISOString(), updated: new Date().toISOString(), platformId: ctx.platform.id, capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, auth: { iv: 'x', data: 'y' }, config: null, enabled: true })
         expect(refusalText(await describeWrite({ method: 'POST', path: `/api/v1/ai-tools/${id}`, body: {} }))).toMatch(/^HTTP 400[\s\S]*Nothing to change/)
+    })
+
+    it('says a web scraping reset leaves no fallback, and a web search reset falls back to the AI provider', async () => {
+        const scrape = apId()
+        const search = apId()
+        const row = { created: new Date().toISOString(), updated: new Date().toISOString(), platformId: ctx.platform.id, auth: await encryptUtils.encryptObject({ apiKey: 'k' }), config: null, enabled: true }
+        await db.save('ai_tool_config', [{ ...row, id: scrape, capability: AiToolCapability.WEB_SCRAPING, provider: AiToolProvider.FIRECRAWL }, { ...row, id: search, capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY }])
+        expect(summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/ai-tools/${scrape}` })).consequences).toEqual([{ key: adminChangeText.capabilityNoFallback }])
+        expect(summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/ai-tools/${search}` })).consequences).toEqual([{ key: adminChangeText.capabilityBackToDefault }])
     })
 
     it('keeps the meaning of a key revoke while the key keeps being used', async () => {

@@ -143,6 +143,7 @@ export const adminChangeText = {
     resetCapability: translationKey('Reset {capability}'),
     resetCapabilityDone: translationKey('Reset {capability}'),
     capabilityBackToDefault: translationKey('It goes back to using your default AI provider.'),
+    capabilityNoFallback: translationKey('Agents and chat can’t use it until you set it up again.'),
     webSearch: translationKey('Web search'),
     webScraping: translationKey('Web scraping'),
     imageGeneration: translationKey('Image generation'),

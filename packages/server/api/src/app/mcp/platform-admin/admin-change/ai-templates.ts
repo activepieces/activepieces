@@ -101,8 +101,9 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         })
     },
     'DELETE /api/v1/ai-tools/:id': async (input) => {
-        const { capability } = await capabilityOf(input)
-        return summary({ risk: 'setting', page: '/platform/ai/capabilities', verb: text(k.verbReset), headline: text(k.resetCapability, { capability }), done: text(k.resetCapabilityDone, { capability }), consequences: [text(k.capabilityBackToDefault)] })
+        const { config, capability } = await capabilityOf(input)
+        const fallback = config.capability !== AiToolCapability.WEB_SCRAPING
+        return summary({ risk: 'setting', page: '/platform/ai/capabilities', verb: text(k.verbReset), headline: text(k.resetCapability, { capability }), done: text(k.resetCapabilityDone, { capability }), consequences: [text(fallback ? k.capabilityBackToDefault : k.capabilityNoFallback)] })
     },
 }
 

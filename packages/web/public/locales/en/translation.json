@@ -4393,6 +4393,8 @@
   "Agents and chat can’t use it until you turn it back on.": "Agents and chat can’t use it until you turn it back on.",
   "Reset {capability}": "Reset {capability}",
   "It goes back to using your default AI provider.": "It goes back to using your default AI provider.",
+  "Agents and chat can’t use it until you set it up again.": "Agents and chat can’t use it until you set it up again.",
+  "Agents and chat can’t use it until you set it up again.": "Agents and chat can’t use it until you set it up again.",
   "Web scraping": "Web scraping",
   "Project name": "Project name",
   "Email flow owners when a run fails": "Email flow owners when a run fails",
