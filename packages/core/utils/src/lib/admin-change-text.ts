@@ -55,6 +55,8 @@ export const adminChangeText = {
     pin: translationKey('Pin'),
     unpin: translationKey('Unpin'),
     tabNamed: translationKey('{tab} tab'),
+    tabIcon: translationKey('{tab} tab icon'),
+    tabOrder: translationKey('Tab order'),
     tabExplore: translationKey('Explore'),
     tabApps: translationKey('Apps'),
     tabUtility: translationKey('Utility'),
@@ -245,4 +247,7 @@ export const adminChangeText = {
     movedAllFlows: translationKey('Moved all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}'),
     theSharedWorkers: translationKey('the shared workers'),
     waitingRunsMove: translationKey('Their waiting runs move too.'),
+
+    blockedByPlan: translationKey('Not in your plan'),
+    blockedInUse: translationKey('Used by {count, plural, =1 {1 flow} other {# flows}}'),
 }

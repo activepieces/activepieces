@@ -1,7 +1,7 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import { AdminChangeRefusal, AdminChangeTemplate } from './admin-change-kit'
+import { ADMIN_CHANGE_REFUSED, AdminChangeRefusal, AdminChangeTemplate } from './admin-change-kit'
 import { aiTemplates } from './ai-templates'
 import { generalTemplates } from './general-templates'
 import { pieceTemplates } from './piece-templates'
@@ -35,7 +35,7 @@ async function answer(request: FastifyRequest, reply: FastifyReply): Promise<Fas
         log: request.log,
     }))
     if (error instanceof AdminChangeRefusal) {
-        return reply.code(StatusCodes.BAD_REQUEST).send({ message: error.message })
+        return reply.code(isNil(error.blocked) ? StatusCodes.BAD_REQUEST : StatusCodes.CONFLICT).send({ code: ADMIN_CHANGE_REFUSED, message: error.message, blocked: error.blocked })
     }
     if (!isNil(error)) {
         throw error

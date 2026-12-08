@@ -123,6 +123,48 @@ describe('describing a platform admin write before asking', () => {
         await db.save('api_key', key)
         const described = await platformAdminWrites.describe({ userId: noKeys.user.id, toolInput: { method: 'DELETE', path: `/api/v1/api-keys/${key.id}` }, log: app.log })
         expect(refusalText(described)).toMatch(/^HTTP 402/)
+        expect(blockedOf(described)).toEqual({ key: adminChangeText.blockedByPlan })
+    })
+
+    it('gives the plan refusal before a card that turns personal projects off', async () => {
+        const noRoles = await createTestContext(app, { plan: { projectRolesEnabled: false } })
+        await db.update('platform', noRoles.platform.id, { autoCreatePersonalProjects: true })
+        const described = await platformAdminWrites.describe({ userId: noRoles.user.id, toolInput: { method: 'POST', path: `/api/v1/platforms/${noRoles.platform.id}`, body: { autoCreatePersonalProjects: false } }, log: app.log })
+        expect(refusalText(described)).toMatch(/^HTTP 402/)
+        expect(blockedOf(described)).toEqual({ key: adminChangeText.blockedByPlan })
+    })
+
+    it('shows piece picker tab order and tab icon changes', async () => {
+        const tabs = [
+            { id: 'explore', kind: 'BUILTIN', builtinTab: 'EXPLORE', hidden: false },
+            { id: 'crm', kind: 'CUSTOM', title: 'CRM', icon: 'users', hidden: false, pieceNames: [] },
+        ]
+        await db.update('platform', ctx.platform.id, { pieceSelectorConfig: { tabs } })
+        const path = `/api/v1/platforms/${ctx.platform.id}`
+        const reordered = summaryOf(await describeWrite({ method: 'POST', path, body: { pieceSelectorConfig: { tabs: [tabs[1], tabs[0]] } } }))
+        expect(reordered.groups[0].rows).toEqual([{ label: { key: adminChangeText.tabOrder }, from: { type: 'list', items: [{ key: adminChangeText.tabExplore }, 'CRM'], total: 2 }, to: { type: 'list', items: ['CRM', { key: adminChangeText.tabExplore }], total: 2 } }])
+        const icon = summaryOf(await describeWrite({ method: 'POST', path, body: { pieceSelectorConfig: { tabs: [tabs[0], { ...tabs[1], icon: 'star' }] } } }))
+        expect(icon.groups[0].rows).toEqual([{ label: { key: adminChangeText.tabIcon, params: { tab: 'CRM' } }, from: { type: 'text', text: 'users' }, to: { type: 'text', text: 'star' } }])
+    })
+
+    it('refuses renaming the Activepieces key, which the server would skip', async () => {
+        const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.ACTIVEPIECES })
+        expect(refusalText(await describeWrite({ method: 'POST', path: `/api/v1/ai-providers/${key.id}`, body: { displayName: 'Renamed' } }))).toMatch(/^HTTP 400[\s\S]*Nothing to change/)
+    })
+
+    it('tells the AI an already done change is done, without asking it to retry', async () => {
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { displayName: ctx.project.displayName } })
+        expect(refusalText(described)).toContain('already done')
+        expect(refusalText(described)).not.toContain('retry')
+        expect(blockedOf(described)).toBeUndefined()
+    })
+
+    it('sends a fixable validation error back to the AI to fix, not as blocked', async () => {
+        const fast = tierRow({ name: 'Fast', emoji: '⚡', position: 1, entries: [] })
+        await db.save('platform_model_tier', [tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, isFast: true, entries: [] }), fast])
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/platform-model-tiers/${fast.id}`, body: { name: 'Smart' } })
+        expect(refusalText(described)).toMatch(/^HTTP 409[\s\S]*already exists[\s\S]*fix this and retry once/)
+        expect(blockedOf(described)).toBeUndefined()
     })
 
     it('gives the plan limit refusal before a create project card', async () => {
@@ -138,7 +180,9 @@ describe('describing a platform admin write before asking', () => {
         await db.save('flow', flow)
         await db.save('flow_version', createMockFlowVersion({ flowId: flow.id, displayName: 'Daily sync', trigger: { type: FlowTriggerType.PIECE, name: 'trigger', valid: true, displayName: 'Trigger', settings: { pieceName: used[0].name, pieceVersion: '0.1.0', input: {}, propertySettings: {}, triggerName: 'new_lead' } } }))
 
-        expect(refusalText(await describeWrite({ method: 'DELETE', path: `/api/v1/pieces/${used[0].id}` }))).toMatch(/^HTTP 409[\s\S]*Daily sync/)
+        const inUse = await describeWrite({ method: 'DELETE', path: `/api/v1/pieces/${used[0].id}` })
+        expect(refusalText(inUse)).toMatch(/^HTTP 409[\s\S]*Daily sync/)
+        expect(blockedOf(inUse)).toEqual({ key: adminChangeText.blockedInUse, params: { count: 1 } })
         const summary = summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/pieces/${unused[0].id}` }))
         expect(summary.headline).toEqual({ key: adminChangeText.deletePiece, params: { piece: 'Acme' } })
         expect(summary.consequences).toEqual([{ key: adminChangeText.pieceVersionsGone, params: { count: 2 } }])
@@ -219,6 +263,11 @@ async function describeWrite(toolInput: Record<string, unknown>): Promise<unknow
 
 function summaryOf(described: unknown): AdminChangeSummary {
     return AdminChangeSummary.parse((described as { summary: unknown }).summary)
+}
+
+function blockedOf(described: unknown): unknown {
+    const [, body] = refusalText(described).split('\n')
+    return (JSON.parse(body) as { blocked?: unknown }).blocked
 }
 
 function refusalText(described: unknown): string {

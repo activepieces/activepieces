@@ -4324,6 +4324,8 @@
   "Pin": "Pin",
   "Unpin": "Unpin",
   "{tab} tab": "{tab} tab",
+  "{tab} tab icon": "{tab} tab icon",
+  "Tab order": "Tab order",
   "AI & agents": "AI & agents",
   "Layout": "Layout",
   "Personal projects for new members": "Personal projects for new members",
@@ -4478,5 +4480,7 @@
   "Move all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}": "Move all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}",
   "Moved all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}": "Moved all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}",
   "the shared workers": "the shared workers",
-  "Their waiting runs move too.": "Their waiting runs move too."
+  "Their waiting runs move too.": "Their waiting runs move too.",
+  "Not in your plan": "Not in your plan",
+  "Used by {count, plural, =1 {1 flow} other {# flows}}": "Used by {count, plural, =1 {1 flow} other {# flows}}"
 }
