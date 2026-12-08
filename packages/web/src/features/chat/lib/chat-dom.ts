@@ -14,10 +14,6 @@ function inChat(target: EventTarget | null | undefined): boolean {
   );
 }
 
-function columnOf(element: HTMLElement | null): HTMLElement | null {
-  return element?.closest<HTMLElement>(CHAT_COLUMN) ?? element;
-}
-
 function escapeFree(event: KeyboardEvent): boolean {
   return !claimedEscapes.has(event) && !layerOpen();
 }
@@ -69,7 +65,6 @@ function layerOpen(): boolean {
 }
 
 const COMPOSER_ATTRIBUTE = 'data-chat-composer';
-const CHAT_COLUMN = '[class~="@container/chat"]';
 const CODE_EDITOR = '.cm-editor, .monaco-editor';
 const claimedEscapes = new WeakSet<KeyboardEvent>();
 const OVERLAY_ROLES = ['dialog', 'alertdialog', 'menu', 'listbox'];
@@ -79,7 +74,6 @@ const OPEN_OVERLAYS = overlaySelector('[data-state="open"]');
 export const chatDom = {
   composer,
   composerFocused,
-  columnOf,
   inChat,
   escapeFree,
   claimEscape,

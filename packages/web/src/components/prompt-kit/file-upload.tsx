@@ -27,7 +27,7 @@ export type FileUploadProps = {
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
-  dropScope?: () => HTMLElement | null;
+  dropZone: () => HTMLElement | null;
 };
 
 function FileUpload({
@@ -36,7 +36,7 @@ function FileUpload({
   multiple = true,
   accept,
   disabled = false,
-  dropScope,
+  dropZone,
 }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -54,32 +54,23 @@ function FileUpload({
   );
 
   useEffect(() => {
-    const isOverScope = (e: DragEvent) => {
-      if (isNil(dropScope)) return true;
-      const scope = dropScope();
-      return (
-        !isNil(scope) && e.target instanceof Node && scope.contains(e.target)
-      );
-    };
-    const wantsDrop = (e: DragEvent) =>
-      !e.defaultPrevented && carriesFiles(e) && isOverScope(e);
+    const zone = dropZone();
+    if (isNil(zone)) return;
+    const wantsDrop = (e: DragEvent) => !e.defaultPrevented && carriesFiles(e);
 
     const handleDragOver = (e: DragEvent) => {
-      if (!wantsDrop(e)) {
-        setIsDragging(false);
-        return;
-      }
+      if (!wantsDrop(e)) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       setIsDragging(true);
     };
 
     const handleDragLeave = (e: DragEvent) => {
-      if (isNil(e.relatedTarget)) setIsDragging(false);
+      const to = e.relatedTarget;
+      if (!(to instanceof Node) || !zone.contains(to)) setIsDragging(false);
     };
 
     const handleDrop = (e: DragEvent) => {
-      setIsDragging(false);
       if (!wantsDrop(e)) return;
       e.preventDefault();
       if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files);
@@ -87,20 +78,35 @@ function FileUpload({
 
     const stopDragging = () => setIsDragging(false);
 
-    window.addEventListener('dragover', handleDragOver);
-    window.addEventListener('dragleave', handleDragLeave);
-    window.addEventListener('drop', handleDrop);
-    window.addEventListener('dragend', stopDragging);
-    window.addEventListener('blur', stopDragging);
+    zone.addEventListener('dragover', handleDragOver);
+    zone.addEventListener('dragleave', handleDragLeave);
+    zone.addEventListener('drop', handleDrop);
+    zone.addEventListener('drop', stopDragging, true);
+    zone.addEventListener('dragend', stopDragging, true);
 
     return () => {
-      window.removeEventListener('dragover', handleDragOver);
-      window.removeEventListener('dragleave', handleDragLeave);
-      window.removeEventListener('drop', handleDrop);
-      window.removeEventListener('dragend', stopDragging);
-      window.removeEventListener('blur', stopDragging);
+      zone.removeEventListener('dragover', handleDragOver);
+      zone.removeEventListener('dragleave', handleDragLeave);
+      zone.removeEventListener('drop', handleDrop);
+      zone.removeEventListener('drop', stopDragging, true);
+      zone.removeEventListener('dragend', stopDragging, true);
+      setIsDragging(false);
     };
-  }, [handleFiles, dropScope]);
+  }, [handleFiles, dropZone]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+    const stopDragging = () => setIsDragging(false);
+    const stopOnEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') stopDragging();
+    };
+    window.addEventListener('blur', stopDragging);
+    document.addEventListener('keydown', stopOnEscape);
+    return () => {
+      window.removeEventListener('blur', stopDragging);
+      document.removeEventListener('keydown', stopOnEscape);
+    };
+  }, [isDragging]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {

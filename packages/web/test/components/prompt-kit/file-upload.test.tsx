@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -32,7 +38,7 @@ function renderChat(onFilesAdded = vi.fn()) {
         <div data-testid="message-list">messages</div>
         <FileUpload
           onFilesAdded={onFilesAdded}
-          dropScope={() => screen.queryByTestId('chat-panel')}
+          dropZone={() => screen.queryByTestId('chat-panel')}
         >
           <DragState />
         </FileUpload>
@@ -41,6 +47,27 @@ function renderChat(onFilesAdded = vi.fn()) {
     </>,
   );
   return onFilesAdded;
+}
+
+function startDrag() {
+  const file = new File(['a'], 'leads.csv', { type: 'text/csv' });
+  fireEvent.dragOver(screen.getByTestId('message-list'), {
+    dataTransfer: fileDrag(file),
+  });
+  expect(dragState()).toBe('true');
+  return file;
+}
+
+function dragLeave(from: string, to: string) {
+  const event = createEvent.dragLeave(screen.getByTestId(from));
+  Object.defineProperty(event, 'relatedTarget', {
+    value: screen.getByTestId(to),
+  });
+  fireEvent(screen.getByTestId(from), event);
+}
+
+function dragState() {
+  return screen.getByTestId('drag-state').textContent;
 }
 
 describe('FileUpload over the chat panel', () => {
@@ -79,7 +106,7 @@ describe('FileUpload over the chat panel', () => {
     expect(onFilesAdded).not.toHaveBeenCalled();
   });
 
-  it('leaves a file drag over the page beside the chat alone', () => {
+  it('leaves a file drag outside the drop zone alone', () => {
     const onFilesAdded = renderChat();
     const host = screen.getByTestId('host-page');
     const file = new File(['a'], 'logo.png', { type: 'image/png' });
@@ -91,29 +118,62 @@ describe('FileUpload over the chat panel', () => {
     expect(onFilesAdded).not.toHaveBeenCalled();
   });
 
-  it('clears the drop state when the drag ends without a drop', () => {
-    renderChat();
+  it('leaves a drag another drop target already took alone', () => {
+    const onFilesAdded = renderChat();
     const list = screen.getByTestId('message-list');
-    const file = new File(['a'], 'leads.csv', { type: 'text/csv' });
+    const file = new File(['a'], 'logo.png', { type: 'image/png' });
+    list.addEventListener('drop', (e) => e.preventDefault());
 
-    fireEvent.dragOver(list, { dataTransfer: fileDrag(file) });
-    expect(screen.getByTestId('drag-state').textContent).toBe('true');
+    fireEvent.drop(list, { dataTransfer: fileDrag(file) });
 
-    fireEvent.dragEnd(window);
-    expect(screen.getByTestId('drag-state').textContent).toBe('false');
+    expect(onFilesAdded).not.toHaveBeenCalled();
   });
 
-  it('clears the drop state when the file moves off the chat', () => {
+  it('clears the drop state on drop', () => {
     renderChat();
-    const file = new File(['a'], 'leads.csv', { type: 'text/csv' });
-
-    fireEvent.dragOver(screen.getByTestId('message-list'), {
+    const file = startDrag();
+    fireEvent.drop(screen.getByTestId('message-list'), {
       dataTransfer: fileDrag(file),
     });
-    fireEvent.dragOver(screen.getByTestId('host-page'), {
-      dataTransfer: fileDrag(file),
-    });
+    expect(dragState()).toBe('false');
+  });
 
-    expect(screen.getByTestId('drag-state').textContent).toBe('false');
+  it('clears the drop state when a child stops the drop', () => {
+    renderChat();
+    const file = startDrag();
+    const list = screen.getByTestId('message-list');
+    list.addEventListener('drop', (e) => e.stopPropagation());
+
+    fireEvent.drop(list, { dataTransfer: fileDrag(file) });
+
+    expect(dragState()).toBe('false');
+  });
+
+  it('clears the drop state when the file leaves the drop zone', () => {
+    renderChat();
+    startDrag();
+    dragLeave('chat-panel', 'host-page');
+    expect(dragState()).toBe('false');
+  });
+
+  it('keeps the drop state while the file moves inside the drop zone', () => {
+    renderChat();
+    startDrag();
+    dragLeave('message-list', 'chat-panel');
+    expect(dragState()).toBe('true');
+  });
+
+  it.each([
+    [
+      'the drag ends',
+      () => fireEvent.dragEnd(screen.getByTestId('chat-panel')),
+    ],
+    ['Escape is pressed', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['the window loses focus', () => fireEvent.blur(window)],
+  ])('clears the drop state when %s', (_name, end) => {
+    renderChat();
+    startDrag();
+    end();
+    expect(dragState()).toBe('false');
   });
 });

@@ -40,6 +40,7 @@ import {
 } from '@/features/chat/components/note-strip';
 import { VoiceWaveformBars } from '@/features/chat/components/voice-waveform';
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { useChatDropZone } from '@/features/chat/lib/chat-drop-zone';
 import { composerCarry } from '@/features/chat/lib/composer-carry';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { pageContextUtils } from '@/features/chat/lib/page-context';
@@ -106,7 +107,11 @@ export function ChatInput({
   const lastHasInputRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const chatColumn = useCallback(() => chatDom.columnOf(boxRef.current), []);
+  const ownerDropZone = useChatDropZone();
+  const dropZone = useCallback(
+    () => ownerDropZone?.() ?? boxRef.current,
+    [ownerDropZone],
+  );
   const caretToEndRef = useRef(false);
   const activeQueued = queued?.chatSession === chatSession ? queued : null;
 
@@ -366,11 +371,7 @@ export function ChatInput({
       >
         <AnimatePresence initial={false}>{strip}</AnimatePresence>
       </div>
-      <FileUpload
-        onFilesAdded={handleFilesAdded}
-        dropScope={chatColumn}
-        multiple
-      >
+      <FileUpload onFilesAdded={handleFilesAdded} dropZone={dropZone} multiple>
         <ComposerSurface
           boxRef={boxRef}
           minimal={minimal}
