@@ -1,12 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+/* eslint-disable jest-dom/prefer-in-document -- this vitest setup has no jest-dom matchers and no auto cleanup */
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 

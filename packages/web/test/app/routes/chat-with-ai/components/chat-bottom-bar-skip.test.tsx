@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-focus, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup, testing-library/no-node-access -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

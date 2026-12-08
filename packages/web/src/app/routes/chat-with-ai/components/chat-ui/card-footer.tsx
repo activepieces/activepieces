@@ -4,11 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export function CardFooter({
-  leading,
-  onBack,
-  primary,
-}: CardFooterProps) {
+export function CardFooter({ leading, onBack, primary }: CardFooterProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <Button
