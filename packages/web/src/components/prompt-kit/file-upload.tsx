@@ -27,7 +27,7 @@ export type FileUploadProps = {
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
-  dropScope?: React.RefObject<HTMLElement | null>;
+  dropScope?: () => HTMLElement | null;
 };
 
 function FileUpload({
@@ -55,21 +55,23 @@ function FileUpload({
 
   useEffect(() => {
     const isOverScope = (e: DragEvent) => {
-      const scope = dropScope?.current;
+      if (isNil(dropScope)) return true;
+      const scope = dropScope();
       return (
-        isNil(scope) || (e.target instanceof Node && scope.contains(e.target))
+        !isNil(scope) && e.target instanceof Node && scope.contains(e.target)
       );
     };
+    const wantsDrop = (e: DragEvent) =>
+      !e.defaultPrevented && carriesFiles(e) && isOverScope(e);
 
     const handleDragOver = (e: DragEvent) => {
-      if (e.defaultPrevented || !isOverScope(e)) {
+      if (!wantsDrop(e)) {
         setIsDragging(false);
         return;
       }
       e.preventDefault();
-      e.stopPropagation();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-      setIsDragging(carriesFiles(e));
+      setIsDragging(true);
     };
 
     const handleDragLeave = (e: DragEvent) => {
@@ -78,20 +80,25 @@ function FileUpload({
 
     const handleDrop = (e: DragEvent) => {
       setIsDragging(false);
-      if (e.defaultPrevented || !isOverScope(e)) return;
+      if (!wantsDrop(e)) return;
       e.preventDefault();
-      e.stopPropagation();
       if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files);
     };
+
+    const stopDragging = () => setIsDragging(false);
 
     window.addEventListener('dragover', handleDragOver);
     window.addEventListener('dragleave', handleDragLeave);
     window.addEventListener('drop', handleDrop);
+    window.addEventListener('dragend', stopDragging);
+    window.addEventListener('blur', stopDragging);
 
     return () => {
       window.removeEventListener('dragover', handleDragOver);
       window.removeEventListener('dragleave', handleDragLeave);
       window.removeEventListener('drop', handleDrop);
+      window.removeEventListener('dragend', stopDragging);
+      window.removeEventListener('blur', stopDragging);
     };
   }, [handleFiles, dropScope]);
 
@@ -126,8 +133,11 @@ function useFileUploadDragging(): boolean {
 }
 
 function carriesFiles(event: DragEvent): boolean {
-  return Array.from(event.dataTransfer?.items ?? []).some(
-    (item) => item.kind === 'file',
+  const transfer = event.dataTransfer;
+  if (isNil(transfer)) return false;
+  return (
+    Array.from(transfer.types ?? []).includes('Files') ||
+    Array.from(transfer.items ?? []).some((item) => item.kind === 'file')
   );
 }
 

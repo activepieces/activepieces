@@ -9,6 +9,7 @@ import { ChatBottomBar } from '@/app/routes/chat-with-ai/components/chat-bottom-
 
 const store = vi.hoisted(() => ({
   tool: null as unknown,
+  hasForm: false,
   rejectGate: vi.fn(),
 }));
 
@@ -28,7 +29,7 @@ vi.mock('@/features/chat/lib/chat-store', () => ({
         options: [{ label: 'Gmail' }, { label: 'Outlook' }],
       },
     ],
-    hasActiveForm: () => false,
+    hasActiveForm: () => store.hasForm,
   },
 }));
 
@@ -37,7 +38,9 @@ vi.mock('@/features/chat/lib/chat-store-context', () => ({
     selector({
       approveGate: vi.fn(),
       rejectGate: store.rejectGate,
-      dismissForm: vi.fn(),
+      dismissForm: () => {
+        store.hasForm = false;
+      },
     }),
 }));
 
@@ -67,6 +70,7 @@ describe('ChatBottomBar skip', () => {
       toolCallId: 'gate-1',
       input: {},
     };
+    store.hasForm = false;
     store.rejectGate.mockReset();
     store.rejectGate.mockImplementation(() => {
       store.tool = null;
@@ -134,13 +138,26 @@ describe('ChatBottomBar skip', () => {
       vi.useRealTimers();
     }
   });
+
+  it('does not call a typed reply to the questions form a skip', () => {
+    store.tool = null;
+    store.hasForm = true;
+    renderBar({ isStreaming: false });
+
+    const textarea = document.querySelector('textarea')!;
+    fireEvent.change(textarea, { target: { value: 'Use Gmail' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    expect(store.hasForm).toBe(false);
+    expect(screen.getByRole('status').textContent).not.toContain('Skipped');
+  });
 });
 
-function renderBar() {
+function renderBar({ isStreaming = true }: { isStreaming?: boolean } = {}) {
   return render(
     <MemoryRouter>
       <ChatBottomBar
-        isStreaming
+        isStreaming={isStreaming}
         onSend={vi.fn()}
         onStop={vi.fn()}
         lastAssistantMessage={undefined}

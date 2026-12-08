@@ -161,9 +161,10 @@ export function ChatBottomBar({
   ) => {
     void onSend(text, files, options);
     if (skip && !skip.blocked) {
-      if (activeDisplayTool || pendingActionPreview) skip.run();
-      else if (lastMessageId) dismissForm(lastMessageId);
-      showSkipped(skip.label);
+      if (activeDisplayTool || pendingActionPreview) {
+        skip.run();
+        showSkipped(skip.label);
+      } else if (lastMessageId) dismissForm(lastMessageId);
     }
   };
 

@@ -257,6 +257,7 @@ describe('ChatInput queue', () => {
           new File(['a'], 'leads.csv', { type: 'text/csv' }),
           new File(['b'], 'leads.csv', { type: 'text/csv' }),
         ],
+        types: ['Files'],
       },
     });
     expect(screen.getAllByText('leads.csv')).toHaveLength(2);

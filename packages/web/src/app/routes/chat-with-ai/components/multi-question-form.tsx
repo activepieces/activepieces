@@ -266,9 +266,7 @@ export function MultiQuestionForm({
           )}
         </motion.div>
       </AnimatePresence>
-      {disabled && isLastStep && (
-        <p className="mt-3 text-xs text-gray-11">{blockedReason}</p>
-      )}
+      {disabled && <p className="mt-3 text-xs text-gray-11">{blockedReason}</p>}
     </InteractiveCardShell>
   );
 }

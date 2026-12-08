@@ -73,6 +73,19 @@ describe('MultiQuestionForm Skip', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Gmail');
   });
+
+  it('says why skipping is blocked on every step, not only the last', () => {
+    render(
+      <MultiQuestionForm
+        questions={[CHOICE_QUESTION, COLOR_QUESTION]}
+        onSubmit={vi.fn()}
+        onDismiss={vi.fn()}
+        blockedReason="Loading…"
+      />,
+    );
+
+    expect(screen.getByText('Loading…')).toBeTruthy();
+  });
 });
 
 function renderForm(questions: MultiQuestion[]) {

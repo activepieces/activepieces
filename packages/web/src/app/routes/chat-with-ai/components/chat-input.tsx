@@ -106,6 +106,7 @@ export function ChatInput({
   const lastHasInputRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const chatColumn = useCallback(() => chatDom.columnOf(boxRef.current), []);
   const caretToEndRef = useRef(false);
   const activeQueued = queued?.chatSession === chatSession ? queued : null;
 
@@ -365,7 +366,11 @@ export function ChatInput({
       >
         <AnimatePresence initial={false}>{strip}</AnimatePresence>
       </div>
-      <FileUpload onFilesAdded={handleFilesAdded} dropScope={boxRef} multiple>
+      <FileUpload
+        onFilesAdded={handleFilesAdded}
+        dropScope={chatColumn}
+        multiple
+      >
         <ComposerSurface
           boxRef={boxRef}
           minimal={minimal}
