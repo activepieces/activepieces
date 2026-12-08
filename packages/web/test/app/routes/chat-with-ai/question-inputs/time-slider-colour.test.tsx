@@ -205,23 +205,26 @@ describe('slider question', () => {
   });
 });
 
-const TIME: MultiQuestion = { type: 'time', question: 'What time?' };
-const COLOUR: MultiQuestion = { type: 'color', question: 'Which colour?' };
-const SLIDER: MultiQuestion = {
+const TIME = { type: 'time', question: 'What time?' } satisfies MultiQuestion;
+const COLOUR = {
+  type: 'color',
+  question: 'Which colour?',
+} satisfies MultiQuestion;
+const SLIDER = {
   type: 'slider',
   question: 'How many?',
   min: 1,
   max: 20,
   defaultValue: 5,
   unit: 'deals',
-};
-const RATIO: MultiQuestion = {
+} satisfies MultiQuestion;
+const RATIO = {
   type: 'slider',
   question: 'How sure?',
   min: 0,
   max: 1,
   step: 0.1,
-};
+} satisfies MultiQuestion;
 const TEN_COLOURS = Array.from(
   { length: 10 },
   (_, i) => `#${String(i).repeat(6)}`,
