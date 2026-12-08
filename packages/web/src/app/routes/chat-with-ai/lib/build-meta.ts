@@ -11,7 +11,9 @@ export function buildMeta({
   interrupted: boolean;
 }): string {
   const flows = rowsAreFlows({ build });
-  const total = build.steps.length;
+  const flowRows = build.steps.filter((s) => !!s.flowId || !!s.flowName);
+  const rows = flows && flowRows.length > 0 ? flowRows : build.steps;
+  const total = rows.length;
   if (total === 0) return flows ? t('New flows') : t('New flow');
 
   if (build.phase === 'done') {
@@ -34,7 +36,7 @@ export function buildMeta({
 
   const stopped = build.phase === 'failed' || interrupted;
   if (stopped) {
-    const stopIndex = build.steps.findIndex((s) =>
+    const stopIndex = rows.findIndex((s) =>
       build.phase === 'failed' ? s.status === 'failed' : s.status !== 'done',
     );
     if (stopIndex === -1) {
@@ -55,7 +57,7 @@ export function buildMeta({
     return flows ? t('New flows · testing') : t('New flow · testing');
   }
 
-  const activeIndex = build.steps.findIndex((s) => s.status !== 'done');
+  const activeIndex = rows.findIndex((s) => s.status !== 'done');
   const current = activeIndex === -1 ? total : activeIndex + 1;
   return flows
     ? t('New flows · flow {current} of {total}', { current, total })

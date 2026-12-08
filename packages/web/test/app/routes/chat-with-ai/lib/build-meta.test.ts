@@ -112,4 +112,26 @@ describe('buildMeta', () => {
       'Stopped at flow {current} of {total}|{"current":2,"total":3}',
     );
   });
+
+  it('counts only flow rows, not table rows, while a solution builds or stops', () => {
+    const build: BuildPlanEvent = {
+      ...planOf('building', [], []),
+      steps: [
+        { id: 'tables', label: 'Leads table', status: 'done' },
+        {
+          id: 'digest',
+          flowName: 'Digest',
+          label: 'Digest',
+          status: 'in_progress',
+        },
+        { id: 'deals', flowName: 'Deals', label: 'Deals', status: 'pending' },
+      ],
+    };
+    expect(buildMeta({ build, interrupted: false })).toBe(
+      'New flows · flow {current} of {total}|{"current":1,"total":2}',
+    );
+    expect(buildMeta({ build, interrupted: true })).toBe(
+      'Stopped at flow {current} of {total}|{"current":1,"total":2}',
+    );
+  });
 });
