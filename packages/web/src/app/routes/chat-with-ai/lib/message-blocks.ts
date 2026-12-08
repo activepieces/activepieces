@@ -110,9 +110,11 @@ export function buildMessageBlocks({
 
     if (toolName === 'ap_platform_write') {
       const outcome = platformWriteOutcome.of(p);
-      if (!outcome) return;
-      result.push({ kind: 'platform-write', part: p, outcome });
-      return;
+      if (!outcome && !toolCallMeta[toolCallId]?.approvedPreview) return;
+      if (outcome) {
+        result.push({ kind: 'platform-write', part: p, outcome });
+        return;
+      }
     }
 
     // Read-only executions (lookups / HTTP GETs) are not outcomes: no card, no

@@ -109,4 +109,8 @@ const HUES: Array<[number, () => string]> = [
   [361, () => t('red')],
 ];
 
-export const adminChangeFormat = { text, summaryOf, colorName };
+function skipped(summary: AdminChangeSummary): string {
+  return t('Skipped: {name}', { name: text(summary.headline) });
+}
+
+export const adminChangeFormat = { text, summaryOf, colorName, skipped };
