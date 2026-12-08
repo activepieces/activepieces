@@ -57,7 +57,7 @@
   "New destination for the call-to-action button. Leave empty to keep the current one.": "New destination for the call-to-action button. Leave empty to keep the current one.",
   "URN of the post to delete, for example urn:li:share:7212345678901234567.": "URN of the post to delete, for example urn:li:share:7212345678901234567.",
   "Who will own the image. Defaults to the connected member.": "Who will own the image. Defaults to the connected member.",
-  "Calls to /rest/ need LinkedIn-Version: 202511 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.": "Calls to /rest/ need LinkedIn-Version: 202511 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.",
+  "Calls to /rest/ need LinkedIn-Version: 202611 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.": "Calls to /rest/ need LinkedIn-Version: 202611 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.",
   "Appended to the URL as ?key=value.": "以 ?key=value 形式附加到 URL。",
   "Enable for files like PDFs, images, etc.": "Enable for files like PDFs, images, etc.",
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
