@@ -1,10 +1,12 @@
 import {
+  isNil,
   omit,
   UpgradeNoteStatus,
+  UpgradeNoteStatusRecord,
   UpgradeReport,
-  UpgradeReportItem,
 } from '@activepieces/shared';
 import {
+  QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
@@ -47,19 +49,21 @@ export const upgradesMutations = {
       }) => upgradesApi.setNoteStatus({ noteId, request: { status } }),
       onMutate: async ({ noteId, status }) => {
         await queryClient.cancelQueries({ queryKey: upgradesKeys.all });
-        const previous = queryClient.getQueriesData<UpgradeReport>({
-          queryKey: upgradesKeys.all,
+        const previous = queryClient
+          .getQueriesData<UpgradeReport>({ queryKey: upgradesKeys.all })
+          .flatMap(([, report]) => report?.items ?? [])
+          .find((item) => item.noteId === noteId)?.noteStatus;
+        setNoteStatus({
+          queryClient,
+          noteId,
+          noteStatus: isNil(status)
+            ? undefined
+            : optimisticRecord({ noteId, status }),
         });
-        queryClient.setQueriesData<UpgradeReport>(
-          { queryKey: upgradesKeys.all },
-          (report) => report && withNoteStatus({ report, noteId, status }),
-        );
         return { previous };
       },
-      onError: (_error, _variables, context) => {
-        context?.previous.forEach(([queryKey, data]) =>
-          queryClient.setQueryData<UpgradeReport>(queryKey, data),
-        );
+      onError: (_error, { noteId }, context) => {
+        setNoteStatus({ queryClient, noteId, noteStatus: context?.previous });
         toast.error(t('Could not save this note'));
       },
       onSettled: () =>
@@ -68,42 +72,44 @@ export const upgradesMutations = {
   },
 };
 
-function withNoteStatus({
-  report,
+function setNoteStatus({
+  queryClient,
+  noteId,
+  noteStatus,
+}: {
+  queryClient: QueryClient;
+  noteId: string;
+  noteStatus: UpgradeNoteStatusRecord | undefined;
+}): void {
+  queryClient.setQueriesData<UpgradeReport>(
+    { queryKey: upgradesKeys.all },
+    (report) =>
+      report && {
+        ...report,
+        items: report.items.map((item) =>
+          item.noteId !== noteId
+            ? item
+            : isNil(noteStatus)
+              ? omit(item, ['noteStatus'])
+              : { ...item, noteStatus },
+        ),
+      },
+  );
+}
+
+function optimisticRecord({
   noteId,
   status,
 }: {
-  report: UpgradeReport;
   noteId: string;
-  status: UpgradeNoteStatus | null;
-}): UpgradeReport {
+  status: UpgradeNoteStatus;
+}): UpgradeNoteStatusRecord {
   return {
-    ...report,
-    items: report.items.map((item) =>
-      item.noteId === noteId ? itemWithStatus({ item, status }) : item,
-    ),
-  };
-}
-
-function itemWithStatus({
-  item,
-  status,
-}: {
-  item: UpgradeReportItem;
-  status: UpgradeNoteStatus | null;
-}): UpgradeReportItem {
-  if (status === null) {
-    return omit(item, ['noteStatus']);
-  }
-  return {
-    ...item,
-    noteStatus: {
-      noteId: item.noteId,
-      status,
-      note: null,
-      matchCountAtChange: item.findings.length,
-      statusChangedBy: null,
-      statusChangedAt: new Date().toISOString(),
-    },
+    noteId,
+    status,
+    note: null,
+    matchCountAtChange: 0,
+    statusChangedBy: null,
+    statusChangedAt: new Date().toISOString(),
   };
 }

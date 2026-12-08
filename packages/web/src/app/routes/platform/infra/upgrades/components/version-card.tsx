@@ -22,6 +22,9 @@ import { formatUtils } from '@/lib/format-utils';
 import { upgradesUtils } from '../lib/upgrades-utils';
 
 export function VersionCard({ report, onTargetChange }: VersionCardProps) {
+  const avoid = report.releases.find(
+    (release) => release.tag === report.target,
+  )?.avoid;
   return (
     <SettingsPanel title={t('Version')} flush>
       <SettingsRow
@@ -41,7 +44,7 @@ export function VersionCard({ report, onTargetChange }: VersionCardProps) {
         }
       >
         <Badge variant="outline">
-          {installMethodLabel({ method: report.installMethod })}
+          {INSTALL_METHOD_LABEL[report.installMethod]()}
         </Badge>
       </SettingsRow>
       <SettingsRow
@@ -75,6 +78,13 @@ export function VersionCard({ report, onTargetChange }: VersionCardProps) {
         data-testid="upgrades-path"
         icon={<Route />}
         title={pathTitle({ report })}
+        description={
+          avoid && (
+            <span className="text-warning-11">
+              {t('Avoid this release: {reason}', { reason: avoid.reason })}
+            </span>
+          )
+        }
       >
         {report.releases.length > 0 && (
           <Select value={report.target} onValueChange={onTargetChange}>
@@ -94,6 +104,9 @@ export function VersionCard({ report, onTargetChange }: VersionCardProps) {
                     <span className="text-gray-11">
                       {t('release candidate')}
                     </span>
+                  )}
+                  {release.avoid && (
+                    <span className="text-warning-11">{t('avoid')}</span>
                   )}
                 </SelectItem>
               ))}
@@ -120,24 +133,13 @@ function pathTitle({ report }: { report: UpgradeReport }): string {
   );
 }
 
-function installMethodLabel({
-  method,
-}: {
-  method: UpgradeInstallMethod;
-}): string {
-  switch (method) {
-    case UpgradeInstallMethod.KUBERNETES:
-      return t('Kubernetes, detected');
-    case UpgradeInstallMethod.ECS:
-      return t('Amazon ECS, detected');
-    case UpgradeInstallMethod.NOMAD:
-      return t('Nomad, detected');
-    case UpgradeInstallMethod.COMPOSE:
-      return t('Docker Compose, detected');
-    case UpgradeInstallMethod.OTHER:
-      return t('Install method not detected');
-  }
-}
+const INSTALL_METHOD_LABEL: Record<UpgradeInstallMethod, () => string> = {
+  [UpgradeInstallMethod.KUBERNETES]: () => t('Kubernetes, detected'),
+  [UpgradeInstallMethod.ECS]: () => t('Amazon ECS, detected'),
+  [UpgradeInstallMethod.NOMAD]: () => t('Nomad, detected'),
+  [UpgradeInstallMethod.COMPOSE]: () => t('Docker Compose, detected'),
+  [UpgradeInstallMethod.OTHER]: () => t('Install method not detected'),
+};
 
 type VersionCardProps = {
   report: UpgradeReport;

@@ -67,6 +67,7 @@ export function ReleaseNotesSheet({
                   <ApMarkdown
                     markdown={release.releaseNotes}
                     variant={MarkdownVariant.BORDERLESS}
+                    literal
                   />
                 </div>
               ) : (
