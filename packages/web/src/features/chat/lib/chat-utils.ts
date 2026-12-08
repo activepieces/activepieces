@@ -58,6 +58,10 @@ const TOOL_LABELS: Record<string, { active: string; done: string }> = {
     active: translationKey('Running action'),
     done: translationKey('Ran action'),
   },
+  ap_run_action: {
+    active: translationKey('Running action'),
+    done: translationKey('Ran action'),
+  },
   ap_discover_action_auth: {
     active: translationKey('Checking connections'),
     done: translationKey('Checked connections'),
@@ -192,10 +196,12 @@ function labelForRawToolName(raw: string, variant: 'active' | 'done'): string {
       generated[1].replace(/-/g, '_').replace(/^(.+)_\1(?=_|$)/, '$1'),
     );
   }
-  return (
-    translateLabel(TOOL_LABELS[raw]?.[variant]) ??
-    formatUtils.convertEnumToHumanReadable(raw.replace(/^ap_/, ''))
-  );
+  const label = translateLabel(TOOL_LABELS[raw]?.[variant]);
+  if (label) return label;
+  if (!raw.startsWith('ap_'))
+    return formatUtils.convertEnumToHumanReadable(raw);
+  const words = raw.replace(/^ap_/, '').split('_').join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function formatToolName({

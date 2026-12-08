@@ -2,24 +2,22 @@ import { t } from 'i18next';
 import { Table2 } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { DownloadButton } from '@/components/custom/download-button';
 import { cn } from '@/lib/utils';
 
 import { cardMeta } from '../chat-ui/card-meta';
 
-import { ArtifactCard, ArtifactWell } from './artifact-card';
+import { ArtifactCard, artifactActions, ArtifactWell } from './artifact-card';
 import { previewUtils, TableData } from './preview-utils';
 
 const INLINE_MAX_ROWS = 50;
 
-function SpreadsheetTable({
+export function SpreadsheetTable({
   table,
-  maxRows,
+  maxRows = INLINE_MAX_ROWS,
   className,
 }: {
   table: TableData;
-  maxRows: number;
+  maxRows?: number;
   className?: string;
 }) {
   const numeric = useMemo(() => previewUtils.numericColumns(table), [table]);
@@ -69,9 +67,6 @@ function SpreadsheetTable({
           ))}
         </tbody>
       </table>
-      {totalRows === 0 && (
-        <p className="px-3 py-2.5 text-[13px] text-gray-11">{t('No rows')}</p>
-      )}
       {truncated && (
         <p className="sticky start-0 border-t border-gray-4 px-3 py-2 text-xs text-gray-11">
           {t('Showing {shown} of {total} rows · expand to see all', {
@@ -108,23 +103,15 @@ export function SpreadsheetPreview({
       icon={Table2}
       title={label ?? t('Table')}
       meta={cardMeta.join([label ? kindLabel : undefined, size])}
-      actions={
-        <>
-          <CopyButton
-            value={previewUtils.buildTsv(table)}
-            variant="ghost"
-            size="icon-sm"
-          />
-          <DownloadButton
-            fileName={fileName}
-            textToDownload={previewUtils.buildCsv(table)}
-            mimeType="text/csv"
-            extension="csv"
-            variant="ghost"
-            size="icon-sm"
-          />
-        </>
-      }
+      actions={[
+        artifactActions.copy(previewUtils.buildTsv(table)),
+        artifactActions.download({
+          fileName,
+          text: previewUtils.buildCsv(table),
+          mimeType: 'text/csv',
+          extension: 'csv',
+        }),
+      ]}
       renderExpanded={() => (
         <ArtifactWell className="max-h-full overflow-auto bg-panel">
           <SpreadsheetTable table={table} maxRows={5000} />
@@ -132,11 +119,7 @@ export function SpreadsheetPreview({
       )}
     >
       <ArtifactWell className="bg-panel">
-        <SpreadsheetTable
-          table={table}
-          maxRows={INLINE_MAX_ROWS}
-          className="max-h-70"
-        />
+        <SpreadsheetTable table={table} className="max-h-70" />
       </ArtifactWell>
     </ArtifactCard>
   );

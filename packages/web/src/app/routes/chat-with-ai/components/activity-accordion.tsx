@@ -19,6 +19,8 @@ import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
+import { cardMeta } from './chat-ui/card-meta';
+
 export function ThinkingBlock({
   thinkingSteps,
   isStreaming,
@@ -78,12 +80,7 @@ export function ThinkingBlock({
               {t('Thinking...')}
             </TextShimmer>
           ) : (
-            <>
-              <span>{doneLabel}</span>
-              {doneDuration && (
-                <span className="text-gray-9 tabular-nums">{doneDuration}</span>
-              )}
-            </>
+            <span>{cardMeta.join([doneLabel, doneDuration])}</span>
           )}
           <ChevronDown
             className={cn(
