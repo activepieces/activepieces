@@ -295,6 +295,8 @@ export const piecesHooks = {
     props: UsePiecesSearchProps,
   ): {
     isLoading: boolean;
+    isError: boolean;
+    refetch: () => Promise<unknown>;
     data: CategorizedStepMetadataWithSuggestions[];
   } => {
     const { selectedTab, selectedCustomTabId } = usePieceSelectorTabs();
@@ -302,15 +304,22 @@ export const piecesHooks = {
     const { data: environment } = flagsHooks.useFlag<ApEnvironment>(
       ApFlagId.ENVIRONMENT,
     );
-    const { metadata, isLoading: isLoadingPieces } =
-      stepsHooks.useAllStepsMetadata(props);
+    const {
+      metadata,
+      isLoading: isLoadingPieces,
+      isError,
+      refetch,
+    } = stepsHooks.useAllStepsMetadata(props);
     const { platform } = platformHooks.useCurrentPlatform();
     if (!metadata || isLoadingPieces) {
       return {
-        isLoading: true,
+        isLoading: !isError,
+        isError,
+        refetch,
         data: [],
       };
     }
+    const ready = { isLoading: false, isError: false, refetch };
     const piecesMetadataWithoutEmptySuggestions =
       filterOutPiecesWithNoSuggestions(metadata).filter(
         (stepMetadata) =>
@@ -367,7 +376,7 @@ export const piecesHooks = {
     switch (selectedTab) {
       case PieceSelectorTabType.EXPLORE:
         return {
-          isLoading: false,
+          ...ready,
           data: getExploreTabContent(
             piecesMetadataWithoutEmptySuggestions,
             platform,
@@ -377,17 +386,17 @@ export const piecesHooks = {
         };
       case PieceSelectorTabType.UTILITY:
         return {
-          isLoading: false,
+          ...ready,
           data: [utilitiesCategory, flowControllerCategory],
         };
       case PieceSelectorTabType.AI_AND_AGENTS:
         return {
-          isLoading: false,
+          ...ready,
           data: getAiAndAgentsPieces(piecesMetadataWithoutEmptySuggestions),
         };
       case PieceSelectorTabType.APPROVALS:
         return {
-          isLoading: false,
+          ...ready,
           data: [],
         };
       case PieceSelectorTabType.CUSTOM: {
@@ -419,7 +428,7 @@ export const piecesHooks = {
           }
         }
         return {
-          isLoading: false,
+          ...ready,
           data: categories,
         };
       }
@@ -429,7 +438,7 @@ export const piecesHooks = {
           metadata: popularCategory.metadata.filter(isAppPiece),
         };
         const result = {
-          isLoading: false,
+          ...ready,
           data: [popularAppsCategory, appsCategory],
         };
         if (pinnedPieces.length > 0) {
@@ -453,7 +462,7 @@ export const piecesHooks = {
           });
         }
         return {
-          isLoading: false,
+          ...ready,
           data: allCategory.metadata.length > 0 ? [allCategory] : [],
         };
       }

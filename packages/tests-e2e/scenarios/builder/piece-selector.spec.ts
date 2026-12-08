@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { e2eApi, E2eSession } from '../../fixtures/api';
-import { expect, test } from '../../fixtures';
+import { expect, test } from '../../fixtures/list-response';
 import storeCarry from '../../fixtures/templates/store-carry.json';
 import webhookEcho from '../../fixtures/templates/webhook-echo.json';
 import { PieceSelectorPage } from '../../pages/piece-selector.page';
@@ -81,6 +81,32 @@ test.describe('Piece selector', { tag: '@feature:piece-selector' }, () => {
     await selector.search(e2eApi.uniqueName('no piece matches'));
     await expect(selector.noResults()).toBeVisible();
     await expect(selector.item('Put')).toBeHidden();
+  });
+
+  test('the selector shows an error state when the pieces request fails', async ({ page, seed, listResponse }) => {
+    const { flowId } = await seed.flow({ template: webhookEcho, publish: false });
+    const selector = new PieceSelectorPage(page);
+    await selector.visitFlow(flowId);
+    const restore = await listResponse.fail({ resource: 'pieces' });
+
+    await test.step('The Explore tab shows the error state', async () => {
+      await selector.openAfter('step_1');
+      await expect(selector.errorState()).toBeVisible({ timeout: listResponse.ERROR_STATE_TIMEOUT_MS });
+    });
+
+    await test.step('The search list shows the error state', async () => {
+      const searched = selector.waitForPiecesSearch('Storage');
+      await selector.search('Storage');
+      await searched;
+      await expect(selector.errorState()).toBeVisible({ timeout: listResponse.ERROR_STATE_TIMEOUT_MS });
+    });
+
+    await test.step('Try again loads the list', async () => {
+      await restore();
+      await selector.retryAfterError();
+      await expect(selector.item('Put')).toBeVisible();
+      await expect(selector.errorState()).toBeHidden();
+    });
   });
 });
 
