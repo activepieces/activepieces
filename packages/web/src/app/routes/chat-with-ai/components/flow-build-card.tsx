@@ -32,7 +32,6 @@ import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 import { authenticationSession } from '@/lib/authentication-session';
 import { domUtils } from '@/lib/dom-utils';
-import { statusColors } from '@/lib/status-colors';
 import { ChatStatus, chatStatusUtils } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +39,8 @@ import { buildMeta } from '../lib/build-meta';
 import { buildStartedAt } from '../lib/build-started-at';
 import { lockUntilDropped } from '../lib/lock-until-dropped';
 import { getLastThinkingSegment, MessageBlock } from '../lib/message-blocks';
+import { rowsAreFlows } from '../lib/rows-are-flows';
+import { turnOnState } from '../lib/turn-on-state';
 
 import { ChatStatusIcon, ChatStatusText } from './chat-ui/chat-status';
 import {
@@ -59,7 +60,6 @@ export function FlowBuildCard({
   results,
   activityBlocks,
   isStreaming = false,
-  replyCount,
   chatBusy = false,
   chatFailed = false,
 }: {
@@ -69,7 +69,6 @@ export function FlowBuildCard({
   results?: ReactNode;
   activityBlocks?: MessageBlock[];
   isStreaming?: boolean;
-  replyCount?: number;
   chatBusy?: boolean;
   chatFailed?: boolean;
 }) {
@@ -97,7 +96,7 @@ export function FlowBuildCard({
     return line ? <>{line}</> : null;
   }
 
-  if (build.phase === 'detecting') {
+  if (build.phase === 'detecting' && isStreaming) {
     return line || results ? (
       <>
         {line}
@@ -112,7 +111,6 @@ export function FlowBuildCard({
         build={build}
         onSendPrompt={onSendPrompt}
         streaming={isStreaming}
-        replyCount={replyCount ?? 0}
         chatBusy={chatBusy}
         chatFailed={chatFailed}
       />
@@ -168,71 +166,42 @@ function BuildCard({
   build,
   onSendPrompt,
   streaming,
-  replyCount,
   chatBusy,
   chatFailed,
 }: {
   build: BuildPlanEvent;
   onSendPrompt?: (text: string) => void | Promise<boolean>;
   streaming: boolean;
-  replyCount: number;
   chatBusy: boolean;
   chatFailed: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const [turnedOnAtReply, setTurnedOnAtReply] = useState<number | null>(null);
-  const turnOnPending =
-    turnedOnAtReply !== null && replyCount <= turnedOnAtReply && !chatFailed;
 
   const isDone = build.phase === 'done';
   const isFailed = build.phase === 'failed';
   const interrupted = !streaming && !isDone && !isFailed;
-  const isOpen = userOpen ?? !isDone;
+  const flows = rowsAreFlows({ build });
+  const isOpen = userOpen ?? (!isDone || flows);
   const projectId = build.projectId ?? authenticationSession.getProjectId();
-  const flowId = isDone || isFailed ? build.flowId : undefined;
-  const { data: flowData, isError, isFetching } = useChatCardFlow({ flowId });
-  const flowLoading = !!flowId && !flowData && !isError;
-  const flowGone = !!flowData?.isGone;
-  const flowEnabled = flowData?.flow?.status === FlowStatus.ENABLED;
-  const canOpenInBuilder =
-    !!flowId && !!projectId && !flowGone && (isDone || isFailed);
-  const canTurnOn =
-    isDone && !!flowId && !!projectId && !flowGone && !flowEnabled;
-
-  const actions = (
-    <>
-      {canOpenInBuilder && flowId && (
-        <OpenInBuilderButton
-          projectId={projectId}
-          flowId={flowId}
-          primary={false}
-          disabled={flowLoading}
-        />
-      )}
-      {canTurnOn && (
-        <Button
-          size="sm"
-          className={cn('px-3.5 font-medium', flowLoading && 'invisible')}
-          disabled={!onSendPrompt || chatBusy || turnOnPending || isFetching}
-          onClick={() => {
-            if (!onSendPrompt) return;
-            void lockUntilDropped({
-              send: () =>
-                onSendPrompt(
-                  t('Publish and enable the automation so it runs live'),
-                ),
-              setLocked: (locked) =>
-                setTurnedOnAtReply(locked ? replyCount : null),
-            });
-          }}
-        >
-          {t('Turn on')}
-        </Button>
-      )}
-    </>
-  );
-  const hasDoneActions = canOpenInBuilder || canTurnOn;
+  const flowId = !flows && (isDone || isFailed) ? build.flowId : undefined;
+  const flowQuery = useChatCardFlow({ flowId });
+  const flowLoading = !!flowId && !flowQuery.data && !flowQuery.isError;
+  const canOpenInBuilder = !!flowId && !!projectId && !flowQuery.data?.isGone;
+  const actionProps = { onSendPrompt, chatBusy, chatFailed };
+  const actions =
+    isDone && canOpenInBuilder && flowId && projectId ? (
+      <FlowActions
+        {...actionProps}
+        projectId={projectId}
+        flowId={flowId}
+        query={flowQuery}
+        canTurnOn
+        prompt={t('Turn on the "{name}" flow so it runs live', {
+          name: flowQuery.data?.flow?.version.displayName ?? build.flowName,
+        })}
+      />
+    ) : null;
 
   return (
     <motion.div
@@ -257,8 +226,13 @@ function BuildCard({
             trailing={
               isDone ? (
                 <>
-                  <FlowAppLogos flow={flowData?.flow ?? null} />
-                  {hasDoneActions && (
+                  {!flows && (
+                    <FlowAppLogos
+                      flow={flowQuery.data?.flow ?? null}
+                      className="hidden @chat-md/chat:flex"
+                    />
+                  )}
+                  {actions && (
                     <div className="hidden items-center gap-2 @chat-md/chat:flex">
                       {actions}
                     </div>
@@ -290,24 +264,38 @@ function BuildCard({
               )
             }
           />
-          {isDone && hasDoneActions && (
+          {actions && (
             <div className="mt-3 flex items-center justify-end gap-2 @chat-md/chat:hidden">
+              <FlowAppLogos
+                flow={flowQuery.data?.flow ?? null}
+                className="me-auto"
+              />
               {actions}
             </div>
           )}
           <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
             <ul className="mt-3 flex flex-col">
-              {build.steps.map((step) => (
-                <BuildStepRow
-                  key={step.id}
-                  step={step}
-                  animateIn={streaming}
-                  interrupted={interrupted}
-                  reducedMotion={!!reducedMotion}
-                />
-              ))}
+              {build.steps.map((step) => {
+                const rowProps = {
+                  step,
+                  animateIn: streaming,
+                  interrupted,
+                  reducedMotion: !!reducedMotion,
+                };
+                return flows ? (
+                  <FlowRow
+                    key={step.id}
+                    {...rowProps}
+                    {...actionProps}
+                    projectId={projectId}
+                    buildDone={isDone}
+                  />
+                ) : (
+                  <BuildStepRow key={step.id} {...rowProps} />
+                );
+              })}
             </ul>
-            {isFailed && canOpenInBuilder && flowId && (
+            {isFailed && canOpenInBuilder && flowId && projectId && (
               <div className="flex justify-end pt-1">
                 <OpenInBuilderButton
                   projectId={projectId}
@@ -324,7 +312,123 @@ function BuildCard({
   );
 }
 
-function FlowAppLogos({ flow }: { flow: PopulatedFlow | null }) {
+function FlowRow({
+  step,
+  buildDone,
+  projectId,
+  onSendPrompt,
+  chatBusy,
+  chatFailed,
+  ...rowProps
+}: Omit<BuildStepRowProps, 'meta' | 'actions'> &
+  Omit<
+    FlowActionsProps,
+    'flowId' | 'projectId' | 'query' | 'canTurnOn' | 'prompt'
+  > & {
+    projectId: string | null;
+    buildDone: boolean;
+  }) {
+  const built = step.status === 'done' || step.status === 'failed';
+  const flowId = built ? step.flowId : undefined;
+  const query = useChatCardFlow({ flowId });
+  const flow = query.data?.flow ?? null;
+  return (
+    <BuildStepRow
+      {...rowProps}
+      step={step}
+      meta={
+        flow && (
+          <div className="flex items-center gap-1.5">
+            <FlowAppLogos flow={flow} />
+            <span className="text-[13px] leading-5 text-gray-11">
+              {t('{count, plural, =1 {1 step} other {# steps}}', {
+                count: flowStructureUtil.getAllSteps(flow.version.trigger)
+                  .length,
+              })}
+            </span>
+          </div>
+        )
+      }
+      actions={
+        flowId &&
+        projectId &&
+        !query.data?.isGone && (
+          <FlowActions
+            flowId={flowId}
+            projectId={projectId}
+            query={query}
+            canTurnOn={buildDone && step.status === 'done'}
+            prompt={t('Turn on the "{name}" flow so it runs live', {
+              name: step.label,
+            })}
+            onSendPrompt={onSendPrompt}
+            chatBusy={chatBusy}
+            chatFailed={chatFailed}
+          />
+        )
+      }
+    />
+  );
+}
+
+function FlowActions({
+  flowId,
+  projectId,
+  query,
+  canTurnOn,
+  prompt,
+  onSendPrompt,
+  chatBusy,
+  chatFailed,
+}: FlowActionsProps) {
+  const [lockedAt, setLockedAt] = useState<number | null>(null);
+  const loading = !query.data && !query.isError;
+  const state = turnOnState({
+    enabled: query.data?.flow?.status === FlowStatus.ENABLED,
+    lockedAt,
+    dataUpdatedAt: query.dataUpdatedAt,
+    chatFailed: chatFailed || query.isError,
+  });
+  return (
+    <>
+      <OpenInBuilderButton
+        projectId={projectId}
+        flowId={flowId}
+        primary={false}
+        disabled={loading}
+      />
+      {canTurnOn && (
+        <Button
+          size="sm"
+          variant={state === 'on' ? 'ghost' : 'default'}
+          className={cn(
+            'px-3.5 font-medium',
+            state === 'on' && 'border border-gray-6 text-gray-11',
+            loading && 'invisible',
+          )}
+          disabled={state !== 'ready' || !onSendPrompt || chatBusy}
+          onClick={() => {
+            if (!onSendPrompt) return;
+            void lockUntilDropped({
+              send: () => onSendPrompt(prompt),
+              setLocked: (locked) => setLockedAt(locked ? Date.now() : null),
+            });
+          }}
+        >
+          {state === 'on' ? t('On') : t('Turn on')}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function FlowAppLogos({
+  flow,
+  className,
+}: {
+  flow: PopulatedFlow | null;
+  className?: string;
+}) {
   const reducedMotion = useReducedMotion();
   const pieceNames = useMemo(
     () =>
@@ -345,7 +449,7 @@ function FlowAppLogos({ flow }: { flow: PopulatedFlow | null }) {
 
   return (
     <motion.div
-      className="flex shrink-0 items-center gap-1"
+      className={cn('flex shrink-0 items-center gap-1', className)}
       initial={reducedMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
@@ -435,26 +539,21 @@ function BuildStepRow({
   animateIn,
   interrupted,
   reducedMotion,
-}: {
-  step: BuildPlanStep;
-  animateIn: boolean;
-  interrupted: boolean;
-  reducedMotion: boolean;
-}) {
+  meta,
+  actions,
+}: BuildStepRowProps) {
+  const status =
+    interrupted && step.status === 'in_progress' ? 'pending' : step.status;
   return (
     <motion.li
-      className="flex items-center gap-3 border-t border-gray-4 py-2.5"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-gray-4 py-2.5"
       initial={animateIn ? { opacity: 0, y: reducedMotion ? 0 : 4 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
-      <BuildStepIcon
-        status={
-          interrupted && step.status === 'in_progress' ? 'pending' : step.status
-        }
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="sr-only">{stepStatusWord(step.status)}</span>
+      <BuildStepIcon status={status} />
+      <div className="flex min-w-0 flex-1 basis-40 flex-col">
+        <span className="sr-only">{stepStatusWord(status)}</span>
         <TextWithTooltip tooltipMessage={step.label}>
           <div
             className={cn(
@@ -465,6 +564,7 @@ function BuildStepRow({
             {step.label}
           </div>
         </TextWithTooltip>
+        {meta}
         {step.status === 'failed' && step.error && (
           <motion.div
             initial={animateIn && !reducedMotion ? { opacity: 0 } : false}
@@ -472,18 +572,18 @@ function BuildStepRow({
             transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
           >
             <TextWithTooltip tooltipMessage={step.error}>
-              <div
-                className={cn(
-                  'line-clamp-2 break-words text-[13px] leading-5',
-                  statusColors.of(ChatStatus.FAILED).text,
-                )}
-              >
+              <div className="line-clamp-2 break-words text-[13px] leading-5 text-gray-11">
                 {step.error}
               </div>
             </TextWithTooltip>
           </motion.div>
         )}
       </div>
+      {actions && (
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {actions}
+        </div>
+      )}
     </motion.li>
   );
 }
@@ -512,6 +612,26 @@ function BuildStepIcon({ status }: { status: BuildPlanStep['status'] }) {
       );
   }
 }
+
+type BuildStepRowProps = {
+  step: BuildPlanStep;
+  animateIn: boolean;
+  interrupted: boolean;
+  reducedMotion: boolean;
+  meta?: ReactNode;
+  actions?: ReactNode;
+};
+
+type FlowActionsProps = {
+  flowId: string;
+  projectId: string;
+  query: ReturnType<typeof useChatCardFlow>;
+  canTurnOn: boolean;
+  prompt: string;
+  onSendPrompt?: (text: string) => void | Promise<boolean>;
+  chatBusy: boolean;
+  chatFailed: boolean;
+};
 
 type LiveSource = {
   thought: string;
