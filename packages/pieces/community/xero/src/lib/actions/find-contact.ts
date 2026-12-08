@@ -15,7 +15,7 @@ export const xeroFindContact = createAction({
   name: 'xero_find_contact',
   classification: 'SEARCH',
   displayName: 'Find Contact',
-  description: 'Finds a contact by name or account number (or SearchTerm).',
+  description: 'Finds contacts by name, account number or a broad search.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,39 +23,51 @@ export const xeroFindContact = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.contactEnvelope,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['tenant_id', 'search_by', 'value', 'include_archived', 'summary_only', 'page'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     search_by: Property.StaticDropdown({
       displayName: 'Search By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Name (exact match)', value: 'NAME' },
-          { label: 'Account Number (exact match)', value: 'ACCOUNT_NUMBER' },
-          { label: 'Search Term (broad search)', value: 'SEARCH_TERM' },
+          { label: 'Name', value: 'NAME', description: 'Exact match', icon: 'user' },
+          { label: 'Account', value: 'ACCOUNT_NUMBER', description: 'Exact number', icon: 'tag' },
+          { label: 'Search Term', value: 'SEARCH_TERM', description: 'Broad search', icon: 'filter' },
         ],
       },
       defaultValue: 'NAME',
     }),
     value: Property.ShortText({
       displayName: 'Value',
-      description: 'Name, Account Number, or Search Term depending on Search By.',
+      description: 'What to look for, as set in Search By.',
+      placeholder: 'Acme Ltd',
       required: true,
     }),
     include_archived: Property.Checkbox({
       displayName: 'Include Archived',
+      description: 'Also returns archived contacts.',
       required: false,
       defaultValue: false,
     }),
     summary_only: Property.Checkbox({
-      displayName: 'Summary Only (faster, lighter)',
-      description: 'Recommended for broad searches (Search Term). Excludes heavy fields.',
+      displayName: 'Summary Only',
+      description: 'On: faster, with fewer fields.',
       required: false,
       defaultValue: true,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Pagination page (optional).',
+      description: 'Page number, starting at 1.',
       required: false,
     }),
   },
