@@ -38,7 +38,7 @@ export function ImageArtifact({
   return (
     <div
       className="max-w-full"
-      style={open ? { width: previewUtils.imageCardWidth(natural) } : undefined}
+      style={open ? { width: previewUtils.IMAGE_CARD_WIDTH } : undefined}
     >
       <ArtifactCard
         icon={ImageIcon}
