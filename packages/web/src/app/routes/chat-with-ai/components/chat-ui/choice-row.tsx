@@ -4,7 +4,7 @@ import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { cn } from '@/lib/utils';
 
 const ROW_CLASS =
-  'group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0';
+  'group flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-transparent px-3 py-2.75 text-start text-sm text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-1 focus-visible:ring-gray-8 data-quiet:focus-visible:ring-0';
 
 const SELECTED_CLASS = 'border-accent-5 bg-accent-2 hover:bg-accent-2';
 
@@ -32,8 +32,10 @@ export const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(
         onKeyDown={onKeyDown}
         className={cn(ROW_CLASS, selected && SELECTED_CLASS)}
       >
-        <ChoiceIndicator kind={kind} selected={selected} />
-        {leading}
+        <span className="flex h-5 shrink-0 items-center gap-3">
+          <ChoiceIndicator kind={kind} selected={selected} />
+          {leading}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <TextWithTooltip tooltipMessage={label}>
             <div className="line-clamp-2">{label}</div>
