@@ -2,14 +2,12 @@ import { t } from 'i18next';
 import { Mail } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { DownloadButton } from '@/components/custom/download-button';
 import { Markdown } from '@/components/prompt-kit/markdown';
 import { cn } from '@/lib/utils';
 
 import { cardMeta } from '../chat-ui/card-meta';
 
-import { ArtifactCard, ArtifactWell } from './artifact-card';
+import { ArtifactCard, artifactActions, ArtifactWell } from './artifact-card';
 import { previewUtils } from './preview-utils';
 
 export function EmailPreview({
@@ -34,24 +32,20 @@ export function EmailPreview({
   return (
     <ArtifactCard
       icon={Mail}
-      title={label ?? email.subject ?? t('Email')}
+      title={label ?? email.subject ?? t('No subject')}
       meta={cardMeta.join([
         t('Email draft'),
         email.to && t('to {recipient}', { recipient: email.to }),
       ])}
-      actions={
-        <>
-          <CopyButton value={content} variant="ghost" size="icon-sm" />
-          <DownloadButton
-            fileName={fileName}
-            textToDownload={content}
-            mimeType="text/plain"
-            extension="txt"
-            variant="ghost"
-            size="icon-sm"
-          />
-        </>
-      }
+      actions={[
+        artifactActions.copy(content),
+        artifactActions.download({
+          fileName,
+          text: content,
+          mimeType: 'text/plain',
+          extension: 'txt',
+        }),
+      ]}
       renderExpanded={streaming ? undefined : () => body}
     >
       <ArtifactWell className="bg-panel">

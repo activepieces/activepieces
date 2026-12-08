@@ -1,6 +1,6 @@
 import { t } from 'i18next';
 import { Code2, ExternalLink, FileCode2, Eye } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { DownloadButton } from '@/components/custom/download-button';
@@ -24,9 +24,11 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 export function HtmlFrame({
   html,
   className,
+  style,
 }: {
   html: string;
   className?: string;
+  style?: CSSProperties;
 }) {
   const stableHtml = useDebouncedValue(html, 250);
   return (
@@ -35,6 +37,7 @@ export function HtmlFrame({
       sandbox=""
       srcDoc={stableHtml}
       className={className ?? 'h-[360px] w-full border-0 bg-white'}
+      style={style}
     />
   );
 }

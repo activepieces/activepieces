@@ -2,21 +2,21 @@ import { t } from 'i18next';
 import { Image } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { DownloadButton } from '@/components/custom/download-button';
 import { CodeBlockCode } from '@/components/prompt-kit/code-block';
+import { useTheme } from '@/components/providers/theme-provider';
 
-import { cardMeta } from '../chat-ui/card-meta';
-
-import { ArtifactCard, ArtifactWell } from './artifact-card';
+import { ArtifactCard, artifactActions, ArtifactWell } from './artifact-card';
 import { previewUtils } from './preview-utils';
 
-function wrapSvg(svg: string): string {
-  return `<!doctype html><html><head><style>html,body{margin:0;height:100%;background:#fff}body{display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}svg{max-width:100%;max-height:100%;height:auto}</style></head><body>${svg}</body></html>`;
+function wrapSvg(svg: string, background: string): string {
+  return `<!doctype html><html><head><style>html,body{margin:0;height:100%;background:${background}}body{display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}svg{max-width:100%;max-height:100%;height:auto}</style></head><body>${svg}</body></html>`;
 }
 
+/* The drawing expects a light page; in dark mode a softer plate than pure white. */
 function SvgFrame({ svg, className }: { svg: string; className: string }) {
-  const doc = useMemo(() => wrapSvg(svg), [svg]);
+  const { resolvedTheme } = useTheme();
+  const background = resolvedTheme === 'dark' ? '#e4e4e7' : '#fff';
+  const doc = useMemo(() => wrapSvg(svg, background), [svg, background]);
   return (
     <iframe
       title={t('SVG preview')}
@@ -36,48 +36,57 @@ export function SvgPreview({
   label?: string;
   fileName?: string;
 }) {
-  const size = useMemo(
-    () => previewUtils.formatBytes(new Blob([svg]).size),
-    [svg],
+  const renderable = useMemo(() => previewUtils.isRenderableSvg(svg), [svg]);
+  const code = (
+    <ArtifactWell>
+      <CodeBlockCode
+        code={svg}
+        language="xml"
+        className="max-h-60 overflow-y-auto text-[13px] [&_pre]:break-words [&_pre]:whitespace-pre-wrap"
+      />
+    </ArtifactWell>
   );
 
   return (
     <ArtifactCard
       icon={Image}
-      title={label ?? t('SVG image')}
-      meta={cardMeta.join([label && t('SVG image'), size])}
-      actions={
-        <>
-          <CopyButton value={svg} variant="ghost" size="icon-sm" />
-          <DownloadButton
-            fileName={fileName}
-            textToDownload={svg}
-            mimeType="image/svg+xml"
-            extension="svg"
-            variant="ghost"
-            size="icon-sm"
-          />
-        </>
+      title={label ?? t('Image')}
+      meta={t('SVG')}
+      actions={[
+        artifactActions.copy(svg),
+        artifactActions.download({
+          fileName,
+          text: svg,
+          mimeType: 'image/svg+xml',
+          extension: 'svg',
+        }),
+      ]}
+      renderExpanded={
+        renderable
+          ? () => <SvgFrame svg={svg} className="h-full w-full border-0" />
+          : undefined
       }
-      renderExpanded={() => (
-        <SvgFrame svg={svg} className="h-full w-full border-0 bg-white" />
+      views={
+        renderable
+          ? {
+              preview: (
+                <ArtifactWell>
+                  <SvgFrame svg={svg} className="block h-60 w-full" />
+                </ArtifactWell>
+              ),
+              code,
+            }
+          : undefined
+      }
+    >
+      {!renderable && (
+        <>
+          <p className="text-sm text-gray-11">
+            {t("Couldn't show this image")}
+          </p>
+          {code}
+        </>
       )}
-      views={{
-        preview: (
-          <ArtifactWell>
-            <SvgFrame svg={svg} className="block h-60 w-full" />
-          </ArtifactWell>
-        ),
-        code: (
-          <ArtifactWell>
-            <CodeBlockCode
-              code={svg}
-              language="xml"
-              className="max-h-60 overflow-y-auto text-[13px] [&_pre]:break-words [&_pre]:whitespace-pre-wrap"
-            />
-          </ArtifactWell>
-        ),
-      }}
-    />
+    </ArtifactCard>
   );
 }
