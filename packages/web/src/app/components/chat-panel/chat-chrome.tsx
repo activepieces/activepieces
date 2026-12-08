@@ -90,6 +90,7 @@ export function ChatChrome() {
                   selectedId={conversationId}
                   onSelect={chatPanelUtils.showOnFullPage}
                   onCurrentDeleted={chatPanelUtils.startNewChat}
+                  onNewChat={chatPanelUtils.startNewChat}
                 />
               </div>
             </div>
@@ -288,6 +289,7 @@ function ChatPane({
                 selectedId={conversationId}
                 onSelect={openConversation}
                 onCurrentDeleted={chatPanelUtils.startNewChat}
+                onNewChat={startFresh}
               />
             </motion.div>
           )}
