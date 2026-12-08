@@ -148,10 +148,6 @@ export const gmailSearchMailAction = createAction({
       );
     }
 
-    if (context.propsValue.label) {
-      const label = context.propsValue.label;
-      queryParts.push(`label:${label.name}`);
-    }
     if (context.propsValue.category?.trim()) {
       queryParts.push(`category:${context.propsValue.category.trim()}`);
     }
@@ -186,6 +182,9 @@ export const gmailSearchMailAction = createAction({
         ...(searchQuery.trim() ? { q: searchQuery } : {}),
         maxResults: maxResults,
         includeSpamTrash: context.propsValue.include_spam_trash,
+        ...(context.propsValue.label
+          ? { labelIds: [context.propsValue.label.id] }
+          : {}),
       });
 
       const messages = searchResponse.data.messages || [];
