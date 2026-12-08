@@ -8,6 +8,7 @@ import { batchScrollEnd } from './batch-scroll-end';
 export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
   const columns = unionKeys(samples);
   const [metrics, setMetrics] = useState<TableMetrics | null>(null);
+  const [openRows, setOpenRows] = useState<Set<number>>(new Set());
 
   const measureRef = useCallback((node: HTMLDivElement | null) => {
     const table = node?.querySelector('table');
@@ -57,7 +58,7 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
 
   return (
     <div className="@container">
-      <div data-start="false" data-end="false" className="group/table relative">
+      <div data-end="false" className="group/table relative">
         <div
           ref={measureRef}
           role="region"
@@ -96,7 +97,7 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
                     title={column}
                     className={cn(
                       'sticky top-0 truncate bg-gray-2 px-3 py-2.5 text-start text-[13px] leading-5 font-medium text-gray-11',
-                      i === 0 ? 'left-0 z-20 border-r border-gray-4' : 'z-10',
+                      i === 0 ? 'start-0 z-20 border-e border-gray-4' : 'z-10',
                     )}
                   >
                     {column}
@@ -105,27 +106,50 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
               </tr>
             </thead>
             <tbody>
-              {samples.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  {columns.map((column, i) => {
-                    const text = cellText(row[column]);
-                    return (
-                      <td
-                        key={column}
-                        className={cn(
-                          'border-t border-gray-4 px-3 py-2.5 text-gray-12',
-                          i === 0 &&
-                            'sticky left-0 z-[1] border-r border-gray-4 bg-panel',
-                        )}
-                      >
-                        <div className="truncate" title={text}>
-                          {text}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {samples.map((row, rowIndex) => {
+                const open = openRows.has(rowIndex);
+                const toggle = () =>
+                  setOpenRows((prev) => {
+                    const next = new Set(prev);
+                    if (!next.delete(rowIndex)) next.add(rowIndex);
+                    return next;
+                  });
+                return (
+                  <tr
+                    key={rowIndex}
+                    className="cursor-pointer"
+                    onClick={toggle}
+                  >
+                    {columns.map((column, i) => {
+                      const text = cellText(row[column]);
+                      const Cell = i === 0 ? 'button' : 'div';
+                      return (
+                        <td
+                          key={column}
+                          className={cn(
+                            'border-t border-gray-4 px-3 py-2.5 align-top text-gray-12',
+                            i === 0 &&
+                              'sticky start-0 z-[1] border-e border-gray-4 bg-panel',
+                          )}
+                        >
+                          <Cell
+                            {...(i === 0 && {
+                              type: 'button' as const,
+                              'aria-expanded': open,
+                            })}
+                            className={cn(
+                              'block w-full text-start break-words outline-none focus-visible:ring-1 focus-visible:ring-gray-8',
+                              !open && 'line-clamp-2',
+                            )}
+                          >
+                            {text}
+                          </Cell>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -198,7 +222,7 @@ const OPENED_ROWS = 6;
 const BORDER_HEIGHT = 2;
 const OTHER_COLUMN_WIDTH = 120;
 const FADE_CLASS =
-  'pointer-events-none absolute right-[calc(var(--scrollbar-y,0px)+1px)] w-8 bg-linear-to-l to-transparent opacity-0 transition-opacity duration-(--dur-micro) group-data-[end=true]/table:opacity-100 motion-reduce:transition-none';
+  'pointer-events-none absolute end-[calc(var(--scrollbar-y,0px)+1px)] w-8 bg-linear-to-l rtl:bg-linear-to-r to-transparent opacity-0 transition-opacity duration-(--dur-micro) group-data-[end=true]/table:opacity-100 motion-reduce:transition-none';
 const FIRST_COLUMN_CLASS = 'w-[160px] @min-[480px]:w-[220px]';
 
 type BatchApprovalTableProps = {
