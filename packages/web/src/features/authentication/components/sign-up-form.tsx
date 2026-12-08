@@ -75,7 +75,7 @@ const SignUpForm = ({
     defaultValues: {
       newsLetter: false,
       password: '',
-      email: searchParams.get('email') || defaultEmail,
+      email: defaultEmail || searchParams.get('email') || '',
     },
   });
   const websiteName = flagsHooks.useWebsiteBranding()?.websiteName;

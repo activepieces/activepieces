@@ -39,7 +39,7 @@ test.describe('Sign-in refused', { tag: ['@feature:sign-in-refused', '@surface']
     const refusedPage = new SignInRefusedPage(page);
     await refusedPage.fakeRefusal({ endpoint: 'sign-up', refusal: {} });
 
-    await refusedPage.submitSignUp({ email: EMAIL, password: PASSWORD });
+    await refusedPage.submitSignUp({ urlEmail: INVITED_EMAIL, email: EMAIL, password: PASSWORD });
 
     await expect(refusedPage.heading("You can't sign up this way")).toBeVisible();
     await refusedPage.goBack();
@@ -69,3 +69,4 @@ test.describe('Sign-in refused', { tag: ['@feature:sign-in-refused', '@surface']
 const PLATFORM_NAME = 'E2E Refusing Corp';
 const EMAIL = process.env.E2E_EMAIL ?? DEFAULT_EMAIL;
 const PASSWORD = 'E2e-Refused-Pass-1!';
+const INVITED_EMAIL = 'invited@e2e-refusing-corp.com';

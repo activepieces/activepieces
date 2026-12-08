@@ -31,8 +31,8 @@ export class SignInRefusedPage extends AuthenticationPage {
     await this.page.keyboard.type(FAKE_CODE);
   }
 
-  async submitSignUp(params: { email: string; password: string }) {
-    await this.page.goto(`${this.signUpUrl}?email=${encodeURIComponent(params.email)}`);
+  async submitSignUp(params: { urlEmail: string; email: string; password: string }) {
+    await this.page.goto(`${this.signUpUrl}?email=${encodeURIComponent(params.urlEmail)}`);
     const signUpEmail = this.page.getByTestId('sign-up-email');
     const usePassword = this.page.getByTestId('auth-use-password');
     await signUpEmail.or(usePassword).waitFor();
