@@ -99,3 +99,12 @@ describe('crowdinRename.renameExitCodeOf', () => {
         expect(crowdinRename.renameExitCodeOf({ totals: noRenames })).toBe(0)
     })
 })
+
+describe('crowdinRename.afterSyncExitCodeOf', () => {
+    it('passes when pre-translations are still running and fails only when something failed', () => {
+        const nothingFailed = { restored: 0, keptBySync: 0, notSynced: 0, preTranslated: 0, stillRunning: 2, failed: 0 }
+
+        expect(crowdinRename.afterSyncExitCodeOf({ totals: nothingFailed })).toBe(0)
+        expect(crowdinRename.afterSyncExitCodeOf({ totals: { ...nothingFailed, failed: 1 } })).toBe(1)
+    })
+})
