@@ -115,16 +115,18 @@ async function pollRecentMessages({
 
   // construct query
   const query = ['has:attachment'];
+  const extension = props.filenameExtension
+    ?.trim()
+    .replace(/^\./, '')
+    .toLowerCase();
   const maxResults = lastFetchEpochMS === 0 ? 5 : 20;
   const afterUnixSeconds = Math.floor(lastFetchEpochMS / 1000);
 
   if (props.from) query.push(`from:(${props.from})`);
   if (props.to) query.push(`to:(${props.to})`);
   if (props.subject) query.push(`subject:(${props.subject})`);
-  if (props.label) query.push(`label:${props.label.name}`);
   if (props.category) query.push(`category:${props.category}`);
-  if (props.filenameExtension)
-    query.push(`filename:${props.filenameExtension}`);
+  if (extension) query.push(`filename:${extension}`);
   if (afterUnixSeconds != null && afterUnixSeconds > 0)
     query.push(`after:${afterUnixSeconds}`);
 
@@ -133,6 +135,7 @@ async function pollRecentMessages({
     userId: 'me',
     q: query.join(' '),
     maxResults,
+    ...(props.label ? { labelIds: [props.label.id] } : {}),
   });
 
   // Reverse to process oldest-first so partial progress doesn't skip messages
@@ -154,7 +157,14 @@ async function pollRecentMessages({
       );
 
       const { attachments, ...restOfParsedMailResponse } = parsedMailResponse;
-      const parsedAttachments = await convertAttachment(attachments, files);
+      const parsedAttachments = await convertAttachment(
+        extension
+          ? attachments.filter((attachment) =>
+              attachment.filename?.toLowerCase().endsWith(`.${extension}`)
+            )
+          : attachments,
+        files
+      );
 
       for (const attachment of parsedAttachments) {
         pollingResponse.push({
