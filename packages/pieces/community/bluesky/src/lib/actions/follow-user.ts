@@ -19,7 +19,7 @@ export const followUser = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.actorProperty({ description: 'Handle (alice.bsky.social), DID or profile link of the account to follow.' }),
+    actor: blueskyProps.actorProperty({ description: 'Handle, DID or profile link of the account to follow.' }),
   },
   async run({ auth, propsValue }) {
     blueskyRefs.parseActorInput(propsValue.actor);

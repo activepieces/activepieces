@@ -79,6 +79,13 @@ export const grist = createPiece({
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.props.apiKey}`,
       }),
+      props: {
+        url: {
+          description:
+            "Full URL, or a path relative to your Grist site's API address.",
+          placeholder: '/orgs/current/workspaces',
+        },
+      },
     }),
   ],
   triggers: [gristNewRecordTrigger, gristUpdatedRecordTrigger],
