@@ -1,0 +1,278 @@
+import {
+  BreakingChangeEdition,
+  BreakingChangeImpact,
+  BreakingChangeInstallMethod,
+  GetDiagnosticsResponse,
+  GetSystemHealthChecksResponse,
+  ReleaseFeedStatus,
+  ReleaseKind,
+  UpgradeInstallMethod,
+  UpgradeNoteStatus,
+  UpgradeReport,
+  UpgradeReportItem,
+  UpgradeReportItemStatus,
+  UpgradeReportRelease,
+} from '@activepieces/shared';
+import { describe, expect, it } from 'vitest';
+
+import {
+  FeedProblem,
+  upgradesUtils,
+} from '@/app/routes/platform/infra/upgrades/lib/upgrades-utils';
+
+describe('upgradesUtils.notesForReview', () => {
+  it('keeps notes for this edition, drops built-in check items and orders by impact, then release', () => {
+    const report = buildReport({
+      items: [
+        item({ noteId: 'removed', release: '0.95.0', impact: BreakingChangeImpact.FEATURE_REMOVED }),
+        item({ noteId: 'late-blocker', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+        item({ noteId: 'early-blocker', release: '0.95.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+        item({ noteId: 'no-impact', release: '0.95.0' }),
+        item({ noteId: 'ce-only', release: '0.95.0', affects: { editions: [BreakingChangeEdition.CE] } }),
+        item({ noteId: 'built-in/migrations/0.95.0', release: '0.95.0', impact: BreakingChangeImpact.FLOWS_MAY_FAIL }),
+        item({ noteId: 'built-in/statement-timeout', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+      ],
+    });
+
+    expect(ids({ report })).toEqual(['early-blocker', 'late-blocker', 'removed', 'no-impact']);
+  });
+
+  it('moves notes marked done or not applicable below the open ones', () => {
+    const report = buildReport({
+      items: [
+        item({ noteId: 'done-blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, status: UpgradeNoteStatus.DONE }),
+        item({ noteId: 'open-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES }),
+      ],
+    });
+
+    expect(ids({ report })).toEqual(['open-behavior', 'done-blocker']);
+  });
+
+  it('narrows by install method only when the note names methods and the method is detected', () => {
+    const helmOnly = { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] };
+    const composeOnly = { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.COMPOSE] };
+    const items = [item({ noteId: 'helm', affects: helmOnly }), item({ noteId: 'compose', affects: composeOnly }), item({ noteId: 'every' })];
+
+    expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.KUBERNETES }) })).toEqual(['every', 'helm']);
+    expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.COMPOSE }) })).toEqual(['compose', 'every']);
+    expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.OTHER }) })).toEqual(['compose', 'every', 'helm']);
+  });
+});
+
+describe('upgradesUtils.whatYouNeedToDo', () => {
+  it('returns the section under the heading, up to the next heading of the same level', () => {
+    const body = 'Context first.\n\n#### What you need to do\n\nRename `A` to `B`.\n\n```sh\nexport B=1\n```\n\n#### Background\n\nWhy it changed.';
+
+    expect(upgradesUtils.whatYouNeedToDo({ body })).toBe('Rename `A` to `B`.\n\n```sh\nexport B=1\n```');
+  });
+
+  it('keeps deeper headings inside the section and returns the whole body when the heading is missing', () => {
+    expect(upgradesUtils.whatYouNeedToDo({ body: '## What you need to do\nStep one.\n### Helm\nSet a value.\n## Next\nNo.' })).toBe('Step one.\n### Helm\nSet a value.');
+    expect(upgradesUtils.whatYouNeedToDo({ body: '  Only prose.  ' })).toBe('Only prose.');
+  });
+
+  it('does not end the section at a shell comment inside a code block', () => {
+    const body = '#### What you need to do\n\n```sh\n# rename it\nexport B=1\n```\n\nThen restart.\n#### Background\nNo.';
+
+    expect(upgradesUtils.whatYouNeedToDo({ body })).toBe('```sh\n# rename it\nexport B=1\n```\n\nThen restart.');
+  });
+});
+
+describe('upgradesUtils.releasesInRange', () => {
+  it('keeps releases up to the target, newest first, and drops a release candidate that is not the target', () => {
+    const releases = [release({ tag: '0.97.0' }), release({ tag: '0.96.0' }), release({ tag: '0.96.0-rc.1', kind: ReleaseKind.RC }), release({ tag: '0.95.1' })];
+
+    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0' }) }).map((r) => r.tag)).toEqual(['0.96.0', '0.95.1']);
+    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0-rc.1' }) }).map((r) => r.tag)).toEqual(['0.96.0-rc.1', '0.95.1']);
+  });
+});
+
+describe('upgradesUtils.isUpToDate and feedProblem', () => {
+  it('says up to date only when nothing is newer and the feed is fresh', () => {
+    expect(upgradesUtils.isUpToDate({ report: buildReport({ target: RUNNING }) })).toBe(true);
+    expect(upgradesUtils.isUpToDate({ report: buildReport({ target: RUNNING, stale: true }) })).toBe(false);
+    expect(upgradesUtils.isUpToDate({ report: buildReport({ target: '0.96.0' }) })).toBe(false);
+  });
+
+  it('names the feed problem from the feed status and freshness', () => {
+    expect(upgradesUtils.feedProblem({ report: buildReport({}) })).toBeNull();
+    expect(upgradesUtils.feedProblem({ report: buildReport({ stale: true }) })).toBe(FeedProblem.NOT_REACHED_SINCE);
+    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNREACHABLE }) })).toBe(FeedProblem.NOT_REACHED_SINCE);
+    expect(upgradesUtils.feedProblem({ report: buildReport({ fetchedAt: null, stale: true }) })).toBe(FeedProblem.NEVER_REACHED);
+    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.SIGNATURE_INVALID }) })).toBe(FeedProblem.SIGNATURE_INVALID);
+    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNVERIFIED }) })).toBe(FeedProblem.UNVERIFIED);
+  });
+});
+
+describe('upgradesUtils.supportText', () => {
+  it('lists versions, infra, feed, target and note counts, with no URL or secret', () => {
+    const report = buildReport({
+      target: '0.96.0',
+      items: [
+        item({ noteId: 'a', impact: BreakingChangeImpact.FLOWS_FAIL }),
+        item({ noteId: 'b', impact: BreakingChangeImpact.FLOWS_FAIL, status: UpgradeNoteStatus.DONE }),
+        item({ noteId: 'c' }),
+      ],
+    });
+    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    const text = upgradesUtils.supportText({ report, notes, health: HEALTH, diagnostics: DIAGNOSTICS });
+
+    expect(text.split('\n')).toEqual([
+      `Running version: ${RUNNING}`,
+      `Image digest: ${DIGEST}`,
+      'Install method: kubernetes (detected)',
+      'App version: 0.95.0',
+      'App instances: 2 (0.95.0)',
+      'Workers: 3, 1 on another version (0.94.2)',
+      'Postgres: 16.4',
+      'Redis: 7.2.5',
+      'pgvector: 0.8.0',
+      'Release feed: ok, fetched 2026-12-08T09:00:00.000Z',
+      'Target: 0.96.0',
+      'Notes to review: blocks-upgrade 0, flows-fail 2, flows-may-fail 0, behavior-changes 0, feature-removed 0, no impact set 1',
+      'Marked done or not applicable: 1',
+    ]);
+    expect(text).not.toMatch(/https?:|s3\.internal|secret/i);
+  });
+
+  it('writes unknown for anything health or diagnostics could not answer', () => {
+    const text = upgradesUtils.supportText({ report: buildReport({ digest: null }), notes: [], health: null, diagnostics: null });
+
+    expect(text).toContain('Image digest: unknown');
+    expect(text).toContain('Workers: unknown');
+    expect(text).toContain('Postgres: unknown');
+  });
+});
+
+function ids({ report }: { report: UpgradeReport }): string[] {
+  return upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }).map((note) => note.noteId);
+}
+
+function buildReport({
+  items = [],
+  releases = [],
+  target = RUNNING,
+  installMethod = UpgradeInstallMethod.KUBERNETES,
+  feedStatus = ReleaseFeedStatus.OK,
+  fetchedAt = '2026-12-08T09:00:00.000Z',
+  stale = false,
+  digest = DIGEST,
+}: {
+  items?: UpgradeReportItem[];
+  releases?: UpgradeReportRelease[];
+  target?: string;
+  installMethod?: UpgradeInstallMethod;
+  feedStatus?: ReleaseFeedStatus;
+  fetchedAt?: string | null;
+  stale?: boolean;
+  digest?: string | null;
+}): UpgradeReport {
+  return {
+    runningTag: RUNNING,
+    runningImageDigest: digest,
+    latestTag: '0.96.0',
+    hotfixTag: null,
+    target,
+    checkedAt: '2026-12-08T09:00:00.000Z',
+    installMethod,
+    feedStatus,
+    feedFreshness: { fetchedAt, ageSeconds: fetchedAt === null ? null : 60, stale },
+    items,
+    releases,
+  };
+}
+
+function item({
+  noteId,
+  release = '0.96.0',
+  impact,
+  affects = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE] },
+  status,
+}: {
+  noteId: string;
+  release?: string;
+  impact?: BreakingChangeImpact;
+  affects?: UpgradeReportItem['affects'];
+  status?: UpgradeNoteStatus;
+}): UpgradeReportItem {
+  return {
+    noteId,
+    release,
+    title: noteId,
+    ...(impact ? { impact } : {}),
+    affects,
+    status: UpgradeReportItemStatus.REVIEW,
+    findings: [],
+    ...(status
+      ? {
+          noteStatus: {
+            noteId,
+            status,
+            note: null,
+            matchCountAtChange: 0,
+            statusChangedBy: null,
+            statusChangedAt: '2026-12-08T09:00:00.000Z',
+          },
+        }
+      : {}),
+  };
+}
+
+function release({ tag, kind = ReleaseKind.MINOR }: { tag: string; kind?: ReleaseKind }): UpgradeReportRelease {
+  return { tag, kind, releasedAt: '2026-12-01T00:00:00.000Z', notes: [] };
+}
+
+const RUNNING = '0.95.0';
+const DIGEST = `sha256:${'c'.repeat(64)}`;
+
+const HEALTH: GetSystemHealthChecksResponse = {
+  latestVersion: '0.96.0',
+  hotfixOnYourLine: null,
+  releaseFeedStatus: ReleaseFeedStatus.OK,
+  runningTag: RUNNING,
+  appCpu: true,
+  appRam: true,
+  disk: true,
+  workerCpu: true,
+  workerRam: true,
+  database: true,
+  release: { current: '0.95.0', workers: { total: 3, versionMismatched: 1, mismatchedVersions: ['0.94.2'] } },
+  backgroundMigrations: { pendingCount: 0, completedCount: 0, error: null, failedMigration: null },
+};
+
+const DIAGNOSTICS: GetDiagnosticsResponse = {
+  database: { ok: true, latencyMs: 2 },
+  redis: { ok: true, latencyMs: 1 },
+  storage: { ok: true, latencyMs: null },
+  config: {
+    executionMode: 'SANDBOX_CODE_ONLY',
+    fileStorageLocation: 'S3',
+    sandboxMemoryLimitKb: null,
+    s3SignedUrls: true,
+    s3Endpoint: 'https://s3.internal.example.com',
+    s3Region: 'eu-west-1',
+    projectRateLimiterEnabled: null,
+    defaultConcurrentJobsLimit: null,
+  },
+  versions: { postgres: '16.4', redis: '7.2.5', pgvector: '0.8.0' },
+  apps: {
+    count: 2,
+    instances: [appInstance(), appInstance()],
+  },
+  workers: { count: 3, machines: [] },
+};
+
+function appInstance(): GetDiagnosticsResponse['apps']['instances'][number] {
+  return {
+    hostname: 'app-1',
+    version: '0.95.0',
+    cpuCores: 2,
+    cpuUsagePercentage: 10,
+    ramTotalBytes: 1,
+    ramUsagePercentage: 10,
+    diskPercentage: 10,
+    eventLoopDelayMs: 1,
+    updated: '2026-12-08T09:00:00.000Z',
+  };
+}

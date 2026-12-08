@@ -44,6 +44,9 @@ Only jobs in the GitHub environment `release-feed`. Its deployment rules allow b
 - `POST /v1/upgrades/report/refresh` runs again at most once a minute per platform. Runs take a distributed lock, so concurrent requests share one run, and a check that errors keeps its previous result.
 - `upgrade_note_status` holds Done / Not applicable per platform and note id. No row means open. A run that finds more matches than `matchCountAtChange` deletes the row (reopen), and a run after an upgrade deletes the rows of notes at or below the new running version. Every change is the `upgrade.note.status.updated` audit event.
 
+- Without `target` the report picks the newest release (or the hotfix on the running line, whichever is higher), and the running tag when nothing is newer. It also carries the running image digest from the feed, each note's `body` and every newer release (`releases`, newest first) for the target picker and the Release notes drawer.
+- The Upgrades page (`/platform/upgrades`, self-hosted EE only) reads only the report. It hides built-in check items (`built-in/...`) and filters notes by `affects` itself: edition always, install method only when the note names methods and the method was detected. Copy for support fetches `/v1/health/system` and `/v1/health/diagnostics` on click.
+
 ## Gotchas
 - **R2 has no object ACLs.** Don't send `x-amz-acl`; the custom domain makes the bucket public.
 - **SigV4 region is `auto`**, with path-style URLs on the account endpoint. Cloudflare documents `us-east-1` as an alias.

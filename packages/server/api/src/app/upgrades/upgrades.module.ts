@@ -36,7 +36,7 @@ const GetUpgradeReportRouteConfig = {
     },
     schema: {
         tags: ['upgrades'],
-        description: 'Returns the upgrade checks of every release note between the running version and the target from the last check run, running them again when that run is older than 24 h or the release feed changed',
+        description: 'Returns the upgrade checks of every release note between the running version and the target (the newest release when none is given) from the last check run, running them again when that run is older than 24 h or the release feed changed',
         querystring: GetUpgradeReportRequest,
         response: {
             200: UpgradeReport,

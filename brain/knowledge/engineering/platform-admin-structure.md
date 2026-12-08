@@ -54,7 +54,7 @@ Six groups, named for the job. The regroup renamed no page; see Naming for the p
 | **Catalogue** | Pieces (Pieces, Piece Sets) · Templates · AI Center (Providers, Capabilities) |
 | **Security** | Single Sign On · Secret Managers · Audit Logs (Events, Event Streaming) |
 | **Developers** | API Keys · Embedding · MCP Server (Connection, Tools, Activity) |
-| **Operations** | Workers (Health, Worker groups) · Health (System Health, Runs Health, Queue Health) · Triggers |
+| **Operations** | Workers (Health, Worker groups) · Health (System Health, Runs Health, Queue Health) · Upgrades (self-hosted EE only) · Triggers |
 | **Account** | General · Billing & subscription · Usage · Configurations (not on Cloud) |
 
 ## Sidebar behaviour — Applied
