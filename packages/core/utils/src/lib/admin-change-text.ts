@@ -22,6 +22,7 @@ export const adminChangeText = {
     valueAllModels: translationKey('All models'),
     valueSharedWorkers: translationKey('Shared workers'),
     valueNotSet: translationKey('Not set'),
+    valueGeneratedKey: translationKey('New key made from the name'),
     valueRemoved: translationKey('Removed'),
     valueHidden: translationKey('Hidden'),
     valueShown: translationKey('Shown'),
@@ -178,6 +179,7 @@ export const adminChangeText = {
     newMembersGetOne: translationKey('New members get one too.'),
 
     pieceSetName: translationKey('Name'),
+    pieceSetKey: translationKey('Key'),
     piecesAllowed: translationKey('Allow'),
     piecesHidden: translationKey('Hide'),
     actionsIn: translationKey('{piece} actions'),
