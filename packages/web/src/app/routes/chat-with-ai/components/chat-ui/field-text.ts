@@ -51,10 +51,8 @@ function readable(raw: unknown): boolean {
 
 function fileNames(raw: unknown): string[] | null {
   const items = Array.isArray(raw) ? raw : [raw];
-  const names = items.map(fileName);
-  return items.length > 0 && names.every((name) => name !== undefined)
-    ? (names as string[])
-    : null;
+  const names = items.flatMap((item) => fileName(item) ?? []);
+  return items.length > 0 && names.length === items.length ? names : null;
 }
 
 function fileName(item: unknown): string | undefined {

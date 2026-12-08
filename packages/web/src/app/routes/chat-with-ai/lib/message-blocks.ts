@@ -31,7 +31,12 @@ export function buildMessageBlocks({
   isStreaming: boolean;
   toolCallMeta: Record<string, ToolCallMeta>;
   claimedBuildIds: ReadonlySet<string>;
-}): { blocks: MessageBlock[]; hasContent: boolean; sources: SourceItem[] } {
+}): {
+  blocks: MessageBlock[];
+  hasContent: boolean;
+  sources: SourceItem[];
+  approvalShowingId: string | undefined;
+} {
   const result: MessageBlock[] = [];
   let currentThinking: (MessageBlock & { kind: 'thinking' }) | null = null;
   let hasText = false;
@@ -299,6 +304,7 @@ export function buildMessageBlocks({
     blocks: groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming)),
     hasContent: hasText,
     sources,
+    approvalShowingId,
   };
 }
 
@@ -349,16 +355,6 @@ export function isLiveThinking({
   isOpen: boolean;
 }): boolean {
   return isStreaming && !isOpen && blockIndex === blockCount - 1;
-}
-
-export function isCardGroupOpenByDefault({
-  cards,
-  toolCallMeta,
-}: {
-  cards: OutcomeCardBlock[];
-  toolCallMeta: Record<string, ToolCallMeta>;
-}): boolean {
-  return countFailedReceipts({ cards, toolCallMeta }) > 0;
 }
 
 function pickBatchProgress({

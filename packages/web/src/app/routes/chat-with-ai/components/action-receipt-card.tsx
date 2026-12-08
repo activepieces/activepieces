@@ -35,10 +35,8 @@ export function ActionReceiptCard({
   const failed = receipt.status === 'failed';
   const output = useMemo(() => tryParseJson(receipt.output), [receipt.output]);
   const reason = failed ? cardMeta.reason(receipt.errorMessage) : undefined;
-  const details = [failed ? reason : output].filter(
-    (part) => !isEmptyOutput(part),
-  );
-  const foldable = details.length > 0;
+  const detail = failed ? reason : output;
+  const foldable = !isEmptyOutput(detail);
   const [open, setOpen] = useState(false);
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(receipt.pieceName),
@@ -106,9 +104,7 @@ export function ActionReceiptCard({
           <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
             <div className="pt-3">
               <div className="flex flex-col gap-2">
-                {details.map((detail, index) => (
-                  <Detail key={index} detail={detail} />
-                ))}
+                <Detail detail={detail} />
               </div>
             </div>
           </CollapsibleContent>
@@ -129,11 +125,7 @@ function Detail({ detail }: { detail: unknown }) {
 }
 
 function isFlatObject(value: unknown): value is Record<string, unknown> {
-  return (
-    isObject(value) &&
-    !Array.isArray(value) &&
-    Object.values(value).every(fieldText.readable)
-  );
+  return isObject(value) && Object.values(value).every(fieldText.readable);
 }
 
 function formatTimestamp(timestamp: string): string {

@@ -143,7 +143,9 @@ function ChatBoxContent({
     onTitleUpdate,
     onConversationCreated,
     onTurnEnd: () => {
-      void queryClient.invalidateQueries({ queryKey: ['chat-card-flow'] });
+      queryClient
+        .invalidateQueries({ queryKey: ['chat-card-flow'] })
+        .catch(() => undefined);
       onTurnEnd?.();
     },
     onConversationMissing,

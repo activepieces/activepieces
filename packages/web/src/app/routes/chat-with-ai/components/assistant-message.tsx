@@ -31,10 +31,8 @@ import { cn } from '@/lib/utils';
 import {
   buildMessageBlocks,
   countFailedReceipts,
-  findShowingApprovalId,
   getLastThinkingSegment,
   isLiveThinking,
-  isCardGroupOpenByDefault,
   MessageBlock,
   OutcomeCardBlock,
 } from '../lib/message-blocks';
@@ -50,6 +48,7 @@ import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
 import { CardSkeleton } from './card-skeletons';
+import { cardMeta } from './chat-ui/card-meta';
 import { ChatLine } from './chat-ui/chat-line';
 import { ChatStatusIcon } from './chat-ui/chat-status';
 import { ConnectionPickerCard } from './connection-picker-card';
@@ -107,7 +106,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const toolCallMeta = useChatStoreContext((s) => s.toolCallMeta);
   const reduced = useReducedMotion();
 
-  const { blocks, hasContent, sources } = useMemo(
+  const { blocks, hasContent, sources, approvalShowingId } = useMemo(
     () =>
       buildMessageBlocks({
         parts: message.parts,
@@ -161,6 +160,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         <div className="min-w-0 flex-1">
           <MessageBlocks
             blocks={blocks}
+            approvalShowingId={approvalShowingId}
             isStreaming={isStreaming}
             message={message}
             toolCallMeta={toolCallMeta}
@@ -282,6 +282,7 @@ function formatDuration(ms: number): string {
 
 function MessageBlocks({
   blocks,
+  approvalShowingId,
   isStreaming,
   message,
   toolCallMeta,
@@ -294,6 +295,7 @@ function MessageBlocks({
   isResumed = false,
 }: {
   blocks: MessageBlock[];
+  approvalShowingId: string | undefined;
   isStreaming: boolean;
   message: ChatUIMessage;
   toolCallMeta: Record<string, ToolCallMeta>;
@@ -307,10 +309,6 @@ function MessageBlocks({
 }) {
   const lastThinkingIdx = blocks.findLastIndex((b) => b.kind === 'thinking');
   const lastTextIdx = blocks.findLastIndex((b) => b.kind === 'text');
-  const approvalShowingId = findShowingApprovalId({
-    parts: message.parts,
-    toolCallMeta,
-  });
   const hasActiveDisplayCard = blocks.some(
     (b) => b.kind === 'display-tool' && b.part.state === 'input-available',
   );
@@ -553,6 +551,7 @@ function MessageBlocks({
                     resultBlocks.length > 0 ? (
                       <MessageBlocks
                         blocks={resultBlocks}
+                        approvalShowingId={approvalShowingId}
                         isStreaming={isStreaming}
                         message={message}
                         toolCallMeta={toolCallMeta}
@@ -567,6 +566,7 @@ function MessageBlocks({
                     children.length > 0 ? (
                       <MessageBlocks
                         blocks={children}
+                        approvalShowingId={approvalShowingId}
                         isStreaming={isStreaming}
                         message={message}
                         toolCallMeta={toolCallMeta}
@@ -637,14 +637,12 @@ function CardGroup({
   const failed = countFailedReceipts({ cards, toolCallMeta });
   const receiptsOnly = cards.every((card) => card.kind === 'action-receipt');
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? isCardGroupOpenByDefault({ cards, toolCallMeta });
-  const summary = [
+  const open = userOpen ?? failed > 0;
+  const summary = cardMeta.join([
     cards.length - failed > 0 &&
       t('{count} done', { count: cards.length - failed }),
     failed > 0 && t('{count} failed', { count: failed }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ]);
   return (
     <div className="py-2">
       <Collapsible open={open} onOpenChange={setUserOpen}>

@@ -1,16 +1,21 @@
+import { unique } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { CSSProperties, useCallback, useState } from 'react';
+import { CSSProperties, useCallback, useMemo, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
 import { batchScrollEnd } from './batch-scroll-end';
 import { fieldText } from './field-text';
+import { rowToggle } from './row-toggle';
 
 export function BatchApprovalTable({
   samples,
   labels,
 }: BatchApprovalTableProps) {
-  const columns = unionKeys(samples);
+  const columns = useMemo(() => unionKeys(samples), [samples]);
+  const tableStyle: CSSProperties & Record<'--others', string> = {
+    '--others': `${(columns.length - 1) * OTHER_COLUMN_WIDTH}px`,
+  };
   const [metrics, setMetrics] = useState<TableMetrics | null>(null);
   const [openRows, setOpenRows] = useState<Set<number>>(new Set());
 
@@ -78,11 +83,7 @@ export function BatchApprovalTable({
         >
           <table
             aria-label={t('Items to approve')}
-            style={
-              {
-                '--others': `${(columns.length - 1) * OTHER_COLUMN_WIDTH}px`,
-              } as CSSProperties
-            }
+            style={tableStyle}
             className="w-[calc(160px+var(--others))] min-w-full @min-[480px]:w-[calc(220px+var(--others))] table-fixed border-separate border-spacing-0 text-sm"
           >
             <colgroup>
@@ -115,11 +116,9 @@ export function BatchApprovalTable({
               {samples.map((row, rowIndex) => {
                 const open = openRows.has(rowIndex);
                 const toggle = () =>
-                  setOpenRows((prev) => {
-                    const next = new Set(prev);
-                    if (!next.delete(rowIndex)) next.add(rowIndex);
-                    return next;
-                  });
+                  setOpenRows((prev) =>
+                    rowToggle.toggle({ rows: prev, row: rowIndex }),
+                  );
                 return (
                   <tr
                     key={rowIndex}
@@ -213,13 +212,9 @@ function measureTable({
 }
 
 function unionKeys(samples: Record<string, unknown>[]): string[] {
-  const keys: string[] = [];
-  for (const sample of samples) {
-    for (const key of Object.keys(sample)) {
-      if (key !== 'auth' && !keys.includes(key)) keys.push(key);
-    }
-  }
-  return keys;
+  return unique(samples.flatMap((sample) => Object.keys(sample))).filter(
+    (key) => key !== 'auth',
+  );
 }
 
 const OPENED_ROWS = 6;

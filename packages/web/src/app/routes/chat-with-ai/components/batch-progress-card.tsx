@@ -1,6 +1,6 @@
 import { BatchProgressData } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { statusColors } from '@/lib/status-colors';
@@ -12,6 +12,7 @@ import { normalizePieceName } from '../lib/message-parsers';
 import { CardEnter } from './chat-ui/card-enter';
 import { cardMeta } from './chat-ui/card-meta';
 import { ChatStatusText } from './chat-ui/chat-status';
+import { rowToggle } from './chat-ui/row-toggle';
 import {
   StatusCard,
   StatusCardHeader,
@@ -34,9 +35,13 @@ export function BatchProgressCard({
   });
   const hasFailures = progress.failed > 0;
   const counted = stopped || (progress.done && hasFailures);
-  const failedResults = progress.results
-    .filter((r) => !r.success)
-    .sort((a, b) => a.index - b.index);
+  const failedResults = useMemo(
+    () =>
+      progress.results
+        .filter((r) => !r.success)
+        .sort((a, b) => a.index - b.index),
+    [progress.results],
+  );
 
   return (
     <CardEnter animate={animate}>
@@ -204,11 +209,9 @@ function FailedRows({ results }: { results: BatchProgressData['results'] }) {
             aria-expanded={open}
             onClick={() => {
               if (window.getSelection()?.toString()) return;
-              setOpenRows((prev) => {
-                const next = new Set(prev);
-                if (!next.delete(r.index)) next.add(r.index);
-                return next;
-              });
+              setOpenRows((prev) =>
+                rowToggle.toggle({ rows: prev, row: r.index }),
+              );
             }}
             className={cn(
               'flex gap-3 border-b border-gray-4 py-2.5 text-start outline-none last:border-b-0 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-gray-8',
