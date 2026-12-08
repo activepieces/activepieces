@@ -1,4 +1,9 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  TriggerStrategy,
+  createTrigger,
+} from '@activepieces/pieces-framework';
 import { WebhookInformation, jotformCommon } from '../common';
 import { jotformAuth } from '../auth';
 
@@ -24,6 +29,11 @@ export const newSubmission = createTrigger({
     your_message: '¡Ay, caramba!',
   },
   props: {
+    info: Property.MarkDown({
+      value:
+        'Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.',
+      variant: MarkdownVariant.INFO,
+    }),
     formId: jotformCommon.form,
   },
   async onEnable(context) {
