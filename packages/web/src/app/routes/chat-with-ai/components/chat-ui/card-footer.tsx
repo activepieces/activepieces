@@ -9,10 +9,7 @@ export function CardFooter({ leading, onBack, primary }: CardFooterProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       {leading && (
-        <CardTextButton
-          disabled={leading.disabled}
-          onClick={leading.onClick}
-        >
+        <CardTextButton disabled={leading.disabled} onClick={leading.onClick}>
           {leading.label}
         </CardTextButton>
       )}
