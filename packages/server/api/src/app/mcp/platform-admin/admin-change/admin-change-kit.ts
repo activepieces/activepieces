@@ -27,6 +27,13 @@ function summary({ risk, page, headline, done, verb, consequences = [], groups =
     if (changes && kept.length === 0) {
         refuse('Nothing would change: every value sent is already set. Tell the user it is already done.')
     }
+    if (kept.length > 1) {
+        refuse(`This mixes ${kept.length} kinds of change. Send them as separate calls, one each: ${kept.map((item) => item.title?.key).join(', ')}.`)
+    }
+    const rowCount = kept.flatMap((item) => item.rows).length
+    if (rowCount > MAX_ROWS) {
+        refuse(`This changes ${rowCount} settings at once. Send at most ${MAX_ROWS} per call, and send the rest as separate calls.`)
+    }
     const effects = consequences.filter((item): item is AdminChangeText => item !== false && !isNil(item))
     return { v: 1, risk, headline, done, verb, consequences: effects, warning: warning && effects.length > 0, groups: kept, page }
 }
@@ -78,6 +85,7 @@ export const kit = {
 }
 
 const MAX_LIST_ITEMS = 50
+const MAX_ROWS = 3
 
 type SummaryParams = {
     risk: AdminChangeRisk

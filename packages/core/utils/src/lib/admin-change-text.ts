@@ -1,5 +1,3 @@
-// Keys for the admin change card. The server picks a key and fills its params; the web renders t(key, params).
-// i18n:extract treats translationKey('...') like t('...') (packages/web/i18next-parser.config.js), so keep each value wrapped.
 function translationKey<K extends string>(key: K): K {
     return key
 }
@@ -20,12 +18,10 @@ export const adminChangeText = {
     verbCopy: translationKey('Copy'),
     verbStop: translationKey('Stop sending'),
 
-    valueDefault: translationKey('Default'),
     valueOff: translationKey('Off'),
     valueAllModels: translationKey('All models'),
     valueSharedWorkers: translationKey('Shared workers'),
     valueNotSet: translationKey('Not set'),
-    valueAdded: translationKey('Added'),
     valueRemoved: translationKey('Removed'),
     valueHidden: translationKey('Hidden'),
     valueShown: translationKey('Shown'),
@@ -203,9 +199,9 @@ export const adminChangeText = {
     assignedPieceSet: translationKey('Moved {count, plural, =1 {1 project} other {# projects}} to the {set} piece set'),
     unassignPieceSet: translationKey('Move {project} from the {set} set back to Default'),
     unassignedPieceSet: translationKey('Moved {project} from the {set} set back to Default'),
-    deletePiece: translationKey('Delete the custom piece {piece} ({version})'),
-    deletedPiece: translationKey('Deleted the custom piece {piece} ({version})'),
-    pieceUnused: translationKey('No flows use it.'),
+    deletePiece: translationKey('Delete the custom piece {piece}'),
+    deletedPiece: translationKey('Deleted the custom piece {piece}'),
+    pieceVersionsGone: translationKey('{count, plural, =1 {Its 1 version is removed.} other {All # versions are removed.}}'),
 
     renameConnection: translationKey('Rename the global connection “{name}”'),
     renamedConnection: translationKey('Renamed the global connection to “{newName}”'),
@@ -224,6 +220,7 @@ export const adminChangeText = {
     deletedOauthApp: translationKey('Removed your {piece} OAuth app'),
     oauthAppReconnect: translationKey('{piece} connections made with it will need reconnecting.'),
     deleteDestination: translationKey('Stop sending events to {host}'),
+    thisDestination: translationKey('this destination'),
     deletedDestination: translationKey('Stopped sending events to {host}'),
     destinationStops: translationKey('Events stop right away.'),
     clearSecrets: translationKey('Clear cached secrets'),
@@ -239,12 +236,10 @@ export const adminChangeText = {
     movedFlowsToGroup: translationKey('Moved {count, plural, =1 {1 flow} other {# flows}} to the “{group}” worker group'),
     moveFlowsToShared: translationKey('Move {count, plural, =1 {1 flow} other {# flows}} to the shared workers'),
     movedFlowsToShared: translationKey('Moved {count, plural, =1 {1 flow} other {# flows}} to the shared workers'),
-    flowInProject: translationKey('{flow} ({project})'),
     moveAllProjects: translationKey('Move all {count, plural, =1 {1 project} other {# projects}} off “{from}” to {to}'),
     movedAllProjects: translationKey('Moved all {count, plural, =1 {1 project} other {# projects}} off “{from}” to {to}'),
     moveAllFlows: translationKey('Move all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}'),
     movedAllFlows: translationKey('Moved all {count, plural, =1 {1 flow} other {# flows}} off “{from}” to {to}'),
     theSharedWorkers: translationKey('the shared workers'),
-    theGroup: translationKey('“{group}”'),
     waitingRunsMove: translationKey('Their waiting runs move too.'),
 }

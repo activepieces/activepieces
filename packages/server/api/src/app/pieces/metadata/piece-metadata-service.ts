@@ -178,31 +178,38 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             await pieceCache(log).invalidate()
         },
 
+        getDeletableOrThrow: async ({ id, platformId }: DeleteParams) => getDeletableOrThrow({ id, platformId, log }),
+
         async delete({ id, platformId }: DeleteParams): Promise<void> {
-            const piece = await pieceRepos().findOneBy({ id })
-            if (isNil(piece) || piece.platformId !== platformId) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: { entityType: 'piece', entityId: id },
-                })
-            }
-            if (piece.pieceType !== PieceType.CUSTOM) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.AUTHORIZATION,
-                    params: { message: 'Only custom pieces can be deleted' },
-                })
-            }
-            const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
-            if (flowsUsingPiece.length > 0) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.VALIDATION,
-                    params: { message: buildPieceInUseMessage(flowsUsingPiece) },
-                })
-            }
+            const piece = await getDeletableOrThrow({ id, platformId, log })
             await pieceRepos().delete({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
             await pieceCache(log).invalidate()
         },
     }
+}
+
+async function getDeletableOrThrow({ id, platformId, log }: DeleteParams & { log: FastifyBaseLogger }) {
+    const piece = await pieceRepos().findOneBy({ id })
+    if (isNil(piece) || piece.platformId !== platformId) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'piece', entityId: id },
+        })
+    }
+    if (piece.pieceType !== PieceType.CUSTOM) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: { message: 'Only custom pieces can be deleted' },
+        })
+    }
+    const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
+    if (flowsUsingPiece.length > 0) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: buildPieceInUseMessage(flowsUsingPiece) },
+        })
+    }
+    return piece
 }
 
 async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsingPieceParams): Promise<string[]> {

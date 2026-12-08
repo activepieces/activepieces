@@ -87,7 +87,10 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     },
     'POST /api/v1/ai-tools/:id': async (input) => {
         const { config, capability } = await capabilityOf(input)
-        const on = input.body.enabled === true
+        if (typeof input.body.enabled !== 'boolean') {
+            kit.refuse('Nothing to change: send enabled as true or false.')
+        }
+        const on = input.body.enabled
         if (on === config.enabled) {
             kit.refuse(`Nothing would change: this capability is already ${on ? 'on' : 'off'}. Tell the user it is already done.`)
         }

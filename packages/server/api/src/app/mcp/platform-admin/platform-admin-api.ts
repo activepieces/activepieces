@@ -1,6 +1,6 @@
 import { assertNotNullOrUndefined, isNil, isObject } from '@activepieces/core-utils'
 import { PrincipalType } from '@activepieces/shared'
-import { FastifyBaseLogger, FastifyInstance, FastifyRequest, HTTPMethods, RouteOptions } from 'fastify'
+import { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods, RouteOptions } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { accessTokenManager } from '../../authentication/lib/access-token-manager'
@@ -19,7 +19,19 @@ function collectRoutes(app: FastifyInstance): void {
     exposedRoutesCache = null
     app.addHook('onRoute', (route) => {
         registeredRoutes.push(route)
+        route.preHandler = [...toArray(route.preHandler), describeAfterRouteChecks]
     })
+}
+
+function toArray<T>(value: T | T[] | undefined): T[] {
+    return isNil(value) ? [] : Array.isArray(value) ? value : [value]
+}
+
+async function describeAfterRouteChecks(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> {
+    if (isMcpCall(request) && !isNil(request.headers[MCP_DESCRIBE_HEADER])) {
+        return adminChange.answer(request, reply)
+    }
+    return undefined
 }
 
 function guardMcpCalls(app: FastifyInstance): void {
@@ -35,11 +47,6 @@ function guardMcpCalls(app: FastifyInstance): void {
         const sendsOnlyWritableFields = request.method === 'GET' || [request.body, request.query].every((part) => sendsOnly({ part, fields: writableFields }))
         if (!sendsOnlyWritableFields) {
             return reply.code(StatusCodes.FORBIDDEN).send({ message: `MCP tools may only send these fields to this endpoint: ${writableFields.join(', ') || 'none'}. Do not retry other fields: tell the user to change them in Platform Admin themselves.` })
-        }
-    })
-    app.addHook('preHandler', async (request, reply) => {
-        if (isMcpCall(request) && !isNil(request.headers[MCP_DESCRIBE_HEADER])) {
-            return adminChange.answer(request, reply)
         }
     })
     app.addHook('onSend', async (request, reply) => {

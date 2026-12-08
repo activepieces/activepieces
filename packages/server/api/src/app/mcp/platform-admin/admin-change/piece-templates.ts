@@ -1,7 +1,7 @@
 import { PieceSet, PieceType } from '@activepieces/shared'
 import { IsNull } from 'typeorm'
 import { pieceSetRepo } from '../../../ee/pieces/piece-set/piece-set.service'
-import { pieceRepos } from '../../../pieces/metadata/piece-metadata-service'
+import { pieceMetadataService, pieceRepos } from '../../../pieces/metadata/piece-metadata-service'
 import { projectRepo } from '../../../project/project-repo'
 import { AdminChangeTemplate, DescribeInput, kit } from './admin-change-kit'
 
@@ -44,12 +44,10 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         const params = { ...names, project: project.displayName }
         return summary({ risk: 'access', page: PAGE, verb: text(k.verbMove), headline: text(k.unassignPieceSet, params), done: text(k.unassignedPieceSet, params) })
     },
-    'DELETE /api/v1/pieces/:id': async ({ platformId, params }) => {
-        const piece = await kit.found(pieceRepos().findOneBy({ id: params.id, platformId }), 'Piece')
-        if (piece.pieceType !== PieceType.CUSTOM) {
-            kit.refuse('Only custom pieces can be deleted.')
-        }
-        const names = { piece: piece.displayName, version: piece.version }
-        return summary({ risk: 'destructive', page: '/platform/pieces', verb: text(k.verbDelete), warning: false, headline: text(k.deletePiece, names), done: text(k.deletedPiece, names), consequences: [text(k.pieceUnused)] })
+    'DELETE /api/v1/pieces/:id': async ({ platformId, params, log }) => {
+        const piece = await pieceMetadataService(log).getDeletableOrThrow({ id: params.id, platformId })
+        const versions = await pieceRepos().countBy({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
+        const names = { piece: piece.displayName }
+        return summary({ risk: 'destructive', page: '/platform/pieces', verb: text(k.verbDelete), warning: false, headline: text(k.deletePiece, names), done: text(k.deletedPiece, names), consequences: [text(k.pieceVersionsGone, { count: versions })] })
     },
 }

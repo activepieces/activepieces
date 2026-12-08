@@ -1,6 +1,7 @@
 import { ProjectWithLimits } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { personalProjectsService } from '../../../ee/projects/personal-projects/personal-projects.service'
+import { assertMaximumNumberOfProjectsReachedByEdition } from '../../../ee/projects/platform-project-controller'
 import { platformProjectService } from '../../../ee/projects/platform-project-service'
 import { platformService } from '../../../platform/platform.service'
 import { projectRepo } from '../../../project/project-repo'
@@ -14,7 +15,8 @@ async function projectOf({ platformId, id, log }: { platformId: string, id: stri
 }
 
 export const projectTemplates: Record<string, AdminChangeTemplate> = {
-    'POST /api/v1/projects': async ({ body }) => {
+    'POST /api/v1/projects': async ({ platformId, body, log }) => {
+        await assertMaximumNumberOfProjectsReachedByEdition(platformId, log)
         const names = { project: String(body.displayName) }
         return summary({
             risk: 'setting', page: '/platform/projects', verb: text(k.verbCreate),

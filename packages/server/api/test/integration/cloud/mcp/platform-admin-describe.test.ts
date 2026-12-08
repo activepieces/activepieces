@@ -1,11 +1,12 @@
-import { AdminChangeSummary, adminChangeText, AIProviderName, apId } from '@activepieces/core-utils'
+import { adminChangeMeaning, AdminChangeSummary, adminChangeText, AIProviderName, apId } from '@activepieces/core-utils'
+import { AiToolCapability, AiToolProvider, FlowTriggerType, PackageType, PieceType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { adminChange } from '../../../../src/app/mcp/platform-admin/admin-change/admin-change'
 import { platformAdminApi } from '../../../../src/app/mcp/platform-admin/platform-admin-api'
 import { platformAdminWrites } from '../../../../src/app/mcp/platform-admin/platform-admin-tools'
 import { db } from '../../../helpers/db'
-import { createMockApiKey, mockAndSaveAIProvider } from '../../../helpers/mocks'
+import { createMockApiKey, createMockFlow, createMockFlowVersion, createMockPieceMetadata, mockAndSaveAIProvider } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment } from '../../../helpers/test-setup'
 
@@ -17,7 +18,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-    ctx = await createTestContext(app, { plan: { apiKeysEnabled: true } })
+    ctx = await createTestContext(app, { plan: { apiKeysEnabled: true, managePiecesEnabled: true } })
 })
 
 describe('describing a platform admin write before asking', () => {
@@ -66,6 +67,48 @@ describe('describing a platform admin write before asking', () => {
     it('gives the same 404 the real call would for a missing target', async () => {
         const described = await describeWrite({ method: 'DELETE', path: '/api/v1/projects/aaaaaaaaaaaaaaaaaaaaa' })
         expect(refusalText(described)).toMatch(/^HTTP 404/)
+    })
+
+    it('gives the plan refusal before any card when the plan lacks the feature', async () => {
+        const noKeys = await createTestContext(app, { plan: { apiKeysEnabled: false } })
+        const key = createMockApiKey({ platformId: noKeys.platform.id, displayName: 'Zapier sync' })
+        await db.save('api_key', key)
+        const described = await platformAdminWrites.describe({ userId: noKeys.user.id, toolInput: { method: 'DELETE', path: `/api/v1/api-keys/${key.id}` }, log: app.log })
+        expect(refusalText(described)).toMatch(/^HTTP 402/)
+    })
+
+    it('gives the plan limit refusal before a create project card', async () => {
+        const full = await createTestContext(app, { plan: { billedTeamProjectsLimit: 1 } })
+        const described = await platformAdminWrites.describe({ userId: full.user.id, toolInput: { method: 'POST', path: '/api/v1/projects', body: { displayName: 'Marketing Ops' } }, log: app.log })
+        expect(refusalText(described)).toMatch(/^HTTP 402[\s\S]*Maximum limit of 1 team project/)
+    })
+
+    it('refuses deleting a custom piece that flows use, and says every version goes when none do', async () => {
+        const [used, unused] = ['@acme/piece-crm', '@acme/piece-erp'].map((name) => ['0.1.0', '0.2.0'].map((version) => createMockPieceMetadata({ name, displayName: 'Acme', version, platformId: ctx.platform.id, pieceType: PieceType.CUSTOM, packageType: PackageType.REGISTRY })))
+        await db.save('piece_metadata', [...used, ...unused])
+        const flow = createMockFlow({ projectId: ctx.project.id })
+        await db.save('flow', flow)
+        await db.save('flow_version', createMockFlowVersion({ flowId: flow.id, displayName: 'Daily sync', trigger: { type: FlowTriggerType.PIECE, name: 'trigger', valid: true, displayName: 'Trigger', settings: { pieceName: used[0].name, pieceVersion: '0.1.0', input: {}, propertySettings: {}, triggerName: 'new_lead' } } }))
+
+        expect(refusalText(await describeWrite({ method: 'DELETE', path: `/api/v1/pieces/${used[0].id}` }))).toMatch(/^HTTP 409[\s\S]*Daily sync/)
+        const summary = summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/pieces/${unused[0].id}` }))
+        expect(summary.headline).toEqual({ key: adminChangeText.deletePiece, params: { piece: 'Acme' } })
+        expect(summary.consequences).toEqual([{ key: adminChangeText.pieceVersionsGone, params: { count: 2 } }])
+    })
+
+    it('refuses a capability write that sends no on or off', async () => {
+        const id = apId()
+        await db.save('ai_tool_config', { id, created: new Date().toISOString(), updated: new Date().toISOString(), platformId: ctx.platform.id, capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, auth: { iv: 'x', data: 'y' }, config: null, enabled: true })
+        expect(refusalText(await describeWrite({ method: 'POST', path: `/api/v1/ai-tools/${id}`, body: {} }))).toMatch(/^HTTP 400[\s\S]*Nothing to change/)
+    })
+
+    it('keeps the meaning of a key revoke while the key keeps being used', async () => {
+        const key = createMockApiKey({ platformId: ctx.platform.id, displayName: 'Zapier sync' })
+        await db.save('api_key', key)
+        const input = { method: 'DELETE', path: `/api/v1/api-keys/${key.id}` }
+        const asked = summaryOf(await describeWrite(input))
+        await db.update('api_key', key.id, { lastUsedAt: new Date().toISOString() })
+        expect(adminChangeMeaning(summaryOf(await describeWrite(input)))).toEqual(adminChangeMeaning(asked))
     })
 
     it('has a change template for every write the chat can reach', () => {
