@@ -1,7 +1,7 @@
 import { isNil, isObject, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-utils'
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
-import { asSchema, jsonSchema, tool, ToolExecutionOptions, ToolSet } from 'ai'
+import { asSchema, jsonSchema, JSONSchema7, tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { AgentEventEmitter, GateDecision, gateNoResponseMessage, plainJsonSchema, QUESTION_ICON_NAMES, TaintState, toolHasExecute } from './tool-primitives'
 
@@ -296,9 +296,9 @@ function withPlanStepId({ mcpTool, flowRowIds }: { mcpTool: Record<string, unkno
     const original = asSchema(mcpTool['inputSchema'] as Parameters<typeof asSchema>[0])
     const execute = mcpTool.execute.bind(mcpTool)
     return Object.assign({}, mcpTool, {
-        inputSchema: jsonSchema(async () => {
-            const base = plainJsonSchema<{ properties?: Record<string, unknown> }>(await original.jsonSchema)
-            const extra = plainJsonSchema<{ properties?: Record<string, unknown> }>(await PLAN_STEP_ID_SCHEMA.jsonSchema)
+        inputSchema: jsonSchema(async (): Promise<JSONSchema7> => {
+            const base = plainJsonSchema(await original.jsonSchema)
+            const extra = plainJsonSchema(await PLAN_STEP_ID_SCHEMA.jsonSchema)
             return { ...base, properties: { ...base.properties, ...extra.properties } }
         }),
         execute: async (args: unknown, options?: ToolExecutionOptions<undefined>) => {
