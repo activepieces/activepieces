@@ -289,6 +289,7 @@ function BuildCard({
                     {...actionProps}
                     projectId={projectId}
                     buildDone={isDone}
+                    buildStopped={isFailed || interrupted}
                   />
                 ) : (
                   <BuildStepRow key={step.id} {...rowProps} />
@@ -314,6 +315,7 @@ function BuildCard({
 function FlowRow({
   step,
   buildDone,
+  buildStopped,
   projectId,
   onSendPrompt,
   chatBusy,
@@ -326,27 +328,34 @@ function FlowRow({
   > & {
     projectId: string | null;
     buildDone: boolean;
+    buildStopped: boolean;
   }) {
   const built = step.status === 'done' || step.status === 'failed';
   const flowId = built ? step.flowId : undefined;
-  const notBuilt = step.status === 'failed' && !step.flowId && !step.error;
+  const notBuilt = buildStopped && !!step.flowName && !step.flowId;
   const query = useChatCardFlow({ flowId });
   const flow = query.data?.flow ?? null;
   return (
     <BuildStepRow
       {...rowProps}
-      step={notBuilt ? { ...step, error: t('Not built') } : step}
+      step={notBuilt ? { ...step, status: 'pending' } : step}
       meta={
-        flow && (
-          <div className="flex items-center gap-1.5">
-            <FlowAppLogos flow={flow} />
-            <span className="text-[13px] leading-5 text-gray-11">
-              {t('{count, plural, =1 {1 step} other {# steps}}', {
-                count: flowStructureUtil.getAllSteps(flow.version.trigger)
-                  .length,
-              })}
-            </span>
-          </div>
+        notBuilt ? (
+          <span className="text-[13px] leading-5 text-gray-11">
+            {t('Not built')}
+          </span>
+        ) : (
+          flow && (
+            <div className="flex items-center gap-1.5">
+              <FlowAppLogos flow={flow} />
+              <span className="text-[13px] leading-5 text-gray-11">
+                {t('{count, plural, =1 {1 step} other {# steps}}', {
+                  count: flowStructureUtil.getAllSteps(flow.version.trigger)
+                    .length,
+                })}
+              </span>
+            </div>
+          )
         )
       }
       actions={

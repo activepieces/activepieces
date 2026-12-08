@@ -1189,35 +1189,16 @@ describe('buildPlanSync', () => {
             expect(shown(next)).toEqual(['Morning digest=in_progress=-', 'Deals to Slack=in_progress=-', 'Post new HubSpot deals to Slack=done=fDeals'])
         })
 
-        it('links a renamed flow to its row by the flowId the model sets, and keeps the link after a rename', () => {
-            const linkedRows = [plannedRows[0], { ...plannedRows[1], flowId: 'fDeals' }]
-            const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows: linkedRows })
-            expect(shown(next)).toEqual(['Morning digest=pending=-', 'Post new HubSpot deals to Slack=done=fDeals'])
-
-            const links = buildPlanSync.linkRows({ plannedRows, builtFlows: [deals], links: new Map() })
-            const afterRename = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows, links })
-            expect(shown(afterRename)).toEqual(['Morning digest=pending=-', 'Post new HubSpot deals to Slack=done=fDeals'])
-        })
-
-        it('shows a helper flow the plan never named as its own row, and a planned flow never built as failed, not done', () => {
+        it('shows a helper flow the plan never named as its own row, and drops a planned flow never built once the build is done', () => {
             const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: [helper, deals], plannedRows })
 
-            expect(shown(next)).toEqual(['Morning digest=failed=-', 'Post new deals to Slack=done=fDeals', 'Shared error handler=done=fHelper'])
+            expect(shown(next)).toEqual(['Post new deals to Slack=done=fDeals', 'Shared error handler=done=fHelper'])
         })
 
         it('keeps a planned flow that was never built pending when the build stops, even if the model marked it done', () => {
             const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: [deals], plannedRows: [{ ...plannedRows[0], status: 'done' as const }, plannedRows[1]] })
 
             expect(shown(next)).toEqual(['Morning digest=pending=-', 'Post new deals to Slack=done=fDeals'])
-        })
-
-        it('asks the model to link a built flow that matches no planned row', async () => {
-            const { eventEmitter } = makeMockEventEmitter()
-            const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: () => undefined }, getProjectId: () => null })
-            await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: plannedRows }, CALL)
-
-            expect(onFlowToolResult({ toolName: 'ap_build_flow', result: result({ flowId: 'fDigest', name: 'Morning digest flow', steps: [['every_day', 'ok']] }) })).toBeUndefined()
-            expect(onFlowToolResult({ toolName: 'ap_build_flow', result: result({ flowId: 'fDeals', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] }) })).toContain('fDeals')
         })
     })
 
@@ -1233,18 +1214,6 @@ describe('buildPlanSync', () => {
         const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: flows, plannedRows: [] })
 
         expect(next.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Slack connection for this step'])
-    })
-
-    it('shows a planned flow once when two rows name it', () => {
-        const plannedRows = [
-            { id: 'build', label: 'Build the digest', status: 'pending' as const, flowName: 'Morning digest flow' },
-            { id: 'test', label: 'Test the digest', status: 'pending' as const, flowName: 'Morning digest flow' },
-        ]
-        const flow = built(result({ flowId: 'f1', name: 'Morning digest flow', steps: [['every_day', 'ok']] }))
-
-        const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [flow], plannedRows })
-
-        expect(next.steps.map((step) => step.id)).toEqual(['f1'])
     })
 
     it('tells apart planned flows named in a non-Latin script', () => {

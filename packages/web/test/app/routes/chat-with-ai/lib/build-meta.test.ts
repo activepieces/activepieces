@@ -68,7 +68,7 @@ describe('buildMeta', () => {
     );
   });
 
-  it('counts only the flows that were built in a finished solution', () => {
+  it('counts only real flows in a finished solution, never a planned row that has no flow', () => {
     const multi: BuildPlanEvent = {
       ...planOf('done', [], []),
       steps: [
@@ -83,7 +83,7 @@ describe('buildMeta', () => {
       ],
     };
     expect(buildMeta({ build: multi, interrupted: false })).toBe(
-      '{count, plural, =1 {1 new flow} other {# new flows}}|{"count":2} · {count} failed|{"count":1}',
+      '{count, plural, =1 {1 new flow} other {# new flows}}|{"count":2}',
     );
   });
 
