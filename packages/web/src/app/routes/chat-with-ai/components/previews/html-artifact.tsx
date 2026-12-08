@@ -14,16 +14,19 @@ export function HtmlArtifact({
   html,
   label,
   fileName = 'page',
+  defaultOpen,
 }: {
   html: string;
   label?: string;
   fileName?: string;
+  defaultOpen?: boolean;
 }) {
   const openInNewTab = useOpenHtmlInNewTab(html);
   const pageTitle = useMemo(() => previewUtils.htmlTitle(html), [html]);
 
   return (
     <ArtifactCard
+      defaultOpen={defaultOpen}
       icon={FileCode2}
       title={label ?? pageTitle ?? t('HTML page')}
       meta={t('HTML page')}

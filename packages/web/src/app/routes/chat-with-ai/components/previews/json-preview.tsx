@@ -16,11 +16,13 @@ export function JsonPreview({
   label,
   kindLabel,
   fileName = 'data',
+  defaultOpen,
 }: {
   data: unknown;
   label?: string;
   kindLabel?: string;
   fileName?: string;
+  defaultOpen?: boolean;
 }) {
   const pretty = useMemo(() => JSON.stringify(data, null, 2), [data]);
   const table = useMemo(() => previewUtils.jsonToTable(data), [data]);
@@ -32,6 +34,7 @@ export function JsonPreview({
 
   return (
     <ArtifactCard
+      defaultOpen={defaultOpen}
       icon={Braces}
       title={label ?? t('JSON')}
       meta={cardMeta.join([label ? kindLabel : undefined, size])}

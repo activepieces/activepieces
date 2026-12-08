@@ -315,3 +315,33 @@ describe('previewUtils.isRenderableSvg', () => {
     ).toBe(true);
   });
 });
+
+describe('previewUtils.detectFileKind for code files', () => {
+  it('opens a produced Python file as code, not as a download-only file', () => {
+    expect(
+      previewUtils.detectFileKind('text/x-python', 'pipeline_total.py'),
+    ).toBe('code');
+    expect(
+      previewUtils.detectFileKind('application/octet-stream', 'q.sql'),
+    ).toBe('code');
+  });
+});
+
+describe('previewUtils.imageCardWidth', () => {
+  it('caps a wide image at 480 so it never leaves side space', () => {
+    expect(previewUtils.imageCardWidth({ width: 1024, height: 640 })).toBe(480);
+  });
+
+  it('narrows the card to a tall image shown 480 high', () => {
+    expect(previewUtils.imageCardWidth({ width: 768, height: 1024 })).toBe(394);
+  });
+
+  it('keeps a small or very tall image at 320 so the header fits', () => {
+    expect(previewUtils.imageCardWidth({ width: 100, height: 100 })).toBe(320);
+    expect(previewUtils.imageCardWidth({ width: 300, height: 2000 })).toBe(320);
+  });
+
+  it('uses the widest card until the image size is known', () => {
+    expect(previewUtils.imageCardWidth(null)).toBe(480);
+  });
+});

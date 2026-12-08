@@ -43,23 +43,27 @@ export function ArtifactCard({
   children,
   renderExpanded,
   expandedActions,
+  onExpand,
   defaultOpen = true,
   wrapTitle = false,
   className,
 }: ArtifactCardProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const hasBody = views !== undefined || children !== undefined;
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<ArtifactView>('preview');
-  const allActions: ArtifactAction[] = renderExpanded
-    ? [
-        ...actions,
-        {
-          icon: Maximize2,
-          label: t('Expand'),
-          onSelect: () => setExpanded(true),
-        },
-      ]
-    : actions;
+  const allActions: ArtifactAction[] =
+    renderExpanded || onExpand
+      ? [
+          ...actions,
+          {
+            icon: Maximize2,
+            label: t('Expand'),
+            onSelect: onExpand ?? (() => setExpanded(true)),
+          },
+        ]
+      : actions;
+  const folds = allActions.length > 1;
 
   return (
     <StatusCard className={cn('my-3 gap-0', className)}>
@@ -84,24 +88,26 @@ export function ArtifactCard({
                 icon={action.icon}
                 label={action.label}
                 onClick={action.onSelect}
-                className="hidden @chat-sm/chat:inline-flex"
+                className={cn(folds && 'hidden @chat-sm/chat:inline-flex')}
               />
             ))}
-            {allActions.length > 0 && <ArtifactMenu actions={allActions} />}
-            <PreviewIconButton
-              icon={ChevronDown}
-              label={open ? t('Fold') : t('Open')}
-              onClick={() => setOpen(!open)}
-              ariaExpanded={open}
-              className={cn(
-                '[&_svg]:transition-transform [&_svg]:duration-(--dur-base) [&_svg]:ease-(--ease-ap-out) motion-reduce:[&_svg]:transition-none',
-                open && '[&_svg]:rotate-180',
-              )}
-            />
+            {folds && <ArtifactMenu actions={allActions} />}
+            {hasBody && (
+              <PreviewIconButton
+                icon={ChevronDown}
+                label={open ? t('Fold') : t('Open')}
+                onClick={() => setOpen(!open)}
+                ariaExpanded={open}
+                className={cn(
+                  '[&_svg]:transition-transform [&_svg]:duration-(--dur-base) [&_svg]:ease-(--ease-ap-out) motion-reduce:[&_svg]:transition-none',
+                  open && '[&_svg]:rotate-180'
+                )}
+              />
+            )}
           </div>
         }
       />
-      {open && (
+      {open && hasBody && (
         <div className="mt-3 flex min-w-0 flex-col gap-2">
           {views && (
             <Tabs
@@ -206,7 +212,21 @@ export const artifactActions = {
     label: t('Download'),
     onSelect: () => downloadUtils.downloadText(params),
   }),
+  downloadUrl: (url: string, fileName?: string): ArtifactAction => ({
+    icon: Download,
+    label: t('Download'),
+    onSelect: () => openDownload(url, fileName),
+  }),
 };
+
+function openDownload(url: string, fileName?: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName ?? '';
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  link.click();
+}
 
 export type ArtifactAction = {
   icon: LucideIcon;
@@ -224,6 +244,7 @@ type ArtifactCardProps = {
   children?: ReactNode;
   renderExpanded?: () => ReactNode;
   expandedActions?: ReactNode;
+  onExpand?: () => void;
   defaultOpen?: boolean;
   className?: string;
 };

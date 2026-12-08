@@ -67,7 +67,7 @@ import {
   streamingPreviewComponents,
 } from './previews/markdown-preview-components';
 import { previewUtils } from './previews/preview-utils';
-import { ProducedFileCard } from './produced-file-card';
+import { ProducedFiles } from './produced-file-card';
 import { ProjectPickerCard } from './project-picker-card';
 import { ShowcaseCard } from './showcase-card/showcase-card';
 import { ShowcaseTileData } from './showcase-card/showcase-tile';
@@ -622,13 +622,7 @@ function OutcomeCard({
     case 'files': {
       const files = toolCallMeta[block.toolCallId]?.files;
       if (!files || files.length === 0) return null;
-      return (
-        <div className="flex flex-col gap-2">
-          {files.map((file) => (
-            <ProducedFileCard key={file.fileId} file={file} />
-          ))}
-        </div>
-      );
+      return <ProducedFiles files={files} />;
     }
     default:
       return null;

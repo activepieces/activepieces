@@ -85,11 +85,13 @@ export function SpreadsheetPreview({
   label,
   kindLabel,
   fileName = 'data',
+  defaultOpen,
 }: {
   table: TableData;
   label?: string;
   kindLabel?: string;
   fileName?: string;
+  defaultOpen?: boolean;
 }) {
   const size = t(
     '{rows, plural, =1 {1 row} other {# rows}} · {cols, plural, =1 {1 column} other {# columns}}',
@@ -101,6 +103,7 @@ export function SpreadsheetPreview({
 
   return (
     <ArtifactCard
+      defaultOpen={defaultOpen}
       icon={Table2}
       title={label ?? t('Table')}
       meta={cardMeta.join([label ? kindLabel : undefined, size])}

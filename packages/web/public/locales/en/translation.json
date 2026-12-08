@@ -4603,5 +4603,8 @@
   "HTML page": "HTML page",
   "{count, plural, =1 {# section} other {# sections}}": "{count, plural, =1 {# section} other {# sections}}",
   "No subject": "No subject",
-  "This image's code has an error.": "This image's code has an error."
+  "This image's code has an error.": "This image's code has an error.",
+  "Couldn't load this image. Download it instead.": "Couldn't load this image. Download it instead.",
+  "Open {name} full size": "Open {name} full size",
+  "{count, plural, =1 {# file} other {# files}}": "{count, plural, =1 {# file} other {# files}}"
 }
