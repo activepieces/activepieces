@@ -58,7 +58,7 @@ export const upgradesMutations = {
       },
       onError: (_error, _variables, context) => {
         context?.previous.forEach(([queryKey, data]) =>
-          queryClient.setQueryData(queryKey, data),
+          queryClient.setQueryData<UpgradeReport>(queryKey, data),
         );
         toast.error(t('Could not save this note'));
       },
