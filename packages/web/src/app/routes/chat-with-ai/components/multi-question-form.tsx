@@ -17,9 +17,10 @@ import { cn } from '@/lib/utils';
 
 import { MultiQuestion } from '../lib/message-parsers';
 
+import { AskCard } from './chat-ui/ask-card';
 import { CardFooter } from './chat-ui/card-footer';
 import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
-import { StatusCard } from './chat-ui/status-card';
+import { useRovingFocus } from './chat-ui/use-roving-focus';
 import { OptionIcon } from './question-inputs/question-icon';
 import {
   inputMeta,
@@ -52,7 +53,7 @@ export const MultiQuestionForm = forwardRef<
   MultiQuestionFormProps
 >(function MultiQuestionForm(
   { questions, onSubmit, onDismiss, blockedReason },
-  ref,
+  ref
 ) {
   const blocked = blockedReason !== undefined;
   const [step, setStep] = useState(0);
@@ -78,7 +79,7 @@ export const MultiQuestionForm = forwardRef<
       setAnswers((prev) => ({ ...prev, [step]: next.display }));
       setValues((prev) => ({ ...prev, [step]: next.value }));
     },
-    [step],
+    [step]
   );
 
   const onStepBody = useCallback(
@@ -91,13 +92,13 @@ export const MultiQuestionForm = forwardRef<
         return;
       }
       const target = FOCUS_TARGETS.map((s) =>
-        el.querySelector<HTMLElement>(s),
+        el.querySelector<HTMLElement>(s)
       ).find(Boolean);
       if (!target) return;
       target.dataset.quiet = '';
       target.focus({ preventScroll: true });
     },
-    [step],
+    [step]
   );
 
   function finish(final: Record<number, string>): boolean {
@@ -168,7 +169,7 @@ export const MultiQuestionForm = forwardRef<
   function handleSkip() {
     if (changingStep.current || (blocked && isLastStep)) return;
     const rest = Object.fromEntries(
-      Object.entries(answers).filter(([key]) => Number(key) !== step),
+      Object.entries(answers).filter(([key]) => Number(key) !== step)
     );
     setAnswers(rest);
     setValues((prev) => ({ ...prev, [step]: undefined }));
@@ -224,10 +225,7 @@ export const MultiQuestionForm = forwardRef<
   const primaryEnabled = currentAnswer !== '' && !(blocked && isLastStep);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 4, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
+    <AskCard
       onBlurCapture={(e) => delete e.target.dataset.quiet}
       onKeyDownCapture={(e) => {
         delete (e.target as HTMLElement).dataset.quiet;
@@ -251,81 +249,81 @@ export const MultiQuestionForm = forwardRef<
         handleNext();
       }}
     >
-      <StatusCard className="chat-question-gradient-border border-0 shadow-glow-primary motion-safe:animate-none">
-        <AnimatePresence
-          mode="wait"
-          initial={false}
+      <AnimatePresence
+        mode="wait"
+        initial={false}
+        custom={reduceMotion ? 0 : direction}
+      >
+        <motion.div
+          key={step}
+          ref={onStepBody}
+          className={cn(
+            'flex flex-col gap-3',
+            (q.type === 'time' || q.type === 'color') &&
+              '@chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-4'
+          )}
           custom={reduceMotion ? 0 : direction}
+          variants={stepVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
         >
-          <motion.div
-            key={step}
-            ref={onStepBody}
-            className={cn(
-              'flex flex-col gap-3',
-              (q.type === 'time' || q.type === 'color') &&
-                '@chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-4',
-            )}
-            custom={reduceMotion ? 0 : direction}
-            variants={stepVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-          >
-            <div className="flex min-w-0 grow flex-col">
-              <div id={titleId} className="text-sm font-medium text-gray-12">
-                {q.question}
-              </div>
-              {meta && (
-                <div id={metaId} className="text-[13px] leading-5 text-gray-11">
-                  {meta}
-                </div>
-              )}
+          <div className="flex min-w-0 grow flex-col">
+            <div id={titleId} className="text-sm font-medium text-gray-12">
+              {q.question}
             </div>
-            {q.type === 'choice' || q.type === 'multi_choice' ? (
-              <ChoiceBody
-                question={q}
-                labelId={titleId}
-                describedBy={meta ? metaId : undefined}
-                answer={answers[step]}
-                picked={
-                  Array.isArray(values[step]) ? (values[step] as string[]) : []
-                }
-                customOpen={customOpen[step] === true}
-                onPick={q.type === 'choice' ? pick : toggle}
-                onOpenCustom={openCustom}
-                onCustomChange={changeCustom}
-              />
-            ) : (
-              <RichQuestionInput
-                question={q}
-                fieldId={fieldId}
-                labelId={titleId}
-                value={values[step]}
-                onChange={setRichAnswer}
-              />
+            {meta && (
+              <div id={metaId} className="text-[13px] leading-5 text-gray-11">
+                {meta}
+              </div>
             )}
-          </motion.div>
-        </AnimatePresence>
-        {blocked && <p className="text-xs text-gray-11">{blockedReason}</p>}
-        <CardFooter
-          leading={{
-            label: t('Skip'),
-            onClick: handleSkip,
-            disabled: blocked && isLastStep,
-          }}
-          onBack={step > 0 ? () => goTo(step - 1) : undefined}
-          primary={
-            showPrimary
-              ? {
-                  label: primaryLabel,
-                  onClick: handleNext,
-                  disabled: !primaryEnabled,
-                }
-              : undefined
-          }
-        />
-      </StatusCard>
-    </motion.div>
+          </div>
+          {q.type === 'choice' || q.type === 'multi_choice' ? (
+            <ChoiceBody
+              question={q}
+              labelId={titleId}
+              describedBy={meta ? metaId : undefined}
+              answer={answers[step]}
+              picked={
+                Array.isArray(values[step]) ? (values[step] as string[]) : []
+              }
+              customOpen={customOpen[step] === true}
+              onPick={q.type === 'choice' ? pick : toggle}
+              onOpenCustom={openCustom}
+              onCustomChange={changeCustom}
+            />
+          ) : (
+            <RichQuestionInput
+              question={q}
+              fieldId={fieldId}
+              labelId={titleId}
+              value={values[step]}
+              onChange={setRichAnswer}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+      {blocked && (
+        <p className="text-xs text-gray-11">{blockedReason}</p>
+      )}
+      <CardFooter
+        leading={{
+          label: t('Skip'),
+          onClick: handleSkip,
+          disabled: blocked && isLastStep,
+        }}
+        onBack={step > 0 ? () => goTo(step - 1) : undefined}
+        primary={
+          showPrimary
+            ? {
+                label: primaryLabel,
+                onClick: handleNext,
+                disabled: !primaryEnabled,
+              }
+            : undefined
+        }
+      />
+    </AskCard>
   );
 });
 
@@ -340,7 +338,6 @@ function ChoiceBody({
   onOpenCustom,
   onCustomChange,
 }: ChoiceBodyProps) {
-  const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const options = question.options;
   const multi = question.type === 'multi_choice';
   const allowCustom = !multi && question.allowCustom !== false;
@@ -351,33 +348,18 @@ function ChoiceBody({
   const selectedIndex = customOpen
     ? customIndex
     : options.findIndex((o) => isSelected(o.label));
-  const tabStop = Math.max(selectedIndex, 0);
+  const roving = useRovingFocus({ count: itemCount, current: selectedIndex });
   const hasLogos = options.some((o) => !!o.icon || !!o.piece);
   const useIconGrid =
     !multi &&
     options.length >= 3 &&
     options.every(
-      (o) => (!!o.icon || !!o.piece) && o.label.length <= MAX_ICON_GRID_LABEL,
+      (o) => (!!o.icon || !!o.piece) && o.label.length <= MAX_ICON_GRID_LABEL
     );
 
-  function register(index: number) {
-    return (el: HTMLElement | null) => {
-      itemRefs.current[index] = el;
-    };
-  }
-
-  function move(index: number, delta: number) {
-    itemRefs.current[(index + delta + itemCount) % itemCount]?.focus();
-  }
-
   function handleItemKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      move(index, 1);
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      move(index, -1);
-    } else if (e.key === ' ' || (e.key === 'Enter' && !multi)) {
+    if (roving.onArrowKey(index, e)) return;
+    if (e.key === ' ' || (e.key === 'Enter' && !multi)) {
       e.preventDefault();
       if (index === customIndex) onOpenCustom();
       else onPick(options[index].label);
@@ -387,10 +369,10 @@ function ChoiceBody({
   function handleFieldKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      move(customIndex, e.key === 'ArrowDown' ? 1 : -1);
+      roving.step(customIndex, e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Escape') {
       chatDom.claimEscape(e.nativeEvent);
-      itemRefs.current[0]?.focus();
+      roving.focus(0);
     }
   }
 
@@ -398,14 +380,14 @@ function ChoiceBody({
     <ChoiceCustomRow
       open={customOpen}
       value={answer ?? ''}
-      tabIndex={tabStop === customIndex ? 0 : -1}
+      tabIndex={roving.tabIndexFor(customIndex)}
       leadingSlot={hasLogos}
       tile={useIconGrid}
       onOpen={onOpenCustom}
       onChange={onCustomChange}
       onKeyDown={(e) => handleItemKeyDown(customIndex, e)}
       onFieldKeyDown={handleFieldKeyDown}
-      itemRef={register(customIndex)}
+      itemRef={roving.register(customIndex)}
     />
   );
 
@@ -417,13 +399,13 @@ function ChoiceBody({
       className={cn(
         'flex flex-col gap-1',
         useIconGrid &&
-          '@chat-sm/chat:grid @chat-sm/chat:grid-cols-2 @chat-sm/chat:gap-2 @chat-md/chat:grid-cols-3',
+          '@chat-sm/chat:grid @chat-sm/chat:grid-cols-2 @chat-sm/chat:gap-2 @chat-md/chat:grid-cols-3'
       )}
     >
       {options.map((option, i) => (
         <ChoiceRow
           key={option.label}
-          ref={register(i)}
+          ref={roving.register(i)}
           kind={multi ? 'check' : 'radio'}
           selected={isSelected(option.label)}
           label={option.label}
@@ -448,7 +430,7 @@ function ChoiceBody({
               </span>
             ) : undefined
           }
-          tabIndex={i === tabStop ? 0 : -1}
+          tabIndex={roving.tabIndexFor(i)}
           onSelect={() => onPick(option.label)}
           onKeyDown={(e) => handleItemKeyDown(i, e)}
         />
