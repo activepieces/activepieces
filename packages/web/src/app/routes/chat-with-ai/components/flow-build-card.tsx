@@ -1,3 +1,4 @@
+import { ApId } from '@activepieces/core-utils';
 import {
   BuildPlanEvent,
   BuildPlanStep,
@@ -330,9 +331,8 @@ function FlowRow({
     buildDone: boolean;
     buildStopped: boolean;
   }) {
-  const built = step.status === 'done' || step.status === 'failed';
-  const flowId = built ? step.flowId : undefined;
-  const notBuilt = buildStopped && !!step.flowName && !step.flowId;
+  const flowId = step.flowId ?? legacyFlowId(step);
+  const notBuilt = buildStopped && !!step.flowName && !flowId;
   const query = useChatCardFlow({ flowId });
   const flow = query.data?.flow ?? null;
   return (
@@ -639,3 +639,10 @@ type LiveSource = {
   thought: string;
   reasoning: string;
 };
+
+// Builds saved before rows carried flowId kept the flow id in the row id.
+function legacyFlowId(step: BuildPlanStep): string | undefined {
+  return !step.flowName && ApId.safeParse(step.id).success
+    ? step.id
+    : undefined;
+}
