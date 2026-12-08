@@ -75,6 +75,32 @@ describe('project picker', () => {
     });
   });
 
+  it('lets an IME finish its text on Enter in the search', () => {
+    const onResolve = vi.fn();
+    render(<ProjectPickerCard picker={picker} onResolve={onResolve} />);
+
+    const search = screen.getByRole('textbox', { name: 'Search projects' });
+    fireEvent.change(search, { target: { value: 'north' } });
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true });
+
+    expect(onResolve).not.toHaveBeenCalled();
+  });
+
+  it('sends the focused row on Enter, not an earlier pick', () => {
+    const onResolve = vi.fn();
+    render(<ProjectPickerCard picker={picker} onResolve={onResolve} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Team 3' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Team 4' }), {
+      key: 'Enter',
+    });
+
+    expect(onResolve).toHaveBeenCalledWith({
+      projectId: 'project-4',
+      projectName: 'Team 4',
+    });
+  });
+
   it("titles the card with the AI's question", () => {
     render(<ProjectPickerCard picker={picker} onResolve={vi.fn()} />);
 

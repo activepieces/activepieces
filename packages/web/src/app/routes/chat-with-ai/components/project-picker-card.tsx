@@ -112,7 +112,8 @@ export function ProjectPickerCard({
       else pick(index);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (index === customIndex && !customOpen) openCustom();
+      if (index !== customIndex) resolveWith(rows[index]);
+      else if (!customOpen) openCustom();
       else submit();
     }
   }
@@ -165,7 +166,7 @@ export function ProjectPickerCard({
             if (e.key === 'ArrowDown') {
               e.preventDefault();
               roving.focus();
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (search.trim()) resolveWith(matching[0]);
               else submit();
