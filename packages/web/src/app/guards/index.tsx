@@ -67,6 +67,28 @@ const agentRoutes = [
   },
 ];
 
+const AccountSettingsPage = lazyWithRetry(
+  () =>
+    import('@/app/routes/account-settings').then((m) => ({
+      default: m.AccountSettingsPage,
+    })),
+  'account-settings',
+);
+
+const accountRoutes = [
+  {
+    path: '/account-settings',
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Account Settings">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <AccountSettingsPage />
+        </Suspense>
+      </PageTitle>
+    ),
+  },
+];
+
 const CrashTestPage = import.meta.env.DEV
   ? lazy(() =>
       import('../routes/crash-test').then((m) => ({
@@ -92,6 +114,7 @@ const devRoutes =
 const shellRoutes = [
   ...chatRoutes,
   ...agentRoutes,
+  ...accountRoutes,
   ...projectRoutes,
   ...platformRoutes,
   ...templateRoutes,

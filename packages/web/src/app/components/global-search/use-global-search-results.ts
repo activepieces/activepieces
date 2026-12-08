@@ -54,9 +54,15 @@ export function useGlobalSearchResults(query: string, open: boolean) {
     : null;
   const hasQuery = query.length > 0;
 
-  const accessHistory = hideTables
-    ? getAccessHistory().filter((h) => h.type !== 'table')
-    : getAccessHistory();
+  const accessHistory = getAccessHistory().filter(
+    (h) =>
+      (!hideTables || h.type !== 'table') &&
+      staticPageUtils.isVisibleInHistory({
+        entry: h,
+        isPlatformAdmin,
+        edition,
+      }),
+  );
   const hasHistory = accessHistory.length > 0;
   const needsSupplement =
     !hasQuery && accessHistory.length < SUPPLEMENT_THRESHOLD;

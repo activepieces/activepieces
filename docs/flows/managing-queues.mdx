@@ -52,7 +52,7 @@ On a self-hosted install, your IT team decides how the queue behaves.
 | Setting | Default | What it does |
 | :-- | :-- | :-- |
 | Number of workers | Your choice | How many flows run at once across the whole install. More workers means a shorter queue. |
-| `AP_WORKER_CONCURRENCY` | `5` (`1` recommended) | How many flows one worker runs at once. [Production Setup](/install/configure-operate/production-setup) explains why 1 is recommended. |
+| `AP_WORKER_CONCURRENCY` | `1` | How many flows one worker runs at once. [Production Setup](/install/configure-operate/production-setup) explains why 1 is recommended. |
 | `AP_PROJECT_RATE_LIMITER_ENABLED` | `false` | Turns on per-project limits. While it's off, every project shares all the workers. |
 | `AP_DEFAULT_CONCURRENT_JOBS_LIMIT` | `5` | With per-project limits on, how many flows each project can run at once, unless an admin sets a different number for that project. |
 | `AP_TRIGGER_DEFAULT_POLL_INTERVAL` | `5` | How often, in minutes, timer-based triggers check for new data. |

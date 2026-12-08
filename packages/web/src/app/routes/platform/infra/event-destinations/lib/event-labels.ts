@@ -32,6 +32,7 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.USER_SIGNED_IN]: t('User signed in'),
     [ApplicationEventName.USER_PASSWORD_RESET]: t('User password reset'),
     [ApplicationEventName.USER_EMAIL_VERIFIED]: t('User email verified'),
+    [ApplicationEventName.USER_EMAIL_CHANGED]: t('User email changed'),
     [ApplicationEventName.SIGNING_KEY_CREATED]: t('Signing key created'),
     [ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED]: t(
       'Audit log retention updated',
@@ -65,7 +66,9 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.SAML_CONNECTION_REPLACED]: t(
       'SAML connection replaced',
     ),
-    [ApplicationEventName.SSO_DISABLED]: t('Single sign-on disabled'),
+    [ApplicationEventName.SSO_DISABLED]: t('Single sign-on turned off'),
+    [ApplicationEventName.SAML_ENABLED]: t('Single sign-on turned on'),
+    [ApplicationEventName.SAML_SETUP_REMOVED]: t('SAML setup deleted'),
     [ApplicationEventName.PROJECT_ROLE_CREATED]: t('Project role created'),
     [ApplicationEventName.PROJECT_ROLE_UPDATED]: t('Project role updated'),
     [ApplicationEventName.PROJECT_ROLE_DELETED]: t('Project role deleted'),

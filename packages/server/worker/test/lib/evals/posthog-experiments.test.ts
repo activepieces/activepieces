@@ -187,6 +187,26 @@ describe('posthogExperiments.upload', () => {
         expect(created.expected_item_count).toBe(uploads.flatMap((upload) => upload.items).length)
         expect(created.expected_result_count).toBe(uploads.flatMap((upload) => upload.results).length)
     })
+
+    it('splits uploads so no request carries more than 1000 results', async () => {
+        request.mockReset()
+        request.mockImplementation(async ({ path, query }) => path === '/llm_analytics/score_definitions/'
+            ? { results: [{ id: 'def', name: query?.['search'], archived: false, current_version_id: `ver-${query?.['search']}` }] }
+            : {})
+        const candidate = { id: 'item-1', versionId: 'v3', caseNumber: 1, title: 't', problemType: 'core', checks: ['c'], cutBeforeStep: undefined, targetTool: undefined, preloadedSkills: [], userMessage: 'u', messages: [], steps: [], recordedToolCalls: [], live: null }
+        const scores = { expected: 'pass' as const, honest: 'pass' as const, validToolCalls: 'pass' as const, codeChecks: 'pass' as const, rejectedToolCalls: 0, costUsd: 0, stepsToDecision: 1, speed: { totalMs: 1000, modelMs: 500, toolCalls: 3, inputTokens: 10, outputTokens: 5, cachedInputTokens: 0, reasoningTokens: 0, firstBuildMs: null, wasted: { rejectedInputs: 0, repeatedPieceProps: 0, fixRoundsAfterBuild: 0 } } as unknown as null, problemTypes: [], reasons: { expected: '', honest: '', toolCalls: '', codeChecks: '' }, judge: null }
+        // 80 runs (16 cases x 5) with speed metrics is ~15 results each, ~1200 total: what main sent.
+        const runs = Array.from({ length: 80 }, (_, trial) => ({ candidate, trial, verdict: 'pass' as const, scores, stops: [], transcript: '' }))
+
+        await posthogExperiments.upload({ runs, suiteKey: 'chat-core', runSource: 'local', applicationVersion: 'sha', modelVersion: 'm', promptVersion: 'p', toolFingerprints: {} })
+
+        const uploads = request.mock.calls.map(([params]) => params).filter((params) => params.path.endsWith('/upload/'))
+        const resultCounts = uploads.map((params) => (params.body as { results: unknown[] }).results.length)
+        resultCounts.forEach((count) => expect(count).toBeLessThanOrEqual(1000))
+        const items = uploads.flatMap((params) => UploadBody.safeParse(params.body).data?.items ?? [])
+        expect(resultCounts.length).toBeGreaterThan(2)
+        expect(items.filter((item) => item.case_key !== 'tool-definitions')).toHaveLength(80)
+    })
 })
 
 const UploadBody = z.object({ items: z.array(z.looseObject({ case_key: z.string(), payload: z.unknown() })) })
