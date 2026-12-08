@@ -37,7 +37,7 @@ function stripTrailingOrderBy(jql: string): string {
 			continue;
 		}
 
-		if (/\s/.test(char) && /^\s+order\s+by\b/i.test(jql.slice(index))) {
+		if ((index === 0 || /\s/.test(char)) && /^\s*order\s+by\b/i.test(jql.slice(index))) {
 			orderByIndex = index;
 		}
 	}

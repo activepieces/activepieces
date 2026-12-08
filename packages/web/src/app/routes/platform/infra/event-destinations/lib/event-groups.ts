@@ -83,6 +83,7 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.USER_SIGNED_IN,
         ApplicationEventName.USER_PASSWORD_RESET,
         ApplicationEventName.USER_EMAIL_VERIFIED,
+        ApplicationEventName.USER_EMAIL_CHANGED,
         ApplicationEventName.USER_INVITATION_SENT,
         ApplicationEventName.USER_INVITATION_ACCEPTED,
         ApplicationEventName.USER_INVITATION_DELETED,
@@ -110,6 +111,8 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.SAML_CONNECTED,
         ApplicationEventName.SAML_CONNECTION_REPLACED,
         ApplicationEventName.SSO_DISABLED,
+        ApplicationEventName.SAML_ENABLED,
+        ApplicationEventName.SAML_SETUP_REMOVED,
       ],
     },
     {
@@ -121,6 +124,15 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.PROJECT_ROLE_DELETED,
         ApplicationEventName.PROJECT_RELEASE_CREATED,
         ApplicationEventName.PROJECT_REPLACED,
+      ],
+    },
+    {
+      key: 'pieces',
+      title: t('Official pieces'),
+      events: [
+        ApplicationEventName.OFFICIAL_PIECE_ADDED,
+        ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED,
+        ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
       ],
     },
   ];

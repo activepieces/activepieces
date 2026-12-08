@@ -1,9 +1,10 @@
 {
-  "Add custom tags to your run for filtration": "Add custom tags to your run for filtration",
+  "Tag flow runs so you can filter them later": "Tag flow runs so you can filter them later",
   "Add Tag": "Add Tag",
-  "Add a tag to the current execution": "Add a tag to the current execution",
+  "Tag the current run so you can filter runs by it later.": "Tag the current run so you can filter runs by it later.",
   "Markdown": "Markdown",
   "Tag Name": "Tag Name",
-  "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n": "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n",
+  "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.": "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.",
+  "Type a word or map a value from an earlier step, like a customer ID.": "Type a word or map a value from an earlier step, like a customer ID.",
   "Tags": "Tags"
 }

@@ -1,4 +1,4 @@
-import { Property, createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
+import { Property, createAction, OAuth2PropertyValue, MarkdownVariant } from '@activepieces/pieces-framework';
 import { getTaskListsDropdown, getTasksInListDropdown, createTodoClient } from '../common';
 import { microsoftToDoAuth } from '../auth';
 import { Importance, TaskStatus, TodoTask } from '@microsoft/microsoft-graph-types';
@@ -10,14 +10,14 @@ export const updateTaskAction = createAction({
 	outputSchema: createTaskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Update Task',
-	description: 'Update an existing task.',
+	description: 'Updates a task.',
 	audience: 'human',
 	aiMetadata: { description: 'Update fields of an existing Microsoft To Do task identified by its task list id and task id — title, body/notes, importance, status, due/reminder/start dates, or categories. Use to edit an already-created task; resolve the task id first via list/find actions. Idempotent in effect: re-sending the same field values converges the task to that state without additional side effects.', idempotent: true },
 	props: {
 		task_list_id: Property.Dropdown({
 			auth: microsoftToDoAuth,
 			displayName: 'Task List',
-			description: 'The task list containing the task to update.',
+			description: 'The list that holds the task.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -30,7 +30,7 @@ export const updateTaskAction = createAction({
 		task_id: Property.Dropdown({
 			auth: microsoftToDoAuth,
 			displayName: 'Task',
-			description: 'The task to update.',
+			description: 'Pick a task, or map a task ID from an earlier step.',
 			required: true,
 			refreshers: ['task_list_id'],
 			options: async ({ auth, task_list_id }) => {
@@ -47,20 +47,24 @@ export const updateTaskAction = createAction({
 				return await getTasksInListDropdown(authValue, task_list_id as string);
 			},
 		}),
+		changes_info: Property.MarkDown({
+			value: 'Empty fields keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
 		title: Property.ShortText({
 			displayName: 'Title',
-			description: 'The title of the task.',
+			placeholder: 'Buy groceries',
 			required: false,
 		}),
 		body_content: Property.LongText({
-			displayName: 'Body Content',
-			description: 'The body or notes for the task.',
+			displayName: 'Notes',
+			description: 'Plain text added to the task\'s notes.',
 			required: false,
 		}),
 		importance: Property.StaticDropdown({
 			displayName: 'Importance',
-			description: 'The importance of the task.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Low', value: 'low' },
@@ -71,8 +75,8 @@ export const updateTaskAction = createAction({
 		}),
 		status: Property.StaticDropdown({
 			displayName: 'Status',
-			description: 'The status of the task.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Not Started', value: 'notStarted' },
@@ -83,25 +87,40 @@ export const updateTaskAction = createAction({
 				],
 			},
 		}),
-		due_date_time: Property.DateTime({
-			displayName: 'Due Date',
+		categories: Property.ShortText({
+			displayName: 'Categories',
+			description: 'Separate categories with commas.',
+			placeholder: 'Work, Personal',
 			required: false,
 		}),
-		reminder_date_time: Property.DateTime({
-			displayName: 'Reminder Date',
-			required: false,
+		dates_info: Property.MarkDown({
+			value: 'Times without a time zone are read as UTC.',
+			variant: MarkdownVariant.INFO,
 		}),
 		start_date_time: Property.DateTime({
 			displayName: 'Start Date',
-			description: 'The date and time the task is scheduled to start.',
+			placeholder: '2026-12-31T09:00',
 			required: false,
+			width: 'half',
 		}),
-		categories: Property.ShortText({
-			displayName: 'Categories',
-			description: 'Comma-separated categories for the task (e.g., Work, Personal).',
+		due_date_time: Property.DateTime({
+			displayName: 'Due Date',
+			placeholder: '2026-12-31T17:00',
+			required: false,
+			width: 'half',
+		}),
+		reminder_date_time: Property.DateTime({
+			displayName: 'Reminder',
+			description: 'Turns on a reminder for this time.',
+			placeholder: '2026-12-31T08:00',
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task to Update', icon: 'inbox', props: ['task_list_id', 'task_id'] },
+		{ key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changes_info', 'title', 'body_content', 'importance', 'status', 'categories'] },
+		{ key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['dates_info', 'start_date_time', 'due_date_time', 'reminder_date_time'] },
+	],
 	async run(context) {
 		const { auth, propsValue } = context;
 		const {
@@ -119,9 +138,11 @@ export const updateTaskAction = createAction({
 
 		const client = createTodoClient(auth);
 
-		const taskBody: TodoTask = {
-			title,
-		};
+		const taskBody: TodoTask = {};
+
+		if (title) {
+			taskBody.title = title;
+		}
 
 		if (body_content) {
 			taskBody.body = {
@@ -159,11 +180,6 @@ export const updateTaskAction = createAction({
 				.split(',')
 				.map((c) => c.trim())
 				.filter((c) => c.length > 0);
-		}
-
-		// Only send request if there's something to update
-		if (Object.keys(taskBody).length === 0) {
-			throw new Error('Please provide any field to update.');
 		}
 
 		const response = await client

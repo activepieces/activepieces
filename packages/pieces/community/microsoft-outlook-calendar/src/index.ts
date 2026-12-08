@@ -15,7 +15,7 @@ export const microsoftOutlookCalendar = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-outlook.png',
   categories: [PieceCategory.PRODUCTIVITY],
-  authors: ['antonyvigouret'],
+  authors: ['antonyvigouret', 'Talaljaber'],
   actions: [
     createEventAction,
     deleteEventAction,
@@ -23,6 +23,12 @@ export const microsoftOutlookCalendar = createPiece({
     ...outlookCalendarAiActions,
     createCustomApiCallAction({
       auth: outlookCalendarAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Microsoft Graph /v1.0/me address.',
+          placeholder: '/events',
+        },
+      },
       baseUrl: (auth) => (auth ? outlookCalendarClient.baseUrl({ auth }) : ''),
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.access_token}`,

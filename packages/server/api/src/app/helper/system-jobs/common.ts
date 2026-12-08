@@ -15,12 +15,14 @@ export enum SystemJobName {
     BILLING_USAGE_REPORT = 'billing-usage-report',
     RESUME_DELAY_WAITPOINT = 'resume-delay-waitpoint',
     TOOL_SEARCH_REINDEX = 'tool-search-reindex',
+    KNOWLEDGE_BASE_REEMBED = 'knowledge-base-reembed',
     CHAT_STALE_SWEEP = 'chat-stale-sweep',
     AI_USAGE_COPY = 'ai-usage-copy',
     AI_USAGE_RETENTION = 'ai-usage-retention',
     WAITPOINT_DEADLINE_SWEEP = 'waitpoint-deadline-sweep',
     RUN_BACKGROUND_MIGRATIONS = 'run-background-migrations',
     AUDIT_LOG_RETENTION = 'audit-log-retention',
+    TRIAL_SEAT_GRACE_SWEEP = 'trial-seat-grace-sweep',
 }
 
 type DeleteFlowDurableSystemJobData =  {
@@ -54,6 +56,10 @@ type ResumeDelayWaitpointSystemJobData = {
 
 // Scope shape kept inline (structurally equal to tool-search's ReindexScope) so this generic
 // job framework does not depend on the tool-search feature module.
+type KnowledgeBaseReembedSystemJobData = {
+    platformId: PlatformId
+}
+
 type ToolSearchReindexSystemJobData = {
     scope: { type: 'all' } | { type: 'platform', platformId: PlatformId }
 }
@@ -70,12 +76,14 @@ type SystemJobDataMap = {
     [SystemJobName.BILLING_USAGE_REPORT]: Record<string, never>
     [SystemJobName.RESUME_DELAY_WAITPOINT]: ResumeDelayWaitpointSystemJobData
     [SystemJobName.TOOL_SEARCH_REINDEX]: ToolSearchReindexSystemJobData
+    [SystemJobName.KNOWLEDGE_BASE_REEMBED]: KnowledgeBaseReembedSystemJobData
     [SystemJobName.CHAT_STALE_SWEEP]: Record<string, never>
     [SystemJobName.AI_USAGE_COPY]: Record<string, never>
     [SystemJobName.AI_USAGE_RETENTION]: Record<string, never>
     [SystemJobName.WAITPOINT_DEADLINE_SWEEP]: Record<string, never>
     [SystemJobName.RUN_BACKGROUND_MIGRATIONS]: Record<string, never>
     [SystemJobName.AUDIT_LOG_RETENTION]: Record<string, never>
+    [SystemJobName.TRIAL_SEAT_GRACE_SWEEP]: Record<string, never>
 }
 
 export type SystemJobData<T extends SystemJobName = SystemJobName> = T extends SystemJobName ? SystemJobDataMap[T] : never
