@@ -37,18 +37,19 @@ async function persistAgentAttachments({ files, projectId, platformId, conversat
 }): Promise<Array<{ fileId: string, name: string, mimeType: string, url: string, byteSize: number }>> {
     return Promise.all(files.map(async (file) => {
         const buffer = Buffer.from(file.data, 'base64')
+        const safeName = sanitizeFileName(file.name)
         const saved = await fileService(log).save({
             projectId,
             platformId,
             data: buffer,
             size: buffer.length,
             type: FileType.FLOW_STEP_FILE,
-            fileName: sanitizeFileName(file.name),
+            fileName: safeName,
             compression: FileCompression.NONE,
             metadata: { mimetype: file.mimeType, conversationId },
         })
         const url = await filesService.constructReadUrl({ fileId: saved.id, fileType: saved.type, platformId })
-        return { fileId: saved.id, name: sanitizeFileName(file.name), mimeType: file.mimeType, url, byteSize: buffer.length }
+        return { fileId: saved.id, name: safeName, mimeType: file.mimeType, url, byteSize: buffer.length }
     }))
 }
 

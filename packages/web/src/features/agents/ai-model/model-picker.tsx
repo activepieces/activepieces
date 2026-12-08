@@ -465,7 +465,7 @@ function modelPillView({
   const groups = [...creditGroup, ...tierGroup, ...keyGroups];
   const rows = groups.flatMap((group) => group.rows);
   const selected = rows.find((row) => row.selected);
-  const blocked = current.kind === 'unavailable' || current.kind === 'hidden';
+  const blocked = isBlockedKind({ kind: current.kind });
   return {
     groups,
     current:
@@ -478,7 +478,8 @@ function modelPillView({
 function creditIconOf({ tierId }: { tierId: string }): PillIcon {
   return {
     kind: 'credits',
-    icon: CREDIT_TIERS[tierId]?.pillIcon ?? Sparkles,
+    icon:
+      CREDIT_TIERS[tierId]?.pillIcon ?? CREDIT_TIERS[tierId]?.icon ?? Sparkles,
   };
 }
 
@@ -661,7 +662,7 @@ function unavailablePick({ label }: { label: string }): CurrentPick {
 }
 
 function TriggerContent({ current }: { current: CurrentPick }) {
-  const warn = current.kind === 'unavailable' || current.kind === 'hidden';
+  const warn = isBlockedKind({ kind: current.kind });
   return (
     <>
       {current.leading}
@@ -767,7 +768,7 @@ function creditDescriptionOf({
 const CREDIT_TIERS: Partial<
   Record<
     string,
-    { icon: typeof Sparkles; pillIcon: typeof Sparkles; description: string }
+    { icon: typeof Sparkles; pillIcon?: typeof Sparkles; description: string }
   >
 > = {
   fast: {
@@ -777,15 +778,17 @@ const CREDIT_TIERS: Partial<
   },
   smart: {
     icon: Lightbulb,
-    pillIcon: Lightbulb,
     description: 'Best for everyday use',
   },
   premium: {
     icon: Rocket,
-    pillIcon: Rocket,
     description: 'Highest quality, a bit slower',
   },
 };
+
+function isBlockedKind({ kind }: { kind: CurrentPick['kind'] }): boolean {
+  return kind === 'unavailable' || kind === 'hidden';
+}
 
 function pickAModel({ warn }: { warn: boolean }): PillCurrent {
   return { label: t('Pick a model'), icon: null, warn };
@@ -847,7 +850,5 @@ export const modelPickerUtils = {
     options: ModelOptions;
     value: ModelChoice | null;
   }): boolean =>
-    ['unavailable', 'hidden'].includes(
-      resolveCurrent({ options, shown: value }).kind,
-    ),
+    isBlockedKind({ kind: resolveCurrent({ options, shown: value }).kind }),
 };
