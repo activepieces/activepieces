@@ -12,7 +12,6 @@ function wrapSvg(svg: string, background: string): string {
   return `<!doctype html><html><head><style>html,body{margin:0;height:100%;background:${background}}body{display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}svg{max-width:100%;max-height:100%;height:auto}</style></head><body>${svg}</body></html>`;
 }
 
-/* The drawing expects a light page; in dark mode a softer plate than pure white. */
 function SvgFrame({ svg, className }: { svg: string; className: string }) {
   const { resolvedTheme } = useTheme();
   const background = resolvedTheme === 'dark' ? '#e4e4e7' : '#fff';
@@ -31,12 +30,15 @@ export function SvgPreview({
   svg,
   label,
   fileName = 'image',
+  streaming = false,
 }: {
   svg: string;
   label?: string;
   fileName?: string;
+  streaming?: boolean;
 }) {
-  const renderable = useMemo(() => previewUtils.isRenderableSvg(svg), [svg]);
+  const valid = useMemo(() => previewUtils.isRenderableSvg(svg), [svg]);
+  const renderable = valid || streaming;
   const code = (
     <ArtifactWell>
       <CodeBlockCode
@@ -82,7 +84,7 @@ export function SvgPreview({
       {!renderable && (
         <>
           <p className="text-sm text-gray-11">
-            {t("Couldn't show this image")}
+            {t("This image's code has an error.")}
           </p>
           {code}
         </>

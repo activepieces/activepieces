@@ -63,7 +63,10 @@ import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
 import { MessageSources } from './message-sources';
 import { PlatformWriteResult } from './platform-write-result';
 import { DocumentPreview } from './previews/document-preview';
-import { markdownPreviewComponents } from './previews/markdown-preview-components';
+import {
+  markdownPreviewComponents,
+  streamingPreviewComponents,
+} from './previews/markdown-preview-components';
 import { previewUtils } from './previews/preview-utils';
 import { ProducedFileCard } from './produced-file-card';
 import { ProjectPickerCard } from './project-picker-card';
@@ -436,7 +439,7 @@ function MessageBlocks({
                 {isActiveText && !isResumed ? (
                   <StreamingText
                     text={block.text}
-                    components={markdownPreviewComponents}
+                    components={streamingPreviewComponents}
                   />
                 ) : (
                   <Markdown components={markdownPreviewComponents}>

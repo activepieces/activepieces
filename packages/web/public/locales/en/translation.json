@@ -4632,5 +4632,5 @@
   "HTML page": "HTML page",
   "{count, plural, =1 {# section} other {# sections}}": "{count, plural, =1 {# section} other {# sections}}",
   "No subject": "No subject",
-  "Couldn't show this image": "Couldn't show this image"
+  "This image's code has an error.": "This image's code has an error."
 }
