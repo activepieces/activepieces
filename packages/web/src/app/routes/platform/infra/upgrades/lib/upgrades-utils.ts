@@ -151,11 +151,15 @@ function supportText({
     ['App version', health?.release.current ?? UNKNOWN],
     [
       'App instances',
-      `${diagnostics?.apps.count ?? UNKNOWN} on ${unique(diagnostics?.apps.instances.map((app) => app.version) ?? []).join(', ')}`,
+      `${diagnostics?.apps.count ?? UNKNOWN} on ${unique(
+        diagnostics?.apps.instances.map((app) => app.version) ?? [],
+      ).join(', ')}`,
     ],
     [
       'Workers',
-      `${workers?.total ?? UNKNOWN}, mismatched: ${workers?.mismatchedVersions.join(', ') || 'none'}`,
+      `${workers?.total ?? UNKNOWN}, mismatched: ${
+        workers?.mismatchedVersions.join(', ') || 'none'
+      }`,
     ],
     ['Postgres', diagnostics?.versions.postgres ?? UNKNOWN],
     ['Redis', diagnostics?.versions.redis ?? UNKNOWN],
