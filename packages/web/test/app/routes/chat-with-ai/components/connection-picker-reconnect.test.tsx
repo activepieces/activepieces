@@ -249,6 +249,23 @@ describe('connection picker reconnect', () => {
     );
   });
 
+  it('lets an IME finish its text on Enter in the search', async () => {
+    const onResolve = vi.fn();
+    renderCard(onResolve, {
+      piece: 'slack',
+      displayName: 'Slack',
+      connections: [1, 2, 3, 4, 5, 6].map((i) => account(i)),
+    });
+    const use = await screen.findByRole('button', { name: 'Use this account' });
+    await waitFor(() => expect(isEnabled(use)).toBe(true));
+
+    const search = screen.getByRole('textbox', { name: 'Search accounts' });
+    fireEvent.change(search, { target: { value: 'Account 5' } });
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true });
+
+    expect(onResolve).not.toHaveBeenCalled();
+  });
+
   it('lists pinned accounts that all need a sign-in without radios', async () => {
     server.pickerConnections = {
       connections: [

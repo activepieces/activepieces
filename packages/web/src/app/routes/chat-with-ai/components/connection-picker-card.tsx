@@ -486,7 +486,11 @@ export function ConnectionPickerCard({
             if (e.key === 'ArrowDown') {
               e.preventDefault();
               roving.focus();
-            } else if (e.key === 'Enter' && canContinue) {
+            } else if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              canContinue
+            ) {
               const top = search.trim()
                 ? matching.find((c) => !rowDisabled(c))
                 : chosen;
@@ -549,7 +553,11 @@ export function ConnectionPickerCard({
                       if (e.key === ' ') {
                         e.preventDefault();
                         setUserSelectedExternalId(conn.externalId);
-                      } else if (e.key === 'Enter' && canContinue) {
+                      } else if (
+                        e.key === 'Enter' &&
+                        !disabled &&
+                        canContinue
+                      ) {
                         e.preventDefault();
                         resolveWith(conn);
                       }

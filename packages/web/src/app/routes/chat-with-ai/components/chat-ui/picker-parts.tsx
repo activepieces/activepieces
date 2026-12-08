@@ -12,8 +12,6 @@ import { AskCard } from './ask-card';
 import { CardTextButton } from './card-footer';
 import { ChatStatusIcon } from './chat-status';
 
-export const PICKER_SEARCH_MIN = 6;
-
 export function OneRowCard({
   tile,
   title,
@@ -141,6 +139,8 @@ export function matchesQuery(query: string, ...texts: string[]): boolean {
     needle === '' || texts.some((text) => text.toLowerCase().includes(needle))
   );
 }
+
+export const PICKER_SEARCH_MIN = 6;
 
 type OneRowCardProps = {
   tile?: ReactNode;
