@@ -86,7 +86,7 @@ export const adminChangeText = {
 
     keyName: translationKey('Key name'),
     keyModels: translationKey('Models'),
-    renameKey: translationKey('Rename the {provider} key “{name}” to “{newName}”'),
+    renameKey: translationKey('Rename the {provider} key “{name}”'),
     renamedKey: translationKey('Renamed the {provider} key to “{newName}”'),
     limitKey: translationKey('Limit the {provider} key “{name}” to {count, plural, =1 {1 model} other {# models}}'),
     limitedKey: translationKey('Limited the {provider} key “{name}” to {count, plural, =1 {1 model} other {# models}}'),
@@ -157,7 +157,7 @@ export const adminChangeText = {
     concurrentJobs: translationKey('Concurrent jobs'),
     createProject: translationKey('Create a project named {project}'),
     createdProject: translationKey('Created the project {project}'),
-    renameProject: translationKey('Rename {project} to “{name}”'),
+    renameProject: translationKey('Rename {project}'),
     renamedProject: translationKey('Renamed {project} to “{name}”'),
     changeProjectSetting: translationKey('Change {setting} in {project}'),
     changedProjectSetting: translationKey('Changed {setting} in {project}'),
