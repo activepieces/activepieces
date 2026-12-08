@@ -57,4 +57,48 @@ describe('custom-api-call', () => {
   it('requires a URL', async () => {
     await expect(runCall({ propsValue: { method: HttpMethod.GET, url: { url: ' ' } } })).rejects.toThrow('URL is required.');
   });
+
+  it('builds a multipart body from text and file fields and drops a user Content-Type so the boundary is kept', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
+    await runCall({
+      propsValue: {
+        method: HttpMethod.POST,
+        url: { url: '/image/raw' },
+        headers: { 'Content-Type': 'multipart/form-data', Accept: 'application/json' },
+        body_type: 'form_data',
+        body: {
+          data: [
+            { fieldName: 'lang', fieldType: 'text', textFieldValue: 'en' },
+            { fieldName: 'empty', fieldType: 'text', textFieldValue: '' },
+            { fieldName: 'image', fieldType: 'file', fileFieldValue: { filename: 'a.png', data: Buffer.from([1, 2]) } },
+          ],
+        },
+      },
+    });
+    const request = send.mock.calls[0][0];
+    expect(request.headers).toEqual({ Accept: 'application/json', 'X-API-Key': 'key' });
+    expect(request.body).toBeInstanceOf(FormData);
+    const form = request.body instanceof FormData ? request.body : new FormData();
+    expect(form.get('lang')).toBe('en');
+    expect(form.has('empty')).toBe(false);
+    expect(form.get('image')).toBeInstanceOf(Blob);
+  });
+
+  it('sends no body for body_type none and passes an absolute URL and query params through', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
+    await runCall({
+      propsValue: {
+        method: HttpMethod.POST,
+        url: { url: 'https://api.alttextify.net/api/v1/image' },
+        queryParams: { page: '2', tags: ['a', 'b'] },
+        body_type: 'none',
+        body: { data: { a: 1 } },
+      },
+    });
+    expect(send.mock.calls[0][0]).toMatchObject({
+      url: 'https://api.alttextify.net/api/v1/image',
+      queryParams: { page: '2', tags: 'a,b' },
+      body: undefined,
+    });
+  });
 });

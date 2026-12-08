@@ -9,6 +9,7 @@ const PAGE_SIZE = 100;
 const MAX_SCAN_PAGES = 100;
 const MAX_ITEMS_PER_POLL = 100;
 const SCAN_TIME_BUDGET_MS = 30_000;
+const MAX_SEEN_IDS = 20_000;
 
 async function fetchPage({ apiKey, page, limit }: { apiKey: string; page: number; limit: number }): Promise<AlttextifyImage[]> {
   const items = await alttextifyApi.request<AlttextifyImage[]>({
@@ -61,7 +62,7 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
 
   const picked = [...candidates].sort((a, b) => a.ms - b.ms).slice(0, MAX_ITEMS_PER_POLL);
   const items = picked.map((entry) => normalizeImage(entry.image));
-  const seenAfter = [...state.seenIds, ...picked.map((entry) => entry.image.asset_id)];
+  const seenAfter = [...state.seenIds, ...picked.map((entry) => entry.image.asset_id)].slice(-MAX_SEEN_IDS);
   const allPicked = picked.length === candidates.length;
   const chainTopMs = startPage > 1 ? state.chainTopMs : undefined;
   if (!finished) {
@@ -70,7 +71,7 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
       items,
       state: withResume({
         state: { cursorMs: state.cursorMs, seenIds: seenAfter, chainTopMs: nextChainTopMs },
-        resumePage: lastPage + 1,
+        resumePage: Math.max(startPage + 1, lastPage),
       }),
     };
   }
@@ -123,7 +124,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
   description: 'Triggers when alt text is generated for a new image in your AltTextify account.',
   aiMetadata: {
     description:
-      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll, oldest first within the poll; the rest follow on the next polls. A large backlog is read over several polls without skipping or repeating images.',
+      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll, oldest first within the poll; the rest follow on the next polls. A large backlog is read over several polls without skipping images; above 20,000 new images some may be delivered twice.',
   },
   props: {},
   type: TriggerStrategy.POLLING,

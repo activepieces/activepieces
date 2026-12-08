@@ -139,7 +139,7 @@ describe('new-alt-text-generated', () => {
     expect(store.data[KEY]).toEqual({
       cursorMs: 0,
       seenIds: Array.from({ length: 100 }, (_, index) => `id-${9999 - index}`),
-      resumePage: 101,
+      resumePage: 100,
     });
   });
 
@@ -209,6 +209,59 @@ describe('new-alt-text-generated', () => {
     expect(emitted).toHaveLength(350);
     expect(new Set(emitted).size).toBe(350);
     expect(store.data[KEY]).toMatchObject({ cursorMs: Date.parse(T2) });
+  });
+
+  it('rescans the last page of an unfinished scan so a deletion above it skips no image', async () => {
+    const cursorMs = Date.parse(T1);
+    const seenIds = Array.from({ length: 100 }, (_, index) => `d-${index}`);
+    const store = makeStore({ initial: { [KEY]: { cursorMs, seenIds } } });
+    let list = Array.from({ length: 350 }, (_, index) => ({
+      asset_id: `d-${index}`,
+      alt_text: ['x'],
+      created_at: new Date(cursorMs + (350 - index) * 1000).toISOString(),
+    }));
+    list.push({ asset_id: 'below', alt_text: ['x'], created_at: new Date(cursorMs - 1000).toISOString() });
+    let now = Date.parse(T2);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: { queryParams?: Record<string, string> }) => {
+      now += 15_000;
+      const page = Number(request.queryParams?.['page'] ?? '1');
+      return { status: 200, headers: {}, body: list.slice((page - 1) * 100, page * 100) };
+    });
+    const emitted: string[] = [];
+    const first = await runTrigger({ store });
+    emitted.push(...first.map((item: { asset_id: string }) => item.asset_id));
+    list = list.filter((item) => item.asset_id !== 'd-5');
+    for (let poll = 0; poll < 12; poll++) {
+      const items = await runTrigger({ store });
+      emitted.push(...items.map((item: { asset_id: string }) => item.asset_id));
+    }
+    const expected = Array.from({ length: 250 }, (_, index) => `d-${index + 100}`);
+    expect(new Set(emitted)).toEqual(new Set(expected));
+    expect(emitted).toHaveLength(new Set(emitted).size);
+  });
+
+  it('keeps at most 20,000 seen ids while a backlog is read over several polls', async () => {
+    const seenIds = Array.from({ length: 20_000 }, (_, index) => `old-${index}`);
+    const store = makeStore({ initial: { [KEY]: { cursorMs: 0, seenIds } } });
+    let call = 0;
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => {
+      const offset = call++ * 100;
+      return {
+        status: 200,
+        headers: {},
+        body: Array.from({ length: 100 }, (_, index) => ({
+          asset_id: `id-${offset + index}`,
+          alt_text: ['x'],
+          created_at: new Date(Date.parse(T2) - (offset + index) * 1000).toISOString(),
+        })),
+      };
+    });
+    const items = await runTrigger({ store });
+    expect(items).toHaveLength(100);
+    expect(store.data[KEY]).toMatchObject({ seenIds: expect.arrayContaining(['id-9999']) });
+    expect(store.data[KEY]).toMatchObject({ seenIds: expect.not.arrayContaining(['old-0']) });
+    expect(store.data[KEY]).toMatchObject({ seenIds: expect.toSatisfy((ids: string[]) => ids.length === 20_000) });
   });
 
   it('scans past 10 pages until it reaches the cursor', async () => {

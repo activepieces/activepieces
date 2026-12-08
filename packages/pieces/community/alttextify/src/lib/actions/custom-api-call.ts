@@ -24,14 +24,19 @@ export const customApiCallAction = createAction({
   async run({ auth, propsValue, files }) {
     const binary = propsValue['response_is_binary'] === true;
     const timeout = propsValue['timeout'];
+    const body = bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] });
+    const userHeaders = stringMap(propsValue['headers']);
+    const headers = body instanceof FormData
+      ? Object.fromEntries(Object.entries(userHeaders).filter(([key]) => key.toLowerCase() !== 'content-type'))
+      : userHeaders;
     const request: HttpRequest = {
       method: methodOf(propsValue['method']),
       url: urlOf(propsValue['url']),
-      headers: { ...stringMap(propsValue['headers']), 'X-API-Key': auth.secret_text.trim() },
+      headers: { ...headers, 'X-API-Key': auth.secret_text.trim() },
       queryParams: stringMap(propsValue['queryParams']),
       timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
       followRedirects: typeof propsValue['followRedirects'] === 'boolean' ? propsValue['followRedirects'] : undefined,
-      body: bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] }),
+      body,
       redactBodyInErrors: true,
     };
     if (binary) {
