@@ -68,7 +68,7 @@ export function ModelPillPicker<T>({
             )
           )}
           <TextWithTooltip tooltipMessage={current.label}>
-            <span className="truncate text-[13px] leading-4 text-gray-12">
+            <span className="truncate text-sm leading-4 text-gray-12">
               {current.label}
             </span>
           </TextWithTooltip>
@@ -86,7 +86,7 @@ export function ModelPillPicker<T>({
             '[class~="@container/chat"]',
           ) ?? undefined
         }
-        className="w-[360px] overflow-hidden rounded-2xl border-gray-6 p-0 shadow-[0_12px_32px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.04)] data-[side=top]:slide-in-from-bottom-0 data-[state=closed]:duration-[160ms] data-[state=open]:duration-[180ms] data-[state=open]:[--tw-enter-scale:.96] data-[state=closed]:[--tw-exit-scale:.96] motion-reduce:data-[state=open]:[--tw-enter-scale:1] motion-reduce:data-[state=closed]:[--tw-exit-scale:1]"
+        className="w-[min(360px,var(--radix-popover-content-available-width))] overflow-hidden rounded-2xl border-gray-6 p-0 shadow-[0_12px_32px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.04)] data-[side=top]:slide-in-from-bottom-0 data-[state=closed]:duration-[160ms] data-[state=open]:duration-[180ms] data-[state=open]:[--tw-enter-scale:.96] data-[state=closed]:[--tw-exit-scale:.96] motion-reduce:data-[state=open]:[--tw-enter-scale:1] motion-reduce:data-[state=closed]:[--tw-exit-scale:1]"
         onOpenAutoFocus={(event) => {
           const list =
             contentRef.current?.querySelector<HTMLElement>('[cmdk-list]');
@@ -107,7 +107,7 @@ export function ModelPillPicker<T>({
               type="button"
               onClick={onRetry}
               className={cn(
-                'h-7 rounded-lg border border-gray-6 bg-panel px-2.5 text-[13px] leading-4 text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-2',
+                'h-7 rounded-lg border border-gray-6 bg-panel px-2.5 text-sm leading-4 text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-2',
                 focusRing,
               )}
             >
@@ -116,7 +116,7 @@ export function ModelPillPicker<T>({
           </PanelMessage>
         ) : groups.length === 0 ? (
           <PanelMessage title={t('No models yet')}>
-            <span className="flex h-7 items-center text-[13px] leading-5 text-gray-11">
+            <span className="flex h-7 items-center text-sm leading-5 text-gray-11">
               {t('Ask your admin to add an AI provider.')}
             </span>
           </PanelMessage>
@@ -170,7 +170,7 @@ function PillPanel<T>({
             aria-hidden
             className="invisible flex min-w-0 flex-col gap-1 [grid-area:1/1]"
           >
-            <span className="line-clamp-2 text-[13px] leading-5 wrap-break-word">
+            <span className="line-clamp-2 text-sm leading-5 wrap-break-word">
               {row.footer.title}
             </span>
             {row.footer.facts !== '' && (
@@ -239,7 +239,7 @@ function PillPanel<T>({
           <span className="text-sm leading-5 text-gray-12">
             {t('No models match "{query}"', { query: search.trim() })}
           </span>
-          <span className="text-[13px] leading-5 text-gray-11">
+          <span className="text-sm leading-5 text-gray-11">
             {t('Your admin picks which models show.')}
           </span>
         </div>
@@ -263,7 +263,7 @@ function PillPanel<T>({
                 {showHeadings && (
                   <div
                     className={cn(
-                      'flex h-7 items-end px-2.5 pb-0.5 text-xs leading-4 font-medium text-gray-10',
+                      'flex h-7 items-end px-2.5 pb-0.5 text-xs leading-4 font-medium text-gray-11',
                       index === 0 ? 'pt-1' : 'pt-2',
                     )}
                   >
@@ -296,13 +296,13 @@ function PillPanel<T>({
             className="flex min-w-0 animate-in flex-col gap-1 fade-in-0 duration-(--dur-fast) ease-(--ease-ap-out) [grid-area:1/1] motion-reduce:animate-none"
           >
             <TextWithTooltip tooltipMessage={active.footer.title}>
-              <span className="line-clamp-2 text-[13px] leading-5 wrap-break-word text-gray-12">
+              <span className="line-clamp-2 text-sm leading-5 wrap-break-word text-gray-12">
                 {active.footer.title}
               </span>
             </TextWithTooltip>
             {active.footer.facts !== '' && (
               <TextWithTooltip tooltipMessage={active.footer.facts}>
-                <span className="truncate text-xs leading-4.5 text-gray-10">
+                <span className="truncate text-xs leading-4.5 text-gray-11">
                   {active.footer.facts}
                 </span>
               </TextWithTooltip>
@@ -345,7 +345,7 @@ const PillRowItem = memo(function PillRowItem<T>({
           {row.name}
         </span>
       </TextWithTooltip>
-      <span className="w-14 shrink-0 text-right text-xs leading-4 text-gray-10">
+      <span className="w-14 shrink-0 text-right text-xs leading-4 text-gray-11">
         {row.isDefault ? t('Default') : ''}
       </span>
       <Check
@@ -386,7 +386,7 @@ function PillIconView({
   size: 'pill' | 'row';
 }) {
   const isPill = size === 'pill';
-  const box = isPill ? 'size-[18px] rounded-[5px]' : 'size-[22px] rounded-md';
+  const box = isPill ? 'size-4.5 rounded-[5px]' : 'size-5.5 rounded-md';
   if (icon.kind === 'key') {
     return (
       <span
@@ -404,7 +404,7 @@ function PillIconView({
       <span
         className={cn(
           'flex shrink-0 items-center justify-center bg-gray-3',
-          isPill ? 'text-[11px]' : 'text-xs',
+          'text-xs',
           box,
         )}
       >
