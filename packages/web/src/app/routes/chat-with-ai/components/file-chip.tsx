@@ -21,7 +21,7 @@ export function ComposerFileChip({
   const kind = fileUtils.kindOf({ name: file.name, mediaType: file.type });
   return (
     <motion.div
-      className="flex h-12 items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel pr-2 pl-1.5"
+      className="flex h-12 min-w-0 items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel pr-2 pl-1.5"
       onClick={(event) => event.stopPropagation()}
       layout={reduced ? false : 'position'}
       transition={{ layout: { duration: MOTION.fast, ease: 'easeInOut' } }}
@@ -47,13 +47,13 @@ export function ComposerFileChip({
           className="size-[34px] rounded-[7px] bg-gray-3"
         />
       )}
-      <div className="flex min-w-0 max-w-[180px] flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <TextWithTooltip tooltipMessage={file.name}>
           <span className="truncate text-sm leading-4.5 text-gray-12">
             {file.name}
           </span>
         </TextWithTooltip>
-        <span className="truncate text-xs leading-4 text-gray-10">
+        <span className="truncate text-xs leading-4 text-gray-11">
           {kind.label} · {fileUtils.formatSize({ bytes: file.size })}
         </span>
       </div>
