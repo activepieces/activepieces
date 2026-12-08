@@ -106,7 +106,16 @@ export function SpreadsheetPreview({
       defaultOpen={defaultOpen}
       icon={Table2}
       title={label ?? t('Table')}
-      meta={cardMeta.join([label ? kindLabel : undefined, size])}
+      meta={
+        kindLabel
+          ? cardMeta.join([
+              kindLabel,
+              t('{rows, plural, =1 {1 row} other {# rows}}', {
+                rows: table.rows.length,
+              }),
+            ])
+          : size
+      }
       actions={[
         artifactActions.copy(previewUtils.buildTsv(table)),
         artifactActions.download({

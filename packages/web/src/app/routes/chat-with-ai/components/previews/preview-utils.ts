@@ -279,8 +279,6 @@ function formatBytes(bytes: number): string {
   }`;
 }
 
-/* The card hugs the image: as wide as the image shown at most 480 tall,
-   never past 480 wide, never under 320 so the header fits. */
 function imageCardWidth(natural: ImageSize | null): number {
   if (!natural || natural.width === 0 || natural.height === 0) {
     return MAX_CARD_WIDTH;
