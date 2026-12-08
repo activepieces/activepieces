@@ -8,6 +8,7 @@ const STATE_KEY = 'alttextify_new_alt_text_state';
 const PAGE_SIZE = 100;
 const MAX_SCAN_PAGES = 100;
 const MAX_ITEMS_PER_POLL = 100;
+const SCAN_TIME_BUDGET_MS = 60_000;
 
 async function fetchPage({ apiKey, page, limit }: { apiKey: string; page: number; limit: number }): Promise<AlttextifyImage[]> {
   const items = await alttextifyApi.request<AlttextifyImage[]>({
@@ -29,7 +30,7 @@ function createdMs(image: AlttextifyImage): number | undefined {
 async function collectNewImages({ apiKey, state }: { apiKey: string; state: PollState }): Promise<PollResult> {
   const seen = new Set(state.seenIds);
   const candidates = new Map<string, { ms: number; image: AlttextifyImage }>();
-  let finished = false;
+  const startedAt = Date.now();
   for (let page = 1; page <= MAX_SCAN_PAGES; page++) {
     const items = await fetchPage({ apiKey, page, limit: PAGE_SIZE });
     let reachedCursor = false;
@@ -45,15 +46,10 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
       }
       candidates.set(item.asset_id, { ms, image: item });
     }
-    if (reachedCursor || items.length < PAGE_SIZE) {
-      finished = true;
-      break;
-    }
-  }
-  if (!finished) {
-    throw new Error(
-      `More than ${(MAX_SCAN_PAGES * PAGE_SIZE).toLocaleString('en-US')} new AltTextify images since the last check, so this poll stopped without emitting any. Disabling and re-enabling the trigger starts again from the newest image and skips that backlog.`,
-    );
+    if (reachedCursor || items.length < PAGE_SIZE) break;
+    // Past the page cap or the time budget, the images not yet scanned are skipped:
+    // the cursor moves to the scanned ones, so the trigger keeps running instead of failing every poll.
+    if (Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
   }
 
   const ordered = [...candidates.values()].sort((a, b) => a.ms - b.ms).slice(0, MAX_ITEMS_PER_POLL);
@@ -99,7 +95,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
   description: 'Triggers when alt text is generated for a new image in your AltTextify account.',
   aiMetadata: {
     description:
-      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll; the rest follow on the next polls.',
+      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll; the rest follow on the next polls. If more than 10,000 images arrive between two polls, only the newest 10,000 are scanned and the older ones are skipped.',
   },
   props: {},
   type: TriggerStrategy.POLLING,

@@ -117,7 +117,7 @@ describe('new-alt-text-generated', () => {
     expect(third).toHaveLength(0);
   });
 
-  it('throws without writing state when the scan cap is hit before the cursor', async () => {
+  it('emits the oldest scanned images and moves on when the scan cap is hit before the cursor', async () => {
     const store = makeStore({ initial: { [KEY]: { cursorMs: 0, seenIds: [] } } });
     let call = 0;
     const send = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => {
@@ -132,9 +132,36 @@ describe('new-alt-text-generated', () => {
         })),
       };
     });
-    await expect(runTrigger({ store })).rejects.toThrow('More than 10,000 new AltTextify images');
+    const items = await runTrigger({ store });
     expect(send).toHaveBeenCalledTimes(100);
-    expect(store.put).not.toHaveBeenCalled();
+    expect(items).toHaveLength(100);
+    expect(items[0].asset_id).toBe('id-9999');
+    expect(items[99].asset_id).toBe('id-9900');
+    expect(store.data[KEY]).toEqual({ cursorMs: Date.parse(T2) - 9900 * 1000, seenIds: ['id-9900'] });
+  });
+
+  it('stops scanning when the time budget is spent and still advances the cursor', async () => {
+    const store = makeStore({ initial: { [KEY]: { cursorMs: 0, seenIds: [] } } });
+    let now = Date.parse(T2);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    let call = 0;
+    const send = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => {
+      const offset = call++ * 100;
+      now += 30_000;
+      return {
+        status: 200,
+        headers: {},
+        body: Array.from({ length: 100 }, (_, index) => ({
+          asset_id: `id-${offset + index}`,
+          alt_text: ['x'],
+          created_at: new Date(Date.parse(T2) - (offset + index) * 1000).toISOString(),
+        })),
+      };
+    });
+    const items = await runTrigger({ store });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(items[0].asset_id).toBe('id-199');
+    expect(store.data[KEY]).toEqual({ cursorMs: Date.parse(T2) - 100 * 1000, seenIds: ['id-100'] });
   });
 
   it('scans past 10 pages until it reaches the cursor', async () => {
