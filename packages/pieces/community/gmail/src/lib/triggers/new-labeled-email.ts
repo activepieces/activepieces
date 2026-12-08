@@ -8,7 +8,7 @@ import {
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient } from '../auth';
 import { gmail as googleGmail } from '@googleapis/gmail';
-import { parseStream, convertAttachment } from '../common/data';
+import { parseRawMessage, convertAttachment } from '../common/data';
 import { newLabeledEmailTriggerOutputSchema } from '../output-schemas';
 
 function isExpiredHistoryIdError(error: unknown): boolean {
@@ -45,8 +45,8 @@ async function enrichGmailMessage({
     id: rawMailResponse.data.threadId!,
   });
 
-  const parsedMailResponse = await parseStream(
-    Buffer.from(rawMailResponse.data.raw as string, 'base64').toString('utf-8')
+  const parsedMailResponse = await parseRawMessage(
+    rawMailResponse.data.raw as string
   );
 
   return {
