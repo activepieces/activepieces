@@ -32,6 +32,7 @@ export function EmailPreview({
   return (
     <ArtifactCard
       icon={Mail}
+      wrapTitle
       title={label ?? email.subject ?? t('No subject')}
       meta={cardMeta.join([
         t('Email draft'),

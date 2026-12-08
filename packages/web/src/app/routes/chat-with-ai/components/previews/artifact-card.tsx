@@ -44,6 +44,7 @@ export function ArtifactCard({
   renderExpanded,
   expandedActions,
   defaultOpen = true,
+  wrapTitle = false,
   className,
 }: ArtifactCardProps) {
   const [open, setOpen] = useState(defaultOpen);
@@ -64,7 +65,16 @@ export function ArtifactCard({
     <StatusCard className={cn('my-3 gap-0', className)}>
       <StatusCardHeader
         tile={<ArtifactTile icon={Icon} />}
-        title={title}
+        title={
+          wrapTitle ? (
+            <span className="line-clamp-2 whitespace-normal break-words">
+              {title}
+            </span>
+          ) : (
+            title
+          )
+        }
+        titleText={title}
         meta={meta}
         trailing={
           <div className="flex items-center gap-0.5">
@@ -85,7 +95,7 @@ export function ArtifactCard({
               ariaExpanded={open}
               className={cn(
                 '[&_svg]:transition-transform [&_svg]:duration-(--dur-base) [&_svg]:ease-(--ease-ap-out) motion-reduce:[&_svg]:transition-none',
-                open && '[&_svg]:rotate-180',
+                open && '[&_svg]:rotate-180'
               )}
             />
           </div>
@@ -117,7 +127,9 @@ export function ArtifactCard({
             <DialogHeader className="flex-row items-center gap-2 pe-8">
               <DialogTitle className="flex min-w-0 flex-1 items-center gap-2">
                 <Icon className="size-4 shrink-0 text-gray-11" />
-                <span className="truncate">{title}</span>
+                <span className={wrapTitle ? 'break-words' : 'truncate'}>
+                  {title}
+                </span>
               </DialogTitle>
               {expandedActions}
             </DialogHeader>
@@ -136,7 +148,7 @@ export function ArtifactWell({ className, children }: ArtifactWellProps) {
     <div
       className={cn(
         'min-w-0 overflow-hidden rounded-lg border border-gray-4 bg-gray-2',
-        className,
+        className
       )}
     >
       {children}
@@ -205,6 +217,7 @@ export type ArtifactAction = {
 type ArtifactCardProps = {
   icon: LucideIcon;
   title: string;
+  wrapTitle?: boolean;
   meta?: string;
   actions?: ArtifactAction[];
   views?: Record<ArtifactView, ReactNode>;
