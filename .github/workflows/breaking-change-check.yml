@@ -24,9 +24,25 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
+      - name: Find changes that need the entity metadata
+        id: rows
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if git diff --name-only "origin/$BASE_REF...HEAD" -- docs/install/reference/breaking-changes/entries tools/scripts/upgrade-rows-check.ts tools/scripts/upgrade-rows-check.test.ts packages/core/shared/src/lib/core/upgrade-check packages/server/api/src/app/upgrades/checks/readable-entities.ts packages/server/api/src/app/database/database-connection.ts | grep -q .; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the server code that rows checks are checked against
+        if: steps.rows.outputs.needed == 'true'
+        run: bunx turbo run build --filter=@activepieces/shared --filter=@activepieces/server-utils
+
       - name: Test the breaking-changes scripts
+        env:
+          ROWS_NEEDED: ${{ steps.rows.outputs.needed }}
         run: |
           bun test tools/scripts/breaking-changes-rollover.test.ts tools/scripts/breaking-changes-render.test.ts tools/scripts/release-feed.test.ts tools/scripts/publish-release-feed.test.ts
+          if [ "$ROWS_NEEDED" = "true" ]; then bun test tools/scripts/upgrade-rows-check.test.ts; fi
           bun tools/scripts/breaking-change-check.ts --self-check
 
       - name: Check breaking-change declaration

@@ -1,3 +1,5 @@
 export * from './upgrade-check'
 export * from './upgrade-finding'
 export * from './upgrade-check-validation'
+export * from './upgrade-report'
+export * from './upgrade-rows-rules'
