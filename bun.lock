@@ -7169,6 +7169,20 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/pdfops": {
+      "name": "@activepieces/piece-pdfops",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/peekshot": {
       "name": "@activepieces/piece-peekshot",
       "version": "0.2.3",
@@ -12658,6 +12672,8 @@
     "@activepieces/piece-pdfcrowd": ["@activepieces/piece-pdfcrowd@workspace:packages/pieces/community/pdfcrowd"],
 
     "@activepieces/piece-pdfmonkey": ["@activepieces/piece-pdfmonkey@workspace:packages/pieces/community/pdfmonkey"],
+
+    "@activepieces/piece-pdfops": ["@activepieces/piece-pdfops@workspace:packages/pieces/community/pdfops"],
 
     "@activepieces/piece-peekshot": ["@activepieces/piece-peekshot@workspace:packages/pieces/community/peekshot"],
 

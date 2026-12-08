@@ -1034,6 +1034,9 @@
       "@activepieces/piece-pdfmonkey": [
         "packages/pieces/community/pdfmonkey/src/index.ts"
       ],
+      "@activepieces/piece-pdfops": [
+        "packages/pieces/community/pdfops/src/index.ts"
+      ],
       "@activepieces/piece-peekshot": [
         "packages/pieces/community/peekshot/src/index.ts"
       ],
