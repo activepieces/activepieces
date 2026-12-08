@@ -125,7 +125,7 @@ const picker = {
 };
 
 function renderCard(
-  onResolve: ReturnType<typeof vi.fn>,
+  onResolve: (payload: Record<string, unknown>) => void,
   cardPicker: Parameters<typeof ConnectionPickerCard>[0]['picker'] = picker,
 ) {
   const client = new QueryClient();
