@@ -1,13 +1,12 @@
-import { format } from 'date-fns';
 import { useEffect } from 'react';
 import { HexColorPicker } from 'react-colorful';
-import { DateRange } from 'react-day-picker';
 
-import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
 import { cn } from '@/lib/utils';
+
+import { DateQuestionInput, dateQuestionMeta } from './date-question-input';
 
 function SliderInput({
   min,
@@ -107,12 +106,14 @@ function ColorInput({
 export function RichQuestionInput({
   question,
   fieldId,
+  labelId,
   displayValue,
   value,
   onChange,
 }: {
   question: MultiQuestion;
   fieldId: string;
+  labelId: string;
   displayValue: string;
   value: unknown;
   onChange: (next: { display: string; value: unknown }) => void;
@@ -133,7 +134,14 @@ export function RichQuestionInput({
     }
   }, [question, value, onChange]);
 
-  return renderControl({ question, fieldId, displayValue, value, onChange });
+  return renderControl({
+    question,
+    fieldId,
+    labelId,
+    displayValue,
+    value,
+    onChange,
+  });
 }
 
 function formatSliderDisplay(value: number, unit?: string): string {
@@ -143,51 +151,29 @@ function formatSliderDisplay(value: number, unit?: string): string {
 function renderControl({
   question,
   fieldId,
+  labelId,
   displayValue,
   value,
   onChange,
 }: {
   question: MultiQuestion;
   fieldId: string;
+  labelId: string;
   displayValue: string;
   value: unknown;
   onChange: (next: { display: string; value: unknown }) => void;
 }) {
   switch (question.type) {
-    case 'date': {
-      const selected = value instanceof Date ? value : undefined;
+    case 'date':
+    case 'date_range':
       return (
-        <div className="flex justify-center">
-          <Calendar
-            mode="single"
-            selected={selected}
-            onSelect={(date) =>
-              onChange({
-                display: date ? format(date, 'MMM d, yyyy') : '',
-                value: date,
-              })
-            }
-          />
-        </div>
+        <DateQuestionInput
+          mode={question.type === 'date' ? 'single' : 'range'}
+          value={value}
+          labelId={labelId}
+          onChange={onChange}
+        />
       );
-    }
-    case 'date_range': {
-      const range = isDateRange(value) ? value : undefined;
-      return (
-        <div className="flex justify-center">
-          <Calendar
-            mode="range"
-            selected={range}
-            onSelect={(next) =>
-              onChange({
-                display: formatRange(next),
-                value: next,
-              })
-            }
-          />
-        </div>
-      );
-    }
     case 'time': {
       const current = typeof value === 'string' ? value : '';
       return (
@@ -240,12 +226,8 @@ function renderControl({
   }
 }
 
-function isDateRange(value: unknown): value is DateRange {
-  return !!value && typeof value === 'object' && 'from' in value;
-}
-
-function formatRange(range: DateRange | undefined): string {
-  if (!range?.from) return '';
-  if (!range.to) return format(range.from, 'MMM d, yyyy');
-  return `${format(range.from, 'MMM d')} – ${format(range.to, 'MMM d, yyyy')}`;
+export function inputMeta(question: MultiQuestion, value: unknown) {
+  if (question.type === 'date') return dateQuestionMeta('single', value);
+  if (question.type === 'date_range') return dateQuestionMeta('range', value);
+  return null;
 }
