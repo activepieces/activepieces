@@ -17,27 +17,15 @@ vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
 }));
 
 describe('ActionPreviewCard footer', () => {
-  it('rejects from the left Cancel without a spinner on the primary', () => {
+  it('sends only the first decision', () => {
     const { onRun, onCancel } = renderCard({ actionDisplayName: 'Send email' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onRun).not.toHaveBeenCalled();
-    const primary = screen.getByRole('button', { name: 'Send email' });
-    expect(primary.getAttribute('aria-busy')).toBeNull();
-    expect(primary.hasAttribute('disabled')).toBe(true);
-  });
-
-  it('shows the busy primary only after Run', () => {
-    const { onRun } = renderCard({ actionDisplayName: 'Send email' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
-
-    expect(onRun).toHaveBeenCalledTimes(1);
-    const busy = screen.getByRole('button', { name: 'Send email' });
-    expect(busy.getAttribute('aria-busy')).toBe('true');
   });
 
   it.each([

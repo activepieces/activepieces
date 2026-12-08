@@ -63,7 +63,7 @@ function ValueRow({ label, value }: { label: string; value: unknown }) {
       </div>
       {showPreview && (
         <div id={id} className="mt-2.5 w-full">
-          <HtmlPreview html={text} />
+          <HtmlPreview html={text} label={label} />
         </div>
       )}
     </div>

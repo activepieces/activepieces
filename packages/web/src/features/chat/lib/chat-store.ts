@@ -46,10 +46,10 @@ function decideGate(
     const sameSession =
       now.conversationId === conversationId &&
       now.interactionEpoch === interactionEpoch;
-    if (restoreOnFailure && meta?.actionPreview && sameSession) {
-      store.set((prev) => restoreGate(prev, gateId, meta));
-      toast.error(t("Couldn't send your decision. Try again."));
-    }
+    if (!restoreOnFailure || !meta?.actionPreview || !sameSession) return;
+    if (now.toolCallMeta[gateId]) return;
+    store.set((prev) => restoreGate(prev, gateId, meta));
+    toast.error(t("Couldn't send your decision. Try again."));
   });
 }
 
@@ -58,7 +58,6 @@ function restoreGate(
   gateId: string,
   meta: ToolCallMeta,
 ): Partial<ChatStoreState> {
-  if (prev.toolCallMeta[gateId]) return {};
   return {
     dismissedGateIds: omit(prev.dismissedGateIds, [gateId]),
     toolCallMeta: { ...prev.toolCallMeta, [gateId]: meta },

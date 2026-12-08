@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { ActionPreviewEvent, BuildPlanEvent } from '@activepieces/shared';
+import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 import { chatApi } from '@/features/chat/lib/chat-api';
@@ -140,7 +141,8 @@ describe('gate decision failing', () => {
     expect(store.getState().dismissedGateIds['gate_1']).toBeUndefined();
   });
 
-  it('keeps a receipt that arrived first', async () => {
+  it('keeps a receipt that arrived first, with no error toast', async () => {
+    vi.mocked(toast.error).mockClear();
     const store = storeWithGate();
     vi.mocked(chatApi.approveToolCall).mockImplementationOnce(async () => {
       store.setState({
@@ -160,6 +162,7 @@ describe('gate decision failing', () => {
     expect(
       store.getState().toolCallMeta['gate_1']?.actionReceipt,
     ).toBeDefined();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('does not restore after the conversation changed', async () => {
