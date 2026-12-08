@@ -58,6 +58,7 @@ export enum ApplicationEventName {
     USER_INVITATION_DELETED = 'user.invitation.deleted',
     SIGNING_KEY_CREATED = 'signing.key.created',
     AUDIT_LOG_RETENTION_UPDATED = 'audit.log.retention.updated',
+    SMTP_SETTINGS_UPDATED = 'smtp.settings.updated',
     EMAIL_SIGN_IN_ENABLED = 'authentication.email.enabled',
     EMAIL_SIGN_IN_DISABLED = 'authentication.email.disabled',
     GOOGLE_SIGN_IN_ENABLED = 'authentication.google.enabled',
@@ -572,6 +573,16 @@ export const AuditLogRetentionUpdatedEvent = z.object({
 
 export type AuditLogRetentionUpdatedEvent = z.infer<typeof AuditLogRetentionUpdatedEvent>
 
+export const SmtpSettingsUpdatedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.SMTP_SETTINGS_UPDATED),
+    data: z.object({
+        fields: z.array(z.string()),
+    }),
+})
+
+export type SmtpSettingsUpdatedEvent = z.infer<typeof SmtpSettingsUpdatedEvent>
+
 export const AuthenticationSettingEvent = z.object({
     ...BaseAuditEventProps,
     action: z.union([
@@ -794,6 +805,7 @@ export const ApplicationEvent = z.union([
     SignUpEvent,
     SigningKeyEvent,
     AuditLogRetentionUpdatedEvent,
+    SmtpSettingsUpdatedEvent,
     AuthenticationSettingEvent,
     AuthenticationDomainEvent,
     ProjectRoleEvent,
@@ -888,6 +900,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return summarizeSignUp(event)
         case ApplicationEventName.SIGNING_KEY_CREATED:
             return `${event.data.signingKey.displayName} is created`
+        case ApplicationEventName.SMTP_SETTINGS_UPDATED:
+            return `SMTP settings changed: ${event.data.fields.join(', ')}`
         case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED: {
             const { previousRetentionDays, retentionDays, instanceLimitDays } = event.data
             const previous = describeAuditLogRetention({ days: previousRetentionDays, instanceLimitDays })

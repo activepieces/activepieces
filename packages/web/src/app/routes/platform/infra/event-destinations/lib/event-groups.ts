@@ -89,6 +89,7 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.USER_INVITATION_DELETED,
         ApplicationEventName.SIGNING_KEY_CREATED,
         ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED,
+        ApplicationEventName.SMTP_SETTINGS_UPDATED,
       ],
     },
     {

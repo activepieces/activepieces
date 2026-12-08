@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises'
-import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
-import { ApEdition, ApEnvironment, PlatformWithoutFederatedAuth } from '@activepieces/shared'
+import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil } from '@activepieces/core-utils'
+import { ApEdition, ApEnvironment, PlatformSettingKey, PlatformWithoutFederatedAuth } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import Mustache from 'mustache'
 import nodemailer, { Transporter } from 'nodemailer'
 import { defaultTheme } from '../../../../flags/theme'
 import { system } from '../../../../helper/system/system'
 import { AppSystemProp } from '../../../../helper/system/system-props'
+import { platformSettings } from '../../../../platform/platform-settings'
 import { platformService } from '../../../../platform/platform.service'
 import { EmailSender, EmailTemplateData } from './email-sender'
 
@@ -36,8 +37,8 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
             try {
                 const platform = await getPlatform(platformId, log)
                 const emailSubject = getEmailSubject(templateData.name, templateData.vars)
-                const senderName = system.get(AppSystemProp.SMTP_SENDER_NAME)
-                const senderEmail = system.get(AppSystemProp.SMTP_SENDER_EMAIL)
+                const senderName = platformSettings.getString('smtpSenderName')
+                const senderEmail = platformSettings.getString('smtpSenderEmail')
     
                 if (!smtpEmailSender(log).isSmtpConfigured()) {
                     log.error({ template: { name: templateData.name } }, '[smtpEmailSender#send] SMTP is not configured')
@@ -76,8 +77,7 @@ export const smtpEmailSender = (log: FastifyBaseLogger): SMTPEmailSender => {
         },
 
         isSmtpConfigured(): boolean {
-            return [AppSystemProp.SMTP_HOST, AppSystemProp.SMTP_PORT, AppSystemProp.SMTP_USERNAME, AppSystemProp.SMTP_PASSWORD]
-                .every(prop => !isNil(system.get(prop)))
+            return REQUIRED_SMTP_SETTINGS.every((key) => !isNil(platformSettings.getString(key)))
         },
     }
 }
@@ -112,15 +112,15 @@ const renderEmailBody = async ({ platform, templateData }: RenderEmailBodyArgs):
 }
 
 const initSmtpClient = (): Transporter => {
-    const smtpPort = Number.parseInt(system.getOrThrow(AppSystemProp.SMTP_PORT))
-    const rejectUnauthorized = system.getBoolean(AppSystemProp.SMTP_TLS_REJECT_UNAUTHORIZED) ?? true
+    const smtpPort = requiredNumber('smtpPort')
+    const rejectUnauthorized = platformSettings.getBoolean('smtpTlsRejectUnauthorized') ?? true
     return nodemailer.createTransport({
-        host: system.getOrThrow(AppSystemProp.SMTP_HOST),
+        host: requiredText('smtpHost'),
         port: smtpPort,
         secure: smtpPort === 465,
         auth: {
-            user: system.getOrThrow(AppSystemProp.SMTP_USERNAME),
-            pass: system.getOrThrow(AppSystemProp.SMTP_PASSWORD),
+            user: requiredText('smtpUsername'),
+            pass: requiredText('smtpPassword'),
         },
         tls: {
             rejectUnauthorized,
@@ -159,6 +159,20 @@ const hexToLightTint = ({ hex, opacity }: { hex: string, opacity: number }): str
     const b = Math.round(255 - (255 - parseInt(raw.substring(4, 6), 16)) * opacity)
     return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
 }
+
+function requiredText(key: PlatformSettingKey): string {
+    const value = platformSettings.getString(key)
+    assertNotNullOrUndefined(value, `SMTP setting ${key} is not set`)
+    return value
+}
+
+function requiredNumber(key: PlatformSettingKey): number {
+    const value = platformSettings.getNumber(key)
+    assertNotNullOrUndefined(value, `SMTP setting ${key} is not set`)
+    return value
+}
+
+const REQUIRED_SMTP_SETTINGS: PlatformSettingKey[] = ['smtpHost', 'smtpPort', 'smtpUsername', 'smtpPassword']
 
 type RenderEmailBodyArgs = {
     platform: PlatformWithoutFederatedAuth | null

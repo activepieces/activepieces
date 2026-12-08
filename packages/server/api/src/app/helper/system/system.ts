@@ -12,6 +12,7 @@ import { AppSystemProp, ContainerType, environmentVariables, SystemProp } from '
 
 const systemPropDefaultValues: Partial<Record<SystemProp, string>> = {
     [AppSystemProp.API_RATE_LIMIT_AUTHN_ENABLED]: 'true',
+    [AppSystemProp.SMTP_TLS_REJECT_UNAUTHORIZED]: 'true',
     [AppSystemProp.API_RATE_LIMIT_AUTHN_MAX]: '50',
     [AppSystemProp.API_RATE_LIMIT_AUTHN_WINDOW]: '1 minute',
     [AppSystemProp.API_RATE_LIMIT_EMAIL_CODE_MAX]: '5',

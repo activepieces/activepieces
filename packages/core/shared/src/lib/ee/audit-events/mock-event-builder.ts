@@ -35,6 +35,7 @@ import {
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
+    SmtpSettingsUpdatedEvent,
     UserEmailChangedEvent,
     UserInvitationEvent,
     UserSignedInEvent,
@@ -334,6 +335,16 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                         created: isoNow,
                         updated: isoNow,
                     },
+                },
+            }
+            return mock
+        }
+        case ApplicationEventName.SMTP_SETTINGS_UPDATED: {
+            const mock: SmtpSettingsUpdatedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.SMTP_SETTINGS_UPDATED,
+                data: {
+                    fields: ['smtpHost', 'smtpPort'],
                 },
             }
             return mock

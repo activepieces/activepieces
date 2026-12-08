@@ -20,6 +20,7 @@ import {
   Key,
   Link2,
   Logs,
+  Mail,
   Undo2,
   Users,
   Wand,
@@ -429,6 +430,11 @@ function convertToIcon(event: ApplicationEvent) {
         icon: <Key className="size-4" />,
         tooltip: t('Signing Key'),
       };
+    case ApplicationEventName.SMTP_SETTINGS_UPDATED:
+      return {
+        icon: <Mail className="size-4" />,
+        tooltip: t('Email (SMTP)'),
+      };
     case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED:
       return {
         icon: <Clock className="size-4" />,
@@ -648,6 +654,10 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.SIGNING_KEY_CREATED:
       return [
         { label: t('Key Name'), value: event.data.signingKey.displayName },
+      ];
+    case ApplicationEventName.SMTP_SETTINGS_UPDATED:
+      return [
+        { label: t('Changed settings'), value: event.data.fields.join(', ') },
       ];
     case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED: {
       const { previousRetentionDays, retentionDays, instanceLimitDays } =

@@ -34,6 +34,7 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.USER_EMAIL_VERIFIED]: t('User email verified'),
     [ApplicationEventName.USER_EMAIL_CHANGED]: t('User email changed'),
     [ApplicationEventName.SIGNING_KEY_CREATED]: t('Signing key created'),
+    [ApplicationEventName.SMTP_SETTINGS_UPDATED]: t('SMTP settings updated'),
     [ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED]: t(
       'Audit log retention updated',
     ),

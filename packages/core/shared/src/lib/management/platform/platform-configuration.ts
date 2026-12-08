@@ -2,6 +2,7 @@ import { BaseModelSchema, isNil, Nullable } from '@activepieces/core-utils'
 import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { ModelChoice } from '../ai-providers'
+import { PlatformSettingsUpdate } from './platform-settings'
 
 const MIN_BARRIER_SIGNALS = 1
 const MAX_BARRIER_SIGNALS = 10_000
@@ -30,6 +31,7 @@ export type PlatformConfigurationSettings = z.infer<typeof PlatformConfiguration
 export const UpdatePlatformConfigurationRequestBody = PlatformConfigurationSettings.partial().extend({
     aiSpecificModelsVisible: z.boolean().optional(),
     defaultChatModel: Nullable(ModelChoice),
+    settings: PlatformSettingsUpdate.partial().optional(),
 })
 export type UpdatePlatformConfigurationRequestBody = z.infer<typeof UpdatePlatformConfigurationRequestBody>
 
