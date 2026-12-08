@@ -81,8 +81,7 @@ function ReviewRow({
   onOpenChange: (open: boolean) => void;
 }) {
   const steps = upgradesUtils.whatYouNeedToDo({ body: note.body ?? '' });
-  const { mutate: setStatus, isPending } =
-    upgradesMutations.useSetNoteStatus();
+  const { mutate: setStatus, isPending } = upgradesMutations.useSetNoteStatus();
   return (
     <Collapsible
       id={upgradesUtils.noteElementId({ noteId: note.noteId })}

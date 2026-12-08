@@ -90,8 +90,8 @@ function setNoteStatus({
           item.noteId !== noteId
             ? item
             : isNil(noteStatus)
-              ? omit(item, ['noteStatus'])
-              : { ...item, noteStatus },
+            ? omit(item, ['noteStatus'])
+            : { ...item, noteStatus },
         ),
       },
   );
