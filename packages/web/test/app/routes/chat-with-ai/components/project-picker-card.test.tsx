@@ -60,6 +60,29 @@ describe('project picker', () => {
     });
   });
 
+  it('sends the top match, not the suggested project, on Enter in the search', () => {
+    const onResolve = vi.fn();
+    render(<ProjectPickerCard picker={picker} onResolve={onResolve} />);
+
+    const search = screen.getByRole('textbox', { name: 'Search projects' });
+    fireEvent.change(search, { target: { value: 'north' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(onResolve).toHaveBeenCalledWith({
+      projectId: 'project-0',
+      projectName: 'Northwind Trading',
+    });
+  });
+
+  it("titles the card with the AI's question", () => {
+    render(<ProjectPickerCard picker={picker} onResolve={vi.fn()} />);
+
+    screen.getByText('Which project should own this automation?');
+    screen.getByRole('radiogroup', {
+      name: 'Which project should own this automation?',
+    });
+  });
+
   it('picks the suggested project first and answers a typed name as a name only', () => {
     const onResolve = vi.fn();
     render(<ProjectPickerCard picker={picker} onResolve={onResolve} />);
