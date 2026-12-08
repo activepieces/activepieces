@@ -391,6 +391,32 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         })
     }
 
+    for (const creationOrder of [false, true]) {
+        it(`still fires an event Front lists late with an emitted_at before enabling, after the first scan's link failed 8 times (${creationOrder ? 'creation order' : 'emitted_at order'})`, async () => {
+            vendor.creationOrder = creationOrder
+            const enableSeconds = clockMs / 1000
+            vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: enableSeconds - 60, conversation: { id: 'cnv' } }))
+            vendor.visible = 900
+            const store = createStore()
+            await trigger.onEnable(ctx(store))
+            const seen: string[] = []
+            vendor.failLinks = true
+            for (let i = 0; i < 8; i++) {
+                clockMs += 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            vendor.failLinks = false
+            vendor.events.push({ id: 'late', type: 'inbound', emitted_at: enableSeconds - 30, conversation: { id: 'cnv' } })
+            vendor.visible = vendor.events.length
+            for (let i = 0; i < 8; i++) {
+                clockMs += 5 * 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            expect(seen).toEqual(['late'])
+            expect(rawCursor(store)['baselineNextUrl']).toBeUndefined()
+        })
+    }
+
     it('fires a new event that arrives while the first scan is still running, and no existing ones', async () => {
         const nowSeconds = clockMs / 1000
         vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))
