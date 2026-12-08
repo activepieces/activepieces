@@ -14,40 +14,96 @@ import {
     UpgradeReportItemStatus,
     UpgradeReviewReason,
 } from '@activepieces/shared'
+import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
+import { DataSource } from 'typeorm'
 import { releaseFeedService } from '../release-feed/release-feed.service'
-import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from './built-in-checks'
+import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams, StatementTimeout } from './built-in-checks'
 import { upgradeCheckEngine } from './checks/upgrade-check-engine'
 import { installMethod } from './install-method'
+import { UpgradeCheckRunResults } from './store/upgrade-check-run.entity'
+import { upgradeCheckRunService } from './store/upgrade-check-run.service'
+import { upgradeNoteStatusService } from './store/upgrade-note-status.service'
 
 export const upgradeReportService = (log: FastifyBaseLogger) => ({
-    async get({ platformId, target }: { platformId: string, target: string }): Promise<UpgradeReport> {
+    async get({ platformId, target, refresh = false }: { platformId: string, target: string, refresh?: boolean }): Promise<UpgradeReport> {
         const feed = await releaseFeedService(log).get()
         const runningTag = apVersionUtil.getRunningTag()
-        const entries = entriesBetween({ entries: feed.entries, running: runningTag, target })
-        const notes = notesOf({ entries })
-        const items: UpgradeReportItem[] = []
-        let checksRun = 0
-        for (const note of notes) {
-            if (isNil(note.check)) {
-                items.push(review({ note, reason: UpgradeReviewReason.NO_CHECK }))
-                continue
-            }
-            const checks = leafCount({ node: note.check })
-            if (checksRun + checks > MAX_CHECKS_PER_REPORT) {
-                items.push(review({ note, reason: UpgradeReviewReason.CHECK_LIMIT }))
-                continue
-            }
-            checksRun += checks
-            const result = await upgradeCheckEngine(log).evaluate({ platformId, note: { id: note.id, release: note.release, impact: note.impact, check: note.check } })
-            items.push(fromResult({ note, result }))
-        }
-        for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
-            items.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: feed.entries.find((entry) => entry.tag === runningTag), target, entries, log } }))
-        }
-        return { runningTag, target, installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
+        const run = await upgradeCheckRunService(log).current({
+            platformId,
+            runningTag,
+            entries: feed.entries,
+            refresh,
+            runChecks: ({ previous }) => runChecks({ platformId, runningTag, entries: feed.entries, previous, log }),
+        })
+        const statuses = new Map((await upgradeNoteStatusService(log).list({ platformId })).map((status) => [status.noteId, status]))
+        const stored = new Map(run.results.notes.map((item) => [noteKey({ note: { id: item.noteId, release: item.release } }), item]))
+        const notes = notesOf({ entries: entriesBetween({ entries: feed.entries, running: runningTag, target }) })
+        const items = [
+            ...notes.flatMap((note) => {
+                const item = stored.get(noteKey({ note }))
+                return isNil(item) ? [] : [{ ...item, ...itemBase({ note }) }]
+            }),
+            ...builtInsFor({ results: run.results, target }),
+        ].map((item) => statuses.has(item.noteId) ? { ...item, noteStatus: statuses.get(item.noteId) } : item)
+        return { runningTag, target, checkedAt: dayjs(run.checkedAt).toISOString(), installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
 })
+
+async function runChecks({ platformId, runningTag, entries, previous, log }: RunChecksParams): Promise<UpgradeCheckRunResults> {
+    const newer = entries.filter((entry) => releaseVersion.compare({ a: entry.tag, b: runningTag }) > 0).sort((a, b) => releaseVersion.compare({ a: a.tag, b: b.tag }))
+    const scopes = [newer.filter((entry) => entry.kind !== ReleaseKind.RC), ...newer.filter((entry) => entry.kind === ReleaseKind.RC).map((rc) => entriesBetween({ entries, running: runningTag, target: rc.tag }))]
+    const notes = scopes.flatMap((scope) => notesOf({ entries: scope }))
+    const items: UpgradeReportItem[] = []
+    const evaluated = new Map<string, UpgradeReportItem>()
+    let checksRun = 0
+    for (const note of notes.filter((candidate, index) => notes.findIndex((other) => noteKey({ note: other }) === noteKey({ note: candidate })) === index)) {
+        const same = evaluated.get(`${note.id} ${JSON.stringify(note.check ?? null)}`)
+        if (!isNil(same)) {
+            items.push({ ...same, ...itemBase({ note }) })
+            continue
+        }
+        if (isNil(note.check)) {
+            items.push(review({ note, reason: UpgradeReviewReason.NO_CHECK }))
+            continue
+        }
+        const checks = leafCount({ node: note.check })
+        if (checksRun + checks > MAX_CHECKS_PER_REPORT) {
+            items.push(review({ note, reason: UpgradeReviewReason.CHECK_LIMIT }))
+            continue
+        }
+        checksRun += checks
+        const result = await upgradeCheckEngine(log).evaluate({ platformId, note: { id: note.id, release: note.release, impact: note.impact, check: note.check } })
+        const item = fromResult({ note, result })
+        if (result.status !== UpgradeCheckStatus.UNSUPPORTED) {
+            evaluated.set(`${note.id} ${JSON.stringify(note.check)}`, item)
+        }
+        items.push(item)
+    }
+    const statementTimeouts = new Map<DataSource, Promise<StatementTimeout>>()
+    const builtIns: UpgradeCheckRunResults['builtIns'] = []
+    for (const { tag: target } of newer) {
+        const targetItems: UpgradeReportItem[] = []
+        for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
+            targetItems.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: entries.find((entry) => entry.tag === runningTag), target, entries: entriesBetween({ entries, running: runningTag, target }), log, statementTimeouts } }))
+        }
+        builtIns.push({ target, items: keepPrevious({ items: targetItems, previous: previous?.builtIns.find((builtIn) => builtIn.target === target)?.items }) })
+    }
+    return { notes: keepPrevious({ items, previous: previous?.notes }), builtIns }
+}
+
+function keepPrevious({ items, previous }: { items: UpgradeReportItem[], previous: UpgradeReportItem[] | undefined }): UpgradeReportItem[] {
+    return items.map((item) => item.status !== UpgradeReportItemStatus.ERROR ? item : previous?.find((kept) => kept.noteId === item.noteId && kept.release === item.release && kept.status !== UpgradeReportItemStatus.ERROR) ?? item)
+}
+
+function noteKey({ note }: { note: { id: string, release: string } }): string {
+    return `${note.release} ${note.id}`
+}
+
+function builtInsFor({ results, target }: { results: UpgradeCheckRunResults, target: string }): UpgradeReportItem[] {
+    const candidates = results.builtIns.filter((builtIn) => releaseVersion.compare({ a: builtIn.target, b: target }) <= 0)
+    return (candidates.find((builtIn) => builtIn.target === target) ?? candidates.at(-1))?.items ?? []
+}
 
 function entriesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReleaseFeedEntry[] {
     return entries
@@ -118,4 +174,12 @@ const STATUS_OF_RESULT: Record<Exclude<UpgradeCheckStatus, UpgradeCheckStatus.UN
 
 type ReportNote = ReleaseNote & {
     release: string
+}
+
+type RunChecksParams = {
+    platformId: string
+    runningTag: string
+    entries: ReleaseFeedEntry[]
+    previous: UpgradeCheckRunResults | null
+    log: FastifyBaseLogger
 }

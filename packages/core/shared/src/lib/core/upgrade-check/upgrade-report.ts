@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { BreakingChangeImpact } from '../breaking-change'
 import { ReleaseFeedStatus, ReleaseMigrations, ReleaseNote, ReleaseTag } from '../release-feed'
 import { UpgradeFinding } from './upgrade-finding'
+import { UpgradeNoteStatusRecord } from './upgrade-note-status'
 
 export enum UpgradeInstallMethod {
     KUBERNETES = 'kubernetes',
@@ -40,6 +41,7 @@ export const UpgradeReportItem = z.object({
     runnableFrom: z.string().optional(),
     migrations: ReleaseMigrations.optional(),
     findings: z.array(UpgradeFinding),
+    noteStatus: UpgradeNoteStatusRecord.optional(),
 })
 
 export const GetUpgradeReportRequest = z.object({
@@ -55,6 +57,7 @@ export const UpgradeFeedFreshness = z.object({
 export const UpgradeReport = z.object({
     runningTag: z.string(),
     target: z.string(),
+    checkedAt: z.string(),
     installMethod: z.enum(UpgradeInstallMethod),
     feedStatus: z.enum(ReleaseFeedStatus),
     feedFreshness: UpgradeFeedFreshness,

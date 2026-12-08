@@ -147,6 +147,7 @@ describe('Built-in upgrade checks', () => {
 })
 
 async function reportFor({ ctx, target }: { ctx: TestContext, target: string }): Promise<UpgradeReport> {
+    await databaseConnection().getRepository('upgrade_check_run').delete({ platformId: ctx.platform.id })
     const response = await ctx.get('/v1/upgrades/report', { target })
     expect(response?.statusCode).toBe(StatusCodes.OK)
     return UpgradeReport.parse(response?.json())

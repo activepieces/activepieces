@@ -475,6 +475,7 @@ import { AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000 } from './mig
 import { TurnOffPlatformAdminWriteForMcpClients1886000000000 } from './migration/postgres/1886000000000-TurnOffPlatformAdminWriteForMcpClients'
 import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
 import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/postgres/1888000000000-AddEmbeddedWithToKnowledgeBaseChunk'
+import { AddUpgradeNoteStatusAndCheckRunTables1889000000000 } from './migration/postgres/1889000000000-AddUpgradeNoteStatusAndCheckRunTables'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
@@ -977,6 +978,7 @@ export const getMigrations = (): (new () => Migration)[] => {
         TurnOffPlatformAdminWriteForMcpClients1886000000000,
         BackfillSsoProviderFromPlatform1887000000000,
         AddEmbeddedWithToKnowledgeBaseChunk1888000000000,
+        AddUpgradeNoteStatusAndCheckRunTables1889000000000,
     ]
     return migrations
 }
