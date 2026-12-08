@@ -37,7 +37,7 @@ function PreviewCode(props: MarkdownCodeProps) {
 
   const language = extractLanguage(className);
   const code = typeof children === 'string' ? children : String(children ?? '');
-  const fallback = previewUtils.isShortSnippet(language, code) ? (
+  const fallback = previewUtils.isShortSnippet(code) ? (
     <DefaultCode {...props} />
   ) : (
     <CodeFilePreview code={code} language={language} />
