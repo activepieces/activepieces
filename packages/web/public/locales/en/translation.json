@@ -4588,7 +4588,6 @@
   "purple": "purple",
   "pink": "pink",
   "Fold": "Fold",
-  "No rows": "No rows",
   "Showing {shown} of {total} rows · expand to see all": "Showing {shown} of {total} rows · expand to see all",
   "{rows, plural, =1 {1 row} other {# rows}} · {cols, plural, =1 {1 column} other {# columns}}": "{rows, plural, =1 {1 row} other {# rows}} · {cols, plural, =1 {1 column} other {# columns}}",
   "{count, plural, =1 {# field} other {# fields}}": "{count, plural, =1 {# field} other {# fields}}",

@@ -331,6 +331,17 @@ describe('chatUtils — tool pill active/done labels', () => {
     ).toBe('Some Helper');
   });
 
+  it('names internal tools in sentence case, past tense when done', () => {
+    expect(
+      chatUtils.formatToolDoneTitle({ part: toolPart('ap_run_action', {}) }),
+    ).toBe('Ran action');
+    expect(
+      chatUtils.formatToolDoneTitle({
+        part: toolPart('ap_search_actions', {}),
+      }),
+    ).toBe('Search actions');
+  });
+
   it('labels an unresolved lazy call with a neutral title', () => {
     expect(
       chatUtils.formatToolActionName({ part: toolPart('ap_lazy_tool', {}) }),

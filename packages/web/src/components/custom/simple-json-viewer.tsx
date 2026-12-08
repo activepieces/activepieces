@@ -82,7 +82,7 @@ export const SimpleJsonViewer: React.FC<SimpleJsonViewerProps> = ({
               quotesOnKeys={false}
               src={data}
               collapsed={collapseDepth ?? false}
-              displayObjectSize={collapseDepth !== undefined}
+              displayObjectSize={false}
               iconStyle="triangle"
               shouldCollapse={false}
               onEdit={readOnly ? false : undefined}

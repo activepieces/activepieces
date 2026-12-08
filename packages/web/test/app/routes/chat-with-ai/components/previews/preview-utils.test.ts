@@ -210,3 +210,36 @@ describe('previewUtils.countLines', () => {
     expect(previewUtils.countLines('\n')).toBe(0);
   });
 });
+
+describe('previewUtils.jsonToTable', () => {
+  it('turns a list of flat records into a table', () => {
+    expect(
+      previewUtils.jsonToTable([
+        { name: 'Acme', score: 92 },
+        { name: 'Globex', owner: null },
+      ]),
+    ).toEqual({
+      headers: ['name', 'score', 'owner'],
+      rows: [
+        ['Acme', '92', ''],
+        ['Globex', '', ''],
+      ],
+    });
+  });
+
+  it('keeps nested or non-list data as a tree', () => {
+    expect(previewUtils.jsonToTable([{ a: { b: 1 } }])).toBeNull();
+    expect(previewUtils.jsonToTable({ a: 1 })).toBeNull();
+    expect(previewUtils.jsonToTable([])).toBeNull();
+    expect(previewUtils.jsonToTable([1, 2])).toBeNull();
+  });
+});
+
+describe('previewUtils.isShortSnippet', () => {
+  it('is true only for short code with no named language', () => {
+    expect(previewUtils.isShortSnippet('', 'npm run dev')).toBe(true);
+    expect(previewUtils.isShortSnippet('text', 'a\nb\nc')).toBe(true);
+    expect(previewUtils.isShortSnippet('', 'a\nb\nc\nd')).toBe(false);
+    expect(previewUtils.isShortSnippet('python', 'print(1)')).toBe(false);
+  });
+});

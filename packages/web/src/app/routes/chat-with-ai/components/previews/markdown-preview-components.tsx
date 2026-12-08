@@ -37,7 +37,11 @@ function PreviewCode(props: MarkdownCodeProps) {
 
   const language = extractLanguage(className);
   const code = typeof children === 'string' ? children : String(children ?? '');
-  const fallback = <CodeFilePreview code={code} language={language} />;
+  const fallback = previewUtils.isShortSnippet(language, code) ? (
+    <DefaultCode {...props} />
+  ) : (
+    <CodeFilePreview code={code} language={language} />
+  );
   const kind = previewUtils.detectPreviewKind(language, code);
 
   switch (kind) {
@@ -62,7 +66,7 @@ function PreviewCode(props: MarkdownCodeProps) {
     case 'markdown':
       return <DocumentPreview markdown={code} />;
     default:
-      return <CodeFilePreview code={code} language={language} />;
+      return fallback;
   }
 }
 

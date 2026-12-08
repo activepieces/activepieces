@@ -1,13 +1,32 @@
 import { t } from 'i18next';
-import { ChevronDown, LucideIcon, Maximize2 } from 'lucide-react';
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  LucideIcon,
+  Maximize2,
+  MoreHorizontal,
+} from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
+import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
+import {
+  downloadUtils,
+  DownloadTextParams,
+} from '@/components/custom/download-button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
@@ -19,7 +38,7 @@ export function ArtifactCard({
   icon: Icon,
   title,
   meta,
-  actions,
+  actions = [],
   views,
   children,
   renderExpanded,
@@ -30,6 +49,16 @@ export function ArtifactCard({
   const [open, setOpen] = useState(defaultOpen);
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<ArtifactView>('preview');
+  const allActions: ArtifactAction[] = renderExpanded
+    ? [
+        ...actions,
+        {
+          icon: Maximize2,
+          label: t('Expand'),
+          onSelect: () => setExpanded(true),
+        },
+      ]
+    : actions;
 
   return (
     <StatusCard className={cn('my-3 gap-0', className)}>
@@ -39,14 +68,16 @@ export function ArtifactCard({
         meta={meta}
         trailing={
           <div className="-me-1.5 flex items-center gap-0.5">
-            {actions}
-            {renderExpanded && (
+            {allActions.map((action) => (
               <PreviewIconButton
-                icon={Maximize2}
-                label={t('Expand')}
-                onClick={() => setExpanded(true)}
+                key={action.label}
+                icon={action.icon}
+                label={action.label}
+                onClick={action.onSelect}
+                className="hidden @chat-sm/chat:inline-flex"
               />
-            )}
+            ))}
+            {allActions.length > 0 && <ArtifactMenu actions={allActions} />}
             <PreviewIconButton
               icon={ChevronDown}
               label={open ? t('Fold') : t('Open')}
@@ -113,6 +144,33 @@ export function ArtifactWell({ className, children }: ArtifactWellProps) {
   );
 }
 
+/* In the dock the title needs the room: every action moves into one menu. */
+function ArtifactMenu({ actions }: { actions: ArtifactAction[] }) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          type="button"
+          aria-label={t('More')}
+          className="@chat-sm/chat:hidden"
+        >
+          <MoreHorizontal className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map(({ icon: Icon, label, onSelect }) => (
+          <DropdownMenuItem key={label} onSelect={onSelect}>
+            <Icon className="size-4" />
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function ArtifactTile({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <span
@@ -126,11 +184,30 @@ function ArtifactTile({ icon: Icon }: { icon: LucideIcon }) {
 
 type ArtifactView = 'preview' | 'code';
 
+export const artifactActions = {
+  copy: (value: string): ArtifactAction => ({
+    icon: Copy,
+    label: t('Copy'),
+    onSelect: () => void clipboardUtils.copy({ value }),
+  }),
+  download: (params: DownloadTextParams): ArtifactAction => ({
+    icon: Download,
+    label: t('Download'),
+    onSelect: () => downloadUtils.downloadText(params),
+  }),
+};
+
+export type ArtifactAction = {
+  icon: LucideIcon;
+  label: string;
+  onSelect: () => void;
+};
+
 type ArtifactCardProps = {
   icon: LucideIcon;
   title: string;
   meta?: string;
-  actions?: ReactNode;
+  actions?: ArtifactAction[];
   views?: Record<ArtifactView, ReactNode>;
   children?: ReactNode;
   renderExpanded?: () => ReactNode;

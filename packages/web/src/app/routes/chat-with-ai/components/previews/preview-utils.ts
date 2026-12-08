@@ -180,6 +180,37 @@ function jsonSize(value: unknown): { count: number; kind: 'fields' | 'items' } {
   return { count: 1, kind: 'items' };
 }
 
+function isFlatRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  return Object.values(value).every(
+    (field) => field === null || typeof field !== 'object',
+  );
+}
+
+function jsonToTable(value: unknown): TableData | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  if (!value.every(isFlatRecord)) return null;
+  const headers = [...new Set(value.flatMap((record) => Object.keys(record)))];
+  const rows = value.map((record) =>
+    headers.map((key) => {
+      const field = record[key];
+      return field === null || field === undefined ? '' : String(field);
+    }),
+  );
+  return { headers, rows };
+}
+
+const SHORT_SNIPPET_MAX_LINES = 3;
+
+function isShortSnippet(language: string, code: string): boolean {
+  return (
+    languageLabel(language) === null &&
+    countLines(code) <= SHORT_SNIPPET_MAX_LINES
+  );
+}
+
 function parseJsonSafe(
   code: string,
 ): { ok: true; value: unknown } | { ok: false } {
@@ -245,6 +276,8 @@ export const previewUtils = {
   countLines,
   numericColumns,
   jsonSize,
+  jsonToTable,
+  isShortSnippet,
   parseJsonSafe,
   detectFileKind,
   baseFileName,
