@@ -1353,7 +1353,6 @@
   "Send {n}": "Send {n}",
   "Something else…": "Something else…",
   "{n} answers": "{n} answers",
-  "Type your answer...": "Type your answer...",
   "I'm a": "I'm a",
   "Your role": "Your role",
   "at": "at",
@@ -1376,11 +1375,9 @@
   "{rows} rows × {cols} columns": "{rows} rows × {cols} columns",
   "SVG preview": "SVG preview",
   "SVG": "SVG",
-  "Which project should I work in?": "Which project should I work in?",
+  "Which project?": "Which project?",
   "Project selected": "Project selected",
   "Search projects...": "Search projects...",
-  "Show all {num} projects": "Show all {num} projects",
-  "No project found.": "No project found.",
   "You stopped this reply.": "You stopped this reply.",
   "{count, plural, =1 {Working on a task} other {Working on # tasks at once}}": "{count, plural, =1 {Working on a task} other {Working on # tasks at once}}",
   "{count, plural, =1 {Task finished} other {# tasks finished}}": "{count, plural, =1 {Task finished} other {# tasks finished}}",
@@ -4619,5 +4616,6 @@
   "No matches": "No matches",
   "Reconnected": "Reconnected",
   "Connect another account": "Connect another account",
-  "Use this account": "Use this account"
+  "Use this account": "Use this account",
+  "Use this project": "Use this project"
 }
