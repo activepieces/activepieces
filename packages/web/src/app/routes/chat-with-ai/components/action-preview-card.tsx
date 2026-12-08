@@ -1,6 +1,6 @@
 import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
@@ -30,7 +30,6 @@ function ActionPreviewBody({
   onRun,
   onCancel,
 }: ActionPreviewCardProps) {
-  const [submitted, setSubmitted] = useState<'run' | 'cancel' | null>(null);
   const submittedRef = useRef(false);
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(preview.pieceName),
@@ -44,10 +43,9 @@ function ActionPreviewBody({
     ([key]) => key !== 'auth',
   );
 
-  const submit = (kind: 'run' | 'cancel', action: () => void) => {
+  const submit = (action: () => void) => {
     if (submittedRef.current) return;
     submittedRef.current = true;
-    setSubmitted(kind);
     action();
   };
 
@@ -99,15 +97,13 @@ function ActionPreviewBody({
       <CardFooter
         leading={{
           label: t('Cancel'),
-          onClick: () => submit('cancel', onCancel),
+          onClick: () => submit(onCancel),
         }}
         primary={{
           label: approve.label,
           destructive: approve.destructive,
-          loading: submitted === 'run',
-          onClick: () => submit('run', onRun),
+          onClick: () => submit(onRun),
         }}
-        busy={submitted !== null}
       />
     </StatusCard>
   );
