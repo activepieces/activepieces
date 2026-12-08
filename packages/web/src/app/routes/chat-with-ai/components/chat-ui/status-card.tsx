@@ -82,7 +82,7 @@ export function StatusCardTile(props: StatusCardTileProps) {
 const TILE_CLASS =
   'flex size-10 shrink-0 items-center justify-center rounded-[10px]';
 
-const TITLE_CLASS = 'truncate text-sm font-medium text-gray-12';
+const TITLE_CLASS = 'line-clamp-2 break-words text-sm font-medium text-gray-12';
 
 const META_CLASS = 'truncate text-[13px] leading-5 text-gray-11';
 

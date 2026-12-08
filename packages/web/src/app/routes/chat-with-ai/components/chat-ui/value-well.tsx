@@ -32,9 +32,9 @@ function ValueRow({ label, value }: { label: string; value: unknown }) {
 
   return (
     <div className="border-b border-gray-4 px-3 py-2.5 last:border-b-0">
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-0.5 @chat-md/chat:flex-row @chat-md/chat:gap-3">
         <TextWithTooltip tooltipMessage={label}>
-          <div className="w-28 shrink-0 text-sm break-normal text-gray-11">
+          <div className="text-sm break-normal text-gray-11 @chat-md/chat:w-28 @chat-md/chat:shrink-0">
             {label}
           </div>
         </TextWithTooltip>

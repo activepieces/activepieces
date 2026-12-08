@@ -118,7 +118,9 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
                   <tr
                     key={rowIndex}
                     className="cursor-pointer"
-                    onClick={toggle}
+                    onClick={() => {
+                      if (!window.getSelection()?.toString()) toggle();
+                    }}
                   >
                     {columns.map((column, i) => {
                       const text = cellText(row[column]);
@@ -137,9 +139,10 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
                               type: 'button' as const,
                               'aria-expanded': open,
                             })}
+                            title={open ? undefined : text}
                             className={cn(
-                              'block w-full text-start break-words outline-none focus-visible:ring-1 focus-visible:ring-gray-8',
-                              !open && 'line-clamp-2',
+                              'block w-full text-start outline-none focus-visible:ring-1 focus-visible:ring-gray-8',
+                              open ? 'break-words' : 'truncate',
                             )}
                           >
                             {text}
