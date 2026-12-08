@@ -58,6 +58,7 @@ export function StatusCardHeader({
 
 export function StatusCardTile(props: StatusCardTileProps) {
   if (props.kind === 'app') {
+    const Fallback = props.fallbackIcon ?? Plug;
     return (
       <LogoPlate
         src={props.summary?.logoUrl}
@@ -67,7 +68,7 @@ export function StatusCardTile(props: StatusCardTileProps) {
         className="rounded-[10px] border-gray-5 bg-transparent"
         fallback={
           props.summary?.logoUrl ? undefined : (
-            <Plug aria-hidden className="size-4.5 text-gray-11" />
+            <Fallback aria-hidden className="size-4.5 text-gray-11" />
           )
         }
       />
@@ -103,5 +104,9 @@ type StatusCardHeaderProps = {
 };
 
 type StatusCardTileProps =
-  | { kind: 'app'; summary?: { logoUrl?: string; displayName?: string } }
+  | {
+      kind: 'app';
+      summary?: { logoUrl?: string; displayName?: string };
+      fallbackIcon?: LucideIcon;
+    }
   | { kind: 'bits'; icon: LucideIcon };

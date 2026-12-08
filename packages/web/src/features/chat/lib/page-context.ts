@@ -1,11 +1,17 @@
 import { ApResourceKind } from '@activepieces/core-utils';
-import { AgentPageContext } from '@activepieces/shared';
+import {
+  AgentPageContext,
+  PLATFORM_ADMIN_PAGE_KIND,
+} from '@activepieces/shared';
 import { useEffect } from 'react';
 import { matchPath } from 'react-router-dom';
 import { create } from 'zustand';
 
 import { routeLocation } from '@/lib/route-location';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
+
+import { adminPageDismissal } from './admin-page-dismissal';
+import { adminPageUtils } from './admin-pages';
 
 export function useOpenBuilder(store: OpenBuilderStore): void {
   useEffect(() => {
@@ -20,10 +26,20 @@ export function useOpenBuilder(store: OpenBuilderStore): void {
 
 function current(): AgentPageContext | null {
   const { store } = useOpenBuilderStore.getState();
-  return fromPath({
-    pathname: routeLocation.pathname(),
+  const pathname = routeLocation.pathname();
+  const context = fromPath({
+    pathname,
     builder: store ? selectOpenBuilder(store.getState()) : null,
   });
+  const adminPage = adminPageUtils.match(pathname);
+  if (
+    context?.kind === PLATFORM_ADMIN_PAGE_KIND &&
+    adminPage &&
+    adminPageDismissal.isDismissed(adminPage.key)
+  ) {
+    return null;
+  }
+  return context;
 }
 
 function selectOpenBuilder(state: OpenBuilderState): OpenBuilder {
@@ -68,6 +84,13 @@ function fromPath({
       kind: ApResourceKind.TABLE,
       id: table.params.tableId,
       projectId: table.params.projectId,
+    };
+  }
+  const adminPage = adminPageUtils.match(pathname);
+  if (adminPage?.readable) {
+    return {
+      kind: PLATFORM_ADMIN_PAGE_KIND,
+      ...(adminPage.doc ? { doc: adminPage.doc } : {}),
     };
   }
   return null;
