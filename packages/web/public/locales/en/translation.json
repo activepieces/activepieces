@@ -4265,7 +4265,6 @@
   "The release feed signature does not verify, so this page shows the last copy that did.": "The release feed signature does not verify, so this page shows the last copy that did.",
   "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance",
-  "The release feed has no matching signature, so this page shows the last verified copy, from {date}.": "The release feed has no matching signature, so this page shows the last verified copy, from {date}.",
   "Could not save this note": "Could not save this note",
   "Copy for support": "Copy for support",
   "Needs your review": "Needs your review",
@@ -4274,7 +4273,6 @@
   "Nothing to review until a newer release comes out.": "Nothing to review until a newer release comes out.",
   "Reopen": "Reopen",
   "What you need to do": "What you need to do",
-  "This note has no steps.": "This note has no steps.",
   "Blocks upgrade": "Blocks upgrade",
   "Flows fail": "Flows fail",
   "Flows may fail": "Flows may fail",
@@ -4299,5 +4297,7 @@
   "No written notes.": "No written notes.",
   "See every change in the GitHub Release": "See every change in the GitHub Release",
   "Breaking changes": "Breaking changes",
-  "{title} (does not apply to this instance)": "{title} (does not apply to this instance)"
+  "{title} (does not apply to this instance)": "{title} (does not apply to this instance)",
+  "avoid": "avoid",
+  "Avoid this release: {reason}": "Avoid this release: {reason}"
 }

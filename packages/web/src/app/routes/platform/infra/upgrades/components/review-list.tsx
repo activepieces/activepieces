@@ -149,26 +149,19 @@ function ReviewRow({
           <p className="text-xs font-semibold text-gray-11">
             {t('What you need to do')}
           </p>
-          {steps.length > 0 && (
-            <CopyButton
-              {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
-              value={steps}
-              variant="ghost"
-              size="sm"
-            />
-          )}
+          <CopyButton
+            {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
+            value={steps}
+            variant="ghost"
+            size="sm"
+          />
         </div>
         <div className="min-w-0 overflow-x-auto">
-          {steps.length > 0 ? (
-            <ApMarkdown
-              markdown={steps}
-              variant={MarkdownVariant.BORDERLESS}
-            />
-          ) : (
-            <p className="text-sm text-gray-11">
-              {t('This note has no steps.')}
-            </p>
-          )}
+          <ApMarkdown
+            markdown={steps}
+            variant={MarkdownVariant.BORDERLESS}
+            literal
+          />
         </div>
       </CollapsibleContent>
     </Collapsible>
