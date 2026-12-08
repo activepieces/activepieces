@@ -260,14 +260,18 @@ export const MultiQuestionForm = forwardRef<
           <motion.div
             key={step}
             ref={onStepBody}
-            className="flex flex-col gap-3"
+            className={cn(
+              'flex flex-col gap-3',
+              (q.type === 'time' || q.type === 'color') &&
+                '@chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-4',
+            )}
             custom={reduceMotion ? 0 : direction}
             variants={stepVariants}
             initial="enter"
             animate="center"
             exit="exit"
           >
-            <div className="flex flex-col">
+            <div className="flex min-w-0 grow flex-col">
               <div id={titleId} className="text-sm font-medium text-gray-12">
                 {q.question}
               </div>
@@ -296,7 +300,6 @@ export const MultiQuestionForm = forwardRef<
                 question={q}
                 fieldId={fieldId}
                 labelId={titleId}
-                displayValue={answers[step] ?? ''}
                 value={values[step]}
                 onChange={setRichAnswer}
               />
