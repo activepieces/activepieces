@@ -158,5 +158,10 @@ function feedProblemText({
         'Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance',
         { date: since },
       );
+    case FeedProblem.UNVERIFIED:
+      return t(
+        'The release feed has no matching signature, so this page shows the last verified copy, from {date}.',
+        { date: since },
+      );
   }
 }

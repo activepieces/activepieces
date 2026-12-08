@@ -4299,5 +4299,6 @@
   "Breaking changes": "Breaking changes",
   "{title} (does not apply to this instance)": "{title} (does not apply to this instance)",
   "avoid": "avoid",
-  "Avoid this release: {reason}": "Avoid this release: {reason}"
+  "Avoid this release: {reason}": "Avoid this release: {reason}",
+  "The release feed has no matching signature, so this page shows the last verified copy, from {date}.": "The release feed has no matching signature, so this page shows the last verified copy, from {date}."
 }

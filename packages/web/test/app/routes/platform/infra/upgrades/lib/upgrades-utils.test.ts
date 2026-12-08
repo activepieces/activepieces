@@ -100,7 +100,7 @@ describe('upgradesUtils.isUpToDate and feedProblem', () => {
     expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNREACHABLE }) })).toBe(FeedProblem.NOT_REACHED_SINCE);
     expect(upgradesUtils.feedProblem({ report: buildReport({ fetchedAt: null, stale: true }) })).toBe(FeedProblem.NEVER_REACHED);
     expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.SIGNATURE_INVALID }) })).toBe(FeedProblem.SIGNATURE_INVALID);
-    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNVERIFIED }) })).toBeNull();
+    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNVERIFIED }) })).toBe(FeedProblem.UNVERIFIED);
   });
 });
 
@@ -140,7 +140,7 @@ describe('upgradesUtils.supportText', () => {
     const text = upgradesUtils.supportText({ report: buildReport({ digest: null }), notes: [], health: null, diagnostics: null });
 
     expect(text).toContain('Image digest: unknown');
-    expect(text).toContain('Workers: unknown, mismatched: none');
+    expect(text).toContain('Workers: unknown, mismatched: unknown');
     expect(text).toContain('Postgres: unknown');
   });
 });
