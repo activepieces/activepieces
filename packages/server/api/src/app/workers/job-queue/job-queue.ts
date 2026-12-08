@@ -3,7 +3,7 @@ import { apDayjsDuration, memoryLock } from '@activepieces/server-utils'
 import { EventDestinationJobData, ExecuteAgentRunJobData, ExecuteAiJobData, ExecuteFlowJobData, ExecutePersonalizationResearchJobData, getDefaultJobPriority, JOB_PRIORITY, JobData, PollingJobData, RenewWebhookJobData, ScheduleOptions, TriggerSourceScheduleType, UserInteractionJobData, WebhookJobData, WorkerJobType } from '@activepieces/shared'
 import { Job, Queue } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
 import { QueueName } from '../job'
@@ -193,6 +193,7 @@ async function ensureQueueExists({ log, queueName }: { log: FastifyBaseLogger, q
                 },
             })
 
+            redisHelper.logErrors({ emitter: queue, source: `queue:${queueName}` })
             await queue.removeGlobalConcurrency()
             await queue.waitUntilReady()
 
