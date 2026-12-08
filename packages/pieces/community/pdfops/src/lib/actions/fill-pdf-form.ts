@@ -14,8 +14,8 @@ export const fillPdfForm = createAction({
 	classification: 'WRITE',
 	aiMetadata: {
 		description:
-			'Fills AcroForm fields in a PDF from a field-name to value map and returns the filled PDF as a file. Use when the PDF already has fillable fields; field names are matched exactly, then by normalized name or label. Each call uses PDFops quota; the same input gives the same output, so retries are safe.',
-		idempotent: true,
+			'Fills AcroForm fields in a PDF from a field-name to value map and returns the filled PDF as a file. Use when the PDF already has fillable fields; field names are matched exactly, then by normalized name or label. Each call uses PDFops quota and writes a new file.',
+		idempotent: false,
 	},
 	props: {
 		...pdfSourceProps,

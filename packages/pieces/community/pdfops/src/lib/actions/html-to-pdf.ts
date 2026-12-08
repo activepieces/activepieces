@@ -14,8 +14,8 @@ export const htmlToPdf = createAction({
 	classification: 'WRITE',
 	aiMetadata: {
 		description:
-			'Renders an HTML string (up to 1 MB, JavaScript off, no URL input) to a PDF of up to 50 pages and returns it as a file. Use to turn generated markup such as invoices or reports into a PDF. Counts as 5 calls against PDFops quota.',
-		idempotent: true,
+			'Renders an HTML string (up to 1 MB, JavaScript off, no URL input) to a PDF of up to 50 pages and returns it as a file. Use to turn generated markup such as invoices or reports into a PDF. Counts as 5 calls against PDFops quota and writes a new file.',
+		idempotent: false,
 	},
 	props: {
 		html: Property.LongText({

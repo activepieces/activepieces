@@ -9,13 +9,13 @@ export const splitPdf = createAction({
 	auth: pdfopsAuth,
 	name: 'split_pdf',
 	displayName: 'Split PDF',
-	description: 'Split a PDF into several PDF files, by page ranges or by a fixed number of pages.',
+	description: 'Split a PDF into several PDF files, by page ranges or by a fixed number of pages. The combined parts must fit in about 3 MB.',
 	audience: 'both',
 	classification: 'WRITE',
 	aiMetadata: {
 		description:
-			'Splits a PDF into up to 100 parts, either by page ranges (one part per comma group) or every N pages, and returns each part as a file. Fill exactly one of Ranges or Every. The combined parts must fit in 4 MB; for one output PDF use Extract Pages. Each call uses PDFops quota; retries are safe.',
-		idempotent: true,
+			'Splits a PDF into up to 100 parts, either by page ranges (one part per comma group) or every N pages, and returns each part as a file. Fill exactly one of Ranges or Every. The combined parts must fit in about 3 MB; for one output PDF use Extract Pages. Each call uses PDFops quota and writes a new file.',
+		idempotent: false,
 	},
 	props: {
 		...pdfSourceProps,
@@ -47,9 +47,13 @@ export const splitPdf = createAction({
 		const parts = Array.isArray(result['parts']) ? result['parts'].map((part) => readRecord(part)) : [];
 		const written = [];
 		for (const [index, part] of parts.entries()) {
+			const encoded = part['pdf'];
+			if (typeof encoded !== 'string' || encoded === '') {
+				throw new Error(`PDFops returned part ${index + 1} without a PDF.`);
+			}
 			const saved = await writeFileResult({
 				files,
-				data: Buffer.from(String(part['pdf'] ?? ''), 'base64'),
+				data: Buffer.from(encoded, 'base64'),
 				fileName: `${stem}-part-${index + 1}.pdf`,
 			});
 			written.push({ pages: part['pages'], page_count: part['page_count'], ...saved });

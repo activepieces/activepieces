@@ -1,6 +1,6 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { PieceAuth } from '@activepieces/pieces-framework';
-import { request } from './common/client';
+import { PdfopsError, request } from './common/client';
 
 export const pdfopsAuth = PieceAuth.SecretText({
 	displayName: 'API Key',
@@ -18,7 +18,11 @@ export const pdfopsAuth = PieceAuth.SecretText({
 			await request({ apiKey, method: HttpMethod.GET, path: '/api/usage' });
 			return { valid: true };
 		} catch (error) {
-			return { valid: false, error: error instanceof Error ? error.message : 'PDFops could not check this key.' };
+			// Only a rejected key fails the check; a network or server problem must not block saving the connection.
+			if (error instanceof PdfopsError && (error.status === 401 || error.status === 403)) {
+				return { valid: false, error: error.message };
+			}
+			return { valid: true };
 		}
 	},
 });

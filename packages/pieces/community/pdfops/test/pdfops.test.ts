@@ -1,5 +1,7 @@
 import { HttpError, httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { ApFile, AppConnectionType } from '@activepieces/pieces-framework';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockActionContext } from '../../../framework/src/lib/test';
 import { extractPages } from '../src/lib/actions/extract-pages';
@@ -70,6 +72,13 @@ describe('auth validate', () => {
 		expect(result).toMatchObject({ valid: false });
 		expect(JSON.stringify(result)).toContain('invalid_api_key');
 		expect(JSON.stringify(result)).toContain('https://pdfops.dev/pricing');
+	});
+
+	it('does not reject a key because of a server or network problem', async () => {
+		send.mockRejectedValueOnce(failure(503, { error: 'unavailable', details: 'try later' }));
+		await expect(validate('key')).resolves.toEqual({ valid: true });
+		send.mockRejectedValueOnce(new Error('fetch failed'));
+		await expect(validate('key')).resolves.toEqual({ valid: true });
 	});
 
 	it('rejects an empty key without calling the API', async () => {
@@ -232,3 +241,85 @@ describe('transport errors', () => {
 		await expect(run({ action: extractPages, propsValue: { file: pdfFile(), pages: '1' } }).result).rejects.toThrow('Could not reach PDFops: fetch failed');
 	});
 });
+
+describe('files as the engine delivers them', () => {
+	// The engine hands an empty File prop over as null, and a published piece gets a plain object, not an ApFile instance.
+	const plain = (name: string) => ({ filename: name, data: PDF, extension: 'pdf' });
+
+	it('uses the PDF URL when the file prop is null', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		await run({ action: extractPages, propsValue: { file: null, pdfUrl: 'https://example.com/a%20b.pdf', pages: '1' } }).result;
+		const form = sent().body as FormData;
+		expect(form.get('pdf_url')).toBe('https://example.com/a%20b.pdf');
+		expect(form.get('pdf')).toBeNull();
+	});
+
+	it('says to add a file or link when the file prop is null and there is no link', async () => {
+		await expect(run({ action: extractPages, propsValue: { file: null, pages: '1' } }).result).rejects.toThrow('Add a PDF File or a PDF URL.');
+		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('accepts a plain-object file in a single-source action', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		const { result } = run({ action: fillPdfForm, propsValue: { file: plain('w9.pdf'), fields: { A: 'b' } } });
+		await expect(result).resolves.toMatchObject({ file_name: 'w9-filled.pdf' });
+		expect(((sent().body as FormData).get('pdf') as File).name).toBe('w9.pdf');
+	});
+
+	it('accepts plain-object files in Merge PDFs', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		await run({ action: mergePdfs, propsValue: { files: [{ file: plain('a.pdf') }, { file: plain('b.pdf') }] } }).result;
+		expect((sent().body as FormData).getAll('pdf').map((part) => (part as File).name)).toEqual(['a.pdf', 'b.pdf']);
+	});
+
+	it('rejects a merge entry that is not a file', async () => {
+		await expect(run({ action: mergePdfs, propsValue: { files: [{ file: null }, { file: plain('b.pdf') }] } }).result).rejects.toThrow('PDF File #1 could not be read');
+	});
+
+	it('never uses instanceof ApFile in the piece source', () => {
+		const offenders = sourceFiles(join(__dirname, '..', 'src')).filter((file) => /instanceof\s+ApFile/.test(readFileSync(file, 'utf8')));
+		expect(offenders).toEqual([]);
+	});
+});
+
+describe('limits and response handling', () => {
+	it('refuses a single file over 4 MB and a merge over 4.5 MB in total', async () => {
+		const big = { filename: 'big.pdf', data: Buffer.alloc(4 * 1024 * 1024 + 1) };
+		await expect(run({ action: extractPages, propsValue: { file: big, pages: '1' } }).result).rejects.toThrow('big.pdf is over the 4 MB per file limit. Use the PDF URL input instead (up to 25 MB with an API key).');
+		const three = { filename: 'm.pdf', data: Buffer.alloc(3_000_000) };
+		await expect(run({ action: mergePdfs, propsValue: { files: [{ file: three }, { file: three }] } }).result).rejects.toThrow('4.5 MB per request');
+		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('reports a timeout in plain words', async () => {
+		send.mockRejectedValueOnce(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }));
+		await expect(run({ action: extractPages, propsValue: { file: pdfFile(), pages: '1' } }).result).rejects.toThrow('PDFops did not answer within 120 seconds.');
+	});
+
+	it('joins error text and hint with one full stop', async () => {
+		send.mockRejectedValueOnce(failure(429, { error: 'rate_limited', details: 'Quota reached.' }));
+		await expect(run({ action: extractPages, propsValue: { file: pdfFile(), pages: '1' } }).result).rejects.toThrow(
+			'PDFops error (HTTP 429, rate_limited): Quota reached. The monthly quota or the rate limit was reached. See plans and limits at https://pdfops.dev/pricing.',
+		);
+	});
+
+	it('fails on a JSON action whose answer is not JSON, and on a split part without a PDF', async () => {
+		send.mockResolvedValueOnce(reply(Buffer.from('<html>'), 'text/html'));
+		await expect(run({ action: extractText, propsValue: { file: pdfFile(), ocr: 'false' } }).result).rejects.toThrow('PDFops returned an unreadable response.');
+		send.mockResolvedValueOnce(reply({ count: 1, parts: [{ pages: '1', page_count: 1 }] }, 'application/json'));
+		const { result, written } = run({ action: splitPdf, propsValue: { file: pdfFile(), ranges: '1' } });
+		await expect(result).rejects.toThrow('without a PDF');
+		expect(written).toEqual([]);
+	});
+
+	it('gives a clean error for an unparsable link', async () => {
+		await expect(run({ action: extractPages, propsValue: { pdfUrl: 'https://', pages: '1' } }).result).rejects.toThrow('HTTPS');
+	});
+});
+
+function sourceFiles(dir: string): string[] {
+	return readdirSync(dir).flatMap((entry) => {
+		const path = join(dir, entry);
+		return statSync(path).isDirectory() ? sourceFiles(path) : path.endsWith('.ts') ? [path] : [];
+	});
+}

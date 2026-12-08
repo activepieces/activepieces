@@ -14,8 +14,8 @@ export const extractPages = createAction({
 	classification: 'WRITE',
 	aiMetadata: {
 		description:
-			'Creates one new PDF from the listed pages of a PDF, in the listed order; repeating a page duplicates it, so it also reorders. Use Split PDF instead to get several parts. Each call uses PDFops quota; the same input gives the same output, so retries are safe.',
-		idempotent: true,
+			'Creates one new PDF from the listed pages of a PDF, in the listed order; repeating a page duplicates it, so it also reorders. Use Split PDF instead to get several parts. Each call uses PDFops quota and writes a new file.',
+		idempotent: false,
 	},
 	props: {
 		...pdfSourceProps,

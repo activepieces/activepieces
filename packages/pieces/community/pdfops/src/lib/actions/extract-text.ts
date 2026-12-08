@@ -13,7 +13,7 @@ export const extractText = createAction({
 	classification: 'READ',
 	aiMetadata: {
 		description:
-			'Returns per-page text in reading order, positioned lines and detected tables from a PDF as JSON, up to 200 pages per call. Turn on OCR to read scanned pages (English only, about 12 pages per call; continue with the returned nextPage). Each call uses PDFops quota; retries are safe.',
+			'Returns per-page text in reading order, positioned lines and detected tables from a PDF as JSON, up to 200 pages per call. Turn on OCR to read scanned pages (English only, about 12 pages per call; continue with the returned nextPage). Each call uses PDFops quota.',
 		idempotent: true,
 	},
 	props: {
@@ -26,7 +26,7 @@ export const extractText = createAction({
 		ocr: Property.StaticDropdown({
 			displayName: 'OCR',
 			description:
-				'Read scanned pages that have no text layer. English only. A call with OCR counts as 5 calls against your quota and reads about 12 pages; if more remain, the result has nextPage, so run it again with Pages set to that number followed by a dash.',
+				'Read scanned pages that have no text layer. English only. A call with OCR counts as 5 calls against your quota and reads about 12 pages; if more remain, the result has nextPage, so run it again with Pages set to that number followed by a dash (or the rest of your own page list).',
 			required: true,
 			defaultValue: 'false',
 			options: {
