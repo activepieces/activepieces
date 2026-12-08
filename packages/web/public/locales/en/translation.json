@@ -1160,6 +1160,7 @@
   "Show all {count}": "Show all {count}",
   "Couldn't generate the image": "Couldn't generate the image",
   "Couldn't {action}": "Couldn't {action}",
+  "Couldn't run {action}": "Couldn't run {action}",
   "Couldn't finish this step": "Couldn't finish this step",
   "Still working…": "Still working…",
   "Generating image…": "Generating image…",
