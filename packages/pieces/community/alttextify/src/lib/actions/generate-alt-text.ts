@@ -66,7 +66,7 @@ export const generateAltTextAction = createAction({
     domain_context: Property.ShortText({
       displayName: 'Domain Context',
       required: false,
-      description: 'Subject area of the image, such as real estate or fashion, to guide wording.',
+      description: 'The domain context of the image.',
     }),
     asset_id: Property.ShortText({
       displayName: 'Custom Asset ID',
