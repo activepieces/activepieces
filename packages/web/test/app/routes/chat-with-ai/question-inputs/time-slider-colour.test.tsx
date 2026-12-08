@@ -27,11 +27,12 @@ beforeAll(() => {
 describe('time question', () => {
   beforeAll(() => {
     const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
-    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(
-      function (this: Intl.DateTimeFormat) {
-        return { ...resolved.call(this), timeZone: 'America/New_York' };
-      },
-    );
+    vi.spyOn(
+      Intl.DateTimeFormat.prototype,
+      'resolvedOptions',
+    ).mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...resolved.call(this), timeZone: 'America/New_York' };
+    });
   });
   afterAll(() => {
     vi.restoreAllMocks();
@@ -186,9 +187,7 @@ describe('slider question', () => {
   });
 
   it('rounds a decimal step instead of sending float noise', () => {
-    const { onSubmit } = renderForm([
-      { ...RATIO, defaultValue: 0.7 },
-    ]);
+    const { onSubmit } = renderForm([{ ...RATIO, defaultValue: 0.7 }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
     screen.getByText('0.8');
