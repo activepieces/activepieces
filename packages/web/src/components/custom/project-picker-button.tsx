@@ -1,4 +1,3 @@
-import { Project, ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ReactNode } from 'react';
 
@@ -10,10 +9,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getProjectName } from '@/features/projects';
 
-export const NewBlankAgentButton = ({
+export function ProjectPickerButton({
   projects,
+  defaultProjectId,
   pending,
   onCreate,
   variant = 'outline',
@@ -21,19 +20,31 @@ export const NewBlankAgentButton = ({
   className,
   icon,
   label,
-}: NewBlankAgentButtonProps) => {
-  const personalProject = projects.find(
-    (project) => project.type === ProjectType.PERSONAL,
-  );
+  testId,
+}: {
+  projects: ProjectPickerOption[];
+  defaultProjectId?: string;
+  pending: boolean;
+  onCreate: (projectId: string) => void;
+  variant?: 'outline' | 'default' | 'ghost';
+  size?: 'sm';
+  className?: string;
+  icon: ReactNode;
+  label: string;
+  testId?: string;
+}) {
+  const directProjectId =
+    defaultProjectId ?? (projects.length === 1 ? projects[0].id : undefined);
 
-  if (personalProject !== undefined) {
+  if (directProjectId !== undefined) {
     return (
       <Button
         variant={variant}
         size={size}
         className={className}
         loading={pending}
-        onClick={() => onCreate(personalProject.id)}
+        data-testid={testId}
+        onClick={() => onCreate(directProjectId)}
       >
         {icon}
         {label}
@@ -49,6 +60,7 @@ export const NewBlankAgentButton = ({
           size={size}
           className={className}
           loading={pending}
+          data-testid={testId}
         >
           {icon}
           {label}
@@ -63,21 +75,12 @@ export const NewBlankAgentButton = ({
             key={project.id}
             onSelect={() => onCreate(project.id)}
           >
-            {getProjectName(project)}
+            {project.name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
-};
+}
 
-type NewBlankAgentButtonProps = {
-  projects: Project[];
-  pending: boolean;
-  onCreate: (projectId: string) => void;
-  variant?: 'outline' | 'default' | 'ghost';
-  size?: 'sm';
-  className?: string;
-  icon: ReactNode;
-  label: string;
-};
+export type ProjectPickerOption = { id: string; name: string };
