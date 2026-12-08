@@ -22,6 +22,10 @@ const PLATFORM_CARRIED_PIECES = [
     'packages/pieces/core/forms/',
     'packages/pieces/core/webhook/',
     'packages/pieces/core/subflows/',
+    'packages/pieces/core/http/',
+    'packages/pieces/core/delay/',
+    'packages/pieces/core/approval/',
+    'packages/pieces/core/data-mapper/',
 ]
 const NOT_CLASSIFIED = ['docs/', 'brain/']
 const PIECES_ONLY_BOX = /^\s*-\s*\[[xX]\]\s*no\b.*pieces only/im
@@ -94,13 +98,13 @@ function versionAt({ ref, dir }: { ref: string, dir: string }): string | undefin
     }
 }
 
-function isMinorOrMajorBump({ from, to }: { from: string | undefined, to: string | undefined }): boolean {
+function isBreakingBump({ from, to }: { from: string | undefined, to: string | undefined }): boolean {
     if (from === undefined || to === undefined) {
         return false
     }
     const [fromMajor, fromMinor] = from.split('.').map(Number)
     const [toMajor, toMinor] = to.split('.').map(Number)
-    return toMajor > fromMajor || (toMajor === fromMajor && toMinor > fromMinor)
+    return toMajor > fromMajor || (fromMajor === 0 && toMinor > fromMinor)
 }
 
 function missingFields({ meta }: { meta: BreakingChangeEntry }): string[] {
@@ -193,8 +197,8 @@ function main(): void {
     if (piecesOnlyBox && !touchesOnlyPieces({ files })) {
         errors.push('The "no (pieces only)" box is ticked, but this PR also changes files outside packages/pieces/community, core and custom. Tick the plain "no" or a "yes" box for the platform part.')
     }
-    else if (piecesOnlyBox && !changedPieceDirs({ files }).some((dir) => isMinorOrMajorBump({ from: versionAt({ ref: `origin/${baseRef}`, dir }), to: versionAt({ ref: 'HEAD', dir }) }))) {
-        errors.push('The "no (pieces only)" box says an existing action or trigger changes behaviour, but no changed piece bumps its minor or major version. A patch bump is for fixes and additions: bump the minor (below 1.0) or the major.')
+    else if (piecesOnlyBox && !changedPieceDirs({ files }).some((dir) => isBreakingBump({ from: versionAt({ ref: `origin/${baseRef}`, dir }), to: versionAt({ ref: 'HEAD', dir }) }))) {
+        errors.push('The "no (pieces only)" box says an existing action or trigger changes behaviour, but no changed piece has a breaking version bump. A patch bump is for fixes and additions: bump the minor (below 1.0) or the major (from 1.0).')
     }
     for (const entry of touchedEntries) {
         if (entry.error) {
@@ -236,6 +240,8 @@ function runSelfCheck(): void {
     assert(isPieceOnly({ files: ['packages/pieces/community/github/src/index.ts', 'packages/pieces/common/src/index.ts'] }) === false, 'pieces-common ships with the platform, so it is not piece-only')
     assert(isPieceOnly({ files: ['packages/pieces/community/slack/src/index.ts'] }) === false, 'a piece whose event code ships in the API image is not piece-only')
     assert(isPieceOnly({ files: ['packages/pieces/core/forms/src/index.ts'] }) === false, 'a trigger the platform reads is not piece-only')
+    assert(isPieceOnly({ files: ['packages/pieces/core/http/src/index.ts'] }) === false, 'a piece the engine depends on is not piece-only')
+    assert(isPieceOnly({ files: ['packages/pieces/core/data-mapper/package.json', 'bun.lock'] }) === false, 'a version bump of a piece the engine depends on is not piece-only')
     assert(isPieceOnly({ files: ['packages/pieces/community/slack-extras/src/index.ts'] }) === true, 'a piece that only shares a name prefix with a platform-carried piece is piece-only')
     assert(touchesOnlyPieces({ files: ['packages/pieces/community/slack/src/index.ts', 'bun.lock'] }) === true, 'a platform-carried piece may still tick the pieces-only box')
     assert(touchesOnlyPieces({ files: ['packages/pieces/community/github/src/index.ts', 'packages/server/api/src/app/app.ts'] }) === false, 'the pieces-only box is not for a PR that also changes the server')
@@ -244,14 +250,19 @@ function runSelfCheck(): void {
     assert(isPiecesOnlyBoxTicked({ body: '## How was this tested?\n- [x] no (pieces only): an example\n\n### Breaking change?\n- [x] no — reviewed, not breaking\n\n### Security impact?\n- [x] no (pieces only): another example' }) === false, 'a ticked example outside the Breaking change section is not the answer')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no (pieces only): changes how an existing action or trigger behaves', heading: BREAKING_HEADING }) === 'no', 'the pieces-only box counts as no')
     assert.deepStrictEqual(changedPieceDirs({ files: ['packages/pieces/community/github/src/index.ts', 'packages/pieces/community/github/package.json', 'bun.lock'] }), ['packages/pieces/community/github'], 'changed files collapse to their piece folder')
-    assert(isMinorOrMajorBump({ from: '0.5.3', to: '0.6.0' }) === true, 'a minor bump is the breaking level below 1.0')
-    assert(isMinorOrMajorBump({ from: '0.9.0', to: '0.10.0' }) === true, 'versions compare as numbers')
-    assert(isMinorOrMajorBump({ from: '1.2.0', to: '2.0.0' }) === true, 'a major bump counts')
-    assert(isMinorOrMajorBump({ from: '0.5.3', to: '0.5.4' }) === false, 'a patch-only bump does not declare a behaviour change')
-    assert(isMinorOrMajorBump({ from: undefined, to: '0.0.1' }) === false, 'a new piece changes no existing behaviour')
-    const apiManifest: { dependencies: Record<string, string> } = JSON.parse(readFileSync('packages/server/api/package.json', 'utf-8'))
-    const bundledPieces = Object.keys(apiManifest.dependencies).filter((name) => name.startsWith('@activepieces/piece-'))
-    assert.deepStrictEqual(bundledPieces.filter((name) => !PLATFORM_CARRIED_PIECES.some((piece) => piece.endsWith(`/${name.replace('@activepieces/piece-', '')}/`))), [], 'every piece the API image bundles is on the platform-carried list')
+    assert(isBreakingBump({ from: '0.5.3', to: '0.6.0' }) === true, 'a minor bump is the breaking level below 1.0')
+    assert(isBreakingBump({ from: '0.9.0', to: '0.10.0' }) === true, 'versions compare as numbers')
+    assert(isBreakingBump({ from: '1.2.0', to: '2.0.0' }) === true, 'a major bump counts')
+    assert(isBreakingBump({ from: '1.2.0', to: '1.3.0' }) === false, 'from 1.0 a minor bump is not the breaking level')
+    assert(isBreakingBump({ from: '0.9.0', to: '1.0.0' }) === true, 'going to 1.0 is a major bump')
+    assert(isBreakingBump({ from: '0.5.3', to: '0.5.4' }) === false, 'a patch-only bump does not declare a behaviour change')
+    assert(isBreakingBump({ from: undefined, to: '0.0.1' }) === false, 'a new piece changes no existing behaviour')
+    const bundledPieces = ['api', 'engine', 'worker'].flatMap((name) => {
+        const manifest: { dependencies?: Record<string, string>, devDependencies?: Record<string, string> } = JSON.parse(readFileSync(`packages/server/${name}/package.json`, 'utf-8'))
+        return Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter((dependency) => dependency.startsWith('@activepieces/piece-'))
+    })
+    assert(bundledPieces.length > 0, 'the server manifests are read')
+    assert.deepStrictEqual(bundledPieces.filter((name) => !PLATFORM_CARRIED_PIECES.some((piece) => piece.endsWith(`/${name.replace('@activepieces/piece-', '')}/`))), [], 'every piece the api, engine or worker depends on is on the platform-carried list')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no — reviewed\n- [ ] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'no', 'a single ticked box is read')
     assert(sectionChoice({ body: '### Breaking change?\n- [x] no\n- [x] yes — technical', heading: /^#{2,3}\s*Breaking change\?/im }) === 'multiple', 'two ticked boxes are rejected')
     assert(ENTRIES_REQUIRING_IMPACT_FROM > '2026-11-09', 'converted entries stay exempt from impact and affects.editions')
