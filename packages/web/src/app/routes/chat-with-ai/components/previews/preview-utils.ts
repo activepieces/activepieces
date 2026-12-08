@@ -195,7 +195,9 @@ function jsonToTable(value: unknown): TableData | null {
   const headers = [...new Set(value.flatMap((record) => Object.keys(record)))];
   const rows = value.map((record) =>
     headers.map((key) => {
-      const field = record[key];
+      const field = Object.prototype.hasOwnProperty.call(record, key)
+        ? record[key]
+        : undefined;
       return field === null || field === undefined ? '' : String(field);
     }),
   );

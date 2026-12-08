@@ -58,7 +58,7 @@ export function SpreadsheetTable({
                     col === 0 && 'sticky start-0 z-10 bg-panel',
                     numeric[col]
                       ? 'text-end! whitespace-nowrap tabular-nums'
-                      : 'min-w-32 text-start! break-words',
+                      : 'min-w-32 text-start! whitespace-pre-wrap break-words',
                   )}
                 >
                   {cell === '' ? <span className="text-gray-9">—</span> : cell}

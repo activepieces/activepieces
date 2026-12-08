@@ -227,6 +227,16 @@ describe('previewUtils.jsonToTable', () => {
     });
   });
 
+  it('leaves a field empty when only another record has it', () => {
+    expect(
+      previewUtils.jsonToTable([{ name: 'Ana' }, { constructor: 'Builder' }])
+        ?.rows,
+    ).toEqual([
+      ['Ana', ''],
+      ['', 'Builder'],
+    ]);
+  });
+
   it('keeps nested or non-list data as a tree', () => {
     expect(previewUtils.jsonToTable([{ a: { b: 1 } }])).toBeNull();
     expect(previewUtils.jsonToTable({ a: 1 })).toBeNull();
