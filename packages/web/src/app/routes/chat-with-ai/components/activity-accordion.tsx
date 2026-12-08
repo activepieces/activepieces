@@ -46,7 +46,15 @@ export function ThinkingBlock({
 
   const isExpandable = hasSteps;
 
-  const doneLabel = formatThinkingDuration(thinkingDurationMs);
+  const toolCount = thinkingSteps.filter((step) => step.kind === 'tool').length;
+  const doneLabel =
+    toolCount > 0
+      ? t('{count, plural, =1 {Checked 1 thing} other {Checked # things}}', {
+          count: toolCount,
+        })
+      : formatThinkingDuration(thinkingDurationMs);
+  const doneDuration =
+    toolCount > 0 ? formatShortDuration(thinkingDurationMs) : null;
 
   return (
     <motion.div
@@ -70,7 +78,12 @@ export function ThinkingBlock({
               {t('Thinking...')}
             </TextShimmer>
           ) : (
-            <span>{doneLabel}</span>
+            <>
+              <span>{doneLabel}</span>
+              {doneDuration && (
+                <span className="text-gray-9 tabular-nums">{doneDuration}</span>
+              )}
+            </>
           )}
           <ChevronDown
             className={cn(
@@ -332,6 +345,19 @@ function ToolStepRow({
       )}
     </div>
   );
+}
+
+function formatShortDuration(ms: number | undefined): string | null {
+  if (ms === undefined) return null;
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds <= 0) return null;
+  if (totalSeconds < 60) return t('{seconds}s', { seconds: totalSeconds });
+  const minutes = Math.floor(totalSeconds / 60);
+  if (minutes < 60) return t('{minutes}m', { minutes });
+  return t('{hours}h {minutes}m', {
+    hours: Math.floor(minutes / 60),
+    minutes: minutes % 60,
+  });
 }
 
 function formatThinkingDuration(ms: number | undefined): string {

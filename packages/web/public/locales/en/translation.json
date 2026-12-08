@@ -1356,8 +1356,6 @@
   "HTML preview": "HTML preview",
   "Open in new tab": "Open in new tab",
   "HTML template": "HTML template",
-  "Showing {shown} of {total} rows — expand to see all": "Showing {shown} of {total} rows — expand to see all",
-  "{rows} rows × {cols} columns": "{rows} rows × {cols} columns",
   "SVG preview": "SVG preview",
   "SVG": "SVG",
   "Which project should I work in?": "Which project should I work in?",
@@ -4588,5 +4586,17 @@
   "blue": "blue",
   "indigo": "indigo",
   "purple": "purple",
-  "pink": "pink"
+  "pink": "pink",
+  "Fold": "Fold",
+  "No rows": "No rows",
+  "Showing {shown} of {total} rows · expand to see all": "Showing {shown} of {total} rows · expand to see all",
+  "{rows, plural, =1 {1 row} other {# rows}} · {cols, plural, =1 {1 column} other {# columns}}": "{rows, plural, =1 {1 row} other {# rows}} · {cols, plural, =1 {1 column} other {# columns}}",
+  "{count, plural, =1 {# field} other {# fields}}": "{count, plural, =1 {# field} other {# fields}}",
+  "{count, plural, =1 {# item} other {# items}}": "{count, plural, =1 {# item} other {# items}}",
+  "{lines, plural, =1 {# line} other {# lines}}": "{lines, plural, =1 {# line} other {# lines}}",
+  "Empty": "Empty",
+  "{count, plural, =1 {Checked 1 thing} other {Checked # things}}": "{count, plural, =1 {Checked 1 thing} other {Checked # things}}",
+  "{seconds}s": "{seconds}s",
+  "{minutes}m": "{minutes}m",
+  "{hours}h {minutes}m": "{hours}h {minutes}m"
 }

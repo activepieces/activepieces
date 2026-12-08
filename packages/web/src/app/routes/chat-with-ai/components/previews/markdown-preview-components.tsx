@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import React from 'react';
 import { Components } from 'react-markdown';
 
@@ -36,7 +37,7 @@ function PreviewCode(props: MarkdownCodeProps) {
 
   const language = extractLanguage(className);
   const code = typeof children === 'string' ? children : String(children ?? '');
-  const fallback = <DefaultCode {...props} />;
+  const fallback = <CodeFilePreview code={code} language={language} />;
   const kind = previewUtils.detectPreviewKind(language, code);
 
   switch (kind) {
@@ -48,7 +49,11 @@ function PreviewCode(props: MarkdownCodeProps) {
       return <EmailPreview content={code} />;
     case 'csv': {
       const table = previewUtils.parseCsv(code);
-      return table ? <SpreadsheetPreview table={table} /> : fallback;
+      return table ? (
+        <SpreadsheetPreview table={table} label={t('CSV')} />
+      ) : (
+        fallback
+      );
     }
     case 'json': {
       const parsed = previewUtils.parseJsonSafe(code);
