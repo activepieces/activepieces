@@ -69,9 +69,21 @@ describe('buildMeta', () => {
   });
 
   it('counts only the flows that were built in a finished solution', () => {
-    const multi = planOf('done', FLOW_IDS, ['done', 'done', 'pending']);
-    expect(buildMeta({ build: multi, interrupted: false })).toContain(
-      '"count":2',
+    const multi: BuildPlanEvent = {
+      ...planOf('done', [], []),
+      steps: [
+        { id: 'flow1', flowId: 'flow1', label: 'Digest', status: 'done' },
+        {
+          id: 'deals',
+          flowName: 'Deals to Slack',
+          label: 'Deals to Slack',
+          status: 'failed',
+        },
+        { id: 'flow3', flowId: 'flow3', label: 'Helper', status: 'done' },
+      ],
+    };
+    expect(buildMeta({ build: multi, interrupted: false })).toBe(
+      '{count, plural, =1 {1 new flow} other {# new flows}}|{"count":2} · {count} failed|{"count":1}',
     );
   });
 
@@ -97,7 +109,7 @@ describe('buildMeta', () => {
       'pending',
     ]);
     expect(buildMeta({ build: interrupted, interrupted: true })).toBe(
-      'New flows · stopped at flow {current} of {total}|{"current":2,"total":3}',
+      'Stopped at flow {current} of {total}|{"current":2,"total":3}',
     );
   });
 });
