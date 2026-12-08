@@ -28,11 +28,11 @@ async function upload({ runs, suiteKey, runSource, applicationVersion, modelVers
             expected_result_count: results.length + 1,
         },
     })
-    for (const batch of chunk(uploaded, UPLOAD_BATCH_RUNS)) {
+    for (const batch of uploadBatches({ uploaded, scorers })) {
         await posthogDataset.request({
             path: `${EXPERIMENTS_PATH}${id}/upload/`,
             method: 'POST',
-            body: { items: batch.map(itemFor), results: batch.flatMap(({ run, itemId }) => resultsFor({ scores: run.scores, itemId, scorers })) },
+            body: { items: batch.map(({ entry }) => itemFor(entry)), results: batch.flatMap(({ results: runResults }) => runResults) },
         })
     }
     await posthogDataset.request({
@@ -132,6 +132,28 @@ function itemFor({ run, itemId }: { run: UploadedRun, itemId: string }): Record<
             metadata: { verdict: run.verdict, stops: run.stops },
         },
     }
+}
+
+// PostHog caps one upload at UPLOAD_MAX_RESULTS results. Each run carries ~8-15 results (speed metrics
+// add more), so a fixed run count can overflow. Pack runs until the next one would cross either cap.
+function uploadBatches({ uploaded, scorers }: { uploaded: { run: UploadedRun, itemId: string }[], scorers: Scorers }): { entry: { run: UploadedRun, itemId: string }, results: Record<string, unknown>[] }[][] {
+    const batches: { entry: { run: UploadedRun, itemId: string }, results: Record<string, unknown>[] }[][] = []
+    let current: { entry: { run: UploadedRun, itemId: string }, results: Record<string, unknown>[] }[] = []
+    let currentResults = 0
+    for (const entry of uploaded) {
+        const runResults = resultsFor({ scores: entry.run.scores, itemId: entry.itemId, scorers })
+        if (current.length > 0 && (current.length >= UPLOAD_BATCH_RUNS || currentResults + runResults.length > UPLOAD_MAX_RESULTS)) {
+            batches.push(current)
+            current = []
+            currentResults = 0
+        }
+        current.push({ entry, results: runResults })
+        currentResults += runResults.length
+    }
+    if (current.length > 0) {
+        batches.push(current)
+    }
+    return batches
 }
 
 function resultsFor({ scores, itemId, scorers }: { scores: RunScores, itemId: string, scorers: Scorers }): Record<string, unknown>[] {
@@ -258,6 +280,7 @@ const CODE_CHECKS_SCORER = 'codeChecks'
 const EXPERIMENTS_PATH = '/ai_observability/offline_experiments/'
 const SCORERS_PATH = '/llm_analytics/score_definitions/'
 const UPLOAD_BATCH_RUNS = 100
+const UPLOAD_MAX_RESULTS = 1000
 const CELLS_BATCH = 50
 const PAGE_SIZE = 100
 const SHORT_SHA = 8
