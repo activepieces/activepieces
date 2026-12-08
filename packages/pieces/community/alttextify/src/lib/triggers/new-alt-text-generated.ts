@@ -8,7 +8,7 @@ const STATE_KEY = 'alttextify_new_alt_text_state';
 const PAGE_SIZE = 100;
 const MAX_SCAN_PAGES = 100;
 const MAX_ITEMS_PER_POLL = 100;
-const SCAN_TIME_BUDGET_MS = 60_000;
+const SCAN_TIME_BUDGET_MS = 30_000;
 
 async function fetchPage({ apiKey, page, limit }: { apiKey: string; page: number; limit: number }): Promise<AlttextifyImage[]> {
   const items = await alttextifyApi.request<AlttextifyImage[]>({
@@ -29,10 +29,17 @@ function createdMs(image: AlttextifyImage): number | undefined {
 
 async function collectNewImages({ apiKey, state }: { apiKey: string; state: PollState }): Promise<PollResult> {
   const seen = new Set(state.seenIds);
-  const candidates = new Map<string, { ms: number; image: AlttextifyImage }>();
+  const candidates = new Map<string, { ms: number; page: number; image: AlttextifyImage }>();
+  const startPage = state.resumePage ?? 1;
   const startedAt = Date.now();
-  for (let page = 1; page <= MAX_SCAN_PAGES; page++) {
+  let lastPage = startPage;
+  let finished = false;
+  for (let page = startPage; page < startPage + MAX_SCAN_PAGES; page++) {
+    lastPage = page;
     const items = await fetchPage({ apiKey, page, limit: PAGE_SIZE });
+    if (page === startPage && startPage > 1 && startsBelowCursor({ items, cursorMs: state.cursorMs })) {
+      return { items: [], state: { ...state, resumePage: Math.max(1, startPage - MAX_SCAN_PAGES) } };
+    }
     let reachedCursor = false;
     for (const item of items) {
       const ms = createdMs(item);
@@ -44,23 +51,42 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
       if (ms === state.cursorMs && seen.has(item.asset_id)) {
         continue;
       }
-      candidates.set(item.asset_id, { ms, image: item });
+      candidates.set(item.asset_id, { ms, page, image: item });
     }
-    if (reachedCursor || items.length < PAGE_SIZE) break;
-    if (Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
+    if (reachedCursor || items.length < PAGE_SIZE) {
+      finished = true;
+      break;
+    }
+    if (page > startPage && Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
+  }
+  if (!finished) {
+    return { items: [], state: { ...state, resumePage: lastPage + 1 } };
   }
 
-  const ordered = [...candidates.values()].sort((a, b) => a.ms - b.ms).slice(0, MAX_ITEMS_PER_POLL);
+  const sorted = [...candidates.values()].sort((a, b) => a.ms - b.ms);
+  const ordered = sorted.slice(0, MAX_ITEMS_PER_POLL);
+  const moreAbove = startPage > 1 || sorted.length > ordered.length;
   if (ordered.length === 0) {
-    return { items: [], state };
+    return { items: [], state: withResume({ state, resumePage: moreAbove ? startPage - 1 : undefined }) };
   }
-  const newCursor = ordered[ordered.length - 1].ms;
+  const last = ordered[ordered.length - 1];
+  const newCursor = last.ms;
   const boundaryIds = ordered.filter((entry) => entry.ms === newCursor).map((entry) => entry.image.asset_id);
   const seenIds = newCursor === state.cursorMs ? [...state.seenIds, ...boundaryIds] : boundaryIds;
   return {
     items: ordered.map((entry) => normalizeImage(entry.image)),
-    state: { cursorMs: newCursor, seenIds },
+    state: withResume({ state: { cursorMs: newCursor, seenIds }, resumePage: moreAbove ? last.page - 1 : undefined }),
   };
+}
+
+function startsBelowCursor({ items, cursorMs }: { items: AlttextifyImage[]; cursorMs: number }): boolean {
+  const first = items.length > 0 ? createdMs(items[0]) : undefined;
+  return first !== undefined && first < cursorMs;
+}
+
+function withResume({ state, resumePage }: { state: PollState; resumePage: number | undefined }): PollState {
+  const base = { cursorMs: state.cursorMs, seenIds: state.seenIds };
+  return resumePage !== undefined && resumePage > 1 ? { ...base, resumePage } : base;
 }
 
 async function seedState({ apiKey }: { apiKey: string }): Promise<PollState> {
@@ -93,7 +119,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
   description: 'Triggers when alt text is generated for a new image in your AltTextify account.',
   aiMetadata: {
     description:
-      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll; the rest follow on the next polls. If more than 10,000 images arrive between two polls, only the newest 10,000 are scanned and the older ones are skipped.',
+      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll; the rest follow on the next polls. A large backlog is read over several polls, oldest first, without skipping images.',
   },
   props: {},
   type: TriggerStrategy.POLLING,
@@ -126,7 +152,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
     const stored = await context.store.get<PollState>(STATE_KEY);
     const state: PollState = stored ?? { cursorMs: Date.now(), seenIds: [] };
     const result = await collectNewImages({ apiKey: context.auth.secret_text, state });
-    if (result.items.length > 0 || !stored) {
+    if (result.items.length > 0 || !stored || result.state.resumePage !== stored.resumePage) {
       await context.store.put<PollState>(STATE_KEY, result.state);
     }
     return result.items;
@@ -136,6 +162,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
 type PollState = {
   cursorMs: number;
   seenIds: string[];
+  resumePage?: number;
 };
 
 type PollResult = {
