@@ -4426,6 +4426,8 @@
   "New members get one too.": "New members get one too.",
   "Allow": "Allow",
   "{piece} actions": "{piece} actions",
+  "{count, plural, =1 {1 action, swapped} other {# actions, swapped}}": "{count, plural, =1 {1 action, swapped} other {# actions, swapped}}",
+  "New pieces": "New pieces",
   "{piece} triggers": "{piece} triggers",
   "Now on": "Now on",
   "Create a piece set named {set}": "Create a piece set named {set}",

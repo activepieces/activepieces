@@ -238,6 +238,22 @@ describe('describing a platform admin write before asking', () => {
         expect(summary.groups[0].rows).toEqual([{ label: { key: adminChangeText.pieceSetKey }, from: { type: 'text', text: 'sales' }, to: { type: 'text', text: 'sales-eu' } }])
     })
 
+    it('shows a piece set change that only flips access for pieces installed later', async () => {
+        const set = { id: apId(), platformId: ctx.platform.id, name: 'Sales', key: 'sales', isDefault: false, generatedForProjectId: null }
+        await db.save('piece_set', set)
+        const summary = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/piece-sets/${set.id}`, body: { pieces: { mode: 'exclude_all', exceptions: [] } } }))
+        expect(summary.groups[0].rows).toEqual([{ label: { key: adminChangeText.newPieces }, from: { type: 'label', label: { key: adminChangeText.valueShown } }, to: { type: 'label', label: { key: adminChangeText.valueHidden } } }])
+    })
+
+    it('shows a piece set action swap that keeps the same count', async () => {
+        const set = { id: apId(), platformId: ctx.platform.id, name: 'Sales', key: 'sales', isDefault: false, generatedForProjectId: null }
+        await db.save('piece_set', set)
+        await db.update('piece_set', set.id, { config: { pieces: { mode: 'include_all', exceptions: [] }, selectedActions: { '@activepieces/piece-slack': ['send_message'] }, selectedTriggers: {}, requiredActions: { mode: 'any', actions: {} } } })
+        const summary = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/piece-sets/${set.id}`, body: { actions: { '@activepieces/piece-slack': { mode: 'selected', selected: ['send_dm'] } } } }))
+        expect(summary.groups[0].rows).toHaveLength(1)
+        expect(summary.groups[0].rows[0].to).toEqual({ type: 'label', label: { key: adminChangeText.valueSwappedActions, params: { count: 1 } } })
+    })
+
     it('shows clearing a tier description', async () => {
         const tier = tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, isFast: true, description: 'Best answers', entries: [] })
         await db.save('platform_model_tier', [tier])

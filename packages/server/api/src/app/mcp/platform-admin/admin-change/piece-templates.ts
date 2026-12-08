@@ -1,5 +1,6 @@
-import { ActivepiecesError, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
-import { isPieceVisible, PieceSet, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { ActivepiecesError, AdminChangeText, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
+import { isPieceVisible, PieceSelectionMode, PieceSet, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { isDeepStrictEqual } from 'node:util'
 import { FastifyBaseLogger } from 'fastify'
 import { In, IsNull } from 'typeorm'
 import { pieceSetRepo, pieceSetService } from '../../../ee/pieces/piece-set/piece-set.service'
@@ -17,6 +18,23 @@ async function setOf({ platformId, params }: DescribeInput): Promise<{ set: Piec
 
 async function projectsOn({ platformId, pieceSetId }: { platformId: string, pieceSetId: string }): Promise<number> {
     return projectRepo().countBy({ platformId, pieceSetId, deleted: IsNull() })
+}
+
+function sameActions(a: string[] | undefined, b: string[] | undefined): boolean {
+    return isNil(a) || isNil(b) ? a === b : a.length === b.length && a.every((name) => b.includes(name))
+}
+
+function actionsRow(label: AdminChangeText, before: string[] | undefined, after: string[] | undefined) {
+    if (sameActions(before, after)) {
+        return null
+    }
+    const to = actionCount(after)
+    const from = actionCount(before)
+    return row(label, from, isDeepStrictEqual(from, to) && !isNil(after) ? value.label(k.valueSwappedActions, { count: after.length }) : to)
+}
+
+function piecesFor(mode: PieceSelectionMode) {
+    return value.label(mode === PieceSelectionMode.INCLUDE_ALL ? k.valueShown : k.valueHidden)
 }
 
 function actionCount(selected: string[] | undefined) {
@@ -45,16 +63,17 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         const flipped = (visibleNow: boolean) => pieces.filter((piece) => isPieceVisible({ pieces: set.config.pieces, name: piece.name }) !== visibleNow && isPieceVisible({ pieces: after.pieces, name: piece.name }) === visibleNow).map((piece) => piece.displayName)
         const nameOf = await kit.pieceNames(input)
         const componentRows = (label: string, before: Record<string, string[]>, next: Record<string, string[]>) => Object.keys(next).concat(Object.keys(before)).filter((piece, index, all) => all.indexOf(piece) === index)
-            .map((piece) => row(text(label, { piece: nameOf(piece) }), actionCount(before[piece]), actionCount(next[piece])))
-        const requiredCount = (config: PieceSet['config']) => Object.values(config.requiredActions.actions).flat().length
+            .map((piece) => actionsRow(text(label, { piece: nameOf(piece) }), before[piece], next[piece]))
+        const required = (config: PieceSet['config']) => Object.entries(config.requiredActions.actions).flatMap(([piece, names]) => names.map((name) => `${config.requiredActions.mode}:${piece}:${name}`))
         const changed = group(undefined, [
             row(text(k.pieceSetName), value.text(set.name), kit.defined(request.name, value.text)),
             row(text(k.pieceSetKey), kit.defined(set.key ?? undefined, value.text), request.key === undefined ? undefined : isNil(request.key) || request.key.trim() === '' ? value.label(k.valueGeneratedKey) : value.text(request.key)),
             row(text(k.piecesAllowed), undefined, flipped(true).length > 0 ? kit.list(flipped(true)) : undefined),
             row(text(k.piecesHidden), undefined, flipped(false).length > 0 ? kit.list(flipped(false)) : undefined),
+            row(text(k.newPieces), piecesFor(set.config.pieces.mode), piecesFor(after.pieces.mode)),
             ...componentRows(k.actionsIn, set.config.selectedActions, after.selectedActions),
             ...componentRows(k.triggersIn, set.config.selectedTriggers, after.selectedTriggers),
-            row(text(k.requiredActions), value.label(k.valueSomeActions, { count: requiredCount(set.config) }), value.label(k.valueSomeActions, { count: requiredCount(after) })),
+            actionsRow(text(k.requiredActions), required(set.config), required(after)),
         ])
         return summary({
             risk: 'access', page: PAGE, verb: text(k.verbSave), changes: true, groups: [changed],
