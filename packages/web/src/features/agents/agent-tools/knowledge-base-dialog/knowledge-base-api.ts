@@ -1,15 +1,16 @@
 import {
   KnowledgeBaseEmbeddingSource,
   KnowledgeBaseFile,
+  KnowledgeBaseFileListItem,
 } from '@activepieces/shared';
 
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 
 export const knowledgeBaseApi = {
-  list(): Promise<KnowledgeBaseFile[]> {
+  list(): Promise<KnowledgeBaseFileListItem[]> {
     const projectId = authenticationSession.getProjectId()!;
-    return api.get<KnowledgeBaseFile[]>('/v1/knowledge-base/files', {
+    return api.get<KnowledgeBaseFileListItem[]>('/v1/knowledge-base/files', {
       projectId,
     });
   },
