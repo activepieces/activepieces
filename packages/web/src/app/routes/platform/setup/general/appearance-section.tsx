@@ -80,7 +80,8 @@ export const AppearanceSection = ({
   const brandingLockedRef = useRef(brandingLocked);
   brandingLockedRef.current = brandingLocked;
   const form = useForm<PlatformAppearanceSchema>({
-    defaultValues: {
+    resetOptions: { keepDirtyValues: true },
+    values: {
       name: platform.name,
       color: initialColor,
       statusColors: {
@@ -293,7 +294,7 @@ export const AppearanceSection = ({
               locked={lockedSave}
               saveLabel={previewingLockedBranding ? t('Save name') : undefined}
               onDiscard={() => {
-                form.reset();
+                form.reset(undefined, { keepDirtyValues: false });
                 clearImages();
               }}
               saveControl={AdminControl.GENERAL_APPEARANCE_SUBMIT}
