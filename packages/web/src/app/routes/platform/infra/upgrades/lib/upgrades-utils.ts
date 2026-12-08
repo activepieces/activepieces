@@ -127,6 +127,9 @@ function feedProblem({
   ) {
     return FeedProblem.NOT_REACHED_SINCE;
   }
+  if (report.feedStatus === ReleaseFeedStatus.UNVERIFIED) {
+    return FeedProblem.UNVERIFIED;
+  }
   return null;
 }
 
@@ -144,6 +147,9 @@ function supportText({
   const countOf = ({ impact }: { impact?: BreakingChangeImpact }) =>
     notes.filter((note) => note.impact === impact).length;
   const workers = health?.release.workers;
+  const mismatched = isNil(workers)
+    ? UNKNOWN
+    : workers.mismatchedVersions.join(', ') || 'none';
   const lines: [string, string][] = [
     ['Running version', report.runningTag],
     ['Image digest', report.runningImageDigest ?? UNKNOWN],
@@ -157,9 +163,7 @@ function supportText({
     ],
     [
       'Workers',
-      `${workers?.total ?? UNKNOWN}, mismatched: ${
-        workers?.mismatchedVersions.join(', ') || 'none'
-      }`,
+      `${workers?.total ?? UNKNOWN}, mismatched: ${mismatched}`,
     ],
     ['Postgres', diagnostics?.versions.postgres ?? UNKNOWN],
     ['Redis', diagnostics?.versions.redis ?? UNKNOWN],
@@ -234,6 +238,7 @@ export enum FeedProblem {
   SIGNATURE_INVALID = 'signature-invalid',
   NEVER_REACHED = 'never-reached',
   NOT_REACHED_SINCE = 'not-reached-since',
+  UNVERIFIED = 'unverified',
 }
 
 export const upgradesUtils = {
