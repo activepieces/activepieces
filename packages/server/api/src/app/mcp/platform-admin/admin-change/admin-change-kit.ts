@@ -1,0 +1,100 @@
+import { isDeepStrictEqual } from 'node:util'
+import { ActivepiecesError, AdminChangeGroup, AdminChangeRisk, AdminChangeRow, AdminChangeSummary, adminChangeText, AdminChangeText, AdminChangeValue, ErrorCode, isNil } from '@activepieces/core-utils'
+import { FastifyBaseLogger } from 'fastify'
+import { pieceMetadataService } from '../../../pieces/metadata/piece-metadata-service'
+
+function text(key: string, params?: AdminChangeText['params']): AdminChangeText {
+    return isNil(params) ? { key } : { key, params }
+}
+
+function row(label: AdminChangeText, from: AdminChangeValue | undefined, to: AdminChangeValue | undefined): AdminChangeRow | null {
+    if (isNil(to) || isDeepStrictEqual(from, to)) {
+        return null
+    }
+    return isNil(from) ? { label, to } : { label, from, to }
+}
+
+function group(title: AdminChangeText | undefined, rows: (AdminChangeRow | null)[]): AdminChangeGroup | null {
+    const kept = rows.filter((item): item is AdminChangeRow => !isNil(item))
+    if (kept.length === 0) {
+        return null
+    }
+    return isNil(title) ? { rows: kept } : { title, rows: kept }
+}
+
+function summary({ risk, page, headline, done, verb, consequences = [], groups = [], changes = false }: SummaryParams): AdminChangeSummary {
+    const kept = groups.filter((item): item is AdminChangeGroup => !isNil(item))
+    if (changes && kept.length === 0) {
+        refuse('Nothing would change: every value sent is already set. Tell the user it is already done.')
+    }
+    return { v: 1, risk, headline, done, verb, consequences: consequences.filter((item): item is AdminChangeText => item !== false && !isNil(item)), groups: kept, page }
+}
+
+function list(items: (string | AdminChangeText)[]): AdminChangeValue {
+    return { type: 'list', items: items.slice(0, MAX_LIST_ITEMS), total: items.length }
+}
+
+function refuse(message: string): never {
+    throw new AdminChangeRefusal(message)
+}
+
+async function found<T>(value: Promise<T | null | undefined>, entityType: string): Promise<T> {
+    const resolved = await value
+    if (isNil(resolved)) {
+        throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityType, message: `${entityType} not found` } })
+    }
+    return resolved
+}
+
+async function pieceNames({ platformId, log }: { platformId: string, log: FastifyBaseLogger }): Promise<(name: string) => string> {
+    const pieces = await pieceMetadataService(log).list({ platformId, includeHidden: true })
+    const byName = new Map(pieces.map((piece) => [piece.name, piece.displayName]))
+    return (name) => byName.get(name) ?? name.replace(/^@[^/]+\/piece-/, '')
+}
+
+export class AdminChangeRefusal extends Error {}
+
+export const kit = {
+    k: adminChangeText,
+    text,
+    row,
+    group,
+    summary,
+    list,
+    refuse,
+    found,
+    pieceNames,
+    same: isDeepStrictEqual,
+    value: {
+        text: (value: string): AdminChangeValue => ({ type: 'text', text: value }),
+        on: (on: boolean): AdminChangeValue => ({ type: 'switch', on }),
+        number: (value: number): AdminChangeValue => ({ type: 'number', value }),
+        limit: (value: number | null | undefined): AdminChangeValue => ({ type: 'limit', value: value ?? null }),
+        color: (hex: string | null | undefined): AdminChangeValue => ({ type: 'color', hex: hex ?? null }),
+        label: (key: string, params?: AdminChangeText['params']): AdminChangeValue => ({ type: 'label', label: text(key, params) }),
+    },
+    defined: <T>(value: T | undefined, map: (value: T) => AdminChangeValue): AdminChangeValue | undefined => value === undefined ? undefined : map(value),
+}
+
+const MAX_LIST_ITEMS = 50
+
+type SummaryParams = {
+    risk: AdminChangeRisk
+    page: string
+    headline: AdminChangeText
+    done: AdminChangeText
+    verb: AdminChangeText
+    consequences?: (AdminChangeText | null | undefined | false)[]
+    groups?: (AdminChangeGroup | null)[]
+    changes?: boolean
+}
+
+export type DescribeInput = {
+    platformId: string
+    params: Record<string, string>
+    query: Record<string, unknown>
+    body: Record<string, unknown>
+    log: FastifyBaseLogger
+}
+
+export type AdminChangeTemplate = (input: DescribeInput) => Promise<AdminChangeSummary>

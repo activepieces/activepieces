@@ -7,6 +7,7 @@ import { accessTokenManager } from '../../authentication/lib/access-token-manage
 import { userIdentityService } from '../../authentication/user-identity/user-identity-service'
 import { AuthorizationType, RouteKind } from '../../core/security/authorization/common'
 import { userService } from '../../user/user-service'
+import { adminChange } from './admin-change/admin-change'
 
 let server: FastifyInstance | null = null
 let exposedRoutesCache: ExposedRoute[] | null = null
@@ -34,6 +35,11 @@ function guardMcpCalls(app: FastifyInstance): void {
         const sendsOnlyWritableFields = request.method === 'GET' || [request.body, request.query].every((part) => sendsOnly({ part, fields: writableFields }))
         if (!sendsOnlyWritableFields) {
             return reply.code(StatusCodes.FORBIDDEN).send({ message: `MCP tools may only send these fields to this endpoint: ${writableFields.join(', ') || 'none'}. Do not retry other fields: tell the user to change them in Platform Admin themselves.` })
+        }
+    })
+    app.addHook('preHandler', async (request, reply) => {
+        if (isMcpCall(request) && !isNil(request.headers[MCP_DESCRIBE_HEADER])) {
+            return adminChange.answer(request, reply)
         }
     })
     app.addHook('onSend', async (request, reply) => {
@@ -103,7 +109,7 @@ function describeSchema(schema: RouteOptions['schema']): Record<string, unknown>
         : []))
 }
 
-async function call({ userId, method, path, query, body, log }: PlatformAdminCallParams): Promise<CallResult> {
+async function call({ userId, method, path, query, body, describe = false, log }: PlatformAdminCallParams): Promise<CallResult> {
     if (isNil(server)) {
         throw new Error('platformAdminApi.collectRoutes was not called')
     }
@@ -121,7 +127,7 @@ async function call({ userId, method, path, query, body, log }: PlatformAdminCal
         url: path,
         query,
         payload: body,
-        headers: { authorization: `Bearer ${token}`, [MCP_ORIGIN_HEADER]: 'true' },
+        headers: { authorization: `Bearer ${token}`, [MCP_ORIGIN_HEADER]: 'true', ...(describe ? { [MCP_DESCRIBE_HEADER]: 'true' } : {}) },
     })
     const routeHeader = response.headers[MCP_ROUTE_HEADER]
     return {
@@ -142,6 +148,7 @@ export const platformAdminApi = {
 
 const MCP_ORIGIN_HEADER = 'x-ap-mcp-origin'
 const MCP_ROUTE_HEADER = 'x-ap-mcp-route'
+const MCP_DESCRIBE_HEADER = 'x-ap-mcp-describe'
 const TOKEN_TTL_SECONDS = 60
 
 export type McpRouteConfig = {
@@ -173,6 +180,7 @@ export type PlatformAdminCallParams = {
     path: string
     query?: Record<string, string>
     body?: Record<string, unknown>
+    describe?: boolean
     log: FastifyBaseLogger
 }
 

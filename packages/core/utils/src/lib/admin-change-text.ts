@@ -21,6 +21,7 @@ export const adminChangeText = {
     verbStop: translationKey('Stop sending'),
 
     valueDefault: translationKey('Default'),
+    valueOff: translationKey('Off'),
     valueAllModels: translationKey('All models'),
     valueSharedWorkers: translationKey('Shared workers'),
     valueNotSet: translationKey('Not set'),

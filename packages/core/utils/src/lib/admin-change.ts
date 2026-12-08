@@ -15,7 +15,7 @@ export const AdminChangeValue = z.discriminatedUnion('type', [
     z.object({ type: z.literal('limit'), value: z.number().nullable() }),
     z.object({ type: z.literal('color'), hex: z.string().nullable() }),
     z.object({ type: z.literal('projectColor'), color: z.string() }),
-    z.object({ type: z.literal('list'), items: z.array(z.string()), total: z.number() }),
+    z.object({ type: z.literal('list'), items: z.array(z.union([z.string(), AdminChangeText])), total: z.number() }),
     z.object({ type: z.literal('secret'), last4: z.string() }),
     z.object({ type: z.literal('time'), at: z.string().nullable() }),
     z.object({ type: z.literal('label'), label: AdminChangeText }),

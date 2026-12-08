@@ -1,4 +1,4 @@
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AdminChangeSummary, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { aiUtils, SaveFullOutput, wideEvent } from '@activepieces/server-utils'
 import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
 import { createUIMessageStream, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
@@ -787,15 +787,16 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         },
         projects,
     })
-    const storePendingGate = async ({ gateId, toolName: gateTool, displayName, toolInput: gateInput }: {
+    const storePendingGate = async ({ gateId, toolName: gateTool, displayName, toolInput: gateInput, adminChange }: {
         gateId: string
         toolName: string
         displayName: string
         toolInput: Record<string, unknown>
+        adminChange?: AdminChangeSummary
     }) => {
         await tryCatch(() => ctx.apiClient.executeAgentTool({
             toolName: '__store_pending_gate',
-            toolInput: { conversationId, runId, gateId, toolName: gateTool, displayName, toolInput: gateInput, ...spreadIfDefined('taskTitle', taskContext.currentTitle()) },
+            toolInput: { conversationId, runId, gateId, toolName: gateTool, displayName, toolInput: gateInput, ...spreadIfDefined('taskTitle', taskContext.currentTitle()), ...spreadIfDefined('adminChange', adminChange) },
             platformId, userId, source, conversationId,
         }))
     }
@@ -883,7 +884,10 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         onToolResult: buildPlanTools.onFlowToolResult,
     })
     const mcpTools = agentWorkerTools.wrapTestFlowGate({
-        mcpTools: agentWorkerTools.wrapDeleteGate({ mcpTools: agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: buildPlanTools.withPlanStepIds(timedMcpTools), discoveryOnly }), waitForApproval, storePendingGate, eventEmitter: toolEventEmitter }),
+        mcpTools: agentWorkerTools.wrapDeleteGate({
+            mcpTools: agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: buildPlanTools.withPlanStepIds(timedMcpTools), discoveryOnly }), waitForApproval, storePendingGate, eventEmitter: toolEventEmitter,
+            describePlatformWrite: async (toolInput) => (await ctx.apiClient.executeAgentTool({ toolName: '__describe_platform_write', toolInput, platformId, userId, source, conversationId })).result,
+        }),
         checkFlowWrites: async (flowId) => {
             const response = await ctx.apiClient.executeAgentTool({ toolName: '__flow_write_check', toolInput: { flowId }, platformId, userId, source, conversationId })
             return response.result
