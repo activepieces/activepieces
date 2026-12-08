@@ -97,15 +97,6 @@ export function FlowBuildCard({
     return line ? <>{line}</> : null;
   }
 
-  if (build.phase === 'detecting' && isStreaming) {
-    return line || results ? (
-      <>
-        {line}
-        {results}
-      </>
-    ) : null;
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <BuildCard
