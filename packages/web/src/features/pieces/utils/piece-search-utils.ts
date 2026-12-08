@@ -3,9 +3,12 @@ import {
   FlowTriggerType,
   FlowActionType,
   AI_PIECE_NAME,
+  ApEnvironment,
+  PieceSelectorTabConfig,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 
+import { PieceSelectorTabType } from '@/features/pieces/stores/piece-selector-tabs-provider';
 import {
   CategorizedStepMetadataWithSuggestions,
   PieceStepMetadataWithSuggestions,
@@ -178,6 +181,145 @@ const HIGHLIGHTED_PIECES_NAMES_FOR_ACTIONS = [
   '@activepieces/piece-date-helper',
 ];
 
+const getTabCategories = ({
+  pieces,
+  tab,
+  customTab,
+  pinnedPieceNames,
+  type,
+  environment,
+}: {
+  pieces: StepMetadataWithSuggestions[];
+  tab: PieceSelectorTabType;
+  customTab: PieceSelectorTabConfig | null;
+  pinnedPieceNames: string[];
+  type: 'action' | 'trigger';
+  environment: ApEnvironment | null | undefined;
+}): CategorizedStepMetadataWithSuggestions[] => {
+  switch (tab) {
+    case PieceSelectorTabType.EXPLORE:
+      return getExploreCategories({
+        pieces,
+        pinnedPieceNames,
+        type,
+        environment,
+      });
+    case PieceSelectorTabType.UTILITY:
+      return [
+        { title: t('Utility'), metadata: pieces.filter(isUtilityPiece) },
+        {
+          title: t('Flow Controller'),
+          metadata: pieces.filter(isFlowController),
+        },
+      ];
+    case PieceSelectorTabType.AI_AND_AGENTS:
+      return getAiAndAgentsPieces(pieces);
+    case PieceSelectorTabType.APPROVALS:
+      return [];
+    case PieceSelectorTabType.CUSTOM:
+      return getCustomTabCategories({ pieces, customTab });
+    case PieceSelectorTabType.APPS:
+      return getAppsCategories({ pieces, pinnedPieceNames });
+    case PieceSelectorTabType.NONE:
+      return pieces.length > 0 ? [{ title: t('All'), metadata: pieces }] : [];
+  }
+};
+
+function getExploreCategories({
+  pieces,
+  pinnedPieceNames,
+  type,
+  environment,
+}: {
+  pieces: StepMetadataWithSuggestions[];
+  pinnedPieceNames: string[];
+  type: 'action' | 'trigger';
+  environment: ApEnvironment | null | undefined;
+}): CategorizedStepMetadataWithSuggestions[] {
+  if (environment === ApEnvironment.DEVELOPMENT) {
+    return [{ title: t('Popular'), metadata: pieces }];
+  }
+  const highlights = getHighlightedPieces(pieces, type);
+  const firstOfType = (stepType: FlowActionType) =>
+    pieces.find((piece) => piece.type === stepType);
+  const routerPiece = firstOfType(FlowActionType.ROUTER);
+  const aiRouterPiece = firstOfType(FlowActionType.AI_ROUTER);
+  const codePiece = firstOfType(FlowActionType.CODE);
+  const loopPiece = firstOfType(FlowActionType.LOOP_ON_ITEMS);
+  const processInBatchesPiece = firstOfType(FlowActionType.PROCESS_IN_BATCHES);
+  if (routerPiece) {
+    highlights.splice(0, 0, routerPiece);
+  }
+  if (aiRouterPiece) {
+    highlights.splice(1, 0, aiRouterPiece);
+  }
+  if (codePiece) {
+    highlights.splice(3, 0, codePiece);
+  }
+  if (loopPiece) {
+    highlights.splice(5, 0, loopPiece);
+  }
+  if (processInBatchesPiece) {
+    highlights.splice(loopPiece ? 6 : 5, 0, processInBatchesPiece);
+  }
+  return [
+    {
+      title: t('Popular'),
+      metadata: getPopularPieces(pieces, pinnedPieceNames),
+    },
+    {
+      title: t('Highlights'),
+      metadata: [...getPinnedPieces(pieces, pinnedPieceNames), ...highlights],
+    },
+  ];
+}
+
+function getAppsCategories({
+  pieces,
+  pinnedPieceNames,
+}: {
+  pieces: StepMetadataWithSuggestions[];
+  pinnedPieceNames: string[];
+}): CategorizedStepMetadataWithSuggestions[] {
+  const pinnedPieces = getPinnedPieces(pieces, pinnedPieceNames);
+  const popularPieces = getPopularPieces(pieces, pinnedPieceNames);
+  const appPieces = pieces.filter(
+    (piece) =>
+      !popularPieces.includes(piece) &&
+      !pinnedPieces.includes(piece) &&
+      isAppPiece(piece),
+  );
+  const highlights =
+    pinnedPieces.length > 0
+      ? [{ title: t('Highlights'), metadata: pinnedPieces }]
+      : [];
+  return [
+    ...highlights,
+    { title: t('Popular'), metadata: popularPieces.filter(isAppPiece) },
+    { title: t('Apps'), metadata: appPieces },
+  ];
+}
+
+function getCustomTabCategories({
+  pieces,
+  customTab,
+}: {
+  pieces: StepMetadataWithSuggestions[];
+  customTab: PieceSelectorTabConfig | null;
+}): CategorizedStepMetadataWithSuggestions[] {
+  const flatCategory = {
+    title: customTab?.title ?? t('All'),
+    metadata: getPinnedPieces(pieces, customTab?.pieceNames ?? []),
+  };
+  const sectionCategories = (customTab?.sections ?? []).map((section) => ({
+    title: section.title,
+    metadata: getPinnedPieces(pieces, section.pieceNames),
+  }));
+  return [flatCategory, ...sectionCategories].filter(
+    (category) => category.metadata.length > 0,
+  );
+}
+
 export const pieceSearchUtils = {
   isFlowController,
   getAiAndAgentsPieces,
@@ -187,5 +329,6 @@ export const pieceSearchUtils = {
   getPinnedPieces,
   getPopularPieces,
   getHighlightedPieces,
+  getTabCategories,
   POPULAR_PIECES_NAMES,
 };
