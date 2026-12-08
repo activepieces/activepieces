@@ -11,14 +11,14 @@ export const importCompletedTrigger = createTrigger({
   name: 'import_completed',
   classification: 'READ',
   displayName: 'Import Completed',
-  description: 'Triggers when an import into a collection finishes. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers when an import into one of the collections you pick finishes. Needs Total CMS Pro with event webhooks.',
   aiMetadata: {
     description:
       'Fires once when an import into a Total CMS collection finishes, with how many objects it wrote and the IDs it created and updated. An import does not fire the New Object or Updated Object triggers. The site must support event webhooks and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
-    collection: totalcmsProps.collection({ description: 'The collection to watch.' }),
+    collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
     send_during_save: totalcmsProps.sendDuringSave(),
   },
   sampleData: totalcmsSamples.importCompleted,
@@ -27,8 +27,9 @@ export const importCompletedTrigger = createTrigger({
       auth: context.auth,
       store: context.store,
       webhookUrl: context.webhookUrl,
+      name: 'Import Completed',
       events: [EVENT],
-      collection: context.propsValue.collection,
+      collections: context.propsValue.collections ?? [],
       instant: context.propsValue.send_during_save === true,
     });
   },

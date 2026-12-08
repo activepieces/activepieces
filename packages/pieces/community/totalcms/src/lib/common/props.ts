@@ -9,6 +9,7 @@ const AUTOMATIONS_COLLECTION = 'automations';
 
 export const totalcmsProps = {
   collection,
+  collections,
   object,
   objectIdText,
   collectionIdText,
@@ -44,33 +45,28 @@ function collection({
     description,
     required: true,
     refreshers: [],
-    options: async ({ auth }) => {
-      if (!auth) {
-        return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
-      }
-      try {
-        const collections = await totalcmsApi.listCollections({ auth });
-        const matching = schemas ? collections.filter((item) => schemas.includes(item.schema)) : collections;
-        if (matching.length === 0) {
-          return {
-            disabled: true,
-            placeholder: schemas
-              ? `No collection uses the ${schemas.join(' or ')} schema. Create one in Total CMS first.`
-              : 'This site has no collections yet.',
-            options: [],
-          };
-        }
-        return {
-          disabled: false,
-          options: matching.map((item) => ({
-            label: item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id,
-            value: item.id,
-          })),
-        };
-      } catch (error) {
-        return { disabled: true, placeholder: errorPlaceholder({ error, what: 'collections' }), options: [] };
-      }
-    },
+    options: async ({ auth }) => collectionOptions({ auth, schemas }),
+  });
+}
+
+function collections({
+  displayName = 'Collections',
+  description,
+  required,
+  schemas,
+}: {
+  displayName?: string;
+  description: string;
+  required: boolean;
+  schemas?: string[];
+}) {
+  return Property.MultiSelectDropdown({
+    auth: cmsAuth,
+    displayName,
+    description,
+    required,
+    refreshers: [],
+    options: async ({ auth }) => collectionOptions({ auth, schemas }),
   });
 }
 
@@ -232,6 +228,34 @@ function objectIdText({
   required?: boolean;
 } = {}) {
   return Property.ShortText({ displayName, description, required });
+}
+
+async function collectionOptions({ auth, schemas }: { auth: TotalCmsConnection | undefined; schemas: string[] | undefined }) {
+  if (!auth) {
+    return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
+  }
+  try {
+    const all = await totalcmsApi.listCollections({ auth });
+    const matching = schemas ? all.filter((item) => schemas.includes(item.schema)) : all;
+    if (matching.length === 0) {
+      return {
+        disabled: true,
+        placeholder: schemas
+          ? `No collection uses the ${schemas.join(' or ')} schema. Create one in Total CMS first.`
+          : 'This site has no collections yet.',
+        options: [],
+      };
+    }
+    return {
+      disabled: false,
+      options: matching.map((item) => ({
+        label: item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id,
+        value: item.id,
+      })),
+    };
+  } catch (error) {
+    return { disabled: true, placeholder: errorPlaceholder({ error, what: 'collections' }), options: [] };
+  }
 }
 
 async function objectOptions({

@@ -17,18 +17,23 @@ export const publishedBlogPostInstantTrigger = createTrigger({
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
-    collection: totalcmsProps.collection({ displayName: 'Blog', description: 'The blog collection to watch.', schemas: ['blog'] }),
+    collections: totalcmsProps.collections({ displayName: 'Blogs', description: 'The blog collections to watch.', required: true, schemas: ['blog'] }),
     send_during_save: totalcmsProps.sendDuringSave(),
   },
   sampleData: totalcmsSamples.blogPost,
   outputSchema: totalcmsOutputSchemas.blogPost,
   async onEnable(context) {
+    const blogs = context.propsValue.collections ?? [];
+    if (blogs.length === 0) {
+      throw new Error('Pick at least one blog to watch.');
+    }
     await totalcmsWebhooks.enable({
       auth: context.auth,
       store: context.store,
       webhookUrl: context.webhookUrl,
+      name: 'Blog Post Published',
       events: [totalcmsWebhooks.CREATED, totalcmsWebhooks.UPDATED],
-      collection: context.propsValue.collection,
+      collections: blogs,
       instant: context.propsValue.send_during_save === true,
     });
   },
@@ -45,7 +50,7 @@ export const publishedBlogPostInstantTrigger = createTrigger({
   async test(context) {
     return totalcmsWebhooks.sample({
       auth: context.auth,
-      collection: context.propsValue.collection,
+      collections: context.propsValue.collections ?? [],
       keep: (post) => post['draft'] !== true,
     });
   },

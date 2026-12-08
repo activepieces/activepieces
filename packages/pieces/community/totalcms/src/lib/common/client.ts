@@ -490,15 +490,17 @@ async function runAutomation({
 
 async function createWebhook({
   auth,
+  name,
   url,
   events,
-  collection,
+  collections,
   instant,
 }: {
   auth: TotalCmsConnection;
+  name: string;
   url: string;
   events: string[];
-  collection: string;
+  collections: string[];
   instant: boolean;
 }): Promise<WebhookSubscription> {
   try {
@@ -506,8 +508,8 @@ async function createWebhook({
       auth,
       method: HttpMethod.POST,
       path: ['webhooks'],
-      body: { name: 'Activepieces', url, events, collections: collection === '' ? [] : [collection], instant },
-      operation: `watch collection "${collection}"`,
+      body: { name, url, events, collections, instant },
+      operation: collections.length > 0 ? `watch ${collections.join(', ')}` : `watch for ${events.join(', ')}`,
     });
     const webhook = unwrap(body);
     if (typeof webhook['id'] !== 'string' || typeof webhook['secret'] !== 'string') {

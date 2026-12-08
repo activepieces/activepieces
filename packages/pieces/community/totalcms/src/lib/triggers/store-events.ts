@@ -26,8 +26,9 @@ function storeTrigger({ name, displayName, event, when, records, sampleData }: S
         auth: context.auth,
         store: context.store,
         webhookUrl: context.webhookUrl,
+        name: displayName,
         events: [event],
-        collection: '',
+        collections: [],
         instant: context.propsValue.send_during_save === true,
       });
     },

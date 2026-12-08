@@ -29,7 +29,7 @@ function site() {
 function hookContext({ store, event, secret = SECRET }: { store: ReturnType<typeof memoryStore>; event?: Record<string, unknown>; secret?: string }) {
   const rawBody = JSON.stringify(event ?? {});
   return {
-    ...contextWithStore({ propsValue: { collection: 'blog' }, store }),
+    ...contextWithStore({ propsValue: { collections: ['blog'] }, store }),
     webhookUrl: WEBHOOK_URL,
     payload: {
       body: event ?? {},
@@ -51,9 +51,9 @@ describe('instant triggers', () => {
     await newObjectInstantTrigger.onEnable(hookContext({ store }));
     expect(seen[0]).toMatchObject({ method: 'POST', url: `${SITE}/api/webhooks` });
     expect(seen[0].headers.get('x-api-key')).toBe(API_KEY);
-    expect(seen[0].json).toEqual({ name: 'Activepieces', url: WEBHOOK_URL, events: ['object.created'], collections: ['blog'], instant: false });
-    await newObjectInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: { collection: 'blog', send_during_save: true } });
-    expect(seen[1].json).toMatchObject({ instant: true });
+    expect(seen[0].json).toEqual({ name: 'New Object', url: WEBHOOK_URL, events: ['object.created'], collections: ['blog'], instant: false });
+    await newObjectInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: { collections: ['blog', 'news'], send_during_save: true } });
+    expect(seen[1].json).toMatchObject({ collections: ['blog', 'news'], instant: true });
     await newObjectInstantTrigger.onDisable(hookContext({ store }));
     expect(seen[2]).toMatchObject({ method: 'DELETE', path: '/api/webhooks/wh_1' });
     await newObjectInstantTrigger.onDisable(hookContext({ store }));
@@ -87,6 +87,7 @@ describe('instant triggers', () => {
     const store = memoryStore();
     await publishedBlogPostInstantTrigger.onEnable(hookContext({ store }));
     expect(seen[0].json).toMatchObject({ events: ['object.created', 'object.updated'] });
+    await expect(publishedBlogPostInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: {} })).rejects.toThrow('Pick at least one blog');
     const run = async (overrides: Record<string, unknown>) => (await publishedBlogPostInstantTrigger.run(hookContext({ store, event: eventOf(overrides) }))).length;
     const draft = { id: 'hello', draft: true };
     const live = { id: 'hello', draft: false };
@@ -105,12 +106,18 @@ describe('instant triggers', () => {
       throw new Error('order_paid is missing');
     }
     await orderPaid.onEnable(hookContext({ store }));
-    expect(seen[0].json).toEqual({ name: 'Activepieces', url: WEBHOOK_URL, events: ['order.paid'], collections: [], instant: false });
+    expect(seen[0].json).toEqual({ name: 'Order Paid', url: WEBHOOK_URL, events: ['order.paid'], collections: [], instant: false });
     const event = { event: 'order.paid', collection: 'orders', data: { orderId: 'o1', grandTotal: 4900, lines: { 'line-1': { sku: 'MUG-1', qty: 2 } } } };
     expect(await orderPaid.run(hookContext({ store, event }))).toEqual([
       { collection: 'orders', orderId: 'o1', grandTotal: 4900, lines: [{ id: 'line-1', sku: 'MUG-1', qty: 2 }] },
     ]);
     expect(await orderPaid.run(hookContext({ store, event: { ...event, event: 'order.refunded' } }))).toEqual([]);
+  });
+
+  test('with no collection picked it watches every collection', async () => {
+    const seen = site();
+    await newObjectInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: {} });
+    expect(seen[0].json).toMatchObject({ collections: [] });
   });
 
   test('an import reports what it wrote', async () => {

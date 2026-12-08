@@ -5,6 +5,7 @@ import { totalcmsApi, totalcmsHelpers, TotalCmsConnection } from './client';
 const STORE_KEY = 'totalcms_webhook';
 const SIGNATURE_HEADER = 'x-totalcms-signature';
 const TEST_ITEMS = 5;
+const TEST_COLLECTIONS = 5;
 
 export const totalcmsWebhooks = {
   enable,
@@ -21,19 +22,21 @@ async function enable({
   auth,
   store,
   webhookUrl,
+  name,
   events,
-  collection,
+  collections,
   instant,
 }: {
   auth: TotalCmsConnection;
   store: Store;
   webhookUrl: string;
+  name: string;
   events: string[];
-  collection: string;
+  collections: string[];
   instant: boolean;
 }): Promise<void> {
   await disable({ auth, store });
-  const webhook = await totalcmsApi.createWebhook({ auth, url: webhookUrl, events, collection, instant });
+  const webhook = await totalcmsApi.createWebhook({ auth, name, url: webhookUrl, events, collections, instant });
   await store.put(STORE_KEY, webhook);
 }
 
@@ -83,6 +86,22 @@ function dataOf(event: TotalCmsEvent): Record<string, unknown> {
 }
 
 async function sample({
+  auth,
+  collections,
+  keep,
+}: {
+  auth: TotalCmsConnection;
+  collections: string[];
+  keep: (object: Record<string, unknown>) => boolean;
+}): Promise<Record<string, unknown>[]> {
+  const watched = collections.length > 0 ? collections : (await totalcmsApi.listCollections({ auth })).map((item) => item.id);
+  const found = await Promise.all(
+    watched.slice(0, TEST_COLLECTIONS).map((collection) => sampleOf({ auth, collection, keep })),
+  );
+  return found.flat().slice(0, TEST_ITEMS);
+}
+
+async function sampleOf({
   auth,
   collection,
   keep,

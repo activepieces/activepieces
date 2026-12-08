@@ -9,14 +9,14 @@ export const updatedObjectInstantTrigger = createTrigger({
   name: 'updated_object_instant',
   classification: 'READ',
   displayName: 'Updated Object (Instant)',
-  description: 'Triggers as soon as an object in a collection is changed. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers as soon as an object in one of the collections you pick is changed. Needs Total CMS Pro with event webhooks.',
   aiMetadata: {
     description:
       'Fires each time an object in a Total CMS collection is saved with changes, with its current fields. Every save gives its own event; new and deleted objects do not. Works for any collection, but the site must support event webhooks and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
-    collection: totalcmsProps.collection({ description: 'The collection to watch.' }),
+    collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
     send_during_save: totalcmsProps.sendDuringSave(),
   },
   sampleData: totalcmsSamples.object,
@@ -25,8 +25,9 @@ export const updatedObjectInstantTrigger = createTrigger({
       auth: context.auth,
       store: context.store,
       webhookUrl: context.webhookUrl,
+      name: 'Updated Object',
       events: [totalcmsWebhooks.UPDATED],
-      collection: context.propsValue.collection,
+      collections: context.propsValue.collections ?? [],
       instant: context.propsValue.send_during_save === true,
     });
   },
@@ -41,6 +42,6 @@ export const updatedObjectInstantTrigger = createTrigger({
     return [{ collection: event.collection, ...event.object }];
   },
   async test(context) {
-    return totalcmsWebhooks.sample({ auth: context.auth, collection: context.propsValue.collection, keep: () => true });
+    return totalcmsWebhooks.sample({ auth: context.auth, collections: context.propsValue.collections ?? [], keep: () => true });
   },
 });

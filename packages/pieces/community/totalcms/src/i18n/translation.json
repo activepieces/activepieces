@@ -300,11 +300,7 @@
   "Subscription Canceled": "Subscription Canceled",
   "Low Stock": "Low Stock",
   "Out of Stock": "Out of Stock",
-  "Triggers as soon as an object is added to a collection. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object is added to a collection. Needs Total CMS Pro with event webhooks.",
-  "Triggers as soon as an object in a collection is changed. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object in a collection is changed. Needs Total CMS Pro with event webhooks.",
-  "Triggers as soon as an object is deleted from a collection. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object is deleted from a collection. Needs Total CMS Pro with event webhooks.",
   "Triggers as soon as a blog post goes live: created as published, or changed from draft to published. Needs Total CMS Pro with event webhooks.": "Triggers as soon as a blog post goes live: created as published, or changed from draft to published. Needs Total CMS Pro with event webhooks.",
-  "Triggers when an import into a collection finishes. Needs Total CMS Pro with event webhooks.": "Triggers when an import into a collection finishes. Needs Total CMS Pro with event webhooks.",
   "Triggers when a buyer starts a checkout, before anything is paid. Needs Total CMS Pro with Commerce and event webhooks.": "Triggers when a buyer starts a checkout, before anything is paid. Needs Total CMS Pro with Commerce and event webhooks.",
   "Triggers when the payment for an order is confirmed, renewals of a subscription included. Needs Total CMS Pro with Commerce and event webhooks.": "Triggers when the payment for an order is confirmed, renewals of a subscription included. Needs Total CMS Pro with Commerce and event webhooks.",
   "Triggers when every item of an order that needs delivering has been delivered. Needs Total CMS Pro with Commerce and event webhooks.": "Triggers when every item of an order that needs delivering has been delivered. Needs Total CMS Pro with Commerce and event webhooks.",
@@ -317,6 +313,12 @@
   "Triggers when a sale takes a product's stock down to the store's Low Stock At with something still left. Needs Total CMS Pro with Commerce and event webhooks.": "Triggers when a sale takes a product's stock down to the store's Low Stock At with something still left. Needs Total CMS Pro with Commerce and event webhooks.",
   "Triggers when a sale takes a product's stock down to nothing. Needs Total CMS Pro with Commerce and event webhooks.": "Triggers when a sale takes a product's stock down to nothing. Needs Total CMS Pro with Commerce and event webhooks.",
   "Send Without Waiting": "Send Without Waiting",
-  "The collection to watch.": "The collection to watch.",
-  "Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer.": "Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer."
+  "Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer.": "Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer.",
+  "Triggers as soon as an object is added to one of the collections you pick. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object is added to one of the collections you pick. Needs Total CMS Pro with event webhooks.",
+  "Triggers as soon as an object in one of the collections you pick is changed. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object in one of the collections you pick is changed. Needs Total CMS Pro with event webhooks.",
+  "Triggers as soon as an object is deleted from one of the collections you pick. Needs Total CMS Pro with event webhooks.": "Triggers as soon as an object is deleted from one of the collections you pick. Needs Total CMS Pro with event webhooks.",
+  "Triggers when an import into one of the collections you pick finishes. Needs Total CMS Pro with event webhooks.": "Triggers when an import into one of the collections you pick finishes. Needs Total CMS Pro with event webhooks.",
+  "Blogs": "Blogs",
+  "The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.": "The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.",
+  "The blog collections to watch.": "The blog collections to watch."
 }
