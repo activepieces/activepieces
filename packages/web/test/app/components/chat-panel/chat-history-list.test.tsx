@@ -283,6 +283,20 @@ describe('ChatHistoryList', () => {
     expect(await screen.findByText('First')).toBeTruthy();
   });
 
+  it('shows no search box while the first page loads', () => {
+    const consoleError = vi.spyOn(console, 'error');
+    mocks.listConversations.mockReturnValue(new Promise(() => undefined));
+    renderList();
+
+    expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(consoleError).not.toHaveBeenCalledWith(
+      expect.stringContaining('same key'),
+      expect.anything(),
+      expect.anything(),
+    );
+    consoleError.mockRestore();
+  });
+
   it('hides search at the threshold and shows it above', async () => {
     listReturns(manyConversations(8));
     renderList();
