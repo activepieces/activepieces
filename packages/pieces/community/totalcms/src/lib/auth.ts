@@ -13,13 +13,14 @@ export const cmsAuth = PieceAuth.CustomAuth({
 1. Sign in to your Total CMS admin.
 2. Go to **Utilities → API Keys** (or open \`/admin/utils/api-keys\`).
 3. Click **Create New API Key**, give it a name, choose the HTTP methods and endpoints Activepieces may use (all endpoints is simplest), and copy the key. It is shown only once.
-4. Paste your site address and the key below.
+4. Paste your site address and the key below. The site address is the address of your Total CMS admin without the \`/admin\` part. For a Stacks install that is \`https://www.example.com/rw_common/plugins/stacks/tcms\`.
 
 API keys need the Pro edition of Total CMS (local development domains such as localhost include it).`,
   props: {
     domain: Property.ShortText({
       displayName: 'Site URL',
-      description: 'The address of your Total CMS site, e.g. https://www.example.com',
+      description:
+        'The address of your Total CMS admin without /admin, e.g. https://www.example.com. Include the folder when Total CMS is installed in one, e.g. https://www.example.com/rw_common/plugins/stacks/tcms for a Stacks install.',
       required: true,
     }),
     apiKey: PieceAuth.SecretText({
@@ -71,7 +72,8 @@ API keys need the Pro edition of Total CMS (local development domains such as lo
       if (status === 404) {
         return {
           valid: false,
-          error: 'No Total CMS 3 API was found at this Site URL. Check the address (Total CMS 1 and 2 are not supported).',
+          error:
+            'No Total CMS 3 API was found at this Site URL. Use the address of your Total CMS admin without /admin, including the folder when Total CMS is installed in one (for Stacks: /rw_common/plugins/stacks/tcms). Total CMS 1 and 2 are not supported.',
         };
       }
       return {

@@ -36,6 +36,9 @@ function vendorMessage(responseBody: unknown): string {
     if (typeof responseBody['message'] === 'string') {
       return responseBody['message'].slice(0, MAX_ERROR_TEXT);
     }
+    if (typeof responseBody['exception'] === 'string' && responseBody['exception'].length > 0) {
+      return responseBody['exception'].slice(0, MAX_ERROR_TEXT);
+    }
     return JSON.stringify(responseBody).slice(0, MAX_ERROR_TEXT);
   }
   return 'no details returned';
@@ -93,7 +96,7 @@ function seg({ value, label }: { value: unknown; label: string }): string {
   return encodeURIComponent(text);
 }
 
-function apiBase(auth: TotalCmsConnection): string {
+function siteBase(auth: TotalCmsConnection): string {
   const base = totalcmsBaseUrl(auth.props.domain);
   let url: URL;
   try {
@@ -104,11 +107,11 @@ function apiBase(auth: TotalCmsConnection): string {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('The connection Site URL must start with http:// or https://.');
   }
-  return `${base}/api`;
+  return base;
 }
 
-function siteBase(auth: TotalCmsConnection): string {
-  return totalcmsBaseUrl(auth.props.domain);
+function apiBase(auth: TotalCmsConnection): string {
+  return `${siteBase(auth)}/api`;
 }
 
 async function request<T>({
@@ -118,6 +121,7 @@ async function request<T>({
   queryParams,
   body,
   operation,
+  base,
 }: {
   auth: TotalCmsConnection;
   method: HttpMethod;
@@ -125,8 +129,9 @@ async function request<T>({
   queryParams?: QueryParams;
   body?: unknown;
   operation: string;
+  base?: string;
 }): Promise<T> {
-  const url = `${apiBase(auth)}/${path.join('/')}`;
+  const url = `${base ?? apiBase(auth)}/${path.join('/')}`;
   const isForm = body instanceof FormData;
   try {
     const response = await httpClient.sendRequest<T>({
@@ -414,8 +419,73 @@ async function uploadFile({
   const preview = typeof meta['preview'] === 'string' ? meta['preview'] : null;
   return {
     object: unwrap(response),
-    preview_url: preview ? `${siteBase(auth)}${preview.startsWith('/') ? '' : '/'}${preview}` : null,
+    preview_url: preview ? new URL(preview, `${siteBase(auth)}/`).toString() : null,
   };
+}
+
+async function createDeckItem({
+  auth,
+  collection,
+  id,
+  property,
+  fields,
+}: {
+  auth: TotalCmsConnection;
+  collection: string;
+  id: string;
+  property: string;
+  fields: Record<string, unknown>;
+}): Promise<Record<string, unknown>> {
+  const body = await request<unknown>({
+    auth,
+    method: HttpMethod.POST,
+    path: [
+      'collections',
+      seg({ value: collection, label: 'Collection' }),
+      seg({ value: id, label: 'Object ID' }),
+      seg({ value: property, label: 'Deck Field' }),
+      'deck',
+    ],
+    body: fields,
+    operation: `add an item to deck "${property}" of object "${id}"`,
+  });
+  return unwrap(body);
+}
+
+async function runAutomation({
+  auth,
+  id,
+  payload,
+}: {
+  auth: TotalCmsConnection;
+  id: string;
+  payload: Record<string, unknown>;
+}): Promise<AutomationRun> {
+  try {
+    const body = await request<unknown>({
+      auth,
+      method: HttpMethod.POST,
+      base: siteBase(auth),
+      path: ['automations', seg({ value: id, label: 'Automation ID' })],
+      body: payload,
+      operation: `run automation "${id}"`,
+    });
+    const run = isRecord(body) ? body : {};
+    const status = typeof run['status'] === 'string' ? run['status'] : 'unknown';
+    return {
+      run_id: typeof run['runId'] === 'string' ? run['runId'] : null,
+      status,
+      queued: status === 'queued',
+      result: run['return'] ?? null,
+    };
+  } catch (error) {
+    if (statusOf(error) === 404) {
+      throw new Error(
+        `Automation "${id}" has no webhook to call. In Total CMS, open the automation, check that it is turned on and add a Webhook trigger.`,
+      );
+    }
+    throw error;
+  }
 }
 
 async function patchFileMeta({
@@ -512,6 +582,8 @@ export const totalcmsApi = {
   cloneObject,
   adjustNumber,
   uploadFile,
+  createDeckItem,
+  runAutomation,
   patchFileMeta,
 };
 
@@ -540,5 +612,7 @@ export type TotalCmsCollection = {
 export type QueryPage = { objects: Record<string, unknown>[]; total: number };
 
 export type UploadSource = { kind: 'file'; data: Buffer; filename: string } | { kind: 'url'; url: string };
+
+export type AutomationRun = { run_id: string | null; status: string; queued: boolean; result: unknown };
 
 export type UploadResult = { object: Record<string, unknown>; preview_url: string | null };

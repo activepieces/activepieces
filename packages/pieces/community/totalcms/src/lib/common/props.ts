@@ -5,6 +5,7 @@ import { totalcmsApi, totalcmsHelpers, TotalCmsConnection } from './client';
 const OBJECT_PAGE_SIZE = 100;
 const OBJECT_DROPDOWN_MAX = 2000;
 const LABEL_KEYS = ['title', 'name', 'label', 'email'];
+const AUTOMATIONS_COLLECTION = 'automations';
 
 export const totalcmsProps = {
   collection,
@@ -13,6 +14,8 @@ export const totalcmsProps = {
   collectionIdText,
   collectionForSchema,
   schemaField,
+  automation,
+  automationIdText,
 };
 
 function collection({
@@ -102,11 +105,13 @@ function schemaField({
   description,
   fieldTypes,
   numeric,
+  emptyPlaceholder = 'This collection has no file or image fields.',
 }: {
   displayName: string;
   description: string;
   fieldTypes?: string[];
   numeric?: boolean;
+  emptyPlaceholder?: string;
 }) {
   return Property.Dropdown({
     auth: cmsAuth,
@@ -142,7 +147,7 @@ function schemaField({
         if (options.length === 0) {
           return {
             disabled: true,
-            placeholder: numeric ? 'This collection has no number fields.' : 'This collection has no file or image fields.',
+            placeholder: numeric ? 'This collection has no number fields.' : emptyPlaceholder,
             options: [],
           };
         }
@@ -151,6 +156,41 @@ function schemaField({
         return { disabled: true, placeholder: errorPlaceholder({ error, what: 'fields' }), options: [] };
       }
     },
+  });
+}
+
+function automation() {
+  return Property.Dropdown({
+    auth: cmsAuth,
+    displayName: 'Automation',
+    description: 'The automation to run. It must be turned on and have a Webhook trigger.',
+    required: true,
+    refreshers: [],
+    options: async ({ auth }) => {
+      if (!auth) {
+        return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
+      }
+      try {
+        const { options } = await objectOptions({ auth, collection: AUTOMATIONS_COLLECTION });
+        if (options.length === 0) {
+          return { disabled: true, placeholder: 'This site has no automations yet. Create one in Total CMS first.', options: [] };
+        }
+        return { disabled: false, options };
+      } catch (error) {
+        if (totalcmsHelpers.statusOf(error) === 404) {
+          return { disabled: true, placeholder: 'This site has no automations yet. Create one in Total CMS first.', options: [] };
+        }
+        return { disabled: true, placeholder: errorPlaceholder({ error, what: 'automations' }), options: [] };
+      }
+    },
+  });
+}
+
+function automationIdText() {
+  return Property.ShortText({
+    displayName: 'Automation ID',
+    description: 'The ID of the automation, for example order-sync. It is the last part of its webhook address, /automations/order-sync.',
+    required: true,
   });
 }
 

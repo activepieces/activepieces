@@ -6,9 +6,9 @@ const nonCustom = actions.filter((action) => action.name !== 'custom_api_call');
 const triggers = Object.values(totalcms.triggers());
 
 describe('piece metadata', () => {
-  test('30 actions plus custom API call, 3 triggers', () => {
-    expect(nonCustom).toHaveLength(30);
-    expect(actions).toHaveLength(31);
+  test('34 actions plus custom API call, 3 triggers', () => {
+    expect(nonCustom).toHaveLength(34);
+    expect(actions).toHaveLength(35);
     expect(triggers.map((trigger) => trigger.name).sort()).toEqual(['new_blog_post', 'new_object', 'updated_object']);
   });
 
