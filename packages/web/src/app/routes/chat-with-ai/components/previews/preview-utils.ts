@@ -216,7 +216,12 @@ function splitDocument(markdown: string): {
   sections: number;
 } {
   const match = markdown.trimStart().match(/^#\s+(.+?)\s*#*\s*(?:\n|$)/);
-  const title = match ? match[1].replace(/[*_`]/g, '').trim() : null;
+  const title = match
+    ? match[1]
+        .replace(/[*`]/g, '')
+        .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '')
+        .trim()
+    : null;
   const body = match
     ? markdown.trimStart().slice(match[0].length).trimStart()
     : markdown;
@@ -230,7 +235,7 @@ function parseEmail(content: string): EmailParts {
   let bodyStart = 0;
   for (let i = 0; i < lines.length && i < 8; i++) {
     const match = lines[i].match(
-      /^\s*(?:\*\*)?\s*(subject|to)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.+?)\s*$/i,
+      /^\s*(?:\*\*)?\s*(subject|to|from|cc|bcc|date|reply-to)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$/i,
     );
     if (!match) {
       if (lines[i].trim() === '' && Object.keys(headers).length === 0) {
@@ -242,8 +247,8 @@ function parseEmail(content: string): EmailParts {
     bodyStart = i + 1;
   }
   return {
-    subject: headers['subject'] ?? null,
-    to: headers['to'] ?? null,
+    subject: headers['subject'] || null,
+    to: headers['to'] || null,
     body: lines.slice(bodyStart).join('\n').trim(),
   };
 }

@@ -269,6 +269,21 @@ describe('previewUtils.parseEmail', () => {
     });
   });
 
+  it('reads the subject past other email headers', () => {
+    const email = previewUtils.parseEmail(
+      'From: alice@example.com\nTo: bob@example.com\nSubject: Hello\n\nHi Bob',
+    );
+    expect(email).toEqual({
+      subject: 'Hello',
+      to: 'bob@example.com',
+      body: 'Hi Bob',
+    });
+  });
+
+  it('has no subject when the subject header is empty', () => {
+    expect(previewUtils.parseEmail('**Subject:**\n\nHi').subject).toBeNull();
+  });
+
   it('keeps a body line that only looks like a header after the body starts', () => {
     const email = previewUtils.parseEmail('Hi team,\nSubject: see below');
     expect(email.subject).toBeNull();
@@ -284,6 +299,12 @@ describe('previewUtils.splitDocument', () => {
     expect(doc.title).toBe('Pipeline notes');
     expect(doc.body.startsWith('## Highlights')).toBe(true);
     expect(doc.sections).toBe(2);
+  });
+
+  it('keeps underscores inside words in the title', () => {
+    expect(previewUtils.splitDocument('# _API_KEY_ setup\n\nBody').title).toBe(
+      'API_KEY setup',
+    );
   });
 });
 
