@@ -41,7 +41,7 @@ function renameSummary({ journalEntries, totals }: RenameSummaryParams): string 
 function afterSyncSummary({ journalEntries, totals }: { journalEntries: JournalEntry[], totals: AfterSyncTotals }): string {
     const restoreEntries = journalEntries.filter((entry): entry is RestoreEntry => entry.kind === 'restore' && entry.status !== 'kept-by-sync')
     const preTranslationEntries = journalEntries.filter((entry) => entry.kind === 'pre-translation')
-    const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Failed: ${totals.failed}.`
+    const totalsSentence = `Translations put back on re-created strings: ${totals.restored}. Kept by the sync: ${totals.keptBySync}. Not synced yet: ${totals.notSynced}. Pre-translation runs finished: ${totals.preTranslated}. Still running in Crowdin: ${totals.preTranslationsStillRunning}. Failed: ${totals.failed}.`
     const restoreTable = restoreEntries.length === 0 ? [] : [
         '',
         '### Strings the Crowdin sync re-created',

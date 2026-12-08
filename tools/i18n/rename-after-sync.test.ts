@@ -170,6 +170,17 @@ describe('renameAfterSync.finishRenames pre-translation', () => {
         expect(totals).toMatchObject({ preTranslated: 0, failed: 2 })
     })
 
+    it('does not count a pre-translation Crowdin is still running after the wait as failed', async () => {
+        const fake = createFakeCrowdin({ oldStringExists: true, preTranslationStatus: 'in_progress' })
+        const clock = fakeClock()
+
+        const { totals, journalEntries } = await finishRenames({ fake, renameJournalEntries: [renamedEntry({ updateOption: 'clear_translations_and_approvals', translationsToRestore: [], languagesLeftUntranslated: ['ja'] })], clock })
+
+        expect(totals).toMatchObject({ preTranslated: 0, preTranslationsStillRunning: 2, failed: 0 })
+        expect(journalEntries.filter(({ kind }) => kind === 'pre-translation').map(({ status }) => status)).toEqual(['still-running', 'still-running'])
+        expect(clock.waitedMinutes()).toBe(30)
+    })
+
     it('does nothing when no rename left a language untranslated', async () => {
         const fake = createFakeCrowdin({ oldStringExists: true })
 
