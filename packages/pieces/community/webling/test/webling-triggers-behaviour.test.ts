@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpClient, HttpRequest } from '@activepieces/pieces-common';
+import { HttpError, httpClient, HttpRequest } from '@activepieces/pieces-common';
 import { dataContext, dataTrigger, eventContext, eventTrigger, idsOf, jsonResponse, memoryStore } from './support';
 
 type FakeEvent = { id: string; calendarId: string; changedAt: number; revision: number; deleted: boolean };
@@ -33,7 +33,7 @@ function toWebling({ event }: { event: FakeEvent }) {
 }
 
 function respond({ status, body }: { status: number; body: unknown }) {
-  if (status !== 200) throw new Error(`HTTP ${status}`);
+  if (status !== 200) throw new HttpError({}, { status, responseBody: body });
   return jsonResponse({ body });
 }
 
@@ -371,6 +371,57 @@ describe('New or Updated Event behaviour', () => {
     expect(ids(await eventTrigger.run(eventContext({ store })))).toEqual(['7']);
     tick();
     expect(await eventTrigger.run(eventContext({ store }))).toEqual([]);
+  });
+
+  it('loses no carried id when the revision write fails after the pending write', async () => {
+    const store = memoryStore();
+    await eventTrigger.onEnable(eventContext({ store }));
+    addEvent({ id: '30' });
+    await store.put('webling_event_changed_revision', vendor.revision);
+    await store.put('webling_event_changed_pending_ids', ['30']);
+    addEvent({ id: '31' });
+    let failRevisionWrite = true;
+    const flaky = {
+      ...store,
+      put: async <T>(key: string, value: T) => {
+        if (key === 'webling_event_changed_revision' && failRevisionWrite) {
+          failRevisionWrite = false;
+          throw new Error('store unavailable');
+        }
+        return await store.put(key, value);
+      },
+    };
+    await expect(eventTrigger.run(eventContext({ store: flaky }))).rejects.toThrow('store unavailable');
+    expect(ids(await eventTrigger.run(eventContext({ store }))).sort()).toEqual(['30', '31']);
+    expect(await eventTrigger.run(eventContext({ store }))).toEqual([]);
+  });
+
+  it('clears carried ids on a revision -1 reset so a deleted carried event does not block later polls', async () => {
+    const store = memoryStore();
+    await eventTrigger.onEnable(eventContext({ store }));
+    addEvent({ id: '40' });
+    await store.put('webling_event_changed_revision', vendor.revision);
+    await store.put('webling_event_changed_pending_ids', ['40']);
+    deleteEvent({ id: '40' });
+    vi.spyOn(httpClient, 'sendRequest').mockImplementationOnce(async () => respond({ status: 200, body: { objects: {}, deleted: [], revision: -1 } }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(await eventTrigger.run(eventContext({ store }))).toEqual([]);
+    expect(await store.get('webling_event_changed_pending_ids')).toBeNull();
+    addEvent({ id: '41' });
+    expect(ids(await eventTrigger.run(eventContext({ store })))).toEqual(['41']);
+  });
+
+  it('drops a carried id Webling no longer has instead of failing every poll', async () => {
+    const store = memoryStore();
+    await eventTrigger.onEnable(eventContext({ store }));
+    addEvent({ id: '50' });
+    addEvent({ id: '51' });
+    await store.put('webling_event_changed_revision', vendor.revision);
+    await store.put('webling_event_changed_pending_ids', ['50', '51']);
+    const event = vendor.events.find((candidate) => candidate.id === '50');
+    if (event) event.deleted = true;
+    expect(ids(await eventTrigger.run(eventContext({ store })))).toEqual(['51']);
+    expect(await store.get('webling_event_changed_pending_ids')).toEqual([]);
   });
 
   it('test() returns the newest changed event first', async () => {

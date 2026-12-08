@@ -159,7 +159,7 @@ export async function pollEventChanges({
   }
   const drain = await store.get<EventDrain>(drainKey);
   if (drain !== null && drain !== undefined) {
-    return await drainEvents({ auth, calendarId, store, storeKey, drainKey, drain, startedAt });
+    return await drainEvents({ auth, calendarId, store, storeKey, pendingKey, drainKey, drain, startedAt });
   }
   const changes = await getChangesSinceRevision({
     auth,
@@ -168,7 +168,7 @@ export async function pollEventChanges({
   });
   const nextRevision = readRevision({ changes });
   if (nextRevision === -1) {
-    await restartFromCurrentRevision({ auth, store, storeKey, drainKey, revision: stored });
+    await restartFromCurrentRevision({ auth, store, storeKey, pendingKey, drainKey, revision: stored });
     return [];
   }
   const deleted = new Set((changes.deleted ?? []).map(String));
@@ -180,8 +180,9 @@ export async function pollEventChanges({
   if (pending.length + newIds.length <= MAX_PENDING_EVENT_IDS) {
     const queued = [...pending, ...newIds];
     const { events, fetched } = await fetchEventsInCalendar({ auth, calendarId, ids: queued, startedAt });
-    await store.put(pendingKey, queued.slice(fetched));
+    await store.put(pendingKey, queued);
     await store.put(storeKey, nextRevision);
+    await store.put(pendingKey, queued.slice(fetched));
     return events;
   }
   if (pending.length > 0) {
@@ -202,6 +203,7 @@ export async function pollEventChanges({
     calendarId,
     store,
     storeKey,
+    pendingKey,
     drainKey,
     drain: newDrain,
     startedAt,
@@ -214,6 +216,7 @@ async function drainEvents({
   calendarId,
   store,
   storeKey,
+  pendingKey,
   drainKey,
   drain,
   startedAt,
@@ -223,6 +226,7 @@ async function drainEvents({
   calendarId: string;
   store: Store;
   storeKey: string;
+  pendingKey: string;
   drainKey: string;
   drain: EventDrain;
   startedAt: number;
@@ -242,7 +246,7 @@ async function drainEvents({
           timeout: EVENT_REQUEST_TIMEOUT_MS,
         }));
   if (drain.fromRevision !== null && readRevision({ changes: from }) === -1) {
-    await restartFromCurrentRevision({ auth, store, storeKey, drainKey, revision: drain.fromRevision });
+    await restartFromCurrentRevision({ auth, store, storeKey, pendingKey, drainKey, revision: drain.fromRevision });
     return [];
   }
   const later = await getChangesSinceRevision({
@@ -251,7 +255,7 @@ async function drainEvents({
     timeout: EVENT_REQUEST_TIMEOUT_MS,
   });
   if (readRevision({ changes: later }) === -1) {
-    await restartFromCurrentRevision({ auth, store, storeKey, drainKey, revision: drain.toRevision });
+    await restartFromCurrentRevision({ auth, store, storeKey, pendingKey, drainKey, revision: drain.toRevision });
     return [];
   }
   const handledLater = new Set([
@@ -294,14 +298,8 @@ async function fetchEventsInCalendar({
     Date.now() - startedAt < EVENT_FETCH_BUDGET_MS
   ) {
     const chunk = idsThisPoll.slice(fetched, fetched + EVENT_ID_CHUNK_SIZE);
-    const response = await callApi<WeblingCalendarEvent[] | WeblingCalendarEvent>(
-      auth,
-      `calendarevent/${chunk.join(',')}?format=full`,
-      EVENT_REQUEST_TIMEOUT_MS
-    );
-    fetched += chunk.length;
-    const body = response.body;
-    const list = Array.isArray(body) ? body : [body];
+    const { list, done } = await fetchEventChunk({ auth, ids: chunk, startedAt });
+    fetched += done;
     events.push(
       ...list.filter((event) =>
         (event.parents ?? []).map(String).includes(String(calendarId))
@@ -312,16 +310,79 @@ async function fetchEventsInCalendar({
   return { events, fetched };
 }
 
+async function fetchEventChunk({
+  auth,
+  ids,
+  startedAt,
+}: {
+  auth: AppConnectionValueForAuthProperty<typeof weblingAuth>;
+  ids: string[];
+  startedAt: number;
+}): Promise<{ list: WeblingCalendarEvent[]; done: number }> {
+  try {
+    const response = await callApi<WeblingCalendarEvent[] | WeblingCalendarEvent>(
+      auth,
+      `calendarevent/${ids.join(',')}?format=full`,
+      EVENT_REQUEST_TIMEOUT_MS
+    );
+    const body = response.body;
+    return { list: Array.isArray(body) ? body : [body], done: ids.length };
+  } catch (error) {
+    if (!isNotFound({ error })) {
+      throw error;
+    }
+    if (ids.length === 1) {
+      return { list: [], done: 1 };
+    }
+    return fetchEachEvent({ auth, ids, startedAt });
+  }
+}
+
+async function fetchEachEvent({
+  auth,
+  ids,
+  startedAt,
+}: {
+  auth: AppConnectionValueForAuthProperty<typeof weblingAuth>;
+  ids: string[];
+  startedAt: number;
+}): Promise<{ list: WeblingCalendarEvent[]; done: number }> {
+  const results: WeblingCalendarEvent[][] = [];
+  for (const id of ids) {
+    if (Date.now() - startedAt >= EVENT_FETCH_BUDGET_MS) {
+      break;
+    }
+    const { list } = await fetchEventChunk({ auth, ids: [id], startedAt });
+    results.push(list);
+  }
+  return { list: results.flat(), done: results.length };
+}
+
+function isNotFound({ error }: { error: unknown }): boolean {
+  if (!(error instanceof Error) || !('response' in error)) {
+    return false;
+  }
+  const response: unknown = error.response;
+  return (
+    typeof response === 'object' &&
+    response !== null &&
+    'status' in response &&
+    response.status === 404
+  );
+}
+
 async function restartFromCurrentRevision({
   auth,
   store,
   storeKey,
+  pendingKey,
   drainKey,
   revision,
 }: {
   auth: AppConnectionValueForAuthProperty<typeof weblingAuth>;
   store: Store;
   storeKey: string;
+  pendingKey: string;
   drainKey: string;
   revision: number;
 }): Promise<void> {
@@ -329,6 +390,7 @@ async function restartFromCurrentRevision({
     `Webling returned revision -1 for revision ${revision}; restarting from the current revision without replaying changes.`
   );
   await store.put(storeKey, await getCurrentRevision({ auth }));
+  await store.delete(pendingKey);
   await store.delete(drainKey);
 }
 
