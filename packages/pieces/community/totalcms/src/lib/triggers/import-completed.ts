@@ -1,0 +1,45 @@
+import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { cmsAuth } from '../auth';
+import { totalcmsProps } from '../common/props';
+import { totalcmsWebhooks } from '../common/webhooks';
+import { totalcmsSamples } from './samples';
+
+const EVENT = 'import.completed';
+
+export const importCompletedTrigger = createTrigger({
+  auth: cmsAuth,
+  name: 'import_completed',
+  classification: 'READ',
+  displayName: 'Import Completed',
+  description: 'Triggers when an import into a collection finishes. Needs Total CMS Pro with event webhooks.',
+  aiMetadata: {
+    description:
+      'Fires once when an import into a Total CMS collection finishes, with how many objects it wrote and the IDs it created and updated. An import does not fire the New Object or Updated Object triggers. The site must support event webhooks and the API key must allow the Webhooks endpoint.',
+  },
+  type: TriggerStrategy.WEBHOOK,
+  props: {
+    collection: totalcmsProps.collection({ description: 'The collection to watch.' }),
+    send_during_save: totalcmsProps.sendDuringSave(),
+  },
+  sampleData: totalcmsSamples.importCompleted,
+  async onEnable(context) {
+    await totalcmsWebhooks.enable({
+      auth: context.auth,
+      store: context.store,
+      webhookUrl: context.webhookUrl,
+      events: [EVENT],
+      collection: context.propsValue.collection,
+      instant: context.propsValue.send_during_save === true,
+    });
+  },
+  async onDisable(context) {
+    await totalcmsWebhooks.disable({ auth: context.auth, store: context.store });
+  },
+  async run(context) {
+    const received = await totalcmsWebhooks.receive({ store: context.store, payload: context.payload });
+    if (received === null || received.event !== EVENT) {
+      return [];
+    }
+    return [totalcmsWebhooks.dataOf(received)];
+  },
+});

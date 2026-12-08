@@ -16,7 +16,18 @@ export const totalcmsProps = {
   schemaField,
   automation,
   automationIdText,
+  sendDuringSave,
 };
+
+function sendDuringSave() {
+  return Property.Checkbox({
+    displayName: 'Send Without Waiting',
+    description:
+      'Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer.',
+    required: false,
+    defaultValue: false,
+  });
+}
 
 function collection({
   displayName = 'Collection',

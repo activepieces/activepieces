@@ -35,9 +35,15 @@ import { saveVideoAction } from './lib/actions/save-video';
 import { updateObjectAction } from './lib/actions/update-object';
 import { uploadFileAction } from './lib/actions/upload-file';
 import { cmsAuth, totalcmsBaseUrl } from './lib/auth';
+import { deletedObjectInstantTrigger } from './lib/triggers/deleted-object-instant';
+import { importCompletedTrigger } from './lib/triggers/import-completed';
 import { newBlogPost } from './lib/triggers/new-blog-post';
 import { newObjectTrigger } from './lib/triggers/new-object';
+import { newObjectInstantTrigger } from './lib/triggers/new-object-instant';
+import { publishedBlogPostInstantTrigger } from './lib/triggers/published-blog-post-instant';
+import { totalcmsStoreTriggers } from './lib/triggers/store-events';
 import { updatedObjectTrigger } from './lib/triggers/updated-object';
+import { updatedObjectInstantTrigger } from './lib/triggers/updated-object-instant';
 
 export const totalcms = createPiece({
   displayName: 'Total CMS',
@@ -95,5 +101,15 @@ export const totalcms = createPiece({
       }),
     }),
   ],
-  triggers: [newBlogPost, newObjectTrigger, updatedObjectTrigger],
+  triggers: [
+    newObjectInstantTrigger,
+    updatedObjectInstantTrigger,
+    deletedObjectInstantTrigger,
+    publishedBlogPostInstantTrigger,
+    importCompletedTrigger,
+    ...totalcmsStoreTriggers,
+    newBlogPost,
+    newObjectTrigger,
+    updatedObjectTrigger,
+  ],
 });

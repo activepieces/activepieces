@@ -488,6 +488,63 @@ async function runAutomation({
   }
 }
 
+async function createWebhook({
+  auth,
+  url,
+  events,
+  collection,
+  instant,
+}: {
+  auth: TotalCmsConnection;
+  url: string;
+  events: string[];
+  collection: string;
+  instant: boolean;
+}): Promise<WebhookSubscription> {
+  try {
+    const body = await request<unknown>({
+      auth,
+      method: HttpMethod.POST,
+      path: ['webhooks'],
+      body: { name: 'Activepieces', url, events, collections: collection === '' ? [] : [collection], instant },
+      operation: `watch collection "${collection}"`,
+    });
+    const webhook = unwrap(body);
+    if (typeof webhook['id'] !== 'string' || typeof webhook['secret'] !== 'string') {
+      throw new Error('Total CMS returned an unexpected webhook response.');
+    }
+    return { id: webhook['id'], secret: webhook['secret'] };
+  } catch (error) {
+    const status = statusOf(error);
+    if (status === 404 || status === 405) {
+      throw new Error(
+        'This Total CMS site does not support event webhooks. Update Total CMS to a version that has them, or use the trigger without "(Instant)" in its name.',
+      );
+    }
+    if (status === 401) {
+      throw new Error(
+        'Total CMS refused the API key. Check that the key is valid and allows the Webhooks endpoint with the GET, POST and DELETE methods (Utilities > API Keys).',
+      );
+    }
+    throw error;
+  }
+}
+
+async function deleteWebhook({ auth, id }: { auth: TotalCmsConnection; id: string }): Promise<void> {
+  try {
+    await request<unknown>({
+      auth,
+      method: HttpMethod.DELETE,
+      path: ['webhooks', seg({ value: id, label: 'Webhook ID' })],
+      operation: 'stop watching the collection',
+    });
+  } catch (error) {
+    if (statusOf(error) !== 404) {
+      throw error;
+    }
+  }
+}
+
 async function patchFileMeta({
   auth,
   collection,
@@ -584,6 +641,8 @@ export const totalcmsApi = {
   uploadFile,
   createDeckItem,
   runAutomation,
+  createWebhook,
+  deleteWebhook,
   patchFileMeta,
 };
 
@@ -614,5 +673,7 @@ export type QueryPage = { objects: Record<string, unknown>[]; total: number };
 export type UploadSource = { kind: 'file'; data: Buffer; filename: string } | { kind: 'url'; url: string };
 
 export type AutomationRun = { run_id: string | null; status: string; queued: boolean; result: unknown };
+
+export type WebhookSubscription = { id: string; secret: string };
 
 export type UploadResult = { object: Record<string, unknown>; preview_url: string | null };
