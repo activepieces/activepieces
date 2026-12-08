@@ -11,6 +11,8 @@ import { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
+import { distributedStore } from '../../database/redis-connections'
+import { fileService } from '../../file/file.service'
 import { flowService } from '../../flows/flow/flow.service'
 import { domainHelper } from '../../helper/domain-helper'
 import { rejectedPromiseHandler } from '../../helper/promise-handler'
@@ -116,12 +118,18 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
                 identifierValue,
             })
             const eventId = providerEventId({ body: request.body })
-            const eventsQueue = listeners.map(async (listener) => queueRun({
-                listener,
-                payload,
-                deduplicationId: isNil(eventId) ? null : `app-event-${pieceUrl}-${listener.flowId}-${eventId}`,
-                log: request.log,
-            }))
+            const eventsQueue = listeners.map(async (listener) => {
+                const deduplicationId = isNil(eventId) ? null : `app-event-${pieceUrl}-${listener.flowId}-${eventId}`
+                const queuedKey = isNil(deduplicationId) ? null : `${deduplicationId}:queued`
+                if (!isNil(queuedKey) && !isNil(await distributedStore.get(queuedKey))) {
+                    request.log.info({ flow: { id: listener.flowId }, appEvent: { id: eventId } }, '[AppEventRoutingController#event] skipped a redelivered event')
+                    return
+                }
+                await queueRun({ listener, payload, deduplicationId, log: request.log })
+                if (!isNil(queuedKey)) {
+                    await distributedStore.put(queuedKey, true, REDELIVERY_WINDOW_SECONDS)
+                }
+            })
             rejectedPromiseHandler(Promise.all(eventsQueue), request.log)
             return requestReply.status(StatusCodes.OK).send({})
         },
@@ -160,10 +168,14 @@ async function queueRun({ listener, payload, deduplicationId, log }: QueueRunPar
             flowVersionIdToRun,
             execute: flow.status === FlowStatus.ENABLED,
         },
-        ...(isNil(deduplicationId) ? {} : { deduplication: { id: deduplicationId, ttlMs: REDELIVERY_WINDOW_MS } }),
+        ...(isNil(deduplicationId) ? {} : { deduplication: { id: deduplicationId, ttlMs: REDELIVERY_WINDOW_SECONDS * 1000 } }),
     })
-    if (!isNil(job) && job.id !== requestId) {
-        log.info({ flow: { id: listener.flowId }, job: { id: job.id } }, '[AppEventRoutingController#event] skipped a redelivered event')
+    if (isNil(job) || job.id === requestId) {
+        return
+    }
+    log.info({ flow: { id: listener.flowId }, job: { id: job.id } }, '[AppEventRoutingController#event] skipped a redelivered event')
+    if (jobPayload.type === 'ref') {
+        await fileService(log).delete({ projectId: listener.projectId, fileId: jobPayload.fileId })
     }
 }
 
@@ -174,7 +186,7 @@ function providerEventId({ body }: { body: unknown }): string | null {
     return body.event_id
 }
 
-const REDELIVERY_WINDOW_MS = 60 * 60 * 1000
+const REDELIVERY_WINDOW_SECONDS = 60 * 60
 
 type QueueRunParams = {
     listener: { flowId: string, projectId: string }

@@ -1,9 +1,11 @@
 import { apId } from '@activepieces/core-utils'
-import { FlowStatus, WorkerJobType } from '@activepieces/shared'
+import { FileType, FlowStatus, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { jobQueue } from '../../../../src/app/workers/job-queue/job-queue'
 import { payloadOffloader } from '../../../../src/app/workers/payload-offloader'
+import { workerGroupRouting } from '../../../../src/app/workers/worker-groups/worker-group-routing'
 import { db } from '../../../helpers/db'
 import { createMockFlow, createMockFlowVersion, mockAndSaveBasicSetup } from '../../../helpers/mocks'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -49,6 +51,31 @@ describe('Slack redelivery of one app event', () => {
         expect(await countWebhookJobs({ flowId, atLeast: 1 })).toBe(1)
     })
 
+    it('queues one run when the flow moves to another queue before Slack retries', async () => {
+        const { flowId, teamId } = await createSlackListener()
+        const envelope = slackEnvelope({ teamId, eventId: `Ev${apId()}` })
+
+        await deliver({ envelope })
+        await countWebhookJobs({ flowId, atLeast: 1 })
+        vi.spyOn(workerGroupRouting, 'resolveQueueForJob').mockResolvedValue(`moved-${apId()}`)
+        await deliver({ envelope, retryNum: '1' })
+
+        expect(await countWebhookJobs({ flowId, atLeast: 2 })).toBe(1)
+    })
+
+    it('keeps one payload file when Slack retries the same event', async () => {
+        const { flowId, teamId, projectId } = await createSlackListener()
+        const envelope = slackEnvelope({ teamId, eventId: `Ev${apId()}` })
+
+        await deliver({ envelope })
+        await countWebhookJobs({ flowId, atLeast: 1 })
+        await deliver({ envelope, retryNum: '1' })
+        await countWebhookJobs({ flowId, atLeast: 2 })
+
+        const files = await databaseConnection().getRepository('file').findBy({ projectId, type: FileType.WEBHOOK_PAYLOAD })
+        expect(files).toHaveLength(1)
+    })
+
     it('queues one run per distinct event_id', async () => {
         const { flowId, teamId } = await createSlackListener()
 
@@ -59,7 +86,7 @@ describe('Slack redelivery of one app event', () => {
     })
 })
 
-async function createSlackListener(): Promise<{ flowId: string, teamId: string }> {
+async function createSlackListener(): Promise<{ flowId: string, teamId: string, projectId: string }> {
     const { mockProject } = await mockAndSaveBasicSetup()
     const flow = createMockFlow({ projectId: mockProject.id, status: FlowStatus.ENABLED })
     await db.save('flow', flow)
@@ -75,7 +102,7 @@ async function createSlackListener(): Promise<{ flowId: string, teamId: string }
         flowId: flow.id,
         projectId: mockProject.id,
     })
-    return { flowId: flow.id, teamId }
+    return { flowId: flow.id, teamId, projectId: mockProject.id }
 }
 
 function slackEnvelope({ teamId, eventId }: { teamId: string, eventId: string }): Record<string, unknown> {
