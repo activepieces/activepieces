@@ -35,6 +35,7 @@ export const PieceSelectorTabs = ({
           <TabsTrigger
             key={tab.key}
             value={tab.key}
+            data-testid={`piece-selector-tab-${tab.key}`}
             className={`flex flex-col h-full rounded-md w-[85px] max-w-[85px] shrink-0
               hover:bg-gray-4
                data-[state=active]:text-accent-11 data-[state=active]:shadow-none
