@@ -64,9 +64,9 @@ async function found<T>(value: Promise<T | null | undefined>, entityType: string
     return resolved
 }
 
-async function pieceNames({ platformId, log }: { platformId: string, log: FastifyBaseLogger }): Promise<(name: string) => string> {
-    const pieces = await pieceMetadataService(log).list({ platformId, includeHidden: true })
-    const byName = new Map(pieces.map((piece) => [piece.name, piece.displayName]))
+async function pieceNames({ platformId, log, pieces }: { platformId: string, log: FastifyBaseLogger, pieces?: PieceDisplayName[] }): Promise<(name: string) => string> {
+    const listed = pieces ?? await pieceMetadataService(log).list({ platformId, includeHidden: true })
+    const byName = new Map(listed.map((piece) => [piece.name, piece.displayName]))
     return (name) => byName.get(name) ?? name.replace(/^@[^/]+\/piece-/, '')
 }
 
@@ -110,6 +110,11 @@ export const ADMIN_CHANGE_REFUSED = 'ADMIN_CHANGE_REFUSED'
 
 const MAX_LIST_ITEMS = 50
 const MAX_ROWS = 3
+
+type PieceDisplayName = {
+    name: string
+    displayName: string
+}
 
 type SettingKeys = Record<'change' | 'on' | 'off' | 'many', [string, string]>
 

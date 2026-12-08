@@ -14,6 +14,7 @@ import {
   ThinkingStep,
   chatPartUtils,
 } from '@/features/chat/lib/chat-types';
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 
 import {
   platformWriteOutcome,
@@ -109,7 +110,7 @@ export function buildMessageBlocks({
     const toolCallId = chatPartUtils.getToolCallId(p);
     if (!toolCallId) return;
 
-    if (toolName === 'ap_platform_write') {
+    if (toolName === PLATFORM_TOOLS.write) {
       const outcome = platformWriteOutcome.of(p);
       if (!outcome && !toolCallMeta[toolCallId]?.approvedPreview) return;
       if (outcome) {

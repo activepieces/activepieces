@@ -25,31 +25,28 @@ async function entryNames({ platformId, entries, log }: { platformId: string, en
     return entries.map((entry) => byKey.get(entry.configId)?.get(entry.modelId) ?? entry.modelId)
 }
 
-function tierName(tier: Pick<PlatformModelTier, 'name'>): string {
-    return tier.name
-}
-
 function tierLabel(tier: Pick<PlatformModelTier, 'emoji' | 'name'>): string {
     return `${tier.emoji} ${tier.name}`
 }
 
-async function liveTiers(platformId: string): Promise<PlatformModelTier[]> {
-    return platformModelTierService.list({ platformId })
+async function tierOf({ tiers, id }: { tiers: PlatformModelTier[], id: string }): Promise<PlatformModelTier> {
+    return kit.found(Promise.resolve(tiers.find((tier) => tier.id === id)), 'Tier')
 }
 
-async function tierOf({ platformId, id }: { platformId: string, id: string }): Promise<PlatformModelTier> {
-    return kit.found(liveTiers(platformId).then((tiers) => tiers.find((tier) => tier.id === id)), 'Tier')
-}
-
-async function modelChoiceName({ platformId, choice, log }: { platformId: string, choice: ModelChoice | null | undefined, log: FastifyBaseLogger }): Promise<AdminChangeValue> {
+async function modelChoiceName({ platformId, tiers, choice, log }: { platformId: string, tiers: PlatformModelTier[], choice: ModelChoice | null | undefined, log: FastifyBaseLogger }): Promise<AdminChangeValue> {
     if (isNil(choice)) {
         return value.label(k.valueNotSet)
     }
     if (choice.type === 'tier') {
-        return value.text(tierName(await tierOf({ platformId, id: choice.tierId })))
+        return value.text((await tierOf({ tiers, id: choice.tierId })).name)
     }
     const names = await modelNames({ platformId, configId: choice.providerConfigId, log })
     return value.text(names.get(choice.modelId) ?? choice.modelId)
+}
+
+async function modelChoiceNames({ platformId, choices, log }: { platformId: string, choices: (ModelChoice | null | undefined)[], log: FastifyBaseLogger }): Promise<AdminChangeValue[]> {
+    const tiers = choices.some((choice) => choice?.type === 'tier') ? await platformModelTierService.list({ platformId }) : []
+    return Promise.all(choices.map((choice) => modelChoiceName({ platformId, tiers, choice, log })))
 }
 
 function descriptionOf(description: string | null | undefined): AdminChangeValue {
@@ -78,12 +75,13 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         await platformConfigurationService(log).assertCanUpdate({ platformId, aiSpecificModelsVisible: request.aiSpecificModelsVisible, defaultChatModel: request.defaultChatModel })
         const before = await platformConfigurationService(log).getOrCreateForPlatform({ platformId })
         const after = { ...before, ...request }
+        const [chatModelBefore, chatModelAfter] = body.defaultChatModel === undefined ? [] : await modelChoiceNames({ platformId, choices: [before.defaultChatModel, after.defaultChatModel], log })
         const rows = [
             row(text(k.productAnalytics), value.on(before.isProductTelemetryEnabled), value.on(after.isProductTelemetryEnabled)),
             row(text(k.infraAnalytics), value.on(before.isInfraSetupTelemetryEnabled), value.on(after.isInfraSetupTelemetryEnabled)),
             row(text(k.maxBarrierSignals), value.number(before.maxBarrierSignals), value.number(after.maxBarrierSignals)),
             row(text(k.specificModelsVisible), value.on(before.aiSpecificModelsVisible), value.on(after.aiSpecificModelsVisible)),
-            body.defaultChatModel === undefined ? null : row(text(k.defaultChatModel), await modelChoiceName({ platformId, choice: before.defaultChatModel, log }), await modelChoiceName({ platformId, choice: after.defaultChatModel, log })),
+            body.defaultChatModel === undefined ? null : row(text(k.defaultChatModel), chatModelBefore, chatModelAfter),
         ]
         const changed = group(undefined, rows)
         return summary({
@@ -126,7 +124,7 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     },
     'DELETE /api/v1/ai-providers/:id': async (input) => {
         const { key, names } = await keyOf(input)
-        const [tiers, config] = await Promise.all([liveTiers(input.platformId), platformConfigurationService(input.log).getOrCreateForPlatform({ platformId: input.platformId })])
+        const [tiers, config] = await Promise.all([platformModelTierService.list({ platformId: input.platformId }), platformConfigurationService(input.log).getOrCreateForPlatform({ platformId: input.platformId })])
         const using = tiers.filter((tier) => tier.entries.some((entry) => entry.configId === key.id))
         const emptied = using.filter((tier) => tier.entries.every((entry) => entry.configId === key.id))
         const kept = using.filter((tier) => !emptied.includes(tier))
@@ -138,18 +136,18 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
             headline: text(k.deleteKey, names), done: text(k.deletedKey, names),
             consequences: [
                 text(k.keyUsersFail),
-                emptied.length > 0 && text(isNil(replacement) ? k.keyEmptiesLastTiers : k.keyEmptiesTiers, { count: emptied.length, tiers: emptied.map(tierName).join(', '), ...(isNil(replacement) ? {} : { replacement: tierName(replacement) }) }),
+                emptied.length > 0 && text(isNil(replacement) ? k.keyEmptiesLastTiers : k.keyEmptiesTiers, { count: emptied.length, tiers: emptied.map((tier) => tier.name).join(', '), ...(isNil(replacement) ? {} : { replacement: replacement.name }) }),
                 emptied.length > 0 && isNil(replacement) && text(k.specificModelsBack),
                 clearsDefault && text(k.keyClearsDefaultModel),
-                kept.length > 0 && text(k.keyLeavesTiers, { tiers: kept.map(tierName).join(', ') }),
+                kept.length > 0 && text(k.keyLeavesTiers, { tiers: kept.map((tier) => tier.name).join(', ') }),
             ],
         })
     },
     'POST /api/v1/platform-model-tiers': async ({ platformId, body, log }) => {
         const request = body as CreatePlatformModelTierRequest
         await platformModelTierService.assertCanSave({ platformId, request })
-        const tier = { tier: tierName(request) }
-        const isFirst = (await liveTiers(platformId)).length === 0
+        const tier = { tier: request.name }
+        const isFirst = (await platformModelTierService.list({ platformId })).length === 0
         return summary({
             risk: 'setting', page: '/platform/ai/tiers', verb: text(k.verbCreate),
             headline: text(k.createTier, tier), done: text(k.createdTier, tier),
@@ -162,8 +160,8 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         })
     },
     'POST /api/v1/platform-model-tiers/reorder': async ({ platformId, body }) => {
-        const tiers = await liveTiers(platformId)
-        const byId = new Map(tiers.map((tier) => [tier.id, tierName(tier)]))
+        const tiers = await platformModelTierService.list({ platformId })
+        const byId = new Map(tiers.map((tier) => [tier.id, tier.name]))
         const tierIds = body.tierIds as string[]
         const order = tierIds.map((id) => byId.get(id) ?? kit.refuse('Every tier id must be a live tier on this platform. Read GET /v1/platform-model-tiers first.'))
         if (tierIds.length !== tiers.length || new Set(tierIds).size !== tierIds.length) {
@@ -172,21 +170,22 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         return summary({
             risk: 'cosmetic', page: '/platform/ai/tiers', verb: text(k.verbSave), changes: true,
             headline: text(k.reorderTiers), done: text(k.reorderedTiers),
-            groups: [group(undefined, [row(text(k.tierOrder), kit.list(tiers.map(tierName)), kit.list(order))])],
+            groups: [group(undefined, [row(text(k.tierOrder), kit.list(tiers.map((tier) => tier.name)), kit.list(order))])],
         })
     },
     'POST /api/v1/platform-model-tiers/:id': async ({ platformId, params, body, log }) => {
-        const tiers = await liveTiers(platformId)
-        const tier = await tierOf({ platformId, id: params.id })
+        const tiers = await platformModelTierService.list({ platformId })
+        const tier = await tierOf({ tiers, id: params.id })
         const request = body as UpdatePlatformModelTierRequest
         await platformModelTierService.assertCanSave({ platformId, id: params.id, request })
-        const names = { tier: tierName(tier) }
+        const names = { tier: tier.name }
+        const [entriesBefore, entriesAfter] = request.entries ? await Promise.all([entryNames({ platformId, entries: tier.entries, log }), entryNames({ platformId, entries: request.entries, log })]) : [undefined, undefined]
         const holder = (flag: 'isDefault' | 'isFast') => tiers.find((item) => item[flag])
-        const flagRow = (flag: 'isDefault' | 'isFast', label: string) => request[flag] === true && !tier[flag] ? row(text(label), kit.defined(holder(flag), (item) => value.text(tierName(item))) ?? value.label(k.valueNotSet), value.text(tierName(tier))) : null
+        const flagRow = (flag: 'isDefault' | 'isFast', label: string) => request[flag] === true && !tier[flag] ? row(text(label), kit.defined(holder(flag), (item) => value.text(item.name)) ?? value.label(k.valueNotSet), value.text(tier.name)) : null
         const rows = [
             row(text(k.tierName), value.text(tierLabel(tier)), value.text(tierLabel({ emoji: request.emoji ?? tier.emoji, name: request.name ?? tier.name }))),
             row(text(k.tierDescription), descriptionOf(tier.description), request.description === undefined ? undefined : descriptionOf(request.description)),
-            request.entries ? row(text(k.tierModels), kit.list(await entryNames({ platformId, entries: tier.entries, log })), kit.list(await entryNames({ platformId, entries: request.entries, log }))) : null,
+            isNil(entriesBefore) || isNil(entriesAfter) ? null : row(text(k.tierModels), kit.list(entriesBefore), kit.list(entriesAfter)),
             request.thinkingBudget === undefined ? null : row(text(k.tierThinking), thinking(tier.thinkingBudget), thinking(request.thinkingBudget)),
             flagRow('isDefault', k.defaultTier),
             flagRow('isFast', k.fastTier),
@@ -197,14 +196,14 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         return summary({ risk: 'setting', page: '/platform/ai/tiers', verb: text(k.verbSave), changes: true, headline: text(headline, names), done: text(done, names), groups: [changed] })
     },
     'DELETE /api/v1/platform-model-tiers/:id': async ({ platformId, params, query }) => {
-        const tiers = await liveTiers(platformId)
-        const tier = await tierOf({ platformId, id: params.id })
+        const tiers = await platformModelTierService.list({ platformId })
+        const tier = await tierOf({ tiers, id: params.id })
         const replacedBy = typeof query.replacedBy === 'string' ? query.replacedBy : undefined
         if (isNil(replacedBy) && tiers.length > 1) {
             kit.refuse('Pick a tier to move this tier\'s users to: send replacedBy with another tier id.')
         }
-        const replacement = isNil(replacedBy) ? undefined : tierName(await tierOf({ platformId, id: replacedBy }))
-        const names = { tier: tierName(tier), ...(isNil(replacement) ? {} : { replacement }) }
+        const replacement = isNil(replacedBy) ? undefined : (await tierOf({ tiers, id: replacedBy })).name
+        const names = { tier: tier.name, ...(isNil(replacement) ? {} : { replacement }) }
         return summary({
             risk: 'destructive', page: '/platform/ai/tiers', verb: text(k.verbDelete),
             headline: text(k.deleteTier, names), done: text(k.deletedTier, names),

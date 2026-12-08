@@ -1,12 +1,10 @@
 import { isNil } from '@activepieces/core-utils';
 
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 import { projectCollectionUtils } from '@/features/projects';
 import { useShellHandle } from '@/lib/shell-handle';
 
 import { platformMcpHooks } from '../../platform/setup/mcp/platform-mcp-hooks';
-
-const READ_TOOL = 'ap_platform_read';
-const WRITE_TOOL = 'ap_platform_write';
 
 export function useReadOnlyAdminChat(): AdminChatLimit | null {
   const onAdminPage = useShellHandle().shell === 'platform';
@@ -16,8 +14,9 @@ export function useReadOnlyAdminChat(): AdminChatLimit | null {
   });
   if (!onAdminPage || isNil(server)) return null;
   const disabled = server.disabledTools ?? [];
-  const readsOff = disabled.includes(READ_TOOL);
-  const writesOff = projects.length === 0 && disabled.includes(WRITE_TOOL);
+  const readsOff = disabled.includes(PLATFORM_TOOLS.read);
+  const writesOff =
+    projects.length === 0 && disabled.includes(PLATFORM_TOOLS.write);
   if (readsOff && writesOff) return 'nothing';
   if (writesOff) return 'read-only';
   return readsOff ? 'no-reads' : null;

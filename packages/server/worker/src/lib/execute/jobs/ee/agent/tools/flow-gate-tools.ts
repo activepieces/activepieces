@@ -82,7 +82,7 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
         const unshown = isNil(refusal) && isNil(adminChange) ? notShown(isNil(error) ? 'the server could not describe it yet, likely because it is being updated' : 'preparing the approval card failed') : undefined
         return { refusal, adminChange, unshown }
     }
-    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, deletes }]) => {
+    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, deletes, describes }]) => {
         const deleteTool = mcpTools[toolName]
         if (!isObject(deleteTool) || !toolHasExecute(deleteTool)) {
             return []
@@ -96,7 +96,7 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
                     return originalExecute(args, options)
                 }
                 const label = labelOf(toolInput)
-                const { refusal, adminChange, unshown } = toolName === 'ap_platform_write' ? await describe(toolInput) : NOT_DESCRIBED
+                const { refusal, adminChange, unshown } = describes ? await describe(toolInput) : NOT_DESCRIBED
                 if (!isNil(refusal ?? unshown)) {
                     return refusal ?? unshown
                 }
@@ -150,7 +150,7 @@ const CHANGED_SINCE_ASKED = { content: [{ type: 'text', text: `HTTP 409\n${JSON.
 
 type Described = { refusal: Record<string, unknown> | undefined, adminChange: AdminChangeSummary | undefined, unshown: Record<string, unknown> | undefined }
 
-const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean }> = {
+const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean, describes?: boolean }> = {
     ap_delete_records: {
         labelOf: (toolInput) => {
             const count = Array.isArray(toolInput['recordIds']) ? toolInput['recordIds'].length : 0
@@ -160,7 +160,7 @@ const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown
     },
     ap_delete_table: { labelOf: (toolInput) => `Delete table ${textField({ toolInput, key: 'tableId' })}`, deletes: () => true },
     ap_delete_flow: { labelOf: (toolInput) => `Delete flow ${textField({ toolInput, key: 'flowId' })}`, deletes: () => true },
-    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true },
+    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true, describes: true },
     ap_manage_fields: {
         labelOf: (toolInput) => `Delete field ${textField({ toolInput, key: 'fieldId' })} from table ${textField({ toolInput, key: 'tableId' })}`,
         deletes: (toolInput) => toolInput['operation'] === 'DELETE',
