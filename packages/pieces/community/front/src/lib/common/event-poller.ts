@@ -88,24 +88,25 @@ function toTimedEvents(page: FrontEventPage): TimedEvent[] {
   });
 }
 
-async function scanWindow({ auth, filter, floorMs, beforeMs, delivered, stopAtSeen = false, deadline = Date.now() + POLL_DEADLINE_MS, maxPages = MAX_PAGES_PER_POLL }: {
+async function scanWindow({ auth, filter, floorMs, beforeMs, startUrl, delivered, stopAtSeen = false, deadline = Date.now() + POLL_DEADLINE_MS, maxPages = MAX_PAGES_PER_POLL }: {
   auth: FrontAuthValue;
   filter: FrontEventFilter;
   floorMs: number;
   beforeMs?: number;
+  startUrl?: string;
   delivered: Record<string, number>;
   stopAtSeen?: boolean;
   deadline?: number;
   maxPages?: number;
 }): Promise<ScanResult> {
   const found = new Map<string, TimedEvent>();
-  let url: string | null = `${BASE_URL}/events?${buildQuery({ filter, afterMs: floorMs, beforeMs })}`;
+  let url: string | null = startUrl ?? `${BASE_URL}/events?${buildQuery({ filter, afterMs: floorMs, beforeMs })}`;
   let pages = 0;
   let oldestReadMs: number | null = null;
   while (url) {
     const remainingMs = deadline - Date.now();
     if (pages >= maxPages || remainingMs < MIN_REQUEST_TIMEOUT_MS) {
-      return { events: [...found.values()], complete: false, oldestReadMs, stoppedEarly: false, pages };
+      return { events: [...found.values()], complete: false, oldestReadMs, stoppedEarly: false, pages, nextUrl: url };
     }
     let page: FrontEventPage;
     try {
@@ -115,12 +116,12 @@ async function scanWindow({ auth, filter, floorMs, beforeMs, delivered, stopAtSe
         throw error;
       }
       console.warn('Front trigger: a page request failed part-way through the scan; saving progress and continuing from the oldest event read on the next poll.');
-      return { events: [...found.values()], complete: false, oldestReadMs, stoppedEarly: false, pages };
+      return { events: [...found.values()], complete: false, oldestReadMs, stoppedEarly: false, pages, nextUrl: url };
     }
     pages++;
     const items = toTimedEvents(page).filter((item) => item.epochMs > floorMs && (beforeMs === undefined || item.epochMs < beforeMs));
     if (stopAtSeen && items.length > 0 && items.every((item) => delivered[item.event.id] !== undefined)) {
-      return { events: [...found.values()], complete: true, oldestReadMs, stoppedEarly: true, pages };
+      return { events: [...found.values()], complete: true, oldestReadMs, stoppedEarly: true, pages, nextUrl: null };
     }
     for (const item of items) {
       oldestReadMs = oldestReadMs === null ? item.epochMs : Math.min(oldestReadMs, item.epochMs);
@@ -130,7 +131,7 @@ async function scanWindow({ auth, filter, floorMs, beforeMs, delivered, stopAtSe
     }
     url = page._pagination?.next ?? null;
   }
-  return { events: [...found.values()], complete: true, oldestReadMs, stoppedEarly: false, pages };
+  return { events: [...found.values()], complete: true, oldestReadMs, stoppedEarly: false, pages, nextUrl: null };
 }
 
 function nextResumeBound({ scan, leftovers, currentBoundMs }: {
@@ -151,6 +152,9 @@ function nextResumeBound({ scan, leftovers, currentBoundMs }: {
     throw new Error('Front trigger: could not read any event within the poll time limit; the next poll retries from the same point.');
   }
   const boundMs = scan.oldestReadMs + 1;
+  if (scan.nextUrl !== null && isFrontApiUrl(scan.nextUrl)) {
+    return currentBoundMs === undefined ? boundMs : Math.min(currentBoundMs, boundMs);
+  }
   if (currentBoundMs !== undefined && boundMs >= currentBoundMs) {
     throw new Error('Front trigger: one poll could not page below the oldest event it had already read (too many events share one timestamp, or Front ignored the q[before] bound); the next poll retries from the same point without moving the cursor.');
   }
@@ -262,6 +266,7 @@ async function poll({ auth, store, filter }: {
     console.warn(`Front trigger: ${ordered.length} new events; delivering the oldest ${taken.length} now and the rest on the next poll.`);
   }
   const resumeBeforeMs = nextResumeBound({ scan, leftovers, currentBoundMs: state.resumeBeforeMs });
+  const resumeNextUrl = resolveResumeNextUrl({ scan, leftovers, resumeBeforeMs, current: state.resumeNextUrl });
   if (!scan.complete && !leftovers) {
     console.warn('Front trigger: the late-arrival window holds more events than one poll can read; the floor is held and the next poll pages through the older events it could not reach.');
   }
@@ -271,12 +276,13 @@ async function poll({ auth, store, filter }: {
   const held = leftovers || resumeBeforeMs !== undefined || !scan.complete;
   const caughtUp = !held;
   const { lastFullScanMs, chainFullScanMs } = resolveFullScanTimes({ state, scan, resuming, fullMode, held, resumeBeforeMs });
-  if (taken.length > 0 || floorMs !== state.floorMs || resumeBeforeMs !== state.resumeBeforeMs || caughtUp !== (state.caughtUp === true) || lastFullScanMs !== state.lastFullScanMs || chainFullScanMs !== state.chainFullScanMs) {
+  if (taken.length > 0 || floorMs !== state.floorMs || resumeBeforeMs !== state.resumeBeforeMs || caughtUp !== (state.caughtUp === true) || lastFullScanMs !== state.lastFullScanMs || chainFullScanMs !== state.chainFullScanMs || resumeNextUrl !== state.resumeNextUrl) {
     const fullScanCompleted = !resuming && !held && !scan.stoppedEarly;
     const pruned = pruneDelivered({ delivered, floorMs, held: !fullScanCompleted });
     const base: FrontState = lastFullScanMs === undefined ? { propsKey, ...pruned, caughtUp } : { propsKey, ...pruned, caughtUp, lastFullScanMs };
     const withChain: FrontState = chainFullScanMs === undefined ? base : { ...base, chainFullScanMs };
-    const nextState: FrontState = resumeBeforeMs === undefined ? withChain : { ...withChain, resumeBeforeMs };
+    const withBound: FrontState = resumeBeforeMs === undefined ? withChain : { ...withChain, resumeBeforeMs };
+    const nextState: FrontState = resumeNextUrl === undefined ? withBound : { ...withBound, resumeNextUrl };
     await writeState({ store, state: nextState });
   }
   return taken.filter((item) => isMatch({ event: item.event, filter })).map((item) => item.event);
@@ -288,7 +294,14 @@ async function scanHeadThenResume({ auth, filter, state }: {
   state: FrontState;
 }): Promise<ScanResult> {
   const deadline = Date.now() + POLL_DEADLINE_MS;
-  const rest = await scanWindow({ auth, filter, floorMs: state.floorMs, beforeMs: state.resumeBeforeMs, delivered: state.delivered, deadline, maxPages: MAX_RESUME_PAGES_PER_POLL });
+  const boundScan = () => scanWindow({ auth, filter, floorMs: state.floorMs, beforeMs: state.resumeBeforeMs, delivered: state.delivered, deadline, maxPages: MAX_RESUME_PAGES_PER_POLL });
+  const savedUrl = state.resumeNextUrl !== undefined && isFrontApiUrl(state.resumeNextUrl) ? state.resumeNextUrl : undefined;
+  const rest = savedUrl === undefined
+    ? await boundScan()
+    : await scanWindow({ auth, filter, floorMs: state.floorMs, startUrl: savedUrl, delivered: state.delivered, deadline, maxPages: MAX_RESUME_PAGES_PER_POLL }).catch((error: unknown) => {
+      console.warn('Front trigger: the saved next-page link could not be read; resuming from the oldest event read instead.', error instanceof Error ? error.message : error);
+      return boundScan();
+    });
   const head = await scanWindow({
     auth,
     filter,
@@ -302,13 +315,28 @@ async function scanHeadThenResume({ auth, filter, state }: {
       throw error;
     }
     console.warn('Front trigger: reading the newest events failed while older events were being paged; they are read on the next poll.');
-    return { events: [], complete: false, oldestReadMs: null, stoppedEarly: false, pages: 0 };
+    return { events: [], complete: false, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: null };
   });
   const merged = new Map<string, TimedEvent>();
   for (const item of [...head.events, ...rest.events]) {
     merged.set(item.event.id, item);
   }
-  return { events: [...merged.values()], complete: rest.complete, oldestReadMs: rest.oldestReadMs, stoppedEarly: false, pages: head.pages + rest.pages };
+  return { events: [...merged.values()], complete: rest.complete, oldestReadMs: rest.oldestReadMs, stoppedEarly: false, pages: head.pages + rest.pages, nextUrl: rest.nextUrl };
+}
+
+function resolveResumeNextUrl({ scan, leftovers, resumeBeforeMs, current }: {
+  scan: ScanResult;
+  leftovers: boolean;
+  resumeBeforeMs: number | undefined;
+  current: string | undefined;
+}): string | undefined {
+  if (resumeBeforeMs === undefined) {
+    return undefined;
+  }
+  if (leftovers) {
+    return current;
+  }
+  return scan.nextUrl !== null && isFrontApiUrl(scan.nextUrl) ? scan.nextUrl : undefined;
 }
 
 function resolveFullScanTimes({ state, scan, resuming, fullMode, held, resumeBeforeMs }: {
@@ -411,6 +439,7 @@ type FrontState = {
   floorMs: number;
   delivered: Record<string, number>;
   resumeBeforeMs?: number;
+  resumeNextUrl?: string;
   caughtUp?: boolean;
   lastFullScanMs?: number;
   chainFullScanMs?: number;
@@ -422,6 +451,7 @@ type ScanResult = {
   oldestReadMs: number | null;
   stoppedEarly: boolean;
   pages: number;
+  nextUrl: string | null;
 };
 
 type FrontEventFilter = {

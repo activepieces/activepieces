@@ -314,6 +314,50 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         expect(new Set(seen).size).toBe(31)
     })
 
+    for (const lateCount of [450, 700]) {
+        it(`delivers an earlier-created event behind ${lateCount} later-created older-emitted events once (creation order)`, async () => {
+            vendor.creationOrder = true
+            const store = createStore()
+            await trigger.onEnable(ctx(store))
+            const nowSeconds = clockMs / 1000
+            vendor.events = [{ id: 'early_created', type: 'inbound', emitted_at: nowSeconds - 10, conversation: { id: 'cnv' } }]
+            for (let i = 0; i < lateCount; i++) {
+                vendor.events.push({ id: `late_ingested_${i}`, type: 'inbound', emitted_at: nowSeconds - 5000 + i, conversation: { id: 'cnv' } })
+            }
+            vendor.visible = vendor.events.length
+            const seen: string[] = []
+            for (let i = 0; i < 12; i++) {
+                clockMs += 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            expect(seen.filter((id) => id === 'early_created').length).toBe(1)
+            expect(seen.length).toBe(lateCount + 1)
+            expect(new Set(seen).size).toBe(lateCount + 1)
+            expect(rawCursor(store)['resumeNextUrl']).toBeUndefined()
+        })
+    }
+
+    it('falls back to the timestamp bound when the saved next-page link fails', async () => {
+        vendor.creationOrder = false
+        const store = createStore()
+        await trigger.onEnable(ctx(store))
+        const nowSeconds = clockMs / 1000
+        seed({ count: 600, startSeconds: nowSeconds - 3000, stepSeconds: 1 })
+        vendor.visible = vendor.events.length
+        const first: string[] = []
+        for (let i = 0; i < 5 && typeof rawCursor(store)['resumeNextUrl'] !== 'string'; i++) {
+            first.push(...(await trigger.run(ctx(store))).map(idOf))
+        }
+        expect(typeof rawCursor(store)['resumeNextUrl']).toBe('string')
+        vendor.calls = 0
+        vendor.failOnCall = 1
+        const seen = [...first, ...(await pollMany({ store, times: 1 }))]
+        vendor.failOnCall = null
+        seen.push(...(await pollMany({ store, times: 6 })))
+        expect(seen.length).toBe(600)
+        expect(new Set(seen).size).toBe(600)
+    })
+
     for (const creationOrder of [false, true]) {
         const ordering = creationOrder ? 'creation order' : 'emitted_at order'
         it(`delivers a late event with an old emitted_at once within one full-scan interval (${ordering})`, async () => {
