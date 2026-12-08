@@ -250,7 +250,7 @@ describe('previewUtils.isShortSnippet', () => {
 describe('previewUtils.parseEmail', () => {
   it('reads subject and recipient in any order and keeps the body as written', () => {
     const email = previewUtils.parseEmail(
-      '**To:** sales@northwind.com\n**Subject:** Weekly leads: 6 new\n\nHi team,\n\nThanks,\nAna'
+      '**To:** sales@northwind.com\n**Subject:** Weekly leads: 6 new\n\nHi team,\n\nThanks,\nAna',
     );
     expect(email).toEqual({
       subject: 'Weekly leads: 6 new',
@@ -269,7 +269,7 @@ describe('previewUtils.parseEmail', () => {
 describe('previewUtils.splitDocument', () => {
   it('lifts the first heading into the title and counts sections', () => {
     const doc = previewUtils.splitDocument(
-      '# Pipeline **notes**\n\n## Highlights\n- one\n\n## Risks\n1. two'
+      '# Pipeline **notes**\n\n## Highlights\n- one\n\n## Risks\n1. two',
     );
     expect(doc.title).toBe('Pipeline notes');
     expect(doc.body.startsWith('## Highlights')).toBe(true);
@@ -280,17 +280,17 @@ describe('previewUtils.splitDocument', () => {
 describe('previewUtils.htmlTitle', () => {
   it('prefers the page title, then the first h1, without tags', () => {
     expect(
-      previewUtils.htmlTitle('<title> Weekly  report </title><h1>Other</h1>')
+      previewUtils.htmlTitle('<title> Weekly  report </title><h1>Other</h1>'),
     ).toBe('Weekly report');
     expect(
-      previewUtils.htmlTitle('<h1 class="x">Weekly <em>pipeline</em></h1>')
+      previewUtils.htmlTitle('<h1 class="x">Weekly <em>pipeline</em></h1>'),
     ).toBe('Weekly pipeline');
     expect(previewUtils.htmlTitle('<p>No title</p>')).toBeNull();
   });
 
   it('shows entities as the characters they stand for', () => {
     expect(
-      previewUtils.htmlTitle('<title>Q3 &amp; Q4 &mdash; plan</title>')
+      previewUtils.htmlTitle('<title>Q3 &amp; Q4 &mdash; plan</title>'),
     ).toBe('Q3 & Q4 — plan');
   });
 });
@@ -299,19 +299,19 @@ describe('previewUtils.isRenderableSvg', () => {
   it('accepts a complete svg and rejects a cut-off one', () => {
     expect(
       previewUtils.isRenderableSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'
-      )
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      ),
     ).toBe(true);
     expect(
       previewUtils.isRenderableSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="'
-      )
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="',
+      ),
     ).toBe(false);
     expect(previewUtils.isRenderableSvg('<div>not an image</div>')).toBe(false);
     expect(
       previewUtils.isRenderableSvg(
-        '<svg viewBox="0 0 10 10"><text>R&D</text><path d="M0 0"></svg>'
-      )
+        '<svg viewBox="0 0 10 10"><text>R&D</text><path d="M0 0"></svg>',
+      ),
     ).toBe(true);
   });
 });

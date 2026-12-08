@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +36,7 @@ describe('SvgPreview', () => {
 
   it('draws a finished SVG with a bare & in its text, as a browser would', () => {
     render(
-      <SvgPreview svg='<svg viewBox="0 0 10 10"><text>R&D budget</text></svg>' />
+      <SvgPreview svg='<svg viewBox="0 0 10 10"><text>R&D budget</text></svg>' />,
     );
     expect(screen.queryByText(brokenError)).toBeNull();
     expect(screen.getByTitle('SVG preview')).toBeTruthy();

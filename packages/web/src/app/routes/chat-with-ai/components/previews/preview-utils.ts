@@ -12,7 +12,7 @@ function collectRows(node: HastNode | undefined, rows: HastNode[][]): void {
     if (child.type === 'element' && child.tagName === 'tr') {
       const cells = (child.children ?? []).filter(
         (c) =>
-          c.type === 'element' && (c.tagName === 'td' || c.tagName === 'th')
+          c.type === 'element' && (c.tagName === 'td' || c.tagName === 'th'),
       );
       rows.push(cells);
     } else {
@@ -46,7 +46,7 @@ function extractTableFromNode(node: HastNode | undefined): TableData | null {
   if (rawRows.length === 0) return null;
 
   const matrix = rawRows.map((cells) =>
-    cells.map((cell) => getNodeText(cell).trim())
+    cells.map((cell) => getNodeText(cell).trim()),
   );
   const columnCount = Math.max(...matrix.map((row) => row.length));
   if (columnCount === 0) return null;
@@ -185,7 +185,7 @@ function isFlatRecord(value: unknown): value is Record<string, unknown> {
     return false;
   }
   return Object.values(value).every(
-    (field) => field === null || typeof field !== 'object'
+    (field) => field === null || typeof field !== 'object',
   );
 }
 
@@ -197,7 +197,7 @@ function jsonToTable(value: unknown): TableData | null {
     headers.map((key) => {
       const field = record[key];
       return field === null || field === undefined ? '' : String(field);
-    })
+    }),
   );
   return { headers, rows };
 }
@@ -228,7 +228,7 @@ function parseEmail(content: string): EmailParts {
   let bodyStart = 0;
   for (let i = 0; i < lines.length && i < 8; i++) {
     const match = lines[i].match(
-      /^\s*(?:\*\*)?\s*(subject|to)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.+?)\s*$/i
+      /^\s*(?:\*\*)?\s*(subject|to)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.+?)\s*$/i,
     );
     if (!match) {
       if (lines[i].trim() === '' && Object.keys(headers).length === 0) {
@@ -271,7 +271,7 @@ function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB'];
   const exponent = Math.min(
     Math.floor(Math.log(bytes) / Math.log(1024)),
-    units.length - 1
+    units.length - 1,
   );
   const value = bytes / Math.pow(1024, exponent);
   return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${
@@ -280,7 +280,7 @@ function formatBytes(bytes: number): string {
 }
 
 function parseJsonSafe(
-  code: string
+  code: string,
 ): { ok: true; value: unknown } | { ok: false } {
   try {
     return { ok: true, value: JSON.parse(code) };

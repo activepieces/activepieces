@@ -45,7 +45,7 @@ function SvgFrame({
   const shownSvg = useThrottledValue(svg, streaming ? STREAMING_REDRAW_MS : 0);
   const doc = useMemo(
     () => wrapSvg(shownSvg, background),
-    [shownSvg, background]
+    [shownSvg, background],
   );
   return (
     <iframe
