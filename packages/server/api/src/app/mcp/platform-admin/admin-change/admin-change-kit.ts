@@ -22,12 +22,13 @@ function group(title: AdminChangeText | undefined, rows: (AdminChangeRow | null)
     return isNil(title) ? { rows: kept } : { title, rows: kept }
 }
 
-function summary({ risk, page, headline, done, verb, consequences = [], groups = [], changes = false }: SummaryParams): AdminChangeSummary {
+function summary({ risk, page, headline, done, verb, consequences = [], groups = [], changes = false, warning = risk === 'destructive' }: SummaryParams): AdminChangeSummary {
     const kept = groups.filter((item): item is AdminChangeGroup => !isNil(item))
     if (changes && kept.length === 0) {
         refuse('Nothing would change: every value sent is already set. Tell the user it is already done.')
     }
-    return { v: 1, risk, headline, done, verb, consequences: consequences.filter((item): item is AdminChangeText => item !== false && !isNil(item)), groups: kept, page }
+    const effects = consequences.filter((item): item is AdminChangeText => item !== false && !isNil(item))
+    return { v: 1, risk, headline, done, verb, consequences: effects, warning: warning && effects.length > 0, groups: kept, page }
 }
 
 function list(items: (string | AdminChangeText)[]): AdminChangeValue {
@@ -87,6 +88,7 @@ type SummaryParams = {
     consequences?: (AdminChangeText | null | undefined | false)[]
     groups?: (AdminChangeGroup | null)[]
     changes?: boolean
+    warning?: boolean
 }
 
 export type DescribeInput = {
