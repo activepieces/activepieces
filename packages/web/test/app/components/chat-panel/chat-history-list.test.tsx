@@ -372,6 +372,76 @@ describe('ChatHistoryList', () => {
     expect(mocks.listConversations).toHaveBeenCalledTimes(4);
   });
 
+  it('keeps searching older chats when the search starts while a page loads', async () => {
+    let finishPage2: (page: unknown) => void = () => undefined;
+    mocks.listConversations
+      .mockResolvedValueOnce({
+        data: manyConversations(9),
+        next: 'page-2',
+        previous: null,
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishPage2 = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        data: [conversation({ id: 'old', title: 'Ancient report' })],
+        next: null,
+        previous: null,
+      });
+    renderList();
+    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.scroll(
+      screen.getByRole('navigation').firstElementChild as Element,
+    );
+    await waitFor(() =>
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2),
+    );
+
+    fireEvent.change(search, { target: { value: 'Ancient' } });
+    finishPage2({
+      data: [conversation({ id: 'mid', title: 'Middle chat' })],
+      next: 'page-3',
+      previous: null,
+    });
+
+    expect(await screen.findByText('Ancient report')).toBeTruthy();
+  });
+
+  it('stops loading older chats once the list closes mid-search', async () => {
+    let finishPage2: (page: unknown) => void = () => undefined;
+    mocks.listConversations
+      .mockResolvedValueOnce({
+        data: manyConversations(9),
+        next: 'page-2',
+        previous: null,
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishPage2 = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ data: [], next: null, previous: null });
+    renderList();
+    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.change(search, { target: { value: 'Ancient' } });
+    await waitFor(() =>
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2),
+    );
+
+    cleanup();
+    finishPage2({
+      data: [conversation({ id: 'mid', title: 'Middle chat' })],
+      next: 'page-3',
+      previous: null,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(mocks.listConversations).toHaveBeenCalledTimes(2);
+    mocks.listConversations.mockReset();
+  });
+
   it('offers a retry when older chats fail to load', async () => {
     mocks.listConversations
       .mockResolvedValueOnce({

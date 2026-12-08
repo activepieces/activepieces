@@ -163,7 +163,12 @@ export function ChatHistoryList({
   const loadOlderWhileSearching = () => {
     fetchNextPage({ cancelRefetch: false })
       .then((result) => {
-        if (searchingRef.current && result.hasNextPage && !result.isError) {
+        if (
+          mountedRef.current &&
+          searchingRef.current &&
+          result.hasNextPage &&
+          !result.isError
+        ) {
           loadOlderWhileSearching();
         }
       })
@@ -180,7 +185,7 @@ export function ChatHistoryList({
     const startsSearch = !searchingRef.current && next.trim().length > 0;
     searchingRef.current = next.trim().length > 0;
     setQuery(next);
-    if (startsSearch && older === 'available') {
+    if (startsSearch && (older === 'available' || older === 'loading')) {
       loadOlderWhileSearching();
     }
   };
