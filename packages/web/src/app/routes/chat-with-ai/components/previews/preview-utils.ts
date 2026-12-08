@@ -286,26 +286,7 @@ function formatBytes(bytes: number): string {
   }`;
 }
 
-function imageCardWidth(natural: ImageSize | null): number {
-  if (!natural || natural.width === 0 || natural.height === 0) {
-    return MAX_CARD_WIDTH;
-  }
-  const shownWidth = Math.min(
-    natural.width,
-    (natural.width * MAX_IMAGE_HEIGHT) / natural.height,
-  );
-  return Math.round(
-    Math.min(
-      MAX_CARD_WIDTH,
-      Math.max(MIN_CARD_WIDTH, shownWidth + CARD_CHROME),
-    ),
-  );
-}
-
-const MAX_CARD_WIDTH = 480;
-const MIN_CARD_WIDTH = 320;
-const MAX_IMAGE_HEIGHT = 480;
-const CARD_CHROME = 34;
+const IMAGE_CARD_WIDTH = 480;
 
 function parseJsonSafe(
   code: string,
@@ -402,7 +383,7 @@ export const previewUtils = {
   htmlTitle,
   isRenderableSvg,
   formatBytes,
-  imageCardWidth,
+  IMAGE_CARD_WIDTH,
   detectFileKind,
   fileExtension,
   baseFileName,

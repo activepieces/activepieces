@@ -21,7 +21,7 @@ describe('ImageArtifact width', () => {
     const { container } = render(
       <TooltipProvider>
         <ImageArtifact url="https://example.com/a.png" title="Chart" />
-      </TooltipProvider>,
+      </TooltipProvider>
     );
     // eslint-disable-next-line testing-library/no-node-access -- the width sits on the card's own wrapper
     const wrapper = container.firstElementChild as HTMLElement;
@@ -30,5 +30,21 @@ describe('ImageArtifact width', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fold' }));
 
     expect(wrapper.style.width).toBe('');
+  });
+
+  it('keeps its width once a tall image loads', () => {
+    const { container } = render(
+      <TooltipProvider>
+        <ImageArtifact url="https://example.com/a.png" title="Chart" />
+      </TooltipProvider>
+    );
+    // eslint-disable-next-line testing-library/no-node-access -- the width sits on the card's own wrapper
+    const wrapper = container.firstElementChild as HTMLElement;
+    const image = screen.getByAltText('Chart');
+    Object.defineProperty(image, 'naturalWidth', { value: 300 });
+    Object.defineProperty(image, 'naturalHeight', { value: 1600 });
+    fireEvent.load(image);
+
+    expect(wrapper.style.width).toBe('480px');
   });
 });
