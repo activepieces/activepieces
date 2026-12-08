@@ -1,9 +1,9 @@
 import { isNil, isObject, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-utils'
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
-import { tool, ToolExecutionOptions, ToolSet } from 'ai'
+import { asSchema, jsonSchema, tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
-import { AgentEventEmitter, GateDecision, gateNoResponseMessage, QUESTION_ICON_NAMES, TaintState } from './tool-primitives'
+import { AgentEventEmitter, GateDecision, gateNoResponseMessage, plainJsonSchema, QUESTION_ICON_NAMES, TaintState, toolHasExecute } from './tool-primitives'
 
 export function createLocalTools({ onSetProjectContext, projects }: {
     onSetProjectContext: (projectId: string | null) => Promise<{ success: boolean, error?: string }>
@@ -188,27 +188,44 @@ export function createThinkingTools(): ToolSet {
 export function createBuildPlanTools({ eventEmitter, getProjectId }: {
     eventEmitter: AgentEventEmitter
     getProjectId: () => string | null
-}): { tools: ToolSet, onFlowToolResult: (params: { toolName: string, input?: unknown, result: unknown }) => string | undefined } {
+}): { tools: ToolSet, onFlowToolResult: (params: { toolName: string, input?: unknown, result: unknown }) => string | undefined, withPlanStepIds: (mcpTools: Record<string, unknown>) => Record<string, unknown> } {
     const buildId = apId()
     let currentPlan: BuildPlanEvent | null = null
     let plannedRows: PlannedRow[] = []
-    let links = new Map<string, string>()
+    const links: PlanLinks = { byRow: new Map(), declared: new Set() }
     const builtFlows = new Map<string, BuiltFlow>()
     const createdFlowIds = new Set<string>()
     const emit = (event: BuildPlanEvent): void => {
         currentPlan = event
         eventEmitter.emitBuildPlan(event)
     }
-    const withRows = (plan: BuildPlanEvent): BuildPlanEvent => {
-        links = buildPlanSync.linkRows({ plannedRows, builtFlows: [...builtFlows.values()], links })
-        return buildPlanSync.withBuiltRows({ plan, builtFlows: [...builtFlows.values()], plannedRows, links })
+    const withRows = (plan: BuildPlanEvent): BuildPlanEvent => buildPlanSync.withBuiltRows({ plan, builtFlows: [...builtFlows.values()], plannedRows, links })
+    const flowRowIds = (): string[] => plannedRows.filter((row) => !isNil(row.flowName)).map((row) => row.id)
+    const linkFlow = ({ flowId, planStepId }: { flowId: string, planStepId: string }): void => {
+        links.declared.add(flowId)
+        if (!flowRowIds().includes(planStepId)) {
+            return
+        }
+        const replaced = links.byRow.get(planStepId)
+        if (!isNil(replaced) && replaced !== flowId) {
+            builtFlows.delete(replaced)
+            createdFlowIds.delete(replaced)
+        }
+        for (const [rowId, linked] of links.byRow) {
+            if (linked === flowId) {
+                links.byRow.delete(rowId)
+            }
+        }
+        links.byRow.set(planStepId, flowId)
     }
     const onFlowToolResult = ({ toolName, input, result }: { toolName: string, input?: unknown, result: unknown }): string | undefined => {
-        if (toolName === 'ap_create_flow') {
-            const createdId = buildPlanSync.flowIdOf({ result })
-            if (!isNil(createdId)) {
-                createdFlowIds.add(createdId)
-            }
+        const planStepId = isObject(input) && typeof input['planStepId'] === 'string' ? input['planStepId'] : undefined
+        const resultFlowId = FLOW_CREATING_TOOLS.has(toolName) ? buildPlanSync.flowIdOf({ result }) : null
+        if (toolName === 'ap_create_flow' && !isNil(resultFlowId)) {
+            createdFlowIds.add(resultFlowId)
+        }
+        if (!isNil(resultFlowId) && !isNil(planStepId)) {
+            linkFlow({ flowId: resultFlowId, planStepId })
         }
         const built = buildPlanSync.builtFlowOf({ result })
         const acceptable = toolName === 'ap_build_flow' || (!isNil(built) && (createdFlowIds.has(built.flowId) || builtFlows.has(built.flowId)))
@@ -216,21 +233,16 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
             const editedStepName = toolName === 'ap_update_trigger'
                 ? built.steps[0]?.name
                 : toolName === 'ap_update_step' && isObject(input) && typeof input['stepName'] === 'string' ? input['stepName'] : undefined
-            const firstSeen = !builtFlows.has(built.flowId)
             builtFlows.set(built.flowId, TOOLS_WITHOUT_SETUP_TEXT.has(toolName) ? keepProblems({ previous: builtFlows.get(built.flowId), built, editedStepName }) : built)
             if (!isNil(currentPlan)) {
                 emit(withRows(currentPlan))
-                const unbuiltRows = plannedRows.filter((row) => !isNil(row.flowName) && !links.has(row.id))
-                if (firstSeen && unbuiltRows.length > 0 && ![...links.values()].includes(built.flowId)) {
-                    return unplannedFlowNote({ flowId: built.flowId, rowIds: unbuiltRows.map((row) => row.id) })
-                }
             }
         }
         return isNil(currentPlan) && toolName === 'ap_build_flow' ? MISSING_CARD_NOTE : undefined
     }
     const tools: ToolSet = {
         ap_set_build_plan: tool({
-            description: 'The live build card for a brand-new automation, whatever starts it (silent, internal — no thinking status). Use it only while following the build_flow guide; never for a one-time task, a lookup, an answer or a small edit to an existing automation. When the solution is several flows, give each flow one row and set its flowName. Call it once with phase "detecting", flowName, tagline, iconName and every step "pending" before building. Later calls only need what changed (usually just phase): any field you leave out keeps the card\'s current value. Send each update alongside the next step\'s real tool calls instead of as a step on its own, and set phase done or failed only after the result that decides it has come back.',
+            description: 'The live build card for a brand-new automation, whatever starts it (silent, internal — no thinking status). Use it only while following the build_flow guide; never for a one-time task, a lookup, an answer or a small edit to an existing automation. When the solution is several flows, give each flow one row and set its flowName, then pass that row\'s id as planStepId when you build the flow. Call it once with phase "detecting", flowName, tagline, iconName and every step "pending" before building. Later calls only need what changed (usually just phase): any field you leave out keeps the card\'s current value. Send each update alongside the next step\'s real tool calls instead of as a step on its own, and set phase done or failed only after the result that decides it has come back.',
             inputSchema: z.object({
                 phase: z.enum(['detecting', 'building', 'testing', 'done', 'failed']).optional().describe('"detecting" = just decided to build (celebrate); "building" = constructing steps; "testing" = running test cases; "done" = built & verified; "failed" = gave up. Left out, the card starts at "detecting" and later keeps its phase.'),
                 flowName: z.string().optional().describe('Human-readable automation name shown on the card. Required on the first call; omit later to keep it.'),
@@ -241,16 +253,17 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
                     id: z.string().describe('Stable id you reuse across updates, e.g. "trigger", "classify", "route"'),
                     label: z.string().describe('Short human label for a planned step. Once flows are built, the card shows their real steps and their state by itself.'),
                     status: z.enum(['pending', 'in_progress', 'done', 'failed']),
-                    flowName: z.string().optional().describe('Only when the solution is several flows and this row stands for one whole flow: the exact name you build that flow with.'),
-                    flowId: z.string().optional().describe('The flowId the build returned for this row\'s flow, when you built it under another name. Links the row to that flow.'),
-                })).optional().describe('The planned rows. Required on the first call; omit later to keep them, since built flows fill in their real steps by themselves.'),
+                    flowName: z.string().optional().describe('Only when the solution is several flows and this row stands for one whole flow: the name you plan to build that flow with.'),
+                })).optional().describe('The planned rows. Required on the first call; omit later to keep them, since built flows fill in their real steps by themselves. Later, a row you send replaces the row with the same id; a new id is added at the end.'),
             }),
             execute: async (input) => {
                 const flowName = input.flowName ?? currentPlan?.flowName
                 const tagline = input.tagline ?? currentPlan?.tagline
                 const iconName = input.iconName ?? currentPlan?.iconName
                 const sentRows = isNil(input.steps) || input.steps.length === 0 ? undefined : input.steps
-                const rows = sentRows ?? (plannedRows.length > 0 || builtFlows.size > 0 ? plannedRows : undefined)
+                const rows = isNil(sentRows)
+                    ? (plannedRows.length > 0 || builtFlows.size > 0 ? plannedRows : undefined)
+                    : mergeRows({ current: plannedRows, sent: sentRows })
                 if (isNil(flowName) || isNil(tagline) || isNil(iconName) || isNil(rows)) {
                     return { ok: false, error: FIRST_CARD_FIELDS_NOTE }
                 }
@@ -272,7 +285,37 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
             },
         }),
     }
-    return { tools, onFlowToolResult }
+    const withPlanStepIds = (mcpTools: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(mcpTools).map(([name, mcpTool]) => [
+        name,
+        FLOW_CREATING_TOOLS.has(name) && isObject(mcpTool) && toolHasExecute(mcpTool) ? withPlanStepId({ mcpTool, flowRowIds }) : mcpTool,
+    ]))
+    return { tools, onFlowToolResult, withPlanStepIds }
+}
+
+function withPlanStepId({ mcpTool, flowRowIds }: { mcpTool: Record<string, unknown> & { execute: (args: unknown, options?: ToolExecutionOptions<undefined>) => Promise<unknown> }, flowRowIds: () => string[] }): Record<string, unknown> {
+    const original = asSchema(mcpTool['inputSchema'] as Parameters<typeof asSchema>[0])
+    const execute = mcpTool.execute.bind(mcpTool)
+    return Object.assign({}, mcpTool, {
+        inputSchema: jsonSchema(async () => {
+            const base = plainJsonSchema<{ properties?: Record<string, unknown> }>(await original.jsonSchema)
+            const extra = plainJsonSchema<{ properties?: Record<string, unknown> }>(await PLAN_STEP_ID_SCHEMA.jsonSchema)
+            return { ...base, properties: { ...base.properties, ...extra.properties } }
+        }),
+        execute: async (args: unknown, options?: ToolExecutionOptions<undefined>) => {
+            const rowIds = flowRowIds()
+            const planStepId = isObject(args) ? args['planStepId'] : undefined
+            if (rowIds.length === 0 || (typeof planStepId === 'string' && (planStepId === NO_PLAN_STEP || rowIds.includes(planStepId)))) {
+                return execute(args, options)
+            }
+            return { isError: true, content: [{ type: 'text', text: `Set planStepId to the build card row this flow is for: ${rowIds.map((rowId) => `"${rowId}"`).join(', ')}, or "${NO_PLAN_STEP}" for a flow with no row. Nothing was built.` }] }
+        },
+    })
+}
+
+function mergeRows({ current, sent }: { current: PlannedRow[], sent: PlannedRow[] }): PlannedRow[] {
+    const sentById = new Map(sent.map((row) => [row.id, row]))
+    const kept = current.map((row) => sentById.get(row.id) ?? row)
+    return [...kept, ...sent.filter((row) => !current.some((existing) => existing.id === row.id))]
 }
 
 export function createStructuredOutputTool({ fields, capture }: {
@@ -347,7 +390,7 @@ function keepProblems({ previous, built, editedStepName }: { previous: BuiltFlow
     }
 }
 
-function withBuiltRows({ plan, builtFlows, plannedRows, links = new Map() }: { plan: BuildPlanEvent, builtFlows: BuiltFlow[], plannedRows: PlannedRow[], links?: Map<string, string> }): BuildPlanEvent {
+function withBuiltRows({ plan, builtFlows, plannedRows, links = { byRow: new Map(), declared: new Set() } }: { plan: BuildPlanEvent, builtFlows: BuiltFlow[], plannedRows: PlannedRow[], links?: PlanLinks }): BuildPlanEvent {
     const [firstFlow] = builtFlows
     if (isNil(firstFlow)) {
         return plan
@@ -363,7 +406,7 @@ function withBuiltRows({ plan, builtFlows, plannedRows, links = new Map() }: { p
         const rowStatus = status(flow.steps.every((step) => step.done))
         return { id: flow.flowId, flowId: flow.flowId, label: flow.name, status: rowStatus, ...spreadIfDefined('error', rowStatus === 'failed' ? flow.steps.find((step) => !step.done)?.problem : undefined) }
     }
-    const steps = plannedRows.some((row) => !isNil(row.flowName) || !isNil(row.flowId))
+    const steps = plannedRows.some((row) => !isNil(row.flowName))
         ? plannedFlowRows({ plannedRows, builtFlows, flowRow, phase: plan.phase, links: linkRows({ plannedRows, builtFlows, links }) })
         : builtFlows.length === 1
             ? firstFlow.steps.map((step, index): BuildPlanStep => {
@@ -381,72 +424,47 @@ function withBuiltRows({ plan, builtFlows, plannedRows, links = new Map() }: { p
     }
 }
 
-function linkRows({ plannedRows, builtFlows, links }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], links: Map<string, string> }): Map<string, string> {
+function linkRows({ plannedRows, builtFlows, links }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], links: PlanLinks }): Map<string, string> {
+    const flowRows = plannedRows.filter((row) => !isNil(row.flowName))
     const next = new Map<string, string>()
-    const taken = new Set<string>()
-    const claim = (rowId: string, flowId: string | undefined): void => {
-        if (!isNil(flowId) && !next.has(rowId) && !taken.has(flowId) && builtFlows.some((flow) => flow.flowId === flowId)) {
-            next.set(rowId, flowId)
-            taken.add(flowId)
+    flowRows.forEach((row) => {
+        const flowId = links.byRow.get(row.id)
+        if (!isNil(flowId) && builtFlows.some((flow) => flow.flowId === flowId)) {
+            next.set(row.id, flowId)
         }
-    }
-    const flowRows = distinctFlowRows(plannedRows)
-    flowRows.forEach((row) => claim(row.id, row.flowId))
-    flowRows.forEach((row) => claim(row.id, links.get(row.id)))
-    for (const normalise of [(name: string): string => name.trim(), comparableName]) {
-        flowRows.forEach((row) => claim(row.id, builtFlows.find((flow) => !taken.has(flow.flowId) && !isNil(row.flowName) && normalise(flow.name) === normalise(row.flowName))?.flowId))
-    }
+    })
+    const taken = new Set(next.values())
+    flowRows.filter((row) => !links.byRow.has(row.id)).forEach((row) => {
+        const flow = [...builtFlows].reverse().find((candidate) => !taken.has(candidate.flowId) && !links.declared.has(candidate.flowId) && candidate.name.trim() === row.flowName?.trim())
+        if (!isNil(flow)) {
+            next.set(row.id, flow.flowId)
+            taken.add(flow.flowId)
+        }
+    })
     return next
 }
 
-function distinctFlowRows(plannedRows: PlannedRow[]): PlannedRow[] {
-    const seen = new Set<string>()
-    return plannedRows.filter((row) => {
-        const key = isNil(row.flowName) ? undefined : comparableName(row.flowName)
-        if (isNil(key) || seen.has(key)) {
-            return isNil(key) && !isNil(row.flowId)
-        }
-        seen.add(key)
-        return true
-    })
-}
-
 function plannedFlowRows({ plannedRows, builtFlows, flowRow, phase, links }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], flowRow: (flow: BuiltFlow) => BuildPlanStep, phase: BuildPlanEvent['phase'], links: Map<string, string> }): BuildPlanStep[] {
-    const flowRows = new Set(distinctFlowRows(plannedRows))
-    const planned = plannedRows.flatMap(({ id, label, status, flowName, flowId }): BuildPlanStep[] => {
+    const planned = plannedRows.flatMap(({ id, label, status, flowName }): BuildPlanStep[] => {
         const flow = builtFlows.find((candidate) => candidate.flowId === links.get(id))
         if (!isNil(flow)) {
             return [flowRow(flow)]
         }
-        if (isNil(flowName) && isNil(flowId)) {
+        if (isNil(flowName)) {
             return [{ id, label, status: phase === 'done' ? 'done' : status }]
         }
-        if (![...flowRows].some((row) => row.id === id)) {
-            return []
-        }
-        return [{ id, label, status: unbuiltStatus({ phase, status }), ...spreadIfDefined('flowName', flowName) }]
+        return phase === 'done' ? [] : [{ id, label, status: unbuiltStatus({ phase, status }), flowName }]
     })
     const linked = new Set(links.values())
     return [...planned, ...builtFlows.filter((flow) => !linked.has(flow.flowId)).map(flowRow)]
 }
 
 function unbuiltStatus({ phase, status }: { phase: BuildPlanEvent['phase'], status: BuildPlanStep['status'] }): BuildPlanStep['status'] {
-    if (phase === 'done') {
-        return 'failed'
-    }
-    return phase === 'failed' || status === 'done' ? 'pending' : status
-}
-
-function unplannedFlowNote({ flowId, rowIds }: { flowId: string, rowIds: string[] }): string {
-    return `Flow ${flowId} matches no planned row by name, so the card shows it as its own row. If it is the flow for one of the rows ${rowIds.map((rowId) => `"${rowId}"`).join(', ')}, call ap_set_build_plan with that row's flowId set to "${flowId}".`
+    return phase === 'failed' || status === 'done' || status === 'failed' ? 'pending' : status
 }
 
 function nonBlank(value: unknown): string | undefined {
     return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
-function comparableName(name: string): string {
-    return name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
 function readableLabel(name: string): string {
@@ -460,6 +478,12 @@ function readableLabel(name: string): string {
 const REPEATED_CALL_NOTE = 'Same call as before, same answer. Change where, search or offset.'
 const FIRST_CARD_FIELDS_NOTE = 'No build card is showing yet, so this first call needs flowName, tagline, iconName and steps. Send them all once; later calls only need what changed.'
 const MISSING_CARD_NOTE = 'No build card is showing. Call ap_set_build_plan now with phase "building", a short flowName, tagline and iconName; its rows fill in from what you build.'
+
+const NO_PLAN_STEP = 'none'
+const FLOW_CREATING_TOOLS = new Set(['ap_build_flow', 'ap_create_flow'])
+const PLAN_STEP_ID_SCHEMA = asSchema(z.object({
+    planStepId: z.string().optional().describe(`Required while the build card has flow rows: the id of the row this flow is for. Use "${NO_PLAN_STEP}" only for a helper flow with no row.`),
+}))
 
 const TOOLS_WITHOUT_SETUP_TEXT = new Set(['ap_add_step', 'ap_delete_step', 'ap_update_step', 'ap_update_trigger'])
 
@@ -480,7 +504,12 @@ export const buildPlanSync = {
 
 type BuildPlanStep = BuildPlanEvent['steps'][number]
 
-type PlannedRow = BuildPlanStep & { flowName?: string, flowId?: string }
+type PlannedRow = BuildPlanStep & { flowName?: string }
+
+type PlanLinks = {
+    byRow: Map<string, string>
+    declared: Set<string>
+}
 
 type BuiltStep = { name?: string, label: string, done: boolean, problem?: string }
 

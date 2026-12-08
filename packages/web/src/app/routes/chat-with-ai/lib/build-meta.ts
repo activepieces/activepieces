@@ -15,7 +15,9 @@ export function buildMeta({
   if (total === 0) return flows ? t('New flows') : t('New flow');
 
   if (build.phase === 'done') {
-    const failed = build.steps.filter((s) => s.status === 'failed').length;
+    const failed = build.steps.filter(
+      (s) => !!s.flowId && s.status === 'failed',
+    ).length;
     return flows
       ? [
           t('{count, plural, =1 {1 new flow} other {# new flows}}', {
