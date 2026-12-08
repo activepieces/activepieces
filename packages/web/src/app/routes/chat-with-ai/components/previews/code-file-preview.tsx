@@ -14,11 +14,13 @@ export function CodeFilePreview({
   language,
   label,
   fileName = 'snippet',
+  defaultOpen,
 }: {
   code: string;
   language: string;
   label?: string;
   fileName?: string;
+  defaultOpen?: boolean;
 }) {
   const languageName = previewUtils.languageLabel(language);
   const lines = previewUtils.countLines(code);
@@ -29,6 +31,7 @@ export function CodeFilePreview({
 
   return (
     <ArtifactCard
+      defaultOpen={defaultOpen}
       icon={Code2}
       title={label ?? languageName ?? t('Code')}
       meta={cardMeta.join([label ? languageName : undefined, size])}

@@ -286,6 +286,29 @@ function formatBytes(bytes: number): string {
   }`;
 }
 
+/* The card hugs the image: as wide as the image shown at most 480 tall,
+   never past 480 wide, never under 320 so the header fits. */
+function imageCardWidth(natural: ImageSize | null): number {
+  if (!natural || natural.width === 0 || natural.height === 0) {
+    return MAX_CARD_WIDTH;
+  }
+  const shownWidth = Math.min(
+    natural.width,
+    (natural.width * MAX_IMAGE_HEIGHT) / natural.height,
+  );
+  return Math.round(
+    Math.min(
+      MAX_CARD_WIDTH,
+      Math.max(MIN_CARD_WIDTH, shownWidth + CARD_CHROME),
+    ),
+  );
+}
+
+const MAX_CARD_WIDTH = 480;
+const MIN_CARD_WIDTH = 320;
+const MAX_IMAGE_HEIGHT = 480;
+const CARD_CHROME = 34;
+
 function parseJsonSafe(
   code: string,
 ): { ok: true; value: unknown } | { ok: false } {
@@ -324,9 +347,31 @@ function detectFileKind(mediaType: string, fileName: string): FileKind {
   ) {
     return 'markdown';
   }
+  if (CODE_EXTENSIONS.has(ext)) return 'code';
   if (mt === 'text/plain' || ext === 'txt') return 'text';
   return 'binary';
 }
+
+const CODE_EXTENSIONS = new Set([
+  'py',
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'sql',
+  'sh',
+  'yaml',
+  'yml',
+  'go',
+  'rs',
+  'rb',
+  'php',
+  'java',
+  'kt',
+  'css',
+  'scss',
+  'xml',
+]);
 
 function isLikelyDocument(text: string): boolean {
   const trimmed = text.trimStart();
@@ -359,7 +404,9 @@ export const previewUtils = {
   htmlTitle,
   isRenderableSvg,
   formatBytes,
+  imageCardWidth,
   detectFileKind,
+  fileExtension,
   baseFileName,
   isLikelyDocument,
 };
@@ -380,6 +427,8 @@ export type EmailParts = {
   body: string;
 };
 
+export type ImageSize = { width: number; height: number };
+
 export type TableData = {
   headers: string[];
   rows: string[][];
@@ -391,6 +440,7 @@ export type FileKind =
   | 'csv'
   | 'json'
   | 'markdown'
+  | 'code'
   | 'text'
   | 'binary';
 

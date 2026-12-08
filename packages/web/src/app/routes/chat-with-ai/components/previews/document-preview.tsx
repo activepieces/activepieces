@@ -14,11 +14,13 @@ export function DocumentPreview({
   label,
   fileName = 'document',
   streaming = false,
+  defaultOpen,
 }: {
   markdown: string;
   label?: string;
   fileName?: string;
   streaming?: boolean;
+  defaultOpen?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const doc = useMemo(() => previewUtils.splitDocument(markdown), [markdown]);
@@ -32,6 +34,7 @@ export function DocumentPreview({
 
   return (
     <ArtifactCard
+      defaultOpen={defaultOpen}
       icon={FileText}
       title={label ?? doc.title ?? t('Document')}
       meta={cardMeta.join([
