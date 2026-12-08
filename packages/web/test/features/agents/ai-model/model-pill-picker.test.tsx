@@ -161,6 +161,7 @@ describe('ModelPillPicker', () => {
 
     renderPicker(vi.fn(), withComposer);
     click('heavy');
+    expect(document.activeElement === composer()).toBe(true);
     await settle();
     expect(pickerIsOpen()).toBe(false);
     expect(document.activeElement === composer()).toBe(true);
