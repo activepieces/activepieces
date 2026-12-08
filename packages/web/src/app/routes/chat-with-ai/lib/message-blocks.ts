@@ -321,7 +321,9 @@ export function buildMessageBlocks({
   });
 
   return {
-    blocks: groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming)),
+    blocks: groupAdjacentCards(
+      groupBuildBlocks(dropSupersededRefusals(cleaned), isStreaming),
+    ),
     hasContent: hasText,
     sources,
     approvalShowingId,
@@ -443,6 +445,23 @@ function taskRows({
     output: outputs[index],
     subject,
   }));
+}
+
+function dropSupersededRefusals(blocks: MessageBlock[]): MessageBlock[] {
+  return blocks.filter((block, index) => {
+    if (block.kind !== 'platform-write' || block.outcome.kind !== 'refused') {
+      return true;
+    }
+    const refusedPage = block.outcome.page;
+    return !blocks
+      .slice(index + 1)
+      .some(
+        (later) =>
+          later.kind === 'platform-write' &&
+          later.outcome.kind === 'done' &&
+          later.outcome.summary.page === refusedPage,
+      );
+  });
 }
 
 // Several genuine outcomes in a row (e.g. a handful of individual writes) would
