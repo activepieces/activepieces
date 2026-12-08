@@ -38,6 +38,16 @@ function summary({ risk, page, headline, done, verb, consequences = [], groups =
     return { v: 1, risk, headline, done, verb, consequences: effects, warning: warning && effects.length > 0, groups: kept, page }
 }
 
+function settingsHeadline({ rows, params = {}, keys }: { rows: AdminChangeRow[], params?: Record<string, string>, keys: SettingKeys }): Pick<AdminChangeSummary, 'headline' | 'done'> {
+    const [only] = rows
+    if (rows.length !== 1 || isNil(only)) {
+        return { headline: text(keys.many[0], { ...params, count: rows.length }), done: text(keys.many[1], { ...params, count: rows.length }) }
+    }
+    const [headline, done] = only.to.type !== 'switch' ? keys.change : only.to.on ? keys.on : keys.off
+    const filled = { ...params, setting: { key: only.label.key } }
+    return { headline: text(headline, filled), done: text(done, filled) }
+}
+
 function list(items: (string | AdminChangeText)[]): AdminChangeValue {
     return { type: 'list', items: items.slice(0, MAX_LIST_ITEMS), total: items.length }
 }
@@ -68,6 +78,7 @@ export const kit = {
     row,
     group,
     summary,
+    settingsHeadline,
     list,
     refuse,
     found,
@@ -84,8 +95,17 @@ export const kit = {
     defined: <T>(value: T | undefined, map: (value: T) => AdminChangeValue): AdminChangeValue | undefined => value === undefined ? undefined : map(value),
 }
 
+export const SETTING_KEYS: SettingKeys = {
+    change: [adminChangeText.changeSetting, adminChangeText.changedSetting],
+    on: [adminChangeText.turnOnSetting, adminChangeText.turnedOnSetting],
+    off: [adminChangeText.turnOffSetting, adminChangeText.turnedOffSetting],
+    many: [adminChangeText.changeSettings, adminChangeText.changedSettings],
+}
+
 const MAX_LIST_ITEMS = 50
 const MAX_ROWS = 3
+
+type SettingKeys = Record<'change' | 'on' | 'off' | 'many', [string, string]>
 
 type SummaryParams = {
     risk: AdminChangeRisk

@@ -1,5 +1,5 @@
 import { adminChangeMeaning, AdminChangeSummary, adminChangeText, AIProviderName, apId } from '@activepieces/core-utils'
-import { AiToolCapability, AiToolProvider, FlowTriggerType, PackageType, PieceType } from '@activepieces/shared'
+import { AiToolCapability, AiToolProvider, FlowTriggerType, PackageType, PieceType, ProjectType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { encryptUtils } from '../../../../src/app/helper/encryption'
@@ -7,7 +7,7 @@ import { adminChange } from '../../../../src/app/mcp/platform-admin/admin-change
 import { platformAdminApi } from '../../../../src/app/mcp/platform-admin/platform-admin-api'
 import { platformAdminWrites } from '../../../../src/app/mcp/platform-admin/platform-admin-tools'
 import { db } from '../../../helpers/db'
-import { createMockApiKey, createMockFlow, createMockFlowVersion, createMockPieceMetadata, mockAndSaveAIProvider } from '../../../helpers/mocks'
+import { createMockApiKey, createMockFlow, createMockFlowVersion, createMockPieceMetadata, createMockProject, mockAndSaveAIProvider } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment } from '../../../helpers/test-setup'
 
@@ -23,6 +23,42 @@ beforeEach(async () => {
 })
 
 describe('describing a platform admin write before asking', () => {
+    it('blocks project plan fields the server silently ignores', async () => {
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { plan: { pieces: ['@activepieces/piece-slack'], piecesFilterType: 'ALLOWED' } } })
+        expect(refusalText(described)).toContain('have no effect')
+    })
+
+    it('refuses to rename a personal project, which the server would silently skip', async () => {
+        const personal = createMockProject({ platformId: ctx.platform.id, ownerId: ctx.user.id, type: ProjectType.PERSONAL, displayName: 'Mo’s project' })
+        await db.save('project', personal)
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/projects/${personal.id}`, body: { displayName: 'Renamed' } })
+        expect(refusalText(described)).toContain('can\'t be renamed')
+    })
+
+    it('describes a rename by names, from the current value, without running it', async () => {
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { displayName: 'Northwind Ops' } })
+        const summary = summaryOf(described)
+        expect(summary.headline).toEqual({ key: adminChangeText.renameProject, params: { project: ctx.project.displayName, name: 'Northwind Ops' } })
+        expect(summary.groups[0].rows[0]).toMatchObject({ from: { type: 'text', text: ctx.project.displayName }, to: { type: 'text', text: 'Northwind Ops' } })
+        expect(JSON.stringify(summary)).not.toContain(ctx.project.id)
+        expect(await db.findOneBy('project', { id: ctx.project.id })).toMatchObject({ displayName: ctx.project.displayName })
+    })
+
+    it('refuses a change that changes nothing', async () => {
+        const described = await describeWrite({ method: 'POST', path: `/api/v1/projects/${ctx.project.id}`, body: { displayName: ctx.project.displayName } })
+        expect(refusalText(described)).toContain('Nothing would change')
+    })
+
+    it('refuses theme colors that would wipe colors the admin pages cannot set back', async () => {
+        await db.update('platform', ctx.platform.id, { themeColors: { primary: { dark: '#4c2bb0' }, status: { danger: '#dc2626' } } })
+        const wipes = await describeWrite({ method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, body: { themeColors: { status: { danger: '#991b1b' } } } })
+        expect(refusalText(wipes)).toContain('themeColors replaces every theme color')
+
+        const keeps = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, body: { themeColors: { primary: { dark: '#4c2bb0' }, status: { danger: '#991b1b' } } } }))
+        expect(keeps.headline.key).toBe(adminChangeText.changeColors)
+        expect(keeps.groups[0].rows).toEqual([{ label: { key: adminChangeText.dangerColor }, from: { type: 'color', hex: '#dc2626' }, to: { type: 'color', hex: '#991b1b' } }])
+    })
+
     it('describes revoking an API key by name and masked tail, never its id', async () => {
         const key = createMockApiKey({ platformId: ctx.platform.id, displayName: 'Zapier sync' })
         await db.save('api_key', key)
@@ -134,25 +170,11 @@ describe('describing a platform admin write before asking', () => {
 
     it('has a change template for every write the chat can reach', () => {
         const missing = platformAdminApi.exposedRoutes()
-            .filter((route) => route.method !== 'GET' && !adminChange.hasTemplate(route) && !DESCRIBED_IN_NEXT_PR.includes(`${route.method} ${route.url}`))
+            .filter((route) => route.method !== 'GET' && !adminChange.hasTemplate(route))
             .map((route) => `${route.method} ${route.url}`)
         expect(missing, 'Add a template in src/app/mcp/platform-admin/admin-change/ so the admin card can describe this write').toEqual([])
     })
 })
-
-const DESCRIBED_IN_NEXT_PR = [
-    'POST /api/v1/platforms/:id',
-    'POST /api/v1/platform-configurations',
-    'POST /api/v1/ai-providers/:id',
-    'POST /api/v1/platform-model-tiers',
-    'POST /api/v1/platform-model-tiers/reorder',
-    'POST /api/v1/platform-model-tiers/:id',
-    'POST /api/v1/projects/:id',
-    'POST /api/v1/piece-sets/:id',
-    'POST /api/v1/piece-sets/:id/projects',
-    'POST /api/v1/worker-groups/assignments/projects',
-    'POST /api/v1/worker-groups/assignments/flows',
-]
 
 function tierRow(fields: Record<string, unknown>): Record<string, unknown> {
     return { id: apId(), created: new Date().toISOString(), updated: new Date().toISOString(), platformId: ctx.platform.id, description: null, isDefault: false, isFast: false, thinkingBudget: null, ...fields }

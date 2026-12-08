@@ -3,12 +3,14 @@ import { FastifyReply, FastifyRequest } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { AdminChangeRefusal, AdminChangeTemplate } from './admin-change-kit'
 import { aiTemplates } from './ai-templates'
+import { generalTemplates } from './general-templates'
 import { pieceTemplates } from './piece-templates'
 import { projectTemplates } from './project-templates'
 import { securityTemplates } from './security-templates'
 import { workerTemplates } from './worker-templates'
 
 const TEMPLATES: Record<string, AdminChangeTemplate> = {
+    ...generalTemplates,
     ...aiTemplates,
     ...projectTemplates,
     ...pieceTemplates,
