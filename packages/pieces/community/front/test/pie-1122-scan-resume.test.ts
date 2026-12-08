@@ -417,6 +417,46 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         })
     }
 
+    for (const creationOrder of [false, true]) {
+        it(`fires a late event behind a page of seen new events when the first scan restarts after 5 link failures (${creationOrder ? 'creation order' : 'emitted_at order'})`, async () => {
+            vendor.creationOrder = creationOrder
+            const enableSeconds = clockMs / 1000
+            vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: enableSeconds - 60, conversation: { id: 'cnv' } }))
+            vendor.visible = 900
+            const store = createStore()
+            await trigger.onEnable(ctx(store))
+            clockMs += 60_000
+            for (let i = 0; i < 20; i++) {
+                vendor.events.push({ id: `new_${i}`, type: 'inbound', emitted_at: clockMs / 1000 + i, conversation: { id: 'cnv' } })
+            }
+            vendor.visible = vendor.events.length
+            const seen: string[] = (await trigger.run(ctx(store))).map(idOf)
+            expect(seen.length).toBe(20)
+            expect(typeof rawCursor(store)['baselineNextUrl']).toBe('string')
+            vendor.failLinks = true
+            if (creationOrder) {
+                vendor.events.splice(900, 0, { id: 'late', type: 'inbound', emitted_at: enableSeconds - 30, conversation: { id: 'cnv' } })
+            }
+            else {
+                vendor.events.push({ id: 'late', type: 'inbound', emitted_at: enableSeconds - 30, conversation: { id: 'cnv' } })
+            }
+            vendor.visible = vendor.events.length
+            for (let i = 0; i < 7; i++) {
+                clockMs += 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            vendor.failLinks = false
+            for (let i = 0; i < 10; i++) {
+                clockMs += 5 * 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            expect(seen.filter((id) => id === 'late').length).toBe(1)
+            expect(seen.filter((id) => id.startsWith('old_'))).toEqual([])
+            expect(seen.length).toBe(21)
+            expect(rawCursor(store)['baselineNextUrl']).toBeUndefined()
+        })
+    }
+
     it('fires a new event that arrives while the first scan is still running, and no existing ones', async () => {
         const nowSeconds = clockMs / 1000
         vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))

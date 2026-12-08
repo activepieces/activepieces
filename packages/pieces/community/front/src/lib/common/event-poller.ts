@@ -198,7 +198,7 @@ async function baselineState({ auth, filter, propsKey }: {
   if (complete) {
     return { propsKey, ...pruned, caughtUp: true, lastFullScanMs: Date.now() };
   }
-  return nextUrl !== null && isFrontApiUrl(nextUrl) ? { propsKey, ...pruned, caughtUp: false, baselineNextUrl: nextUrl, baselineStartedMs: Date.now() } : { propsKey, ...pruned, caughtUp: false };
+  return nextUrl !== null && isFrontApiUrl(nextUrl) ? { propsKey, ...pruned, caughtUp: false, baselineNextUrl: nextUrl, baselineOldestMs: oldestReadMs ?? startFloorMs } : { propsKey, ...pruned, caughtUp: false };
 }
 
 async function readState({ store, propsKey, adoptAnyProps = false }: {
@@ -309,13 +309,13 @@ async function continueBaseline({ auth, store, filter, state, baselineNextUrl }:
   const failedRead: ScanResult = { events: [], complete: false, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: baselineNextUrl };
   const restarting = (state.baselineFailures ?? 0) >= MAX_BASELINE_LINK_FAILURES || !isFrontApiUrl(baselineNextUrl);
   if (restarting) {
-    console.warn('Front trigger: the first scan\'s next-page link kept failing; the first scan restarts from the newest event that existed when the trigger was enabled.');
+    console.warn('Front trigger: the first scan\'s next-page link kept failing; the first scan restarts at the oldest event it had already read, so events listed later with a newer emitted_at still fire.');
   }
   const rest = await scanWindow({
     auth,
     filter: baseFilter,
     floorMs: state.floorMs,
-    ...(restarting ? { beforeMs: (state.baselineStartedMs ?? Date.now()) + 1 } : { startUrl: baselineNextUrl }),
+    ...(restarting ? { beforeMs: (state.baselineOldestMs ?? state.floorMs + 1) + 1 } : { startUrl: baselineNextUrl }),
     delivered: state.delivered,
     deadline,
     maxPages: MAX_RESUME_PAGES_PER_POLL,
@@ -337,9 +337,9 @@ async function continueBaseline({ auth, store, filter, state, baselineNextUrl }:
   };
   const nextBaselineUrl = !rest.complete && rest.nextUrl !== null && isFrontApiUrl(rest.nextUrl) ? rest.nextUrl : undefined;
   const pruned = pruneDelivered({ delivered, floorMs: state.floorMs, held: true });
-  const { baselineNextUrl: _previousUrl, baselineFailures: _previousFailures, baselineStartedMs, ...withoutBaseline } = state;
+  const { baselineNextUrl: _previousUrl, baselineFailures: _previousFailures, baselineOldestMs, ...withoutBaseline } = state;
   const base: FrontState = { ...withoutBaseline, ...pruned, caughtUp: false, lastFullScanMs: undefined };
-  const pending: FrontState = nextBaselineUrl === undefined ? base : { ...base, baselineNextUrl: nextBaselineUrl, ...(baselineStartedMs === undefined ? {} : { baselineStartedMs }) };
+  const pending: FrontState = nextBaselineUrl === undefined ? base : { ...base, baselineNextUrl: nextBaselineUrl, ...(baselineOldestMs === undefined ? {} : { baselineOldestMs }) };
   await writeState({ store, state: failures > 0 && nextBaselineUrl !== undefined ? { ...pending, baselineFailures: failures } : pending });
   return taken.filter((item) => isMatch({ event: item.event, filter })).map((item) => item.event);
 }
@@ -497,7 +497,7 @@ type FrontState = {
   resumeBeforeMs?: number;
   resumeNextUrl?: string;
   baselineNextUrl?: string;
-  baselineStartedMs?: number;
+  baselineOldestMs?: number;
   baselineFailures?: number;
   caughtUp?: boolean;
   lastFullScanMs?: number;
