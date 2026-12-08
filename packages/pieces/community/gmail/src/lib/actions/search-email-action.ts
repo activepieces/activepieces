@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { gmailAuth, createGoogleClient } from '../auth';
 import { gmail as googleGmail } from '@googleapis/gmail';
-import { convertAttachment, parseStream } from '../common/data';
+import { convertAttachment, parseRawMessage } from '../common/data';
 import { GmailProps } from '../common/props';
 import { gmailSearchMailActionOutputSchema } from '../output-schemas';
 
@@ -208,11 +208,8 @@ export const gmailSearchMailAction = createAction({
               format: 'raw',
             });
 
-            const parsedMailResponse = await parseStream(
-              Buffer.from(
-                rawMailResponse.data.raw as string,
-                'base64'
-              ).toString('utf-8')
+            const parsedMailResponse = await parseRawMessage(
+              rawMailResponse.data.raw as string
             );
 
             return {

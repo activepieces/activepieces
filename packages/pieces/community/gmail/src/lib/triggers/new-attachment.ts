@@ -9,7 +9,7 @@ import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient, GmailAuthValue } from '../auth';
 import { gmail as googleGmail } from '@googleapis/gmail';
 import {
-  parseStream,
+  parseRawMessage,
   convertAttachment,
   getFirstFiveOrAll,
 } from '../common/data';
@@ -150,10 +150,8 @@ async function pollRecentMessages({
         format: 'raw',
       });
 
-      const parsedMailResponse = await parseStream(
-        Buffer.from(rawMailResponse.data.raw as string, 'base64').toString(
-          'utf-8'
-        )
+      const parsedMailResponse = await parseRawMessage(
+        rawMailResponse.data.raw as string
       );
 
       const { attachments, ...restOfParsedMailResponse } = parsedMailResponse;

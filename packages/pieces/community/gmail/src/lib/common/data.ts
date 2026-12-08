@@ -1,4 +1,4 @@
-import { FilesService } from '@activepieces/pieces-framework';
+import { FilesService, isNil, tryCatch } from '@activepieces/pieces-framework';
 import {
   GmailLabel,
   GmailThread,
@@ -80,7 +80,46 @@ export const GmailRequests = {
   },
 };
 
-export async function parseStream(stream: any) {
+export async function parseRawMessage(raw: string) {
+  const parsed = await parseStream(Buffer.from(raw, 'base64'));
+  return { ...parsed, headers: Object.fromEntries(parsed.headers) };
+}
+
+export async function convertAttachment(
+  attachments: Attachment[],
+  files: FilesService
+) {
+  return Promise.all(
+    attachments.map(async (attachment) => {
+      const fileName = attachment.filename ?? `attachment-${Date.now()}`;
+      const details = {
+        fileName,
+        mimeType: attachment.contentType,
+        size: attachment.size,
+      };
+      const { data, error } = await tryCatch(() =>
+        files.write({ fileName, data: attachment.content })
+      );
+      if (isNil(error)) {
+        return { ...details, data };
+      }
+      if (isFileTooLargeError(error)) {
+        return { ...details, data: null, error: error.message };
+      }
+      throw error;
+    })
+  );
+}
+
+export function getFirstFiveOrAll(array: unknown[]) {
+  if (array.length <= 5) {
+    return array;
+  } else {
+    return array.slice(0, 5);
+  }
+}
+
+function parseStream(stream: Buffer) {
   return new Promise<ParsedMail>((resolve, reject) => {
     simpleParser(stream, (err, parsed) => {
       if (err) {
@@ -92,38 +131,18 @@ export async function parseStream(stream: any) {
   });
 }
 
-export async function convertAttachment(
-  attachments: Attachment[],
-  files: FilesService
-) {
-  const promises = attachments.map(async (attachment) => {
-    try {
-      const fileName = attachment.filename ?? `attachment-${Date.now()}`;
-      return {
-        fileName,
-        mimeType: attachment.contentType,
-        size: attachment.size,
-        data: await files.write({
-          fileName: fileName,
-          data: attachment.content,
-        }),
-      };
-    } catch (error) {
-      console.error(
-        `Failed to process attachment: ${attachment.filename}`,
-        error
-      );
-      return null;
-    }
-  });
-  const results = await Promise.all(promises);
-  return results.filter((result) => result !== null);
+function isFileTooLargeError(
+  error: unknown
+): error is { name: string; message: string } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    'message' in error &&
+    typeof error.name === 'string' &&
+    typeof error.message === 'string' &&
+    FILE_TOO_LARGE_ERRORS.includes(error.name)
+  );
 }
 
-export function getFirstFiveOrAll(array: unknown[]) {
-  if (array.length <= 5) {
-    return array;
-  } else {
-    return array.slice(0, 5);
-  }
-}
+const FILE_TOO_LARGE_ERRORS = ['FileSizeError', 'EngineFileTooLarge'];
