@@ -47,7 +47,7 @@ describe('previewUtils.detectPreviewKind', () => {
     expect(previewUtils.detectPreviewKind('xml', '<note></note>')).toBe('code');
     expect(previewUtils.detectPreviewKind('csv', 'a,b')).toBe('csv');
     expect(previewUtils.detectPreviewKind('email', 'Subject: hi')).toBe(
-      'email'
+      'email',
     );
     expect(previewUtils.detectPreviewKind('json', '{}')).toBe('json');
     expect(previewUtils.detectPreviewKind('markdown', '# Hi')).toBe('markdown');
@@ -71,7 +71,7 @@ describe('previewUtils.extractTableFromNode', () => {
 
   it('returns null when there are no rows', () => {
     expect(
-      previewUtils.extractTableFromNode({ type: 'element', tagName: 'div' })
+      previewUtils.extractTableFromNode({ type: 'element', tagName: 'div' }),
     ).toBeNull();
   });
 });
@@ -126,17 +126,17 @@ describe('previewUtils.detectFileKind', () => {
     expect(previewUtils.detectFileKind('text/html', 'a.html')).toBe('html');
     expect(previewUtils.detectFileKind('text/csv', 'a.csv')).toBe('csv');
     expect(
-      previewUtils.detectFileKind('text/tab-separated-values', 'a.tsv')
+      previewUtils.detectFileKind('text/tab-separated-values', 'a.tsv'),
     ).toBe('csv');
     expect(previewUtils.detectFileKind('application/json', 'a.json')).toBe(
-      'json'
+      'json',
     );
     expect(previewUtils.detectFileKind('text/markdown', 'a.md')).toBe(
-      'markdown'
+      'markdown',
     );
     expect(previewUtils.detectFileKind('text/plain', 'a.txt')).toBe('text');
     expect(previewUtils.detectFileKind('application/pdf', 'a.pdf')).toBe(
-      'binary'
+      'binary',
     );
   });
 
@@ -153,20 +153,20 @@ describe('previewUtils.detectFileKind', () => {
 describe('previewUtils.isLikelyDocument', () => {
   it('treats a titled multi-section article as a document', () => {
     const article = `# Donald Trump\n\n## Early life\n\n${'x'.repeat(
-      400
+      400,
     )}\n\n## Career\n\nmore text`;
     expect(previewUtils.isLikelyDocument(article)).toBe(true);
   });
 
   it('does not treat short or non-titled replies as documents', () => {
     expect(previewUtils.isLikelyDocument('Sure, here is the answer.')).toBe(
-      false
+      false,
     );
     expect(previewUtils.isLikelyDocument('# Hi\n\njust a line')).toBe(false);
     expect(
       previewUtils.isLikelyDocument(
-        `Here are your flows:\n\n## Section\n${'y'.repeat(500)}`
-      )
+        `Here are your flows:\n\n## Section\n${'y'.repeat(500)}`,
+      ),
     ).toBe(false);
   });
 });
@@ -199,7 +199,7 @@ describe('previewUtils.numericColumns', () => {
 
   it('keeps a column with no filled cells left-aligned', () => {
     expect(
-      previewUtils.numericColumns({ headers: ['Notes'], rows: [['']] })
+      previewUtils.numericColumns({ headers: ['Notes'], rows: [['']] }),
     ).toEqual([false]);
   });
 });
@@ -217,7 +217,7 @@ describe('previewUtils.jsonToTable', () => {
       previewUtils.jsonToTable([
         { name: 'Acme', score: 92 },
         { name: 'Globex', owner: null },
-      ])
+      ]),
     ).toEqual({
       headers: ['name', 'score', 'owner'],
       rows: [
