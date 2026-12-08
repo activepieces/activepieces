@@ -17,6 +17,7 @@ import { normalizePieceName } from '../lib/message-parsers';
 import { CardEnter } from './chat-ui/card-enter';
 import { cardMeta } from './chat-ui/card-meta';
 import { ChatStatusText } from './chat-ui/chat-status';
+import { fieldText } from './chat-ui/field-text';
 import {
   StatusCard,
   StatusCardHeader,
@@ -131,11 +132,7 @@ function isFlatObject(value: unknown): value is Record<string, unknown> {
   return (
     isObject(value) &&
     !Array.isArray(value) &&
-    Object.values(value).every((entry) =>
-      Array.isArray(entry)
-        ? entry.every((item) => !isObject(item) && !Array.isArray(item))
-        : !isObject(entry),
-    )
+    Object.values(value).every(fieldText.readable)
   );
 }
 
