@@ -300,7 +300,6 @@ function BuildCard({
                 <OpenInBuilderButton
                   projectId={projectId}
                   flowId={flowId}
-                  primary
                   disabled={flowLoading}
                 />
               </div>
@@ -330,12 +329,13 @@ function FlowRow({
   }) {
   const built = step.status === 'done' || step.status === 'failed';
   const flowId = built ? step.flowId : undefined;
+  const notBuilt = step.status === 'failed' && !step.flowId && !step.error;
   const query = useChatCardFlow({ flowId });
   const flow = query.data?.flow ?? null;
   return (
     <BuildStepRow
       {...rowProps}
-      step={step}
+      step={notBuilt ? { ...step, error: t('Not built') } : step}
       meta={
         flow && (
           <div className="flex items-center gap-1.5">
@@ -394,7 +394,6 @@ function FlowActions({
       <OpenInBuilderButton
         projectId={projectId}
         flowId={flowId}
-        primary={false}
         disabled={loading}
       />
       {canTurnOn && (
@@ -406,6 +405,7 @@ function FlowActions({
             state === 'on' && 'border border-gray-6 text-gray-11',
             loading && 'invisible',
           )}
+          loading={state === 'locked'}
           disabled={state !== 'ready' || !onSendPrompt || chatBusy}
           onClick={() => {
             if (!onSendPrompt) return;
@@ -479,22 +479,15 @@ function FlowAppLogos({
 function OpenInBuilderButton({
   projectId,
   flowId,
-  primary,
   disabled,
 }: {
   projectId: string;
   flowId: string;
-  primary: boolean;
   disabled: boolean;
 }) {
   const route = `/projects/${projectId}/flows/${flowId}`;
-  const className = cn(
-    'px-3.5',
-    primary
-      ? 'font-medium'
-      : 'border border-gray-6 text-gray-12 hover:bg-gray-3',
-  );
-  const variant = primary ? 'default' : 'ghost';
+  const className = 'border border-gray-6 px-3.5 text-gray-12 hover:bg-gray-3';
+  const variant = 'ghost';
   if (disabled) {
     return (
       <Button size="sm" variant={variant} className={className} disabled>
