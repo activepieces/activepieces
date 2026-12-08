@@ -269,12 +269,6 @@ function ChatBoxContent({
   const sendPrompt = useCallback((text: string): Promise<boolean> => {
     return handleSendRef.current(text).catch(() => false);
   }, []);
-  const replyCount = useMemo(
-    () =>
-      messages.filter((m) => m.role === 'assistant' && m.parts.length > 0)
-        .length,
-    [messages],
-  );
 
   const [hasInput, setHasInput] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
@@ -496,7 +490,6 @@ function ChatBoxContent({
                       isResumed={isLastStreamingAssistant && isResumedStream}
                       isLastMessage={isLastAssistant}
                       onSendPrompt={sendPrompt}
-                      replyCount={hasBuild ? replyCount : undefined}
                       chatBusy={hasBuild ? isStreaming : undefined}
                       chatFailed={hasBuild ? failed || wasCancelled : undefined}
                       claimedBuildIds={claimedBuilds}

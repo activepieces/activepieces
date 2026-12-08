@@ -15,10 +15,16 @@ export function buildMeta({
   if (total === 0) return flows ? t('New flows') : t('New flow');
 
   if (build.phase === 'done') {
+    const failed = build.steps.filter((s) => s.status === 'failed').length;
     return flows
-      ? t('New flows · {count, plural, =1 {1 flow} other {# flows}}', {
-          count: total,
-        })
+      ? [
+          t('{count, plural, =1 {1 new flow} other {# new flows}}', {
+            count: build.steps.filter((s) => s.status !== 'pending').length,
+          }),
+          failed > 0 && t('{count} failed', { count: failed }),
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : t('New flow · {count, plural, =1 {1 step} other {# steps}}', {
           count: total,
         });

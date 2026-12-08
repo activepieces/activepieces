@@ -52,7 +52,7 @@ export const ImageWithFallback = ({
           className={cn(
             bare
               ? 'h-full w-full object-contain'
-              : 'h-full w-full object-contain transition-opacity duration-150 motion-reduce:transition-none',
+              : 'h-full w-full object-contain transition-opacity duration-500',
             isLoading ? 'opacity-0' : 'opacity-100',
             imageClassName,
           )}
