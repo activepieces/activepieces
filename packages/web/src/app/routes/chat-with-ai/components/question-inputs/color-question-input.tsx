@@ -16,8 +16,6 @@ import { parseHex } from '../../lib/parse-hex';
 
 import { InputHint } from './input-hint';
 
-export const DEFAULT_COLOR = '#8142E3';
-
 export function ColorQuestionInput({
   value,
   presets,
@@ -218,15 +216,6 @@ export function colorSwatches(presets?: string[]): string[] {
   return unique.length > 0 ? unique : BOARD_SWATCHES;
 }
 
-const MAX_SWATCHES = 8;
-const BOARD_SWATCHES = [
-  DEFAULT_COLOR,
-  '#16A34A',
-  '#F97316',
-  '#DC2626',
-  '#2563EB',
-];
-
 function swatchName(hex: string): string {
   const names: Record<string, string> = {
     [DEFAULT_COLOR]: t('Purple'),
@@ -247,3 +236,13 @@ function isLight(hex: string): boolean {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(full.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 230;
 }
+
+export const DEFAULT_COLOR = '#8142E3';
+const MAX_SWATCHES = 8;
+const BOARD_SWATCHES = [
+  DEFAULT_COLOR,
+  '#16A34A',
+  '#F97316',
+  '#DC2626',
+  '#2563EB',
+];

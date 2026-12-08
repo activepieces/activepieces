@@ -196,6 +196,18 @@ describe('slider question', () => {
     expect(onSubmit).toHaveBeenCalledWith('- **How sure?** 0.8');
   });
 
+  it('steps an off-step default onto the step grid', () => {
+    const { onSubmit } = renderForm([
+      { ...SLIDER, min: 0, max: 100, step: 10, defaultValue: 25 },
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith('- **How many?** 40 deals');
+  });
+
   it('starts at the minimum when the question has no default', () => {
     const { onSubmit } = renderForm([RATIO]);
 

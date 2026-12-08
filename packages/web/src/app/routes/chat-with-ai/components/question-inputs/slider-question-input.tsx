@@ -27,13 +27,19 @@ export function SliderQuestionInput({
   const digits =
     Math.max(String(Math.trunc(min)).length, String(Math.trunc(max)).length) +
     (decimals > 0 ? decimals + 1 : 0);
-  const nudge = (delta: number) =>
+  const nudge = (delta: number) => {
+    const position = (value - min) / step;
+    const index =
+      delta > 0
+        ? Math.floor(position + 1e-9) + 1
+        : Math.ceil(position - 1e-9) - 1;
     onChange(
       Math.min(
         max,
-        Math.max(min, Number((value + delta * step).toFixed(decimals))),
+        Math.max(min, Number((min + index * step).toFixed(decimals))),
       ),
     );
+  };
 
   return (
     <div className="flex flex-col gap-3 @chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-6">

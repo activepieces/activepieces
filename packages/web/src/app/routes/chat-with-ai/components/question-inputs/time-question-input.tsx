@@ -15,8 +15,6 @@ import { parseTime } from '../../lib/parse-time';
 
 import { InputHint } from './input-hint';
 
-export const DEFAULT_TIME = '09:00';
-
 export function TimeQuestionInput({
   value,
   fieldId,
@@ -216,3 +214,5 @@ function formatTime(value: string): string {
     minute: '2-digit',
   }).format(new Date(2000, 0, 1, hours, minutes));
 }
+
+export const DEFAULT_TIME = '09:00';
