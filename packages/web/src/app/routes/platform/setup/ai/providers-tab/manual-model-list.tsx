@@ -18,9 +18,13 @@ export function ManualModelList({
   models,
   suggestedModelIds = [],
   tiersByModel = new Map(),
+  modelTypes,
+  emptyMessage,
   onChange,
 }: {
   models: ProviderModelConfig[];
+  modelTypes: AIProviderModelType[];
+  emptyMessage: string;
   suggestedModelIds?: string[];
   tiersByModel?: Map<string, string[]>;
   onChange: (models: ProviderModelConfig[]) => void;
@@ -73,11 +77,11 @@ export function ManualModelList({
           value={draftType}
           onValueChange={(value) => setDraftType(modelTypeOf(value))}
         >
-          <SelectTrigger className="w-28 shrink-0" aria-label={t('Model Type')}>
+          <SelectTrigger className="w-32 shrink-0" aria-label={t('Model Type')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {Object.values(AIProviderModelType).map((type) => (
+            {modelTypes.map((type) => (
               <SelectItem key={type} value={type}>
                 {modelTypeLabel(type)}
               </SelectItem>
@@ -91,9 +95,7 @@ export function ManualModelList({
       </div>
       {models.length === 0 ? (
         <p className="border-t border-gray-6 p-4 text-sm text-gray-11">
-          {t(
-            'This provider cannot list models automatically — add the model ids you want to expose.',
-          )}
+          {emptyMessage}
         </p>
       ) : (
         <div className="flex flex-col border-t border-gray-6">
@@ -119,7 +121,13 @@ export function ManualModelList({
                   onChange(
                     models.map((current) =>
                       current.modelId === model.modelId
-                        ? { ...current, modelType: toggleModelType(current) }
+                        ? {
+                            ...current,
+                            modelType: nextModelType({
+                              modelType: current.modelType,
+                              modelTypes,
+                            }),
+                          }
                         : current,
                     ),
                   )
@@ -153,17 +161,28 @@ export function ManualModelList({
 }
 
 function modelTypeOf(value: string): AIProviderModelType {
-  return value === AIProviderModelType.IMAGE
-    ? AIProviderModelType.IMAGE
-    : AIProviderModelType.TEXT;
+  return (
+    Object.values(AIProviderModelType).find((type) => type === value) ??
+    AIProviderModelType.TEXT
+  );
 }
 
 function modelTypeLabel(modelType: AIProviderModelType): string {
-  return modelType === AIProviderModelType.IMAGE ? t('Image') : t('Text');
+  return MODEL_TYPE_LABELS[modelType]();
 }
 
-function toggleModelType(model: ProviderModelConfig): AIProviderModelType {
-  return model.modelType === AIProviderModelType.IMAGE
-    ? AIProviderModelType.TEXT
-    : AIProviderModelType.IMAGE;
+function nextModelType({
+  modelType,
+  modelTypes,
+}: {
+  modelType: AIProviderModelType;
+  modelTypes: AIProviderModelType[];
+}): AIProviderModelType {
+  return modelTypes[(modelTypes.indexOf(modelType) + 1) % modelTypes.length];
 }
+
+const MODEL_TYPE_LABELS: Record<AIProviderModelType, () => string> = {
+  [AIProviderModelType.TEXT]: () => t('Text'),
+  [AIProviderModelType.IMAGE]: () => t('Image'),
+  [AIProviderModelType.EMBEDDING]: () => t('Embedding'),
+};

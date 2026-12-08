@@ -1,6 +1,6 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AiUsageEnvironment, AiUsageOrigin, apId, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils } from '@activepieces/server-utils'
-import { AI_PROVIDER_CAPABILITIES, FileCompression, FileType, GetProviderConfigResponse, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile } from '@activepieces/shared'
+import { aiProviderUtils, FileCompression, FileType, GetProviderConfigResponse, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile } from '@activepieces/shared'
 import { SharedV3ProviderOptions } from '@ai-sdk/provider'
 import { EmbeddingModel, embedMany } from 'ai'
 import { parse as parseCsv } from 'csv-parse/sync'
@@ -84,6 +84,10 @@ async function embedAll({ texts, embedFn }: { texts: string[], embedFn: EmbedFn 
 
 function toVector(embedding: number[]): string {
     return `[${embedding.join(',')}]`
+}
+
+function defaultEmbeddingModel({ key }: { key: GetProviderConfigResponse }): string | undefined {
+    return aiProviderUtils.embeddingModelIds({ provider: key.provider, config: key.config })[0]
 }
 
 async function extractTextFromFile(fileBuffer: Buffer, fileName: string): Promise<string> {
@@ -173,16 +177,16 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         const choice = (await aiToolConfigService(log).getProviderChoices({ platformId })).embeddings
         const chosen = isNil(choice) ? null : await aiProviderService(log).findKeyConfig({ platformId, configId: choice.aiProviderId, scope })
         if (!isNil(chosen)) {
-            const pickedModel = choice?.modelId ?? AI_PROVIDER_CAPABILITIES[chosen.provider].defaultEmbeddingModel
+            const pickedModel = choice?.modelId ?? defaultEmbeddingModel({ key: chosen })
             return isNil(pickedModel) ? null : { credentials: chosen, modelId: pickedModel }
         }
         const defaultKey = await aiProviderService(log).getChatProvider({ platformId, scope })
-        const defaultKeyModel = isNil(defaultKey) ? undefined : AI_PROVIDER_CAPABILITIES[defaultKey.provider].defaultEmbeddingModel
+        const defaultKeyModel = isNil(defaultKey) ? undefined : defaultEmbeddingModel({ key: defaultKey })
         if (!isNil(defaultKey) && !isNil(defaultKeyModel)) {
             return { credentials: defaultKey, modelId: defaultKeyModel }
         }
         const credits = await aiProviderService(log).findCreditsConfig({ platformId, scope })
-        const creditsModel = isNil(credits) ? undefined : AI_PROVIDER_CAPABILITIES[credits.provider].defaultEmbeddingModel
+        const creditsModel = isNil(credits) ? undefined : defaultEmbeddingModel({ key: credits })
         return isNil(credits) || isNil(creditsModel) ? null : { credentials: credits, modelId: creditsModel }
     },
 
