@@ -1,4 +1,4 @@
-import { LocalesEnum, tryCatch } from '@activepieces/core-utils';
+import { isNil, LocalesEnum, tryCatch } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -99,6 +99,7 @@ type UsePiecesProps = {
   suggestionType?: SuggestionType;
   enabled?: boolean;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 };
 type UsePrefetchPiecesProps = {
   skipProjectFilter?: boolean;
@@ -252,6 +253,7 @@ export const piecesHooks = {
     suggestionType,
     enabled = true,
     keepPreviousResults = false,
+    audience,
   }: UsePiecesProps) => {
     const { i18n } = useTranslation();
     const query = useQuery<PieceMetadataModelSummary[], Error>({
@@ -264,6 +266,7 @@ export const piecesHooks = {
         suggestionType,
         locale: i18n.language as LocalesEnum,
         keepPreviousResults,
+        audience,
       }),
       enabled,
     });
@@ -506,6 +509,24 @@ export const piecesHooks = {
       isLoading: query.isLoading,
     };
   },
+  useLatestPieceVersion: (pieceName: string | undefined) => {
+    const { i18n } = useTranslation();
+    const query = useQuery<
+      PieceMetadataModelSummary[],
+      Error,
+      Map<string, string>
+    >({
+      ...piecesQueryOptions({
+        includeHidden: false,
+        isTableQuery: false,
+        skipProjectFilter: false,
+        locale: i18n.language as LocalesEnum,
+      }),
+      enabled: !isNil(pieceName),
+      select: latestVersionByPieceName,
+    });
+    return isNil(pieceName) ? undefined : query.data?.get(pieceName);
+  },
   usePieceForEmbeddingConnection: ({
     pieceName,
     connectionExternalId,
@@ -718,6 +739,12 @@ function invalidatePieceCaches(queryClient: QueryClient): Promise<void[]> {
 
 export const pieceCacheUtils = { invalidatePieceCaches };
 
+function latestVersionByPieceName(
+  pieces: PieceMetadataModelSummary[],
+): Map<string, string> {
+  return new Map(pieces.map((piece) => [piece.name, piece.version]));
+}
+
 function piecesQueryOptions({
   projectId,
   searchQuery,
@@ -727,6 +754,7 @@ function piecesQueryOptions({
   suggestionType,
   locale,
   keepPreviousResults = false,
+  audience,
 }: {
   projectId?: string;
   searchQuery?: string;
@@ -736,6 +764,7 @@ function piecesQueryOptions({
   suggestionType?: SuggestionType;
   locale: LocalesEnum;
   keepPreviousResults?: boolean;
+  audience?: PieceAudienceFilter;
 }) {
   const queriedProjectId = skipProjectFilter
     ? undefined
@@ -749,6 +778,7 @@ function piecesQueryOptions({
       skipProjectFilter,
       suggestionType,
       locale,
+      audience,
     ],
     queryFn: () =>
       piecesApi.list({
@@ -757,6 +787,7 @@ function piecesQueryOptions({
         includeHidden,
         suggestionType,
         locale,
+        audience,
       }),
     staleTime: searchQuery ? SEARCH_RESULTS_STALE_TIME_MS : Infinity,
     ...(keepPreviousResults

@@ -122,12 +122,20 @@ export const platformModelTierMutations = {
         );
         return { previous };
       },
-      onSuccess: (updated) => {
+      onSuccess: (updated, { id }, context) => {
         queryClient.setQueryData<PlatformModelTier[]>(
           platformModelTierKeys.admin,
           (old) => upsertTier({ tiers: old ?? [], tier: updated }),
         );
-        toast.success(t('Saved'), { duration: TOAST_SUCCESS_MS });
+        const before = context?.previous?.find((tier) => tier.id === id);
+        toast.success(
+          mainModelChanged({ before, after: updated })
+            ? t('Everything using {tier} now runs on the new model.', {
+                tier: updated.name,
+              })
+            : t('Saved'),
+          { duration: TOAST_SUCCESS_MS },
+        );
       },
       onError: (error, _variables, context) => {
         restore({ queryClient, previous: context?.previous });
@@ -361,6 +369,23 @@ function applyPatch({
       isFast: request.isFast === true ? false : tier.isFast,
     };
   });
+}
+
+function mainModelChanged({
+  before,
+  after,
+}: {
+  before: PlatformModelTier | undefined;
+  after: PlatformModelTier;
+}): boolean {
+  const oldMain = before?.entries[0];
+  const newMain = after.entries[0];
+  if (oldMain === undefined || newMain === undefined) {
+    return false;
+  }
+  return (
+    oldMain.configId !== newMain.configId || oldMain.modelId !== newMain.modelId
+  );
 }
 
 function removeTier({
