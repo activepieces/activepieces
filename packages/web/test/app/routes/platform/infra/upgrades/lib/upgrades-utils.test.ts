@@ -100,7 +100,7 @@ describe('upgradesUtils.isUpToDate and feedProblem', () => {
     expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNREACHABLE }) })).toBe(FeedProblem.NOT_REACHED_SINCE);
     expect(upgradesUtils.feedProblem({ report: buildReport({ fetchedAt: null, stale: true }) })).toBe(FeedProblem.NEVER_REACHED);
     expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.SIGNATURE_INVALID }) })).toBe(FeedProblem.SIGNATURE_INVALID);
-    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNVERIFIED }) })).toBe(FeedProblem.UNVERIFIED);
+    expect(upgradesUtils.feedProblem({ report: buildReport({ feedStatus: ReleaseFeedStatus.UNVERIFIED }) })).toBeNull();
   });
 });
 
@@ -123,8 +123,8 @@ describe('upgradesUtils.supportText', () => {
       `Image digest: ${DIGEST}`,
       'Install method: kubernetes (detected)',
       'App version: 0.95.0',
-      'App instances: 2 (0.95.0)',
-      'Workers: 3, 1 on another version (0.94.2)',
+      'App instances: 2 on 0.95.0',
+      'Workers: 3, mismatched: 0.94.2',
       'Postgres: 16.4',
       'Redis: 7.2.5',
       'pgvector: 0.8.0',
@@ -140,7 +140,7 @@ describe('upgradesUtils.supportText', () => {
     const text = upgradesUtils.supportText({ report: buildReport({ digest: null }), notes: [], health: null, diagnostics: null });
 
     expect(text).toContain('Image digest: unknown');
-    expect(text).toContain('Workers: unknown');
+    expect(text).toContain('Workers: unknown, mismatched: none');
     expect(text).toContain('Postgres: unknown');
   });
 });

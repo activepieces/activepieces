@@ -8,6 +8,7 @@ import {
   ReleaseFeedStatus,
   ReleaseKind,
   releaseVersion,
+  unique,
   UpgradeInstallMethod,
   UpgradeReport,
   UpgradeReportItem,
@@ -126,9 +127,6 @@ function feedProblem({
   ) {
     return FeedProblem.NOT_REACHED_SINCE;
   }
-  if (report.feedStatus === ReleaseFeedStatus.UNVERIFIED) {
-    return FeedProblem.UNVERIFIED;
-  }
   return null;
 }
 
@@ -146,9 +144,6 @@ function supportText({
   const countOf = ({ impact }: { impact?: BreakingChangeImpact }) =>
     notes.filter((note) => note.impact === impact).length;
   const workers = health?.release.workers;
-  const appVersions = unique({
-    values: diagnostics?.apps.instances.map((app) => app.version) ?? [],
-  });
   const lines: [string, string][] = [
     ['Running version', report.runningTag],
     ['Image digest', report.runningImageDigest ?? UNKNOWN],
@@ -156,19 +151,11 @@ function supportText({
     ['App version', health?.release.current ?? UNKNOWN],
     [
       'App instances',
-      isNil(diagnostics)
-        ? UNKNOWN
-        : `${diagnostics.apps.count} (${appVersions.join(', ') || UNKNOWN})`,
+      `${diagnostics?.apps.count ?? UNKNOWN} on ${unique(diagnostics?.apps.instances.map((app) => app.version) ?? []).join(', ')}`,
     ],
     [
       'Workers',
-      isNil(workers)
-        ? UNKNOWN
-        : `${workers.total}, ${workers.versionMismatched} on another version${
-            workers.mismatchedVersions.length > 0
-              ? ` (${workers.mismatchedVersions.join(', ')})`
-              : ''
-          }`,
+      `${workers?.total ?? UNKNOWN}, mismatched: ${workers?.mismatchedVersions.join(', ') || 'none'}`,
     ],
     ['Postgres', diagnostics?.versions.postgres ?? UNKNOWN],
     ['Redis', diagnostics?.versions.redis ?? UNKNOWN],
@@ -192,10 +179,6 @@ function supportText({
     ],
   ];
   return lines.map(([label, value]) => `${label}: ${value}`).join('\n');
-}
-
-function unique({ values }: { values: string[] }): string[] {
-  return [...new Set(values)];
 }
 
 function impactRank({
@@ -247,7 +230,6 @@ export enum FeedProblem {
   SIGNATURE_INVALID = 'signature-invalid',
   NEVER_REACHED = 'never-reached',
   NOT_REACHED_SINCE = 'not-reached-since',
-  UNVERIFIED = 'unverified',
 }
 
 export const upgradesUtils = {
