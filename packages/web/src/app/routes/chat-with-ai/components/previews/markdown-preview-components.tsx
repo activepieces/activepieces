@@ -10,7 +10,7 @@ import {
 import { CodeFilePreview } from './code-file-preview';
 import { DocumentPreview } from './document-preview';
 import { EmailPreview } from './email-preview';
-import { HtmlPreview } from './html-preview';
+import { HtmlArtifact } from './html-artifact';
 import { JsonPreview } from './json-preview';
 import { previewUtils, HastNode } from './preview-utils';
 import { SpreadsheetPreview } from './spreadsheet-preview';
@@ -46,7 +46,7 @@ function PreviewCode(props: MarkdownCodeProps) {
 
   switch (kind) {
     case 'html':
-      return <HtmlPreview html={code} />;
+      return <HtmlArtifact html={code} />;
     case 'svg':
       return <SvgPreview svg={code} />;
     case 'email':

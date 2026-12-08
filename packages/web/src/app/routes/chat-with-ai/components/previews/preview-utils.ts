@@ -208,6 +208,69 @@ function isShortSnippet(code: string): boolean {
   return countLines(code) <= SHORT_SNIPPET_MAX_LINES;
 }
 
+function splitDocument(markdown: string): {
+  title: string | null;
+  body: string;
+  sections: number;
+} {
+  const match = markdown.trimStart().match(/^#\s+(.+?)\s*#*\s*(?:\n|$)/);
+  const title = match ? match[1].replace(/[*_`]/g, '').trim() : null;
+  const body = match
+    ? markdown.trimStart().slice(match[0].length).trimStart()
+    : markdown;
+  const sections = (body.match(/^##\s+\S/gm) ?? []).length;
+  return { title: title || null, body, sections };
+}
+
+function parseEmail(content: string): EmailParts {
+  const lines = content.split('\n');
+  const headers: Record<string, string> = {};
+  let bodyStart = 0;
+  for (let i = 0; i < lines.length && i < 8; i++) {
+    const match = lines[i].match(
+      /^\s*(?:\*\*)?\s*(subject|to)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.+?)\s*$/i,
+    );
+    if (!match) {
+      if (lines[i].trim() === '' && Object.keys(headers).length === 0) {
+        continue;
+      }
+      break;
+    }
+    headers[match[1].toLowerCase()] = match[2].replace(/\*\*/g, '').trim();
+    bodyStart = i + 1;
+  }
+  return {
+    subject: headers['subject'] ?? null,
+    to: headers['to'] ?? null,
+    body: lines.slice(bodyStart).join('\n').trim(),
+  };
+}
+
+function htmlTitle(html: string): string | null {
+  const match =
+    html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) ??
+    html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  if (!match) return null;
+  const text = match[1]
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text || null;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const exponent = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / Math.pow(1024, exponent);
+  return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${
+    units[exponent]
+  }`;
+}
+
 function parseJsonSafe(
   code: string,
 ): { ok: true; value: unknown } | { ok: false } {
@@ -276,6 +339,10 @@ export const previewUtils = {
   jsonToTable,
   isShortSnippet,
   parseJsonSafe,
+  splitDocument,
+  parseEmail,
+  htmlTitle,
+  formatBytes,
   detectFileKind,
   baseFileName,
   isLikelyDocument,
@@ -290,6 +357,12 @@ export type PreviewKind =
   | 'markdown'
   | 'mermaid'
   | 'code';
+
+export type EmailParts = {
+  subject: string | null;
+  to: string | null;
+  body: string;
+};
 
 export type TableData = {
   headers: string[];
