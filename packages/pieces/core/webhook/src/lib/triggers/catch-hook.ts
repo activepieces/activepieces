@@ -246,9 +246,36 @@ export const catchWebhook = createTrigger({
         `Webhook authentication failed: request did not pass the configured ${authenticationType} check`
       );
     }
-    return [context.payload];
+    return [
+      redactVerifiedCredential(
+        authenticationType,
+        context.propsValue.authFields ?? {},
+        context.payload
+      ),
+    ];
   },
 });
+
+// The credential that just passed verification must not be stored in run history
+// or sample data. HMAC is left alone: its header holds a signature of this body,
+// not the shared secret.
+function redactVerifiedCredential<
+  T extends { headers: Record<string, string> }
+>(authenticationType: AuthType, authFields: DynamicPropsValue, payload: T): T {
+  let headerToRedact: string | undefined;
+  if (authenticationType === AuthType.BASIC) {
+    headerToRedact = 'authorization';
+  } else if (authenticationType === AuthType.HEADER) {
+    headerToRedact = authFields['headerName']?.toLowerCase();
+  }
+  if (!headerToRedact || !(headerToRedact in payload.headers)) {
+    return payload;
+  }
+  return {
+    ...payload,
+    headers: { ...payload.headers, [headerToRedact]: REDACTED_CREDENTIAL },
+  };
+}
 
 function verifyAuth(
   authenticationType: AuthType,
@@ -377,3 +404,5 @@ export function verifyHmacAuth(
     return false;
   }
 }
+
+export const REDACTED_CREDENTIAL = '[redacted]';
