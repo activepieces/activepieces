@@ -291,5 +291,12 @@ function formatShortRange(from: Date, to: Date): string {
 function formatRange(range: DateRange): string {
   if (!range.from) return '';
   if (!range.to) return '';
-  return `${format(range.from, 'MMM d')} – ${format(range.to, 'MMM d, yyyy')}`;
+  const fromFormat =
+    range.from.getFullYear() === range.to.getFullYear()
+      ? 'MMM d'
+      : 'MMM d, yyyy';
+  return `${format(range.from, fromFormat)} – ${format(
+    range.to,
+    'MMM d, yyyy',
+  )}`;
 }

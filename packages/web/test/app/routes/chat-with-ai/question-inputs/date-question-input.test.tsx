@@ -81,6 +81,20 @@ describe('date question', () => {
     ).toBe(true);
   });
 
+  it('names the year on both ends of a range across New Year', () => {
+    vi.setSystemTime(new Date(2026, 11, 23, 10));
+    const { onSubmit } = renderForm([RANGE]);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Next week/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^- \*\*Which week\?\*\* Dec \d+, 2026 – Jan \d+, 2027$/,
+      ),
+    );
+  });
+
   it('starts the week on the locale first day', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
     renderForm([DATE]);
