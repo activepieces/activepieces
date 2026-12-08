@@ -44,7 +44,10 @@ const PAGE_KEYS: Record<string, string[]> = {
   ],
   '/platform/projects': ['worker-groups-v2'],
   '/platform/configurations': AI_KEYS,
-  '/platform/connections/global': ['globalConnections'],
+  '/platform/connections/global': [
+    'globalConnections',
+    'platform-app-connections',
+  ],
   '/platform/connections': ['platform-app-connections'],
   '/platform/api-keys': ['api-keys'],
   '/platform/embedding': ['signing-keys', 'embed-subdomain'],

@@ -70,6 +70,7 @@ describe('platformWriteRefresh', () => {
     ['/api/v1/pieces/x', 'oauth2-apps-configured'],
     ['/api/v1/ai-providers/k1', 'platform-model-tiers'],
     ['/api/v1/platform-configurations', 'ai-provider-config-models'],
+    ['/api/v1/global-connections/c1', 'platform-app-connections'],
   ])('%s also refreshes %s', (path, root) => {
     write({ path });
     const { predicate } = mocks.invalidateQueries.mock.calls[0][0];
