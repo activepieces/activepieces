@@ -188,10 +188,12 @@ export const MultiQuestionForm = forwardRef<
           current: step + 1,
           total: questions.length,
         })
-      : q.type === 'choice'
-      ? t('Pick one')
       : null,
-    q.type === 'multi_choice' ? t('Pick any') : null,
+    q.type === 'choice'
+      ? t('Pick one')
+      : q.type === 'multi_choice'
+      ? t('Pick any')
+      : null,
   ]
     .filter((part) => part !== null)
     .join(' · ');
