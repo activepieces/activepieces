@@ -95,6 +95,12 @@ export const drip = createPiece({
     createCustomApiCallAction({
       baseUrl: () => `${dripApi.DRIP_ORIGIN}/v2/`,
       auth: dripAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to https://api.getdrip.com/v2/ that starts with your account ID. v3 endpoints need the full URL.',
+          placeholder: '/9999999/subscribers',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: dripApi.authHeader(auth.secret_text),
       }),

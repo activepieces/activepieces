@@ -135,7 +135,42 @@ describe('the embeddings warning', () => {
         keys: [{ ...options.keys[0], provider: AIProviderName.ANTHROPIC }],
       },
       tiers: [],
-      configsById: new Map([['key-a', key('all')]]),
+      configsById: new Map([
+        ['key-a', { ...key('all'), provider: AIProviderName.ANTHROPIC }],
+      ]),
+      projectIds: [],
+      hasEmbeddingsKey: false,
+    });
+    expect(status.warnings.join(' ')).toContain('Embeddings key');
+  });
+});
+
+describe('the embeddings warning on a LiteLLM key', () => {
+  it('appears for a LiteLLM key with only chat models', () => {
+    const status = defaultChatModelCardUtils.statusOf({
+      value: { ...pick, provider: AIProviderName.LITELLM },
+      options,
+      tiers: [],
+      configsById: new Map([
+        [
+          'key-a',
+          {
+            ...key('all'),
+            provider: AIProviderName.LITELLM,
+            config: {
+              apiKeyHeader: 'Authorization',
+              baseUrl: 'http://litellm:4000/v1',
+              models: [
+                {
+                  modelId: 'ap-fast',
+                  modelName: 'ap-fast',
+                  modelType: AIProviderModelType.TEXT,
+                },
+              ],
+            },
+          },
+        ],
+      ]),
       projectIds: [],
       hasEmbeddingsKey: false,
     });

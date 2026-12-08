@@ -9,7 +9,7 @@ export const retableGetAllProjectsAction = createAction({
   name: 'retable_get_projects',
   classification: 'SEARCH',
   displayName: 'Get Projects',
-  description: 'Gets all projects in given workspace',
+  description: 'Lists the projects in a workspace.',
   audience: 'both',
   aiMetadata: { description: 'Lists all projects within a given Retable workspace. Use to discover project IDs after selecting a workspace, before fetching retables or records. Requires the workspace ID; read-only and idempotent.', idempotent: true },
   props: {
