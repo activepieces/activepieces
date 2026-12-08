@@ -5506,6 +5506,19 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/lobstr-io": {
+      "name": "@activepieces/piece-lobstr-io",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/localai": {
       "name": "@activepieces/piece-localai",
       "version": "0.4.0",
@@ -12418,6 +12431,8 @@
     "@activepieces/piece-llmrails": ["@activepieces/piece-llmrails@workspace:packages/pieces/community/llmrails"],
 
     "@activepieces/piece-lobstermail": ["@activepieces/piece-lobstermail@workspace:packages/pieces/community/lobstermail"],
+
+    "@activepieces/piece-lobstr-io": ["@activepieces/piece-lobstr-io@workspace:packages/pieces/community/lobstr-io"],
 
     "@activepieces/piece-localai": ["@activepieces/piece-localai@workspace:packages/pieces/community/localai"],
 
