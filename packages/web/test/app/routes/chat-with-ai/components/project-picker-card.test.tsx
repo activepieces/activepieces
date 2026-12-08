@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -77,10 +78,11 @@ describe('project picker', () => {
   it("titles the card with the AI's question", () => {
     render(<ProjectPickerCard picker={picker} onResolve={vi.fn()} />);
 
-    screen.getByText('Which project should own this automation?');
-    screen.getByRole('radiogroup', {
-      name: 'Which project should own this automation?',
-    });
+    expect(
+      screen.getByRole('radiogroup', {
+        name: 'Which project should own this automation?',
+      }),
+    ).toBeTruthy();
   });
 
   it('picks the suggested project first and answers a typed name as a name only', () => {
