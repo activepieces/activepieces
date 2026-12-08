@@ -11,6 +11,7 @@ const store = vi.hoisted(() => ({
   tool: null as unknown,
   hasForm: false,
   rejectGate: vi.fn(),
+  approveGate: vi.fn(),
 }));
 
 vi.mock('i18next', () => ({
@@ -36,7 +37,7 @@ vi.mock('@/features/chat/lib/chat-store', () => ({
 vi.mock('@/features/chat/lib/chat-store-context', () => ({
   useChatStoreContext: (selector: (state: unknown) => unknown) =>
     selector({
-      approveGate: vi.fn(),
+      approveGate: store.approveGate,
       rejectGate: store.rejectGate,
       dismissForm: () => {
         store.hasForm = false;
@@ -72,6 +73,7 @@ describe('ChatBottomBar skip', () => {
     };
     store.hasForm = false;
     store.rejectGate.mockReset();
+    store.approveGate.mockReset();
     store.rejectGate.mockImplementation(() => {
       store.tool = null;
     });
@@ -82,37 +84,40 @@ describe('ChatBottomBar skip', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([
-    ['the in-card Skip', () => screen.getByRole('button', { name: 'Skip' })],
-    [
-      'the card close button',
-      () => screen.getByRole('button', { name: 'Dismiss' }),
-    ],
-  ])(
-    'names what was skipped and focuses the composer from %s',
-    (_name, find) => {
-      renderBar();
+  it('names what was skipped and focuses the composer from Skip', () => {
+    renderBar();
 
-      const button = find();
-      if (!button) throw new Error('skip control not found');
-      fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
-      expect(store.rejectGate).toHaveBeenCalledWith('gate-1');
-      expect(screen.getByRole('status').textContent).toContain(
-        'Skipped the questions',
-      );
-      expect(document.activeElement).toBe(document.querySelector('textarea'));
-    },
-  );
+    expect(store.rejectGate).toHaveBeenCalledWith('gate-1');
+    expect(screen.getByRole('status').textContent).toContain(
+      'Skipped the questions',
+    );
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  });
+
+  it('answers the open question with the typed reply', () => {
+    const onSend = vi.fn(async () => true);
+    renderBar({ onSend });
+
+    const composer = screen.getByPlaceholderText('Or type a reply…');
+    fireEvent.change(composer, { target: { value: 'Fastmail' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    expect(store.approveGate).toHaveBeenCalledWith('gate-1', {
+      answers: '- **Which inbox?** Fastmail',
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(store.rejectGate).not.toHaveBeenCalled();
+  });
 
   it('asks to answer in the composer placeholder, with no strip above it', () => {
     renderBar();
 
     expect(screen.getAllByRole('button', { name: 'Skip' })).toHaveLength(1);
-    expect(screen.queryByText('Answer above, or reply')).toBeNull();
-    expect(
-      document.querySelector('textarea')?.getAttribute('placeholder'),
-    ).toBe('Answer above, or reply');
+    expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe(
+      'Or type a reply…',
+    );
   });
 
   it('keeps a second skip visible for its own full time', () => {
@@ -127,7 +132,7 @@ describe('ChatBottomBar skip', () => {
         toolCallId: 'gate-2',
         input: {},
       };
-      fireEvent.change(document.querySelector('textarea')!, {
+      fireEvent.change(screen.getByRole('textbox'), {
         target: { value: 'x' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
@@ -153,12 +158,18 @@ describe('ChatBottomBar skip', () => {
   });
 });
 
-function renderBar({ isStreaming = true }: { isStreaming?: boolean } = {}) {
+function renderBar({
+  isStreaming = true,
+  onSend = vi.fn(async () => true),
+}: {
+  isStreaming?: boolean;
+  onSend?: () => Promise<boolean>;
+} = {}) {
   return render(
     <MemoryRouter>
       <ChatBottomBar
         isStreaming={isStreaming}
-        onSend={vi.fn(async () => true)}
+        onSend={onSend}
         onStop={vi.fn()}
         lastAssistantMessage={undefined}
         lastMessageId="m1"

@@ -1,93 +1,13 @@
 import { format } from 'date-fns';
-import { t } from 'i18next';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { HexColorPicker } from 'react-colorful';
 import { DateRange } from 'react-day-picker';
 
-import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import {
-  MultiQuestion,
-  RichOption,
-} from '@/features/chat/lib/chat-store-types';
-import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
+import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
 import { cn } from '@/lib/utils';
-
-import { normalizePieceName } from '../../lib/message-parsers';
-
-import { DynamicLucideIcon } from './question-icon';
-
-function MultiChoiceInput({
-  options,
-  value,
-  onChange,
-}: {
-  options: RichOption[];
-  value: string[];
-  onChange: (next: string[]) => void;
-}) {
-  function toggle(label: string) {
-    onChange(
-      value.includes(label)
-        ? value.filter((l) => l !== label)
-        : [...value, label],
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      {options.map((option) => {
-        const selected = value.includes(option.label);
-        return (
-          <button
-            key={option.label}
-            type="button"
-            onClick={() => toggle(option.label)}
-            aria-pressed={selected}
-            className={cn(
-              'group flex items-center gap-3 rounded-xl border border-gray-6/60 px-3 py-2 text-start text-sm transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
-              selected && 'border-accent-7 bg-accent-3',
-            )}
-          >
-            <span
-              className={cn(
-                'flex size-5 shrink-0 items-center justify-center rounded-md border border-gray-6 transition-colors duration-(--dur-micro) ease-[ease]',
-                selected && 'border-accent-9 bg-accent-9 text-on-accent',
-              )}
-            >
-              {selected && <Check className="size-3.5" />}
-            </span>
-            {option.piece ? (
-              <PieceIconWithPieceName
-                pieceName={normalizePieceName(option.piece)}
-                size="sm"
-                border={false}
-                showTooltip={false}
-              />
-            ) : (
-              option.icon && (
-                <DynamicLucideIcon
-                  name={option.icon}
-                  className="size-4 text-gray-11"
-                />
-              )
-            )}
-            <span className="flex-1 min-w-0 leading-snug">
-              <span className="block truncate">{option.label}</span>
-              {option.description && (
-                <span className="block truncate text-xs text-gray-11">
-                  {option.description}
-                </span>
-              )}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function SliderInput({
   min,
@@ -190,21 +110,13 @@ export function RichQuestionInput({
   displayValue,
   value,
   onChange,
-  onSubmit,
-  onSkip,
-  isLastStep,
 }: {
   question: MultiQuestion;
   fieldId: string;
   displayValue: string;
   value: unknown;
   onChange: (next: { display: string; value: unknown }) => void;
-  onSubmit: () => void;
-  onSkip: () => void;
-  isLastStep: boolean;
 }) {
-  const hasAnswer = displayValue.trim().length > 0;
-
   useEffect(() => {
     if (value !== undefined) return;
     if (question.type === 'slider') {
@@ -221,31 +133,7 @@ export function RichQuestionInput({
     }
   }, [question, value, onChange]);
 
-  return (
-    <div className="flex flex-col gap-4">
-      {renderControl({ question, fieldId, displayValue, value, onChange })}
-
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onSkip}>
-          {t('Skip')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="gap-1.5"
-          disabled={!hasAnswer}
-          onClick={onSubmit}
-        >
-          {isLastStep ? t('Send') : t('Next')}
-          {isLastStep ? (
-            <ArrowRight className="size-4" />
-          ) : (
-            <ChevronRight className="size-4" />
-          )}
-        </Button>
-      </div>
-    </div>
-  );
+  return renderControl({ question, fieldId, displayValue, value, onChange });
 }
 
 function formatSliderDisplay(value: number, unit?: string): string {
@@ -266,20 +154,6 @@ function renderControl({
   onChange: (next: { display: string; value: unknown }) => void;
 }) {
   switch (question.type) {
-    case 'multi_choice': {
-      const selected = Array.isArray(value)
-        ? value.filter((v): v is string => typeof v === 'string')
-        : [];
-      return (
-        <MultiChoiceInput
-          options={question.options}
-          value={selected}
-          onChange={(next) =>
-            onChange({ display: next.join(', '), value: next })
-          }
-        />
-      );
-    }
     case 'date': {
       const selected = value instanceof Date ? value : undefined;
       return (
