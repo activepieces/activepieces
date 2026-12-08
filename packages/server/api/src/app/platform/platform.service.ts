@@ -5,11 +5,11 @@ import { nanoid } from 'nanoid'
 import { EntityManager, IsNull } from 'typeorm'
 import { authenticationUtils } from '../authentication/authentication-utils'
 import { emailDomainHooks } from '../authentication/email-domain-hooks'
+import { ssoProviderHooks } from '../authentication/sso-provider-hooks'
 import { userIdentityRepository, userIdentityService } from '../authentication/user-identity/user-identity-service'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { distributedLock } from '../database/redis-connections'
-import { invalidateSamlClientCache } from '../ee/authentication/saml-authn/saml-client'
 import { platformPlanService } from '../ee/platform/platform-plan/platform-plan.service'
 import { defaultTheme } from '../flags/theme'
 import { buildPaginator } from '../helper/pagination/build-paginator'
@@ -177,7 +177,7 @@ export const platformService = (log: FastifyBaseLogger) => ({
                 throw new ActivepiecesError({
                     code: ErrorCode.VALIDATION,
                     params: {
-                        message: 'SSO domain must be verified before configuring SAML',
+                        message: 'Verify a domain before you turn on single sign-on.',
                     },
                 })
             }
@@ -223,11 +223,8 @@ export const platformService = (log: FastifyBaseLogger) => ({
                 ...params.plan,
             })
         }
-        if (!isNil(params.federatedAuthProviders?.saml)) {
-            invalidateSamlClientCache(params.id)
-        }
         log.info({ platform: { id: params.id } }, 'Platform updated')
-        const { saved, locked } = await transaction(async (entityManager) => {
+        const { saved, locked, samlEvents } = await transaction(async (entityManager) => {
             const lockedPlatform = await lockPlatformForUpdate({ entityManager, platformId: params.id, includeFederatedAuth: true })
             const signInSettingsToSave = buildSignInSettingsToSave({ lockedPlatform, params })
             assertLeavesAWorkingSignInMethod({ log, before: lockedPlatform, after: signInSettingsToSave, hasVerifiedDomain, keepsVerifiedDomain })
@@ -236,8 +233,16 @@ export const platformService = (log: FastifyBaseLogger) => ({
                 ...signInSettingsToSave,
                 auditLogRetentionDays: params.auditLogRetentionDays === undefined ? lockedPlatform.auditLogRetentionDays ?? null : params.auditLogRetentionDays,
             })
+            const followedSamlEvents = params.federatedAuthProviders?.saml === undefined
+                ? []
+                : await ssoProviderHooks.get(log).followLiveSaml({
+                    entityManager,
+                    platformId: params.id,
+                    previous: lockedPlatform.federatedAuthProviders?.saml ?? null,
+                    saml: params.federatedAuthProviders.saml,
+                })
             await params.saveInSameTransaction?.(entityManager)
-            return { saved: savedPlatform, locked: lockedPlatform }
+            return { saved: savedPlatform, locked: lockedPlatform, samlEvents: followedSamlEvents }
         })
         const previousRetentionDays = locked.auditLogRetentionDays ?? null
         if (params.auditLogRetentionDays !== undefined && params.auditLogRetentionDays !== previousRetentionDays) {
@@ -250,7 +255,7 @@ export const platformService = (log: FastifyBaseLogger) => ({
                 instanceLimitDays: auditLogRetentionCeiling.get(),
             })
         }
-        const authenticationEvents = authenticationAuditEvents.build({ before: locked, after: saved })
+        const authenticationEvents = [...authenticationAuditEvents.build({ before: locked, after: saved }), ...samlEvents]
         if (authenticationEvents.length > 0) {
             platformSideEffects(log).onAuthenticationSettingsChanged({
                 platformId: params.id,

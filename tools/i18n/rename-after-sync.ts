@@ -207,7 +207,7 @@ async function reopenReviewIssues({ crowdin, entry, recreatedStringId, restoredL
 }
 
 async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, appendJournalEntry, clock }: PreTranslateParams): Promise<PreTranslationTotals> {
-    const totals: PreTranslationTotals = { preTranslated: 0, failed: 0 }
+    const totals: PreTranslationTotals = { preTranslated: 0, stillRunning: 0, failed: 0 }
     const entriesLeftUntranslated = renamedEntries.filter(({ languagesLeftUntranslated }) => (languagesLeftUntranslated ?? []).length > 0)
     if (entriesLeftUntranslated.length === 0) {
         return totals
@@ -223,6 +223,9 @@ async function preTranslateLanguagesLeftUntranslated({ crowdin, renamedEntries, 
         switch (outcome.status) {
             case 'finished':
                 totals.preTranslated++
+                break
+            case 'still-running':
+                totals.stillRunning++
                 break
             case 'error':
                 totals.failed++
@@ -270,6 +273,9 @@ async function runPreTranslation({ crowdin, request, clock }: { crowdin: Crowdin
         if (status === 'finished') {
             return { status: 'finished', preTranslationId }
         }
+        if (status === RUNNING_PRE_TRANSLATION_STATUS) {
+            return { status: 'still-running', preTranslationId, message: `still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes, Crowdin finishes it on its own` }
+        }
         return { status: 'error', preTranslationId, message: FINAL_PRE_TRANSLATION_STATUSES.includes(status) ? `pre-translation ${status}` : `pre-translation still ${status} after ${PRE_TRANSLATION_WAIT_MINUTES} minutes` }
     }
     catch (error) {
@@ -280,11 +286,12 @@ async function runPreTranslation({ crowdin, request, clock }: { crowdin: Crowdin
 const SYNC_WAIT_MINUTES = 30
 const CROWDIN_PRE_TRANSLATION_MINUTES = 5
 const SYNC_POLL_SECONDS = 30
-const PRE_TRANSLATION_WAIT_MINUTES = 15
+const PRE_TRANSLATION_WAIT_MINUTES = 60
 const PRE_TRANSLATION_POLL_SECONDS = 10
 const MILLISECONDS_PER_SECOND = 1000
 const MILLISECONDS_PER_MINUTE = 60 * MILLISECONDS_PER_SECOND
 const FINAL_PRE_TRANSLATION_STATUSES = ['finished', 'failed', 'canceled']
+const RUNNING_PRE_TRANSLATION_STATUS = 'in_progress'
 const REAL_CLOCK: Clock = {
     now: () => Date.now(),
     sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
@@ -309,6 +316,7 @@ type RestoredString =
 
 type PreTranslationOutcome =
     | { status: 'finished', preTranslationId: string }
+    | { status: 'still-running', preTranslationId: string, message: string }
     | { status: 'error', preTranslationId?: string, message: string }
 
 type SourceStringWithTime = Pick<SourceStringsModel.String, 'id' | 'text' | 'createdAt'>
@@ -322,6 +330,7 @@ type RestoreTotals = {
 
 type PreTranslationTotals = {
     preTranslated: number
+    stillRunning: number
     failed: number
 }
 
