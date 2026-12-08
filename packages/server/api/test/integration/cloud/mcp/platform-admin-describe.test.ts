@@ -40,6 +40,17 @@ describe('describing a platform admin write before asking', () => {
         expect(await db.findOneBy('project', { id: ctx.project.id })).toMatchObject({ deleted: null })
     })
 
+    it('refuses deleting a default project only when project roles are on, like the route', async () => {
+        const roles = await createTestContext(app, { plan: { projectRolesEnabled: true } })
+        await db.update('project', roles.project.id, { isDefault: true })
+        const refused = await platformAdminWrites.describe({ userId: roles.user.id, toolInput: { method: 'DELETE', path: `/api/v1/projects/${roles.project.id}` }, log: app.log })
+        expect(refusalText(refused)).toContain('default projects')
+        const noRoles = await createTestContext(app, { plan: { projectRolesEnabled: false } })
+        await db.update('project', noRoles.project.id, { isDefault: true })
+        const described = await platformAdminWrites.describe({ userId: noRoles.user.id, toolInput: { method: 'DELETE', path: `/api/v1/projects/${noRoles.project.id}` }, log: app.log })
+        expect(summaryOf(described).risk).toBe('destructive')
+    })
+
     it('leads a key delete with what stops working, then the tiers it empties, in plain tier names', async () => {
         const deleted = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
         const other = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.ANTHROPIC })
