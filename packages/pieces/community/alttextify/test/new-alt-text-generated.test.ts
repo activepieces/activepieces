@@ -208,7 +208,7 @@ describe('new-alt-text-generated', () => {
     }
     expect(emitted).toHaveLength(350);
     expect(new Set(emitted).size).toBe(350);
-    expect((store.data[KEY] as { cursorMs: number }).cursorMs).toBe(Date.parse(T2));
+    expect(store.data[KEY]).toMatchObject({ cursorMs: Date.parse(T2) });
   });
 
   it('scans past 10 pages until it reaches the cursor', async () => {
