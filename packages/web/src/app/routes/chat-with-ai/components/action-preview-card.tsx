@@ -3,6 +3,8 @@ import { t } from 'i18next';
 import { useRef } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
+import { ChatStatus } from '@/lib/statuses';
+import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
@@ -10,6 +12,7 @@ import { BatchApprovalTable } from './chat-ui/batch-approval-table';
 import { CardEnter } from './chat-ui/card-enter';
 import { CardFooter } from './chat-ui/card-footer';
 import { cardMeta } from './chat-ui/card-meta';
+import { ChatStatusText } from './chat-ui/chat-status';
 import {
   StatusCard,
   StatusCardHeader,
@@ -19,7 +22,7 @@ import { KeyValueWell } from './chat-ui/value-well';
 
 export function ActionPreviewCard(props: ActionPreviewCardProps) {
   return (
-    <CardEnter>
+    <CardEnter animate={!props.running}>
       <ActionPreviewBody {...props} />
     </CardEnter>
   );
@@ -29,6 +32,7 @@ function ActionPreviewBody({
   preview,
   onRun,
   onCancel,
+  running,
 }: ActionPreviewCardProps) {
   const submittedRef = useRef(false);
   const { summary } = piecesHooks.usePieceSummary({
@@ -50,7 +54,13 @@ function ActionPreviewBody({
   };
 
   return (
-    <StatusCard className="chat-question-gradient-border border-transparent shadow-glow-primary motion-safe:animate-none">
+    <StatusCard
+      className={cn(
+        'motion-safe:animate-none',
+        !running &&
+          'chat-question-gradient-border border-transparent shadow-glow-primary',
+      )}
+    >
       <StatusCardHeader
         tile={
           preview.pieceName ? (
@@ -74,6 +84,9 @@ function ActionPreviewBody({
           preview.taskTitle &&
             t('Asked by {taskTitle}', { taskTitle: preview.taskTitle }),
         ])}
+        trailing={
+          running ? <ChatStatusText status={ChatStatus.WORKING} /> : undefined
+        }
       />
 
       {preview.isBatch
@@ -94,17 +107,19 @@ function ActionPreviewBody({
         </span>
       )}
 
-      <CardFooter
-        leading={{
-          label: t('Cancel'),
-          onClick: () => submit(onCancel),
-        }}
-        primary={{
-          label: approve.label,
-          destructive: approve.destructive,
-          onClick: () => submit(onRun),
-        }}
-      />
+      {!running && (
+        <CardFooter
+          leading={{
+            label: t('Cancel'),
+            onClick: () => submit(onCancel),
+          }}
+          primary={{
+            label: approve.label,
+            destructive: approve.destructive,
+            onClick: () => submit(onRun),
+          }}
+        />
+      )}
     </StatusCard>
   );
 }
@@ -181,4 +196,5 @@ type ActionPreviewCardProps = {
   preview: ActionPreviewEvent;
   onRun: () => void;
   onCancel: () => void;
+  running?: boolean;
 };

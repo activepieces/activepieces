@@ -891,6 +891,15 @@ describe('agentWorkerTools', () => {
             expect(sendEmail).toHaveBeenCalledOnce()
             expect(receipts[0].status).toBe('failed')
         })
+
+        it('names a failed send by what it tried to do, not in past tense', async () => {
+            const { tools, receipts } = setup({ sendImpl: async () => ({ sent: false, message: 'rate limit reached' }) })
+            await tools.ap_send_email.execute(
+                { to: [SELF_EMAIL], subject: 'Hi', body: 'hi', title: 'Send a recap', doneTitle: 'Sent a recap' },
+                { ...callOptions, toolCallId: 'e5' },
+            )
+            expect(receipts[0]).toMatchObject({ status: 'failed', actionDisplayName: 'Send a recap' })
+        })
     })
 })
 

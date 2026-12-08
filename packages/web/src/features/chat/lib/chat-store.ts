@@ -40,17 +40,38 @@ function decideGate(
   const before = store.get();
   const meta = before.toolCallMeta[gateId];
   const { conversationId, interactionEpoch } = before;
-  store.set((prev) => dismissAndCleanup(prev, gateId));
+  const runsInPlace =
+    approved && !!meta?.actionPreview && !meta.actionPreview.isBatch;
+  store.set((prev) => ({
+    ...dismissAndCleanup(prev, gateId),
+    ...(runsInPlace && {
+      toolCallMeta: {
+        ...omit(prev.toolCallMeta, [gateId]),
+        [gateId]: { approvedPreview: meta.actionPreview },
+      },
+    }),
+  }));
   void chatApi.approveToolCall({ gateId, approved, payload }).catch(() => {
     const now = store.get();
     const sameSession =
       now.conversationId === conversationId &&
       now.interactionEpoch === interactionEpoch;
+    store.set((prev) => ({ toolCallMeta: stopRunning(prev, gateId) }));
     if (!restoreOnFailure || !meta?.actionPreview || !sameSession) return;
-    if (now.toolCallMeta[gateId]) return;
+    if (store.get().toolCallMeta[gateId]) return;
     store.set((prev) => restoreGate(prev, gateId, meta));
     toast.error(t("Couldn't send your decision. Try again."));
   });
+}
+
+function stopRunning(
+  prev: ChatStoreState,
+  gateId: string,
+): Record<string, ToolCallMeta> {
+  const rest = omit(prev.toolCallMeta[gateId] ?? {}, ['approvedPreview']);
+  return Object.keys(rest).length > 0
+    ? { ...prev.toolCallMeta, [gateId]: rest }
+    : omit(prev.toolCallMeta, [gateId]);
 }
 
 function restoreGate(
@@ -81,6 +102,7 @@ function isNotDismissed(
 export type ToolCallMeta = {
   batchProgress?: BatchProgressData;
   actionPreview?: ActionPreviewEvent;
+  approvedPreview?: ActionPreviewEvent;
   actionReceipt?: ActionReceiptEvent;
   image?: ImageGeneratedEvent;
   files?: FileProducedEvent[];
