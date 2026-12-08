@@ -1,5 +1,6 @@
 import { t } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
+import { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -7,16 +8,14 @@ import { cn } from '@/lib/utils';
 export function CardFooter({ leading, onBack, primary }: CardFooterProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="shrink-0 px-0 whitespace-nowrap text-gray-11 hover:bg-transparent"
-        disabled={leading.disabled}
-        onClick={leading.onClick}
-      >
-        {leading.label}
-      </Button>
+      {leading && (
+        <CardTextButton
+          disabled={leading.disabled}
+          onClick={leading.onClick}
+        >
+          {leading.label}
+        </CardTextButton>
+      )}
       {onBack && (
         <Button
           type="button"
@@ -48,8 +47,33 @@ export function CardFooter({ leading, onBack, primary }: CardFooterProps) {
   );
 }
 
+export function CardTextButton({
+  disabled,
+  onClick,
+  children,
+}: CardTextButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="shrink-0 px-0 whitespace-nowrap text-gray-11 hover:bg-transparent"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
+type CardTextButtonProps = {
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+};
+
 type CardFooterProps = {
-  leading: {
+  leading?: {
     label: string;
     onClick: () => void;
     disabled?: boolean;

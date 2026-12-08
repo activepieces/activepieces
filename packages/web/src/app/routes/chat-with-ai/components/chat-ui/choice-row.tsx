@@ -24,51 +24,75 @@ export const ChoiceRow = forwardRef<HTMLDivElement, ChoiceRowProps>(
       label,
       description,
       leading,
+      trailing,
+      disabled,
+      singleLine,
+      className,
       tile = false,
       tabIndex,
       onSelect,
       onKeyDown,
     },
-    ref,
+    ref
   ) {
     return (
       <div
         ref={ref}
         role={kind === 'check' ? 'checkbox' : 'radio'}
         aria-checked={selected}
-        tabIndex={tabIndex}
-        onClick={onSelect}
+        aria-disabled={disabled || undefined}
+        tabIndex={disabled ? undefined : tabIndex}
+        onClick={disabled ? undefined : onSelect}
         onKeyDown={onKeyDown}
         className={cn(
           ROW_CLASS,
           tile && TILE_CLASS,
           selected ? SELECTED_CLASS : tile && '@chat-sm/chat:border-gray-6',
+          disabled && 'cursor-default hover:bg-transparent',
+          className
         )}
       >
         <Lead tile={tile}>
           <ChoiceIndicator
             kind={kind}
             selected={selected}
+            disabled={disabled}
             className={cn(tile && HIDE_IN_TILE)}
           />
           {leading}
         </Lead>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TextWithTooltip tooltipMessage={label}>
-            <div className="line-clamp-2">{label}</div>
-          </TextWithTooltip>
-          {description && (
-            <TextWithTooltip tooltipMessage={description}>
-              <div className="line-clamp-2 text-[13px] leading-5 text-gray-11">
-                {description}
-              </div>
-            </TextWithTooltip>
-          )}
-        </div>
+        <ChoiceText
+          label={label}
+          description={description}
+          singleLine={singleLine}
+        />
+        {trailing}
       </div>
     );
-  },
+  }
 );
+
+export function ChoiceText({
+  label,
+  description,
+  singleLine,
+}: ChoiceTextProps) {
+  const fit = singleLine ? 'truncate' : 'line-clamp-2';
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <TextWithTooltip tooltipMessage={label}>
+        <div className={fit}>{label}</div>
+      </TextWithTooltip>
+      {description && (
+        <TextWithTooltip tooltipMessage={description}>
+          <div className={cn(fit, 'text-[13px] leading-5 text-gray-11')}>
+            {description}
+          </div>
+        </TextWithTooltip>
+      )}
+    </div>
+  );
+}
 
 export function ChoiceCustomRow({
   open,
@@ -92,7 +116,7 @@ export function ChoiceCustomRow({
           ROW_CLASS,
           tile && TILE_CLASS,
           SELECTED_CLASS,
-          'cursor-text focus-within:border-accent-7',
+          'cursor-text focus-within:border-accent-7'
         )}
       >
         <Lead tile={tile}>
@@ -130,8 +154,8 @@ export function ChoiceCustomRow({
         tile &&
           cn(
             TILE_CLASS,
-            '@chat-sm/chat:border-dashed @chat-sm/chat:border-gray-7',
-          ),
+            '@chat-sm/chat:border-dashed @chat-sm/chat:border-gray-7'
+          )
       )}
     >
       <Lead tile={tile}>
@@ -148,7 +172,7 @@ function Lead({ tile, children }: { tile: boolean; children: ReactNode }) {
     <span
       className={cn(
         'flex h-5 shrink-0 items-center gap-3',
-        tile && '@chat-sm/chat:h-auto',
+        tile && '@chat-sm/chat:h-auto'
       )}
     >
       {children}
@@ -167,7 +191,12 @@ function PlusMark({ className }: { className?: string }) {
   );
 }
 
-function ChoiceIndicator({ kind, selected, className }: ChoiceIndicatorProps) {
+function ChoiceIndicator({
+  kind,
+  selected,
+  disabled,
+  className,
+}: ChoiceIndicatorProps) {
   return (
     <svg
       aria-hidden
@@ -214,9 +243,14 @@ function ChoiceIndicator({ kind, selected, className }: ChoiceIndicatorProps) {
             cx="8"
             cy="8"
             r="7"
-            fill="none"
             strokeWidth="1.5"
-            className={selected ? 'stroke-accent-9' : 'stroke-gray-8'}
+            className={
+              disabled
+                ? 'fill-gray-3 stroke-gray-7'
+                : selected
+                ? 'fill-none stroke-accent-9'
+                : 'fill-none stroke-gray-8'
+            }
           />
           {selected && (
             <circle cx="8" cy="8" r="3.5" className="fill-accent-9" />
@@ -230,6 +264,7 @@ function ChoiceIndicator({ kind, selected, className }: ChoiceIndicatorProps) {
 type ChoiceIndicatorProps = {
   kind: ChoiceKind;
   selected: boolean;
+  disabled?: boolean;
   className?: string;
 };
 
@@ -248,12 +283,19 @@ type ChoiceCustomRowProps = {
 
 export type ChoiceKind = 'radio' | 'check';
 
-type ChoiceRowProps = {
-  kind: ChoiceKind;
-  selected: boolean;
+type ChoiceTextProps = {
   label: string;
   description?: string;
+  singleLine?: boolean;
+};
+
+type ChoiceRowProps = ChoiceTextProps & {
+  kind: ChoiceKind;
+  selected: boolean;
   leading?: ReactNode;
+  trailing?: ReactNode;
+  disabled?: boolean;
+  className?: string;
   tile?: boolean;
   tabIndex?: number;
   onSelect: () => void;
