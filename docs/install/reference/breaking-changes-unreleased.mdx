@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Grist 0.4.0: Create Record and Update Record skip empty values
+
+Fields that resolve to an empty value (null) are no longer sent to Grist. Before, an untouched Choice field cleared that cell on **Update Record**, and a cleared number was saved as 0.
+
+#### What you need to do
+
+Nothing for most flows. If a flow relied on an empty mapped value to clear a cell, clear it with **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Airparser 0.2.0: Upload Document and Get Data from Document are no longer AI agent tools
 
 **Upload Document** and **Get Data from Document** are now shown only in the flow builder. AI agents and MCP clients get **Parse Document**, **Get Document**, **List Documents**, **List Inboxes** and **Get Inbox** instead. Existing flow steps keep working.
