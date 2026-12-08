@@ -1164,21 +1164,61 @@ describe('buildPlanSync', () => {
         expect(next.steps.map((step) => step.flowId)).toEqual(['f1', undefined, undefined])
     })
 
-    it('matches a flow built under another name to its planned row, with no extra done row', () => {
+    describe('planned flows and built flows', () => {
         const plannedRows = [
             { id: 'digest', label: 'Morning digest', status: 'pending' as const, flowName: 'Morning digest flow' },
             { id: 'deals', label: 'Deals to Slack', status: 'pending' as const, flowName: 'Post new deals to Slack' },
-            { id: 'recap', label: 'Weekly recap', status: 'pending' as const, flowName: 'Weekly recap flow' },
         ]
-        const flows = [
-            built(result({ flowId: 'f1', name: 'Morning digest flow', steps: [['every_day', 'ok']] })),
-            built(result({ flowId: 'f2', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] })),
-        ]
+        const digest = built(result({ flowId: 'fDigest', name: 'Morning digest flow', steps: [['every_day', 'ok']] }))
+        const deals = built(result({ flowId: 'fDeals', name: 'Post new deals to Slack', steps: [['new_deal', 'ok']] }))
+        const renamedDeals = built(result({ flowId: 'fDeals', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] }))
+        const helper = built(result({ flowId: 'fHelper', name: 'Shared error handler', steps: [['catch_webhook', 'ok']] }))
+        const shown = (plan: BuildPlanEvent) => plan.steps.map((step) => `${step.label}=${step.status}=${step.flowId ?? '-'}`)
 
-        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: flows, plannedRows })
+        it('puts flows built out of order on their own planned rows', () => {
+            const firstBuilt = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [deals], plannedRows })
+            expect(shown(firstBuilt)).toEqual(['Morning digest=pending=-', 'Post new deals to Slack=done=fDeals'])
 
-        expect(next.steps.map((step) => step.flowId)).toEqual(['f1', 'f2', undefined])
-        expect(next.steps.map((step) => step.status)).toEqual(['done', 'done', 'pending'])
+            const bothBuilt = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: [deals, digest], plannedRows })
+            expect(shown(bothBuilt)).toEqual(['Morning digest flow=done=fDigest', 'Post new deals to Slack=done=fDeals'])
+        })
+
+        it('never lets a flow built under another name take a row that is not its own', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows: plannedRows.map((row) => ({ ...row, status: 'in_progress' as const })) })
+
+            expect(shown(next)).toEqual(['Morning digest=in_progress=-', 'Deals to Slack=in_progress=-', 'Post new HubSpot deals to Slack=done=fDeals'])
+        })
+
+        it('links a renamed flow to its row by the flowId the model sets, and keeps the link after a rename', () => {
+            const linkedRows = [plannedRows[0], { ...plannedRows[1], flowId: 'fDeals' }]
+            const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows: linkedRows })
+            expect(shown(next)).toEqual(['Morning digest=pending=-', 'Post new HubSpot deals to Slack=done=fDeals'])
+
+            const links = buildPlanSync.linkRows({ plannedRows, builtFlows: [deals], links: new Map() })
+            const afterRename = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows, links })
+            expect(shown(afterRename)).toEqual(['Morning digest=pending=-', 'Post new HubSpot deals to Slack=done=fDeals'])
+        })
+
+        it('shows a helper flow the plan never named as its own row, and a planned flow never built as failed, not done', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: [helper, deals], plannedRows })
+
+            expect(shown(next)).toEqual(['Morning digest=failed=-', 'Post new deals to Slack=done=fDeals', 'Shared error handler=done=fHelper'])
+        })
+
+        it('keeps a planned flow that was never built pending when the build stops, even if the model marked it done', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: [deals], plannedRows: [{ ...plannedRows[0], status: 'done' as const }, plannedRows[1]] })
+
+            expect(shown(next)).toEqual(['Morning digest=pending=-', 'Post new deals to Slack=done=fDeals'])
+        })
+
+        it('asks the model to link a built flow that matches no planned row', async () => {
+            const { eventEmitter } = makeMockEventEmitter()
+            const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: () => undefined }, getProjectId: () => null })
+            await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: plannedRows }, CALL)
+
+            expect(onFlowToolResult({ toolName: 'ap_build_flow', result: result({ flowId: 'fDigest', name: 'Morning digest flow', steps: [['every_day', 'ok']] }) })).toBeUndefined()
+            expect(onFlowToolResult({ toolName: 'ap_build_flow', result: result({ flowId: 'fDeals', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] }) })).toContain('fDeals')
+        })
     })
 
     it('carries the first setup problem onto a failed flow row', () => {

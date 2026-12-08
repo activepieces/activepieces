@@ -192,11 +192,16 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
     const buildId = apId()
     let currentPlan: BuildPlanEvent | null = null
     let plannedRows: PlannedRow[] = []
+    let links = new Map<string, string>()
     const builtFlows = new Map<string, BuiltFlow>()
     const createdFlowIds = new Set<string>()
     const emit = (event: BuildPlanEvent): void => {
         currentPlan = event
         eventEmitter.emitBuildPlan(event)
+    }
+    const withRows = (plan: BuildPlanEvent): BuildPlanEvent => {
+        links = buildPlanSync.linkRows({ plannedRows, builtFlows: [...builtFlows.values()], links })
+        return buildPlanSync.withBuiltRows({ plan, builtFlows: [...builtFlows.values()], plannedRows, links })
     }
     const onFlowToolResult = ({ toolName, input, result }: { toolName: string, input?: unknown, result: unknown }): string | undefined => {
         if (toolName === 'ap_create_flow') {
@@ -211,9 +216,14 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
             const editedStepName = toolName === 'ap_update_trigger'
                 ? built.steps[0]?.name
                 : toolName === 'ap_update_step' && isObject(input) && typeof input['stepName'] === 'string' ? input['stepName'] : undefined
+            const firstSeen = !builtFlows.has(built.flowId)
             builtFlows.set(built.flowId, TOOLS_WITHOUT_SETUP_TEXT.has(toolName) ? keepProblems({ previous: builtFlows.get(built.flowId), built, editedStepName }) : built)
             if (!isNil(currentPlan)) {
-                emit(buildPlanSync.withBuiltRows({ plan: currentPlan, builtFlows: [...builtFlows.values()], plannedRows }))
+                emit(withRows(currentPlan))
+                const unbuiltRows = plannedRows.filter((row) => !isNil(row.flowName) && !links.has(row.id))
+                if (firstSeen && unbuiltRows.length > 0 && ![...links.values()].includes(built.flowId)) {
+                    return unplannedFlowNote({ flowId: built.flowId, rowIds: unbuiltRows.map((row) => row.id) })
+                }
             }
         }
         return isNil(currentPlan) && toolName === 'ap_build_flow' ? MISSING_CARD_NOTE : undefined
@@ -232,6 +242,7 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
                     label: z.string().describe('Short human label for a planned step. Once flows are built, the card shows their real steps and their state by itself.'),
                     status: z.enum(['pending', 'in_progress', 'done', 'failed']),
                     flowName: z.string().optional().describe('Only when the solution is several flows and this row stands for one whole flow: the exact name you build that flow with.'),
+                    flowId: z.string().optional().describe('The flowId the build returned for this row\'s flow, when you built it under another name. Links the row to that flow.'),
                 })).optional().describe('The planned rows. Required on the first call; omit later to keep them, since built flows fill in their real steps by themselves.'),
             }),
             execute: async (input) => {
@@ -255,7 +266,7 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
                     ...spreadIfDefined('projectId', getProjectId() ?? undefined),
                 }
                 plannedRows = rows
-                const plan = builtFlows.size === 0 ? event : buildPlanSync.withBuiltRows({ plan: event, builtFlows: [...builtFlows.values()], plannedRows })
+                const plan = builtFlows.size === 0 ? event : withRows(event)
                 emit(plan)
                 return { ok: true, buildId, plan }
             },
@@ -336,7 +347,7 @@ function keepProblems({ previous, built, editedStepName }: { previous: BuiltFlow
     }
 }
 
-function withBuiltRows({ plan, builtFlows, plannedRows }: { plan: BuildPlanEvent, builtFlows: BuiltFlow[], plannedRows: PlannedRow[] }): BuildPlanEvent {
+function withBuiltRows({ plan, builtFlows, plannedRows, links = new Map() }: { plan: BuildPlanEvent, builtFlows: BuiltFlow[], plannedRows: PlannedRow[], links?: Map<string, string> }): BuildPlanEvent {
     const [firstFlow] = builtFlows
     if (isNil(firstFlow)) {
         return plan
@@ -352,8 +363,8 @@ function withBuiltRows({ plan, builtFlows, plannedRows }: { plan: BuildPlanEvent
         const rowStatus = status(flow.steps.every((step) => step.done))
         return { id: flow.flowId, flowId: flow.flowId, label: flow.name, status: rowStatus, ...spreadIfDefined('error', rowStatus === 'failed' ? flow.steps.find((step) => !step.done)?.problem : undefined) }
     }
-    const steps = plannedRows.some((row) => !isNil(row.flowName))
-        ? plannedFlowRows({ plannedRows, builtFlows, flowRow, finished })
+    const steps = plannedRows.some((row) => !isNil(row.flowName) || !isNil(row.flowId))
+        ? plannedFlowRows({ plannedRows, builtFlows, flowRow, phase: plan.phase, links: linkRows({ plannedRows, builtFlows, links }) })
         : builtFlows.length === 1
             ? firstFlow.steps.map((step, index): BuildPlanStep => {
                 const stoppedAt = firstFlow.steps.find((candidate) => !candidate.done)
@@ -370,27 +381,64 @@ function withBuiltRows({ plan, builtFlows, plannedRows }: { plan: BuildPlanEvent
     }
 }
 
-function plannedFlowRows({ plannedRows, builtFlows, flowRow, finished }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], flowRow: (flow: BuiltFlow) => BuildPlanStep, finished: boolean }): BuildPlanStep[] {
-    const byName = (flowName: string | undefined): BuiltFlow | undefined => {
-        const wanted = isNil(flowName) ? '' : comparableName(flowName)
-        return wanted.length === 0 ? undefined : builtFlows.find((candidate) => comparableName(candidate.name) === wanted)
-    }
-    const named = new Set(plannedRows.flatMap(({ flowName }) => byName(flowName)?.flowId ?? []))
-    const unclaimed = builtFlows.filter((flow) => !named.has(flow.flowId))
-    const shown = new Set<string>()
-    const planned = plannedRows.flatMap(({ id, label, status, flowName }): BuildPlanStep[] => {
-        const flow = byName(flowName) ?? (isNil(flowName) ? undefined : unclaimed.shift())
-        if (isNil(flow)) {
-            const unbuilt = finished || status === 'done' ? 'pending' : status
-            return [{ id, label, status: isNil(flowName) ? (finished ? 'done' : status) : unbuilt, ...spreadIfDefined('flowName', flowName) }]
+function linkRows({ plannedRows, builtFlows, links }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], links: Map<string, string> }): Map<string, string> {
+    const next = new Map<string, string>()
+    const taken = new Set<string>()
+    const claim = (rowId: string, flowId: string | undefined): void => {
+        if (!isNil(flowId) && !next.has(rowId) && !taken.has(flowId) && builtFlows.some((flow) => flow.flowId === flowId)) {
+            next.set(rowId, flowId)
+            taken.add(flowId)
         }
-        if (shown.has(flow.flowId)) {
+    }
+    const flowRows = distinctFlowRows(plannedRows)
+    flowRows.forEach((row) => claim(row.id, row.flowId))
+    flowRows.forEach((row) => claim(row.id, links.get(row.id)))
+    for (const normalise of [(name: string): string => name.trim(), comparableName]) {
+        flowRows.forEach((row) => claim(row.id, builtFlows.find((flow) => !taken.has(flow.flowId) && !isNil(row.flowName) && normalise(flow.name) === normalise(row.flowName))?.flowId))
+    }
+    return next
+}
+
+function distinctFlowRows(plannedRows: PlannedRow[]): PlannedRow[] {
+    const seen = new Set<string>()
+    return plannedRows.filter((row) => {
+        const key = isNil(row.flowName) ? undefined : comparableName(row.flowName)
+        if (isNil(key) || seen.has(key)) {
+            return isNil(key) && !isNil(row.flowId)
+        }
+        seen.add(key)
+        return true
+    })
+}
+
+function plannedFlowRows({ plannedRows, builtFlows, flowRow, phase, links }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], flowRow: (flow: BuiltFlow) => BuildPlanStep, phase: BuildPlanEvent['phase'], links: Map<string, string> }): BuildPlanStep[] {
+    const flowRows = new Set(distinctFlowRows(plannedRows))
+    const planned = plannedRows.flatMap(({ id, label, status, flowName, flowId }): BuildPlanStep[] => {
+        const flow = builtFlows.find((candidate) => candidate.flowId === links.get(id))
+        if (!isNil(flow)) {
+            return [flowRow(flow)]
+        }
+        if (isNil(flowName) && isNil(flowId)) {
+            return [{ id, label, status: phase === 'done' ? 'done' : status }]
+        }
+        if (![...flowRows].some((row) => row.id === id)) {
             return []
         }
-        shown.add(flow.flowId)
-        return [flowRow(flow)]
+        return [{ id, label, status: unbuiltStatus({ phase, status }), ...spreadIfDefined('flowName', flowName) }]
     })
-    return [...planned, ...builtFlows.filter((flow) => !shown.has(flow.flowId)).map(flowRow)]
+    const linked = new Set(links.values())
+    return [...planned, ...builtFlows.filter((flow) => !linked.has(flow.flowId)).map(flowRow)]
+}
+
+function unbuiltStatus({ phase, status }: { phase: BuildPlanEvent['phase'], status: BuildPlanStep['status'] }): BuildPlanStep['status'] {
+    if (phase === 'done') {
+        return 'failed'
+    }
+    return phase === 'failed' || status === 'done' ? 'pending' : status
+}
+
+function unplannedFlowNote({ flowId, rowIds }: { flowId: string, rowIds: string[] }): string {
+    return `Flow ${flowId} matches no planned row by name, so the card shows it as its own row. If it is the flow for one of the rows ${rowIds.map((rowId) => `"${rowId}"`).join(', ')}, call ap_set_build_plan with that row's flowId set to "${flowId}".`
 }
 
 function nonBlank(value: unknown): string | undefined {
@@ -426,12 +474,13 @@ export const buildPlanSync = {
     builtFlowOf,
     flowIdOf,
     keepProblems,
+    linkRows,
     withBuiltRows,
 }
 
 type BuildPlanStep = BuildPlanEvent['steps'][number]
 
-type PlannedRow = BuildPlanStep & { flowName?: string }
+type PlannedRow = BuildPlanStep & { flowName?: string, flowId?: string }
 
 type BuiltStep = { name?: string, label: string, done: boolean, problem?: string }
 

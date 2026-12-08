@@ -19,7 +19,7 @@ export function buildMeta({
     return flows
       ? [
           t('{count, plural, =1 {1 new flow} other {# new flows}}', {
-            count: build.steps.filter((s) => s.status !== 'pending').length,
+            count: build.steps.filter((s) => !!s.flowId).length,
           }),
           failed > 0 && t('{count} failed', { count: failed }),
         ]
@@ -39,11 +39,11 @@ export function buildMeta({
       return flows ? t('New flows · stopped') : t('New flow · stopped');
     }
     return flows
-      ? t('New flows · stopped at flow {current} of {total}', {
+      ? t('Stopped at flow {current} of {total}', {
           current: stopIndex + 1,
           total,
         })
-      : t('New flow · stopped at step {current} of {total}', {
+      : t('Stopped at step {current} of {total}', {
           current: stopIndex + 1,
           total,
         });
