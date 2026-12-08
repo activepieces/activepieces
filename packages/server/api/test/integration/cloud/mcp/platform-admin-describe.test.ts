@@ -245,6 +245,14 @@ describe('describing a platform admin write before asking', () => {
         expect(summary.groups[0].rows[0].to).toEqual({ type: 'label', label: { key: adminChangeText.valueNotSet } })
     })
 
+    it('refuses a tier reorder that leaves out a live tier, before any card', async () => {
+        const smart = tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, entries: [] })
+        const fast = tierRow({ name: 'Fast', emoji: '⚡', position: 1, isFast: true, entries: [] })
+        await db.save('platform_model_tier', [smart, fast])
+        expect(refusalText(await describeWrite({ method: 'POST', path: '/api/v1/platform-model-tiers/reorder', body: { tierIds: [fast.id] } }))).toMatch(/^HTTP 400[\s\S]*every tier exactly once/)
+        expect(refusalText(await describeWrite({ method: 'POST', path: '/api/v1/platform-model-tiers/reorder', body: { tierIds: [fast.id, fast.id] } }))).toMatch(/^HTTP 400[\s\S]*every tier exactly once/)
+    })
+
     it('has a change template for every write the chat can reach', () => {
         const missing = platformAdminApi.exposedRoutes()
             .filter((route) => route.method !== 'GET' && !adminChange.hasTemplate(route))
