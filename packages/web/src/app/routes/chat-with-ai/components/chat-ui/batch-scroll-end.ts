@@ -1,5 +1,5 @@
 export const batchScrollEnd = (metrics: ScrollMetrics): boolean =>
-  metrics.scrollLeft + metrics.clientWidth <
+  Math.abs(metrics.scrollLeft) + metrics.clientWidth <
   metrics.scrollWidth - EDGE_TOLERANCE;
 
 const EDGE_TOLERANCE = 1;

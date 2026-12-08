@@ -26,4 +26,13 @@ describe('batchScrollEnd', () => {
       batchScrollEnd({ scrollLeft: 399.5, clientWidth: 400, scrollWidth: 800 }),
     ).toBe(false);
   });
+
+  it('is false at the end of a right-to-left table, where scrollLeft is negative', () => {
+    expect(
+      batchScrollEnd({ scrollLeft: -400, clientWidth: 400, scrollWidth: 800 }),
+    ).toBe(false);
+    expect(
+      batchScrollEnd({ scrollLeft: -200, clientWidth: 400, scrollWidth: 800 }),
+    ).toBe(true);
+  });
 });
