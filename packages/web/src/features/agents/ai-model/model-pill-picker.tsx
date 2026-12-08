@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -47,8 +48,9 @@ export function ModelPillPicker<T>({
         onPick(row.value);
       }
       closedByPickRef.current = true;
+      contentRef.current?.setAttribute('inert', '');
+      flushSync(() => setOpen(false));
       focusComposer({ trigger: triggerRef.current });
-      setOpen(false);
     },
     [onPick],
   );
