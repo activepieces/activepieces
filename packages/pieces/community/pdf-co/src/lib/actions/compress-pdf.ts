@@ -19,9 +19,20 @@ export const compressPdf = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+		{
+			key: 'compression',
+			display: 'section',
+			label: 'Compression',
+			icon: 'sliders',
+			props: ['compressionLevel', 'colorQuality'],
+		},
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		compressionLevel: Property.StaticDropdown({
 			displayName: 'Compression Level',
 			description: 'Stronger levels make smaller files with lower image quality.',
@@ -31,15 +42,15 @@ export const compressPdf = createAction({
 				disabled: false,
 				options: [
 					{ label: 'Low (best quality)', value: 'low' },
-					{ label: 'Medium (default)', value: 'medium' },
+					{ label: 'Medium', value: 'medium' },
 					{ label: 'High', value: 'high' },
 					{ label: 'Aggressive (smallest file)', value: 'aggressive' },
 				],
 			},
 		}),
 		colorQuality: Property.Number({
-			displayName: 'Image Quality (1-100)',
-			description: 'JPEG quality for color and grayscale images. Lower is smaller. Leave empty for the preset default.',
+			displayName: 'Image Quality',
+			description: 'JPEG quality from 1 to 100; lower is smaller. Empty: preset default.',
 			required: false,
 		}),
 		...pdfCoProps.password(),

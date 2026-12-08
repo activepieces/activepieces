@@ -17,9 +17,10 @@ export const getBroadcastAction = createAction({
       'Returns one Drip Single-Email Campaign (broadcast) by ID with name, status, subject, sender, send time and preview URL. Use after List Broadcasts to inspect one; this cannot send it. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'record', display: 'section', label: 'Broadcast', icon: 'inbox', props: ['id'] }],
   props: {
     accountId: dripProps.accountId(),
-    id: Property.ShortText({ displayName: 'Broadcast ID', description: 'Single-Email Campaign ID (digits, from List Broadcasts).', required: true }),
+    id: Property.ShortText({ displayName: 'Broadcast ID', description: 'Numeric ID from List Broadcasts or the Drip URL.', placeholder: '123456', required: true }),
   },
   outputSchema: dripOutputSchemas.broadcast,
   async run({ auth, propsValue }) {
