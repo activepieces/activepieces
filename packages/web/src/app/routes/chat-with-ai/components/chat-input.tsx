@@ -377,7 +377,7 @@ export function ChatInput({
           onValueChange={handleValueChange}
           onSubmit={handleSubmit}
         >
-          <div className="flex flex-wrap gap-2 empty:hidden">
+          <div className="grid max-h-26 grid-cols-2 gap-2 overflow-y-auto empty:hidden @chat-md/chat:grid-cols-3">
             <AnimatePresence initial={false}>
               {attachedFiles.map((file) => (
                 <ComposerFileChip
