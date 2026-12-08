@@ -197,6 +197,53 @@ describe('the build phase in skills mode', () => {
     })
 })
 
+describe('thinking from before the tool list changed', () => {
+    it('is not sent back once loading a skill attaches more tools, since Anthropic rejects a thinking block signed for another tool list', async () => {
+        const model = thinksThenLoadsSkill()
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'build it' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: { build_flow: 'BUILD GUIDE' } },
+        })
+
+        const toolsPerStep = model.doStreamCalls.map((call) => (call.tools ?? []).map((t) => t.name).join())
+        expect(toolsPerStep[1]).not.toBe(toolsPerStep[0])
+        const secondPrompt = JSON.stringify(model.doStreamCalls[1]?.prompt)
+        expect(secondPrompt).toContain('load-1')
+        expect(secondPrompt).not.toContain('"type":"reasoning"')
+        expect(secondPrompt).not.toContain('sig-before-load')
+    })
+
+    it('is still sent back while the tool list stays the same', async () => {
+        const model = thinksThenCalls({ toolName: 'ap_list_flows', input: '{}' })
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'list my flows' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(JSON.stringify(model.doStreamCalls[1]?.prompt)).toContain('sig-before-load')
+    })
+})
+
 describe('every tool result is bounded once, in the turn', () => {
     it('cuts a large result through ap_lazy_tool, saves it once, and leaves ap_run_task alone', async () => {
         const big = { content: [{ type: 'text', text: 'w'.repeat(100_000) }] }
@@ -285,6 +332,37 @@ function scriptedModel({ toolCalls, repairText = '' }: { toolCalls: ScriptedTool
             usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
             warnings: [],
         }),
+    })
+}
+
+function thinksThenLoadsSkill(): MockLanguageModelV3 {
+    return thinksThenCalls({ toolName: 'ap_load_skill', input: '{"skills":["flow_building"]}' })
+}
+
+function thinksThenCalls({ toolName, input }: { toolName: string, input: string }): MockLanguageModelV3 {
+    let calls = 0
+    return new MockLanguageModelV3({
+        doStream: async () => {
+            calls++
+            return {
+                stream: convertArrayToReadableStream(calls === 1
+                    ? [
+                        { type: 'stream-start' as const, warnings: [] },
+                        { type: 'reasoning-start' as const, id: 'think-1' },
+                        { type: 'reasoning-delta' as const, id: 'think-1', delta: 'I need the flow tools.' },
+                        { type: 'reasoning-end' as const, id: 'think-1', providerMetadata: { anthropic: { signature: 'sig-before-load' } } },
+                        { type: 'tool-call' as const, toolCallId: 'load-1', toolName, input },
+                        { type: 'finish' as const, finishReason: 'tool-calls' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } },
+                    ]
+                    : [
+                        { type: 'stream-start' as const, warnings: [] },
+                        { type: 'text-start' as const, id: 'answer' },
+                        { type: 'text-delta' as const, id: 'answer', delta: 'Done.' },
+                        { type: 'text-end' as const, id: 'answer' },
+                        { type: 'finish' as const, finishReason: 'stop' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } },
+                    ]),
+            }
+        },
     })
 }
 
