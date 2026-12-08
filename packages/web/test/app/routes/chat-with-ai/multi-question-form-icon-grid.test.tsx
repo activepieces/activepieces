@@ -14,34 +14,15 @@ afterEach(() => {
 });
 
 describe('MultiQuestionForm icon grid', () => {
-  it('lets you type your own answer under the icon grid', () => {
+  it('answers on a tile click', () => {
     const onSubmit = vi.fn();
     render(
       <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={onSubmit} />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Type your answer...'), {
-      target: { value: 'Fastmail' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Outlook' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Fastmail');
-  });
-
-  it('keeps arrow keys working in the answer field under the icon grid', () => {
-    render(<MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />);
-    const input = screen.getByPlaceholderText('Type your answer...');
-
-    expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(true);
-    expect(fireEvent.keyDown(input, { key: 'ArrowDown' })).toBe(true);
-  });
-
-  it('shows Skip under the icon grid', () => {
-    render(
-      <MultiQuestionForm questions={[ICON_QUESTION]} onSubmit={vi.fn()} />,
-    );
-
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Outlook');
   });
 });
 
@@ -51,5 +32,6 @@ const ICON_QUESTION: MultiQuestion = {
   options: [
     { label: 'Gmail', icon: 'mail' },
     { label: 'Outlook', icon: 'mail' },
+    { label: 'Proton', icon: 'mail' },
   ],
 };

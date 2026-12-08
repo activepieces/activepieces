@@ -83,7 +83,9 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../../lib/message-parsers';
@@ -193,8 +195,15 @@ export function OptionIcon({
   piece?: string;
   icon?: string;
   selected?: boolean;
-  variant: 'grid' | 'list';
+  variant: 'grid' | 'list' | 'row';
 }) {
+  if (variant === 'row') {
+    return piece ? (
+      <PieceRowLogo piece={piece} />
+    ) : (
+      <DynamicLucideIcon name={icon} className="text-gray-11" />
+    );
+  }
   if (piece) {
     return (
       <PieceIconWithPieceName
@@ -222,5 +231,20 @@ export function OptionIcon({
         className={variant === 'grid' ? 'size-5' : 'size-4'}
       />
     </span>
+  );
+}
+
+function PieceRowLogo({ piece }: { piece: string }) {
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(piece),
+  });
+  return (
+    <LogoPlate
+      src={summary?.logoUrl}
+      alt=""
+      size="xxs"
+      className="rounded-sm bg-transparent"
+      innerClassName="p-0"
+    />
   );
 }
