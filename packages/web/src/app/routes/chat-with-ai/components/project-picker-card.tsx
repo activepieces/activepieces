@@ -3,6 +3,7 @@ import { t } from 'i18next';
 import { Folder } from 'lucide-react';
 import { KeyboardEvent, useMemo, useState } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { userHooks } from '@/hooks/user-hooks';
@@ -33,7 +34,7 @@ export function ProjectPickerCard({
   const { data: allProjects } = projectCollectionUtils.useAll();
   const { data: currentUser } = userHooks.useCurrentUser();
   const suggestedProjects = picker.suggestedProjects ?? [];
-  const title = t('Which project?');
+  const title = picker.question?.trim() || t('Which project?');
 
   const projects = useMemo(() => {
     const visible = (allProjects ?? []).filter(
@@ -94,9 +95,13 @@ export function ProjectPickerCard({
       onResolve({ projectName: name });
       return;
     }
-    if (!chosen) return;
-    setAnswer(chosen.name);
-    onResolve({ projectId: chosen.project.id, projectName: chosen.name });
+    resolveWith(chosen);
+  }
+
+  function resolveWith(entry: (typeof projects)[number] | undefined) {
+    if (!entry) return;
+    setAnswer(entry.name);
+    onResolve({ projectId: entry.project.id, projectName: entry.name });
   }
 
   function onRowKeyDown(index: number, e: KeyboardEvent<HTMLElement>) {
@@ -138,7 +143,11 @@ export function ProjectPickerCard({
     <AskCard>
       <StatusCardHeader
         tile={<StatusCardTile kind="bits" icon={Folder} />}
-        title={title}
+        title={
+          <TextWithTooltip tooltipMessage={title}>
+            <div className="line-clamp-2 whitespace-normal">{title}</div>
+          </TextWithTooltip>
+        }
         meta={
           allProjects
             ? t('{count, plural, =1 {1 project} other {# projects}}', {
@@ -158,7 +167,8 @@ export function ProjectPickerCard({
               roving.focus();
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              submit();
+              if (search.trim()) resolveWith(matching[0]);
+              else submit();
             }
           }}
         />
