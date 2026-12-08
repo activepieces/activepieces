@@ -237,15 +237,15 @@ function ChatBoxContent({
         messageSource?: AgentMessageSource;
         pageContext?: AgentPageContext | null;
       },
-    ) => {
-      if (!text.trim() && (!files || files.length === 0)) return;
-      if (pickUnavailable || historyFailed || historyLoading) return;
+    ): Promise<boolean> => {
+      if (!text.trim() && (!files || files.length === 0)) return false;
+      if (pickUnavailable || historyFailed || historyLoading) return false;
       if (isNil(conversationId) && isNil(modelPick) && !isNil(shownChoice)) {
         await setModelPick(chatUtils.pickOf({ choice: shownChoice }));
       }
       setHasSentMessage(true);
       scrollToBottomRef.current?.();
-      await sendMessage(text.trim(), files, options);
+      return sendMessage(text.trim(), files, options);
     },
     [
       sendMessage,

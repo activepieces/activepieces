@@ -158,7 +158,7 @@ function renderBar({ isStreaming = true }: { isStreaming?: boolean } = {}) {
     <MemoryRouter>
       <ChatBottomBar
         isStreaming={isStreaming}
-        onSend={vi.fn()}
+        onSend={vi.fn(async () => true)}
         onStop={vi.fn()}
         lastAssistantMessage={undefined}
         lastMessageId="m1"

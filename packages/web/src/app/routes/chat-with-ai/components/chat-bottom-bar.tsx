@@ -159,13 +159,14 @@ export function ChatBottomBar({
     files?: File[],
     options?: { pageContext?: AgentPageContext | null },
   ) => {
-    void onSend(text, files, options);
+    const sent = onSend(text, files, options);
     if (skip && !skip.blocked) {
       if (activeDisplayTool || pendingActionPreview) {
         skip.run();
         showSkipped(skip.label);
       } else if (lastMessageId) dismissForm(lastMessageId);
     }
+    return sent;
   };
 
   const minimal = recede === true && !activeCard && !composerEngaged;
@@ -301,7 +302,7 @@ type ChatBottomBarProps = {
     text: string,
     files?: File[],
     options?: { pageContext?: AgentPageContext | null },
-  ) => void;
+  ) => Promise<boolean>;
   onStop: () => void;
   onInputChange?: (hasInput: boolean) => void;
   modelPicker?: ReactNode;

@@ -90,12 +90,40 @@ describe('useAgentChat file previews', () => {
     });
     await waitFor(() => expect(chatApi.sendMessage).toHaveBeenCalled());
 
-    const tooBig = new File([new ArrayBuffer(11 * 1024 * 1024)], 'big.csv', {
-      type: 'text/csv',
-    });
+    const tooBig = new File(['a'], 'big.csv', { type: 'text/csv' });
+    Object.defineProperty(tooBig, 'size', { value: 11 * 1024 * 1024 });
     await act(() => result.current.sendMessage('Now this', [tooBig]));
 
     expect(revoked).not.toHaveBeenCalledWith('blob:first');
+  });
+});
+
+describe('useAgentChat send', () => {
+  it.each([
+    ['notes.md', '', 'text/markdown'],
+    ['todo.txt', '', 'text/plain'],
+    ['leads.csv', 'application/vnd.ms-excel', 'text/csv'],
+  ])('sends %s (type "%s") as %s', async (name, type, mimeType) => {
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+
+    await act(() =>
+      result.current.sendMessage('Read this', [
+        new File(['a'], name, { type }),
+      ]),
+    );
+
+    expect(sentMimeTypes()).toEqual([[mimeType]]);
+  });
+
+  it('says whether the message was sent', async () => {
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+
+    const failed = await act(() => result.current.sendMessage('Hello'));
+    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce(undefined);
+    const sent = await act(() => result.current.sendMessage('Hello again'));
+
+    expect(failed).toBe(false);
+    expect(sent).toBe(true);
   });
 });
 
@@ -117,4 +145,10 @@ function wrapper({ children }: { children: React.ReactNode }) {
       <ChatStoreProvider>{children}</ChatStoreProvider>
     </QueryClientProvider>
   );
+}
+
+function sentMimeTypes(): string[][] {
+  return vi
+    .mocked(chatApi.sendMessage)
+    .mock.calls.map(([params]) => (params.files ?? []).map((f) => f.mimeType));
 }

@@ -40,13 +40,15 @@ import {
 import { VoiceWaveformBars } from '@/features/chat/components/voice-waveform';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { useChatDropZone } from '@/features/chat/lib/chat-drop-zone';
+import {
+  chatFileUtils,
+  FileRefusal,
+} from '@/features/chat/lib/chat-file-utils';
 import { composerCarry } from '@/features/chat/lib/composer-carry';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { pageContextUtils } from '@/features/chat/lib/page-context';
 import { useVoiceInput } from '@/features/chat/lib/use-voice-input';
 import { cn } from '@/lib/utils';
-
-import { fileUtils } from '../lib/file-utils';
 
 import { ComposerFileChip } from './file-chip';
 
@@ -77,7 +79,11 @@ export function ChatInput({
   replyStopped?: boolean;
   holdQueued?: boolean;
   chatSession?: number;
-  onSend: (text: string, files?: File[], options?: SendOptions) => void;
+  onSend: (
+    text: string,
+    files?: File[],
+    options?: SendOptions,
+  ) => Promise<boolean>;
   onStop?: () => void;
   onInputChange?: (hasInput: boolean) => void;
   placeholder: string;
@@ -212,9 +218,8 @@ export function ChatInput({
     return () => composerCarry.reportQueued({ message: null });
   }, [activeQueued]);
 
-  const restoreQueued = useCallback(
-    (item: QueuedMessage) => {
-      setQueued(null);
+  const putBack = useCallback(
+    (item: Draft) => {
       caretToEndRef.current = true;
       setValue((current) => {
         const joined = [item.text, current]
@@ -232,8 +237,31 @@ export function ChatInput({
     [onInputChange],
   );
 
-  const sendQueuedRef = useRef(onSend);
-  sendQueuedRef.current = onSend;
+  const restoreQueued = useCallback(
+    (item: QueuedMessage) => {
+      setQueued(null);
+      putBack(item);
+    },
+    [putBack],
+  );
+
+  const sendRef = useRef(onSend);
+  sendRef.current = onSend;
+  const send = useCallback(
+    (draft: Draft, options?: SendOptions) => {
+      void sendRef
+        .current(
+          draft.text,
+          draft.files.length > 0 ? draft.files : undefined,
+          options,
+        )
+        .catch(() => false)
+        .then((sent) => {
+          if (!sent) putBack(draft);
+        });
+    },
+    [putBack],
+  );
   useEffect(() => {
     if (isNil(activeQueued)) return;
     if (holdQueued) {
@@ -247,11 +275,7 @@ export function ChatInput({
       return;
     }
     setQueued(null);
-    sendQueuedRef.current(
-      activeQueued.text,
-      activeQueued.files.length > 0 ? activeQueued.files : undefined,
-      { pageContext: activeQueued.pageContext },
-    );
+    send(activeQueued, { pageContext: activeQueued.pageContext });
   }, [
     activeQueued,
     holdQueued,
@@ -259,6 +283,7 @@ export function ChatInput({
     replyStopped,
     sendBlockedReason,
     restoreQueued,
+    send,
   ]);
 
   const cancelQueued = () => {
@@ -289,7 +314,7 @@ export function ChatInput({
         pageContext: pageContextUtils.current(),
       });
     } else {
-      onSend(text, attachedFiles.length > 0 ? attachedFiles : undefined);
+      send({ text, files: attachedFiles });
     }
     handleValueChange('');
     setAttachedFiles([]);
@@ -298,7 +323,7 @@ export function ChatInput({
     isStreaming,
     value,
     attachedFiles,
-    onSend,
+    send,
     sendBlockedReason,
     activeQueued,
     chatSession,
@@ -306,15 +331,14 @@ export function ChatInput({
   ]);
 
   const handleFilesAdded = useCallback((files: File[]) => {
-    const refused = files.find((file) => !fileUtils.canAttach({ file }));
-    if (!isNil(refused)) {
-      toast(
-        t("Can't attach {name}. Chat takes images, PDF, CSV, text and JSON.", {
-          name: refused.name,
-        }),
-      );
-    }
-    const accepted = files.filter((file) => fileUtils.canAttach({ file }));
+    const refused = files.flatMap((file) => {
+      const reason = chatFileUtils.refusalOf({ file });
+      return isNil(reason) ? [] : [{ name: file.name, reason }];
+    });
+    if (refused.length > 0) showRefused({ refused });
+    const accepted = files.filter((file) =>
+      isNil(chatFileUtils.refusalOf({ file })),
+    );
     setAttachedFiles((prev) => [...prev, ...accepted]);
   }, []);
 
@@ -380,7 +404,12 @@ export function ChatInput({
       >
         <AnimatePresence initial={false}>{strip}</AnimatePresence>
       </div>
-      <FileUpload onFilesAdded={handleFilesAdded} dropZone={dropZone} multiple>
+      <FileUpload
+        onFilesAdded={handleFilesAdded}
+        dropZone={dropZone}
+        accept={chatFileUtils.ACCEPT}
+        multiple
+      >
         <ComposerSurface
           boxRef={boxRef}
           minimal={minimal}
@@ -586,6 +615,38 @@ function fileKeyOf({ file }: { file: File }): number {
   return nextFileKey;
 }
 
+function showRefused({ refused }: { refused: RefusedFile[] }) {
+  if (refused.length === 1) {
+    const [file] = refused;
+    toast(t("Couldn't add {name}", { name: file.name }), {
+      description:
+        file.reason === 'size'
+          ? t('Files must be {size} or smaller.', {
+              size: chatFileUtils.MAX_SIZE_LABEL,
+            })
+          : t('Chat takes {types}.', { types: chatFileUtils.TYPES_LABEL }),
+    });
+    return;
+  }
+  toast(t("{count} files couldn't be added", { count: refused.length }), {
+    description: (
+      <ul>
+        {refused.map((file, index) => (
+          <li key={index} className="flex min-w-0 gap-1">
+            <span className="truncate">{file.name}</span>
+            <span className="shrink-0">
+              ·{' '}
+              {file.reason === 'size'
+                ? t('Over {size}', { size: chatFileUtils.MAX_SIZE_LABEL })
+                : t('Type not supported')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    ),
+  });
+}
+
 function queuedLabelOf({ queued }: { queued: QueuedMessage }): string {
   if (queued.text.length > 0) return queued.text;
   return queued.files.length === 1
@@ -601,6 +662,10 @@ type QueuedMessage = {
 };
 
 type SendOptions = { pageContext?: AgentPageContext | null };
+
+type Draft = { text: string; files: File[] };
+
+type RefusedFile = { name: string; reason: FileRefusal };
 
 export type ComposerNote = {
   text: string;

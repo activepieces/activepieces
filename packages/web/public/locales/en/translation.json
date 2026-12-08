@@ -4265,5 +4265,10 @@
   "Working": "Working",
   "New response": "New response",
   "File": "File",
-  "Can't attach {name}. Chat takes images, PDF, CSV, text and JSON.": "Can't attach {name}. Chat takes images, PDF, CSV, text and JSON."
+  "Couldn't add {name}": "Couldn't add {name}",
+  "Files must be {size} or smaller.": "Files must be {size} or smaller.",
+  "Chat takes {types}.": "Chat takes {types}.",
+  "{count} files couldn't be added": "{count} files couldn't be added",
+  "Over {size}": "Over {size}",
+  "Type not supported": "Type not supported"
 }

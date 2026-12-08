@@ -4,11 +4,10 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useState } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { chatFileUtils } from '@/features/chat/lib/chat-file-utils';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
-
-import { fileUtils } from '../lib/file-utils';
 
 export function ComposerFileChip({
   file,
@@ -18,7 +17,7 @@ export function ComposerFileChip({
   onRemove: () => void;
 }) {
   const reduced = useReducedMotion();
-  const kind = fileUtils.kindOf({ name: file.name, mediaType: file.type });
+  const kind = chatFileUtils.kindOf({ name: file.name, mediaType: file.type });
   return (
     <motion.div
       className="flex h-12 min-w-0 items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel pr-2 pl-1.5"
@@ -54,7 +53,7 @@ export function ComposerFileChip({
           </span>
         </TextWithTooltip>
         <span className="whitespace-nowrap text-xs leading-4 text-gray-11">
-          {kind.label} · {fileUtils.formatSize({ bytes: file.size })}
+          {kind.label} · {chatFileUtils.formatSize({ bytes: file.size })}
         </span>
       </div>
       <button
@@ -81,7 +80,7 @@ export function SentFileChip({
   mediaType: string;
   url: string;
 }) {
-  const kind = fileUtils.kindOf({ name, mediaType });
+  const kind = chatFileUtils.kindOf({ name, mediaType });
   const [imageFailed, setImageFailed] = useState(false);
   return (
     <div className="flex w-56 max-w-full items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel py-1.5 pr-3 pl-1.5">

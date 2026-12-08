@@ -23,7 +23,10 @@ const voice = vi.hoisted(() => ({
   cancelRecording: vi.fn(),
 }));
 
-vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('i18next', () => ({
+  t: (key: string, values?: Record<string, unknown>) =>
+    key.replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name])),
+}));
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast }));
@@ -68,7 +71,7 @@ describe('ChatInput queue', () => {
   });
 
   it('does not send a message queued in one chat into the chat switched to', async () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Follow up for A');
 
@@ -81,7 +84,7 @@ describe('ChatInput queue', () => {
   });
 
   it('sends the queued message once when the reply ends', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Then do this');
 
@@ -97,7 +100,7 @@ describe('ChatInput queue', () => {
   });
 
   it('puts the text back in the composer on Cancel', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Never mind');
 
@@ -110,7 +113,7 @@ describe('ChatInput queue', () => {
   });
 
   it('moves the queued text back with a reason when a card asks for an answer', async () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Use the sales sheet');
 
@@ -134,7 +137,7 @@ describe('ChatInput queue', () => {
   });
 
   it('does not show the moved-back note again for a later card with nothing queued', async () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Use the sales sheet');
     const held = input({
@@ -164,7 +167,7 @@ describe('ChatInput queue', () => {
   });
 
   it('shows the moved-back note over the ask strip until the user types', async () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Use the sales sheet');
 
@@ -189,7 +192,7 @@ describe('ChatInput queue', () => {
   });
 
   it('keeps the blocked Send focusable and does not send', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     renderInput({
       isStreaming: false,
       chatSession: 1,
@@ -207,7 +210,7 @@ describe('ChatInput queue', () => {
   });
 
   it('says a message is already waiting when Enter is pressed again', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('First');
     fireEvent.change(composer(), { target: { value: 'Second' } });
@@ -222,7 +225,7 @@ describe('ChatInput queue', () => {
   });
 
   it('carries the queued text into the new chat composer on New chat', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Keep me');
 
@@ -235,7 +238,7 @@ describe('ChatInput queue', () => {
   });
 
   it('puts the queued text back when sending is blocked as the reply ends', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: true, chatSession: 1, onSend });
     queueMessage('Then do this');
 
@@ -290,8 +293,88 @@ describe('ChatInput queue', () => {
     expect(toast).toHaveBeenCalledTimes(1);
   });
 
+  it('takes a Windows CSV and text files the browser gives no type', () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    toast.mockReset();
+    dropFiles([
+      new File(['a,b'], 'leads.csv', { type: 'application/vnd.ms-excel' }),
+      new File(['# hi'], 'notes.md', { type: '' }),
+      new File(['hi'], 'todo.txt', { type: '' }),
+    ]);
+
+    expect(screen.getByText('leads.csv')).toBeTruthy();
+    expect(screen.getByText('notes.md')).toBeTruthy();
+    expect(screen.getByText('todo.txt')).toBeTruthy();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('refuses SVG and HEIC in one toast that names both', () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    toast.mockReset();
+    dropFiles([
+      new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+      new File(['x'], 'photo.heic', { type: 'image/heic' }),
+      new File(['x'], 'shot.png', { type: 'image/png' }),
+    ]);
+
+    expect(screen.queryByText('logo.svg')).toBeNull();
+    expect(screen.queryByText('photo.heic')).toBeNull();
+    expect(screen.getByText('shot.png')).toBeTruthy();
+    expect(toast).toHaveBeenCalledTimes(1);
+    const text = toastText();
+    expect(text).toContain("2 files couldn't be added");
+    expect(text).toContain('logo.svg');
+    expect(text).toContain('photo.heic');
+  });
+
+  it('refuses a file over 10 MB and keeps the typed prompt', () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    toast.mockReset();
+    fireEvent.change(composer(), { target: { value: 'Summarise this' } });
+    const big = new File(['a'], 'big.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 15 * 1024 * 1024 });
+    dropFiles([big]);
+
+    expect(screen.queryByText('big.pdf')).toBeNull();
+    expect(toastText()).toContain("Couldn't add big.pdf");
+    expect(toastText()).toContain('10 MB');
+    expect(composer().value).toBe('Summarise this');
+  });
+
+  it('offers only files chat can read in the file picker', () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    const picker = document.querySelector('input[type="file"]');
+
+    expect(picker?.getAttribute('accept')).toContain('.md');
+    expect(picker?.getAttribute('accept')).toContain('application/pdf');
+  });
+
+  it('puts the prompt and files back when the send fails', async () => {
+    const onSend = vi.fn(async () => false);
+    renderInput({ isStreaming: false, chatSession: 1, onSend });
+    fireEvent.change(composer(), { target: { value: 'Summarise this' } });
+    dropFiles([new File(['hi'], 'notes.txt', { type: 'text/plain' })]);
+
+    fireEvent.click(screen.getByLabelText('Send message'));
+
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(composer().value).toBe('Summarise this'));
+    expect(screen.getByText('notes.txt')).toBeTruthy();
+  });
+
+  it('clears the prompt when the send works', async () => {
+    const onSend = vi.fn(async () => true);
+    renderInput({ isStreaming: false, chatSession: 1, onSend });
+    fireEvent.change(composer(), { target: { value: 'Summarise this' } });
+
+    fireEvent.click(screen.getByLabelText('Send message'));
+    await act(async () => undefined);
+
+    expect(composer().value).toBe('');
+  });
+
   it('turns Send off while listening even with text typed', () => {
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: false, chatSession: 1, onSend });
     fireEvent.change(composer(), { target: { value: 'Hello' } });
     fireEvent.click(screen.getByLabelText('Send message'));
@@ -334,7 +417,7 @@ function input({
   replying?: boolean;
   holdQueued?: boolean;
   chatSession: number;
-  onSend: (text: string, files?: File[]) => void;
+  onSend: (text: string, files?: File[]) => Promise<boolean>;
   sendBlockedReason?: string;
   note?: React.ReactNode;
 }) {
@@ -370,4 +453,16 @@ function composer(): HTMLTextAreaElement {
 function queueMessage(text: string) {
   fireEvent.change(composer(), { target: { value: text } });
   fireEvent.keyDown(composer(), { key: 'Enter' });
+}
+
+function dropFiles(files: File[]) {
+  fireEvent.drop(composer(), {
+    dataTransfer: { files, types: ['Files'] },
+  });
+}
+
+function toastText(): string {
+  const [title, options] = toast.mock.calls[0];
+  const { container } = render(<>{options?.description}</>);
+  return `${title} ${container.textContent}`;
 }
