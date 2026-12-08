@@ -14,6 +14,7 @@ export const QUESTION_ICON_NAMES = 'mail, message-square, message-circle, send, 
 
 export const questionTitleSchema = z.string().optional().describe('Optional short section title')
 export const questionTextSchema = z.string().describe('The question text')
+export const futureOnlySchema = z.boolean().optional().describe('Set only when the day must be today or later, e.g. a start date or a deadline. Leave it unset for past periods such as reports or exports')
 
 export const cardTitleFields = {
     title: z.string().optional().describe('2-4 word label that starts with a verb, e.g. "Send recap email".'),

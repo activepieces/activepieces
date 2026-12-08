@@ -24,11 +24,13 @@ import { cn } from '@/lib/utils';
 
 export function DateQuestionInput({
   mode,
+  futureOnly,
   value,
   labelId,
   onChange,
 }: {
   mode: 'single' | 'range';
+  futureOnly: boolean;
   value: unknown;
   labelId: string;
   onChange: (next: { display: string; value: unknown }) => void;
@@ -75,12 +77,12 @@ export function DateQuestionInput({
   const calendarProps = {
     month,
     onMonthChange: setMonth,
-    startMonth: today,
+    startMonth: futureOnly ? today : undefined,
     weekStartsOn,
-    disabled: { before: today },
+    disabled: futureOnly ? { before: today } : undefined,
     className: 'w-full bg-transparent p-0 [--cell-size:--spacing(7)]',
     classNames: CALENDAR_CLASS_NAMES,
-    components: CALENDAR_COMPONENTS,
+    components: futureOnly ? FUTURE_COMPONENTS : CALENDAR_COMPONENTS,
   };
 
   return (
@@ -197,10 +199,8 @@ const CALENDAR_CLASS_NAMES = {
   hidden: 'invisible',
 };
 
-const CALENDAR_COMPONENTS = {
-  Week: QuestionWeek,
-  DayButton: QuestionDayButton,
-};
+const CALENDAR_COMPONENTS = { DayButton: QuestionDayButton };
+const FUTURE_COMPONENTS = { ...CALENDAR_COMPONENTS, Week: FutureWeek };
 
 const SUNDAY_REGIONS = new Set(
   'AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(
@@ -250,7 +250,7 @@ function rangeShortcuts(today: Date, weekStartsOn: WeekDay): Shortcut[] {
   ];
 }
 
-function QuestionWeek({
+function FutureWeek({
   week,
   className,
   ...props
@@ -290,6 +290,6 @@ function formatShortRange(from: Date, to: Date): string {
 
 function formatRange(range: DateRange): string {
   if (!range.from) return '';
-  if (!range.to) return format(range.from, 'MMM d, yyyy');
+  if (!range.to) return '';
   return `${format(range.from, 'MMM d')} – ${format(range.to, 'MMM d, yyyy')}`;
 }

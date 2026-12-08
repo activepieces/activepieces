@@ -2,7 +2,7 @@ import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-u
 import { AppConnectionStatus, pickDefaultConnectionExternalId } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
-import { GateDecision, gateNoResponseMessage, normalizePieceName, questionTextSchema, questionTitleSchema, richOptionSchema, stableStringify } from './tool-primitives'
+import { futureOnlySchema, GateDecision, gateNoResponseMessage, normalizePieceName, questionTextSchema, questionTitleSchema, richOptionSchema, stableStringify } from './tool-primitives'
 
 export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onConnectionSelected, onConnectorReconnected, onGateOpened, accountAlreadyChosenFor, connectionChosenEarlierFor, pieceNeedsNoConnection, autoPickedConnectionFor }: {
     waitForApproval: (params: { gateId: string, timeoutMs?: number }) => Promise<GateDecision>
@@ -208,11 +208,13 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
                         type: z.literal('date'),
                         title: questionTitleSchema,
                         question: questionTextSchema,
+                        futureOnly: futureOnlySchema,
                     }),
                     z.object({
                         type: z.literal('date_range'),
                         title: questionTitleSchema,
                         question: questionTextSchema,
+                        futureOnly: futureOnlySchema,
                     }),
                     z.object({
                         type: z.literal('time'),
