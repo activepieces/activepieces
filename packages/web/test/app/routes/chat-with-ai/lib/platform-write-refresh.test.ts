@@ -85,6 +85,14 @@ describe('platformWriteRefresh', () => {
     });
   });
 
+  it('refreshes projects when a piece set is deleted, since its projects move to the default set', () => {
+    write({ path: '/api/v1/piece-sets/s1' });
+    expect(mocks.refetchProjects).toHaveBeenCalledTimes(1);
+    expect(mocks.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['projects-for-platforms'],
+    });
+  });
+
   it('forgets a denied write but keeps an approved one through error and abort', () => {
     platformWriteRefresh.onChunks([
       call({ id: 'h', path: '/api/v1/ai-tools/x' }),
