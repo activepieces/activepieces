@@ -91,8 +91,14 @@ describe('date question', () => {
   });
 });
 
-const DATE: MultiQuestion = { type: 'date', question: 'When should it start?' };
-const RANGE: MultiQuestion = { type: 'date_range', question: 'Which week?' };
+const DATE = {
+  type: 'date',
+  question: 'When should it start?',
+} satisfies MultiQuestion;
+const RANGE = {
+  type: 'date_range',
+  question: 'Which week?',
+} satisfies MultiQuestion;
 
 function renderForm(questions: MultiQuestion[]) {
   const onSubmit = vi.fn();
