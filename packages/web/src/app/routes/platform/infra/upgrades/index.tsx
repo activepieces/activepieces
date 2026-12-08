@@ -1,0 +1,167 @@
+import {
+  ApEdition,
+  ApFlagId,
+  BreakingChangeEdition,
+  UpgradeReport,
+} from '@activepieces/shared';
+import { t } from 'i18next';
+import { FileText, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+
+import {
+  AdminPage,
+  AdminPageHeader,
+  adminPageResources,
+} from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { flagsHooks } from '@/hooks/flags-hooks';
+import { AdminControl, adminControl } from '@/lib/admin-control';
+import { formatUtils } from '@/lib/format-utils';
+
+import { CopyForSupportButton } from './components/copy-for-support-button';
+import { ReleaseNotesSheet } from './components/release-notes-sheet';
+import { ReviewList } from './components/review-list';
+import { VersionCard } from './components/version-card';
+import { upgradesQueries } from './lib/upgrades-hooks';
+import { FeedProblem, upgradesUtils } from './lib/upgrades-utils';
+
+export default function UpgradesPage() {
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const isEnterprise = edition === ApEdition.ENTERPRISE;
+  const [target, setTarget] = useState<string | undefined>(undefined);
+  const [openNoteId, setOpenNoteId] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const {
+    data: report,
+    isPending,
+    isError,
+    refetch,
+  } = upgradesQueries.useReport({ target, enabled: isEnterprise });
+
+  if (!isEnterprise) {
+    return <Navigate to="/platform/health" replace />;
+  }
+
+  const notes = report
+    ? upgradesUtils.notesForReview({
+        report,
+        edition: BreakingChangeEdition.EE,
+      })
+    : [];
+
+  const selectNote = (noteId: string) => {
+    setNotesOpen(false);
+    setOpenNoteId(noteId);
+    requestAnimationFrame(() =>
+      document
+        .getElementById(upgradesUtils.noteElementId({ noteId }))
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
+  };
+
+  return (
+    <AdminPage width="content">
+      <AdminPageHeader
+        title={t('Upgrades')}
+        description={t(
+          'Your version, the newest release, and what changes for this instance on the way there.',
+        )}
+        resources={adminPageResources.upgrades}
+      >
+        {report && (
+          <>
+            <CopyForSupportButton report={report} notes={notes} />
+            <Button
+              {...adminControl(AdminControl.UPGRADES_RELEASE_NOTES_OPEN)}
+              data-testid="upgrades-release-notes-open"
+              variant="outline"
+              size="sm"
+              disabled={report.target === report.runningTag}
+              onClick={() => setNotesOpen(true)}
+            >
+              <FileText className="size-4" />
+              {t('Release notes')}
+            </Button>
+          </>
+        )}
+      </AdminPageHeader>
+      {isError && !report ? (
+        <DataFetchErrorState
+          entity={t('the upgrade report')}
+          onRetry={refetch}
+        />
+      ) : isPending || !report ? (
+        <Skeleton className="h-96 w-full rounded-xl" />
+      ) : (
+        <>
+          <FeedBanner report={report} />
+          <VersionCard report={report} onTargetChange={setTarget} />
+          <ReviewList
+            report={report}
+            notes={notes}
+            openNoteId={openNoteId}
+            onOpenNoteChange={setOpenNoteId}
+          />
+          <ReleaseNotesSheet
+            report={report}
+            notes={notes}
+            open={notesOpen}
+            onOpenChange={setNotesOpen}
+            onSelectNote={selectNote}
+          />
+        </>
+      )}
+    </AdminPage>
+  );
+}
+
+function FeedBanner({ report }: { report: UpgradeReport }) {
+  const problem = upgradesUtils.feedProblem({ report });
+  if (problem === null) {
+    return null;
+  }
+  const since = report.feedFreshness.fetchedAt
+    ? formatUtils.formatDateTime(new Date(report.feedFreshness.fetchedAt))
+    : '';
+  return (
+    <Alert variant="warning" data-testid="upgrades-feed-banner">
+      <TriangleAlert />
+      <AlertDescription className="text-pretty">
+        {feedProblemText({ problem, since })}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function feedProblemText({
+  problem,
+  since,
+}: {
+  problem: FeedProblem;
+  since: string;
+}): string {
+  switch (problem) {
+    case FeedProblem.SIGNATURE_INVALID:
+      return t(
+        'The release feed signature does not verify, so this page shows the last copy that did.',
+      );
+    case FeedProblem.NEVER_REACHED:
+      return t(
+        'Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance',
+      );
+    case FeedProblem.NOT_REACHED_SINCE:
+      return t(
+        'Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance',
+        { date: since },
+      );
+    case FeedProblem.UNVERIFIED:
+      return t(
+        'The release feed has no matching signature, so this page shows the last verified copy, from {date}.',
+        { date: since },
+      );
+  }
+}

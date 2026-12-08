@@ -9,6 +9,7 @@ import {
   McpActivityStatus,
   PieceSelectionMode,
   StepOutputStatus,
+  UpgradeNoteStatus,
   UserStatus,
 } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +50,7 @@ const STATUS_ENUMS: Record<string, readonly string[]> = {
   TestEventStatus: Object.values(TestEventStatus),
   WorkerHealth: Object.values(WorkerHealth),
   BatchChildStatus: Object.values(BatchChildStatus),
+  UpgradeNoteStatus: Object.values(UpgradeNoteStatus),
 };
 
 const SHARED_WORDS = [
