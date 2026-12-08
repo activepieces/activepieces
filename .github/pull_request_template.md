@@ -28,7 +28,7 @@ Fixes ENG-
 ### Breaking change?  (required — CI fails if this is left unedited)
 
 <!-- Tick exactly one box. If either "yes", apply the "⛓️‍💥 breaking-change" label AND add an entry file to docs/install/reference/breaking-changes/entries/ (front-matter with id, title, added, impact and affects.editions; add affects.installMethods only when the change affects specific setups, since leaving it out means every install method; then what changed + the action self-hosters must take), then run: bun tools/scripts/breaking-changes-render.ts. The release sets its release field; never write one by hand. -->
-<!-- A PR that only changes pieces (packages/pieces/community, core or custom) is never a platform breaking change: no label, no entry file. If it changes how an existing action or trigger behaves, tick "no (pieces only)" and bump the piece's minor version (major once the piece is at 1.0). Slack, Square, Facebook Leads, Intercom, Microsoft Teams Bot, MCP, Forms, Webhook, Subflows, HTTP, Delay, Approval and Data Mapper also run inside the platform, so they follow the normal rule. -->
+<!-- A PR that only changes pieces (packages/pieces/community, core or custom) is never a platform breaking change: no label, no entry file. If it changes how an existing action or trigger behaves, tick "no (pieces only)" and bump the piece's minor version (major once the piece is at 1.0). Slack, Square, Facebook Leads, Intercom, Microsoft Teams Bot, MCP, Forms, Webhook and Subflows also run inside the platform, and the engine depends on HTTP, Delay, Approval and Data Mapper, so these follow the normal rule. -->
 
 - [ ] no — reviewed, not breaking
 - [ ] no (pieces only): changes how an existing action or trigger behaves, piece minor version bumped (major from 1.0)
