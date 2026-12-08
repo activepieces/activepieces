@@ -1,11 +1,12 @@
-import { PieceSet, PieceType } from '@activepieces/shared'
-import { IsNull } from 'typeorm'
+import { isNil } from '@activepieces/core-utils'
+import { isPieceVisible, PieceSet, pieceSetConfigUtil, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
+import { In, IsNull } from 'typeorm'
 import { pieceSetRepo } from '../../../ee/pieces/piece-set/piece-set.service'
 import { pieceMetadataService, pieceRepos } from '../../../pieces/metadata/piece-metadata-service'
 import { projectRepo } from '../../../project/project-repo'
 import { AdminChangeTemplate, DescribeInput, kit } from './admin-change-kit'
 
-const { k, text, summary } = kit
+const { k, text, row, group, summary, value } = kit
 const PAGE = '/platform/pieces/piece-sets'
 
 async function setOf({ platformId, params }: DescribeInput): Promise<{ set: PieceSet, names: { set: string } }> {
@@ -17,10 +18,38 @@ async function projectsOn({ platformId, pieceSetId }: { platformId: string, piec
     return projectRepo().countBy({ platformId, pieceSetId, deleted: IsNull() })
 }
 
+function actionCount(selected: string[] | undefined) {
+    return isNil(selected) ? value.label(k.valueAllActions) : value.label(k.valueSomeActions, { count: selected.length })
+}
+
 export const pieceTemplates: Record<string, AdminChangeTemplate> = {
     'POST /api/v1/piece-sets': async ({ body }) => {
         const names = { set: String(body.name) }
         return summary({ risk: 'access', page: PAGE, verb: text(k.verbCreate), headline: text(k.createPieceSet, names), done: text(k.createdPieceSet, names), consequences: [text(k.allowsEverything)] })
+    },
+    'POST /api/v1/piece-sets/:id': async (input) => {
+        const { set, names } = await setOf(input)
+        const request = input.body as UpdatePieceSetRequestBody
+        const after = pieceSetConfigUtil.applyUpdate({ current: set.config, request })
+        const pieces = await pieceMetadataService(input.log).list({ platformId: input.platformId, includeHidden: true })
+        const flipped = (visibleNow: boolean) => pieces.filter((piece) => isPieceVisible({ pieces: set.config.pieces, name: piece.name }) !== visibleNow && isPieceVisible({ pieces: after.pieces, name: piece.name }) === visibleNow).map((piece) => piece.displayName)
+        const nameOf = await kit.pieceNames(input)
+        const componentRows = (label: string, before: Record<string, string[]>, next: Record<string, string[]>) => Object.keys(next).concat(Object.keys(before)).filter((piece, index, all) => all.indexOf(piece) === index)
+            .map((piece) => row(text(label, { piece: nameOf(piece) }), actionCount(before[piece]), actionCount(next[piece])))
+        const requiredCount = (config: PieceSet['config']) => Object.values(config.requiredActions.actions).flat().length
+        const changed = group(undefined, [
+            row(text(k.pieceSetName), value.text(set.name), kit.defined(request.name, value.text)),
+            row(text(k.piecesAllowed), undefined, flipped(true).length > 0 ? kit.list(flipped(true)) : undefined),
+            row(text(k.piecesHidden), undefined, flipped(false).length > 0 ? kit.list(flipped(false)) : undefined),
+            ...componentRows(k.actionsIn, set.config.selectedActions, after.selectedActions),
+            ...componentRows(k.triggersIn, set.config.selectedTriggers, after.selectedTriggers),
+            row(text(k.requiredActions), value.label(k.valueSomeActions, { count: requiredCount(set.config) }), value.label(k.valueSomeActions, { count: requiredCount(after) })),
+        ])
+        return summary({
+            risk: 'access', page: PAGE, verb: text(k.verbSave), changes: true, groups: [changed],
+            headline: text(k.changePieceSet, names), done: text(k.changedPieceSet, names),
+            consequences: [text(k.projectsUseSet, { count: await projectsOn({ platformId: input.platformId, pieceSetId: set.id }) })],
+        })
     },
     'DELETE /api/v1/piece-sets/:id': async (input) => {
         const { set, names } = await setOf(input)
@@ -34,6 +63,26 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         const { names } = await setOf(input)
         const params = { ...names, name: String(input.body.name) }
         return summary({ risk: 'setting', page: PAGE, verb: text(k.verbCopy), headline: text(k.copyPieceSet, params), done: text(k.copiedPieceSet, params) })
+    },
+    'POST /api/v1/piece-sets/:id/projects': async (input) => {
+        const { set, names } = await setOf(input)
+        const ids = input.body.projectIds as string[]
+        const projects = await projectRepo().findBy({ id: In(ids), platformId: input.platformId, deleted: IsNull() })
+        if (projects.length !== new Set(ids).size) {
+            kit.refuse('Some project ids are not projects on this platform. Read GET /v1/projects first and send only real ids.')
+        }
+        const moving = projects.filter((project) => project.pieceSetId !== set.id)
+        const sets = new Map((await pieceSetRepo().findBy({ platformId: input.platformId })).map((item) => [item.id, item.name]))
+        const counts = moving.reduce((acc, project) => acc.set(sets.get(project.pieceSetId ?? '') ?? '', (acc.get(sets.get(project.pieceSetId ?? '') ?? '') ?? 0) + 1), new Map<string, number>())
+        const params = { ...names, count: moving.length }
+        return summary({
+            risk: 'access', page: PAGE, verb: text(k.verbMove), changes: true,
+            headline: text(k.assignPieceSet, params), done: text(k.assignedPieceSet, params),
+            groups: [group(undefined, moving.length === 0 ? [] : [
+                row(text(k.projects), undefined, kit.list(moving.map((project) => project.displayName))),
+                row(text(k.nowOn), undefined, kit.list([...counts].map(([name, count]) => text(k.valueCountIn, { name, count })))),
+            ])],
+        })
     },
     'DELETE /api/v1/piece-sets/:id/projects/:projectId': async (input) => {
         const { set, names } = await setOf(input)
