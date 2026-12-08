@@ -26,7 +26,7 @@ export const projectTemplates: Record<string, AdminChangeTemplate> = {
     },
     'DELETE /api/v1/projects/:id': async ({ platformId, params, log }) => {
         const project = await projectOf({ platformId, id: params.id, log })
-        if (project.isDefault) {
+        if (project.isDefault && (await platformService(log).getOneWithPlanOrThrow(platformId)).plan.projectRolesEnabled) {
             kit.refuse('Remove this project from default projects before deleting it.')
         }
         const names = { project: project.displayName }
