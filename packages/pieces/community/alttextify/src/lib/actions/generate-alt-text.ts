@@ -196,7 +196,7 @@ export const generateAltTextAction = createAction({
       created_at: stored?.created_at ?? createdAt,
       note: match
         ? null
-        : 'Could not find the stored image record, so asset_id is the job ID. Use List Images to find the record.',
+        : 'Could not match exactly one stored image record, so asset_id is the job ID. Use List Images to find the record.',
     };
   },
 });
@@ -230,10 +230,10 @@ async function findStoredImage({
       return { image, distance: Number.isNaN(ms) || Number.isNaN(targetMs) ? Number.POSITIVE_INFINITY : Math.abs(ms - targetMs) };
     })
     .sort((a, b) => a.distance - b.distance);
-  const exact = withDistance.find(
+  const matches = withDistance.filter(
     (entry) => entry.distance <= MATCH_WINDOW_MS && storedAltText(entry.image) === altText,
   );
-  return exact ? { image: exact.image, exact: true } : undefined;
+  return matches.length === 1 ? { image: matches[0].image, exact: true } : undefined;
 }
 
 function storedAltText(image: AlttextifyImage): string {

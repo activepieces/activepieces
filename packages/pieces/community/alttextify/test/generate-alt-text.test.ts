@@ -139,7 +139,7 @@ describe('generate-alt-text', () => {
       .mockRejectedValueOnce(new Error('network down'));
     const output = await runGenerate({ props: { image_url: 'https://x.test/a.jpg' } });
     expect(output).toMatchObject({ asset_id: 'job1', job_id: 'job1' });
-    expect(output.note).toContain('Could not find');
+    expect(output.note).toContain('Could not match exactly one');
   });
 
   it('rejects a file over 15 MB before calling AltTextify', async () => {
@@ -182,6 +182,26 @@ describe('generate-alt-text', () => {
       });
     const output = await runGenerate({ props: { image_url: 'https://x.test/a.jpg' } });
     expect(output).toMatchObject({ asset_id: 'job1', job_id: 'job1' });
-    expect(output.note).toContain('Could not find');
+    expect(output.note).toContain('Could not match exactly one');
+  });
+
+  it('keeps the job id when two stored records with the same alt text are near in time', async () => {
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: {},
+        body: { asset_id: 'job1', alt_text: 'A dog', created_at: '2025-03-21T08:39:29.751Z' },
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        headers: {},
+        body: [
+          { asset_id: 'other', alt_text: ['A dog'], created_at: '2025-03-21T08:39:29.760Z' },
+          { asset_id: 'mine', alt_text: ['A dog'], created_at: '2025-03-21T08:39:30.500Z' },
+        ],
+      });
+    const output = await runGenerate({ props: { image_url: 'https://x.test/a.jpg' } });
+    expect(output).toMatchObject({ asset_id: 'job1', job_id: 'job1' });
+    expect(output.note).toContain('Could not match exactly one');
   });
 });

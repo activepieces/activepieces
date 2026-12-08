@@ -117,7 +117,7 @@ describe('new-alt-text-generated', () => {
     expect(third).toHaveLength(0);
   });
 
-  it('keeps the cursor and resumes past the scanned pages when the scan cap is hit', async () => {
+  it('emits the oldest scanned images, keeps the cursor and resumes past the scanned pages when the scan cap is hit', async () => {
     const store = makeStore({ initial: { [KEY]: { cursorMs: 0, seenIds: [] } } });
     let call = 0;
     const send = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => {
@@ -134,11 +134,16 @@ describe('new-alt-text-generated', () => {
     });
     const items = await runTrigger({ store });
     expect(send).toHaveBeenCalledTimes(100);
-    expect(items).toHaveLength(0);
-    expect(store.data[KEY]).toEqual({ cursorMs: 0, seenIds: [], resumePage: 101 });
+    expect(items).toHaveLength(100);
+    expect(items[0].asset_id).toBe('id-9999');
+    expect(store.data[KEY]).toEqual({
+      cursorMs: 0,
+      seenIds: Array.from({ length: 100 }, (_, index) => `id-${9999 - index}`),
+      resumePage: 101,
+    });
   });
 
-  it('reads a backlog over several polls when the time budget runs out, oldest first and without gaps', async () => {
+  it('reads a backlog over several polls when the time budget runs out, every image exactly once', async () => {
     const cursorMs = Date.parse(T1);
     const total = 250;
     const store = makeStore({ initial: { [KEY]: { cursorMs, seenIds: ['old'] } } });
@@ -167,12 +172,13 @@ describe('new-alt-text-generated', () => {
       const items = await runTrigger({ store });
       emitted.push(...items.map((item: { asset_id: string }) => item.asset_id));
     }
-    expect(emitted).toEqual(Array.from({ length: total }, (_, index) => `n-${total - 1 - index}`));
+    expect(emitted).toHaveLength(total);
+    expect(new Set(emitted)).toEqual(new Set(Array.from({ length: total }, (_, index) => `n-${index}`)));
     expect(store.data[KEY]).toEqual({ cursorMs: cursorMs + total * 1000, seenIds: ['n-0'] });
   });
 
-  it('steps back when a resumed scan starts below the cursor', async () => {
-    const store = makeStore({ initial: { [KEY]: { cursorMs: Date.parse(T2), seenIds: [], resumePage: 150 } } });
+  it('restarts from page 1 when a resumed scan starts below the cursor', async () => {
+    const store = makeStore({ initial: { [KEY]: { cursorMs: Date.parse(T2), seenIds: ['b'], resumePage: 150 } } });
     const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({
       status: 200,
       headers: {},
@@ -181,7 +187,28 @@ describe('new-alt-text-generated', () => {
     const items = await runTrigger({ store });
     expect(items).toHaveLength(0);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(store.data[KEY]).toEqual({ cursorMs: Date.parse(T2), seenIds: [], resumePage: 50 });
+    expect(store.data[KEY]).toEqual({ cursorMs: Date.parse(T2), seenIds: ['b'] });
+  });
+
+  it('delivers a backlog sharing one timestamp exactly once when each poll has time for two pages', async () => {
+    const cursorMs = Date.parse(T1);
+    const store = makeStore({ initial: { [KEY]: { cursorMs, seenIds: [] } } });
+    const all = Array.from({ length: 350 }, (_, index) => ({ asset_id: `s-${index}`, alt_text: ['x'], created_at: T2 }));
+    let now = Date.parse(T2);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: { queryParams?: Record<string, string> }) => {
+      now += 15_000;
+      const page = Number(request.queryParams?.['page'] ?? '1');
+      return { status: 200, headers: {}, body: all.slice((page - 1) * 100, page * 100) };
+    });
+    const emitted: string[] = [];
+    for (let poll = 0; poll < 12; poll++) {
+      const items = await runTrigger({ store });
+      emitted.push(...items.map((item: { asset_id: string }) => item.asset_id));
+    }
+    expect(emitted).toHaveLength(350);
+    expect(new Set(emitted).size).toBe(350);
+    expect((store.data[KEY] as { cursorMs: number }).cursorMs).toBe(Date.parse(T2));
   });
 
   it('scans past 10 pages until it reaches the cursor', async () => {

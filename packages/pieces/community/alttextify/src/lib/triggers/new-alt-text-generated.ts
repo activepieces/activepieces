@@ -29,17 +29,16 @@ function createdMs(image: AlttextifyImage): number | undefined {
 
 async function collectNewImages({ apiKey, state }: { apiKey: string; state: PollState }): Promise<PollResult> {
   const seen = new Set(state.seenIds);
-  const candidates = new Map<string, { ms: number; page: number; image: AlttextifyImage }>();
+  const scanned = new Map<string, number>();
+  const candidates: { ms: number; image: AlttextifyImage }[] = [];
   const startPage = state.resumePage ?? 1;
   const startedAt = Date.now();
+  let topMs: number | undefined;
   let lastPage = startPage;
   let finished = false;
   for (let page = startPage; page < startPage + MAX_SCAN_PAGES; page++) {
     lastPage = page;
     const items = await fetchPage({ apiKey, page, limit: PAGE_SIZE });
-    if (page === startPage && startPage > 1 && startsBelowCursor({ items, cursorMs: state.cursorMs })) {
-      return { items: [], state: { ...state, resumePage: Math.max(1, startPage - MAX_SCAN_PAGES) } };
-    }
     let reachedCursor = false;
     for (const item of items) {
       const ms = createdMs(item);
@@ -48,45 +47,50 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
         reachedCursor = true;
         continue;
       }
-      if (ms === state.cursorMs && seen.has(item.asset_id)) {
-        continue;
-      }
-      candidates.set(item.asset_id, { ms, page, image: item });
+      if (topMs === undefined) topMs = ms;
+      if (scanned.has(item.asset_id)) continue;
+      scanned.set(item.asset_id, ms);
+      if (!seen.has(item.asset_id)) candidates.push({ ms, image: item });
     }
     if (reachedCursor || items.length < PAGE_SIZE) {
       finished = true;
       break;
     }
-    if (page > startPage && Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
+    if (Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
   }
+
+  const picked = [...candidates].sort((a, b) => a.ms - b.ms).slice(0, MAX_ITEMS_PER_POLL);
+  const items = picked.map((entry) => normalizeImage(entry.image));
+  const seenAfter = [...state.seenIds, ...picked.map((entry) => entry.image.asset_id)];
+  const allPicked = picked.length === candidates.length;
+  const chainTopMs = startPage > 1 ? state.chainTopMs : undefined;
   if (!finished) {
-    return { items: [], state: { ...state, resumePage: lastPage + 1 } };
+    const nextChainTopMs = allPicked ? chainTopMs ?? topMs : undefined;
+    return {
+      items,
+      state: withResume({
+        state: { cursorMs: state.cursorMs, seenIds: seenAfter, chainTopMs: nextChainTopMs },
+        resumePage: lastPage + 1,
+      }),
+    };
   }
-
-  const sorted = [...candidates.values()].sort((a, b) => a.ms - b.ms);
-  const ordered = sorted.slice(0, MAX_ITEMS_PER_POLL);
-  const moreAbove = startPage > 1 || sorted.length > ordered.length;
-  if (ordered.length === 0) {
-    return { items: [], state: withResume({ state, resumePage: moreAbove ? startPage - 1 : undefined }) };
+  if (!allPicked) {
+    return { items, state: withResume({ state: { cursorMs: state.cursorMs, seenIds: seenAfter }, resumePage: startPage }) };
   }
-  const last = ordered[ordered.length - 1];
-  const newCursor = last.ms;
-  const boundaryIds = ordered.filter((entry) => entry.ms === newCursor).map((entry) => entry.image.asset_id);
-  const seenIds = newCursor === state.cursorMs ? [...state.seenIds, ...boundaryIds] : boundaryIds;
-  return {
-    items: ordered.map((entry) => normalizeImage(entry.image)),
-    state: withResume({ state: { cursorMs: newCursor, seenIds }, resumePage: moreAbove ? last.page - 1 : undefined }),
-  };
-}
-
-function startsBelowCursor({ items, cursorMs }: { items: AlttextifyImage[]; cursorMs: number }): boolean {
-  const first = items.length > 0 ? createdMs(items[0]) : undefined;
-  return first !== undefined && first < cursorMs;
+  const clearedTopMs = chainTopMs ?? topMs;
+  const newCursor = clearedTopMs === undefined ? state.cursorMs : Math.max(state.cursorMs, clearedTopMs);
+  const keptIds = seenAfter.filter((id) => {
+    const ms = scanned.get(id);
+    if (ms === undefined) return startPage > 1;
+    return ms >= newCursor;
+  });
+  return { items, state: { cursorMs: newCursor, seenIds: [...new Set(keptIds)] } };
 }
 
 function withResume({ state, resumePage }: { state: PollState; resumePage: number | undefined }): PollState {
   const base = { cursorMs: state.cursorMs, seenIds: state.seenIds };
-  return resumePage !== undefined && resumePage > 1 ? { ...base, resumePage } : base;
+  if (resumePage === undefined || resumePage <= 1) return base;
+  return state.chainTopMs === undefined ? { ...base, resumePage } : { ...base, resumePage, chainTopMs: state.chainTopMs };
 }
 
 async function seedState({ apiKey }: { apiKey: string }): Promise<PollState> {
@@ -119,7 +123,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
   description: 'Triggers when alt text is generated for a new image in your AltTextify account.',
   aiMetadata: {
     description:
-      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll; the rest follow on the next polls. A large backlog is read over several polls, oldest first, without skipping images.',
+      'Fires once for each new image record created in the AltTextify account, from this piece, the AltTextify app or any other API client. Polls the image list and emits the image with its asset_id, alt_text and created_at. Emits at most 100 images per poll, oldest first within the poll; the rest follow on the next polls. A large backlog is read over several polls without skipping or repeating images.',
   },
   props: {},
   type: TriggerStrategy.POLLING,
@@ -152,7 +156,7 @@ export const newAltTextGeneratedTrigger = createTrigger({
     const stored = await context.store.get<PollState>(STATE_KEY);
     const state: PollState = stored ?? { cursorMs: Date.now(), seenIds: [] };
     const result = await collectNewImages({ apiKey: context.auth.secret_text, state });
-    if (result.items.length > 0 || !stored || result.state.resumePage !== stored.resumePage) {
+    if (!stored || JSON.stringify(result.state) !== JSON.stringify(stored)) {
       await context.store.put<PollState>(STATE_KEY, result.state);
     }
     return result.items;
@@ -163,6 +167,7 @@ type PollState = {
   cursorMs: number;
   seenIds: string[];
   resumePage?: number;
+  chainTopMs?: number;
 };
 
 type PollResult = {
