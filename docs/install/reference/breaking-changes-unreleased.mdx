@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Airtable 0.10.0: steps on a deleted table now fail with "table not found"
+
+When the selected table no longer exists in the base (deleted, or moved to another base), **Find Table by ID** used to succeed with an empty output, and **Create Record**, **Update Record** and **Clean Record** failed with a code error. From 0.10.0 these steps fail with a clear error: `Table <table id> not found in base <base id>. It may have been deleted.` A token without access to the base now gets an "access denied" error that names the `schema.bases:read` scope. Dropdowns show "Table not found", "Access denied" or "Could not load" instead of always blaming the token's scopes. **Get Record by ID**, **Delete Record**, **Add Comment to Record** and the **New Record** trigger make the same requests as before; when Airtable rejects them with 401, 403 or 404 they now show a Piece error message that includes Airtable's reason ("table not found" when the table was deleted; "reconnect" for an expired or revoked token). Other errors (such as 422, 429 or 5xx) are shown as before. The same applies to the Agent versions of these steps. No new token scopes are needed.
+
+#### What you need to do
+
+- Flows that relied on Find Table by ID succeeding with an empty output for a missing table: turn on **Continue on Failure** for that step, or pick an existing table.
+
 #### Webling 0.2.0: triggers fire only for real changes
 
 **On Changed Data** used to start a run on every check, even when nothing in Webling had changed. It now starts a run only when the check finds added, updated or deleted records, changed field definitions or changed settings.
