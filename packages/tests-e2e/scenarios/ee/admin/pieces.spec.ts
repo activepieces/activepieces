@@ -25,6 +25,8 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     await piecesPage.searchPieceSet(APPROVAL.search);
     const saved = await piecesPage.blockPiece(APPROVAL.displayName);
     expect(saved.config.pieces.exceptions).toContain(APPROVAL.name);
+    await expect(piecesPage.blockButton(APPROVAL.displayName)).toBeHidden();
+    await piecesPage.openSetTab('blocked');
     await expect(piecesPage.unblockButton(APPROVAL.displayName)).toBeVisible();
 
     const builder = new ProjectSettingsPage(page);

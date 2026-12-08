@@ -1,12 +1,12 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import {
   isPieceVisible,
-  PieceSelectionMode,
+  partition,
   PieceSet,
   UpdatePieceSetRequestBody,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Ban, Package, Plus, SearchX } from 'lucide-react';
+import { Ban, Package, Plus, SearchX, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { AdminEmpty, SettingsPanel } from '@/app/components/admin';
@@ -16,6 +16,7 @@ import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { pieceSetMutations } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -35,15 +36,12 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
   const [search, setSearch] = useState('');
-  const [addOpen, setAddOpen] = useState(false);
+  const [addDialog, setAddDialog] = useState({ open: false, blocking: false });
   const [managingPieceName, setManagingPieceName] = useState<string | null>(
     null,
   );
   const [requestToConfirm, setRequestToConfirm] =
     useState<UpdatePieceSetRequestBody | null>(null);
-
-  const allowOnlyListed =
-    pieceSet.config.pieces.mode === PieceSelectionMode.EXCLUDE_ALL;
 
   const saveOrConfirm = (request: UpdatePieceSetRequestBody) => {
     if (
@@ -70,13 +68,16 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
       }),
     });
 
-  const allowedCount = useMemo(
-    () =>
-      (pieces ?? []).filter((piece) =>
-        isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
-      ).length,
-    [pieces, pieceSet.config.pieces],
+  const groups = useMemo(
+    () => groupPieces({ pieceSet, pieces: pieces ?? [] }),
+    [pieceSet, pieces],
   );
+
+  const tabs: { value: PieceSetTab; label: string }[] = [
+    { value: 'allowed', label: t('Allowed') },
+    { value: 'limited', label: t('Limited actions') },
+    { value: 'blocked', label: t('Blocked') },
+  ];
 
   const managingPieceDisplayName =
     pieces?.find((piece) => piece.name === managingPieceName)?.displayName ??
@@ -85,62 +86,65 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={
-            allowOnlyListed
-              ? t('Search {count} pieces', { count: allowedCount })
-              : t('Search all pieces')
-          }
-          data-testid="piece-set-pieces-search"
-        />
-        <Button
-          {...adminControl(
-            allowOnlyListed
-              ? AdminControl.PIECE_SETS_INCLUDE_RUN
-              : AdminControl.PIECE_SETS_EXCLUDE_RUN,
-          )}
-          data-testid="piece-set-add-pieces"
-          className="shrink-0"
-          onClick={() => setAddOpen(true)}
-        >
-          <Plus className="size-4" />
-          {allowOnlyListed ? t('Add pieces') : t('Block a piece')}
-        </Button>
-      </div>
-
       {isError ? (
         <SettingsPanel>
           <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />
         </SettingsPanel>
       ) : isLoading || !pieces ? (
         <PiecesSkeleton />
-      ) : allowOnlyListed ? (
-        <AllowedPiecesList
-          pieceSet={pieceSet}
-          pieces={pieces}
-          search={search}
-          onOpen={setManagingPieceName}
-          onAdd={() => setAddOpen(true)}
-        />
       ) : (
-        <BlockedAndLimitedPieces
-          pieceSet={pieceSet}
-          pieces={pieces}
-          search={search}
-          onOpen={setManagingPieceName}
-          onBlock={(pieceName) => setIncluded({ pieceName, included: false })}
-          onUnblock={(pieceName) => setIncluded({ pieceName, included: true })}
-          onBlockClick={() => setAddOpen(true)}
-        />
+        <Tabs defaultValue="allowed" className="flex flex-col gap-4">
+          <TabsList
+            variant="outline"
+            className="w-full justify-start border-b border-gray-6"
+          >
+            {tabs.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                variant="outline"
+                value={tab.value}
+                data-testid={`piece-set-tab-${tab.value}`}
+                className="gap-2"
+              >
+                {tab.label}
+                <span className="text-xs text-gray-11">
+                  {groups[tab.value].length}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tabs.map((tab) => (
+            <TabsContent key={tab.value} value={tab.value} className="mt-0">
+              <PiecesTab
+                tab={tab.value}
+                pieces={groups[tab.value]}
+                pieceSet={pieceSet}
+                search={search}
+                onSearchChange={setSearch}
+                onOpen={setManagingPieceName}
+                onAdd={() =>
+                  setAddDialog({
+                    open: true,
+                    blocking: tab.value === 'blocked',
+                  })
+                }
+                onBlock={(pieceName) =>
+                  setIncluded({ pieceName, included: false })
+                }
+                onUnblock={(pieceName) =>
+                  setIncluded({ pieceName, included: true })
+                }
+              />
+            </TabsContent>
+          ))}
+        </Tabs>
       )}
 
       <AddPiecesDialog
         pieceSet={pieceSet}
-        open={addOpen}
-        onOpenChange={setAddOpen}
+        open={addDialog.open}
+        blocking={addDialog.blocking}
+        onOpenChange={(open) => setAddDialog((prev) => ({ ...prev, open }))}
       />
       {managingPieceName && (
         <PieceActionsAndTriggersSheet
@@ -175,32 +179,26 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
   );
 };
 
-function AllowedPiecesList({
-  pieceSet,
+function PiecesTab({
+  tab,
   pieces,
+  pieceSet,
   search,
+  onSearchChange,
   onOpen,
   onAdd,
-}: {
-  pieceSet: PieceSet;
-  pieces: PieceMetadataModelSummary[];
-  search: string;
-  onOpen: (pieceName: string) => void;
-  onAdd: () => void;
-}) {
+  onBlock,
+  onUnblock,
+}: PiecesTabProps) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [selectedNames, setSelectedNames] = useState<Set<string>>(new Set());
-  const allowed = useMemo(
-    () =>
-      pieces.filter((piece) =>
-        isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
-      ),
-    [pieces, pieceSet.config.pieces],
-  );
+  const blocking = tab === 'blocked';
   const visible = useMemo(
-    () => allowed.filter((piece) => matchesSearch({ piece, search })),
-    [allowed, search],
+    () => pieces.filter((piece) => matchesSearch({ piece, search })),
+    [pieces, search],
   );
-  const selectedPieces = allowed.filter((piece) =>
+  const shown = visible.slice(0, limit);
+  const selectedPieces = pieces.filter((piece) =>
     selectedNames.has(piece.name),
   );
   const toggle = (pieceName: string) =>
@@ -214,132 +212,38 @@ function AllowedPiecesList({
       return next;
     });
 
-  const resetSelection = () => setSelectedNames(new Set());
-
-  if (allowed.length === 0) {
-    return (
-      <AdminEmpty
-        icon={<Package />}
-        title={t('No pieces in this set yet')}
-        description={t('Add the pieces projects in this set can use.')}
-        action={
-          <Button variant="outline" onClick={onAdd}>
-            <Plus className="size-4" />
-            {t('Add pieces')}
-          </Button>
-        }
-      />
-    );
-  }
-  if (visible.length === 0) {
-    return <NoSearchResults />;
-  }
-
   return (
-    <>
-      <SettingsPanel flush>
-        {visible.map((piece) => (
-          <PieceSetPieceRow
-            key={piece.name}
-            piece={piece}
-            pieceSet={pieceSet}
-            selected={selectedNames.has(piece.name)}
-            onOpen={() => onOpen(piece.name)}
-            leading={
-              <Checkbox
-                {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                data-testid="piece-set-piece-toggle"
-                aria-label={piece.displayName}
-                checked={selectedNames.has(piece.name)}
-                onCheckedChange={() => toggle(piece.name)}
-              />
-            }
-          />
-        ))}
-      </SettingsPanel>
-      <DataTableBulkActions
-        selectedRows={selectedPieces}
-        resetSelection={resetSelection}
-        actions={[
-          {
-            render: (rows, reset) => (
-              <BulkPieceSetActions
-                pieceSet={pieceSet}
-                selectedPieces={rows}
-                resetSelection={reset}
-              />
-            ),
-          },
-        ]}
-      />
-    </>
-  );
-}
-
-function BlockedAndLimitedPieces({
-  pieceSet,
-  pieces,
-  search,
-  onOpen,
-  onBlock,
-  onUnblock,
-  onBlockClick,
-}: {
-  pieceSet: PieceSet;
-  pieces: PieceMetadataModelSummary[];
-  search: string;
-  onOpen: (pieceName: string) => void;
-  onBlock: (pieceName: string) => void;
-  onUnblock: (pieceName: string) => void;
-  onBlockClick: () => void;
-}) {
-  const { blocked, limited, otherAllowed } = useMemo(
-    () => groupForAllExceptMode({ pieceSet, pieces }),
-    [pieceSet, pieces],
-  );
-  const searching = search.trim() !== '';
-  const visibleBlocked = blocked.filter((piece) =>
-    matchesSearch({ piece, search }),
-  );
-  const visibleLimited = limited.filter((piece) =>
-    matchesSearch({ piece, search }),
-  );
-  const visibleOtherAllowed = searching
-    ? otherAllowed.filter((piece) => matchesSearch({ piece, search }))
-    : [];
-
-  if (
-    searching &&
-    visibleBlocked.length === 0 &&
-    visibleLimited.length === 0 &&
-    visibleOtherAllowed.length === 0
-  ) {
-    return <NoSearchResults />;
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      {blocked.length === 0 && !searching ? (
-        <AdminEmpty
-          icon={<Ban />}
-          title={t('No blocked pieces')}
-          description={t('Projects in this set can use every piece.')}
-          action={
-            <Button variant="outline" onClick={onBlockClick}>
-              <Plus className="size-4" />
-              {t('Block a piece')}
-            </Button>
-          }
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <SearchInput
+          value={search}
+          onChange={onSearchChange}
+          placeholder={t('Search {count} pieces', { count: pieces.length })}
+          data-testid="piece-set-pieces-search"
         />
+        <Button
+          {...adminControl(
+            blocking
+              ? AdminControl.PIECE_SETS_EXCLUDE_RUN
+              : AdminControl.PIECE_SETS_INCLUDE_RUN,
+          )}
+          data-testid="piece-set-add-pieces"
+          className="shrink-0"
+          onClick={onAdd}
+        >
+          <Plus className="size-4" />
+          {blocking ? t('Block a piece') : t('Add pieces')}
+        </Button>
+      </div>
+
+      {pieces.length === 0 ? (
+        <EmptyTab tab={tab} onAdd={onAdd} />
+      ) : visible.length === 0 ? (
+        <NoSearchResults />
       ) : (
-        visibleBlocked.length > 0 && (
-          <SettingsPanel
-            flush
-            title={t('Blocked pieces ({count})', {
-              count: visibleBlocked.length,
-            })}
-          >
-            {visibleBlocked.map((piece) => (
+        <SettingsPanel flush>
+          {shown.map((piece) =>
+            blocking ? (
               <PieceSetPieceRow
                 key={piece.name}
                 piece={piece}
@@ -358,59 +262,118 @@ function BlockedAndLimitedPieces({
                   </Button>
                 }
               />
-            ))}
-          </SettingsPanel>
-        )
-      )}
-      {visibleLimited.length > 0 && (
-        <SettingsPanel
-          flush
-          title={t('Limited pieces ({count})', {
-            count: visibleLimited.length,
-          })}
-          description={t(
-            'Allowed pieces with limited actions or a required action.',
+            ) : (
+              <PieceSetPieceRow
+                key={piece.name}
+                piece={piece}
+                pieceSet={pieceSet}
+                selected={selectedNames.has(piece.name)}
+                onOpen={() => onOpen(piece.name)}
+                leading={
+                  <Checkbox
+                    {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                    data-testid="piece-set-piece-toggle"
+                    aria-label={piece.displayName}
+                    checked={selectedNames.has(piece.name)}
+                    onCheckedChange={() => toggle(piece.name)}
+                  />
+                }
+                trailing={
+                  <Button
+                    {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                    variant="link"
+                    aria-label={t('Block {name}', { name: piece.displayName })}
+                    onClick={() => onBlock(piece.name)}
+                  >
+                    {t('Block')}
+                  </Button>
+                }
+              />
+            ),
           )}
-        >
-          {visibleLimited.map((piece) => (
-            <PieceSetPieceRow
-              key={piece.name}
-              piece={piece}
-              pieceSet={pieceSet}
-              onOpen={() => onOpen(piece.name)}
-            />
-          ))}
+          {visible.length > shown.length && (
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span className="text-sm text-gray-11">
+                {t('Showing {shown} of {total} {label}', {
+                  shown: shown.length,
+                  total: visible.length,
+                  label: t('pieces'),
+                })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLimit(limit + PAGE_SIZE)}
+              >
+                {t('Load more')}
+              </Button>
+            </div>
+          )}
         </SettingsPanel>
       )}
-      {visibleOtherAllowed.length > 0 && (
-        <SettingsPanel
-          flush
-          title={t('Allowed pieces ({count})', {
-            count: visibleOtherAllowed.length,
-          })}
-        >
-          {visibleOtherAllowed.map((piece) => (
-            <PieceSetPieceRow
-              key={piece.name}
-              piece={piece}
-              pieceSet={pieceSet}
-              onOpen={() => onOpen(piece.name)}
-              trailing={
-                <Button
-                  {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                  variant="link"
-                  aria-label={t('Block {name}', { name: piece.displayName })}
-                  onClick={() => onBlock(piece.name)}
-                >
-                  {t('Block')}
-                </Button>
-              }
-            />
-          ))}
-        </SettingsPanel>
+
+      {!blocking && (
+        <DataTableBulkActions
+          selectedRows={selectedPieces}
+          resetSelection={() => setSelectedNames(new Set())}
+          actions={[
+            {
+              render: (rows, reset) => (
+                <BulkPieceSetActions
+                  pieceSet={pieceSet}
+                  selectedPieces={rows}
+                  resetSelection={reset}
+                />
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );
+}
+
+function EmptyTab({ tab, onAdd }: { tab: PieceSetTab; onAdd: () => void }) {
+  switch (tab) {
+    case 'allowed':
+      return (
+        <AdminEmpty
+          icon={<Package />}
+          title={t('No pieces in this set yet')}
+          description={t('Add the pieces projects in this set can use.')}
+          action={
+            <Button variant="outline" onClick={onAdd}>
+              <Plus className="size-4" />
+              {t('Add pieces')}
+            </Button>
+          }
+        />
+      );
+    case 'limited':
+      return (
+        <AdminEmpty
+          icon={<SlidersHorizontal />}
+          title={t('No pieces with limited actions')}
+          description={t(
+            'Open an allowed piece to choose which of its actions builders can use.',
+          )}
+        />
+      );
+    case 'blocked':
+      return (
+        <AdminEmpty
+          icon={<Ban />}
+          title={t('No blocked pieces')}
+          description={t('Projects in this set can use every piece.')}
+          action={
+            <Button variant="outline" onClick={onAdd}>
+              <Plus className="size-4" />
+              {t('Block a piece')}
+            </Button>
+          }
+        />
+      );
+  }
 }
 
 function NoSearchResults() {
@@ -453,33 +416,39 @@ function matchesSearch({
   );
 }
 
-function groupForAllExceptMode({
+function groupPieces({
   pieceSet,
   pieces,
 }: {
   pieceSet: PieceSet;
   pieces: PieceMetadataModelSummary[];
-}): {
-  blocked: PieceMetadataModelSummary[];
-  limited: PieceMetadataModelSummary[];
-  otherAllowed: PieceMetadataModelSummary[];
-} {
-  const blocked = pieces.filter(
-    (piece) =>
-      !isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
-  );
-  const allowed = pieces.filter((piece) =>
+}): Record<PieceSetTab, PieceMetadataModelSummary[]> {
+  const [allowed, blocked] = partition(pieces, (piece) =>
     isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
   );
-  const isLimited = (piece: PieceMetadataModelSummary) =>
-    pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece }).limited ||
-    pieceSetInclusionUtils.hasRequiredActions({
-      pieceSet,
-      pieceName: piece.name,
-    });
-  return {
-    blocked,
-    limited: allowed.filter(isLimited),
-    otherAllowed: allowed.filter((piece) => !isLimited(piece)),
-  };
+  const limited = allowed.filter(
+    (piece) =>
+      pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece }).limited ||
+      pieceSetInclusionUtils.hasRequiredActions({
+        pieceSet,
+        pieceName: piece.name,
+      }),
+  );
+  return { allowed, limited, blocked };
 }
+
+const PAGE_SIZE = 50;
+
+type PieceSetTab = 'allowed' | 'limited' | 'blocked';
+
+type PiecesTabProps = {
+  tab: PieceSetTab;
+  pieces: PieceMetadataModelSummary[];
+  pieceSet: PieceSet;
+  search: string;
+  onSearchChange: (search: string) => void;
+  onOpen: (pieceName: string) => void;
+  onAdd: () => void;
+  onBlock: (pieceName: string) => void;
+  onUnblock: (pieceName: string) => void;
+};

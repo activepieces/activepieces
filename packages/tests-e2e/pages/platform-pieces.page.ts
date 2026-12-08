@@ -58,6 +58,10 @@ export class PlatformPiecesPage extends BasePage {
     await this.page.getByTestId('piece-set-pieces-search').fill(query);
   }
 
+  async openSetTab(tab: 'allowed' | 'limited' | 'blocked'): Promise<void> {
+    await this.page.getByTestId(`piece-set-tab-${tab}`).click();
+  }
+
   async blockPiece(displayName: string): Promise<SavedPieceSet> {
     return this.saveAfter(() => this.blockButton(displayName).click());
   }
