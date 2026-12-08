@@ -43,10 +43,11 @@ export function BatchProgressCard({
         <StatusCardHeader
           tile={<StatusCardTile kind="app" summary={summary} />}
           title={progress.label}
-          meta={cardMeta.join([
-            !counted && summary?.displayName,
-            progressText({ progress, counted }),
-          ])}
+          meta={
+            progress.done && !counted
+              ? summary?.displayName
+              : progressText({ progress })
+          }
           trailing={
             <BatchStatus
               progress={progress}
@@ -91,16 +92,7 @@ function VisibleStatus({
   stopped: boolean;
 }) {
   if (stopped) return <ChatStatusText status={ChatStatus.STOPPED} />;
-  if (!progress.done) {
-    return (
-      <ChatStatusText status={ChatStatus.WORKING}>
-        {t('{count} of {total}', {
-          count: progress.completed,
-          total: progress.total,
-        })}
-      </ChatStatusText>
-    );
-  }
+  if (!progress.done) return <ChatStatusText status={ChatStatus.WORKING} />;
   if (progress.failed > 0) {
     return (
       <ChatStatusText status={ChatStatus.FAILED}>
@@ -137,21 +129,17 @@ function announcement({
 
 function progressText({
   progress,
-  counted,
 }: {
   progress: BatchProgressData;
-  counted: boolean;
 }): string | undefined {
-  if (counted) {
-    return t('{done} of {total} done', {
+  return cardMeta.join([
+    t('{done} of {total} done', {
       done: progress.succeeded,
       total: progress.total,
-    });
-  }
-  if (progress.done) return undefined;
-  return cardMeta.join([
-    t('{count} done', { count: progress.succeeded }),
-    progress.failed > 0 && t('{count} failed', { count: progress.failed }),
+    }),
+    !progress.done &&
+      progress.failed > 0 &&
+      t('{count} failed', { count: progress.failed }),
   ]);
 }
 
@@ -207,12 +195,15 @@ function FailedRows({ results }: { results: BatchProgressData['results'] }) {
       {results.map((r) => (
         <div
           key={r.index}
-          className="flex items-start gap-3 border-b border-gray-4 py-2.5 last:border-b-0"
+          className="flex items-center gap-3 border-b border-gray-4 py-2.5 last:border-b-0"
         >
           <span className="w-16 shrink-0 text-sm text-gray-12">
             {t('Item {number}', { number: r.index + 1 })}
           </span>
-          <span className="min-w-0 flex-1 break-words text-end text-sm text-gray-11">
+          <span
+            title={cardMeta.reason(r.error)}
+            className="min-w-0 flex-1 truncate text-end text-sm text-gray-11"
+          >
             {cardMeta.reason(r.error) ?? t('Unknown error')}
           </span>
         </div>

@@ -55,10 +55,14 @@ export function ActionReceiptCard({
           : receipt.title ?? receipt.actionDisplayName
       }
       inline={foldable}
-      meta={cardMeta.join([
-        summary?.displayName,
-        reason ?? formatTimestamp(receipt.timestamp),
-      ])}
+      meta={
+        failed && reason && !open
+          ? reason
+          : cardMeta.join([
+              summary?.displayName,
+              !failed && formatTimestamp(receipt.timestamp),
+            ])
+      }
       trailing={
         <>
           <ChatStatusText
@@ -127,8 +131,10 @@ function isFlatObject(value: unknown): value is Record<string, unknown> {
   return (
     isObject(value) &&
     !Array.isArray(value) &&
-    Object.values(value).every(
-      (entry) => !isObject(entry) && !Array.isArray(entry),
+    Object.values(value).every((entry) =>
+      Array.isArray(entry)
+        ? entry.every((item) => !isObject(item) && !Array.isArray(item))
+        : !isObject(entry),
     )
   );
 }
