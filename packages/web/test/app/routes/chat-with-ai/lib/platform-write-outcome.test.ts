@@ -64,7 +64,9 @@ describe('platformWriteOutcome', () => {
   it('shows the calm not-shown row when the change could not be shown', () => {
     expect(
       outcomeOf(
-        `HTTP 503\n${JSON.stringify({ message: `${ADMIN_CHANGE_NOT_SHOWN}: preparing the approval card failed.` })}`,
+        `HTTP 503\n${JSON.stringify({
+          message: `${ADMIN_CHANGE_NOT_SHOWN}: preparing the approval card failed.`,
+        })}`,
         {},
       ),
     ).toEqual({ kind: 'unshown' });

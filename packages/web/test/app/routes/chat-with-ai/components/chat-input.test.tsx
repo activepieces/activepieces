@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import {
   act,
   cleanup,
@@ -104,7 +105,7 @@ describe('ChatInput queue', () => {
 
   it('sends the platform admin page when the admin page chip is kept', () => {
     window.history.pushState({}, '', '/platform/users');
-    const onSend = vi.fn();
+    const onSend = vi.fn(async () => true);
     const path = '/platform/users';
     const view = renderInput({
       isStreaming: true,
@@ -369,6 +370,7 @@ describe('ChatInput queue', () => {
 
   it('offers only files chat can read in the file picker', () => {
     renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    // eslint-disable-next-line testing-library/no-node-access -- a file input has no role
     const picker = document.querySelector('input[type="file"]');
 
     expect(picker?.getAttribute('accept')).toContain('.md');
@@ -527,11 +529,7 @@ function input({
   replying?: boolean;
   holdQueued?: boolean;
   chatSession: number;
-  onSend: (
-    text: string,
-    files?: File[],
-    options?: unknown,
-  ) => Promise<boolean>;
+  onSend: (text: string, files?: File[], options?: unknown) => Promise<boolean>;
   sendBlockedReason?: string;
   note?: React.ReactNode;
   path?: string;
@@ -560,7 +558,7 @@ function renderInput(props: Parameters<typeof input>[0]) {
 }
 
 function composer(): HTMLTextAreaElement {
-  const textarea = document.querySelector('textarea');
+  const textarea = screen.getByRole('textbox');
   if (!(textarea instanceof HTMLTextAreaElement)) {
     throw new Error('composer not rendered');
   }

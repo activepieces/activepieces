@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +47,7 @@ describe('ChatEmptyState', () => {
     renderEmptyState({ onboarding: true });
     vi.unstubAllGlobals();
 
+    /* eslint-disable testing-library/no-node-access -- the layout class sits on the state wrapper */
     expect(
       screen
         .getByText('Hi Maya, what can I help with?')
@@ -55,6 +57,7 @@ describe('ChatEmptyState', () => {
       screen.getByText('Onboarding').closest('[data-empty-state="wide"]')
         ?.className,
     ).toContain('@chat-md/chat:block');
+    /* eslint-enable testing-library/no-node-access */
   });
 });
 
