@@ -88,6 +88,16 @@ describe('MultiQuestionForm answers', () => {
       '- **Which inbox?** Gmail\n- **When?** Every other Tuesday',
     );
   });
+
+  it('answers a choice question with typed text', () => {
+    const { onSubmit } = renderForm([INBOX]);
+
+    const field = screen.getByRole('textbox', { name: 'Type your answer...' });
+    fireEvent.change(field, { target: { value: ' Yahoo ' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Yahoo');
+  });
 });
 
 function renderForm(questions: MultiQuestion[]) {
