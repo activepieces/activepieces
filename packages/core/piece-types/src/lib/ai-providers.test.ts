@@ -1,6 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { describe, expect, it } from 'vitest'
-import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
+import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, AIProviderModelType, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
 
 describe('AI_PROVIDER_CAPABILITIES', () => {
     it('has an entry for every provider', () => {
@@ -33,12 +33,21 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
         expect(embedding.sort()).toEqual([
             AIProviderName.ACTIVEPIECES,
             AIProviderName.AZURE,
+            AIProviderName.CLOUDFLARE_GATEWAY,
             AIProviderName.CUSTOM,
             AIProviderName.GOOGLE,
             AIProviderName.LITELLM,
             AIProviderName.OPENAI,
             AIProviderName.OPENROUTER,
         ].sort())
+    })
+})
+
+describe('embeddingModelIds', () => {
+    it('offers only the Cloudflare models the gateway can embed with', () => {
+        const models = ['openai/text-embedding-3-small', 'workers-ai/@cf/baai/bge-base-en-v1.5', 'google-ai-studio/gemini-embedding-001']
+            .map((modelId) => ({ modelId, modelName: modelId, modelType: AIProviderModelType.EMBEDDING }))
+        expect(aiProviderUtils.embeddingModelIds({ provider: AIProviderName.CLOUDFLARE_GATEWAY, config: { accountId: 'a', gatewayId: 'g', models } })).toEqual(['openai/text-embedding-3-small'])
     })
 })
 

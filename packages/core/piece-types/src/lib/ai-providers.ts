@@ -446,8 +446,12 @@ function builtInEmbeddingModels({ provider }: { provider: AIProviderName }): rea
 }
 
 function embeddingModelIds({ provider, config }: { provider: AIProviderName, config: AIProviderConfig | AiProviderCredentials['config'] }): string[] {
-    const typed = TYPED_EMBEDDING_PROVIDERS.has(provider) && 'models' in config ? (config.models ?? []).filter((model) => model.modelType === AIProviderModelType.EMBEDDING).map((model) => model.modelId) : []
+    const typed = TYPED_EMBEDDING_PROVIDERS.has(provider) && 'models' in config ? (config.models ?? []).filter((model) => model.modelType === AIProviderModelType.EMBEDDING && canEmbedTypedModel({ provider, modelId: model.modelId })).map((model) => model.modelId) : []
     return [...builtInEmbeddingModels({ provider }), ...typed]
+}
+
+function canEmbedTypedModel({ provider, modelId }: { provider: AIProviderName, modelId: string }): boolean {
+    return provider !== AIProviderName.CLOUDFLARE_GATEWAY || splitCloudflareGatewayModelId(modelId).provider === 'openai'
 }
 
 const WEB_SEARCH_MODE_BY_PROVIDER: Partial<Record<AIProviderName, AIWebSearchMode>> = {
