@@ -303,9 +303,7 @@ export const MultiQuestionForm = forwardRef<
           )}
         </motion.div>
       </AnimatePresence>
-      {blocked && (
-        <p className="text-xs text-gray-11">{blockedReason}</p>
-      )}
+      {blocked && <p className="text-xs text-gray-11">{blockedReason}</p>}
       <CardFooter
         leading={{
           label: t('Skip'),
