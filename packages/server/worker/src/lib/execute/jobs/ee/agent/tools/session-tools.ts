@@ -348,7 +348,10 @@ function withBuiltRows({ plan, builtFlows, plannedRows }: { plan: BuildPlanEvent
         }
         return plan.phase === 'failed' ? 'failed' : 'in_progress'
     }
-    const flowRow = (flow: BuiltFlow): BuildPlanStep => ({ id: flow.flowId, label: flow.name, status: status(flow.steps.every((step) => step.done)) })
+    const flowRow = (flow: BuiltFlow): BuildPlanStep => {
+        const rowStatus = status(flow.steps.every((step) => step.done))
+        return { id: flow.flowId, flowId: flow.flowId, label: flow.name, status: rowStatus, ...spreadIfDefined('error', rowStatus === 'failed' ? flow.steps.find((step) => !step.done)?.problem : undefined) }
+    }
     const steps = plannedRows.some((row) => !isNil(row.flowName))
         ? plannedFlowRows({ plannedRows, builtFlows, flowRow, finished })
         : builtFlows.length === 1
@@ -368,12 +371,18 @@ function withBuiltRows({ plan, builtFlows, plannedRows }: { plan: BuildPlanEvent
 }
 
 function plannedFlowRows({ plannedRows, builtFlows, flowRow, finished }: { plannedRows: PlannedRow[], builtFlows: BuiltFlow[], flowRow: (flow: BuiltFlow) => BuildPlanStep, finished: boolean }): BuildPlanStep[] {
+    const byName = (flowName: string | undefined): BuiltFlow | undefined => {
+        const wanted = isNil(flowName) ? '' : comparableName(flowName)
+        return wanted.length === 0 ? undefined : builtFlows.find((candidate) => comparableName(candidate.name) === wanted)
+    }
+    const named = new Set(plannedRows.flatMap(({ flowName }) => byName(flowName)?.flowId ?? []))
+    const unclaimed = builtFlows.filter((flow) => !named.has(flow.flowId))
     const shown = new Set<string>()
     const planned = plannedRows.flatMap(({ id, label, status, flowName }): BuildPlanStep[] => {
-        const wanted = isNil(flowName) ? '' : comparableName(flowName)
-        const flow = wanted.length === 0 ? undefined : builtFlows.find((candidate) => comparableName(candidate.name) === wanted)
+        const flow = byName(flowName) ?? (isNil(flowName) ? undefined : unclaimed.shift())
         if (isNil(flow)) {
-            return [{ id, label, status: finished ? 'done' : status, ...spreadIfDefined('flowName', flowName) }]
+            const unbuilt = finished || status === 'done' ? 'pending' : status
+            return [{ id, label, status: isNil(flowName) ? (finished ? 'done' : status) : unbuilt, ...spreadIfDefined('flowName', flowName) }]
         }
         if (shown.has(flow.flowId)) {
             return []

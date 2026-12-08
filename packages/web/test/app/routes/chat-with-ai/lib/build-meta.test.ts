@@ -68,6 +68,13 @@ describe('buildMeta', () => {
     );
   });
 
+  it('counts only the flows that were built in a finished solution', () => {
+    const multi = planOf('done', FLOW_IDS, ['done', 'done', 'pending']);
+    expect(buildMeta({ build: multi, interrupted: false })).toContain(
+      '"count":2',
+    );
+  });
+
   it('says flow N of M while building a solution', () => {
     const multi = planOf('building', FLOW_IDS, [
       'done',

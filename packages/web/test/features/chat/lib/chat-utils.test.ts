@@ -3,8 +3,8 @@ import {
   PersistedAgentMessage,
   PersistedAgentPartType,
   PersistedAgentRole,
+  mcpToolNameUtils,
 } from '@activepieces/shared';
-import { mcpToolNameUtils } from '@activepieces/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AnyToolPart } from '@/features/chat/lib/chat-types';
@@ -173,6 +173,24 @@ describe('chatUtils.extractBuildsFromHistory', () => {
     expect(builds['build_1'].flowId).toBe('flow_42');
     expect(builds['build_1'].tagline).toBe('Say goodbye to copy-pasting leads');
     expect(builds['build_1'].steps[0].status).toBe('done');
+  });
+
+  it('keeps the flow of each row after a reload', () => {
+    const builds = chatUtils.extractBuildsFromHistory([
+      buildPlanMessage({
+        phase: 'done',
+        steps: [
+          { id: 'f1', label: 'Deals to Slack', status: 'done', flowId: 'f1' },
+          { id: 'f2', label: 'Weekly recap', status: 'done', flowId: 'f2' },
+        ],
+        updatedAt: '2026-01-01T00:05:00.000Z',
+      }),
+    ]);
+
+    expect(builds['build_1'].steps.map((step) => step.flowId)).toEqual([
+      'f1',
+      'f2',
+    ]);
   });
 
   it('ignores malformed build-plan parts', () => {
