@@ -38,13 +38,43 @@ describe('platform admin write gate', () => {
         expect(result).toMatchObject({ isError: true, _meta: { adminChange: destructive } })
     })
 
-    it('still asks, with no summary, when the server cannot describe the change', async () => {
-        const { execute, write, waitForApproval } = setup({ described: [new Error('old api')] })
+    it.each([
+        ['the describe call fails', new Error('rpc down'), 'preparing the approval card failed'],
+        ['the server is older and returns no summary', { result: 'unknown tool' }, 'being updated'],
+    ])('tells the AI the change was not shown and did not run when %s', async (_case, described, reason) => {
+        const { execute, write, waitForApproval, storePendingGate, sentEvents } = setup({ described: [described] })
+
+        const result = await execute()
+
+        expect(JSON.stringify(result)).toContain('HTTP 503')
+        expect(JSON.stringify(result)).toContain('This change was not shown to the user and did not run')
+        expect(JSON.stringify(result)).toContain(reason)
+        expect(JSON.stringify(result)).not.toContain('declined "')
+        expect(result).toMatchObject({ isError: true })
+        expect(sentEvents).toEqual([])
+        expect(storePendingGate).not.toHaveBeenCalled()
+        expect(waitForApproval).not.toHaveBeenCalled()
+        expect(write).not.toHaveBeenCalled()
+    })
+
+    it('revokes a key that kept being used between the ask and the approve', async () => {
+        const revoke = (at: string | null): AdminChangeSummary => ({ ...SUMMARY, risk: 'destructive', groups: [{ rows: [{ label: { key: 'Last used' }, to: { type: 'time', at } }] }] })
+        const { execute, write } = setup({ described: [{ summary: revoke(null) }, { summary: revoke('2026-12-08T05:54:29.803Z') }] })
 
         await execute()
 
-        expect(waitForApproval).toHaveBeenCalledTimes(1)
         expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns the server answer when the target is gone by the time the admin approves', async () => {
+        const destructive = { ...SUMMARY, risk: 'destructive' as const }
+        const gone = { content: [{ type: 'text', text: 'HTTP 404\n{"message":"PieceSet not found"}' }], isError: true }
+        const { execute, write } = setup({ described: [{ summary: destructive }, { refusal: gone }] })
+
+        const result = await execute()
+
+        expect(write).not.toHaveBeenCalled()
+        expect(result).toMatchObject({ ...gone, _meta: { adminChange: destructive } })
     })
 })
 

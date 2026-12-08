@@ -67,7 +67,7 @@ export const securityTemplates: Record<string, AdminChangeTemplate> = {
     },
     'DELETE /api/v1/event-destinations/:id': async (input) => {
         const destination = await ownedBy<{ url: string }>(EventDestinationEntity, input, 'EventDestination')
-        const names = { host: URL.canParse(destination.url) ? new URL(destination.url).host : destination.url }
+        const names = { host: URL.canParse(destination.url) ? new URL(destination.url).host : { key: k.thisDestination } }
         return summary({ risk: 'setting', page: '/platform/audit-log/streaming', verb: text(k.verbStop), headline: text(k.deleteDestination, names), done: text(k.deletedDestination, names), consequences: [text(k.destinationStops)] })
     },
     'DELETE /api/v1/secret-managers/cache': async () => {

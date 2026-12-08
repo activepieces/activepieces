@@ -50,3 +50,9 @@ export const AdminChangeSummary = z.object({
     page: z.string(),
 })
 export type AdminChangeSummary = z.infer<typeof AdminChangeSummary>
+
+export const ADMIN_CHANGE_NOT_SHOWN = 'This change was not shown to the user and did not run'
+
+export function adminChangeMeaning(summary: AdminChangeSummary | undefined): unknown {
+    return summary && { ...summary, groups: summary.groups.map((group) => ({ ...group, rows: group.rows.filter((row) => row.to.type !== 'time') })) }
+}
