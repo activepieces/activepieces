@@ -13,7 +13,7 @@ import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
-import { platformAdminWrites } from '../../../mcp/platform-admin/platform-admin-tools'
+import { PLATFORM_WRITE_TOOL_NAME, platformAdminWrites } from '../../../mcp/platform-admin/platform-admin-tools'
 
 import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
@@ -195,6 +195,10 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             const { conversationId: convId, runId: gateRunId, gateId, toolName: gateTool, displayName, toolInput: gateInput, taskTitle, adminChange } = input.toolInput
             const parsedAdminChange = AdminChangeSummary.safeParse(adminChange)
             if (typeof convId === 'string' && typeof gateId === 'string' && typeof gateTool === 'string') {
+                if (gateTool === PLATFORM_WRITE_TOOL_NAME && !parsedAdminChange.success) {
+                    await agentApprovalGate.resolveGate({ gateId, approved: false, log })
+                    return { result: { success: true } }
+                }
                 await agentApprovalGate.storePendingGate({
                     conversationId: convId,
                     gate: {

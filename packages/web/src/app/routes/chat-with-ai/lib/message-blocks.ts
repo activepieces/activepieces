@@ -15,6 +15,11 @@ import {
   chatPartUtils,
 } from '@/features/chat/lib/chat-types';
 
+import {
+  platformWriteOutcome,
+  PlatformWriteOutcome,
+} from './platform-write-outcome';
+
 // Group an assistant message's raw parts into render blocks. A segment is the
 // stretch between real `text` parts: all reasoning, tool steps, and
 // thinking-statuses in it collapse into ONE thinking accordion, emitted once at
@@ -102,6 +107,13 @@ export function buildMessageBlocks({
     const toolName = chatPartUtils.getToolPartName(p);
     const toolCallId = chatPartUtils.getToolCallId(p);
     if (!toolCallId) return;
+
+    if (toolName === 'ap_platform_write') {
+      const outcome = platformWriteOutcome.of(p);
+      if (!outcome) return;
+      result.push({ kind: 'platform-write', part: p, outcome });
+      return;
+    }
 
     // Read-only executions (lookups / HTTP GETs) are not outcomes: no card, no
     // skeleton. They already show as a step in the thinking accordion above.
@@ -574,6 +586,11 @@ export type MessageBlock =
     }
   | OutcomeCardBlock
   | { kind: 'card-group'; cards: OutcomeCardBlock[] }
+  | {
+      kind: 'platform-write';
+      part: AnyToolPart;
+      outcome: PlatformWriteOutcome;
+    }
   | {
       kind: 'card-skeleton';
       cardKind: PendingCardKind;

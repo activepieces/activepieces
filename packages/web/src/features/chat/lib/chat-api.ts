@@ -1,4 +1,4 @@
-import { SeekPage } from '@activepieces/core-utils';
+import { AdminChangeSummary, SeekPage } from '@activepieces/core-utils';
 import {
   AgentMessageSource,
   AgentPageContext,
@@ -222,4 +222,5 @@ export type PendingGate = {
   displayName: string;
   toolInput: Record<string, unknown>;
   taskTitle?: string;
+  adminChange?: AdminChangeSummary;
 };

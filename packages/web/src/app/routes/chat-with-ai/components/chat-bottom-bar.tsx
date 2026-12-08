@@ -17,6 +17,7 @@ import {
 import { followHold } from '@/features/chat/lib/follow/follow-hold';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
+import { adminChangeFormat } from '../lib/admin-change-format';
 import {
   isConnectionPickerData,
   ProjectPickerData,
@@ -94,7 +95,9 @@ export function ChatBottomBar({
     const toolCallId = pendingActionPreview.toolCallId;
     skip = {
       label: t('Skipped running {name}', {
-        name: pendingActionPreview.actionDisplayName,
+        name: pendingActionPreview.adminChange
+          ? adminChangeFormat.text(pendingActionPreview.adminChange.headline)
+          : pendingActionPreview.actionDisplayName,
       }),
       run: () => rejectGate(toolCallId, { restoreOnFailure: false }),
       blocked: false,

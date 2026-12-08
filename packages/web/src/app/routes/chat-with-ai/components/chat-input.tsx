@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { Shortcut } from '@/components/custom/shortcut';
@@ -33,11 +34,14 @@ import {
   PromptInputTextareaProps,
 } from '@/components/prompt-kit/prompt-input';
 import { Button } from '@/components/ui/button';
+import { AdminContextChip } from '@/features/chat/components/admin-context-chip';
 import {
   NoteStrip,
   NoteStripButton,
 } from '@/features/chat/components/note-strip';
 import { VoiceWaveformBars } from '@/features/chat/components/voice-waveform';
+import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
+import { adminPageUtils } from '@/features/chat/lib/admin-pages';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { useChatDropZone } from '@/features/chat/lib/chat-drop-zone';
 import {
@@ -107,6 +111,11 @@ export function ChatInput({
   const [returnToTextarea, setReturnToTextarea] = useState(false);
   const [queued, setQueued] = useState<QueuedMessage | null>(null);
   const [notice, setNotice] = useState<ComposerNotice | null>(null);
+  const { pathname } = useLocation();
+  const matchedAdminPage = adminPageUtils.match(pathname);
+  const pageHidden = adminPageDismissal.useIsDismissed(matchedAdminPage?.key);
+  const adminPage =
+    pageHidden || !matchedAdminPage?.readable ? null : matchedAdminPage;
   const [wasHolding, setWasHolding] = useState(holdQueued);
   if (wasHolding !== holdQueued) {
     setWasHolding(holdQueued);
@@ -420,6 +429,13 @@ export function ChatInput({
         >
           <ComposerFileRow>
             <AnimatePresence initial={false}>
+              {adminPage && (
+                <AdminContextChip
+                  key="admin-page"
+                  pageName={adminPage.name}
+                  onRemove={() => adminPageDismissal.dismiss(adminPage.key)}
+                />
+              )}
               {attachedFiles.map((file) => (
                 <ComposerFileChip
                   key={fileKeyOf({ file })}
