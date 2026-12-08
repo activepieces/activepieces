@@ -53,7 +53,7 @@ export function ComposerFileChip({
             {file.name}
           </span>
         </TextWithTooltip>
-        <span className="truncate text-xs leading-4 text-gray-11">
+        <span className="whitespace-nowrap text-xs leading-4 text-gray-11">
           {kind.label} · {fileUtils.formatSize({ bytes: file.size })}
         </span>
       </div>
@@ -84,7 +84,7 @@ export function SentFileChip({
   const kind = fileUtils.kindOf({ name, mediaType });
   const [imageFailed, setImageFailed] = useState(false);
   return (
-    <div className="flex items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel py-1.5 pr-3 pl-1.5">
+    <div className="flex w-56 max-w-full items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel py-1.5 pr-3 pl-1.5">
       {kind.isImage && url !== '' && !imageFailed ? (
         <img
           src={url}
@@ -98,7 +98,7 @@ export function SentFileChip({
           className="size-9 rounded-lg border border-gray-5 bg-gray-3"
         />
       )}
-      <div className="flex min-w-0 max-w-[180px] flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <TextWithTooltip tooltipMessage={name}>
           <span className="truncate text-sm leading-5 text-gray-12">
             {name}

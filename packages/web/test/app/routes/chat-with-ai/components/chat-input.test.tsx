@@ -25,6 +25,9 @@ const voice = vi.hoisted(() => ({
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast }));
+
 vi.mock('@/features/chat/lib/use-voice-input', () => ({
   useVoiceInput: () => ({
     isRecording: voice.isRecording,
@@ -267,6 +270,24 @@ describe('ChatInput queue', () => {
     await waitFor(() =>
       expect(screen.getAllByText('leads.csv')).toHaveLength(1),
     );
+  });
+
+  it('refuses a file chat cannot read and keeps the others', () => {
+    renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    toast.mockReset();
+    fireEvent.drop(composer(), {
+      dataTransfer: {
+        files: [
+          new File(['a'], 'archive.zip', { type: 'application/zip' }),
+          new File(['b'], 'leads.csv', { type: 'text/csv' }),
+        ],
+        types: ['Files'],
+      },
+    });
+
+    expect(screen.queryByText('archive.zip')).toBeNull();
+    expect(screen.getByText('leads.csv')).toBeTruthy();
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 
   it('turns Send off while listening even with text typed', () => {

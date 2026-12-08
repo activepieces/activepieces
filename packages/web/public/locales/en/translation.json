@@ -4264,5 +4264,6 @@
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
   "New response": "New response",
-  "File": "File"
+  "File": "File",
+  "Can't attach {name}. Chat takes images, PDF, CSV, text and JSON.": "Can't attach {name}. Chat takes images, PDF, CSV, text and JSON."
 }

@@ -46,6 +46,8 @@ import { pageContextUtils } from '@/features/chat/lib/page-context';
 import { useVoiceInput } from '@/features/chat/lib/use-voice-input';
 import { cn } from '@/lib/utils';
 
+import { fileUtils } from '../lib/file-utils';
+
 import { ComposerFileChip } from './file-chip';
 
 export function ChatInput({
@@ -304,7 +306,16 @@ export function ChatInput({
   ]);
 
   const handleFilesAdded = useCallback((files: File[]) => {
-    setAttachedFiles((prev) => [...prev, ...files]);
+    const refused = files.find((file) => !fileUtils.canAttach({ file }));
+    if (!isNil(refused)) {
+      toast(
+        t("Can't attach {name}. Chat takes images, PDF, CSV, text and JSON.", {
+          name: refused.name,
+        }),
+      );
+    }
+    const accepted = files.filter((file) => fileUtils.canAttach({ file }));
+    setAttachedFiles((prev) => [...prev, ...accepted]);
   }, []);
 
   const canSend = value.trim().length > 0 || attachedFiles.length > 0;
@@ -378,7 +389,7 @@ export function ChatInput({
           onValueChange={handleValueChange}
           onSubmit={handleSubmit}
         >
-          <div className="grid max-h-26 grid-cols-2 gap-2 overflow-y-auto empty:hidden @chat-md/chat:grid-cols-3">
+          <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto empty:hidden @chat-md/chat:max-h-34 @chat-md/chat:grid-cols-2 [&::-webkit-scrollbar-thumb]:bg-gray-6">
             <AnimatePresence initial={false}>
               {attachedFiles.map((file) => (
                 <ComposerFileChip

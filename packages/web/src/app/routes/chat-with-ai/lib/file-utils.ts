@@ -1,3 +1,4 @@
+import { CHAT_ALLOWED_MIME_TYPES } from '@activepieces/shared';
 import { t } from 'i18next';
 import { File, FileText, Image, LucideIcon, Table2 } from 'lucide-react';
 
@@ -32,10 +33,18 @@ function formatSize({ bytes }: { bytes: number }): string {
   return `${(bytes / MB).toFixed(1)} MB`;
 }
 
+function canAttach({ file }: { file: File }): boolean {
+  return ALLOWED_MEDIA_TYPES.has(file.type);
+}
+
+const ALLOWED_MEDIA_TYPES: ReadonlySet<string> = new Set(
+  CHAT_ALLOWED_MIME_TYPES,
+);
+const ACCEPT = CHAT_ALLOWED_MIME_TYPES.join(',');
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
 const KB = 1024;
 const MB = KB * KB;
 
 type FileKind = { label: string; icon: LucideIcon; isImage: boolean };
 
-export const fileUtils = { kindOf, formatSize };
+export const fileUtils = { kindOf, formatSize, canAttach, ACCEPT };
