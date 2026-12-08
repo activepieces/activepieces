@@ -1,14 +1,15 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShellRoute } from '@/app/components/app-shell';
-import { shellHandles } from '@/lib/shell-handle';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { shellHandles } from '@/lib/shell-handle';
 
 const session = vi.hoisted(() => ({ isAdmin: true }));
 
@@ -164,10 +165,10 @@ describe('AppShellRoute chat on admin pages', () => {
 
   it('restores the dock as it was when returning from admin', async () => {
     useChatPanel.setState({ open: true, mode: 'right' });
-    const router = renderAt({ path: '/flows' });
+    const view = renderAt({ path: '/flows' });
 
-    await act(() => router.navigate('/platform/projects'));
-    await act(() => router.navigate('/flows'));
+    await act(() => view.navigate('/platform/projects'));
+    await act(() => view.navigate('/flows'));
     const chat = screen.getByRole('complementary', { name: 'Chat' });
     expect(chat.getAttribute('data-open')).toBe('true');
     expect(chat.getAttribute('data-mode')).toBe('right');
