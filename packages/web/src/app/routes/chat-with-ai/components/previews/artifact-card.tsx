@@ -44,6 +44,7 @@ export function ArtifactCard({
   renderExpanded,
   expandedActions,
   onExpand,
+  onOpenChange,
   defaultOpen = true,
   wrapTitle = false,
   className,
@@ -96,7 +97,10 @@ export function ArtifactCard({
               <PreviewIconButton
                 icon={ChevronDown}
                 label={open ? t('Fold') : t('Open')}
-                onClick={() => setOpen(!open)}
+                onClick={() => {
+                  setOpen(!open);
+                  onOpenChange?.(!open);
+                }}
                 ariaExpanded={open}
                 className={cn(
                   '[&_svg]:transition-transform [&_svg]:duration-(--dur-base) [&_svg]:ease-(--ease-ap-out) motion-reduce:[&_svg]:transition-none',
@@ -245,6 +249,7 @@ type ArtifactCardProps = {
   renderExpanded?: () => ReactNode;
   expandedActions?: ReactNode;
   onExpand?: () => void;
+  onOpenChange?: (open: boolean) => void;
   defaultOpen?: boolean;
   className?: string;
 };

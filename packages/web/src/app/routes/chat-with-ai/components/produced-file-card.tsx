@@ -36,7 +36,7 @@ export function ProducedFiles({ files }: { files: FileProducedEvent[] }) {
         className="flex w-full min-w-0 items-center gap-2 text-start text-sm text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12"
       >
         <FileIcon aria-hidden className="size-4 shrink-0" />
-        <span className="shrink-0 font-medium text-gray-12">
+        <span className="shrink-0">
           {t('{count, plural, =1 {# file} other {# files}}', {
             count: files.length,
           })}

@@ -33,11 +33,12 @@ export function ImageArtifact({
   const [viewerOpen, setViewerOpen] = useState(false);
   const [natural, setNatural] = useState<ImageSize | null>(null);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(defaultOpen ?? true);
 
   return (
     <div
       className="max-w-full"
-      style={{ width: previewUtils.imageCardWidth(natural) }}
+      style={open ? { width: previewUtils.imageCardWidth(natural) } : undefined}
     >
       <ArtifactCard
         icon={ImageIcon}
@@ -48,6 +49,7 @@ export function ImageArtifact({
           size,
         ])}
         defaultOpen={defaultOpen}
+        onOpenChange={setOpen}
         actions={[artifactActions.downloadUrl(url, fileName)]}
         onExpand={failed ? undefined : () => setViewerOpen(true)}
       >
@@ -62,7 +64,7 @@ export function ImageArtifact({
             type="button"
             onClick={() => setViewerOpen(true)}
             aria-label={t('Open {name} full size', { name: title })}
-            className="relative block w-full cursor-zoom-in overflow-hidden rounded-lg"
+            className="relative block w-full cursor-zoom-in overflow-hidden rounded-lg bg-gray-2"
           >
             {!natural && (
               <Skeleton className="aspect-[4/3] w-full rounded-lg motion-reduce:animate-none" />
