@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { MultiQuestionForm } from '@/app/routes/chat-with-ai/components/multi-question-form';
 import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
@@ -25,15 +25,30 @@ beforeAll(() => {
 });
 
 describe('time question', () => {
-  it('starts at 9:00 AM, so Send works right away', () => {
+  beforeAll(() => {
+    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(
+      function (this: Intl.DateTimeFormat) {
+        return { ...resolved.call(this), timeZone: 'America/New_York' };
+      },
+    );
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('starts at 9:00 AM and sends it with the time zone the card shows', () => {
     const { onSubmit } = renderForm([TIME]);
 
     expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe(
       '9:00 AM',
     );
+    screen.getByText('Your time zone · New York');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('- **What time?** 09:00');
+    expect(onSubmit).toHaveBeenCalledWith(
+      '- **What time?** 9:00 AM (America/New_York)',
+    );
   });
 
   it('reads a typed time', () => {
@@ -44,7 +59,9 @@ describe('time question', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('- **What time?** 14:30');
+    expect(onSubmit).toHaveBeenCalledWith(
+      '- **What time?** 2:30 PM (America/New_York)',
+    );
   });
 
   it('picks a time from the half-hour list', () => {
@@ -54,7 +71,9 @@ describe('time question', () => {
     fireEvent.click(screen.getByRole('option', { name: '10:30 AM' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(onSubmit).toHaveBeenCalledWith('- **What time?** 10:30');
+    expect(onSubmit).toHaveBeenCalledWith(
+      '- **What time?** 10:30 AM (America/New_York)',
+    );
   });
 
   it('shows a typed time in the list format once the field loses focus', () => {
@@ -67,13 +86,15 @@ describe('time question', () => {
     expect(field.value).toBe('2:30 PM');
   });
 
-  it('says what to type when the time is not a time', () => {
+  it('says what to type when the time is not a time, once the user leaves the field', () => {
     renderForm([TIME]);
 
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: '25:00' },
-    });
+    const field = screen.getByRole('combobox');
+    fireEvent.change(field, { target: { value: '9:3' } });
+    expect(screen.queryAllByText('Use a time like 9:30 AM')).toHaveLength(0);
 
+    fireEvent.change(field, { target: { value: '25:00' } });
+    fireEvent.blur(field);
     expect(screen.queryAllByText('Use a time like 9:30 AM')).toHaveLength(1);
   });
 });
@@ -94,6 +115,12 @@ describe('colour question', () => {
 
     const custom = screen.getByRole('button', { name: /#0ea5A4/ });
     expect(attr(custom, 'aria-pressed')).toBe('true');
+    for (const shown of [
+      custom,
+      screen.getByRole('textbox', { name: 'Hex colour' }),
+    ]) {
+      expect(shown.className).not.toMatch(/\buppercase\b/);
+    }
     expect(checkedRadios()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -157,6 +184,26 @@ describe('slider question', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('- **How many?** 6 deals');
   });
+
+  it('rounds a decimal step instead of sending float noise', () => {
+    const { onSubmit } = renderForm([
+      { ...RATIO, defaultValue: 0.7 },
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase' }));
+    screen.getByText('0.8');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith('- **How sure?** 0.8');
+  });
+
+  it('starts at the minimum when the question has no default', () => {
+    const { onSubmit } = renderForm([RATIO]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith('- **How sure?** 0');
+  });
 });
 
 const TIME: MultiQuestion = { type: 'time', question: 'What time?' };
@@ -168,6 +215,13 @@ const SLIDER: MultiQuestion = {
   max: 20,
   defaultValue: 5,
   unit: 'deals',
+};
+const RATIO: MultiQuestion = {
+  type: 'slider',
+  question: 'How sure?',
+  min: 0,
+  max: 1,
+  step: 0.1,
 };
 const TEN_COLOURS = Array.from(
   { length: 10 },

@@ -229,7 +229,7 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
                         max: z.number().describe('Maximum value'),
                         step: z.number().optional().describe('Step increment (default 1)'),
                         unit: z.string().optional().describe('Short unit suffix shown next to the value, e.g. "%", "min", "items"'),
-                        defaultValue: z.number().optional().describe('Initial value (defaults to the midpoint)'),
+                        defaultValue: z.number().optional().describe('Initial value (defaults to min)'),
                     }),
                     z.object({
                         type: z.literal('color'),

@@ -23,12 +23,17 @@ export function SliderQuestionInput({
   onChange: (next: number) => void;
 }) {
   const steps = Math.round((max - min) / step);
-  const decimals = String(step).split('.')[1]?.length ?? 0;
+  const decimals = Math.max(decimalsOf(step), decimalsOf(min));
   const digits =
     Math.max(String(Math.trunc(min)).length, String(Math.trunc(max)).length) +
     (decimals > 0 ? decimals + 1 : 0);
   const nudge = (delta: number) =>
-    onChange(Math.min(max, Math.max(min, value + delta * step)));
+    onChange(
+      Math.min(
+        max,
+        Math.max(min, Number((value + delta * step).toFixed(decimals))),
+      ),
+    );
 
   return (
     <div className="flex flex-col gap-3 @chat-md/chat:flex-row @chat-md/chat:items-center @chat-md/chat:gap-6">
@@ -98,4 +103,8 @@ export function SliderQuestionInput({
       </div>
     </div>
   );
+}
+
+function decimalsOf(n: number): number {
+  return String(n).split('.')[1]?.length ?? 0;
 }

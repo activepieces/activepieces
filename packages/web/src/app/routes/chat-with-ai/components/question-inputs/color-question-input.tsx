@@ -128,7 +128,7 @@ export function ColorQuestionInput({
             aria-label={shown ? `${t('Custom')} ${shown}` : undefined}
             className={cn(
               'flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-gray-6 pe-3 ps-2.5 text-[13px] leading-4 font-medium text-gray-12 outline-none transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-offset-1 focus-visible:ring-offset-panel',
-              shown && 'ps-[7px] font-mono font-normal uppercase',
+              shown && 'ps-[7px] font-mono font-normal',
               customPicked && 'border-2 pe-[11px] ps-1.5',
             )}
             style={customPicked ? { borderColor: ringColor(value) } : undefined}
@@ -195,7 +195,7 @@ export function ColorQuestionInput({
                   e.preventDefault();
                   changeOpen(false);
                 }}
-                className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-4 text-gray-12 uppercase shadow-none focus-visible:border-0 focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+                className="h-5 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-4 text-gray-12 shadow-none focus-visible:border-0 focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
               />
             </div>
             {invalid && (
@@ -238,7 +238,6 @@ function swatchName(hex: string): string {
   return names[hex] ?? hex;
 }
 
-/* A ring the colour of a near-white swatch would vanish on the card. */
 function ringColor(hex: string): string {
   return isLight(hex) ? 'var(--gray-8)' : hex;
 }
