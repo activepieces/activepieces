@@ -221,6 +221,9 @@ jobs:
   release-body:
     needs: add-release
     if: ${{ !cancelled() && needs.add-release.outputs.release == 'true' }}
+    concurrency:
+      group: release-notes-sync
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment: release-feed
     permissions:
@@ -241,6 +244,15 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Read the release notes from the tip of main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if git cat-file -e FETCH_HEAD:docs/install/reference/releases 2>/dev/null; then
+            git restore --source=FETCH_HEAD --worktree -- docs/install/reference/releases
+          else
+            rm -rf docs/install/reference/releases
+          fi
 
       - name: Put the written release notes at the top of the GitHub Release
         env:
