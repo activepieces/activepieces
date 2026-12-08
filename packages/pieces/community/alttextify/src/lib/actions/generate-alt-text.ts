@@ -36,7 +36,7 @@ export const generateAltTextAction = createAction({
       displayName: 'Language',
       required: false,
       defaultValue: 'en',
-      description: 'Two-letter language code for the alt text, such as en, fr or de.',
+      description: "Two-letter language code, such as en or fr. Clear it to use your AltTextify account's default language.",
     }),
     max_chars: Property.Number({
       displayName: 'Max Characters',
