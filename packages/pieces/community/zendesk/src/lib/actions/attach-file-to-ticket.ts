@@ -21,7 +21,7 @@ export const attachFileToTicketAction = createAction({
     ticket_id: ticketIdDropdown,
     file: Property.File({
       displayName: 'File',
-      description: 'The file to attach to the ticket',
+      description: 'Added to the ticket in a public comment.',
       required: true,
     }),
   },
