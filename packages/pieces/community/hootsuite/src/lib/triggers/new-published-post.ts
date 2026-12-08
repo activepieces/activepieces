@@ -6,6 +6,7 @@ import {
 } from '@activepieces/pieces-framework';
 import { hootsuiteAuth } from '../auth';
 import { hootsuiteMessages } from '../common/messages';
+import { seenIds, SeenBuckets } from '../common/seen-ids';
 
 export const newPublishedPostTrigger = createTrigger({
   auth: hootsuiteAuth,
@@ -60,17 +61,31 @@ export const newPublishedPostTrigger = createTrigger({
       await takeBaseline({ auth: context.auth, store: context.store });
       return [];
     }
-    const previous = state;
-    const { messages, complete } = await fetchSince({ auth: context.auth, state: previous, now });
+    const window = state.resume ?? openWindow({ state, now });
+    const { messages, complete, nextCursor } = await hootsuiteMessages.listMessagesInWindow({
+      auth: context.auth,
+      state: 'SENT',
+      startMs: window.startMs,
+      endMs: window.endMs,
+      deadlineMs: now + hootsuiteMessages.POLL_DEADLINE_MS,
+      maxPages: POLL_MAX_PAGES,
+      startCursor: state.resume?.cursor,
+    }).catch(async (error: unknown) => {
+      if (state.resume) {
+        await context.store.put<CursorState>(STORE_KEY, { ...state, resume: undefined });
+      }
+      throw error;
+    });
     const valid = sortByTime({ messages: validMessages({ messages, now }) });
-    const floorMs = previous.floorMs ?? Number.NEGATIVE_INFINITY;
-    const fresh = valid.filter(
-      (message) => !(message.id in previous.seen) && hootsuiteMessages.messageTimeMs(message) >= floorMs
-    );
-    await context.store.put<CursorState>(
-      STORE_KEY,
-      nextState({ previous, messages: valid, capped: !complete })
-    );
+    const seen = seenIds.decode(state.seen);
+    const floor = state.floor;
+    const seeding = state.seeding === true;
+    const fresh = seeding ? [] : valid.filter((message) => {
+      const bucket = bucketOf(hootsuiteMessages.messageTimeMs(message));
+      return !seen.has(seenIds.keyOf(message.id)) && (floor === undefined || bucket > floor);
+    });
+    const resume = !complete && nextCursor ? { startMs: window.startMs, endMs: window.endMs, cursor: nextCursor } : undefined;
+    await context.store.put<CursorState>(STORE_KEY, nextState({ previous: state, messages: valid, resume, seeding: seeding && resume !== undefined }));
     return fresh.map(hootsuiteMessages.toPublishedOutput);
   },
 });
@@ -84,7 +99,7 @@ async function takeBaseline({
 }): Promise<void> {
   const now = Date.now();
   const startMs = now - OVERLAP_MS;
-  const { messages, complete } = await hootsuiteMessages.listMessagesInWindow({
+  const { messages, complete, nextCursor } = await hootsuiteMessages.listMessagesInWindow({
     auth,
     state: 'SENT',
     startMs,
@@ -93,31 +108,25 @@ async function takeBaseline({
     maxPages: BASELINE_MAX_PAGES,
   });
   const valid = sortByTime({ messages: validMessages({ messages, now }) });
+  const resume = !complete && nextCursor ? { startMs, endMs: now, cursor: nextCursor } : undefined;
   await store.put<CursorState>(
     STORE_KEY,
-    nextState({ previous: { cursorMs: startMs, seen: {}, capped: false, floorMs: startMs }, messages: valid, capped: !complete })
+    nextState({
+      previous: { cursorMs: startMs, seen: {} },
+      messages: valid,
+      resume,
+      seeding: resume !== undefined,
+    })
   );
 }
 
-async function fetchSince({
-  auth,
-  state,
-  now,
-}: {
-  auth: OAuth2PropertyValue;
-  state: CursorState;
-  now: number;
-}) {
-  const desiredStart = state.capped ? state.cursorMs : state.cursorMs - OVERLAP_MS;
-  const startMs = Math.max(desiredStart, state.floorMs ?? desiredStart, now - hootsuiteMessages.MAX_WINDOW_MS);
-  return hootsuiteMessages.listMessagesInWindow({
-    auth,
-    state: 'SENT',
-    startMs,
-    endMs: now,
-    deadlineMs: now + hootsuiteMessages.POLL_DEADLINE_MS,
-    maxPages: POLL_MAX_PAGES,
-  });
+function openWindow({ state, now }: { state: CursorState; now: number }): { startMs: number; endMs: number } {
+  const startMs = Math.max(state.cursorMs - OVERLAP_MS, now - hootsuiteMessages.MAX_WINDOW_MS);
+  return { startMs, endMs: now };
+}
+
+function bucketOf(timeMs: number): number {
+  return Math.floor(timeMs / BUCKET_MS);
 }
 
 function validMessages({
@@ -142,37 +151,37 @@ function sortByTime({ messages }: { messages: HootsuiteMessage[] }): HootsuiteMe
 function nextState({
   previous,
   messages,
-  capped,
+  resume,
+  seeding,
 }: {
   previous: CursorState;
   messages: HootsuiteMessage[];
-  capped: boolean;
+  resume: CursorState['resume'];
+  seeding: boolean;
 }): CursorState {
-  const merged: Record<string, number> = { ...previous.seen };
+  const merged = seenIds.decode(previous.seen);
   let cursorMs = previous.cursorMs;
   for (const message of messages) {
     const time = hootsuiteMessages.messageTimeMs(message);
-    merged[message.id] = time;
+    merged.set(seenIds.keyOf(message.id), bucketOf(time));
     cursorMs = Math.max(cursorMs, time);
   }
-  const cutoff = cursorMs - OVERLAP_MS;
-  const recent = Object.entries(merged).filter(([, time]) => time >= cutoff);
-  if (recent.length > MAX_SEEN) {
-    console.warn(`Hootsuite New Published Post: ${recent.length} posts in the dedupe window, keeping the newest ${MAX_SEEN}`);
+  const cutoff = bucketOf(cursorMs - OVERLAP_MS);
+  const { seen, overflowFloor } = seenIds.prune({ seen: merged, cutoff, maxSize: MAX_SEEN });
+  if (overflowFloor !== undefined) {
+    console.warn(`Hootsuite New Published Post: more than ${MAX_SEEN} posts in the dedupe window, posts sent at or before ${new Date(overflowFloor * BUCKET_MS).toISOString()} are treated as already seen`);
   }
-  const kept = recent.sort((x, y) => y[1] - x[1]).slice(0, MAX_SEEN);
-  const seen = Object.fromEntries(kept);
-  const oldestKept = kept.length > 0 ? kept[kept.length - 1][1] : undefined;
-  const floorMs =
-    recent.length > MAX_SEEN && oldestKept !== undefined
-      ? Math.max(previous.floorMs ?? oldestKept + 1, oldestKept + 1)
-      : previous.floorMs;
-  return { cursorMs, seen, capped, floorMs };
+  const candidates = [previous.floor, overflowFloor].filter(
+    (value): value is number => value !== undefined && value >= cutoff
+  );
+  const floor = candidates.length > 0 ? Math.max(...candidates) : undefined;
+  return { cursorMs, seen: seenIds.encode(seen), floor, resume, seeding: seeding ? true : undefined };
 }
 
 const STORE_KEY = 'hootsuite_new_published_post_cursor';
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
-const MAX_SEEN = 5_000;
+const MAX_SEEN = 30_000;
+const BUCKET_MS = 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const TEST_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const TEST_MAX_PAGES = 5;
@@ -184,7 +193,8 @@ type HootsuiteMessage = Parameters<typeof hootsuiteMessages.toPublishedOutput>[0
 
 type CursorState = {
   cursorMs: number;
-  seen: Record<string, number>;
-  capped: boolean;
-  floorMs?: number;
+  seen: SeenBuckets;
+  floor?: number;
+  resume?: { startMs: number; endMs: number; cursor: string };
+  seeding?: true;
 };

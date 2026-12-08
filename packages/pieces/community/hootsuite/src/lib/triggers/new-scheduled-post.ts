@@ -5,6 +5,7 @@ import {
 } from '@activepieces/pieces-framework';
 import { hootsuiteAuth } from '../auth';
 import { hootsuiteMessages } from '../common/messages';
+import { seenIds, SeenBuckets } from '../common/seen-ids';
 
 export const newScheduledPostTrigger = createTrigger({
   auth: hootsuiteAuth,
@@ -59,8 +60,8 @@ export const newScheduledPostTrigger = createTrigger({
       await takeBaseline({ auth: context.auth, store: context.store });
       return [];
     }
-    const seen = state?.seen ?? {};
-    const resume = state?.resume;
+    const seen = seenIds.decode(state.seen);
+    const resume = state.resume;
     const startMs = resume ? resume.startMs : now - PAST_GRACE_MS;
     const endMs = resume ? resume.endMs : startMs + hootsuiteMessages.MAX_WINDOW_MS;
     const result = await hootsuiteMessages.listMessagesInWindow({
@@ -73,16 +74,23 @@ export const newScheduledPostTrigger = createTrigger({
       startCursor: resume?.cursor,
     }).catch(async (error: unknown) => {
       if (resume) {
-        await context.store.put<SeenState>(STORE_KEY, { seen, resume: undefined, seeding: state.seeding });
+        await context.store.put<SeenState>(STORE_KEY, { ...state, resume: undefined });
       }
       throw error;
     });
     const { messages, complete, nextCursor } = result;
     const seeding = state.seeding === true;
-    const fresh = seeding ? [] : messages.filter((message) => !(message.id in seen));
+    const floor = state.floor;
+    const fresh = seeding
+      ? []
+      : messages.filter(
+          (message) =>
+            !seen.has(seenIds.keyOf(message.id)) &&
+            (floor === undefined || hourOf(hootsuiteMessages.messageTimeMs(message)) > floor)
+        );
     const nextResume = !complete && nextCursor ? { startMs, endMs, cursor: nextCursor } : undefined;
     await context.store.put<SeenState>(STORE_KEY, {
-      seen: pruneSeen({ seen: mergeSeen({ seen, messages }), now }),
+      ...pruneSeen({ seen: mergeSeen({ seen, messages }), floor, now }),
       resume: nextResume,
       seeding: seeding && nextResume !== undefined ? true : undefined,
     });
@@ -115,7 +123,7 @@ async function takeBaseline({
   });
   const resume = !complete && nextCursor ? { startMs, endMs, cursor: nextCursor } : undefined;
   await store.put<SeenState>(STORE_KEY, {
-    seen: pruneSeen({ seen: mergeSeen({ seen: {}, messages }), now }),
+    ...pruneSeen({ seen: mergeSeen({ seen: new Map(), messages }), floor: undefined, now }),
     resume,
     seeding: resume ? true : undefined,
   });
@@ -125,40 +133,51 @@ function mergeSeen({
   seen,
   messages,
 }: {
-  seen: Record<string, number>;
+  seen: Map<string, number>;
   messages: HootsuiteMessage[];
-}): Record<string, number> {
-  const merged: Record<string, number> = { ...seen };
+}): Map<string, number> {
+  const merged = new Map(seen);
   for (const message of messages) {
-    const time = Math.floor(hootsuiteMessages.messageTimeMs(message) / MINUTE_MS);
-    const previous = merged[message.id];
-    merged[message.id] = Number.isNaN(time)
-      ? previous ?? Number.MAX_SAFE_INTEGER
-      : Math.max(time, previous ?? time);
+    const key = seenIds.keyOf(message.id);
+    const hour = hourOf(hootsuiteMessages.messageTimeMs(message));
+    const previous = merged.get(key);
+    merged.set(key, Number.isNaN(hour) ? previous ?? Number.MAX_SAFE_INTEGER : Math.max(hour, previous ?? hour));
   }
   return merged;
 }
 
 function pruneSeen({
   seen,
+  floor,
   now,
 }: {
-  seen: Record<string, number>;
+  seen: Map<string, number>;
+  floor: number | undefined;
   now: number;
-}): Record<string, number> {
-  const cutoff = Math.floor((now - PAST_GRACE_MS - PRUNE_MARGIN_MS) / MINUTE_MS);
-  const kept = Object.entries(seen)
-    .filter(([, time]) => time >= cutoff)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_SEEN);
-  return Object.fromEntries(kept);
+}): { seen: SeenBuckets; floor: number | undefined } {
+  const cutoff = hourOf(now - PAST_GRACE_MS - PRUNE_MARGIN_MS);
+  const pruned = seenIds.prune({ seen, cutoff, maxSize: MAX_SEEN });
+  if (pruned.overflowFloor !== undefined) {
+    console.warn(`Hootsuite New Scheduled Post: more than ${MAX_SEEN} scheduled posts in the window, posts scheduled at or before ${new Date(pruned.overflowFloor * HOUR_MS).toISOString()} are treated as already seen`);
+  }
+  const candidates = [floor, pruned.overflowFloor].filter(
+    (value): value is number => value !== undefined && value >= cutoff
+  );
+  return {
+    seen: seenIds.encode(pruned.seen),
+    floor: candidates.length > 0 ? Math.max(...candidates) : undefined,
+  };
+}
+
+function hourOf(timeMs: number): number {
+  return Math.floor(timeMs / HOUR_MS);
 }
 
 const STORE_KEY = 'hootsuite_new_scheduled_post_seen';
 const PAST_GRACE_MS = 60 * 60 * 1000;
 const PRUNE_MARGIN_MS = 24 * 60 * 60 * 1000;
-const MAX_SEEN = 20_000;
-const MINUTE_MS = 60 * 1000;
+const MAX_SEEN = 30_000;
+const HOUR_MS = 60 * 60 * 1000;
 const POLL_MAX_PAGES = 20;
 const BASELINE_MAX_PAGES = 100;
 const TEST_LIMIT = 5;
@@ -167,7 +186,8 @@ const TEST_MAX_PAGES = 3;
 type HootsuiteMessage = Parameters<typeof hootsuiteMessages.toScheduledOutput>[0];
 
 type SeenState = {
-  seen: Record<string, number>;
+  seen: SeenBuckets;
+  floor?: number;
   resume?: { startMs: number; endMs: number; cursor: string };
   seeding?: true;
 };
