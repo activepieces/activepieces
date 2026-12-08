@@ -50,7 +50,7 @@ import { pageContextUtils } from '@/features/chat/lib/page-context';
 import { useVoiceInput } from '@/features/chat/lib/use-voice-input';
 import { cn } from '@/lib/utils';
 
-import { ComposerFileChip } from './file-chip';
+import { ComposerFileChip, ComposerFileRow } from './file-chip';
 
 export function ChatInput({
   ref,
@@ -418,7 +418,7 @@ export function ChatInput({
           onValueChange={handleValueChange}
           onSubmit={handleSubmit}
         >
-          <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto empty:hidden @chat-md/chat:max-h-34 @chat-md/chat:grid-cols-2 [&::-webkit-scrollbar-thumb]:bg-gray-6">
+          <ComposerFileRow>
             <AnimatePresence initial={false}>
               {attachedFiles.map((file) => (
                 <ComposerFileChip
@@ -430,7 +430,7 @@ export function ChatInput({
                 />
               ))}
             </AnimatePresence>
-          </div>
+          </ComposerFileRow>
           {isRecording ? (
             <div
               className={cn(

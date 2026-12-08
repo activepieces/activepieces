@@ -373,6 +373,26 @@ describe('ChatInput queue', () => {
     expect(composer().value).toBe('');
   });
 
+  it('scrolls a newly added file into view in the chip row', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.textContent);
+    };
+    try {
+      renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+      dropFiles([new File(['a'], 'first.csv', { type: 'text/csv' })]);
+      dropFiles([new File(['b'], 'second.csv', { type: 'text/csv' })]);
+
+      await waitFor(() =>
+        expect(scrolled).toHaveBeenLastCalledWith(
+          expect.stringContaining('second.csv'),
+        ),
+      );
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   it('turns Send off while listening even with text typed', () => {
     const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: false, chatSession: 1, onSend });

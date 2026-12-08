@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import { LucideIcon, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { chatFileUtils } from '@/features/chat/lib/chat-file-utils';
@@ -20,7 +20,7 @@ export function ComposerFileChip({
   const kind = chatFileUtils.kindOf({ name: file.name, mediaType: file.type });
   return (
     <motion.div
-      className="flex h-12 min-w-0 items-center gap-2.5 rounded-[10px] border border-gray-6 bg-panel pr-2 pl-1.5"
+      className="flex h-12 w-60 shrink-0 items-center gap-2 rounded-[10px] border border-gray-6 bg-panel pr-1.5 pl-1.5"
       onClick={(event) => event.stopPropagation()}
       layout={reduced ? false : 'position'}
       transition={{ layout: { duration: MOTION.fast, ease: 'easeInOut' } }}
@@ -68,6 +68,54 @@ export function ComposerFileChip({
         <X className="size-3" />
       </button>
     </motion.div>
+  );
+}
+
+export function ComposerFileRow({ children }: { children: React.ReactNode }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const measure = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const start = row.scrollLeft > 1;
+    const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+    setEdges((prev) =>
+      prev.start === start && prev.end === end ? prev : { start, end },
+    );
+  }, []);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(row);
+    const children = new MutationObserver((records) => {
+      const added = records
+        .flatMap((record) => [...record.addedNodes])
+        .filter((node) => node instanceof HTMLElement)
+        .at(-1);
+      added?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      measure();
+    });
+    children.observe(row, { childList: true });
+    return () => {
+      resize.disconnect();
+      children.disconnect();
+    };
+  }, [measure]);
+  return (
+    <div
+      ref={rowRef}
+      onScroll={measure}
+      className={cn(
+        'flex gap-2 overflow-x-auto overflow-y-hidden pb-1 empty:hidden [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-6',
+        edges.start && edges.end && 'mask-x-from-90% mask-x-to-100%',
+        edges.start && !edges.end && 'mask-l-from-90% mask-l-to-100%',
+        !edges.start && edges.end && 'mask-r-from-90% mask-r-to-100%',
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

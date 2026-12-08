@@ -25,7 +25,7 @@ function mediaTypeOf({
   const extension = name.includes('.')
     ? name.split('.').pop()?.toLowerCase() ?? ''
     : '';
-  return BY_EXTENSION[extension] ?? null;
+  return BY_EXTENSION.get(extension) ?? null;
 }
 
 function refusalOf({ file }: { file: File }): FileRefusal | null {
@@ -85,22 +85,22 @@ const LOOSE_TYPES: ReadonlySet<string> = new Set([
   'text/x-csv',
   'text/x-markdown',
 ]);
-const BY_EXTENSION: Record<string, AgentAllowedMimeType> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  pdf: 'application/pdf',
-  csv: 'text/csv',
-  txt: 'text/plain',
-  md: 'text/markdown',
-  markdown: 'text/markdown',
-  json: 'application/json',
-};
+const BY_EXTENSION: ReadonlyMap<string, AgentAllowedMimeType> = new Map([
+  ['png', 'image/png'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+  ['pdf', 'application/pdf'],
+  ['csv', 'text/csv'],
+  ['txt', 'text/plain'],
+  ['md', 'text/markdown'],
+  ['markdown', 'text/markdown'],
+  ['json', 'application/json'],
+]);
 const ACCEPT = [
   ...CHAT_ALLOWED_MIME_TYPES,
-  ...Object.keys(BY_EXTENSION).map((extension) => `.${extension}`),
+  ...[...BY_EXTENSION.keys()].map((extension) => `.${extension}`),
 ].join(',');
 const TYPES_LABEL = 'PNG, JPG, GIF, WebP, PDF, CSV, TXT, MD, JSON';
 

@@ -119,7 +119,7 @@ describe('useAgentChat send', () => {
     const { result } = renderHook(() => useAgentChat(), { wrapper });
 
     const failed = await act(() => result.current.sendMessage('Hello'));
-    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce(undefined);
+    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce({ conversationId: 'conv-1' });
     const sent = await act(() => result.current.sendMessage('Hello again'));
 
     expect(failed).toBe(false);

@@ -59,6 +59,9 @@ describe('chatFileUtils.refusalOf', () => {
     ['photo.png', 'image/heic', 'type'],
     ['archive.zip', 'application/zip', 'type'],
     ['unknown', '', 'type'],
+    ['x.constructor', '', 'type'],
+    ['x.__proto__', '', 'type'],
+    ['x.toString', 'application/octet-stream', 'type'],
   ])('%s (%s) is refused for: %s', (name, type, refusal) => {
     expect(
       chatFileUtils.refusalOf({ file: new File(['a'], name, { type }) }),
