@@ -109,6 +109,27 @@ describe('task panel auto-open', () => {
   });
 });
 
+describe('approving an action', () => {
+  it('keeps its card as the running step until the receipt comes', () => {
+    vi.mocked(chatApi.approveToolCall).mockResolvedValueOnce(
+      undefined as never,
+    );
+    const preview = {
+      toolCallId: 'gate_1',
+      actionDisplayName: 'Send email',
+      pieceName: 'email',
+      input: {},
+      isBatch: false,
+    } as unknown as ActionPreviewEvent;
+    const store = createChatStore();
+    store.setState({ toolCallMeta: { gate_1: { actionPreview: preview } } });
+    store.getState().approveGate('gate_1');
+    expect(store.getState().toolCallMeta['gate_1']).toEqual({
+      approvedPreview: preview,
+    });
+  });
+});
+
 describe('gate decision failing', () => {
   const preview = {
     toolCallId: 'gate_1',

@@ -94,7 +94,7 @@ function StatusGlyph({ status }: { status: ChatStatus }) {
             strokeWidth="1.6"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="stroke-white"
+            className="stroke-on-success"
           />
         </>
       );

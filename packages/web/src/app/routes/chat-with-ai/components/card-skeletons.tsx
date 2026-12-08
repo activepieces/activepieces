@@ -16,6 +16,7 @@ import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
+import { ActionReceiptCard } from './action-receipt-card';
 import { cardMeta } from './chat-ui/card-meta';
 import { ChatStatusText } from './chat-ui/chat-status';
 import {
@@ -51,18 +52,39 @@ export function CardSkeleton({
       <StatusCardTile kind="bits" icon={isImage ? ImageIcon : Zap} />
     );
 
+  if (phase === 'failed' && !isImage) {
+    const title = isObject(part.input) ? part.input.title : undefined;
+    return (
+      <div role="status">
+        <ActionReceiptCard
+          receipt={{
+            toolCallId: part.toolCallId,
+            actionDisplayName: typeof title === 'string' ? title : '',
+            pieceName: pieceName ?? '',
+            status: 'failed',
+            output: undefined,
+            errorMessage:
+              part.state === 'output-error' ? part.errorText : undefined,
+            timestamp: '',
+          }}
+        />
+      </div>
+    );
+  }
+
   if (phase === 'failed') {
     return (
       <div role="status">
-        <StatusCard className={cn(isImage && IMAGE_MAX_WIDTH)}>
+        <StatusCard className={IMAGE_MAX_WIDTH}>
           <StatusCardHeader
             tile={tile}
-            title={
-              isImage
-                ? t("Couldn't generate the image")
-                : t("This step didn't complete")
-            }
-            meta={summary?.displayName}
+            title={t("Couldn't generate the image")}
+            meta={cardMeta.join([
+              summary?.displayName,
+              cardMeta.reason(
+                part.state === 'output-error' ? part.errorText : undefined,
+              ),
+            ])}
             trailing={<ChatStatusText status={ChatStatus.FAILED} />}
           />
         </StatusCard>
