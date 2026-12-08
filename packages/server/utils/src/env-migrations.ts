@@ -25,6 +25,9 @@ function migrateRedisType(currentRedisType: string | undefined): string | undefi
     if (queueMode === 'MEMORY') {
         return RedisType.MEMORY
     }
+    if (currentRedisType === 'DEFAULT') {
+        return RedisType.STANDALONE
+    }
     return currentRedisType
 }
 

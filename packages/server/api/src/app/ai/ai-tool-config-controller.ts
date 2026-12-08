@@ -3,6 +3,7 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { knowledgeBaseReembedJob } from '../knowledge-base/knowledge-base-reembed.job'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiToolConfigService } from './ai-tool-config-service'
 
@@ -14,15 +15,18 @@ export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
     })
     app.post('/', UpsertAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
-        return aiToolConfigService(app.log).upsert(platformId, request.body)
+        await aiToolConfigService(app.log).upsert(platformId, request.body)
+        await knowledgeBaseReembedJob(app.log).enqueue({ platformId })
     })
     app.post('/:id', UpdateAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
-        return aiToolConfigService(app.log).update(platformId, request.params.id, request.body)
+        await aiToolConfigService(app.log).update(platformId, request.params.id, request.body)
+        await knowledgeBaseReembedJob(app.log).enqueue({ platformId })
     })
     app.delete('/:id', DeleteAiToolConfig, async (request, reply) => {
         const platformId = request.principal.platform.id
         await aiToolConfigService(app.log).delete(platformId, request.params.id)
+        await knowledgeBaseReembedJob(app.log).enqueue({ platformId })
         return reply.status(StatusCodes.NO_CONTENT).send()
     })
 }

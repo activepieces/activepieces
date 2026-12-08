@@ -2,7 +2,7 @@ import { isNil } from '@activepieces/core-utils'
 import { wideEvent } from '@activepieces/server-utils'
 import { Job, Queue, Worker } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../database/redis-connections'
+import { redisConnections, redisHelper } from '../database/redis-connections'
 import { exceptionHandler } from '../helper/exception-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
@@ -40,6 +40,7 @@ export const barrierQueue = (log: FastifyBaseLogger) => ({
                 autorun: true,
             },
         )
+        redisHelper.logErrors({ emitter: barrierWorker, source: 'barrier-worker' })
         barrierWorker.on('failed', (job, error) => {
             if (isNil(job) || job.name !== BarrierJobName.FAN_OUT_DISPATCH) {
                 return

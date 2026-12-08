@@ -27,6 +27,8 @@ on:
       - benchmark/docker-compose.mail.yml
       - benchmark/docker-compose.searxng.yml
       - benchmark/searxng-fake/**
+      - benchmark/docker-compose.litellm.yml
+      - benchmark/litellm-fake/**
       - packages/tests-e2e/**
       - packages/pieces/community/mcp/**
       - packages/pieces/core/approval/**
@@ -159,6 +161,7 @@ jobs:
       E2E_PIECES_MANIFEST: ${{ github.workspace }}/e2e-pieces/pieces.json
       E2E_MAIL_URL: ${{ matrix.edition == 'ee' && 'http://mailpit:8025' || '' }}
       E2E_SEARXNG_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.12:8080' || '' }}
+      E2E_LITELLM_URL: ${{ matrix.edition == 'ee' && 'http://172.30.0.14:4000' || '' }}
       # Global setup activates this key on the new platform; the app reads no license from its env.
       E2E_LICENSE_KEY: ${{ matrix.edition == 'ee' && secrets.E2E_LICENSE_KEY || '' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/packages/tests-e2e/test-results/results.json
@@ -179,6 +182,10 @@ jobs:
           PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v$(jq -r '.devDependencies["@playwright/test"]' packages/tests-e2e/package.json)-noble"
           echo "PLAYWRIGHT_IMAGE=$PLAYWRIGHT_IMAGE" >> "$GITHUB_ENV"
           nohup docker pull -q "$PLAYWRIGHT_IMAGE" > "$RUNNER_TEMP/playwright-pull.log" 2>&1 &
+
+      - name: Add the fake LiteLLM when this commit has it
+        if: matrix.edition == 'ee' && hashFiles('benchmark/docker-compose.litellm.yml') != ''
+        run: echo "COMPOSE_FILE=$COMPOSE_FILE:benchmark/docker-compose.litellm.yml" >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@v7
         with:
@@ -242,7 +249,7 @@ jobs:
           docker pull -q "$PLAYWRIGHT_IMAGE"
           docker run --rm --ipc=host --network benchmark_bench \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE/packages/tests-e2e" \
-            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_SEARXNG_URL -e E2E_LICENSE_KEY -e E2E_GREP_INVERT -e PLAYWRIGHT_JSON_OUTPUT_FILE \
+            -e CI -e AP_EDITION -e E2E_INSTANCE_URL -e E2E_PIECES_MANIFEST -e E2E_MAIL_URL -e E2E_SEARXNG_URL -e E2E_LITELLM_URL -e E2E_LICENSE_KEY -e E2E_GREP_INVERT -e PLAYWRIGHT_JSON_OUTPUT_FILE \
             "$PLAYWRIGHT_IMAGE" \
             npx playwright test --config=playwright.config.ts --reporter=github,json
 
