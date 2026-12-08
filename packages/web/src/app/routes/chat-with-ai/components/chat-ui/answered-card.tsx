@@ -17,11 +17,7 @@ export function AnsweredCard({ pairs }: { pairs: AnswerPair[] }) {
   const header = (
     <StatusCardHeader
       tile={<StatusCardTile kind="bits" icon={MessageSquareText} />}
-      title={
-        single
-          ? pairs[0].question
-          : t('Answered {n} questions', { n: pairs.length })
-      }
+      title={single ? pairs[0].question : t('{n} answers', { n: pairs.length })}
       meta={single ? pairs[0].answer : open ? undefined : answersLine(pairs)}
       trailing={
         <span className="flex items-center gap-2">
@@ -50,7 +46,7 @@ export function AnsweredCard({ pairs }: { pairs: AnswerPair[] }) {
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((o) => !o)}
-          className="-m-1 rounded-lg p-1 text-start outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
+          className="rounded-lg text-start outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
         >
           {header}
         </button>
