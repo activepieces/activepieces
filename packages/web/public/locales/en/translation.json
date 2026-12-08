@@ -1174,6 +1174,7 @@
   "Billing": "Billing",
   "SSO": "SSO",
   "Skipped running {name}": "Skipped running {name}",
+  "Skipped: {name}": "Skipped: {name}",
   "Skipped the questions": "Skipped the questions",
   "Skip these questions": "Skip these questions",
   "Answer above, or reply": "Answer above, or reply",
