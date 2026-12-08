@@ -164,6 +164,7 @@ vi.mock('../../../../../src/app/ee/agent/chat-tool-billing', () => ({
 }))
 
 const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+const { agentApprovalGate: agentApprovalGateMock } = await import('../../../../../src/app/ee/agent/agent-approval-gate')
 
 const noopLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 
@@ -898,5 +899,39 @@ describe('agentRpcHandlers.saveAgentMessages: a failed turn leaves a visible rep
         } as never)
 
         expect(mockAndWhere).toHaveBeenCalledWith({ streamingStatus: 'STREAMING' })
+    })
+})
+
+describe('agentRpcHandlers.executeAgentTool — an admin write the card can\'t show is declined, never left waiting', () => {
+    const approvalGate = agentApprovalGateMock as Record<string, unknown>
+    const storePendingGate = vi.fn()
+    const resolveGate = vi.fn()
+
+    beforeEach(() => {
+        storePendingGate.mockClear()
+        resolveGate.mockClear()
+        Object.assign(approvalGate, { storePendingGate, resolveGate })
+    })
+
+    async function storeGate(gate: Record<string, unknown>): Promise<unknown> {
+        return agentRpcHandlers(noopLogger as never).executeAgentTool({
+            toolName: '__store_pending_gate',
+            toolInput: { conversationId: 'conv-1', gateId: 'gate-1', displayName: 'Change settings', toolInput: { method: 'POST', path: '/v1/platforms/plat-1' }, ...gate },
+            platformId: 'plat-1',
+            userId: 'user-1',
+            source: 'CHAT' as never,
+        })
+    }
+
+    it('declines an admin write that comes without a summary (a worker older than the web)', async () => {
+        await storeGate({ toolName: 'ap_platform_write' })
+        expect(resolveGate).toHaveBeenCalledWith(expect.objectContaining({ gateId: 'gate-1', approved: false }))
+        expect(storePendingGate).not.toHaveBeenCalled()
+    })
+
+    it('stores other gates and waits for the user', async () => {
+        await storeGate({ toolName: 'ap_delete_flow' })
+        expect(storePendingGate).toHaveBeenCalled()
+        expect(resolveGate).not.toHaveBeenCalled()
     })
 })

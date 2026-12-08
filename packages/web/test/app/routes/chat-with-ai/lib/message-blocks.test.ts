@@ -829,3 +829,39 @@ describe('adjacent text parts', () => {
     expect(blocks.filter((b) => b.kind === 'text')).toHaveLength(2);
   });
 });
+
+const SUMMARY = {
+  v: 1,
+  risk: 'setting',
+  headline: {
+    key: 'Turn off {capability}',
+    params: { capability: { key: 'Web search' } },
+  },
+  done: {
+    key: 'Turned off {capability}',
+    params: { capability: { key: 'Web search' } },
+  },
+  verb: { key: 'Turn off' },
+  consequences: [],
+  warning: false,
+  groups: [],
+  page: '/platform/ai/capabilities',
+};
+
+describe('platform write result blocks', () => {
+  it.each([
+    [{ adminChange: SUMMARY }, true],
+    [{}, false],
+  ])('card for %j: %s', (meta, shown) => {
+    const write = tool({
+      name: 'ap_platform_write',
+      id: 'a',
+      input: { method: 'POST', path: '/api/v1/projects/p1' },
+      output: {
+        content: [{ type: 'text', text: 'HTTP 200\n{}' }],
+        _meta: meta,
+      },
+    });
+    expect(kinds([write] as Part[]).includes('platform-write')).toBe(shown);
+  });
+});

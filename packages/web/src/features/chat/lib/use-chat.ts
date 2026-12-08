@@ -108,7 +108,15 @@ const TOOL_GATES_WITHOUT_A_PIECE = new Set([
   'ap_update_agent',
   'ap_add_agent_tool',
   'ap_remove_agent_tool',
+  'ap_platform_write',
 ]);
+
+function canAsk(preview: ActionPreviewEvent): boolean {
+  return (
+    preview.actionName !== 'ap_platform_write' ||
+    preview.adminChange !== undefined
+  );
+}
 
 function buildToolCallMetaFromGate(
   gate: PendingGate,
@@ -154,9 +162,10 @@ function buildToolCallMetaFromGate(
       actionDisplayName: gate.displayName,
       input: gate.toolName === 'ap_test_flow' ? {} : gateInput,
       isBatch: false,
+      ...(gate.adminChange ? { adminChange: gate.adminChange } : {}),
     };
   }
-  if (!actionPreview) return {};
+  if (!actionPreview || !canAsk(actionPreview)) return {};
   return {
     [gate.gateId]: {
       actionPreview: gate.taskTitle
@@ -522,7 +531,7 @@ export function useAgentChat({
 
   const handleActionPreview = useCallback(
     (event: ActionPreviewEvent) => {
-      updateToolCallMeta('actionPreview', event);
+      if (canAsk(event)) updateToolCallMeta('actionPreview', event);
     },
     [updateToolCallMeta],
   );
