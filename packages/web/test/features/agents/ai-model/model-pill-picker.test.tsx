@@ -3,7 +3,7 @@
  */
 /* eslint-disable no-var, testing-library/no-unnecessary-act */
 import { Check } from 'lucide-react';
-import { act } from 'react';
+import { act, ReactNode } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,27 +45,32 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function renderPicker(onPick: (value: string) => void) {
+function renderPicker(
+  onPick: (value: string) => void,
+  wrap: (picker: ReactNode) => ReactNode = (picker) => picker,
+) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
   roots.push(root);
   act(() => {
     root.render(
-      <ModelPillPicker
-        groups={[
-          {
-            id: 'g',
-            heading: 'G',
-            rows: [row('fast', true), row('heavy', false)],
-          },
-        ]}
-        current={{ label: 'Fast', icon: null, warn: false }}
-        isError={false}
-        onRetry={() => undefined}
-        onPick={onPick}
-        disabled={false}
-      />,
+      wrap(
+        <ModelPillPicker
+          groups={[
+            {
+              id: 'g',
+              heading: 'G',
+              rows: [row('fast', true), row('heavy', false)],
+            },
+          ]}
+          current={{ label: 'Fast', icon: null, warn: false }}
+          isError={false}
+          onRetry={() => undefined}
+          onPick={onPick}
+          disabled={false}
+        />,
+      ),
     );
   });
   act(() => {
@@ -86,6 +91,11 @@ const press = (key: string) => {
 const pickerIsOpen = () =>
   document.querySelector('[data-row-id="heavy"]') !== null;
 
+const settle = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
 const click = (id: string) => {
   act(() => {
     document
@@ -105,6 +115,7 @@ describe('ModelPillPicker', () => {
     renderPicker(onPick);
     click('heavy');
     expect(onPick).toHaveBeenCalledExactlyOnceWith('heavy');
+    expect(pickerIsOpen()).toBe(false);
   });
 
   it('shows only the highlighted row in the details box and hides the sizers', () => {
@@ -136,5 +147,29 @@ describe('ModelPillPicker', () => {
     press('Escape');
     expect(onPick).not.toHaveBeenCalled();
     expect(pickerIsOpen()).toBe(false);
+  });
+
+  it('returns focus to the composer after a pick but not after Escape', async () => {
+    const withComposer = (picker: ReactNode) => (
+      <div className="@container/chat">
+        {picker}
+        <textarea data-testid="composer" />
+      </div>
+    );
+    const composer = () =>
+      document.querySelector<HTMLElement>('[data-testid="composer"]');
+
+    renderPicker(vi.fn(), withComposer);
+    click('heavy');
+    await settle();
+    expect(pickerIsOpen()).toBe(false);
+    expect(document.activeElement === composer()).toBe(true);
+
+    act(() => composer()?.blur());
+    renderPicker(vi.fn(), withComposer);
+    press('Escape');
+    await settle();
+    expect(pickerIsOpen()).toBe(false);
+    expect(document.activeElement === composer()).toBe(false);
   });
 });

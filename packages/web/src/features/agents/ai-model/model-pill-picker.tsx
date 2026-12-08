@@ -40,11 +40,14 @@ export function ModelPillPicker<T>({
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const closedByPickRef = useRef(false);
   const pickRow = useCallback(
     (row: PillRow<T>) => {
       if (!row.selected) {
         onPick(row.value);
       }
+      closedByPickRef.current = true;
+      focusComposer({ trigger: triggerRef.current });
       setOpen(false);
     },
     [onPick],
@@ -90,9 +93,7 @@ export function ModelPillPicker<T>({
         sideOffset={8}
         collisionPadding={8}
         collisionBoundary={
-          triggerRef.current?.closest<HTMLElement>(
-            '[class~="@container/chat"]',
-          ) ?? undefined
+          findChatContainer({ trigger: triggerRef.current }) ?? undefined
         }
         className="w-[min(360px,var(--radix-popover-content-available-width))] overflow-hidden rounded-2xl border-gray-6 p-0 shadow-[0_12px_32px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.04)] data-[side=top]:slide-in-from-bottom-0 data-[state=closed]:duration-[160ms] data-[state=open]:duration-[180ms] data-[state=open]:[--tw-enter-scale:.96] data-[state=closed]:[--tw-exit-scale:.96] motion-reduce:data-[state=open]:[--tw-enter-scale:1] motion-reduce:data-[state=closed]:[--tw-exit-scale:1]"
         onOpenAutoFocus={(event) => {
@@ -101,6 +102,13 @@ export function ModelPillPicker<T>({
           if (!isNil(list) && countRows({ groups }) <= SEARCH_THRESHOLD) {
             event.preventDefault();
             list.focus();
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          if (closedByPickRef.current) {
+            event.preventDefault();
+            closedByPickRef.current = false;
+            focusComposer({ trigger: triggerRef.current });
           }
         }}
         onKeyDown={(event) => {
@@ -444,6 +452,21 @@ function PillIconView({
 
 function countRows<T>({ groups }: { groups: PillGroup<T>[] }): number {
   return groups.reduce((total, group) => total + group.rows.length, 0);
+}
+
+function findChatContainer({
+  trigger,
+}: {
+  trigger: HTMLElement | null;
+}): HTMLElement | null {
+  return trigger?.closest<HTMLElement>('[class~="@container/chat"]') ?? null;
+}
+
+function focusComposer({ trigger }: { trigger: HTMLElement | null }) {
+  const composer = findChatContainer({ trigger })?.querySelector<HTMLElement>(
+    'textarea',
+  );
+  (composer ?? trigger)?.focus();
 }
 
 const SEARCH_THRESHOLD = 8;
