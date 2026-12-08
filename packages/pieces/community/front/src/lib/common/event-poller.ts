@@ -190,11 +190,14 @@ async function baselineState({ auth, filter, propsKey }: {
 }): Promise<FrontState> {
   const floorMs = Date.now() - LATE_ARRIVAL_WINDOW_MS;
   const baseFilter = { types: filter.types, inboxId: filter.inboxId };
-  const { events, complete, oldestReadMs } = await scanWindow({ auth, filter: baseFilter, floorMs, delivered: {} });
+  const { events, complete, oldestReadMs, nextUrl } = await scanWindow({ auth, filter: baseFilter, floorMs, delivered: {} });
   const delivered = Object.fromEntries(events.map((item) => [item.event.id, item.epochMs]));
   const startFloorMs = complete || oldestReadMs === null ? floorMs : oldestReadMs - 1;
-  const pruned = pruneDelivered({ delivered, floorMs: startFloorMs });
-  return complete ? { propsKey, ...pruned, caughtUp: true, lastFullScanMs: Date.now() } : { propsKey, ...pruned, caughtUp: false };
+  const pruned = pruneDelivered({ delivered, floorMs: startFloorMs, held: !complete });
+  if (complete) {
+    return { propsKey, ...pruned, caughtUp: true, lastFullScanMs: Date.now() };
+  }
+  return nextUrl !== null && isFrontApiUrl(nextUrl) ? { propsKey, ...pruned, caughtUp: false, baselineNextUrl: nextUrl } : { propsKey, ...pruned, caughtUp: false };
 }
 
 async function readState({ store, propsKey, adoptAnyProps = false }: {
@@ -254,6 +257,9 @@ async function poll({ auth, store, filter }: {
     await writeState({ store, state: await baselineState({ auth, filter, propsKey }) });
     return [];
   }
+  if (state.baselineNextUrl !== undefined) {
+    return continueBaseline({ auth, store, filter, state, baselineNextUrl: state.baselineNextUrl });
+  }
   const resuming = state.resumeBeforeMs !== undefined;
   const fullMode = !resuming && !(state.caughtUp === true && Date.now() - (state.lastFullScanMs ?? 0) < FULL_SCAN_INTERVAL_MS);
   const scan = resuming
@@ -285,6 +291,42 @@ async function poll({ auth, store, filter }: {
     const nextState: FrontState = resumeNextUrl === undefined ? withBound : { ...withBound, resumeNextUrl };
     await writeState({ store, state: nextState });
   }
+  return taken.filter((item) => isMatch({ event: item.event, filter })).map((item) => item.event);
+}
+
+async function continueBaseline({ auth, store, filter, state, baselineNextUrl }: {
+  auth: FrontAuthValue;
+  store: Store;
+  filter: FrontEventFilter;
+  state: FrontState;
+  baselineNextUrl: string;
+}): Promise<FrontEvent[]> {
+  const deadline = Date.now() + POLL_DEADLINE_MS;
+  const baseFilter = { types: filter.types, inboxId: filter.inboxId };
+  const head = await scanWindow({ auth, filter: baseFilter, floorMs: state.floorMs, delivered: state.delivered, stopAtSeen: true, deadline, maxPages: MAX_PAGES_PER_POLL - MAX_RESUME_PAGES_PER_POLL });
+  const headIds = new Set(head.events.map((item) => item.event.id));
+  const rest = isFrontApiUrl(baselineNextUrl)
+    ? await scanWindow({ auth, filter: baseFilter, floorMs: state.floorMs, startUrl: baselineNextUrl, delivered: state.delivered, deadline, maxPages: MAX_RESUME_PAGES_PER_POLL }).catch((error: unknown) => {
+      console.warn('Front trigger: the saved next-page link of the first scan could not be read; the first scan stops here.', error instanceof Error ? error.message : error);
+      return { events: [], complete: true, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: null };
+    })
+    : { events: [], complete: true, oldestReadMs: null, stoppedEarly: false, pages: 0, nextUrl: null };
+  const ordered = [...head.events].sort((a, b) => compareTimed({ a, b }));
+  const taken = ordered.slice(0, MAX_EVENTS_PER_POLL);
+  if (ordered.length > taken.length || !head.complete) {
+    console.warn('Front trigger: more new events arrived than one poll can read while the first scan is still running; the rest are read on the next polls.');
+  }
+  const baselineIds = rest.events.filter((item) => !headIds.has(item.event.id));
+  const delivered = {
+    ...state.delivered,
+    ...Object.fromEntries(baselineIds.map((item) => [item.event.id, item.epochMs])),
+    ...Object.fromEntries(taken.map((item) => [item.event.id, item.epochMs])),
+  };
+  const nextBaselineUrl = !rest.complete && rest.nextUrl !== null && isFrontApiUrl(rest.nextUrl) ? rest.nextUrl : undefined;
+  const pruned = pruneDelivered({ delivered, floorMs: state.floorMs, held: true });
+  const { baselineNextUrl: _previous, ...withoutBaseline } = state;
+  const base: FrontState = { ...withoutBaseline, ...pruned, caughtUp: false, lastFullScanMs: undefined };
+  await writeState({ store, state: nextBaselineUrl === undefined ? base : { ...base, baselineNextUrl: nextBaselineUrl } });
   return taken.filter((item) => isMatch({ event: item.event, filter })).map((item) => item.event);
 }
 
@@ -440,6 +482,7 @@ type FrontState = {
   delivered: Record<string, number>;
   resumeBeforeMs?: number;
   resumeNextUrl?: string;
+  baselineNextUrl?: string;
   caughtUp?: boolean;
   lastFullScanMs?: number;
   chainFullScanMs?: number;

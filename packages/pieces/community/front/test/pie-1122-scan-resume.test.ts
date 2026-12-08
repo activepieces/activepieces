@@ -337,6 +337,47 @@ describe('Front event poller resumes incomplete scans without losing events', ()
         })
     }
 
+    for (const creationOrder of [false, true]) {
+        it(`does not replay 600 existing events that share one emitted_at when enabling, and fires a new one once (${creationOrder ? 'creation order' : 'emitted_at order'})`, async () => {
+            vendor.creationOrder = creationOrder
+            const nowSeconds = clockMs / 1000
+            vendor.events = Array.from({ length: 600 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))
+            vendor.visible = 600
+            const store = createStore()
+            await trigger.onEnable(ctx(store))
+            expect(typeof rawCursor(store)['baselineNextUrl']).toBe('string')
+            const seen: string[] = []
+            for (let i = 0; i < 3; i++) {
+                clockMs += 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            vendor.events.push({ id: 'evt_new', type: 'inbound', emitted_at: clockMs / 1000, conversation: { id: 'cnv' } })
+            vendor.visible = vendor.events.length
+            for (let i = 0; i < 6; i++) {
+                clockMs += 5 * 60_000
+                seen.push(...(await trigger.run(ctx(store))).map(idOf))
+            }
+            expect(seen).toEqual(['evt_new'])
+            expect(rawCursor(store)['baselineNextUrl']).toBeUndefined()
+        })
+    }
+
+    it('fires a new event that arrives while the first scan is still running, and no existing ones', async () => {
+        const nowSeconds = clockMs / 1000
+        vendor.events = Array.from({ length: 900 }, (_, i) => ({ id: `old_${i}`, type: 'inbound', emitted_at: nowSeconds - 60, conversation: { id: 'cnv' } }))
+        vendor.visible = 900
+        const store = createStore()
+        await trigger.onEnable(ctx(store))
+        clockMs += 1000
+        vendor.events.push({ id: 'evt_new', type: 'inbound', emitted_at: clockMs / 1000, conversation: { id: 'cnv' } })
+        vendor.visible = vendor.events.length
+        const first = (await trigger.run(ctx(store))).map(idOf)
+        expect(first).toEqual(['evt_new'])
+        expect(typeof rawCursor(store)['baselineNextUrl']).toBe('string')
+        const rest = await pollMany({ store, times: 6 })
+        expect(rest).toEqual([])
+    })
+
     it('falls back to the timestamp bound when the saved next-page link fails', async () => {
         vendor.creationOrder = false
         const store = createStore()
