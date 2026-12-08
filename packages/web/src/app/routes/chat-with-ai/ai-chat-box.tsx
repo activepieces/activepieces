@@ -206,7 +206,9 @@ function ChatBoxContent({
     [modelOptions, modelPick],
   );
   const pickModel = useCallback(
-    (choice: ModelChoice) => void setModelPick(chatUtils.pickOf({ choice })),
+    (choice: ModelChoice) => {
+      setModelPick(chatUtils.pickOf({ choice })).catch(() => undefined);
+    },
     [setModelPick],
   );
   const awaitingSavedPick =
