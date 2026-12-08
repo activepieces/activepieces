@@ -87,6 +87,17 @@ export class PlatformPiecesPage extends BasePage {
     await expect(sheet).toBeHidden();
   }
 
+  async editEmbedKey(key: string): Promise<SavedPieceSet> {
+    await this.embedKey().click();
+    const input = this.embedKey().getByRole('textbox', { name: 'Embed key' });
+    await input.fill(key);
+    return this.saveAfter(() => input.press('Enter'));
+  }
+
+  embedKey(): Locator {
+    return this.page.getByTestId('piece-set-embed-key');
+  }
+
   blockButton(displayName: string): Locator {
     return this.page.getByRole('button', { name: `Block ${displayName}`, exact: true });
   }
@@ -124,4 +135,4 @@ const PIECE_SETS_URL = '/platform/pieces/piece-sets';
 const INSTALL_TIMEOUT_MS = 90_000;
 const LIVE_LIST_TIMEOUT_MS = 15_000;
 
-type SavedPieceSet = { id: string; name: string; config: { pieces: { mode: string; exceptions: string[] } } };
+type SavedPieceSet = { id: string; name: string; key: string | null; config: { pieces: { mode: string; exceptions: string[] } } };

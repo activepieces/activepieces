@@ -9,6 +9,7 @@ import {
   SettingsRow,
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
+import EditableText from '@/components/custom/editable-text';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,27 +82,7 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
         >
           <ChevronRight className="size-4 text-gray-11" />
         </SettingsRow>
-        {platform.plan.embeddingEnabled && (
-          <SettingsRow
-            title={t('Embed key')}
-            value={
-              pieceSet.key ? (
-                <span className="font-mono">{pieceSet.key}</span>
-              ) : (
-                t('None')
-              )
-            }
-          >
-            {pieceSet.key && (
-              <CopyButton
-                value={pieceSet.key}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('Copy embed key')}
-              />
-            )}
-          </SettingsRow>
-        )}
+        {platform.plan.embeddingEnabled && <EmbedKeyRow pieceSet={pieceSet} />}
       </SettingsPanel>
       <PieceSetProjectsSheet
         pieceSet={pieceSet}
@@ -116,6 +97,51 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
     </AdminSection>
   );
 };
+
+function EmbedKeyRow({ pieceSet }: { pieceSet: PieceSet }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const {
+    mutate: updateSet,
+    isPending,
+    variables,
+  } = pieceSetMutations.useUpdatePieceSet();
+  const key = isPending ? variables.request.key ?? pieceSet.key : pieceSet.key;
+
+  return (
+    <SettingsRow
+      title={t('Embed key')}
+      value={
+        key ? (
+          <div data-testid="piece-set-embed-key">
+            <EditableText
+              className="font-mono hover:cursor-text"
+              value={key}
+              readonly={false}
+              isEditing={isEditing}
+              setIsEditing={setIsEditing}
+              discardOnBlur
+              ariaLabel={t('Embed key')}
+              onValueChange={(value) =>
+                updateSet({ id: pieceSet.id, request: { key: value } })
+              }
+            />
+          </div>
+        ) : (
+          t('None')
+        )
+      }
+    >
+      {key && (
+        <CopyButton
+          value={key}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('Copy embed key')}
+        />
+      )}
+    </SettingsRow>
+  );
+}
 
 function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   const { pieces, isLoading } = piecesHooks.usePieces({

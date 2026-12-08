@@ -18,8 +18,10 @@ import {
 } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useMemo } from 'react';
+import { toast } from 'sonner';
 import { z } from 'zod';
 
+import { internalErrorToast } from '@/components/ui/sonner';
 import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -157,6 +159,13 @@ export const pieceSetMutations = {
           verb: 'updated',
           name: updated.name,
         }),
+      },
+      onError: (error, { request }) => {
+        if (!isNil(request.key) && api.isApError(error, ErrorCode.VALIDATION)) {
+          toast.error(t('Piece set key already used'));
+          return;
+        }
+        internalErrorToast({ error, title: t("Couldn't save changes") });
       },
     });
   },
