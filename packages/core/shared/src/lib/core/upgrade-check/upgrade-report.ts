@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BreakingChangeImpact } from '../breaking-change'
-import { ReleaseFeedStatus, ReleaseMigrations, ReleaseNote, ReleaseTag } from '../release-feed'
+import { ReleaseFeedEntry, ReleaseFeedStatus, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseTag } from '../release-feed'
 import { UpgradeFinding } from './upgrade-finding'
 import { UpgradeNoteStatusRecord } from './upgrade-note-status'
 
@@ -36,6 +36,7 @@ export const UpgradeReportItem = z.object({
     title: z.string(),
     impact: z.enum(BreakingChangeImpact).optional(),
     affects: ReleaseNote.shape.affects,
+    body: z.string().optional(),
     status: z.enum(UpgradeReportItemStatus),
     reviewReason: z.enum(UpgradeReviewReason).optional(),
     runnableFrom: z.string().optional(),
@@ -45,7 +46,16 @@ export const UpgradeReportItem = z.object({
 })
 
 export const GetUpgradeReportRequest = z.object({
-    target: ReleaseTag,
+    target: ReleaseTag.optional(),
+})
+
+export const UpgradeReportRelease = z.object({
+    tag: z.string(),
+    releasedAt: z.string(),
+    kind: z.enum(ReleaseKind),
+    avoid: ReleaseFeedEntry.shape.avoid,
+    releaseNotes: z.string().optional(),
+    notes: z.array(ReleaseNote.pick({ id: true, title: true })),
 })
 
 export const UpgradeFeedFreshness = z.object({
@@ -56,15 +66,20 @@ export const UpgradeFeedFreshness = z.object({
 
 export const UpgradeReport = z.object({
     runningTag: z.string(),
+    runningImageDigest: z.string().nullable(),
+    latestTag: z.string().nullable(),
+    hotfixTag: z.string().nullable(),
     target: z.string(),
     checkedAt: z.string(),
     installMethod: z.enum(UpgradeInstallMethod),
     feedStatus: z.enum(ReleaseFeedStatus),
     feedFreshness: UpgradeFeedFreshness,
     items: z.array(UpgradeReportItem),
+    releases: z.array(UpgradeReportRelease),
 })
 
 export type UpgradeReportItem = z.infer<typeof UpgradeReportItem>
+export type UpgradeReportRelease = z.infer<typeof UpgradeReportRelease>
 export type UpgradeFeedFreshness = z.infer<typeof UpgradeFeedFreshness>
 export type GetUpgradeReportRequest = z.infer<typeof GetUpgradeReportRequest>
 export type UpgradeReport = z.infer<typeof UpgradeReport>

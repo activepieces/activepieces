@@ -221,6 +221,36 @@ describe('Upgrade checks part 2', () => {
             ])
         })
 
+        it('defaults the target to the newest release and returns the running digest, each note body and every newer release', async () => {
+            const ctx = await createTestContext(app!)
+            const runningDigest = `sha256:${'b'.repeat(64)}`
+            feed.entries = [
+                { ...entry({ tag: running, notes: [] }), imageDigest: runningDigest },
+                { ...entry({ tag: tagAt(1), notes: [note({ id: 'renamed-env' })] }), releaseNotes: '## Highlights' },
+                entry({ tag: `${tagAt(2)}-rc.1`, kind: ReleaseKind.RC, notes: [] }),
+                { ...entry({ tag: tagAt(2), notes: [] }), avoid: { reason: 'Broken migration' } },
+            ]
+
+            const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report'))?.json())
+
+            expect(report).toMatchObject({ runningImageDigest: runningDigest, latestTag: tagAt(1), hotfixTag: null, target: tagAt(1) })
+            expect(report.items.map((item) => [item.noteId, item.body])).toEqual([['renamed-env', 'What you need to do.']])
+            expect(report.releases).toEqual([
+                { tag: tagAt(2), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, avoid: { reason: 'Broken migration' }, notes: [] },
+                { tag: `${tagAt(2)}-rc.1`, releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.RC, notes: [] },
+                { tag: tagAt(1), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, releaseNotes: '## Highlights', notes: [{ id: 'renamed-env', title: 'renamed-env changed' }] },
+            ])
+        })
+
+        it('targets the running version when the feed has nothing newer', async () => {
+            const ctx = await createTestContext(app!)
+            feed.entries = [entry({ tag: running, notes: [note({ id: 'already-running' })] })]
+
+            const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report'))?.json())
+
+            expect(report).toMatchObject({ runningTag: running, runningImageDigest: `sha256:${'a'.repeat(64)}`, latestTag: running, target: running, items: [], releases: [] })
+        })
+
         it('evaluates at most 200 checks, counting each check inside a composite, and returns the rest as review', async () => {
             const ctx = await createTestContext(app!)
             const composite = note({ id: 'composite', check: { schemaVersion: 1, kind: 'anyOf', checks: [envPresent, envPresent, { kind: 'allOf', checks: [envPresent] }] } })

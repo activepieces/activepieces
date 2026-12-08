@@ -1,5 +1,5 @@
 import { apVersionUtil, systemUsage, UNKNOWN_VERSION } from '@activepieces/server-utils'
-import { ActivepiecesError, ApEdition, apId, AppInstance, DeploymentConfig, ErrorCode, FileLocation, GetDiagnosticsResponse, GetSystemHealthChecksResponse, InfraCheck, ReleaseHealth, tryCatch, unique } from '@activepieces/shared'
+import { ActivepiecesError, ApEdition, apId, AppInstance, DeploymentConfig, ErrorCode, FileLocation, GetDiagnosticsResponse, GetSystemHealthChecksResponse, InfraCheck, InfraVersions, ReleaseHealth, UpgradeCheckInfraComponent, tryCatch, unique } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { backgroundMigrationRunner } from '../database/background-migration-runner'
 import { databaseConnection } from '../database/database-connection'
@@ -9,6 +9,7 @@ import { appMachineCache } from '../helper/app-machine-cache'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { releaseFeedService } from '../release-feed/release-feed.service'
+import { infraCheck } from '../upgrades/checks/infra-check'
 import { machineService } from '../workers/machine/machine-service'
 
 let workerHealthStatus = false
@@ -90,9 +91,10 @@ export const healthStatusService = (log: FastifyBaseLogger) => ({
                 params: { message: 'Infra diagnostics are not available on the cloud edition' },
             })
         }
-        const [deployment, machines] = await Promise.all([
+        const [deployment, machines, versions] = await Promise.all([
             healthStatusService(log).collectDeploymentDiagnostics(),
             machineService(log).list(platformId),
+            readInfraVersions(log),
         ])
         const { database, redis, storage, apps, config } = deployment
         return {
@@ -100,6 +102,7 @@ export const healthStatusService = (log: FastifyBaseLogger) => ({
             redis,
             storage,
             config,
+            versions,
             apps: {
                 count: apps.length,
                 instances: apps,
@@ -118,6 +121,22 @@ export const healthStatusService = (log: FastifyBaseLogger) => ({
         }
     },
 })
+
+async function readInfraVersions(log: FastifyBaseLogger): Promise<InfraVersions> {
+    const [postgres, redis, pgvector] = await Promise.all([
+        UpgradeCheckInfraComponent.POSTGRES,
+        UpgradeCheckInfraComponent.REDIS,
+        UpgradeCheckInfraComponent.PGVECTOR,
+    ].map(async (component) => {
+        const { data, error } = await tryCatch(() => infraCheck.runningVersion({ component }))
+        if (error) {
+            log.warn({ error, component }, '[diagnostics] could not read the infra version')
+            return null
+        }
+        return data
+    }))
+    return { postgres, redis, pgvector }
+}
 
 function readDeploymentConfig(): DeploymentConfig {
     return {

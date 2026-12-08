@@ -1,6 +1,7 @@
 import { ApEdition } from '@activepieces/shared';
 import { type ComponentType } from 'react';
 
+import { ArrowUpIcon } from '@/components/icons/arrow-up';
 import { BotIcon } from '@/components/icons/bot';
 import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { CompassIcon } from '@/components/icons/compass';
@@ -31,6 +32,7 @@ export type StaticPage = {
   icon: ComponentType<{ className?: string; size?: number }>;
   requiresPlatformAdmin?: boolean;
   hiddenOnEdition?: ApEdition;
+  onlyOnEdition?: ApEdition;
 };
 
 export const STATIC_PAGES: StaticPage[] = [
@@ -238,6 +240,14 @@ export const STATIC_PAGES: StaticPage[] = [
     requiresPlatformAdmin: true,
   },
   {
+    id: 'page-platform-upgrades',
+    label: 'Platform Admin — Upgrades',
+    href: '/platform/upgrades',
+    icon: ArrowUpIcon,
+    requiresPlatformAdmin: true,
+    onlyOnEdition: ApEdition.ENTERPRISE,
+  },
+  {
     id: 'page-platform-triggers',
     label: 'Platform Admin — Triggers',
     href: '/platform/triggers',
@@ -271,7 +281,8 @@ function isVisible({
 }): boolean {
   return (
     (!page.requiresPlatformAdmin || isPlatformAdmin) &&
-    page.hiddenOnEdition !== edition
+    page.hiddenOnEdition !== edition &&
+    (page.onlyOnEdition === undefined || page.onlyOnEdition === edition)
   );
 }
 

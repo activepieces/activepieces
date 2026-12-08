@@ -12,6 +12,7 @@ import {
     UpgradeReport,
     UpgradeReportItem,
     UpgradeReportItemStatus,
+    UpgradeReportRelease,
     UpgradeReviewReason,
 } from '@activepieces/shared'
 import dayjs from 'dayjs'
@@ -26,9 +27,12 @@ import { upgradeCheckRunService } from './store/upgrade-check-run.service'
 import { upgradeNoteStatusService } from './store/upgrade-note-status.service'
 
 export const upgradeReportService = (log: FastifyBaseLogger) => ({
-    async get({ platformId, target, refresh = false }: { platformId: string, target: string, refresh?: boolean }): Promise<UpgradeReport> {
+    async get({ platformId, target: requestedTarget, refresh = false }: { platformId: string, target?: string, refresh?: boolean }): Promise<UpgradeReport> {
         const feed = await releaseFeedService(log).get()
         const runningTag = apVersionUtil.getRunningTag()
+        const latestTag = apVersionUtil.getLatestRelease({ entries: feed.entries })
+        const hotfixTag = apVersionUtil.getHotfixOnLine({ entries: feed.entries, running: runningTag })
+        const target = requestedTarget ?? defaultTarget({ runningTag, candidates: [latestTag, hotfixTag] })
         const run = await upgradeCheckRunService(log).current({
             platformId,
             runningTag,
@@ -42,11 +46,23 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
         const items = [
             ...notes.flatMap((note) => {
                 const item = stored.get(noteKey({ note }))
-                return isNil(item) ? [] : [{ ...item, ...itemBase({ note }) }]
+                return isNil(item) ? [] : [{ ...item, ...itemBase({ note }), body: note.body }]
             }),
             ...builtInsFor({ results: run.results, target }),
         ].map((item) => statuses.has(item.noteId) ? { ...item, noteStatus: statuses.get(item.noteId) } : item)
-        return { runningTag, target, checkedAt: dayjs(run.checkedAt).toISOString(), installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
+        return {
+            runningTag,
+            runningImageDigest: feed.entries.find((entry) => entry.tag === runningTag)?.imageDigest ?? null,
+            latestTag,
+            hotfixTag,
+            target,
+            checkedAt: dayjs(run.checkedAt).toISOString(),
+            installMethod: installMethod.detect({ env: process.env }),
+            feedStatus: feed.status,
+            feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }),
+            items,
+            releases: newerReleases({ entries: feed.entries, runningTag }),
+        }
     },
 })
 
@@ -90,6 +106,24 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
         builtIns.push({ target, items: keepPrevious({ items: targetItems, previous: previous?.builtIns.find((builtIn) => builtIn.target === target)?.items }) })
     }
     return { notes: keepPrevious({ items, previous: previous?.notes }), builtIns }
+}
+
+function defaultTarget({ runningTag, candidates }: { runningTag: string, candidates: (string | null)[] }): string {
+    return candidates.reduce<string>((highest, candidate) => !isNil(candidate) && releaseVersion.compare({ a: candidate, b: highest }) > 0 ? candidate : highest, runningTag)
+}
+
+function newerReleases({ entries, runningTag }: { entries: ReleaseFeedEntry[], runningTag: string }): UpgradeReportRelease[] {
+    return entries
+        .filter((entry) => releaseVersion.compare({ a: entry.tag, b: runningTag }) > 0)
+        .sort((a, b) => releaseVersion.compare({ a: b.tag, b: a.tag }))
+        .map((entry) => ({
+            tag: entry.tag,
+            releasedAt: entry.releasedAt,
+            kind: entry.kind,
+            ...(isNil(entry.avoid) ? {} : { avoid: entry.avoid }),
+            ...(isNil(entry.releaseNotes) ? {} : { releaseNotes: entry.releaseNotes }),
+            notes: entry.notes.map((note) => ({ id: note.id, title: note.title })),
+        }))
 }
 
 function keepPrevious({ items, previous }: { items: UpgradeReportItem[], previous: UpgradeReportItem[] | undefined }): UpgradeReportItem[] {

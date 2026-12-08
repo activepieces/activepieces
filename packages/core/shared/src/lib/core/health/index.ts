@@ -86,11 +86,18 @@ export const AppInstance = z.object({
     updated: z.string(),
 })
 
+export const InfraVersions = z.object({
+    postgres: z.string().nullable(),
+    redis: z.string().nullable(),
+    pgvector: z.string().nullable(),
+})
+
 export const GetDiagnosticsResponse = z.object({
     database: InfraCheck,
     redis: InfraCheck,
     storage: InfraCheck,
     config: DeploymentConfig,
+    versions: InfraVersions,
     apps: z.object({
         count: z.number(),
         instances: z.array(AppInstance),
@@ -109,4 +116,5 @@ export type InfraCheck = z.infer<typeof InfraCheck>
 export type DeploymentConfig = z.infer<typeof DeploymentConfig>
 export type DiagnosticsWorker = z.infer<typeof DiagnosticsWorker>
 export type AppInstance = z.infer<typeof AppInstance>
+export type InfraVersions = z.infer<typeof InfraVersions>
 export type GetDiagnosticsResponse = z.infer<typeof GetDiagnosticsResponse>

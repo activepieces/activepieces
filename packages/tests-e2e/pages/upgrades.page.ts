@@ -1,0 +1,83 @@
+import { expect, Locator, Response } from '@playwright/test';
+import { BasePage } from './base';
+
+export class UpgradesPage extends BasePage {
+  url = '/platform/upgrades';
+
+  async open(): Promise<Response> {
+    const loaded = this.page.waitForResponse((response) => isReportRequest({ response }));
+    await this.page.goto(this.url);
+    return loaded;
+  }
+
+  sidebarLink(): Locator {
+    return this.page.getByRole('link', { name: 'Upgrades', exact: true });
+  }
+
+  heading(): Locator {
+    return this.page.getByRole('heading', { name: 'Upgrades', level: 1 });
+  }
+
+  runningVersion(): Locator {
+    return this.page.getByTestId('upgrades-running-version');
+  }
+
+  newestRelease(): Locator {
+    return this.page.getByTestId('upgrades-newest-release');
+  }
+
+  path(): Locator {
+    return this.page.getByTestId('upgrades-path');
+  }
+
+  feedBanner(): Locator {
+    return this.page.getByTestId('upgrades-feed-banner');
+  }
+
+  noNotes(): Locator {
+    return this.page.getByTestId('upgrades-no-notes');
+  }
+
+  reviewRows(): Locator {
+    return this.page.getByTestId('upgrades-review-row');
+  }
+
+  reviewRow(title: string): Locator {
+    return this.reviewRows().filter({ hasText: title });
+  }
+
+  releaseSections(): Locator {
+    return this.page.getByTestId('upgrades-release-section');
+  }
+
+  releaseSection(tag: string): Locator {
+    return this.releaseSections().filter({ has: this.page.getByRole('heading', { name: new RegExp(`^${tag.replace(/\./g, '\\.')}`) }) });
+  }
+
+  async pickTarget(tag: string): Promise<void> {
+    const loaded = this.page.waitForResponse((response) => isReportRequest({ response }) && new URL(response.url()).searchParams.get('target') === tag);
+    await this.page.getByTestId('upgrades-target-picker').click();
+    await this.page.getByRole('option', { name: new RegExp(`^${tag.replace(/\./g, '\\.')}`) }).click();
+    await loaded;
+  }
+
+  async openReleaseNotes(): Promise<void> {
+    await this.page.getByTestId('upgrades-release-notes-open').click();
+    await expect(this.page.getByTestId('upgrades-release-notes')).toBeVisible();
+  }
+
+  async copyForSupport(): Promise<string> {
+    await this.page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const health = this.page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/v1/health/system'));
+    const diagnostics = this.page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/v1/health/diagnostics'));
+    await this.page.getByTestId('upgrades-copy-for-support').click();
+    expect((await health).status()).toBe(200);
+    expect((await diagnostics).status()).toBe(200);
+    await expect(this.page.getByText('Copied to clipboard')).toBeVisible();
+    return this.page.evaluate(() => navigator.clipboard.readText());
+  }
+}
+
+function isReportRequest({ response }: { response: Response }): boolean {
+  return response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/v1/upgrades/report');
+}
