@@ -17,6 +17,7 @@ type EditableTextProps = {
   isEditing: boolean;
   setIsEditing: (isEditing: boolean) => void;
   ariaLabel?: string;
+  discardOnBlur?: boolean;
 };
 
 const EditableText = ({
@@ -29,6 +30,7 @@ const EditableText = ({
   isEditing,
   setIsEditing,
   ariaLabel,
+  discardOnBlur = false,
 }: EditableTextProps) => {
   const [value, setValue] = useState(initialValue);
   const isEditingPreviousRef = useRef(false);
@@ -122,7 +124,11 @@ const EditableText = ({
       aria-label={ariaLabel}
       className={`${className}  focus:outline-hidden break-all`}
       onBlur={() => {
-        emitChangedValue();
+        if (discardOnBlur) {
+          setValue(valueOnEditingStartedRef.current);
+        } else {
+          emitChangedValue();
+        }
         setIsEditing(false);
       }}
       onKeyDown={(event) => {

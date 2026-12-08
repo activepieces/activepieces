@@ -1,3 +1,4 @@
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   CreatePieceSetRequestBody,
   isNil,
@@ -146,8 +147,12 @@ export const pieceSetMutations = {
         ]);
         toast.success(t('Your changes have been saved.'), { duration: 3000 });
       },
-      onError: () => {
-        toast.error(t('Failed to save changes. Please try again.'));
+      onError: (error, { request }) => {
+        toast.error(
+          !isNil(request.key) && api.isApError(error, ErrorCode.VALIDATION)
+            ? t('Piece set key already used')
+            : t('Failed to save changes. Please try again.'),
+        );
       },
     });
   },

@@ -77,6 +77,19 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(HTTP.name);
   });
 
+  test('edit the embed key of a piece set in place', async ({ page, cleanup }) => {
+    const piecesPage = new PlatformPiecesPage(page);
+    await piecesPage.openPieceSets();
+    const pieceSet = await piecesPage.createPieceSet(e2eApi.uniqueName('piece set'));
+    cleanup.track({ resource: 'piece-sets', id: pieceSet.id });
+
+    await piecesPage.openPieceSet({ id: pieceSet.id });
+    const key = `e2e-set-${randomInt(1, 1_000_000)}`;
+    const saved = await piecesPage.editEmbedKey(key);
+    expect(saved.key).toBe(key);
+    await expect(piecesPage.embedKey()).toHaveText(key);
+  });
+
   test('a user who is not a platform admin cannot hide a piece: the server refuses', async ({ request, secondProject, viewer, pieceSets }) => {
     const pieceSet = await pieceSets.hidePiece({ projectId: secondProject.id, pieceName: STORAGE.name });
     const seen = await pieceSets.readForProject({ projectId: secondProject.id, session: viewer.session });
