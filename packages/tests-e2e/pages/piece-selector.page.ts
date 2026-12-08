@@ -22,7 +22,7 @@ export class PieceSelectorPage extends BuilderPage {
   }
 
   async openExplorePiece(displayName: string) {
-    await this.page.getByTestId(`piece-selector-explore-${displayName}`).click();
+    await this.explorePiece(displayName).click();
   }
 
   async pick(displayName: string) {
@@ -43,6 +43,13 @@ export class PieceSelectorPage extends BuilderPage {
     );
   }
 
+  waitForPiecesSearch(query: string) {
+    return this.page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === PIECES && url.searchParams.get('searchQuery') === query;
+    });
+  }
+
   waitForAiProviders() {
     return this.page.waitForResponse((response) => new URL(response.url()).pathname === AI_PROVIDERS);
   }
@@ -53,6 +60,10 @@ export class PieceSelectorPage extends BuilderPage {
 
   item(displayName: string) {
     return this.page.getByTestId(`action-or-trigger-${displayName}`);
+  }
+
+  explorePiece(displayName: string) {
+    return this.page.getByTestId(`piece-selector-explore-${displayName}`);
   }
 
   tab(key: string) {
@@ -70,3 +81,4 @@ export class PieceSelectorPage extends BuilderPage {
 
 const AI_PROVIDERS = '/api/v1/ai-providers';
 const AI_PIECE = '/api/v1/pieces/@activepieces/piece-ai';
+const PIECES = '/api/v1/pieces';

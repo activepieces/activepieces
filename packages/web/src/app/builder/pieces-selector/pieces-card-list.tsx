@@ -3,9 +3,11 @@ import {
   FlowOperationType,
   FlowTriggerType,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import React, { useState } from 'react';
 
 import { CardListItemSkeleton } from '@/components/custom/card-list';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Separator } from '@/components/ui/separator';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import {
@@ -44,19 +46,23 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
       state.selectedPieceMetadataInPieceSelector,
       state.flowVersion,
     ]);
-  const { isLoading: isLoadingPieces, data: categories } =
-    piecesHooks.usePiecesSearch({
-      shouldCaptureEvent: true,
-      searchQuery,
-      type:
-        operation.type === FlowOperationType.UPDATE_TRIGGER
-          ? 'trigger'
-          : 'action',
-      hiddenStepTypes: pieceSelectorUtils.getHiddenStepTypes({
-        operation,
-        flowVersion,
-      }),
-    });
+  const {
+    isLoading: isLoadingPieces,
+    isError,
+    refetch,
+    data: categories,
+  } = piecesHooks.usePiecesSearch({
+    shouldCaptureEvent: true,
+    searchQuery,
+    type:
+      operation.type === FlowOperationType.UPDATE_TRIGGER
+        ? 'trigger'
+        : 'action',
+    hiddenStepTypes: pieceSelectorUtils.getHiddenStepTypes({
+      operation,
+      flowVersion,
+    }),
+  });
 
   const noResultsFound = !isLoadingPieces && categories.length === 0;
   const [mouseMoved, setMouseMoved] = useState(false);
@@ -84,6 +90,9 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
     ].includes(selectedTab)
   ) {
     return null;
+  }
+  if (isError) {
+    return <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />;
   }
   return (
     <>
