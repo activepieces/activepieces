@@ -1,5 +1,9 @@
 import { isObject, parseToJsonIfPossible } from '@activepieces/core-utils';
-import { BatchProgressData, subagentProgressId } from '@activepieces/shared';
+import {
+  ActionPreviewEvent,
+  BatchProgressData,
+  subagentProgressId,
+} from '@activepieces/shared';
 
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import {
@@ -103,9 +107,7 @@ export function buildMessageBlocks({
     // skeleton. They already show as a step in the thinking accordion above.
     if (chatPartUtils.isReadOnlyExecuteAction(p)) return;
 
-    const hasReceipt =
-      toolName === 'ap_execute_action' &&
-      !!toolCallMeta[toolCallId]?.actionReceipt;
+    const hasReceipt = !!toolCallMeta[toolCallId]?.actionReceipt;
     const hasImage =
       toolName === 'ap_generate_image' && !!toolCallMeta[toolCallId]?.image;
     const hasFiles =
@@ -130,7 +132,10 @@ export function buildMessageBlocks({
     // Streaming-only: history doesn't seed toolCallMeta, so a skeleton there
     // would mislabel a completed card as failed. Batch executions stream their
     // own live progress, so skip those too.
-    const cardKind = chatPartUtils.getPendingCardKind(toolName);
+    const approvedPreview = toolCallMeta[toolCallId]?.approvedPreview;
+    const cardKind = approvedPreview
+      ? 'action-receipt'
+      : chatPartUtils.getPendingCardKind(toolName);
     const finishedWithoutCard = p.state === 'output-available';
     const hadBatch = !!toolCallMeta[toolCallId]?.batchProgress;
     if (
@@ -152,6 +157,7 @@ export function buildMessageBlocks({
         part: p,
         description,
         phase,
+        preview: phase === 'pending' ? approvedPreview : undefined,
       });
     }
   }
@@ -575,6 +581,7 @@ export type MessageBlock =
       part: AnyToolPart;
       description: string | null;
       phase: CardSkeletonPhase;
+      preview?: ActionPreviewEvent;
     }
   | {
       kind: 'build-plan';

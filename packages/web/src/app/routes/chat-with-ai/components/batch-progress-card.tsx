@@ -1,6 +1,5 @@
 import { BatchProgressData } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useId, useState } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { statusColors } from '@/lib/status-colors';
@@ -33,6 +32,7 @@ export function BatchProgressCard({
     name: normalizePieceName(pieceName ?? ''),
   });
   const hasFailures = progress.failed > 0;
+  const counted = stopped || (progress.done && hasFailures);
   const failedResults = progress.results
     .filter((r) => !r.success)
     .sort((a, b) => a.index - b.index);
@@ -44,8 +44,8 @@ export function BatchProgressCard({
           tile={<StatusCardTile kind="app" summary={summary} />}
           title={progress.label}
           meta={cardMeta.join([
-            summary?.displayName,
-            progressText({ progress, stopped }),
+            !counted && summary?.displayName,
+            progressText({ progress, counted }),
           ])}
           trailing={
             <BatchStatus
@@ -137,12 +137,12 @@ function announcement({
 
 function progressText({
   progress,
-  stopped,
+  counted,
 }: {
   progress: BatchProgressData;
-  stopped: boolean;
+  counted: boolean;
 }): string | undefined {
-  if (stopped || (progress.done && progress.failed > 0)) {
+  if (counted) {
     return t('{done} of {total} done', {
       done: progress.succeeded,
       total: progress.total,
@@ -202,14 +202,9 @@ function BarSegment({
 }
 
 function FailedRows({ results }: { results: BatchProgressData['results'] }) {
-  const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? results : results.slice(0, VISIBLE_FAILED_ROWS);
-  const hidden = results.length > VISIBLE_FAILED_ROWS;
-  const listId = useId();
-
   return (
-    <div id={listId} className="flex flex-col">
-      {visible.map((r) => (
+    <div className="flex max-h-60 flex-col overflow-y-auto">
+      {results.map((r) => (
         <div
           key={r.index}
           className="flex items-start gap-3 border-b border-gray-4 py-2.5 last:border-b-0"
@@ -217,35 +212,11 @@ function FailedRows({ results }: { results: BatchProgressData['results'] }) {
           <span className="w-16 shrink-0 text-sm text-gray-12">
             {t('Item {number}', { number: r.index + 1 })}
           </span>
-          <span
-            className={cn(
-              'min-w-0 flex-1 break-words text-end text-sm',
-              statusColors.of(ChatStatus.FAILED).text,
-            )}
-          >
-            {cleanErrorText(r.error ?? t('Unknown error'))}
+          <span className="min-w-0 flex-1 break-words text-end text-sm text-gray-11">
+            {cardMeta.reason(r.error) ?? t('Unknown error')}
           </span>
         </div>
       ))}
-      {hidden && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => setExpanded((open) => !open)}
-          className="self-start pt-2.5 text-sm font-medium text-accent-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
-        >
-          {expanded
-            ? t('Show less')
-            : t('Show all {count}', { count: results.length })}
-        </button>
-      )}
     </div>
   );
 }
-
-function cleanErrorText(text: string): string {
-  return text.replace(/^[❌⏳✅]\s*/, '');
-}
-
-const VISIBLE_FAILED_ROWS = 5;

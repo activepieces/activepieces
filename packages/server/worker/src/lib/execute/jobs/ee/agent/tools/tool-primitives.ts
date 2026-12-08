@@ -16,7 +16,7 @@ export const questionTitleSchema = z.string().optional().describe('Optional shor
 export const questionTextSchema = z.string().describe('The question text')
 
 export const cardTitleFields = {
-    title: z.string().optional().describe('2-4 word label.'),
+    title: z.string().optional().describe('2-4 word label that starts with a verb, e.g. "Send recap email".'),
     activeTitle: z.string().optional().describe('Label while running, -ing form.'),
     doneTitle: z.string().optional().describe('Same label, past tense.'),
 }

@@ -45,6 +45,7 @@ import {
   ProjectPickerData,
 } from '../lib/message-parsers';
 
+import { ActionPreviewCard } from './action-preview-card';
 import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
@@ -509,12 +510,21 @@ function MessageBlocks({
           case 'card-skeleton':
             return (
               <div key={`skeleton-${block.toolCallId}`} className="py-2">
-                <CardSkeleton
-                  cardKind={block.cardKind}
-                  phase={block.phase}
-                  part={block.part}
-                  description={block.description}
-                />
+                {block.preview ? (
+                  <ActionPreviewCard
+                    preview={block.preview}
+                    running
+                    onRun={noop}
+                    onCancel={noop}
+                  />
+                ) : (
+                  <CardSkeleton
+                    cardKind={block.cardKind}
+                    phase={block.phase}
+                    part={block.part}
+                    description={block.description}
+                  />
+                )}
               </div>
             );
           case 'build-plan': {
@@ -553,25 +563,17 @@ function MessageBlocks({
 function OutcomeCard({
   block,
   toolCallMeta,
-  inGroup,
   animate,
 }: {
   block: OutcomeCardBlock;
   toolCallMeta: Record<string, ToolCallMeta>;
-  inGroup?: boolean;
   animate?: boolean;
 }) {
   switch (block.kind) {
     case 'action-receipt': {
       const receipt = toolCallMeta[block.toolCallId]?.actionReceipt;
       if (!receipt) return null;
-      return (
-        <ActionReceiptCard
-          receipt={receipt}
-          inGroup={inGroup}
-          animate={animate}
-        />
-      );
+      return <ActionReceiptCard receipt={receipt} animate={animate} />;
     }
     case 'image': {
       const image = toolCallMeta[block.toolCallId]?.image;
@@ -662,7 +664,6 @@ function CardGroup({
                 key={`${card.kind}-${card.toolCallId}-${idx}`}
                 block={card}
                 toolCallMeta={toolCallMeta}
-                inGroup
                 animate={animate}
               />
             ))}
@@ -801,3 +802,5 @@ function AnsweredQuestionsCard({ answersText }: { answersText: string }) {
     </motion.div>
   );
 }
+
+const noop = () => undefined;

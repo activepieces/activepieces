@@ -1,7 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
+/* eslint-disable jest-dom/prefer-to-have-attribute, jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { CardSkeleton } from '@/app/routes/chat-with-ai/components/card-skeletons';
@@ -13,7 +14,6 @@ vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
 }));
 
 afterEach(() => {
-  cleanup();
   vi.useRealTimers();
 });
 
@@ -63,5 +63,27 @@ it('announces failed cards', () => {
       description={null}
     />,
   );
-  expect(screen.getByRole('status').getAttribute('aria-live')).toBeNull();
+  expect(screen.getByRole('status').hasAttribute('aria-live')).toBe(false);
+});
+
+it('lets a failed step open its full reason without hovering', () => {
+  const errorText =
+    'The spreadsheet "Q3 leads" has no sheet named "Leads". Pick a sheet that exists and try again.';
+  render(
+    <CardSkeleton
+      cardKind="action-receipt"
+      phase="failed"
+      part={{
+        ...part({ title: 'Insert row' }),
+        state: 'output-error',
+        errorText,
+      }}
+      description={null}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button'));
+
+  expect(screen.getAllByText(errorText).length).toBeGreaterThan(0);
+  expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('true');
 });

@@ -26,22 +26,19 @@ import { KeyValueWell, TextWell } from './chat-ui/value-well';
 
 export function ActionReceiptCard({
   receipt,
-  inGroup,
   animate = false,
 }: {
   receipt: ActionReceiptEvent;
-  inGroup?: boolean;
   animate?: boolean;
 }) {
   const failed = receipt.status === 'failed';
   const output = useMemo(() => tryParseJson(receipt.output), [receipt.output]);
-  const errorInMeta = failed && !!inGroup && !!receipt.errorMessage;
-  const details = [
-    failed && !errorInMeta ? receipt.errorMessage : undefined,
-    output,
-  ].filter((part) => !isEmptyOutput(part));
+  const reason = failed ? cardMeta.reason(receipt.errorMessage) : undefined;
+  const details = [failed ? reason : output].filter(
+    (part) => !isEmptyOutput(part),
+  );
   const foldable = details.length > 0;
-  const [open, setOpen] = useState(failed && !inGroup);
+  const [open, setOpen] = useState(false);
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(receipt.pieceName),
   });
@@ -49,11 +46,18 @@ export function ActionReceiptCard({
   const header = (
     <StatusCardHeader
       tile={<StatusCardTile kind="app" summary={summary} />}
-      title={receipt.title ?? receipt.actionDisplayName}
+      title={
+        failed
+          ? cardMeta.failedTitle(
+              receipt.actionDisplayName,
+              summary?.displayName,
+            )
+          : receipt.title ?? receipt.actionDisplayName
+      }
       inline={foldable}
       meta={cardMeta.join([
         summary?.displayName,
-        errorInMeta ? receipt.errorMessage : formatTimestamp(receipt.timestamp),
+        reason ?? formatTimestamp(receipt.timestamp),
       ])}
       trailing={
         <>

@@ -373,7 +373,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             })
 
             const { uiParts: turnParts, accumulatedResponseMessages, streamError, truncatedAfterRetries, budgetExceeded, creditsExhausted, continuations, usage, totalInputTokens, totalOutputTokens } = turn
-            const uiParts = batchTracker.withUnfinished({ uiParts: turnParts })
+            const uiParts = batchTracker.withMissingParts({ uiParts: turnParts })
 
             if (abortController.signal.aborted) {
                 if (streamError) {

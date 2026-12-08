@@ -240,3 +240,56 @@ describe('isLiveThinking', () => {
     ).toBe(false);
   });
 });
+
+describe('buildMessageBlocks approved action', () => {
+  const preview = {
+    toolCallId: 'mail',
+    pieceName: 'email',
+    actionName: 'ap_send_email',
+    actionDisplayName: 'Send email',
+    input: { to: ['ben@northwind.com'] },
+    isBatch: false,
+  };
+
+  function emailParts(state: 'input-available' | 'output-available') {
+    return [
+      {
+        type: 'tool-ap_send_email',
+        toolCallId: 'mail',
+        state,
+        input: { to: ['ben@northwind.com'] },
+        ...(state === 'output-available' ? { output: 'Email sent.' } : {}),
+      },
+    ] as unknown as ChatUIMessage['parts'];
+  }
+
+  it('keeps the approval card in place, working, while the approved action runs', () => {
+    const { blocks } = buildMessageBlocks({
+      parts: emailParts('input-available'),
+      isStreaming: true,
+      toolCallMeta: {
+        mail: { approvedPreview: preview },
+      } as unknown as Record<string, ToolCallMeta>,
+      claimedBuildIds: new Set(),
+    });
+    const cards = blocks.filter((b) => b.kind === 'card-skeleton');
+    expect(cards).toHaveLength(1);
+    expect(cards[0].kind === 'card-skeleton' && cards[0].preview).toEqual(
+      preview,
+    );
+  });
+
+  it('shows the receipt card of an email once it is sent, live or after a reload', () => {
+    for (const isStreaming of [true, false]) {
+      const { blocks } = buildMessageBlocks({
+        parts: emailParts('output-available'),
+        isStreaming,
+        toolCallMeta: {
+          mail: { actionReceipt: { status: 'success' } },
+        } as unknown as Record<string, ToolCallMeta>,
+        claimedBuildIds: new Set(),
+      });
+      expect(blocks.map((b) => b.kind)).toContain('action-receipt');
+    }
+  });
+});

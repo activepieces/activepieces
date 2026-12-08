@@ -60,7 +60,7 @@ export function createEmailTools({ sendEmail, eventEmitter, userEmail, waitForAp
                     : `Failed to send email: ${error instanceof Error ? error.message : String(error)}`
                 eventEmitter.emitActionReceipt({
                     toolCallId: options.toolCallId,
-                    actionDisplayName: toolInput.doneTitle ?? displayName,
+                    actionDisplayName: sent ? (toolInput.doneTitle ?? displayName) : displayName,
                     ...spreadIfDefined('title', agentReceiptTitle.of(toolInput.resultTitle)),
                     pieceName: 'email',
                     status: sent ? 'success' : 'failed',
