@@ -350,10 +350,10 @@ describe('previewUtils.isRenderableSvg', () => {
 describe('previewUtils.detectFileKind for code files', () => {
   it('opens a produced Python file as code, not as a download-only file', () => {
     expect(
-      previewUtils.detectFileKind('text/x-python', 'pipeline_total.py')
+      previewUtils.detectFileKind('text/x-python', 'pipeline_total.py'),
     ).toBe('code');
     expect(
-      previewUtils.detectFileKind('application/octet-stream', 'q.sql')
+      previewUtils.detectFileKind('application/octet-stream', 'q.sql'),
     ).toBe('code');
   });
 });
