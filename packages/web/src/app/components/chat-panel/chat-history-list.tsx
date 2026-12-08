@@ -1,11 +1,24 @@
 import { AgentConversation } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Ellipsis, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Ellipsis,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { Dot } from '@/components/custom/dot';
 import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
@@ -26,7 +39,10 @@ import {
 } from '@/features/chat/lib/chat-history-utils';
 import { chatPendingDeletes } from '@/features/chat/lib/chat-pending-deletes';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
-import { useConversationIndicators } from '@/features/chat/lib/use-conversation-indicators';
+import {
+  ConversationIndicatorState,
+  useConversationIndicators,
+} from '@/features/chat/lib/use-conversation-indicators';
 import { cn } from '@/lib/utils';
 
 import { ChatTitleEditor } from './chat-title-editor';
@@ -35,10 +51,12 @@ export function ChatHistoryList({
   selectedId,
   onSelect,
   onCurrentDeleted,
+  onNewChat,
 }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCurrentDeleted: () => void;
+  onNewChat: () => void;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
@@ -158,7 +176,7 @@ export function ChatHistoryList({
         onScroll={loadMoreIfNearEnd}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="flex w-full flex-col px-2 pt-1 pb-4">
+        <div className="flex min-h-full w-full flex-col px-2 pt-1 pb-4">
           {searchShown && (
             <div className="mx-1 mb-2">
               <SearchInput
@@ -178,11 +196,29 @@ export function ChatHistoryList({
           {isLoading ? (
             <HistorySkeleton />
           ) : isError && all.length === 0 ? (
-            <DataFetchErrorState entity={t('chats')} onRetry={refetch} />
+            <CenteredState>
+              <DataFetchErrorState entity={t('chats')} onRetry={refetch} />
+            </CenteredState>
+          ) : groups.length === 0 && searching && older !== 'loading' ? (
+            <CenteredState>
+              <p className="text-sm text-gray-11">
+                {t('No chats match “{query}”', { query: query.trim() })}
+              </p>
+              {older === 'available' && (
+                <Button variant="outline" size="sm" onClick={loadOlder}>
+                  <Search />
+                  {t('Search older chats')}
+                </Button>
+              )}
+            </CenteredState>
           ) : groups.length === 0 && older !== 'loading' ? (
-            <p className="px-3 py-2 text-sm text-gray-11">
-              {searching ? t('No chats found') : t('No chats yet')}
-            </p>
+            <CenteredState>
+              <p className="text-sm text-gray-11">{t('No chats yet')}</p>
+              <Button variant="outline" size="sm" onClick={onNewChat}>
+                <Plus />
+                {t('New chat')}
+              </Button>
+            </CenteredState>
           ) : (
             groups.map((group) => (
               <section
@@ -199,7 +235,7 @@ export function ChatHistoryList({
                       key={conversation.id}
                       conversation={conversation}
                       selected={conversation.id === selectedId}
-                      waiting={getIndicator(conversation) === 'waiting'}
+                      indicator={getIndicator(conversation)}
                       renaming={renamingId === conversation.id}
                       refocus={refocusId === conversation.id}
                       onOpen={() => {
@@ -223,13 +259,16 @@ export function ChatHistoryList({
               </section>
             ))
           )}
-          {!isLoading && (
-            <OlderChatsRow
-              state={older}
-              searching={searching}
-              onLoad={loadOlder}
-            />
-          )}
+          {!isLoading &&
+            (groups.length > 0 ||
+              older === 'loading' ||
+              older === 'failed') && (
+              <OlderChatsRow
+                state={older}
+                searching={searching}
+                onLoad={loadOlder}
+              />
+            )}
         </div>
       </div>
     </nav>
@@ -239,7 +278,7 @@ export function ChatHistoryList({
 function HistoryRow({
   conversation,
   selected,
-  waiting,
+  indicator,
   renaming,
   refocus,
   onOpen,
@@ -250,7 +289,7 @@ function HistoryRow({
 }: {
   conversation: AgentConversation;
   selected: boolean;
-  waiting: boolean;
+  indicator: ConversationIndicatorState | null;
   renaming: boolean;
   refocus: boolean;
   onOpen: () => void;
@@ -286,23 +325,14 @@ function HistoryRow({
           'flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-gray-12 outline-hidden transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:bg-gray-3 focus-visible:ring-2 focus-visible:ring-gray-8 group-has-[[data-state=open]]:bg-gray-3 [@media(hover:none)]:pr-10',
           selected &&
             'bg-gray-3 hover:bg-gray-4 focus-visible:bg-gray-4 group-has-[[data-state=open]]:bg-gray-4',
+          indicator === 'unread' && 'font-semibold',
         )}
       >
         <TextWithTooltip tooltipMessage={title}>
           <span className="min-w-0 flex-1">{title}</span>
         </TextWithTooltip>
         <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums transition-opacity duration-(--dur-micro) ease-[ease] group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[data-state=open]]:opacity-0 [@media(hover:none)]:opacity-100">
-          {waiting && (
-            <Dot variant="primary" className="size-1.5">
-              <span className="sr-only">{t('Needs you')}</span>
-            </Dot>
-          )}
-          <time dateTime={conversation.updated}>
-            {chatHistoryUtils.shortTime({
-              date: chatHistoryUtils.lastActivity(conversation),
-              now: new Date(),
-            })}
-          </time>
+          <RowStatus conversation={conversation} indicator={indicator} />
         </span>
       </Button>
       <div className="absolute inset-y-0 right-1 flex items-center">
@@ -343,6 +373,78 @@ function HistoryRow({
         </DropdownMenu>
       </div>
     </li>
+  );
+}
+
+function RowStatus({
+  conversation,
+  indicator,
+}: {
+  conversation: AgentConversation;
+  indicator: ConversationIndicatorState | null;
+}) {
+  if (indicator === 'waiting') {
+    return (
+      <>
+        <svg viewBox="0 0 16 16" aria-hidden className="size-4 text-accent-9">
+          <circle
+            cx="8"
+            cy="8"
+            r="6.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+        </svg>
+        <span className="sr-only">{t('Needs you')}</span>
+      </>
+    );
+  }
+  if (indicator === 'working') {
+    return (
+      <>
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden
+          className="size-4 animate-spin text-accent-9"
+        >
+          <circle
+            cx="8"
+            cy="8"
+            r="6.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            className="text-accent-4"
+          />
+          <path
+            d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span className="sr-only">{t('Working')}</span>
+      </>
+    );
+  }
+  return (
+    <time dateTime={conversation.updated}>
+      {chatHistoryUtils.shortTime({
+        date: chatHistoryUtils.lastActivity(conversation),
+        now: new Date(),
+      })}
+    </time>
+  );
+}
+
+function CenteredState({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-3 py-10 text-center">
+      {children}
+    </div>
   );
 }
 
