@@ -43,6 +43,7 @@ describe('CustomProperty', () => {
           required: false,
           type: PropertyType.CUSTOM,
           code: registerOnFocusCode,
+          valueSchema: undefined,
         }}
       />,
     );
