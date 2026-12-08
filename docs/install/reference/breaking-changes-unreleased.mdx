@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Mailjet 0.3.0: Send Email now sends the HTML Body
+
+**Send Email** ignored the **HTML part** field (now **HTML Body**): Mailjet received only the text part, and a step that filled only the HTML part failed. From Mailjet 0.3.0 the HTML Body is sent, so inboxes that show HTML display it.
+
+#### What you need to do
+
+- Check steps that fill both the text and the HTML field: recipients now see the HTML version, so make sure it says what the text version says.
+- Steps keep running on the version they were built with until you upgrade them.
+
 #### Xero 0.9.0: Update steps no longer mark documents as not sent
 
 **Update Purchase Order** and **Update Sales Invoice** used to send `SentToContact: false` on every run, so updating a purchase order or invoice that was already sent marked it as not sent in Xero. They now send `SentToContact` only when **Mark as Sent to Contact** is on; otherwise Xero keeps its current value.
