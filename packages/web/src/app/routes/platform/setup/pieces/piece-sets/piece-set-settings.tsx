@@ -119,7 +119,6 @@ function EmbedKeyRow({ pieceSet }: { pieceSet: PieceSet }) {
               readonly={false}
               isEditing={isEditing}
               setIsEditing={setIsEditing}
-              discardOnBlur
               ariaLabel={t('Embed key')}
               onValueChange={(value) =>
                 updateSet({ id: pieceSet.id, request: { key: value } })
