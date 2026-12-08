@@ -251,8 +251,10 @@ function htmlTitle(html: string): string | null {
     html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) ??
     html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   if (!match) return null;
-  const text = match[1]
-    .replace(/<[^>]+>/g, '')
+  const text = (
+    new DOMParser().parseFromString(match[1], 'text/html').body.textContent ??
+    ''
+  )
     .replace(/\s+/g, ' ')
     .trim();
   return text || null;

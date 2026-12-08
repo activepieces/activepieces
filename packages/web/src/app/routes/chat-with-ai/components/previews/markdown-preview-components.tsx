@@ -28,7 +28,7 @@ function isInlineCode(node: HastNode | undefined): boolean {
   return !position || position.start.line === position.end.line;
 }
 
-function PreviewCode(props: MarkdownCodeProps) {
+function PreviewCode({ streaming = false, ...props }: PreviewCodeProps) {
   const { className, children, node } = props;
 
   if (isInlineCode(node) || !DefaultCode) {
@@ -48,7 +48,7 @@ function PreviewCode(props: MarkdownCodeProps) {
     case 'html':
       return <HtmlArtifact html={code} />;
     case 'svg':
-      return <SvgPreview svg={code} />;
+      return <SvgPreview svg={code} streaming={streaming} />;
     case 'email':
       return <EmailPreview content={code} />;
     case 'csv': {
@@ -87,11 +87,20 @@ export const markdownPreviewComponents: Partial<Components> = {
   table: PreviewTable as Components['table'],
 };
 
+export const streamingPreviewComponents: Partial<Components> = {
+  ...markdownPreviewComponents,
+  code: ((props: MarkdownCodeProps) => (
+    <PreviewCode {...props} streaming />
+  )) as Components['code'],
+};
+
 type MarkdownCodeProps = {
   className?: string;
   children?: React.ReactNode;
   node?: HastNode;
 };
+
+type PreviewCodeProps = MarkdownCodeProps & { streaming?: boolean };
 
 type MarkdownTableProps = {
   children?: React.ReactNode;

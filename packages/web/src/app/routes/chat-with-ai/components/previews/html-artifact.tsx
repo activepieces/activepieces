@@ -71,7 +71,6 @@ export function HtmlArtifact({
   );
 }
 
-/* A page laid out at dock width breaks (huge headings, clipped tables): lay it out wider and scale it down. */
 function PagePreview({ html }: { html: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const { width } = useElementSize(ref);
@@ -99,5 +98,4 @@ function PagePreview({ html }: { html: string }) {
 const PAGE_MIN_WIDTH = 480;
 const PREVIEW_HEIGHT = 360;
 
-/* The page was written for a white page, whatever the app's theme. */
 const PAGE_PAPER = { background: '#fff' };

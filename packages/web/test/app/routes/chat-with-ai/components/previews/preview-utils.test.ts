@@ -287,6 +287,12 @@ describe('previewUtils.htmlTitle', () => {
     ).toBe('Weekly pipeline');
     expect(previewUtils.htmlTitle('<p>No title</p>')).toBeNull();
   });
+
+  it('shows entities as the characters they stand for', () => {
+    expect(
+      previewUtils.htmlTitle('<title>Q3 &amp; Q4 &mdash; plan</title>'),
+    ).toBe('Q3 & Q4 — plan');
+  });
 });
 
 describe('previewUtils.isRenderableSvg', () => {
