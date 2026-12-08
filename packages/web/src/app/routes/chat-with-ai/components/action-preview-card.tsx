@@ -1,6 +1,6 @@
 import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 
@@ -32,20 +32,13 @@ function ActionPreviewBody({
 }: ActionPreviewCardProps) {
   const [submitted, setSubmitted] = useState<'run' | 'cancel' | null>(null);
   const submittedRef = useRef(false);
-  const [showAll, setShowAll] = useState(false);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const tableId = useId();
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(preview.pieceName),
   });
 
   const samples = preview.batchSamples ?? [];
   const totalCount = preview.batchCount ?? samples.length;
-  const canExpand = preview.isBatch && samples.length > COLLAPSED_ROWS;
-  const shownCount = showAll
-    ? samples.length
-    : Math.min(samples.length, COLLAPSED_ROWS);
-  const showCount = preview.isBatch && totalCount > shownCount;
+  const showCount = preview.isBatch && totalCount > samples.length;
   const approve = approveButton(preview);
   const entries = Object.entries(preview.input).filter(
     ([key]) => key !== 'auth',
@@ -86,15 +79,7 @@ function ActionPreviewBody({
       />
 
       {preview.isBatch
-        ? samples.length > 0 && (
-            <BatchApprovalTable
-              samples={samples}
-              open={showAll}
-              foldedRows={COLLAPSED_ROWS}
-              contentId={tableId}
-              scrollRef={scrollRef}
-            />
-          )
+        ? samples.length > 0 && <BatchApprovalTable samples={samples} />
         : entries.length > 0 && (
             <KeyValueWell
               entries={entries}
@@ -102,34 +87,13 @@ function ActionPreviewBody({
             />
           )}
 
-      {(showCount || canExpand) && (
-        <div className="flex items-center gap-3">
-          {showCount && (
-            <span className="text-[13px] leading-5 text-gray-11">
-              {t('{shown} of {total} items', {
-                shown: shownCount,
-                total: totalCount,
-              })}
-            </span>
-          )}
-          {canExpand && (
-            <button
-              type="button"
-              aria-expanded={showAll}
-              aria-controls={tableId}
-              onClick={() => {
-                if (showAll && scrollRef.current) {
-                  scrollRef.current.scrollTop = 0;
-                  scrollRef.current.scrollLeft = 0;
-                }
-                setShowAll((open) => !open);
-              }}
-              className="rounded-sm text-sm font-medium text-accent-11 outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
-            >
-              {showAll ? t('Show less') : t('Show all')}
-            </button>
-          )}
-        </div>
+      {showCount && (
+        <span className="text-[13px] leading-5 text-gray-11">
+          {t('{shown} of {total} items', {
+            shown: samples.length,
+            total: totalCount,
+          })}
+        </span>
       )}
 
       <CardFooter
@@ -178,7 +142,6 @@ function approveButton(preview: ActionPreviewEvent): {
   };
 }
 
-const COLLAPSED_ROWS = 3;
 const MAX_VERB_LENGTH = 24;
 const DESTRUCTIVE_VERBS = new Set(['remove', 'delete', 'revoke']);
 const APPROVE_VERBS = new Set([

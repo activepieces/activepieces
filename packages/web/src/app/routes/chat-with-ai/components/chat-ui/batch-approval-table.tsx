@@ -1,90 +1,71 @@
 import { t } from 'i18next';
-import { CSSProperties, RefObject, useCallback, useState } from 'react';
+import { CSSProperties, useCallback, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
 import { batchScrollEnd } from './batch-scroll-end';
 
-export function BatchApprovalTable({
-  samples,
-  open,
-  foldedRows,
-  contentId,
-  scrollRef,
-}: BatchApprovalTableProps) {
+export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
   const columns = unionKeys(samples);
   const [metrics, setMetrics] = useState<TableMetrics | null>(null);
 
-  const measureRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      scrollRef.current = node;
-      const table = node?.querySelector('table');
-      const frame = node?.parentElement;
-      if (!node || !table || !frame) return;
-      let animation = 0;
-      const syncEdges = () => {
-        frame.dataset.end = String(batchScrollEnd(node));
-      };
-      const scheduleEdges = () => {
-        if (animation) return;
-        animation = requestAnimationFrame(() => {
-          animation = 0;
-          syncEdges();
-        });
-      };
-      const measure = () => {
-        const next = measureTable({ table, node, foldedRows });
-        frame.style.setProperty('--scrollbar', `${next.scrollbar}px`);
-        frame.style.setProperty('--head', `${next.head}px`);
-        frame.style.setProperty('--scrollbar-y', `${next.scrollbarY}px`);
-        setMetrics((prev) =>
-          prev &&
-          prev.folded === next.folded &&
-          prev.opened === next.opened &&
-          prev.scrollable === next.scrollable
-            ? prev
-            : next,
-        );
+  const measureRef = useCallback((node: HTMLDivElement | null) => {
+    const table = node?.querySelector('table');
+    const frame = node?.parentElement;
+    if (!node || !table || !frame) return;
+    let animation = 0;
+    const syncEdges = () => {
+      frame.dataset.end = String(batchScrollEnd(node));
+    };
+    const scheduleEdges = () => {
+      if (animation) return;
+      animation = requestAnimationFrame(() => {
+        animation = 0;
         syncEdges();
-      };
-      measure();
-      node.addEventListener('scroll', scheduleEdges, { passive: true });
-      const observer =
-        typeof ResizeObserver === 'undefined'
-          ? null
-          : new ResizeObserver(measure);
-      observer?.observe(table);
-      observer?.observe(node);
-      return () => {
-        node.removeEventListener('scroll', scheduleEdges);
-        cancelAnimationFrame(animation);
-        observer?.disconnect();
-        scrollRef.current = null;
-      };
-    },
-    [scrollRef, foldedRows],
-  );
+      });
+    };
+    const measure = () => {
+      const next = measureTable({ table, node });
+      frame.style.setProperty('--scrollbar', `${next.scrollbar}px`);
+      frame.style.setProperty('--head', `${next.head}px`);
+      frame.style.setProperty('--scrollbar-y', `${next.scrollbarY}px`);
+      setMetrics((prev) =>
+        prev &&
+        prev.opened === next.opened &&
+        prev.scrollable === next.scrollable
+          ? prev
+          : next,
+      );
+      syncEdges();
+    };
+    measure();
+    node.addEventListener('scroll', scheduleEdges, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    observer?.observe(table);
+    observer?.observe(node);
+    return () => {
+      node.removeEventListener('scroll', scheduleEdges);
+      cancelAnimationFrame(animation);
+      observer?.disconnect();
+    };
+  }, []);
 
-  const expandable = samples.length > foldedRows;
-  const maxHeight =
-    expandable && metrics
-      ? open
-        ? metrics.opened
-        : metrics.folded
-      : undefined;
+  const maxHeight = samples.length > OPENED_ROWS ? metrics?.opened : undefined;
 
   return (
     <div className="@container">
       <div data-start="false" data-end="false" className="group/table relative">
         <div
           ref={measureRef}
-          id={contentId}
           role="region"
           aria-label={t('Batch items')}
-          tabIndex={metrics?.scrollable || open ? 0 : undefined}
+          tabIndex={metrics?.scrollable ? 0 : undefined}
           className={cn(
-            'overflow-x-auto overscroll-x-contain rounded-lg border border-gray-4 transition-[max-height] duration-(--dur-move) ease-(--ease-ap-out) outline-none [scrollbar-color:auto] [scrollbar-width:auto] [&::-webkit-scrollbar]:size-2 [&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-7 [&::-webkit-scrollbar-thumb:hover]:bg-gray-8 [&::-webkit-scrollbar-track]:bg-transparent [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-color:var(--color-gray-7)_transparent] [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-width:thin] focus-visible:ring-1 focus-visible:ring-gray-8 motion-reduce:transition-none',
-            open ? 'overflow-y-auto' : 'overflow-y-hidden',
+            'overflow-auto overscroll-x-contain rounded-lg border border-gray-4 outline-none [scrollbar-color:auto] [scrollbar-width:auto] [&::-webkit-scrollbar]:size-2 [&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-7 [&::-webkit-scrollbar-thumb:hover]:bg-gray-8 [&::-webkit-scrollbar-track]:bg-transparent [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-color:var(--color-gray-7)_transparent] [@supports(not_selector(::-webkit-scrollbar))]:[scrollbar-width:thin] focus-visible:ring-1 focus-visible:ring-gray-8',
+            samples.length > OPENED_ROWS && 'max-h-[300px]',
           )}
           style={{ maxHeight }}
         >
@@ -125,10 +106,7 @@ export function BatchApprovalTable({
             </thead>
             <tbody>
               {samples.map((row, rowIndex) => (
-                <tr
-                  key={rowIndex}
-                  inert={!open && rowIndex >= foldedRows ? true : undefined}
-                >
+                <tr key={rowIndex}>
                   {columns.map((column, i) => {
                     const text = cellText(row[column]);
                     return (
@@ -170,11 +148,9 @@ export function BatchApprovalTable({
 function measureTable({
   table,
   node,
-  foldedRows,
 }: {
   table: HTMLTableElement;
   node: HTMLDivElement;
-  foldedRows: number;
 }): TableMetrics {
   const head = table.tHead?.offsetHeight ?? 0;
   const rows = Array.from(table.tBodies[0]?.rows ?? []).map(
@@ -193,12 +169,13 @@ function measureTable({
   const half = (rows[OPENED_ROWS] ?? 0) / 2;
   const chrome = BORDER_HEIGHT + scrollbar;
   return {
-    folded: head + sum(rows.slice(0, foldedRows)) + chrome,
     opened: head + sum(rows.slice(0, OPENED_ROWS)) + half + chrome,
     scrollbar,
     scrollbarY,
     head,
-    scrollable: node.scrollWidth > node.clientWidth + 1,
+    scrollable:
+      node.scrollWidth > node.clientWidth + 1 ||
+      node.scrollHeight > node.clientHeight + 1,
   };
 }
 
@@ -226,14 +203,9 @@ const FIRST_COLUMN_CLASS = 'w-[160px] @min-[480px]:w-[220px]';
 
 type BatchApprovalTableProps = {
   samples: Record<string, unknown>[];
-  open: boolean;
-  foldedRows: number;
-  contentId: string;
-  scrollRef: RefObject<HTMLDivElement | null>;
 };
 
 type TableMetrics = {
-  folded: number;
   opened: number;
   scrollbar: number;
   scrollbarY: number;
