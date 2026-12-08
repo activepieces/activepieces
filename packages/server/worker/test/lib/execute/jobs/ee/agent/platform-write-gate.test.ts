@@ -80,6 +80,7 @@ const SUMMARY: AdminChangeSummary = {
     done: { key: 'Deleted the {set} piece set', params: { set: 'Sales' } },
     verb: { key: 'Delete' },
     consequences: [{ key: 'Its 2 projects move to the Default set.' }],
+    warning: false,
     groups: [],
     page: '/platform/pieces/piece-sets',
 }

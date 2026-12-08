@@ -14,8 +14,8 @@ async function keyOf({ platformId, params, log }: DescribeInput) {
     return { key, names: { provider: aiProviders[key.provider].name, name: key.name } }
 }
 
-function tierName(tier: Pick<PlatformModelTier, 'emoji' | 'name'>): string {
-    return `${tier.emoji} ${tier.name}`
+function tierName(tier: Pick<PlatformModelTier, 'name'>): string {
+    return tier.name
 }
 
 async function liveTiers(platformId: string): Promise<PlatformModelTier[]> {
@@ -60,10 +60,11 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
             risk: 'destructive', page: '/platform/ai', verb: text(k.verbDelete),
             headline: text(k.deleteKey, names), done: text(k.deletedKey, names),
             consequences: [
-                kept.length > 0 && text(k.keyLeavesTiers, { tiers: kept.map(tierName).join(', ') }),
-                ...emptied.map((tier) => isNil(replacement) ? text(k.lastTierGone, { tier: tierName(tier) }) : text(k.keyEmptiesTier, { tier: tierName(tier), replacement: tierName(replacement) })),
-                clearsDefault && text(k.keyClearsDefaultModel),
                 text(k.keyUsersFail),
+                emptied.length > 0 && text(isNil(replacement) ? k.keyEmptiesLastTiers : k.keyEmptiesTiers, { count: emptied.length, tiers: emptied.map(tierName).join(', '), ...(isNil(replacement) ? {} : { replacement: tierName(replacement) }) }),
+                emptied.length > 0 && isNil(replacement) && text(k.specificModelsBack),
+                clearsDefault && text(k.keyClearsDefaultModel),
+                kept.length > 0 && text(k.keyLeavesTiers, { tiers: kept.map(tierName).join(', ') }),
             ],
         })
     },
@@ -79,7 +80,9 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         return summary({
             risk: 'destructive', page: '/platform/ai/tiers', verb: text(k.verbDelete),
             headline: text(k.deleteTier, names), done: text(k.deletedTier, names),
-            consequences: isNil(replacement) ? [text(k.lastTierGone, names)] : [text(k.tierMovesTo, names), tier.isDefault && text(k.tierBecomesDefault, names), tier.isFast && text(k.tierBecomesFast, names)],
+            consequences: isNil(replacement)
+                ? [text(k.tierUsersStop, names), text(k.specificModelsBack)]
+                : [text(k.tierMovesTo, names), tier.isDefault && tier.isFast ? text(k.tierBecomesDefaultAndFast, names) : (tier.isDefault && text(k.tierBecomesDefault, names)) || (tier.isFast && text(k.tierBecomesFast, names))],
         })
     },
     'POST /api/v1/ai-tools/:id': async (input) => {

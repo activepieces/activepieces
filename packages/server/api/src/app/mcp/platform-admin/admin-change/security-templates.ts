@@ -35,10 +35,11 @@ export const securityTemplates: Record<string, AdminChangeTemplate> = {
     'DELETE /api/v1/global-connections/:id': async (input) => {
         const connection = await globalConnectionOf(input)
         const names = { name: connection.displayName }
+        const count = connection.flowIds?.length ?? 0
         return summary({
-            risk: 'destructive', page: '/platform/connections/global', verb: text(k.verbDelete),
+            risk: 'destructive', page: '/platform/connections/global', verb: text(k.verbDelete), warning: count > 0,
             headline: text(k.deleteConnection, names), done: text(k.deletedConnection, names),
-            consequences: [text(k.connectionFlowsFail, { count: connection.flowIds?.length ?? 0 })],
+            consequences: [text(k.connectionFlowsFail, { count })],
         })
     },
     'DELETE /api/v1/api-keys/:id': async (input) => {

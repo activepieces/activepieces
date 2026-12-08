@@ -45,6 +45,7 @@ export const AdminChangeSummary = z.object({
     done: AdminChangeText,
     verb: AdminChangeText,
     consequences: z.array(AdminChangeText),
+    warning: z.boolean(),
     groups: z.array(AdminChangeGroup),
     page: z.string(),
 })

@@ -1,11 +1,11 @@
-import { AdminChangeSummary, adminChangeText } from '@activepieces/core-utils'
+import { AdminChangeSummary, adminChangeText, AIProviderName, apId } from '@activepieces/core-utils'
 import { FastifyInstance } from 'fastify'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { adminChange } from '../../../../src/app/mcp/platform-admin/admin-change/admin-change'
 import { platformAdminApi } from '../../../../src/app/mcp/platform-admin/platform-admin-api'
 import { platformAdminWrites } from '../../../../src/app/mcp/platform-admin/platform-admin-tools'
 import { db } from '../../../helpers/db'
-import { createMockApiKey } from '../../../helpers/mocks'
+import { createMockApiKey, mockAndSaveAIProvider } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment } from '../../../helpers/test-setup'
 
@@ -39,6 +39,30 @@ describe('describing a platform admin write before asking', () => {
         expect(await db.findOneBy('project', { id: ctx.project.id })).toMatchObject({ deleted: null })
     })
 
+    it('leads a key delete with what stops working, then the tiers it empties, in plain tier names', async () => {
+        const deleted = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
+        const other = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.ANTHROPIC })
+        await db.save('platform_model_tier', [
+            tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, entries: [{ configId: other.id, modelId: 'claude' }, { configId: deleted.id, modelId: 'gpt' }] }),
+            tierRow({ name: 'Fast', emoji: '⚡', position: 1, isFast: true, entries: [{ configId: deleted.id, modelId: 'gpt' }] }),
+        ])
+        const summary = summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/ai-providers/${deleted.id}` }))
+        expect(summary.warning).toBe(true)
+        expect(summary.consequences).toEqual([
+            { key: adminChangeText.keyUsersFail },
+            { key: adminChangeText.keyEmptiesTiers, params: { count: 1, tiers: 'Fast', replacement: 'Smart' } },
+            { key: adminChangeText.keyLeavesTiers, params: { tiers: 'Smart' } },
+        ])
+    })
+
+    it('shows no warning when a delete affects nothing', async () => {
+        const set = { id: apId(), platformId: ctx.platform.id, name: 'Sales', key: 'sales', isDefault: false, generatedForProjectId: null }
+        await db.save('piece_set', set)
+        const summary = summaryOf(await describeWrite({ method: 'DELETE', path: `/api/v1/piece-sets/${set.id}` }))
+        expect(summary.consequences).toEqual([{ key: adminChangeText.setProjectsMove, params: { count: 0 } }])
+        expect(summary.warning).toBe(false)
+    })
+
     it('gives the same 404 the real call would for a missing target', async () => {
         const described = await describeWrite({ method: 'DELETE', path: '/api/v1/projects/aaaaaaaaaaaaaaaaaaaaa' })
         expect(refusalText(described)).toMatch(/^HTTP 404/)
@@ -65,6 +89,10 @@ const DESCRIBED_IN_NEXT_PR = [
     'POST /api/v1/worker-groups/assignments/projects',
     'POST /api/v1/worker-groups/assignments/flows',
 ]
+
+function tierRow(fields: Record<string, unknown>): Record<string, unknown> {
+    return { id: apId(), created: new Date().toISOString(), updated: new Date().toISOString(), platformId: ctx.platform.id, description: null, isDefault: false, isFast: false, thinkingBudget: null, ...fields }
+}
 
 async function describeWrite(toolInput: Record<string, unknown>): Promise<unknown> {
     return platformAdminWrites.describe({ userId: ctx.user.id, toolInput, log: app.log })

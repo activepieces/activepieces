@@ -28,7 +28,7 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
             kit.refuse('Cannot delete the default piece set.')
         }
         const count = await projectsOn({ platformId: input.platformId, pieceSetId: set.id })
-        return summary({ risk: 'destructive', page: PAGE, verb: text(k.verbDelete), headline: text(k.deletePieceSet, names), done: text(k.deletedPieceSet, names), consequences: [text(k.setProjectsMove, { count })] })
+        return summary({ risk: 'destructive', page: PAGE, verb: text(k.verbDelete), warning: count > 0, headline: text(k.deletePieceSet, names), done: text(k.deletedPieceSet, names), consequences: [text(k.setProjectsMove, { count })] })
     },
     'POST /api/v1/piece-sets/:id/duplicate': async (input) => {
         const { names } = await setOf(input)
@@ -50,6 +50,6 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
             kit.refuse('Only custom pieces can be deleted.')
         }
         const names = { piece: piece.displayName, version: piece.version }
-        return summary({ risk: 'destructive', page: '/platform/pieces', verb: text(k.verbDelete), headline: text(k.deletePiece, names), done: text(k.deletedPiece, names) })
+        return summary({ risk: 'destructive', page: '/platform/pieces', verb: text(k.verbDelete), warning: false, headline: text(k.deletePiece, names), done: text(k.deletedPiece, names), consequences: [text(k.pieceUnused)] })
     },
 }
