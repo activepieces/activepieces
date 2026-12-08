@@ -1,3 +1,5 @@
+import { AdminChangeSummary } from '@activepieces/core-utils'
+
 export enum AgentEventType {
     CHUNK = 'CHUNK',
     FINISHED = 'FINISHED',
@@ -36,6 +38,7 @@ export type ActionPreviewEvent = {
     batchCount?: number
     batchSamples?: Record<string, unknown>[]
     taskTitle?: string
+    adminChange?: AdminChangeSummary
 }
 
 export type ActionReceiptEvent = {
