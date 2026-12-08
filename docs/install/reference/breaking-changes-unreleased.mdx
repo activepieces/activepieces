@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Hootsuite 0.2.0: New Scheduled Post and New Published Post fire for every post
+
+**New Scheduled Post** and **New Published Post** read Hootsuite messages without the time window the Hootsuite API requires, and New Published Post filtered on a field the API does not return, so the triggers missed posts or never fired. From 0.2.0 both triggers read the documented time window and every page of results. **New Scheduled Post** fires once for each newly scheduled post, including a post scheduled earlier than ones already seen; rescheduling a post within the next four weeks does not fire it again (a post moved further out can fire again when it comes back within four weeks), and posts scheduled more than four weeks ahead fire once they come within four weeks of sending. **New Published Post** fires once for each sent post. The `social_profile_ids` output now holds the post's social profile.
+
+#### What you need to do
+
+- Flows on these triggers can start runs they did not start before. Check any later steps that relied on the old, incomplete output.
+- The Hootsuite connection now sends the app's client credentials in the Authorization header and asks only for the `offline` scope. Reconnect any Hootsuite connection made before 0.2.0 so its token refresh uses the new settings.
+
 #### Airtable 0.10.0: steps on a deleted table now fail with "table not found"
 
 When the selected table no longer exists in the base (deleted, or moved to another base), **Find Table by ID** used to succeed with an empty output, and **Create Record**, **Update Record** and **Clean Record** failed with a code error. From 0.10.0 these steps fail with a clear error: `Table <table id> not found in base <base id>. It may have been deleted.` A token without access to the base now gets an "access denied" error that names the `schema.bases:read` scope. Dropdowns show "Table not found", "Access denied" or "Could not load" instead of always blaming the token's scopes. **Get Record by ID**, **Delete Record**, **Add Comment to Record** and the **New Record** trigger make the same requests as before; when Airtable rejects them with 401, 403 or 404 they now show a Piece error message that includes Airtable's reason ("table not found" when the table was deleted; "reconnect" for an expired or revoked token). Other errors (such as 422, 429 or 5xx) are shown as before. The same applies to the Agent versions of these steps. No new token scopes are needed.
