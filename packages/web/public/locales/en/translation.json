@@ -1372,6 +1372,7 @@
   "Open in new tab": "Open in new tab",
   "HTML template": "HTML template",
   "SVG preview": "SVG preview",
+  "SVG": "SVG",
   "Which project?": "Which project?",
   "Project selected": "Project selected",
   "Search projects...": "Search projects...",
@@ -4629,6 +4630,7 @@
   "Email draft": "Email draft",
   "to {recipient}": "to {recipient}",
   "HTML page": "HTML page",
-  "SVG image": "SVG image",
-  "{count, plural, =1 {# section} other {# sections}}": "{count, plural, =1 {# section} other {# sections}}"
+  "{count, plural, =1 {# section} other {# sections}}": "{count, plural, =1 {# section} other {# sections}}",
+  "No subject": "No subject",
+  "Couldn't show this image": "Couldn't show this image"
 }

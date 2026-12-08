@@ -260,6 +260,14 @@ function htmlTitle(html: string): string | null {
   return text || null;
 }
 
+function isRenderableSvg(svg: string): boolean {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  return (
+    doc.documentElement.nodeName === 'svg' &&
+    doc.getElementsByTagName('parsererror').length === 0
+  );
+}
+
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -344,6 +352,7 @@ export const previewUtils = {
   splitDocument,
   parseEmail,
   htmlTitle,
+  isRenderableSvg,
   formatBytes,
   detectFileKind,
   baseFileName,

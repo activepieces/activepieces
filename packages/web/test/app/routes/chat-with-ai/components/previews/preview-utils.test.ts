@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -293,5 +296,21 @@ describe('previewUtils.htmlTitle', () => {
       previewUtils.htmlTitle('<h1 class="x">Weekly <em>pipeline</em></h1>'),
     ).toBe('Weekly pipeline');
     expect(previewUtils.htmlTitle('<p>No title</p>')).toBeNull();
+  });
+});
+
+describe('previewUtils.isRenderableSvg', () => {
+  it('accepts a complete svg and rejects a cut-off one', () => {
+    expect(
+      previewUtils.isRenderableSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      ),
+    ).toBe(true);
+    expect(
+      previewUtils.isRenderableSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="',
+      ),
+    ).toBe(false);
+    expect(previewUtils.isRenderableSvg('<div>not an image</div>')).toBe(false);
   });
 });

@@ -2,13 +2,11 @@ import { t } from 'i18next';
 import { FileText } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { DownloadButton } from '@/components/custom/download-button';
 import { Markdown } from '@/components/prompt-kit/markdown';
 
 import { cardMeta } from '../chat-ui/card-meta';
 
-import { ArtifactCard, ArtifactWell } from './artifact-card';
+import { ArtifactCard, artifactActions, ArtifactWell } from './artifact-card';
 import { previewUtils } from './preview-utils';
 
 export function DocumentPreview({
@@ -43,19 +41,15 @@ export function DocumentPreview({
             count: doc.sections,
           }),
       ])}
-      actions={
-        <>
-          <CopyButton value={markdown} variant="ghost" size="icon-sm" />
-          <DownloadButton
-            fileName={fileName}
-            textToDownload={markdown}
-            mimeType="text/markdown"
-            extension="md"
-            variant="ghost"
-            size="icon-sm"
-          />
-        </>
-      }
+      actions={[
+        artifactActions.copy(markdown),
+        artifactActions.download({
+          fileName,
+          text: markdown,
+          mimeType: 'text/markdown',
+          extension: 'md',
+        }),
+      ]}
       renderExpanded={
         streaming
           ? undefined
