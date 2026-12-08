@@ -47,8 +47,6 @@ async function collectNewImages({ apiKey, state }: { apiKey: string; state: Poll
       candidates.set(item.asset_id, { ms, image: item });
     }
     if (reachedCursor || items.length < PAGE_SIZE) break;
-    // Past the page cap or the time budget, the images not yet scanned are skipped:
-    // the cursor moves to the scanned ones, so the trigger keeps running instead of failing every poll.
     if (Date.now() - startedAt >= SCAN_TIME_BUDGET_MS) break;
   }
 
