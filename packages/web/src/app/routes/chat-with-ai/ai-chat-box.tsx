@@ -49,6 +49,7 @@ import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
 
+import { AdminLimitStrip } from './components/admin-limit-strip';
 import { AssistantMessage } from './components/assistant-message';
 import { ChatBottomBar } from './components/chat-bottom-bar';
 import {
@@ -73,6 +74,8 @@ import { ReplyFailedLine, ReplyStoppedLine } from './components/reply-lines';
 import { TaskPanelLayout } from './components/task-panel';
 import { UserMessage } from './components/user-message';
 import { getTextFromParts } from './lib/message-parsers';
+import { platformWriteRefresh } from './lib/platform-write-refresh';
+import { useReadOnlyAdminChat } from './lib/use-read-only-admin-chat';
 
 export function AIChatBox(props: AIChatBoxProps) {
   return (
@@ -148,6 +151,8 @@ function ChatBoxContent({
     },
     onConversationMissing,
     onCreditsExhausted: () => credits.setCreditsExhausted(true),
+    onToolChunks: platformWriteRefresh.onChunks,
+    onPendingGate: platformWriteRefresh.onPendingGate,
   });
 
   const setStoreConversationId = useChatStoreContext(
@@ -324,6 +329,7 @@ function ChatBoxContent({
   );
 
   const showBanner = credits.creditsExhausted || credits.showLowCreditsWarning;
+  const adminLimit = useReadOnlyAdminChat();
 
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: currentUser } = userHooks.useCurrentUser();
@@ -639,6 +645,8 @@ function ChatBoxContent({
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}
                 />
+              ) : adminLimit !== null && !hasBlockingCard ? (
+                <AdminLimitStrip key="admin-limit" limit={adminLimit} />
               ) : null
             }
           />
