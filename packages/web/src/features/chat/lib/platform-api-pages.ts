@@ -39,3 +39,8 @@ function of(path: unknown): string | null {
 }
 
 export const platformApiPages = { of };
+
+export const PLATFORM_TOOLS = {
+  read: 'ap_platform_read',
+  write: 'ap_platform_write',
+};

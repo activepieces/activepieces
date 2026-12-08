@@ -54,6 +54,8 @@ function write({ path, text }: { path: string; text?: string }) {
 describe('platformWriteRefresh', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.invalidateQueries.mockResolvedValue(undefined);
+    mocks.invalidatePieceCaches.mockResolvedValue(undefined);
   });
 
   it('refetches admin data once when a tracked write is done', () => {

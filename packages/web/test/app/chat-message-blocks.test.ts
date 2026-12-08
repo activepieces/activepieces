@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMessageBlocks,
   countFailedReceipts,
-  isCardGroupOpenByDefault,
   isLiveThinking,
-  OutcomeCardBlock,
 } from '@/app/routes/chat-with-ai/lib/message-blocks';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import { ChatUIMessage } from '@/features/chat/lib/chat-types';
@@ -97,43 +95,6 @@ describe('countFailedReceipts', () => {
         toolCallMeta: {},
       }),
     ).toBe(0);
-  });
-});
-
-describe('isCardGroupOpenByDefault', () => {
-  const cards: OutcomeCardBlock[] = [
-    { kind: 'action-receipt', toolCallId: 'a' },
-    { kind: 'action-receipt', toolCallId: 'b' },
-  ];
-
-  it('opens when any receipt failed', () => {
-    expect(
-      isCardGroupOpenByDefault({
-        cards,
-        toolCallMeta: { a: receipt('done'), b: receipt('failed') },
-      }),
-    ).toBe(true);
-  });
-
-  it('opens a mixed group when a receipt failed', () => {
-    expect(
-      isCardGroupOpenByDefault({
-        cards: [
-          { kind: 'image', toolCallId: 'i' },
-          { kind: 'action-receipt', toolCallId: 'b' },
-        ],
-        toolCallMeta: { b: receipt('failed') },
-      }),
-    ).toBe(true);
-  });
-
-  it('stays closed when all receipts are done', () => {
-    expect(
-      isCardGroupOpenByDefault({
-        cards,
-        toolCallMeta: { a: receipt('done'), b: receipt('done') },
-      }),
-    ).toBe(false);
   });
 });
 

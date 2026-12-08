@@ -4,11 +4,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ReactNode } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
@@ -66,35 +61,21 @@ export function NoteStrip({
 export function NoteStripButton({
   onClick,
   children,
-  disabledReason,
 }: {
   onClick: () => void;
   children: ReactNode;
-  disabledReason?: string;
 }) {
-  const disabled = disabledReason !== undefined;
-  const button = (
+  return (
     <button
       type="button"
-      onClick={disabled ? undefined : onClick}
-      aria-disabled={disabled}
+      onClick={onClick}
       className={cn(
-        'h-6.5 shrink-0 rounded-lg border border-gray-6 bg-panel px-2.5 text-xs transition-colors duration-(--dur-micro) ease-[ease]',
-        disabled
-          ? 'cursor-default text-gray-9'
-          : 'text-gray-12 hover:bg-gray-2',
+        'h-6.5 shrink-0 rounded-lg border border-gray-6 bg-panel px-2.5 text-xs text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-2',
         focusRing,
       )}
     >
       {children}
     </button>
-  );
-  if (!disabled) return button;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>{disabledReason}</TooltipContent>
-    </Tooltip>
   );
 }
 

@@ -2,6 +2,7 @@ import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useRef } from 'react';
 
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ import { KeyValueWell } from './chat-ui/value-well';
 export function ActionPreviewCard(props: ActionPreviewCardProps) {
   return (
     <CardEnter animate={!props.running}>
-      {props.preview.actionName === 'ap_platform_write' ? (
+      {props.preview.actionName === PLATFORM_TOOLS.write ? (
         props.preview.adminChange && (
           <AdminChangeCard
             summary={props.preview.adminChange}

@@ -3,13 +3,15 @@ import { isObject } from '@activepieces/core-utils';
 import { queryClient } from '@/app/query-client';
 import { eventDestinationsCollection } from '@/app/routes/platform/infra/event-destinations/lib/event-destinations-collection';
 import { PendingGate } from '@/features/chat/lib/chat-api';
-import { platformApiPages } from '@/features/chat/lib/platform-api-pages';
+import {
+  PLATFORM_TOOLS,
+  platformApiPages,
+} from '@/features/chat/lib/platform-api-pages';
 import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 
 import { platformWriteOutcome } from './platform-write-outcome';
 
-const WRITE_TOOL = 'ap_platform_write';
 const MAX_TRACKED = 50;
 const ALWAYS_REFRESHED = ['flags', 'platform', 'platform-configuration'];
 const AI_KEYS = [
@@ -70,7 +72,8 @@ function track(id: string, input: unknown): void {
 }
 
 function onPendingGate(gate: PendingGate): void {
-  if (gate.toolName === WRITE_TOOL) track(gate.gateId, gate.toolInput);
+  if (gate.toolName === PLATFORM_TOOLS.write)
+    track(gate.gateId, gate.toolInput);
 }
 
 function onChunks(chunks: readonly unknown[]): void {
@@ -78,7 +81,8 @@ function onChunks(chunks: readonly unknown[]): void {
     if (!isObject(chunk) || typeof chunk.toolCallId !== 'string') continue;
     const { toolCallId } = chunk;
     if (chunk.type === 'tool-input-available') {
-      if (chunk.toolName === WRITE_TOOL) track(toolCallId, chunk.input);
+      if (chunk.toolName === PLATFORM_TOOLS.write)
+        track(toolCallId, chunk.input);
       continue;
     }
     if (!tracked.has(toolCallId)) continue;
@@ -102,20 +106,24 @@ function refresh(input: unknown): void {
     ...ALWAYS_REFRESHED,
     ...(page === null ? [] : PAGE_KEYS[page] ?? []),
   ]);
-  void queryClient.invalidateQueries({
-    predicate: (query) => {
-      const [root] = query.queryKey;
-      return typeof root === 'string' && roots.has(root);
-    },
-  });
+  queryClient
+    .invalidateQueries({
+      predicate: (query) => {
+        const [root] = query.queryKey;
+        return typeof root === 'string' && roots.has(root);
+      },
+    })
+    .catch(() => undefined);
   if (typeof path !== 'string') return;
   if (page === '/platform/pieces') {
-    void pieceCacheUtils.invalidatePieceCaches(queryClient);
+    pieceCacheUtils.invalidatePieceCaches(queryClient).catch(() => undefined);
   }
   if (PROJECT_PATH.test(path)) {
-    void queryClient.invalidateQueries({
-      queryKey: ['projects-for-platforms'],
-    });
+    queryClient
+      .invalidateQueries({
+        queryKey: ['projects-for-platforms'],
+      })
+      .catch(() => undefined);
     projectCollectionUtils.refetchProjects().catch(() => undefined);
   }
   if (DESTINATION_PATH.test(path)) {

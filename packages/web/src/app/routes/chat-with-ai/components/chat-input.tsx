@@ -258,16 +258,16 @@ export function ChatInput({
   sendRef.current = onSend;
   const send = useCallback(
     (draft: Draft, options?: SendOptions) => {
-      void sendRef
+      sendRef
         .current(
           draft.text,
           draft.files.length > 0 ? draft.files : undefined,
           options,
         )
-        .catch(() => false)
         .then((sent) => {
           if (!sent) putBack(draft);
-        });
+        })
+        .catch(() => putBack(draft));
     },
     [putBack],
   );
@@ -340,14 +340,19 @@ export function ChatInput({
   ]);
 
   const handleFilesAdded = useCallback((files: File[]) => {
-    const refused = files.flatMap((file) => {
-      const reason = chatFileUtils.refusalOf({ file });
-      return isNil(reason) ? [] : [{ name: file.name, reason }];
-    });
-    if (refused.length > 0) showRefused({ refused });
-    const accepted = files.filter((file) =>
-      isNil(chatFileUtils.refusalOf({ file })),
+    const { accepted, refused } = files.reduce<{
+      accepted: File[];
+      refused: RefusedFile[];
+    }>(
+      (acc, file) => {
+        const reason = chatFileUtils.refusalOf({ file });
+        return isNil(reason)
+          ? { ...acc, accepted: [...acc.accepted, file] }
+          : { ...acc, refused: [...acc.refused, { name: file.name, reason }] };
+      },
+      { accepted: [], refused: [] },
     );
+    if (refused.length > 0) showRefused({ refused });
     setAttachedFiles((prev) => [...prev, ...accepted]);
   }, []);
 

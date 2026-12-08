@@ -1,11 +1,13 @@
 import { createContext, useContext } from 'react';
 
-const ChatDropZoneContext = createContext<DropZone | null>(null);
+import { FileUploadProps } from '@/components/prompt-kit/file-upload';
 
-export const ChatDropZoneProvider = ChatDropZoneContext.Provider;
+const ChatDropZoneContext = createContext<DropZone | null>(null);
 
 export function useChatDropZone(): DropZone | null {
   return useContext(ChatDropZoneContext);
 }
 
-export type DropZone = () => HTMLElement | null;
+export const ChatDropZoneProvider = ChatDropZoneContext.Provider;
+
+type DropZone = FileUploadProps['dropZone'];

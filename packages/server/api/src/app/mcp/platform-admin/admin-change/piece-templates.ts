@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util'
 import { ActivepiecesError, AdminChangeText, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { isPieceVisible, PieceSelectionMode, PieceSet, PieceType, UpdatePieceSetRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
@@ -30,7 +29,7 @@ function actionsRow(label: AdminChangeText, before: string[] | undefined, after:
     }
     const to = actionCount(after)
     const from = actionCount(before)
-    return row(label, from, isDeepStrictEqual(from, to) && !isNil(after) ? value.label(k.valueSwappedActions, { count: after.length }) : to)
+    return row(label, from, kit.same(from, to) && !isNil(after) ? value.label(k.valueSwappedActions, { count: after.length }) : to)
 }
 
 function piecesFor(mode: PieceSelectionMode) {
@@ -61,7 +60,7 @@ export const pieceTemplates: Record<string, AdminChangeTemplate> = {
         const after = pieceSetService(input.log).nextConfigOrThrow({ current: set.config, request })
         const pieces = await pieceMetadataService(input.log).list({ platformId: input.platformId, includeHidden: true })
         const flipped = (visibleNow: boolean) => pieces.filter((piece) => isPieceVisible({ pieces: set.config.pieces, name: piece.name }) !== visibleNow && isPieceVisible({ pieces: after.pieces, name: piece.name }) === visibleNow).map((piece) => piece.displayName)
-        const nameOf = await kit.pieceNames(input)
+        const nameOf = await kit.pieceNames({ ...input, pieces })
         const componentRows = (label: string, before: Record<string, string[]>, next: Record<string, string[]>) => Object.keys(next).concat(Object.keys(before)).filter((piece, index, all) => all.indexOf(piece) === index)
             .map((piece) => actionsRow(text(label, { piece: nameOf(piece) }), before[piece], next[piece]))
         const required = (config: PieceSet['config']) => Object.entries(config.requiredActions.actions).flatMap(([piece, names]) => names.map((name) => `${config.requiredActions.mode}:${piece}:${name}`))

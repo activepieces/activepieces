@@ -50,9 +50,8 @@ export const ImageWithFallback = ({
           onLoad={() => setLoadedSrc(src ?? null)}
           onError={() => setFailedSrc(src ?? null)}
           className={cn(
-            bare
-              ? 'h-full w-full object-contain'
-              : 'h-full w-full object-contain transition-opacity duration-500',
+            'h-full w-full object-contain',
+            !bare && 'transition-opacity duration-500',
             isLoading ? 'opacity-0' : 'opacity-100',
             imageClassName,
           )}

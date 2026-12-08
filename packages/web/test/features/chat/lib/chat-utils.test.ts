@@ -162,7 +162,6 @@ describe('chatUtils.extractBuildsFromHistory', () => {
         phase: 'done',
         flowName: 'Lead triage',
         tagline: 'Say goodbye to copy-pasting leads',
-        iconName: 'users',
         flowId: 'flow_42',
         steps: [{ id: 'trigger', label: 'Trigger', status: 'done' }],
         updatedAt: '2026-01-01T00:05:00.000Z',

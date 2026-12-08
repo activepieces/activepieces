@@ -14,6 +14,7 @@ import {
   ThinkingStep,
   chatPartUtils,
 } from '@/features/chat/lib/chat-types';
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 
 import {
   platformWriteOutcome,
@@ -36,7 +37,12 @@ export function buildMessageBlocks({
   isStreaming: boolean;
   toolCallMeta: Record<string, ToolCallMeta>;
   claimedBuildIds: ReadonlySet<string>;
-}): { blocks: MessageBlock[]; hasContent: boolean; sources: SourceItem[] } {
+}): {
+  blocks: MessageBlock[];
+  hasContent: boolean;
+  sources: SourceItem[];
+  approvalShowingId: string | undefined;
+} {
   const result: MessageBlock[] = [];
   let currentThinking: (MessageBlock & { kind: 'thinking' }) | null = null;
   let hasText = false;
@@ -109,7 +115,7 @@ export function buildMessageBlocks({
     const toolCallId = chatPartUtils.getToolCallId(p);
     if (!toolCallId) return;
 
-    if (toolName === 'ap_platform_write') {
+    if (toolName === PLATFORM_TOOLS.write) {
       const outcome = platformWriteOutcome.of(p);
       if (!outcome && !toolCallMeta[toolCallId]?.approvedPreview) return;
       if (outcome) {
@@ -318,6 +324,7 @@ export function buildMessageBlocks({
     blocks: groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming)),
     hasContent: hasText,
     sources,
+    approvalShowingId,
   };
 }
 
@@ -368,16 +375,6 @@ export function isLiveThinking({
   isOpen: boolean;
 }): boolean {
   return isStreaming && !isOpen && blockIndex === blockCount - 1;
-}
-
-export function isCardGroupOpenByDefault({
-  cards,
-  toolCallMeta,
-}: {
-  cards: OutcomeCardBlock[];
-  toolCallMeta: Record<string, ToolCallMeta>;
-}): boolean {
-  return countFailedReceipts({ cards, toolCallMeta }) > 0;
 }
 
 function pickBatchProgress({

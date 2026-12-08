@@ -1,6 +1,8 @@
 import { AdminChangeText, AdminChangeValue } from '@activepieces/core-utils';
 import { ColorName, PROJECT_COLOR_PALETTE } from '@activepieces/shared';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
+
+import { formatUtils } from '@/lib/format-utils';
 
 import { adminChangeFormat } from '../../lib/admin-change-format';
 
@@ -56,11 +58,11 @@ function plain(value: AdminChangeValue): string {
     case 'switch':
       return value.on ? t('On') : t('Off');
     case 'number':
-      return value.value.toLocaleString();
+      return formatUtils.formatNumber(value.value);
     case 'limit':
       return value.value === null
         ? t('No limit')
-        : value.value.toLocaleString();
+        : formatUtils.formatNumber(value.value);
     case 'secret':
       return `••••${value.last4}`;
     case 'time':
@@ -93,7 +95,7 @@ function relative(at: string): string {
     'second',
     1,
   ];
-  return new Intl.RelativeTimeFormat(undefined, {
+  return new Intl.RelativeTimeFormat(i18next.language, {
     numeric: 'auto',
   }).format(Math.round(seconds / unit[1]), unit[0]);
 }

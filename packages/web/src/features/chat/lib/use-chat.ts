@@ -35,6 +35,7 @@ import { useChatStoreApi, useChatStoreContext } from './chat-store-context';
 import { ChatUIMessage, QuickRepliesData, chatPartUtils } from './chat-types';
 import { ChatModelPick, chatUtils } from './chat-utils';
 import { pageContextUtils } from './page-context';
+import { PLATFORM_TOOLS } from './platform-api-pages';
 import { useStreamingReducer } from './use-streaming-reducer';
 
 function applyQuickRepliesToStore({
@@ -108,12 +109,12 @@ const TOOL_GATES_WITHOUT_A_PIECE = new Set([
   'ap_update_agent',
   'ap_add_agent_tool',
   'ap_remove_agent_tool',
-  'ap_platform_write',
+  PLATFORM_TOOLS.write,
 ]);
 
 function canAsk(preview: ActionPreviewEvent): boolean {
   return (
-    preview.actionName !== 'ap_platform_write' ||
+    preview.actionName !== PLATFORM_TOOLS.write ||
     preview.adminChange !== undefined
   );
 }

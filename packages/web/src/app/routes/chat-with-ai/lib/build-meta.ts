@@ -1,6 +1,8 @@
 import { BuildPlanEvent } from '@activepieces/shared';
 import { t } from 'i18next';
 
+import { cardMeta } from '../components/chat-ui/card-meta';
+
 import { rowsAreFlows } from './rows-are-flows';
 
 export function buildMeta({
@@ -21,14 +23,12 @@ export function buildMeta({
       (s) => !!s.flowId && s.status === 'failed',
     ).length;
     return flows
-      ? [
+      ? cardMeta.join([
           t('{count, plural, =1 {1 new flow} other {# new flows}}', {
             count: build.steps.filter((s) => !!s.flowId).length,
           }),
           failed > 0 && t('{count} failed', { count: failed }),
-        ]
-          .filter(Boolean)
-          .join(' · ')
+        ]) ?? ''
       : t('New flow · {count, plural, =1 {1 step} other {# steps}}', {
           count: total,
         });
