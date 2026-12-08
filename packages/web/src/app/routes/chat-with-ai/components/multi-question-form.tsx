@@ -21,7 +21,10 @@ import { CardFooter } from './chat-ui/card-footer';
 import { ChoiceCustomRow, ChoiceRow } from './chat-ui/choice-row';
 import { StatusCard } from './chat-ui/status-card';
 import { OptionIcon } from './question-inputs/question-icon';
-import { RichQuestionInput } from './question-inputs/rich-question-input';
+import {
+  inputMeta,
+  RichQuestionInput,
+} from './question-inputs/rich-question-input';
 
 const MAX_ICON_GRID_LABEL = 24;
 const FOCUS_TARGETS = [
@@ -208,6 +211,7 @@ export const MultiQuestionForm = forwardRef<
       : q.type === 'multi_choice'
       ? t('Pick any')
       : null,
+    inputMeta(q, values[step]),
   ]
     .filter((part) => part !== null)
     .join(' · ');
@@ -291,6 +295,7 @@ export const MultiQuestionForm = forwardRef<
               <RichQuestionInput
                 question={q}
                 fieldId={fieldId}
+                labelId={titleId}
                 displayValue={answers[step] ?? ''}
                 value={values[step]}
                 onChange={setRichAnswer}
