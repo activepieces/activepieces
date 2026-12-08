@@ -2,7 +2,6 @@ import { apId } from '@activepieces/core-utils'
 import { FlowStatus, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import { distributedStore } from '../../../../src/app/database/redis-connections'
 import { jobQueue } from '../../../../src/app/workers/job-queue/job-queue'
 import { payloadOffloader } from '../../../../src/app/workers/payload-offloader'
 import { db } from '../../../helpers/db'
@@ -48,24 +47,6 @@ describe('Slack redelivery of one app event', () => {
         await deliver({ envelope, retryNum: '1' })
 
         expect(await countWebhookJobs({ flowId, atLeast: 1 })).toBe(1)
-    })
-
-    it('queues one run when the queued marker fails to save and Slack retries', async () => {
-        const { flowId, teamId } = await createSlackListener()
-        const envelope = slackEnvelope({ teamId, eventId: `Ev${apId()}` })
-        const put = distributedStore.put.bind(distributedStore)
-        vi.spyOn(distributedStore, 'put').mockImplementation(async (key, value, ttl) => {
-            if (key.startsWith('app-event-queued:')) {
-                throw new Error('redis write failed')
-            }
-            return put(key, value, ttl)
-        })
-
-        await deliver({ envelope })
-        await countWebhookJobs({ flowId, atLeast: 1 })
-        await deliver({ envelope, retryNum: '1' })
-
-        expect(await countWebhookJobs({ flowId, atLeast: 2 })).toBe(1)
     })
 
     it('queues one run per distinct event_id', async () => {

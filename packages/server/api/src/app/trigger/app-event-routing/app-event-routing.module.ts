@@ -11,7 +11,6 @@ import { FastifyBaseLogger, FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
-import { distributedLock, distributedStore } from '../../database/redis-connections'
 import { flowService } from '../../flows/flow/flow.service'
 import { domainHelper } from '../../helper/domain-helper'
 import { rejectedPromiseHandler } from '../../helper/promise-handler'
@@ -117,31 +116,19 @@ export const appEventRoutingController: FastifyPluginAsyncZod = async (
                 identifierValue,
             })
             const eventId = providerEventId({ body: request.body })
-            const eventsQueue = listeners.map(async (listener) => {
-                if (isNil(eventId)) {
-                    return queueRun({ listener, payload, log: request.log })
-                }
-                const queuedKey = `app-event-queued:${pieceUrl}:${listener.flowId}:${eventId}`
-                return distributedLock(request.log).runExclusive({
-                    key: `${queuedKey}:lock`,
-                    timeoutInSeconds: REDELIVERY_LOCK_TIMEOUT_SECONDS,
-                    fn: async () => {
-                        if (!isNil(await distributedStore.get(queuedKey))) {
-                            request.log.info({ flow: { id: listener.flowId }, appEvent: { id: eventId } }, '[AppEventRoutingController#event] skipped a redelivered event')
-                            return
-                        }
-                        await queueRun({ listener, payload, jobId: `app-event-${pieceUrl}-${listener.flowId}-${eventId}`, log: request.log })
-                        await distributedStore.put(queuedKey, true, REDELIVERY_WINDOW_SECONDS)
-                    },
-                })
-            })
+            const eventsQueue = listeners.map(async (listener) => queueRun({
+                listener,
+                payload,
+                deduplicationId: isNil(eventId) ? null : `app-event-${pieceUrl}-${listener.flowId}-${eventId}`,
+                log: request.log,
+            }))
             rejectedPromiseHandler(Promise.all(eventsQueue), request.log)
             return requestReply.status(StatusCodes.OK).send({})
         },
     )
 }
 
-async function queueRun({ listener, payload, jobId, log }: QueueRunParams): Promise<void> {
+async function queueRun({ listener, payload, deduplicationId, log }: QueueRunParams): Promise<void> {
     const requestId = apId()
     const flow = await flowService(log).getOne({ id: listener.flowId, projectId: listener.projectId })
     if (isNil(flow)) {
@@ -157,8 +144,8 @@ async function queueRun({ listener, payload, jobId, log }: QueueRunParams): Prom
     )
     const platformId = await projectService(log).getPlatformId(listener.projectId)
     const jobPayload = await payloadOffloader.offloadPayload(log, payload, listener.projectId, platformId)
-    await jobQueue(log).add({
-        id: jobId ?? requestId,
+    const job = await jobQueue(log).add({
+        id: requestId,
         type: JobType.ONE_TIME,
         data: {
             platformId,
@@ -173,7 +160,11 @@ async function queueRun({ listener, payload, jobId, log }: QueueRunParams): Prom
             flowVersionIdToRun,
             execute: flow.status === FlowStatus.ENABLED,
         },
+        ...(isNil(deduplicationId) ? {} : { deduplication: { id: deduplicationId, ttlMs: REDELIVERY_WINDOW_MS } }),
     })
+    if (!isNil(job) && job.id !== requestId) {
+        log.info({ flow: { id: listener.flowId }, job: { id: job.id } }, '[AppEventRoutingController#event] skipped a redelivered event')
+    }
 }
 
 function providerEventId({ body }: { body: unknown }): string | null {
@@ -183,12 +174,11 @@ function providerEventId({ body }: { body: unknown }): string | null {
     return body.event_id
 }
 
-const REDELIVERY_WINDOW_SECONDS = 60 * 60
-const REDELIVERY_LOCK_TIMEOUT_SECONDS = 30
+const REDELIVERY_WINDOW_MS = 60 * 60 * 1000
 
 type QueueRunParams = {
     listener: { flowId: string, projectId: string }
     payload: EventPayload
-    jobId?: string
+    deduplicationId: string | null
     log: FastifyBaseLogger
 }
