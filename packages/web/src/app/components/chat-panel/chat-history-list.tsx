@@ -159,18 +159,34 @@ export function ChatHistoryList({
     isFetchingNextPage,
     isFetchNextPageError,
   });
+  const searchingRef = useRef(false);
+  const loadOlderWhileSearching = () => {
+    fetchNextPage({ cancelRefetch: false })
+      .then((result) => {
+        if (searchingRef.current && result.hasNextPage && !result.isError) {
+          loadOlderWhileSearching();
+        }
+      })
+      .catch(() => undefined);
+  };
   const loadOlder = () => {
+    if (searchingRef.current) {
+      loadOlderWhileSearching();
+      return;
+    }
     fetchNextPage().catch(() => undefined);
   };
-
-  useEffect(() => {
-    if (searching && older === 'available' && !isFetching) {
-      fetchNextPage().catch(() => undefined);
+  const search = (next: string) => {
+    const startsSearch = !searchingRef.current && next.trim().length > 0;
+    searchingRef.current = next.trim().length > 0;
+    setQuery(next);
+    if (startsSearch && older === 'available') {
+      loadOlderWhileSearching();
     }
-  }, [searching, older, isFetching, fetchNextPage]);
+  };
 
   const searchShown =
-    isLoading || chatHistoryUtils.showsSearch({ total: all.length, query });
+    !isLoading && chatHistoryUtils.showsSearch({ total: all.length, query });
 
   return (
     <nav
@@ -189,11 +205,11 @@ export function ChatHistoryList({
                 value={query}
                 aria-label={t('Search chats')}
                 placeholder={t('Search chats')}
-                onChange={setQuery}
+                onChange={search}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape' && query) {
                     event.stopPropagation();
-                    setQuery('');
+                    search('');
                   }
                 }}
               />
@@ -431,7 +447,7 @@ function RowStatus({
         <svg
           viewBox="0 0 16 16"
           aria-hidden
-          className="size-4 animate-spin text-accent-9"
+          className="size-4 animate-spin text-accent-9 motion-reduce:animate-none"
         >
           <circle
             cx="8"
@@ -524,4 +540,4 @@ function HistorySkeleton({ rows = SKELETON_WIDTHS.length }: { rows?: number }) {
 }
 
 const LOAD_MORE_OFFSET_PX = 200;
-const SKELETON_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/4', 'w-2/5', 'w-3/5', 'w-1/2'];
+const SKELETON_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/4', 'w-2/5', 'w-3/5', 'w-7/12'];
