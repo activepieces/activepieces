@@ -16,7 +16,7 @@ export const rateLimitModule: FastifyPluginAsyncZod = FastifyPlugin(
             await app.register(RateLimitPlugin, {
                 global: false,
                 keyGenerator: (req) => networkUtils.extractClientRealIp(req, system.get(AppSystemProp.CLIENT_REAL_IP_HEADER)),
-                redis: await redisConnections.create(),
+                redis: await redisConnections.createWithErrorLog(),
             })
         }
     },
