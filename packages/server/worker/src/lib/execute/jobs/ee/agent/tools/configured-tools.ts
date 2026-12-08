@@ -8,7 +8,7 @@ import { AgentEventEmitter, extractUserFacingError, isSuccessResult, receiptTitl
 export const MAX_BATCH_SIZE = 100
 const MAX_CONFIGURED_TOOL_CALLS = 50
 export const MAX_IDENTICAL_ACTION_FAILURES = 2
-export async function executeBatchAction({ executeTool, eventEmitter, toolCallId, pieceName, actionName, items, description }: {
+export async function executeBatchAction({ executeTool, eventEmitter, toolCallId, pieceName, actionName, items, description, abortSignal }: {
     executeTool: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
     eventEmitter: AgentEventEmitter
     toolCallId: string
@@ -16,6 +16,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     actionName: string
     items: Record<string, unknown>[]
     description?: string
+    abortSignal?: AbortSignal
 }): Promise<unknown> {
     const total = items.length
     const label = description ?? `Processing ${total} ${total === 1 ? 'item' : 'items'}`
@@ -49,7 +50,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     const chunks = chunk(items, CONCURRENCY_LIMIT)
     let itemOffset = 0
     for (const batch of chunks) {
-        if (stoppedEarly) break
+        if (stoppedEarly || abortSignal?.aborted) break
         const batchResults = await Promise.all(
             batch.map(async (item, offset) => {
                 const idx = itemOffset + offset
@@ -80,6 +81,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
         pushProgress({ done: stoppedEarly || itemOffset >= items.length })
     }
 
+    const aborted = abortSignal?.aborted === true && results.length < total
     const failureSummary = failed > 0
         ? results
             .filter((r) => !r.success)
@@ -93,17 +95,18 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
         completed: results.length,
         succeeded,
         failed,
-        done: true,
+        done: !aborted,
         results,
     }
 
     const skipped = total - results.length
+    const stopReason = aborted ? 'the user stopped it' : `${CONSECUTIVE_FAILURE_LIMIT} consecutive failures`
 
     return {
         content: [{
             type: 'text',
-            text: `Batch complete: ${succeeded}/${total} succeeded, ${failed} failed.`
-                + (skipped > 0 ? ` Stopped early after ${CONSECUTIVE_FAILURE_LIMIT} consecutive failures (${skipped} items skipped).` : '')
+            text: `Batch ${aborted ? 'stopped' : 'complete'}: ${succeeded}/${total} succeeded, ${failed} failed.`
+                + (skipped > 0 ? ` Stopped early because ${stopReason} (${skipped} items skipped).` : '')
                 + (failed > 0 ? `\n\nFailed items:\n${failureSummary}` : ''),
         }],
         batchProgress,

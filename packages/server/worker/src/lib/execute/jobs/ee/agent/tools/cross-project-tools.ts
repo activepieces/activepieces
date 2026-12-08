@@ -200,6 +200,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         actionName: toolInput.actionName,
                         items: toolInput.items!,
                         description: toolInput.description,
+                        abortSignal: options.abortSignal,
                     })
                 }
                 const rawResult = await executeTool('ap_execute_action', toolInput)
