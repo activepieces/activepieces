@@ -56,7 +56,7 @@ export const webflow = createPiece({
 			props: {
 				url: {
 					description: 'Full URL, or a path relative to https://api.webflow.com',
-					placeholder: '/sites',
+					placeholder: '/v2/sites',
 				},
 			},
 		}),
