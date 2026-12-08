@@ -94,11 +94,11 @@ export function ChatBottomBar({
   if (pendingActionPreview) {
     const toolCallId = pendingActionPreview.toolCallId;
     skip = {
-      label: t('Skipped running {name}', {
-        name: pendingActionPreview.adminChange
-          ? adminChangeFormat.text(pendingActionPreview.adminChange.headline)
-          : pendingActionPreview.actionDisplayName,
-      }),
+      label: pendingActionPreview.adminChange
+        ? adminChangeFormat.skipped(pendingActionPreview.adminChange)
+        : t('Skipped running {name}', {
+            name: pendingActionPreview.actionDisplayName,
+          }),
       run: () => rejectGate(toolCallId, { restoreOnFailure: false }),
       blocked: false,
     };

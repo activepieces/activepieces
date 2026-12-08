@@ -279,6 +279,29 @@ describe('buildMessageBlocks approved action', () => {
     );
   });
 
+  it('keeps an approved admin change card in place, working, while the write runs', () => {
+    const { blocks } = buildMessageBlocks({
+      parts: [
+        {
+          type: 'tool-ap_platform_write',
+          toolCallId: 'mail',
+          state: 'input-available',
+          input: { method: 'DELETE', path: '/api/v1/api-keys/k1' },
+        },
+      ] as unknown as ChatUIMessage['parts'],
+      isStreaming: true,
+      toolCallMeta: {
+        mail: { approvedPreview: preview },
+      } as unknown as Record<string, ToolCallMeta>,
+      claimedBuildIds: new Set(),
+    });
+    const cards = blocks.filter((b) => b.kind === 'card-skeleton');
+    expect(cards).toHaveLength(1);
+    expect(cards[0].kind === 'card-skeleton' && cards[0].preview).toEqual(
+      preview,
+    );
+  });
+
   it('shows the receipt card of an email once it is sent, live or after a reload', () => {
     for (const isStreaming of [true, false]) {
       const { blocks } = buildMessageBlocks({
