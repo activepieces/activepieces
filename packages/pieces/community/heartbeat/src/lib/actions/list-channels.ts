@@ -18,11 +18,12 @@ export const listChannelsAction = createAction({
   props: {
     type: Property.StaticDropdown({
       displayName: 'Type',
+      description: 'Empty: every channel type.',
       required: false,
       options: {
         disabled: false,
         options: [
-          { label: 'Posts (threads)', value: 'POSTS' },
+          { label: 'Posts', value: 'POSTS' },
           { label: 'Chat', value: 'CHAT' },
           { label: 'Voice', value: 'VOICE' },
         ],
