@@ -261,5 +261,8 @@
   "description": "Create online forms and surveys",
   "triggers.new_submission.description": "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.",
   "triggers.new_submission.displayName": "New Submission",
-  "triggers.new_submission.props.formId.displayName": "Form"
+  "triggers.new_submission.props.formId.description": "The form whose new submissions start this flow.",
+  "triggers.new_submission.props.formId.displayName": "Form",
+  "triggers.new_submission.props.info.description": "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.",
+  "triggers.new_submission.props.info.displayName": "Markdown"
 }
