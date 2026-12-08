@@ -164,7 +164,11 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     'POST /api/v1/platform-model-tiers/reorder': async ({ platformId, body }) => {
         const tiers = await liveTiers(platformId)
         const byId = new Map(tiers.map((tier) => [tier.id, tierName(tier)]))
-        const order = (body.tierIds as string[]).map((id) => byId.get(id) ?? kit.refuse('Every tier id must be a live tier on this platform. Read GET /v1/platform-model-tiers first.'))
+        const tierIds = body.tierIds as string[]
+        const order = tierIds.map((id) => byId.get(id) ?? kit.refuse('Every tier id must be a live tier on this platform. Read GET /v1/platform-model-tiers first.'))
+        if (tierIds.length !== tiers.length || new Set(tierIds).size !== tierIds.length) {
+            kit.refuse('Reorder must list every tier exactly once. Read GET /v1/platform-model-tiers first.')
+        }
         return summary({
             risk: 'cosmetic', page: '/platform/ai/tiers', verb: text(k.verbSave), changes: true,
             headline: text(k.reorderTiers), done: text(k.reorderedTiers),
