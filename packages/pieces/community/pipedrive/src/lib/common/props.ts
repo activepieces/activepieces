@@ -730,10 +730,6 @@ export const dealCommonProps = {
 					label: 'Lost',
 					value: 'lost',
 				},
-				{
-					label: 'Deleted',
-					value: 'deleted',
-				},
 			],
 		},
 	}),
