@@ -50,6 +50,7 @@ import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
 import { CardSkeleton } from './card-skeletons';
+import { AnsweredCard } from './chat-ui/answered-card';
 import { ChatLine } from './chat-ui/chat-line';
 import { ChatStatusIcon } from './chat-ui/chat-status';
 import { ConnectionPickerCard } from './connection-picker-card';
@@ -78,7 +79,6 @@ const ACTION_BUTTON_CLASS =
 
 const EMPTY_BUILD_IDS: ReadonlySet<string> = new Set();
 const RISE_PX = 4;
-const SLIDE_PX = 8;
 const MIN_SHOWN_TOOL_MS = 1000;
 
 export const AssistantMessage = memo(function AssistantMessage({
@@ -801,42 +801,11 @@ function DisplayToolCard({
           ? (toolOutput['answers'] as string)
           : undefined;
       if (!answersText) return null;
-      return <AnsweredQuestionsCard answersText={answersText} />;
+      return <AnsweredCard pairs={parseAnswerPairs(answersText)} />;
     }
     default:
       return null;
   }
-}
-
-function AnsweredQuestionsCard({ answersText }: { answersText: string }) {
-  const pairs = useMemo(() => parseAnswerPairs(answersText), [answersText]);
-  const reduced = useReducedMotion();
-  if (pairs.length === 0) return null;
-
-  return (
-    <motion.div
-      className="flex justify-end my-2"
-      initial={{ opacity: 0, x: reduced ? 0 : SLIDE_PX }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: MOTION.move, ease: MOTION.easeOut }}
-    >
-      <div className="max-w-[80%] bg-gray-3 rounded-xl rounded-br-md px-4 py-3 space-y-3">
-        {pairs.map((pair, i) => (
-          <div key={i} className="space-y-0.5">
-            <p className="text-sm font-semibold">
-              {t('Q{number}. {question}', {
-                number: i + 1,
-                question: pair.question,
-              })}
-            </p>
-            <p className="text-sm">
-              {t('→ {answer}', { answer: pair.answer })}
-            </p>
-          </div>
-        ))}
-      </div>
-    </motion.div>
-  );
 }
 
 const noop = () => undefined;
