@@ -4,8 +4,12 @@ import { CSSProperties, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 import { batchScrollEnd } from './batch-scroll-end';
+import { fieldText } from './field-text';
 
-export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
+export function BatchApprovalTable({
+  samples,
+  labels,
+}: BatchApprovalTableProps) {
   const columns = unionKeys(samples);
   const [metrics, setMetrics] = useState<TableMetrics | null>(null);
   const [openRows, setOpenRows] = useState<Set<number>>(new Set());
@@ -94,13 +98,13 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
                   <th
                     key={column}
                     scope="col"
-                    title={column}
+                    title={fieldText.label({ key: column, labels })}
                     className={cn(
                       'sticky top-0 truncate bg-gray-2 px-3 py-2.5 text-start text-[13px] leading-5 font-medium text-gray-11',
                       i === 0 ? 'start-0 z-20 border-e border-gray-4' : 'z-10',
                     )}
                   >
-                    {column}
+                    {fieldText.label({ key: column, labels })}
                   </th>
                 ))}
               </tr>
@@ -123,7 +127,7 @@ export function BatchApprovalTable({ samples }: BatchApprovalTableProps) {
                     }}
                   >
                     {columns.map((column, i) => {
-                      const text = cellText(row[column]);
+                      const text = fieldText.value(row[column]);
                       const Cell = i === 0 ? 'button' : 'div';
                       return (
                         <td
@@ -216,11 +220,6 @@ function unionKeys(samples: Record<string, unknown>[]): string[] {
   return keys;
 }
 
-function cellText(value: unknown): string {
-  if (value == null) return '';
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
 const OPENED_ROWS = 6;
 const BORDER_HEIGHT = 2;
 const OTHER_COLUMN_WIDTH = 120;
@@ -230,6 +229,7 @@ const FIRST_COLUMN_CLASS = 'w-[160px] @min-[480px]:w-[220px]';
 
 type BatchApprovalTableProps = {
   samples: Record<string, unknown>[];
+  labels?: Record<string, string>;
 };
 
 type TableMetrics = {

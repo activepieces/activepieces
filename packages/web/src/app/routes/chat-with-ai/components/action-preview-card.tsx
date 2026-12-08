@@ -34,6 +34,12 @@ function ActionPreviewBody({
   const { summary } = piecesHooks.usePieceSummary({
     name: normalizePieceName(preview.pieceName),
   });
+  const { pieceModel } = piecesHooks.usePiece({
+    name: normalizePieceName(preview.pieceName),
+    version: undefined,
+    enabled: !!preview.pieceName && !!preview.actionName,
+  });
+  const labels = propLabels(pieceModel?.actions[preview.actionName]?.props);
 
   const samples = preview.batchSamples ?? [];
   const totalCount = preview.batchCount ?? samples.length;
@@ -77,10 +83,13 @@ function ActionPreviewBody({
       />
 
       {preview.isBatch
-        ? samples.length > 0 && <BatchApprovalTable samples={samples} />
+        ? samples.length > 0 && (
+            <BatchApprovalTable samples={samples} labels={labels} />
+          )
         : entries.length > 0 && (
             <KeyValueWell
               entries={entries}
+              labels={labels}
               className="max-h-[min(50vh,24rem)]"
             />
           )}
@@ -182,3 +191,13 @@ type ActionPreviewCardProps = {
   onRun: () => void;
   onCancel: () => void;
 };
+
+function propLabels(
+  props: Record<string, { displayName?: string }> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(props ?? {}).flatMap(([key, prop]) =>
+      prop.displayName ? [[key, prop.displayName]] : [],
+    ),
+  );
+}

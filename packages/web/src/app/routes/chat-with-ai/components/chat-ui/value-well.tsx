@@ -6,7 +6,13 @@ import { cn } from '@/lib/utils';
 
 import { HtmlPreview } from '../previews/html-preview';
 
-export function KeyValueWell({ entries, className }: KeyValueWellProps) {
+import { fieldText } from './field-text';
+
+export function KeyValueWell({
+  entries,
+  labels,
+  className,
+}: KeyValueWellProps) {
   return (
     <div
       className={cn(
@@ -15,14 +21,18 @@ export function KeyValueWell({ entries, className }: KeyValueWellProps) {
       )}
     >
       {entries.map(([key, value]) => (
-        <ValueRow key={key} label={key} value={value} />
+        <ValueRow
+          key={key}
+          label={fieldText.label({ key, labels })}
+          value={value}
+        />
       ))}
     </div>
   );
 }
 
 function ValueRow({ label, value }: { label: string; value: unknown }) {
-  const text = formatValue(value);
+  const text = fieldText.value(value);
   const html = typeof value === 'string' && looksLikeHtml(value);
   const [expanded, setExpanded] = useState(false);
   const { overflowing, ref } = useOverflow(!expanded);
@@ -132,27 +142,8 @@ function looksLikeHtml(value: string): boolean {
   return trimmed.startsWith('<') && /<\/?[a-z!][\s\S]*>/i.test(trimmed);
 }
 
-function formatValue(value: unknown): string {
-  if (value == null) return '';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  if (Array.isArray(value) && value.every(isScalar)) {
-    return value.map(String).join(', ');
-  }
-  return JSON.stringify(value);
-}
-
-function isScalar(value: unknown): boolean {
-  return (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
-}
-
 type KeyValueWellProps = {
   entries: Array<[string, unknown]>;
+  labels?: Record<string, string>;
   className?: string;
 };

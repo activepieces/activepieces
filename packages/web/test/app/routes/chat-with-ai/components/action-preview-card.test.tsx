@@ -13,7 +13,16 @@ vi.mock('i18next', () => ({
     key.replace(/\{(\w+)\}/g, (_, name) => String(vars?.[name] ?? '')),
 }));
 vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
-  piecesHooks: { usePieceSummary: () => ({ summary: undefined }) },
+  piecesHooks: {
+    usePieceSummary: () => ({ summary: undefined }),
+    usePiece: () => ({
+      pieceModel: {
+        actions: {
+          send_email: { props: { receiver: { displayName: 'To' } } },
+        },
+      },
+    }),
+  },
 }));
 
 describe('ActionPreviewCard footer', () => {
@@ -107,6 +116,39 @@ describe('ActionPreviewCard values', () => {
     expect(
       screen.getAllByRole('row').some((row) => row.hasAttribute('inert')),
     ).toBe(false);
+  });
+});
+
+describe('ActionPreviewCard fields', () => {
+  it("names fields by the piece's own labels or in plain words, with file names and Yes/No values", () => {
+    renderCard({
+      input: {
+        receiver: 'ben@acme.com',
+        body_text: 'Hi Ben',
+        attachments: [{ name: 'digest.pdf', size: 248000 }],
+        draft: false,
+      },
+    });
+
+    for (const text of ['To', 'Body text', 'Attachments', 'digest.pdf', 'No']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.queryByText('receiver')).toBeNull();
+    expect(screen.queryByText(/size/)).toBeNull();
+  });
+
+  it('heads batch columns with plain labels', () => {
+    renderCard({
+      actionDisplayName: 'Create contact',
+      isBatch: true,
+      batchCount: 2,
+      batchSamples: [{ first_name: 'Ada', vip: true }],
+    });
+
+    expect(
+      screen.getByRole('columnheader', { name: 'First name' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Yes')).toBeTruthy();
   });
 });
 

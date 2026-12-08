@@ -29,12 +29,7 @@ export function ChatStatusIcon({ status, className }: ChatStatusIconProps) {
 
 export function ChatStatusText({ status, children }: ChatStatusTextProps) {
   return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center gap-1.5',
-        children === undefined && '@chat-md/chat:min-w-19',
-      )}
-    >
+    <span className="flex shrink-0 items-center justify-end gap-1.5 @chat-md/chat:min-w-19">
       <ChatStatusIcon status={status} />
       <span
         className={cn(
