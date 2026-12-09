@@ -4,6 +4,7 @@ import {
     FlowStatus,
     ListWorkerGroupFlowsRequest,
     ListWorkerGroupProjectsRequest,
+    Project,
     WorkerGroupFlowAssignment,
     WorkerGroupFlowAssignmentPage,
     WorkerGroupMoveResult,
@@ -283,7 +284,7 @@ async function applyFlowAssignment({ platformId, flowIds, workerGroupId, log }: 
     }
 }
 
-async function findProjectsOrThrow({ platformId, projectIds }: { platformId: string, projectIds: string[] }) {
+async function findProjectsOrThrow({ platformId, projectIds }: { platformId: string, projectIds: string[] }): Promise<Pick<Project, 'id' | 'workerGroupId'>[]> {
     const uniqueProjectIds = [...new Set(projectIds)]
     const projects = (await Promise.all(chunk(uniqueProjectIds, MAX_IDS_PER_QUERY).map((ids) => projectRepo().find({
         select: ['id', 'workerGroupId'],
