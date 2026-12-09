@@ -18,11 +18,20 @@ export const xeroGetContact = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.contact,
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['tenant_id', 'contact_id'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     contact_id: Property.ShortText({
       displayName: 'Contact ID',
-      description: 'The Xero ContactID (a GUID). Use Find Contact to get it.',
+      description: 'The Xero ContactID. Use Find Contact to get it.',
       required: true,
     }),
   },

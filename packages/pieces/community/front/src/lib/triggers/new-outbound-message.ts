@@ -2,56 +2,21 @@ import {
   createTrigger,
   TriggerStrategy,
   Property,
-  StaticPropsValue,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  HttpMethod,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
 import { frontAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { FrontEventFilter, frontEventPoller } from '../common/event-poller';
 
 const props = {
   inbox_id: Property.ShortText({
     displayName: 'Inbox ID',
-    description: 'The ID of the inbox to monitor for new inbound messages.',
+    description: 'The ID of the inbox to monitor for new outbound messages.',
     required: false,
   }),
 };
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof frontAuth>, StaticPropsValue<typeof props>> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    // Fetch outbound and out_reply message events
-    let query = `q[types]=outbound`;
-    if (propsValue.inbox_id) {
-      query += `&q[inboxes]=${propsValue.inbox_id}`;
-    }
-    const limit = 15;
-    const response = await makeRequest(
-      auth,
-      HttpMethod.GET,
-      `/events?${query}&limit=${limit}`
-    );
-    const events = response._results || [];
-    const outboundMessages: any[] = [];
-
-    for (const event of events) {
-      // Only include new events since last fetch
-      const emittedAtMs = Math.floor(Number(event.emitted_at) * 1000);
-      if (!lastFetchEpochMS || emittedAtMs > lastFetchEpochMS) {
-        outboundMessages.push({
-          epochMilliSeconds: emittedAtMs,
-          data: event,
-        });
-      }
-    }
-    return outboundMessages;
-  },
-};
+function buildFilter(propsValue: { inbox_id?: string | null }): FrontEventFilter {
+  return { types: ['outbound', 'out_reply'], inboxId: propsValue.inbox_id ?? undefined };
+}
 
 export const newOutboundMessage = createTrigger({
   auth: frontAuth,
@@ -198,15 +163,16 @@ export const newOutboundMessage = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    return await frontEventPoller.test({ auth: context.auth, filter: buildFilter(context.propsValue) });
   },
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, context);
+    await frontEventPoller.onEnable({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue), isRepublish: context.isRepublish });
   },
   async onDisable(context) {
-    await pollingHelper.onDisable(polling, context);
+    await frontEventPoller.onDisable({ store: context.store, isRepublish: context.isRepublish });
   },
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    return await frontEventPoller.poll({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue) });
   },
 });
+

@@ -63,7 +63,7 @@ const extractClientRealIp = (request: FastifyRequest, clientIpHeader: string | u
     if (isNil(clientIpHeader)) {
         return request.ip
     }
-    return request.headers[clientIpHeader] as string
+    return request.headers[clientIpHeader.toLowerCase()] as string
 }
 
 const clientIp = (request: FastifyRequest): string => {
