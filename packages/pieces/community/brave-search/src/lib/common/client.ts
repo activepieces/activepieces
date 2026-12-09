@@ -313,6 +313,8 @@ class BraveSearchApiError extends Error {
   }
 }
 
+export const braveBaseUrl = BASE_URL;
+
 export const braveApi = {
   get,
   buildQuery,

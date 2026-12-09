@@ -10,7 +10,7 @@ export const muteUser = createAction({
   name: 'mute_user',
   classification: 'WRITE',
   displayName: 'Mute User',
-  description: 'Mute a Bluesky account (private)',
+  description: 'Mute a Bluesky account privately',
   audience: 'both',
   outputSchema: muteOutputSchema,
   aiMetadata: {
@@ -19,7 +19,7 @@ export const muteUser = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.actorProperty({ description: 'Handle (alice.bsky.social), DID or profile link of the account to mute.' }),
+    actor: blueskyProps.actorProperty({ description: 'Handle, DID or profile link of the account to mute.' }),
   },
   async run({ auth, propsValue }) {
     blueskyRefs.parseActorInput(propsValue.actor);

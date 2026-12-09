@@ -97,9 +97,9 @@ describe('New Blog Post behaviour (Both)', () => {
         expect(await trigger.run(ctx({ store }))).toEqual([])
     })
 
-    it('test() returns the newest posts, oldest to newest', async () => {
+    it('test() returns the newest posts, newest first', async () => {
         draft({ id: 'older' })
         draft({ id: 'newest' })
-        expect(ids(await trigger.test(ctx({ store: memoryStore() }))).at(-1)).toBe('newest')
+        expect(ids(await trigger.test(ctx({ store: memoryStore() }))).at(0)).toBe('newest')
     })
 })

@@ -468,6 +468,13 @@ import { AddAiUsageTables1878000000000 } from './migration/postgres/187800000000
 import { AddReplaceAppConnectionPermission1879000000000 } from './migration/postgres/1879000000000-AddReplaceAppConnectionPermission'
 import { AddImportNudgeShownAtToUserMemory1880000000000 } from './migration/postgres/1880000000000-AddImportNudgeShownAtToUserMemory'
 import { ClearAiUsageCopiedFromSharedCustomers1881000000000 } from './migration/postgres/1881000000000-ClearAiUsageCopiedFromSharedCustomers'
+import { AddCustomPiecesEnabledToPlatformPlan1882000000000 } from './migration/postgres/1882000000000-AddCustomPiecesEnabledToPlatformPlan'
+import { AddEmailDomainAndSsoProviderTables1883000000000 } from './migration/postgres/1883000000000-AddEmailDomainAndSsoProviderTables'
+import { BackfillEmailDomainFromPlatform1884000000000 } from './migration/postgres/1884000000000-BackfillEmailDomainFromPlatform'
+import { AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000 } from './migration/postgres/1885000000000-AddMultipleEmailDomainsEnabledToPlatformPlan'
+import { TurnOffPlatformAdminWriteForMcpClients1886000000000 } from './migration/postgres/1886000000000-TurnOffPlatformAdminWriteForMcpClients'
+import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
+import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/postgres/1888000000000-AddEmbeddedWithToKnowledgeBaseChunk'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
@@ -963,6 +970,13 @@ export const getMigrations = (): (new () => Migration)[] => {
         AddReplaceAppConnectionPermission1879000000000,
         AddImportNudgeShownAtToUserMemory1880000000000,
         ClearAiUsageCopiedFromSharedCustomers1881000000000,
+        AddCustomPiecesEnabledToPlatformPlan1882000000000,
+        AddEmailDomainAndSsoProviderTables1883000000000,
+        BackfillEmailDomainFromPlatform1884000000000,
+        AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000,
+        TurnOffPlatformAdminWriteForMcpClients1886000000000,
+        BackfillSsoProviderFromPlatform1887000000000,
+        AddEmbeddedWithToKnowledgeBaseChunk1888000000000,
     ]
     return migrations
 }
@@ -983,7 +997,7 @@ export const createPostgresDataSource = (): DataSource => {
             type: 'postgres',
             url,
             ssl: getSslConfig(),
-            ...spreadIfDefined('poolSize', system.get(AppSystemProp.POSTGRES_POOL_SIZE)),
+            ...spreadIfDefined('poolSize', system.getNumber(AppSystemProp.POSTGRES_POOL_SIZE)),
             ...migrationConfig,
             ...commonProperties,
         })
@@ -1005,7 +1019,7 @@ export const createPostgresDataSource = (): DataSource => {
         password,
         database,
         ssl: getSslConfig(),
-        ...spreadIfDefined('poolSize', system.get(AppSystemProp.POSTGRES_POOL_SIZE)),
+        ...spreadIfDefined('poolSize', system.getNumber(AppSystemProp.POSTGRES_POOL_SIZE)),
         ...commonProperties,
         ...migrationConfig,
         extra: {
