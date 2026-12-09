@@ -15,7 +15,7 @@ export const createOrUpdateContact = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Creates a Constant Contact contact, or updates the one with the same email, and adds it to 1-50 lists. It acts as a sign-up form: it sets email permission to explicit (or pending_confirmation) and RE-SUBSCRIBES a contact who unsubscribed (and restores a deleted contact with that email, with its old lists), so only use it when the person has consented to receive email. To edit an existing contact without touching consent, use Update Contact (AI). Repeating it with the same email updates the same contact.',
+      'Creates a Constant Contact contact, or updates the one with the same email, and adds it to 1-50 lists. It acts as a sign-up form: it sets email permission to explicit (or pending_confirmation) and RE-SUBSCRIBES a contact who unsubscribed (and restores a deleted contact with that email, with its old lists), so only use it when the person has consented to receive email. To edit an existing contact without touching consent, use the Update Contact action (update_contact_ai), which keeps the email permission. Repeating it with the same email updates the same contact.',
     idempotent: true,
   },
   outputSchema: upsertContactOutputSchema,

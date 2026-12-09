@@ -14,6 +14,16 @@ import { listContactListsAiAction } from '../src/lib/actions/ai/list-contact-lis
 import { getEmailCampaignStatsAiAction } from '../src/lib/actions/ai/get-email-campaign-stats';
 import { createContactListAiAction } from '../src/lib/actions/ai/create-contact-list';
 import { deleteContactAiAction } from '../src/lib/actions/ai/delete-contact';
+import { addTagsToContactsAiAction } from '../src/lib/actions/ai/add-tags-to-contacts';
+import { removeContactsFromListAiAction } from '../src/lib/actions/ai/remove-contacts-from-list';
+import { removeTagsFromContactsAiAction } from '../src/lib/actions/ai/remove-tags-from-contacts';
+import { createTagAiAction } from '../src/lib/actions/ai/create-tag';
+import { getActivityStatusAiAction } from '../src/lib/actions/ai/get-activity-status';
+import { getContactAiAction } from '../src/lib/actions/ai/get-contact';
+import { getEmailCampaignAiAction } from '../src/lib/actions/ai/get-email-campaign';
+import { listTagsAiAction } from '../src/lib/actions/ai/list-tags';
+import { listCustomFieldsAiAction } from '../src/lib/actions/ai/list-custom-fields';
+import { constantContact } from '../src/index';
 
 beforeEach(() => stubTransport());
 afterEach(() => {
@@ -194,6 +204,90 @@ function stubTransport(): void {
   vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(undefined);
   vi.spyOn(ccTransport, 'sleep').mockResolvedValue(undefined);
 }
+
+describe('piece registration', () => {
+  test('src/index registers every human action, every ai action, the custom API call and the 3 triggers', () => {
+    const actions = constantContact.actions();
+    for (const action of constantContactAiActions) {
+      expect(actions[action.name]).toBe(action);
+    }
+    for (const name of ['create_or_update_contact', 'find_contact', 'update_contact', 'add_contact_to_list', 'remove_contact_from_list', 'add_tag_to_contact', 'delete_contact', 'custom_api_call']) {
+      expect(actions[name]).toBeDefined();
+    }
+    expect(Object.keys(constantContact.triggers()).sort()).toEqual(['contact_unsubscribed', 'new_contact', 'updated_contact']);
+  });
+});
+
+describe('activity ai actions send the right kind and ids', () => {
+  const ACTIVITY_DONE = { status: 201, body: { activity_id: 'act-1', state: 'completed', activity_errors: [] } };
+  test('add_tags_to_contacts_ai posts contacts_taggings_add with tag_ids', async () => {
+    const seen = route({ routes: { 'POST /v3/activities/contacts_taggings_add': ACTIVITY_DONE } });
+    await addTagsToContactsAiAction.run(ctx({ propsValue: { contacts: CONTACT_ID, tag_ids: LIST_A } }));
+    expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID] }, tag_ids: [LIST_A] });
+  });
+  test('remove_tags_from_contacts_ai posts contacts_taggings_remove with tag_ids', async () => {
+    const seen = route({ routes: { 'POST /v3/activities/contacts_taggings_remove': ACTIVITY_DONE } });
+    await removeTagsFromContactsAiAction.run(ctx({ propsValue: { contacts: CONTACT_ID, tag_ids: LIST_A } }));
+    expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID] }, tag_ids: [LIST_A] });
+  });
+  test('remove_contacts_from_list_ai posts remove_list_memberships with list_ids, never add', async () => {
+    const seen = route({ routes: { 'POST /v3/activities/remove_list_memberships': ACTIVITY_DONE } });
+    await removeContactsFromListAiAction.run(ctx({ propsValue: { contacts: CONTACT_ID, list_ids: LIST_B } }));
+    expect(seen.map((call) => call.key)).toEqual(['POST /v3/activities/remove_list_memberships']);
+    expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID] }, list_ids: [LIST_B] });
+  });
+  test('the same email in two cases costs one lookup', async () => {
+    const seen = route({
+      routes: {
+        'GET /v3/contacts': { status: 200, body: { contacts: [{ contact_id: CONTACT_ID, email_address: { address: 'a@b.co' } }] } },
+        'POST /v3/activities/add_list_memberships': ACTIVITY_DONE,
+      },
+    });
+    await addContactsToListAiAction.run(ctx({ propsValue: { contacts: 'A@b.co, a@b.co', list_ids: LIST_A } }));
+    expect(seen.filter((call) => call.key === 'GET /v3/contacts')).toHaveLength(1);
+  });
+});
+
+describe('read and create ai actions', () => {
+  test('create_tag_ai posts the name and returns the tag', async () => {
+    const seen = route({ routes: { 'POST /v3/contact_tags': { status: 201, body: { tag_id: LIST_A, name: 'VIP' } } } });
+    expect(await createTagAiAction.run(ctx({ propsValue: { name: 'VIP' } }))).toEqual({ tag_id: LIST_A, name: 'VIP' });
+    expect(seen[0].body).toEqual({ name: 'VIP' });
+  });
+  test('get_activity_status_ai reads the activity by id', async () => {
+    const seen = route({ routes: { [`GET /v3/activities/${FIELD_A}`]: { status: 200, body: { activity_id: FIELD_A, state: 'processing' } } } });
+    expect(await getActivityStatusAiAction.run(ctx({ propsValue: { activity_id: FIELD_A } }))).toEqual({ activity_id: FIELD_A, state: 'processing' });
+    expect(seen[0].key).toBe(`GET /v3/activities/${FIELD_A}`);
+  });
+  test('get_contact_ai reads the contact by id', async () => {
+    const seen = route({ routes: { [`GET /v3/contacts/${CONTACT_ID}`]: { status: 200, body: { contact_id: CONTACT_ID } } } });
+    expect(await getContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID } }))).toEqual({ contact_id: CONTACT_ID });
+    expect(seen[0].key).toBe(`GET /v3/contacts/${CONTACT_ID}`);
+  });
+  test('get_email_campaign_ai reads the campaign by id', async () => {
+    const seen = route({ routes: { [`GET /v3/emails/${LIST_A}`]: { status: 200, body: { campaign_id: LIST_A } } } });
+    expect(await getEmailCampaignAiAction.run(ctx({ propsValue: { campaign_id: LIST_A } }))).toEqual({ campaign_id: LIST_A });
+    expect(seen[0].key).toBe(`GET /v3/emails/${LIST_A}`);
+  });
+  test('list_tags_ai maps limit and include_count', async () => {
+    const seen = route({ routes: { 'GET /v3/contact_tags': { status: 200, body: { tags: [{ tag_id: LIST_A }] } } } });
+    expect(await listTagsAiAction.run(ctx({ propsValue: { include_count: 'yes', limit: '20' } }))).toEqual({ tags: [{ tag_id: LIST_A }], next_cursor: null });
+    expect(seen[0].query.get('limit')).toBe('20');
+    expect(seen[0].query.get('include_count')).toBe('true');
+  });
+  test('list_custom_fields_ai maps limit', async () => {
+    const seen = route({ routes: { 'GET /v3/contact_custom_fields': { status: 200, body: { custom_fields: [] } } } });
+    expect(await listCustomFieldsAiAction.run(ctx({ propsValue: { limit: '100' } }))).toEqual({ custom_fields: [], next_cursor: null });
+    expect(seen[0].query.get('limit')).toBe('100');
+  });
+});
+
+describe('text inputs reject lists and objects', () => {
+  test('update_contact_ai fails on a first name mapped to a list instead of dropping it', async () => {
+    route({ routes: {} });
+    await expect(updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: ['Jane'], last_name: 'Doe' } }))).rejects.toThrow('Expected a text value but got a list');
+  });
+});
 
 function route({ routes }: { routes: Record<string, Reply | Reply[]> }): Seen[] {
   const seen: Seen[] = [];

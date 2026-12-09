@@ -247,6 +247,28 @@ describe('contact polling', () => {
     expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:32:00Z'), maxItems: 100 })).toEqual([]);
   });
 
+  test('a rescan second holding more than 50000 contacts fails with the disable and re-enable message instead of skipping them', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+    const burstAt = Date.parse('2026-11-10T08:58:00.000Z');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        const after = Date.parse(url.searchParams.get('created_after') ?? '');
+        const before = Date.parse(url.searchParams.get('created_before') ?? '');
+        const total = burstAt >= after && burstAt < before ? 50_001 : 0;
+        const offset = Number(url.searchParams.get('cursor') ?? '0');
+        const page = Array.from({ length: Math.max(0, Math.min(500, total - offset)) }, (_, index) => ({ contact_id: `s${offset + index}`, created_at: '2026-11-10T08:58:00.000Z' }));
+        const next = offset + 500 < total ? { _links: { next: { href: `/v3/contacts?limit=500&cursor=${offset + 500}` } } } : {};
+        return new Response(JSON.stringify({ contacts: page, ...next }), { status: 200 });
+      }),
+    );
+    await expect(contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:01:00Z'), maxItems: 100 })).rejects.toThrow(
+      'more than 50000 contacts share the second after',
+    );
+    expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:00:00.000Z');
+  });
+
   test('test() falls back from the last hour to the last week when the hour is empty', async () => {
     const { store } = memoryStore({});
     const seen = route({ routes: { 'GET /v3/contacts': [{ status: 200, body: { contacts: [] } }, { status: 200, body: { contacts: [{ contact_id: 'w1', created_at: '2026-11-05T09:00:00Z' }] } }] } });

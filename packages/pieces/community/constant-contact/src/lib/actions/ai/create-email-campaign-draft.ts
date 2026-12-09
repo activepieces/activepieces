@@ -24,7 +24,7 @@ export const createEmailCampaignDraftAiAction = createAction({
     from_name: aiProps.text({ displayName: 'From Name', description: 'Sender name, up to 100 characters.', required: true }),
     from_email: aiProps.text({ displayName: 'From Email', description: 'A CONFIRMED sender address of the account.', required: true }),
     reply_to_email: aiProps.text({ displayName: 'Reply-To Email', description: 'A CONFIRMED sender address of the account.', required: true }),
-    html_content: aiProps.text({ displayName: 'HTML Content', description: 'Full HTML, up to 150,000 characters, with [[trackingImage]] inside <body>.', required: true }),
+    html_content: aiProps.longText({ displayName: 'HTML Content', description: 'Full HTML, up to 150,000 characters, with [[trackingImage]] inside <body>.', required: true }),
     preheader: aiProps.text({ displayName: 'Preheader', description: 'Optional preview text, up to 200 characters.' }),
   },
   async run({ auth, propsValue }) {

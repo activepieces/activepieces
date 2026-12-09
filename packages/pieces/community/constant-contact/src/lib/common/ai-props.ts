@@ -62,7 +62,7 @@ function emailList({ value, label, max }: { value: unknown; label: string; max: 
 }
 
 async function resolveContactIds({ accessToken, value, label }: { accessToken: string; value: unknown; label: string }): Promise<string[]> {
-	const refs = [...new Set(ccInput.textList(value))];
+	const refs = [...new Map(ccInput.textList(value).map((ref): [string, string] => [ref.toLowerCase(), ref])).values()];
 	if (refs.length === 0) {
 		throw new Error(`${label} is required.`);
 	}
@@ -121,8 +121,10 @@ export const aiProps = {
 		}),
 	text: ({ displayName, description, required = false }: { displayName: string; description: string; required?: boolean }) =>
 		Property.ShortText({ displayName, description, required }),
+	longText: ({ displayName, description, required = false }: { displayName: string; description: string; required?: boolean }) =>
+		Property.LongText({ displayName, description, required }),
 	customFieldsJson: () =>
-		Property.Json({
+		Property.LongText({
 			displayName: 'Custom Fields',
 			description: 'Optional JSON object keyed by custom_field_id (UUID from List Custom Fields), such as {"<custom_field_id>": "Gold"}. Values are text, at most 255 characters.',
 			required: false,

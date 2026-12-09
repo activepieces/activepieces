@@ -8,7 +8,7 @@ function optionalText(value: unknown): string | undefined {
 		return undefined;
 	}
 	if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-		return undefined;
+		throw new Error(`Expected a text value but got ${Array.isArray(value) ? 'a list' : 'an object'}. Map a single value, not a list or object.`);
 	}
 	const text = String(value).trim();
 	return text === '' ? undefined : text;
@@ -144,9 +144,10 @@ function customFieldsFromDynamic(value: unknown): CustomFieldValue[] {
 	if (!ccData.isRecord(value)) {
 		return [];
 	}
-	return Object.entries(value)
+	const entries = Object.entries(value)
 		.map(([fieldId, raw]) => customFieldValue({ fieldId, raw, label: 'Custom Fields' }))
 		.filter((entry): entry is CustomFieldValue => entry !== undefined);
+	return [...new Map(entries.map((entry): [string, CustomFieldValue] => [entry.custom_field_id, entry])).values()];
 }
 
 function mergeCustomFields({ json, dynamic }: { json: CustomFieldValue[]; dynamic: CustomFieldValue[] }): CustomFieldValue[] {
@@ -196,7 +197,7 @@ function hasChanges(changes: ContactChanges): boolean {
 }
 
 async function listOptions({ accessToken, key, path, idKey }: { accessToken: string; key: string; path: string; idKey: string }): Promise<{ label: string; value: string }[]> {
-	const items = await ccClient.listAll({ accessToken, path, key, operation: `load ${key}`, query: { limit: DROPDOWN_PAGE_SIZE }, maxItems: DROPDOWN_MAX_ITEMS });
+	const items = await ccClient.listAll({ accessToken, path, key, operation: `load ${key}`, query: { limit: DROPDOWN_PAGE_SIZE }, maxItems: DROPDOWN_MAX_ITEMS, deadlineMs: PROPS_DEADLINE_MS });
 	return items
 		.map((item: UnknownRecord) => ({ label: ccData.textAt({ value: item, key: 'name' }) ?? '', value: ccData.textAt({ value: item, key: idKey }) ?? '' }))
 		.filter((option) => option.value !== '')
@@ -234,6 +235,7 @@ const ANNIVERSARY = /^(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$
 const PHONE_KINDS: readonly string[] = ['home', 'work', 'mobile', 'other'];
 const ADDRESS_KINDS: readonly string[] = ['home', 'work', 'other'];
 const DROPDOWN_PAGE_SIZE = 500;
+const PROPS_DEADLINE_MS = 40_000;
 const DROPDOWN_MAX_ITEMS = 5000;
 
 export const ccInput = {
@@ -304,6 +306,7 @@ export const ccProps = {
 					operation: 'load custom fields',
 					query: { limit: 100 },
 					maxItems: 1000,
+					deadlineMs: PROPS_DEADLINE_MS,
 				});
 				const entries = fields
 					.map((field) => ({ id: ccData.textAt({ value: field, key: 'custom_field_id' }), label: ccData.textAt({ value: field, key: 'label' }), type: ccData.textAt({ value: field, key: 'type' }) }))

@@ -189,8 +189,9 @@ async function rescanBehind({
 				throw error;
 			}
 			if (oneSecond) {
-				reached = segmentEnd;
-				segmentEnd = to;
+				throw new Error(
+					`Constant Contact ${config.operation}: more than ${SAME_SECOND_MAX_ITEMS} contacts share the second after ${new Date(reached).toISOString()}, so the trigger cannot page past them. Disable and re-enable the trigger to skip this batch.`,
+				);
 			} else {
 				segmentEnd = reached + Math.floor((segmentEnd - reached) / 2);
 			}
