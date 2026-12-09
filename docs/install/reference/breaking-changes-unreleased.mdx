@@ -21,6 +21,14 @@ After you upgrade:
 
 - Agents that used Web Search as a tool: switch to Search the Web.
 
+#### AltTextify 0.3.0: Generate Image Alt Text returns a new output
+
+**Generate Image Alt Text** used to return AltTextify's raw response. From AltTextify 0.3.0 it returns `asset_id` (the stored image's ID, which Get Alt Text and Delete Image accept; when the step cannot find the stored record it is the job ID and `note` says so), `job_id`, `alt_text` as one string (several alt texts are joined with a new line), `created_at` and `note`. Other fields of the raw response are no longer returned.
+
+#### What you need to do
+
+- If a later step maps a field other than `asset_id`, `alt_text` or `created_at` from Generate Image Alt Text, or reads `alt_text` as a list, update that mapping after upgrading the step.
+
 #### Capsule CRM 0.2.0: existing actions are no longer AI agent tools, and Create/Update Contact return the contact itself
 
 The 10 existing Capsule CRM actions (Create Contact, Update Contact, Create Opportunity, Update Opportunity, Create Project, Create Task, Add Note to Entity, Find Contact, Find Opportunity, Find Project) are now shown only in the flow builder. AI agents and MCP clients get the new Capsule CRM agent tools instead (Search Contacts, Create Person, Create Organisation, Update Contact, Create Opportunity, Add Note, Create Task and others).
