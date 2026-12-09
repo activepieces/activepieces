@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import type { AppBskyFeedPost, AtpAgent } from '@atproto/api';
 import { blueskyAuth } from '../common/auth';
 import { createPostOutputSchema } from '../output-schemas';
@@ -26,47 +26,66 @@ export const createPost = createAction({
     language: blueskyProps.simpleLanguageDropdown,
     imageUrls: blueskyProps.imageUrlsProperty,
     imageDescriptions: blueskyProps.imageDescriptionsProperty,
+    mediaInfo: Property.MarkDown({
+      value: 'Add one kind of media. A video wins over images, and images over a link card.',
+      variant: MarkdownVariant.INFO,
+    }),
     videoUrl: Property.ShortText({
       displayName: 'Video URL',
-      description: 'Link to a video file (MP4, max 50 MB). Bluesky only accepts videos from accounts with a verified email address.',
+      description: 'Link to an MP4 up to 50 MB. Needs a verified email on Bluesky.',
+      placeholder: 'https://example.com/video.mp4',
       required: false,
     }),
     videoAltText: Property.LongText({
       displayName: 'Video Description',
-      description: 'Describe the video for accessibility',
+      description: 'Alt text for the video.',
       required: false,
     }),
     videoCaptions: Property.Array({
       displayName: 'Video Captions',
-      description: 'Caption file URLs in WebVTT (.vtt) format (optional)',
+      description: 'Links to WebVTT (.vtt) caption files.',
       required: false,
     }),
     videoCaptionLanguage: Property.ShortText({
       displayName: 'Video Caption Language',
-      description: 'Language code of the caption files, for example en or de. Defaults to en.',
+      description: 'Language code of the caption files.',
       required: false,
       defaultValue: 'en',
     }),
     linkUrl: blueskyProps.linkUrlProperty,
     replyToPost: blueskyProps.replyToPostProperty,
     quotePostUrl: Property.ShortText({
-      displayName: 'Quote Post URL',
-      description: 'Link or at:// URI of a post to quote (embed) in this post. Works together with images, video or a link.',
+      displayName: 'Quote Post',
+      description: 'Link to a post to embed, or its at:// URI.',
+      placeholder: 'https://bsky.app/profile/…/post/3kq…',
       required: false,
     }),
     threadContent: Property.Array({
       displayName: 'Thread Posts',
-      description: 'Create additional connected posts. Each must be 300 characters or fewer.',
+      description: 'Follow-up posts, each up to 300 characters.',
       required: false,
     }),
     additionalHashtags: Property.ShortText({
       displayName: 'Hashtags',
-      description: 'Add hashtags (e.g., tech,bluesky). At most 8.',
+      description: 'Comma-separated, up to 8. They count toward the 300.',
+      placeholder: 'tech, bluesky',
       required: false,
     }),
     contentWarnings: blueskyProps.contentWarningDropdown,
     audience: blueskyProps.audienceDropdown,
   },
+  propertyGroups: [
+    { key: 'post', display: 'section', label: 'Post', icon: 'text', props: ['text', 'language', 'contentWarnings', 'additionalHashtags'] },
+    {
+      key: 'media',
+      display: 'section',
+      label: 'Media',
+      icon: 'paperclip',
+      props: ['mediaInfo', 'imageUrls', 'imageDescriptions', 'videoUrl', 'videoAltText', 'videoCaptions', 'videoCaptionLanguage', 'linkUrl'],
+    },
+    { key: 'replyQuote', display: 'section', label: 'Reply or Quote', icon: 'reply', props: ['replyToPost', 'quotePostUrl'] },
+    { key: 'thread', display: 'section', label: 'Thread', icon: 'reply-all', props: ['threadContent'] },
+  ],
   async run({ auth, propsValue }) {
     const {
       text,

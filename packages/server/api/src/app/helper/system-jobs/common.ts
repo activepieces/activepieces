@@ -64,6 +64,10 @@ type ToolSearchReindexSystemJobData = {
     scope: { type: 'all' } | { type: 'platform', platformId: PlatformId }
 }
 
+type RunBackgroundMigrationsSystemJobData = {
+    expectedMigrations?: string[]
+}
+
 type SystemJobDataMap = {
     [SystemJobName.PIECES_ANALYTICS]: Record<string, never>
     [SystemJobName.PIECES_SYNC]: Record<string, never>
@@ -81,7 +85,7 @@ type SystemJobDataMap = {
     [SystemJobName.AI_USAGE_COPY]: Record<string, never>
     [SystemJobName.AI_USAGE_RETENTION]: Record<string, never>
     [SystemJobName.WAITPOINT_DEADLINE_SWEEP]: Record<string, never>
-    [SystemJobName.RUN_BACKGROUND_MIGRATIONS]: Record<string, never>
+    [SystemJobName.RUN_BACKGROUND_MIGRATIONS]: RunBackgroundMigrationsSystemJobData
     [SystemJobName.AUDIT_LOG_RETENTION]: Record<string, never>
     [SystemJobName.TRIAL_SEAT_GRACE_SWEEP]: Record<string, never>
 }

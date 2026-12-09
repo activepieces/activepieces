@@ -18,7 +18,7 @@ export const listCustomFieldsAction = createAction({
     idempotent: true,
   },
   props: {
-    accountId: dripProps.accountId(),
+    accountId: dripProps.accountId({ advanced: false }),
   },
   outputSchema: dripOutputSchemas.stringList,
   async run({ auth, propsValue }) {

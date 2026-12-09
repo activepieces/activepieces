@@ -16,6 +16,8 @@
   "Tables": "Tables",
   "Query": "Requête",
   "Arguments": "Arguments",
+  "Output Format": "Format de sortie",
+  "File Options": "Options du fichier",
   "SQL Query": "Requête SQL",
   "Parameters": "Paramètres",
   "Rows": "Lignes",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "Liste des tables à créer dans la base de données",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "Veuillez utiliser $1, $2, etc. pour les requêtes paramétrées pour éviter l'injection SQL.",
   "Arguments to be used in the query": "Arguments à utiliser dans la requête",
+  "Return rows inline, or write them to a file (best for large results).": "Retourner les lignes en ligne, ou les écrire dans un fichier (idéal pour les grands résultats).",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "Un objet JSON mappant chaque nom de table à ses lignes, par ex. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Les colonnes proviennent des clés des lignes et les types sont détectés à partir des valeurs ; un objet imbriqué reste une seule colonne STRUCT, interrogée avec la notation pointée (meta.city). Chaque table nécessite au moins une ligne.",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "Une instruction SQL DuckDB sur les tables ci-dessus, par ex. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Mettez entre guillemets doubles les noms de table ou de colonne qui ne sont pas des identifiants simples.",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "Un tableau JSON de valeurs liées à $1, $2, … dans la requête, dans l’ordre, par ex. [\"IN\", 10, null]. Chaînes, nombres, booléens ou null.",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "Un tableau JSON d’objets de ligne. Peut être vide.",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "Noms de colonnes qui identifient un doublon, par ex. [\"email\"]. Laissez vide pour traiter uniquement les lignes parfaitement identiques comme des doublons.",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "Quelle occurrence de chaque groupe de doublons conserver, par position dans les lignes. Par défaut : la première.",
+  "Rows (default)": "Lignes (par défaut)",
+  "JSON file": "Fichier JSON",
+  "CSV file": "Fichier CSV",
   "First": "Première",
   "Last": "Dernière"
 }

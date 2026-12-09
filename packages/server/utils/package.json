@@ -17,7 +17,6 @@
     "@ai-sdk/amazon-bedrock": "5.0.38",
     "@ai-sdk/otel": "1.0.44",
     "@ai-sdk/anthropic": "4.0.25",
-    "@ai-sdk/azure": "4.0.26",
     "@ai-sdk/google": "4.0.29",
     "@ai-sdk/openai": "4.0.25",
     "@ai-sdk/openai-compatible": "3.0.18",
