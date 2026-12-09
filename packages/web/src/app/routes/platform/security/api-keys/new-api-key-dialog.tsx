@@ -77,6 +77,7 @@ export const NewApiKeyDialog = ({
     }
     reset();
     form.reset();
+    if (nextOpen) setApiKey(undefined);
     setOpen(nextOpen);
   };
 
@@ -124,10 +125,7 @@ export const NewApiKeyDialog = ({
             <DialogFooter>
               <Button
                 variant={'secondary'}
-                onClick={() => {
-                  setApiKey(undefined);
-                  setOpen(false);
-                }}
+                onClick={() => setOpen(false)}
                 type="button"
               >
                 {t('Done')}

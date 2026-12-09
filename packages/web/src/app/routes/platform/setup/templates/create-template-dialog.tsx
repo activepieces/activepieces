@@ -25,13 +25,13 @@ import {
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { templateUtils } from '@/features/flows';
 import { templatesApi } from '@/features/templates';
 import { userHooks } from '@/hooks/user-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { Textarea } from '../../../../../components/ui/textarea';
 
+import { readTemplateFile } from './read-template-file';
 import { templateErrors } from './template-errors';
 
 const CreateFlowTemplateSchema = z.object({
@@ -53,6 +53,7 @@ export const CreateTemplateDialog = ({
   onDone: () => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const { data: currentUser } = userHooks.useCurrentUser();
   const form = useForm<CreateFlowTemplateSchema>({
     defaultValues: {
@@ -139,7 +140,7 @@ export const CreateTemplateDialog = ({
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
             <FormField
               name="displayName"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="name" showRequiredIndicator>
                     {t('Name')}
@@ -148,6 +149,7 @@ export const CreateTemplateDialog = ({
                     {...field}
                     required
                     id="name"
+                    aria-invalid={!!fieldState.error}
                     data-testid="create-template-name-input"
                     placeholder={t('Template Name')}
                   />
@@ -203,29 +205,31 @@ export const CreateTemplateDialog = ({
             />
             <FormField
               name="template"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="template" showRequiredIndicator>
                     {t('Template')}
                   </Label>
                   <Input
+                    key={fileInputKey}
                     type="file"
                     accept=".json"
                     onChange={(e) => {
-                      e.target.files &&
-                        e.target.files[0].text().then((text) => {
-                          const flowTemplate = templateUtils.extractFlow(text);
-                          if (flowTemplate) {
-                            field.onChange(flowTemplate);
-                          } else {
-                            form.setError('template', {
-                              message: t('Invalid JSON'),
-                            });
-                          }
-                        });
+                      readTemplateFile(e.currentTarget.files, {
+                        onTemplate: (template) => {
+                          form.clearErrors('template');
+                          field.onChange(template);
+                        },
+                        onError: (message) => {
+                          setFileInputKey((key) => key + 1);
+                          form.resetField('template');
+                          form.setError('template', { message });
+                        },
+                      });
                     }}
                     required
                     id="template"
+                    aria-invalid={!!fieldState.error}
                     data-testid="create-template-file-input"
                     placeholder={t('Template')}
                   />

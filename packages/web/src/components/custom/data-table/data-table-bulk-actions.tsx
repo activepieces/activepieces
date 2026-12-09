@@ -33,14 +33,8 @@ export function DataTableBulkActions<TData>({
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
           >
-            <div className="flex items-center gap-3 bg-panel border rounded-xl shadow-lg p-2">
-              {actions.map((action, index) => (
-                <React.Fragment key={index}>
-                  {action.render(selectedRows, resetSelection)}
-                </React.Fragment>
-              ))}
-              <div className="border-l h-6 mx-1" />
-              <span className="text-sm text-gray-11">
+            <div className="flex items-center bg-panel border rounded-xl shadow-lg py-2 pl-1 pr-1.5">
+              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12">
                 {t('{count} selected', { count: selectedRows.length })}
               </span>
               <Button
@@ -50,6 +44,14 @@ export function DataTableBulkActions<TData>({
               >
                 <X className="h-4 w-4" />
               </Button>
+              <div className="border-l h-6 mx-2" />
+              <div className="flex items-center gap-1.5">
+                {actions.map((action, index) => (
+                  <React.Fragment key={index}>
+                    {action.render(selectedRows, resetSelection)}
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
           </motion.div>
         )}

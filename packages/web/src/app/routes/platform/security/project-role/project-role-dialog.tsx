@@ -1,4 +1,9 @@
-import { ErrorCode, ProjectRole, RoleType } from '@activepieces/core-utils';
+import {
+  ErrorCode,
+  ProjectRole,
+  RoleType,
+  SAFE_STRING_PATTERN,
+} from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { MoreHorizontal, Pencil, Trash, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -23,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { FormError } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { internalErrorMessage } from '@/components/ui/sonner';
@@ -117,6 +123,7 @@ function RoleDialogBody({
   const [isEditingPermissions, setIsEditingPermissions] = useState(false);
   const [tab, setTab] = useState<RoleDialogTab>(initialTab);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [nameChecked, setNameChecked] = useState(false);
 
   const { platform } = platformHooks.useCurrentPlatform();
   const lockedFeature = useLockedFeature({
@@ -146,6 +153,10 @@ function RoleDialogBody({
     !samePermissions(permissions, projectRole?.permissions ?? []);
   const showsActions =
     isCreate || isDirty || (isEditingPermissions && tab === 'permissions');
+  const nameError =
+    name.trim().length > 0 && !new RegExp(SAFE_STRING_PATTERN).test(name.trim())
+      ? t("Names can't contain a dot or slash")
+      : null;
   const canSubmit =
     name.trim().length > 0 && !isSaving && (isCreate || isDirty);
   const footerNote = footerNoteFor({
@@ -162,6 +173,7 @@ function RoleDialogBody({
     setIsRenaming(false);
     setIsEditingPermissions(false);
     setSaveError(null);
+    setNameChecked(false);
   };
 
   const changeBase = (nextBase: RoleBase) => {
@@ -171,6 +183,10 @@ function RoleDialogBody({
 
   const submit = () => {
     setSaveError(null);
+    setNameChecked(true);
+    if (nameError) {
+      return;
+    }
     if (lockedFeature.locked && !isCreate) {
       lockedFeature.showLockedDialog();
       return;
@@ -217,6 +233,7 @@ function RoleDialogBody({
                 }}
                 placeholder={t('Role name')}
                 aria-label={t('Role name')}
+                aria-invalid={nameChecked && !!nameError}
                 data-testid="project-role-name-input"
                 className="max-w-xs"
               />
@@ -254,6 +271,11 @@ function RoleDialogBody({
                 {isBuiltIn ? t('Built in') : t('Custom')}
               </Badge>
             </DialogTitle>
+          )}
+          {nameChecked && nameError && (
+            <FormError formMessageId="project-role-name-error" role="alert">
+              {nameError}
+            </FormError>
           )}
           <DialogDescription className="sr-only">
             {isBuiltIn

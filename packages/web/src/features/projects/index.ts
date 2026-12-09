@@ -8,3 +8,4 @@ export {
   projectCollectionUtils,
   projectHooks,
 } from './stores/project-collection';
+export type { ProjectDeleteFailure } from './stores/project-collection';
