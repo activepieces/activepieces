@@ -9,7 +9,7 @@ export const addTagToContact = createAction({
   name: 'add_tag_to_contact',
   classification: 'WRITE',
   displayName: 'Add Tag to Contact',
-  description: 'Adds a tag to an existing contact. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish.',
+  description: 'Adds a tag to an existing contact. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish; if it is still running, the step succeeds with state processing in its output.',
   audience: 'human',
   aiMetadata: {
     description: 'Adds one tag to one existing Constant Contact contact.',

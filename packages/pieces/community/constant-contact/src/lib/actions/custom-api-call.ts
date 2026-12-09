@@ -28,7 +28,7 @@ function constantContactUrlOf(url: string): string {
   if (url === '') {
     throw new Error('URL is required.');
   }
-  if (url.split(/[/?#\\]/).some((part) => part === '..' || /^%2e%2e$/i.test(part) || part === '.')) {
+  if (url.split(/[/?#\\]/).some((part) => /^(\.|%2e){1,2}$/i.test(part))) {
     throw new Error('The URL must not contain "." or ".." segments.');
   }
   const isAbsolute = /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//') || url.startsWith('\\');

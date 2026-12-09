@@ -9,7 +9,7 @@ export const removeContactFromList = createAction({
   name: 'remove_contact_from_list',
   classification: 'WRITE',
   displayName: 'Remove Contact from List',
-  description: 'Removes a contact from a list. The contact itself is kept. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish.',
+  description: 'Removes a contact from a list. The contact itself is kept. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish; if it is still running, the step succeeds with state processing in its output.',
   audience: 'human',
   aiMetadata: {
     description: 'Removes one Constant Contact contact from one list; the contact is kept.',

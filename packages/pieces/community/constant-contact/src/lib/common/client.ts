@@ -193,7 +193,7 @@ async function listPage({ accessToken, path, key, operation, query, requiredScop
 	return { items: ccData.recordsAt({ value: response.body, key }), nextCursor: typeof cursor === 'string' ? cursor : null, body: response.body };
 }
 
-async function listAll({ accessToken, path, key, operation, query, requiredScope, maxItems }: CcListRequest & { maxItems: number }): Promise<UnknownRecord[]> {
+async function listAll({ accessToken, path, key, operation, query, requiredScope, maxItems, deadlineMs = LIST_ALL_DEADLINE_MS }: CcListRequest & { maxItems: number; deadlineMs?: number }): Promise<UnknownRecord[]> {
 	const startedAt = Date.now();
 	let pageQuery: CcQuery | undefined = query;
 	let items: UnknownRecord[] = [];
@@ -207,8 +207,8 @@ async function listAll({ accessToken, path, key, operation, query, requiredScope
 		if (items.length >= maxItems) {
 			throw new ConstantContactListCapError({ operation, maxItems });
 		}
-		if (Date.now() - startedAt > LIST_ALL_DEADLINE_MS) {
-			throw new Error(`Constant Contact ${operation}: listing took longer than ${LIST_ALL_DEADLINE_MS / 1000} seconds; stopped instead of returning a partial list.`);
+		if (Date.now() - startedAt > deadlineMs) {
+			throw new ConstantContactListDeadlineError({ operation, deadlineMs });
 		}
 		pageQuery = { ...query, ...next };
 	}
@@ -331,7 +331,7 @@ function mergeCustomFields({ current, changes }: { current: UnknownRecord; chang
 		pickDefined({ custom_field_id: field['custom_field_id'], value: field['value'], choice_ids: field['choice_ids'] }),
 	);
 	const changedIds = new Set(changes.map((change) => change.custom_field_id));
-	const merged = [...existing.filter((field) => !changedIds.has(String(field['custom_field_id']))), ...changes.map((change) => ({ ...change }))];
+	const merged = [...existing.filter((field) => !changedIds.has(String(field['custom_field_id']).toLowerCase())), ...changes.map((change) => ({ ...change }))];
 	if (merged.length > 25) {
 		throw new Error('Constant Contact accepts at most 25 custom field values per contact update.');
 	}
@@ -416,6 +416,13 @@ export class ConstantContactApiError extends Error {
 		this.status = status;
 		this.errorKey = errorKey;
 		this.responseBody = responseBody;
+	}
+}
+
+export class ConstantContactListDeadlineError extends Error {
+	constructor({ operation, deadlineMs }: { operation: string; deadlineMs: number }) {
+		super(`Constant Contact ${operation}: listing took longer than ${Math.round(deadlineMs / 1000)} seconds; stopped instead of returning a partial list.`);
+		this.name = 'ConstantContactListDeadlineError';
 	}
 }
 

@@ -140,15 +140,39 @@ describe('contact polling', () => {
     expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T10:01:00.000Z');
   });
 
-  test('more contacts than the cap inside one second throws and keeps the checkpoint', async () => {
-    const initial = { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] };
-    const { store, data } = memoryStore({ initial: { k: initial } });
+  test('more contacts than the cap inside one second are all returned once the window is one second wide', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
     windowedContacts({ contacts: Array.from({ length: 5 }, (_, index) => ({ contact_id: `c${index}`, created_at: '2026-11-10T09:00:00.400Z' })) });
-    await expect(
-      contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z'), maxItems: 4 }),
-    ).rejects.toThrow('more than 4 contacts share one second');
-    expect(data.get('k')).toEqual(initial);
-    expect(store.put).not.toHaveBeenCalled();
+    const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z'), maxItems: 4 });
+    expect(items.map((item) => item['contact_id']).sort()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4']);
+    expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.400Z'));
+  });
+
+  test('a burst inside the overlap drops the overlap before narrowing, so the checkpoint moves past it in one poll', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+    const burst = Array.from({ length: 6 }, (_, index) => ({ contact_id: `o${index}`, created_at: `2026-11-10T08:5${7 + (index % 2)}:00.000Z` }));
+    const fresh = [{ contact_id: 'n0', created_at: '2026-11-10T09:01:00.000Z' }];
+    windowedContacts({ contacts: [...burst, ...fresh] });
+    const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:02:00Z'), maxItems: 4 });
+    expect(items.map((item) => item['contact_id'])).toEqual(['n0']);
+    expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:02:00.000Z');
+  });
+
+  test('a poll that runs out of time keeps the checkpoint and stores a narrower window for the next poll', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+    windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: `2026-11-10T09:${10 + index}:00.000Z` })) });
+    let clock = Date.parse('2026-11-10T10:00:00Z');
+    const now = () => {
+      clock += 15_000;
+      return clock;
+    };
+    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 4 })).toEqual([]);
+    const state = contactPolling.readState(data.get('k'));
+    expect(state?.scanned_through).toBe('2026-11-10T09:00:00.000Z');
+    expect(state?.window_ms).toBeLessThan(60 * 60 * 1000);
+    const next = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:05:00Z'), maxItems: 4 });
+    expect(next).toEqual([]);
+    expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.000Z'));
   });
 
   test('test() reads a sample page and never touches the store', async () => {

@@ -23,10 +23,16 @@ function isoDateTime({ value, label }: { value: unknown; label: string }): strin
 		return undefined;
 	}
 	const candidate = ISO_DATE.test(text) ? `${text}T00:00:00Z` : text;
-	if (!ISO_DATE_TIME.test(candidate) || Number.isNaN(Date.parse(candidate))) {
+	if (!ISO_DATE_TIME.test(candidate) || Number.isNaN(Date.parse(candidate)) || !isCalendarDate(candidate.slice(0, 10))) {
 		throw new Error(`${label} must be an ISO 8601 date or date-time such as 2026-03-01 or 2026-03-01T09:00:00Z (got "${text.slice(0, 40)}").`);
 	}
 	return new Date(candidate).toISOString();
+}
+
+function isCalendarDate(text: string): boolean {
+	const [year, month, day] = text.split('-').map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function yesNo({ value, label }: { value: unknown; label: string }): boolean | undefined {
@@ -44,7 +50,7 @@ function yesNo({ value, label }: { value: unknown; label: string }): boolean | u
 }
 
 function emailList({ value, label, max }: { value: unknown; label: string; max: number }): string[] {
-	const emails = [...new Set(ccInput.textList(value))];
+	const emails = [...new Map(ccInput.textList(value).map((email): [string, string] => [email.toLowerCase(), email])).values()];
 	const invalid = emails.find((email) => !EMAIL.test(email));
 	if (invalid !== undefined) {
 		throw new Error(`${label}: "${invalid.slice(0, 80)}" is not an email address.`);

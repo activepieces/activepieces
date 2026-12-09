@@ -1,5 +1,5 @@
 import { Store } from '@activepieces/pieces-framework';
-import { CONTACT_INCLUDE, ConstantContactListCapError, ccClient } from './client';
+import { CONTACT_INCLUDE, ConstantContactListCapError, ConstantContactListDeadlineError, ccClient } from './client';
 import { UnknownRecord, ccData } from './types';
 
 function readState(raw: unknown): PollState | undefined {
@@ -7,7 +7,12 @@ function readState(raw: unknown): PollState | undefined {
 	if (scannedThrough === undefined || Number.isNaN(Date.parse(scannedThrough))) {
 		return undefined;
 	}
-	return { scanned_through: scannedThrough, recent: ccData.stringsAt({ value: raw, key: 'recent' }) };
+	const windowMs = ccData.numberAt({ value: raw, key: 'window_ms' });
+	return {
+		scanned_through: scannedThrough,
+		recent: ccData.stringsAt({ value: raw, key: 'recent' }),
+		...(windowMs !== undefined && windowMs >= MIN_WINDOW_MS ? { window_ms: Math.floor(windowMs) } : {}),
+	};
 }
 
 function eventTime({ contact, config }: { contact: UnknownRecord; config: ContactPollConfig }): string {
@@ -54,7 +59,12 @@ async function poll({
 		await store.put<PollState>(config.storeKey, { scanned_through: new Date(pollStart).toISOString(), recent: [] });
 		return [];
 	}
-	const { contacts, end } = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), pollStart, maxItems });
+	const window = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), windowMs: state.window_ms, pollStart, now, maxItems });
+	if (window.contacts === undefined) {
+		await store.put<PollState>(config.storeKey, { ...state, window_ms: window.windowMs });
+		return [];
+	}
+	const { contacts, end } = window;
 	const seen = new Set(state.recent);
 	const unseen = new Map(
 		contacts
@@ -69,7 +79,11 @@ async function poll({
 		...state.recent.filter((key) => epochOf(key.slice(key.indexOf('|') + 1)) >= recentCutoff),
 		...contacts.filter((contact) => epochOf(eventTime({ contact, config })) >= recentCutoff).map((contact) => eventKey({ contact, config })),
 	];
-	await store.put<PollState>(config.storeKey, { scanned_through: new Date(end).toISOString(), recent: [...new Set(recent)].slice(-MAX_RECENT_KEYS) });
+	await store.put<PollState>(config.storeKey, {
+		scanned_through: new Date(end).toISOString(),
+		recent: [...new Set(recent)].slice(-MAX_RECENT_KEYS),
+		...(window.windowMs === undefined ? {} : { window_ms: window.windowMs }),
+	});
 	return fresh;
 }
 
@@ -77,17 +91,23 @@ async function fetchWindow({
 	accessToken,
 	config,
 	scannedThrough,
+	windowMs,
 	pollStart,
+	now,
 	maxItems,
 }: {
 	accessToken: string;
 	config: ContactPollConfig;
 	scannedThrough: number;
+	windowMs: number | undefined;
 	pollStart: number;
+	now: () => number;
 	maxItems: number;
-}): Promise<{ contacts: UnknownRecord[]; end: number }> {
-	let start = scannedThrough - OVERLAP_MS;
-	let end = Math.max(pollStart, scannedThrough + 1);
+}): Promise<{ contacts: UnknownRecord[]; end: number; windowMs: number | undefined } | { contacts: undefined; windowMs: number }> {
+	let start = windowMs === undefined ? scannedThrough - OVERLAP_MS : scannedThrough;
+	let end = Math.max(Math.min(pollStart, windowMs === undefined ? pollStart : scannedThrough + windowMs), scannedThrough + 1);
+	let narrowed = windowMs !== undefined;
+	let cap = maxItems;
 	for (;;) {
 		try {
 			const contacts = await ccClient.listAll({
@@ -102,20 +122,27 @@ async function fetchWindow({
 					include: CONTACT_INCLUDE,
 					limit: PAGE_SIZE,
 				},
-				maxItems,
+				maxItems: cap,
+				deadlineMs: Math.max(pollStart + POLL_BUDGET_MS - now(), 1),
 			});
-			return { contacts, end };
+			return { contacts, end, windowMs: narrowed && end < pollStart ? Math.max((end - scannedThrough) * 2, MIN_WINDOW_MS) : undefined };
 		} catch (error) {
-			if (!(error instanceof ConstantContactListCapError)) {
+			if (!(error instanceof ConstantContactListCapError) && !(error instanceof ConstantContactListDeadlineError)) {
 				throw error;
 			}
-			if (end - scannedThrough > MIN_WINDOW_MS) {
-				end = scannedThrough + Math.floor((end - scannedThrough) / 2);
-			} else if (start < scannedThrough) {
+			if (error instanceof ConstantContactListDeadlineError || now() - pollStart > POLL_BUDGET_MS) {
+				return { contacts: undefined, windowMs: Math.max(Math.floor((end - scannedThrough) / 2), MIN_WINDOW_MS) };
+			}
+			if (start < scannedThrough) {
 				start = scannedThrough;
+			} else if (end - scannedThrough > MIN_WINDOW_MS) {
+				end = scannedThrough + Math.floor((end - scannedThrough) / 2);
+				narrowed = true;
+			} else if (cap < SAME_SECOND_MAX_ITEMS) {
+				cap = SAME_SECOND_MAX_ITEMS;
 			} else {
 				throw new Error(
-					`Constant Contact ${config.operation}: more than ${maxItems} contacts share one second (${new Date(scannedThrough).toISOString()}), so the trigger cannot page past them. Disable and re-enable the trigger to skip this batch.`,
+					`Constant Contact ${config.operation}: more than ${SAME_SECOND_MAX_ITEMS} contacts share the second after ${new Date(scannedThrough).toISOString()}, so the trigger cannot page past them. Disable and re-enable the trigger to skip this batch.`,
 				);
 			}
 		}
@@ -139,6 +166,8 @@ const MAX_ITEMS_PER_POLL = 5000;
 const MIN_WINDOW_MS = 1000;
 const MAX_RECENT_KEYS = 5000;
 const SAMPLE_SIZE = 5;
+const POLL_BUDGET_MS = 40_000;
+const SAME_SECOND_MAX_ITEMS = 50_000;
 
 export const SAMPLE_CONTACT = {
 	contact_id: '1618ae62-4752-11e9-9c8a-fa163e6b01c1',
@@ -193,4 +222,5 @@ export type ContactPollConfig = {
 export type PollState = {
 	scanned_through: string;
 	recent: string[];
+	window_ms?: number;
 };

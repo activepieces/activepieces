@@ -9,7 +9,7 @@ export const addContactToList = createAction({
   name: 'add_contact_to_list',
   classification: 'WRITE',
   displayName: 'Add Contact to List',
-  description: 'Adds an existing contact to a list. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish. This does not change the email permission of the contact.',
+  description: 'Adds an existing contact to a list. Constant Contact processes this in the background; the step waits up to about 12 seconds for it to finish; if it is still running, the step succeeds with state processing in its output. This does not change the email permission of the contact.',
   audience: 'human',
   aiMetadata: {
     description: 'Adds one existing Constant Contact contact to one list without changing its email permission.',

@@ -27,7 +27,7 @@ function wholeNumber({ value, label, min, max }: { value: unknown; label: string
 	if (text === undefined) {
 		return undefined;
 	}
-	const parsed = Number(text);
+	const parsed = /^-?\d+$/.test(text) ? Number(text) : Number.NaN;
 	if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
 		throw new Error(`${label} must be a whole number from ${min} to ${max} (got "${text.slice(0, 20)}").`);
 	}
@@ -54,10 +54,17 @@ function anniversary(value: unknown): string | undefined {
 	if (text === undefined) {
 		return undefined;
 	}
-	if (!ANNIVERSARY.test(text)) {
+	if (!ANNIVERSARY.test(text) || !anniversaryInRange(text)) {
 		throw new Error(`Anniversary must be a date such as 2020-06-15 or 06/15/2020 (got "${text.slice(0, 20)}").`);
 	}
 	return text;
+}
+
+function anniversaryInRange(text: string): boolean {
+	const parts = text.split(/[-/]/).map(Number);
+	const [year, month, day] = parts[0] > 31 ? parts : [parts[2], parts[0], parts[1]];
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function choice({ value, label, allowed }: { value: unknown; label: string; allowed: readonly string[] }): string | undefined {
@@ -127,9 +134,10 @@ function customFieldsFromJson({ value, label }: { value: unknown; label: string 
 	if (!ccData.isRecord(parsed)) {
 		throw new Error(`${label} must be a JSON object keyed by custom field ID, such as {"<custom_field_id>": "Gold"}.`);
 	}
-	return Object.entries(parsed)
+	const entries = Object.entries(parsed)
 		.map(([fieldId, raw]) => customFieldValue({ fieldId, raw, label }))
 		.filter((entry): entry is CustomFieldValue => entry !== undefined);
+	return [...new Map(entries.map((entry): [string, CustomFieldValue] => [entry.custom_field_id, entry])).values()];
 }
 
 function customFieldsFromDynamic(value: unknown): CustomFieldValue[] {
@@ -150,7 +158,7 @@ function textList(value: unknown): string[] {
 	if (value === undefined || value === null || value === '') {
 		return [];
 	}
-	const raw: unknown[] = Array.isArray(value) ? value : String(value).split(',');
+	const raw: unknown[] = (Array.isArray(value) ? value : [value]).flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
 	return raw.map((item) => optionalText(item)).filter((item): item is string => item !== undefined);
 }
 
