@@ -171,6 +171,13 @@ describe('klaviyo New Event trigger', () => {
     expect(items.map((event) => event['id'])).toEqual(['E1']);
   });
 
+  test('a window never starts before the trigger start time, so old events are not paged again', async () => {
+    const seen = stub({ replies: [eventsPage({ ids: [], next: null })] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: '2026-11-11T09:55:00.000Z', checkpoint: '2026-11-11T09:56:00.000Z', recentIds: [] } } });
+    await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(seen[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:55:00.000Z)');
+  });
+
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['E1'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });

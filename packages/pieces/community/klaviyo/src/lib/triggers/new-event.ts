@@ -100,7 +100,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const since = textOf(state.since) ?? state.checkpoint;
   const sinceMs = Math.floor(Date.parse(since) / 1000) * 1000;
   const resumeFrom = textOf(state.resumeFrom);
-  const windowStart = resumeFrom ?? new Date(Date.parse(state.checkpoint) - LOOKBACK_MS).toISOString();
+  const windowStart = resumeFrom ?? new Date(Math.max(Date.parse(state.checkpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs)).toISOString();
   const events: KlaviyoResource[] = [];
   let cursor: string | null = null;
   let boundary: string | undefined;
