@@ -66,8 +66,9 @@ const tracked = new Map<string, unknown>();
 
 function track(id: string, input: unknown): void {
   tracked.set(id, input);
-  if (tracked.size > MAX_TRACKED) {
-    tracked.delete(tracked.keys().next().value as string);
+  const oldest = tracked.keys().next();
+  if (tracked.size > MAX_TRACKED && !oldest.done) {
+    tracked.delete(oldest.value);
   }
 }
 
