@@ -1,7 +1,7 @@
 import { AppConnectionType } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { klaviyoTransport } from '../src/lib/common/client';
-import { allProfileIdsMultiSelectDropdown, listIdDropdown, metricOptions, normalizePhone, profileIdsMultiSelectDropdown } from '../src/lib/common/props';
+import { allProfileIdsMultiSelectDropdown, listIdDropdown, metricOptions, normalizePhone, profileIdDropdown, profileIdsMultiSelectDropdown } from '../src/lib/common/props';
 import { klaviyoInputs } from '../src/lib/common/ai-props';
 
 function stub({ replies }: { replies: Reply[] }): URL[] {
@@ -41,20 +41,26 @@ describe('klaviyo dropdowns', () => {
 
   test('profile search with @ filters by exact email; + by phone', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [], links: { next: null } } }] });
-    await allProfileIdsMultiSelectDropdown.options({ auth: AUTH }, { searchValue: 'a@b.com', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
-    await allProfileIdsMultiSelectDropdown.options({ auth: AUTH }, { searchValue: '+1 (500) 555-0006', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
-    await allProfileIdsMultiSelectDropdown.options({ auth: AUTH }, { searchValue: undefined, server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    await profileIdDropdown.options({ auth: AUTH }, { searchValue: 'a@b.com', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    await profileIdDropdown.options({ auth: AUTH }, { searchValue: '+1 (500) 555-0006', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    await profileIdDropdown.options({ auth: AUTH }, { searchValue: undefined, server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
     expect(seen[0].searchParams.get('filter')).toBe('equals(email,"a@b.com")');
     expect(seen[1].searchParams.get('filter')).toBe('equals(phone_number,"+15005550006")');
     expect(seen[2].searchParams.get('sort')).toBe('-created');
     expect(seen[2].searchParams.get('page[size]')).toBe('100');
   });
 
-  test('list member dropdown searches members of the chosen list', async () => {
+  test('profile multi-selects do not search, so picks made earlier stay selected', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [], links: { next: null } } }] });
     await profileIdsMultiSelectDropdown.options({ auth: AUTH, list_id: 'L/1' }, { searchValue: 'a@b.com', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    await allProfileIdsMultiSelectDropdown.options({ auth: AUTH }, { searchValue: 'a@b.com', server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    expect(profileIdsMultiSelectDropdown.refreshOnSearch).toBeFalsy();
+    expect(allProfileIdsMultiSelectDropdown.refreshOnSearch).toBeFalsy();
     expect(seen[0].pathname).toBe('/api/lists/L%2F1/profiles');
-    expect(seen[0].searchParams.get('filter')).toBe('equals(email,"a@b.com")');
+    expect(seen[0].searchParams.get('filter')).toBeNull();
+    expect(seen[0].searchParams.get('sort')).toBe('-joined_group_at');
+    expect(seen[1].searchParams.get('filter')).toBeNull();
+    expect(seen[1].searchParams.get('sort')).toBe('-created');
   });
 
   test('an error disables the dropdown with the vendor reason', async () => {

@@ -79,22 +79,20 @@ export const profileIdDropdown = Property.Dropdown({
 
 export const allProfileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
   displayName: 'Profile Ids',
-  description: 'Select one or more Klaviyo profiles. Shows the 100 newest; type an exact email, an E.164 phone number (starting with +) or a profile ID to find others.',
+  description: 'Select one or more of the 100 newest Klaviyo profiles. For other profiles, map their profile IDs from an earlier step.',
   required: true,
   auth: klaviyoAuth,
   refreshers: ['auth'],
-  refreshOnSearch: true,
-  options: async ({ auth }, { searchValue }) => profileOptions({ auth, searchValue }),
+  options: async ({ auth }) => profileOptions({ auth, searchValue: undefined, multi: true }),
 });
 
 export const profileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
   displayName: 'Profile Ids',
-  description: 'Select one or more members of the chosen list. Shows the 100 most recently added; type an exact email to find others.',
+  description: 'Select one or more of the 100 members most recently added to the chosen list. For other members, map their profile IDs from an earlier step.',
   required: true,
   auth: klaviyoAuth,
   refreshers: ['auth', 'list_id'],
-  refreshOnSearch: true,
-  options: async ({ auth, list_id }, { searchValue }) => {
+  options: async ({ auth, list_id }) => {
     if (!auth) {
       return { disabled: true, placeholder: 'Connect your account', options: [] };
     }
@@ -103,19 +101,14 @@ export const profileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
       return { disabled: true, placeholder: 'Select a list first', options: [] };
     }
     try {
-      const search = textOf(searchValue?.trim());
       const page = await klaviyoApi.listPage({
         auth,
         path: `${pathFor(['lists', listId])}/profiles`,
-        query: {
-          'page[size]': 100,
-          sort: '-joined_group_at',
-          filter: search === undefined ? undefined : equalsFilter({ field: 'email', value: search }),
-        },
+        query: { 'page[size]': 100, sort: '-joined_group_at' },
       });
       return {
         disabled: false,
-        placeholder: page.has_more ? 'Showing the 100 most recently added members. Type an exact email to find others.' : undefined,
+        placeholder: page.has_more ? 'Showing the 100 most recently added members. Map profile IDs for others.' : undefined,
         options: page.items.map(profileOption),
       };
     } catch (error) {
@@ -147,7 +140,7 @@ const MAX_GROUP_OPTIONS = 500;
 const MAX_METRICS_SCANNED = 5000;
 const OPTIONS_TIME_BUDGET_MS = 40_000;
 
-async function profileOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | undefined; searchValue: string | undefined }): Promise<DropdownResult> {
+async function profileOptions({ auth, searchValue, multi }: { auth: KlaviyoAuthValue | undefined; searchValue: string | undefined; multi?: boolean }): Promise<DropdownResult> {
   if (!auth) {
     return { disabled: true, placeholder: 'Connect your account', options: [] };
   }
@@ -162,7 +155,7 @@ async function profileOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | 
     });
     return {
       disabled: false,
-      placeholder: search === undefined ? 'Type an exact email to find others' : undefined,
+      placeholder: search !== undefined ? undefined : multi === true ? 'Showing the 100 newest profiles. Map profile IDs for others.' : 'Type an exact email to find others',
       options: page.items.map(profileOption),
     };
   } catch (error) {
