@@ -6,7 +6,8 @@ Azure and Google Cloud marketplaces.
 ## Authentication
 
 In Automatum, go to **Settings > Integrations > API Access**, create an OAuth
-application, and copy its Client ID and Client Secret.
+application, and copy its Client ID and Client Secret. Keep all scopes
+selected. **Create Customer** needs the **Write Customers** scope.
 
 ## Triggers
 

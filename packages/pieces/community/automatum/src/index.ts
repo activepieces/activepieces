@@ -16,7 +16,7 @@ export const automatum = createPiece({
   description:
     'Sell on AWS, Azure and Google Cloud marketplaces. Manage marketplace customers, subscriptions, private offers and usage metering.',
   auth: automatumAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.82.0',
   logoUrl: 'https://www.automatum.io/images/webclip.png',
   categories: [PieceCategory.SALES_AND_CRM, PieceCategory.COMMERCE],
   authors: ['AeinEsk'],

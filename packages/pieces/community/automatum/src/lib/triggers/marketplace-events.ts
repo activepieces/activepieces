@@ -1,23 +1,13 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createTrigger, DEDUPE_KEY_PROPERTY, Store, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, DEDUPE_KEY_PROPERTY, TriggerStrategy } from '@activepieces/pieces-framework';
 import { automatumAuth } from '../auth';
 import { AutomatumApiError, automatumRequest, listAll, PATHS } from '../common';
 
 const STORE_KEY = 'automatum_webhook';
-// Late retries (after the platform's 30-second dedupe window) are caught by a fixed set of
-// slots, one event ID per slot, so the store stays small and events never overwrite a shared list.
-const SEEN_SLOTS = 256;
-const seenSlotKey = (eventId: string) =>
-  `automatum_seen_${parseInt(createHash('sha256').update(eventId).digest('hex').slice(0, 8), 16) % SEEN_SLOTS}`;
-
-/** True the first time this event ID is seen in its slot. */
-async function claimEvent(store: Store, eventId: string): Promise<boolean> {
-  const key = seenSlotKey(eventId);
-  if ((await store.get<string>(key)) === eventId) return false;
-  await store.put(key, eventId);
-  return true;
-}
+const SAMPLE_SCAN = 100;
+const timeOf = (record: Record<string, unknown>) =>
+  Date.parse(String(record['updatedAt'] ?? record['createdAt'] ?? '')) || 0;
 
 type StoredWebhook = { id: string; secret: string };
 
@@ -103,13 +93,17 @@ function marketplaceTrigger(config: EventConfig) {
       const body = context.payload.body as { id?: string; type?: string };
       if (body?.type && body.type !== config.eventType) return [];
       if (!body?.id) return [body];
-      if (!(await claimEvent(context.store, body.id))) return [];
       // The platform drops a second delivery of the same key within 30 seconds, atomically.
+      // No store-based claim here: a claim written before the run exists would drop the
+      // event for good if run creation failed and Automatum retried.
       return [{ ...body, [DEDUPE_KEY_PROPERTY]: `automatum:${body.id}` }];
     },
     async test(context) {
       if (!config.samplePath) return [sample];
-      const records = await listAll(context.auth, config.samplePath, 3);
+      // The API pages oldest first, so read a bounded page and keep the newest three.
+      const records = (await listAll(context.auth, config.samplePath, SAMPLE_SCAN))
+        .sort((a, b) => timeOf(b) - timeOf(a))
+        .slice(0, 3);
       return records.map((record) => ({
         id: record['id'],
         type: config.eventType,

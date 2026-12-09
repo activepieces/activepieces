@@ -190,10 +190,21 @@ describe('trigger', () => {
     expect(await newSubscription.run(runCtx(sign('shh'), body, makeStore(false)))).toEqual([]);
   });
 
-  it('a retried delivery of the same event starts only one run', async () => {
+  it('a retried delivery keeps the same dedupe key and is never dropped by the piece', async () => {
     const store = makeStore();
-    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toHaveLength(1);
-    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toEqual([]);
+    const first = await newSubscription.run(runCtx(sign('shh'), body, store));
+    const retry = await newSubscription.run(runCtx(sign('shh'), body, store));
+    // The platform drops the duplicate by key; the piece must not lose a retry itself.
+    expect(retry).toEqual(first);
+    expect(first[0]).toMatchObject({ [DEDUPE_KEY_PROPERTY]: 'automatum:evt_1' });
+  });
+
+  it('test() returns the newest three records first', async () => {
+    const records = ['2026-01-01', '2026-03-01', '2026-02-01', '2026-04-01'].map((d, i) => ({ id: `e${i}`, createdAt: `${d}T00:00:00Z` }));
+    sendRequest.mockResolvedValueOnce(tokenResponse).mockResolvedValueOnce(ok({ items: records, nextCursor: null }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const out = await newSubscription.test({ auth: { props }, store: makeStore() } as any);
+    expect(out.map((e: { id: unknown }) => e.id)).toEqual(['e3', 'e1', 'e2']);
   });
 
   it('an event of another type is ignored', async () => {
