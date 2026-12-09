@@ -1193,6 +1193,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/better-stack": {
+      "name": "@activepieces/piece-better-stack",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/bettermode": {
       "name": "@activepieces/piece-bettermode",
       "version": "0.4.0",
@@ -11779,6 +11791,8 @@
     "@activepieces/piece-beebole": ["@activepieces/piece-beebole@workspace:packages/pieces/community/beebole"],
 
     "@activepieces/piece-beehiiv": ["@activepieces/piece-beehiiv@workspace:packages/pieces/community/beehiiv"],
+
+    "@activepieces/piece-better-stack": ["@activepieces/piece-better-stack@workspace:packages/pieces/community/better-stack"],
 
     "@activepieces/piece-bettermode": ["@activepieces/piece-bettermode@workspace:packages/pieces/community/bettermode"],
 
