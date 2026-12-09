@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "API de geração de imagem para banners e mensagens de mídia social",
+  "Create banners and social media images from templates.": "Crie banners e imagens para redes sociais a partir de modelos.",
   "Public API Key": "Chave pública da API",
+  "Shown on your GenerateBanners account page.": "Exibido na página da sua conta GenerateBanners.",
   "Secret API Key": "Chave secreta da API",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
+  "Shown next to the public key; keep it private.": "Exibido ao lado da chave pública; mantenha-a privada.",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. Faça login em [GenerateBanners](https://www.generatebanners.com/).\n2. Abra sua [página da conta](https://www.generatebanners.com/app/account).\n3. Copie as chaves de API pública e secreta nos campos abaixo.\n",
   "Render Template": "Modelo de Renderização",
-  "Render a GenerateBanners template": "Renderizar um modelo de GenerateBanners",
+  "Create an image or PDF from one of your templates.": "Crie uma imagem ou PDF a partir de um dos seus modelos.",
   "Template": "Modelo",
-  "File type": "Tipo de arquivo",
-  "Variables": "Variáveis",
-  "Image (jpg)": "Imagem (jpg)",
-  "Image (png)": "Imagem (png)",
-  "Document (pdf)": "Documento (pdf)"
+  "File Type": "Tipo de arquivo",
+  "Template Fields": "Campos do Template",
+  "Its fields appear below once you pick one.": "Os campos dele aparecem abaixo assim que você escolher um.",
+  "JPG": "Jpg",
+  "PNG": "PNG",
+  "PDF": "Pdf"
 }

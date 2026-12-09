@@ -6,6 +6,7 @@
   "Attachment": "Anhang",
   "Shown to the person waiting. Markdown is supported.": "Dem wartenden Benutzer angezeigt. Markdown wird unterstützt.",
   "A file the person can download with the response.": "Eine Datei, die die Person mit der Antwort herunterladen kann.",
+  "Response": "Antwort",
   "Web Form": "Web-Formular",
   "Chat UI": "Chat-UI",
   "Trigger the flow by submitting a form.": "Löst den Fluss durch Absenden eines Formulars aus.",
@@ -21,5 +22,6 @@
   "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n": "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n",
   "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.": "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.",
   "Shown in the greeting above the chat box.": "Shown in the greeting above the chat box.",
+  "Form": "Formular",
   "Human Input": "Menschliche Eingabe"
 }
