@@ -4262,5 +4262,6 @@
   "1 hour ago": "1 hour ago",
   "{count} hours ago": "{count} hours ago",
   "Working": "Working",
-  "New response": "New response"
+  "New response": "New response",
+  "<b>{name}</b> no longer exists": "<b>{name}</b> no longer exists"
 }

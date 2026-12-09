@@ -1,12 +1,14 @@
-import { ErrorCode } from '@activepieces/core-utils';
+import { ErrorCode, SeekPage } from '@activepieces/core-utils';
 import {
   PieceSelection,
   PieceSelectionMode,
   PieceSet,
 } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useEffect } from 'react';
+import { Trans } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -22,7 +24,11 @@ import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state'
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
+import {
+  pieceSetKeys,
+  pieceSetMutations,
+  pieceSetQueries,
+} from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -33,13 +39,31 @@ import { PieceSetProjectsDialog } from './piece-set-projects-dialog';
 import { RequiredActionsTab } from './required-actions-tab';
 import { useRequiredActionsGroupedByPiece } from './use-required-actions-grouped-by-piece';
 
-const PieceSetNotFoundRedirect = () => {
+const PieceSetNotFoundRedirect = ({ id }: { id: string }) => {
+  const queryClient = useQueryClient();
   useEffect(() => {
-    toast.error(t("Couldn't open piece set"), {
-      id: 'piece-set-not-found',
-      description: t('It may have been deleted.'),
-    });
-  }, []);
+    const name = queryClient
+      .getQueriesData<SeekPage<PieceSet>>({
+        queryKey: [...pieceSetKeys.all, 'page'],
+      })
+      .flatMap(([, page]) => page?.data ?? [])
+      .find((set) => set.id === id)?.name;
+    toast.error(
+      name ? (
+        <Trans
+          i18nKey="<b>{name}</b> no longer exists"
+          values={{ name }}
+          components={{ b: <span className="font-semibold" /> }}
+        />
+      ) : (
+        t("Couldn't open piece set")
+      ),
+      {
+        id: 'piece-set-not-found',
+        description: t('It may have been deleted.'),
+      },
+    );
+  }, [id, queryClient]);
   return <Navigate to="/platform/pieces/piece-sets" replace />;
 };
 
@@ -80,7 +104,7 @@ const PieceSetDetailsPage = () => {
   }
 
   if (isNotFound) {
-    return <PieceSetNotFoundRedirect />;
+    return <PieceSetNotFoundRedirect id={id ?? ''} />;
   }
 
   const back = { label: t('Piece Sets'), to: '/platform/pieces/piece-sets' };
