@@ -1,4 +1,6 @@
 import {
+  ApEnvironment,
+  ApFlagId,
   FlowActionType,
   FlowTriggerType,
   isComponentVisible,
@@ -15,6 +17,7 @@ import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state'
 import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { cn } from '@/lib/utils';
 
 import { piecesHooks } from '../hooks/pieces-hooks';
@@ -47,6 +50,9 @@ export const PieceSelector = ({
     skipProjectFilter: true,
     suggestionType: SuggestionType.ACTION,
   });
+  const { data: environment } = flagsHooks.useFlag<ApEnvironment>(
+    ApFlagId.ENVIRONMENT,
+  );
   const { pieces: allPieces } = piecesHooks.usePieces({
     includeHidden: true,
     skipProjectFilter: true,
@@ -85,6 +91,7 @@ export const PieceSelector = ({
         steps,
         pinnedPieces,
         searchQuery,
+        environment,
       })
     : [];
   const visibleSteps = groups.flatMap((group) => group.metadata);

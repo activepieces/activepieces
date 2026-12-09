@@ -195,7 +195,10 @@ const ExploreEditList = ({
       </PiecePicker>
     </div>
     <AutomaticGroups
-      groups={groups.filter((group) => group.title !== t('Pinned'))}
+      groups={withoutPinnedPieces({
+        groups,
+        pinnedPieces: edit.pinnedPieces,
+      })}
       showAutomatic
       {...rowProps}
     />
@@ -566,6 +569,23 @@ function addSection({
     ),
   );
   return id;
+}
+
+function withoutPinnedPieces({
+  groups,
+  pinnedPieces,
+}: {
+  groups: CategorizedStepMetadataWithSuggestions[];
+  pinnedPieces: string[];
+}): CategorizedStepMetadataWithSuggestions[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      metadata: group.metadata.filter(
+        (step) => !pinnedPieces.includes(stepKey(step)),
+      ),
+    }))
+    .filter((group) => group.metadata.length > 0);
 }
 
 function stepKey(step: StepMetadataWithSuggestions): string {
