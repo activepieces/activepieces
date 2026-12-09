@@ -23,9 +23,9 @@ export const newEventTrigger = createTrigger({
   name: 'new_event',
   classification: 'READ',
   displayName: 'New Event',
-  description: 'Triggers when Klaviyo records a new event for the chosen metric (for example Placed Order or Opened Email). Events whose time is more than 10 minutes before Klaviyo receives them are not caught, and for 10 minutes after a burst of more than 2,000 events, back-dated events older than that burst are not caught either.',
+  description: 'Triggers when Klaviyo records a new event for the chosen metric (for example Placed Order or Opened Email). Events whose time is more than 10 minutes before Klaviyo receives them are not caught; when more than 5,000 events land within 10 minutes, back-dated events older than the newest 5,000 are not caught either.',
   aiMetadata: {
-    description: 'Fires once per new Klaviyo event of the chosen metric, optionally only for one profile, by polling events by their event time with a 10-minute look-back and de-duplicating by event ID. Events back-dated by more than 10 minutes when they reach Klaviyo are not caught, and for 10 minutes after a burst of more than 2,000 events, back-dated events older than that burst are not caught either.',
+    description: 'Fires once per new Klaviyo event of the chosen metric, optionally only for one profile, by polling events by their event time with a 10-minute look-back and de-duplicating by event ID. Events back-dated by more than 10 minutes when they reach Klaviyo are not caught; when more than 5,000 events land within 10 minutes, back-dated events older than the newest 5,000 are not caught either.',
   },
   props: {
     metric_id: Property.Dropdown({
@@ -99,11 +99,11 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   }
   const since = textOf(state.since) ?? state.checkpoint;
   const sinceMs = Math.floor(Date.parse(since) / 1000) * 1000;
+  const checkpointMs = Date.parse(state.checkpoint);
   const resumeFrom = textOf(state.resumeFrom);
-  const floor = resumeFrom ?? textOf(state.floor);
-  const floorMs = floor === undefined ? Number.NaN : Date.parse(floor);
-  const lookbackStart = Math.max(Date.parse(state.checkpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
-  const windowStart = resumeFrom ?? (!Number.isNaN(floorMs) && floorMs > lookbackStart && floorMs <= now ? floor : new Date(lookbackStart).toISOString());
+  const floorMs = Date.parse(textOf(state.floor) ?? '');
+  const lookbackStart = Math.max(checkpointMs - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
+  const windowStart = resumeFrom ?? new Date(!Number.isNaN(floorMs) && floorMs > lookbackStart ? floorMs : lookbackStart).toISOString();
   const events: KlaviyoResource[] = [];
   let cursor: string | null = null;
   let boundary: string | undefined;
@@ -133,21 +133,64 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
     }
     cursor = page.next_cursor;
   }
-  const seen = new Set(state.recentIds);
-  const fresh = events.filter((event) => event.id !== '' && !seen.has(event.id) && !isBefore({ event, sinceMs }));
+  const seen = seenOf({ state, checkpointMs });
+  const fresh = events.filter((event) => event.id !== '' && seen[event.id] === undefined && !isBefore({ event, sinceMs }));
+  for (const event of events) {
+    if (event.id !== '') {
+      seen[event.id] = eventMs(event) ?? checkpointMs;
+    }
+  }
+  let resumeAt: string | undefined;
   if (boundary !== undefined) {
-    const lastTime = eventTime(events[events.length - 1]);
-    if (lastTime === undefined) {
+    resumeAt = eventTime(events[events.length - 1]);
+    if (resumeAt === undefined) {
       throw new Error('Klaviyo returned an event without a time; stopped instead of skipping events.');
     }
-    const carried = events.filter((event) => eventTime(event) === lastTime).map((event) => event.id).filter((id) => id !== '');
-    await store.put<NewEventState>(STORE_KEY, { since, checkpoint: state.checkpoint, resumeFrom: lastTime, floor: lastTime, recentIds: carried });
-    return fresh.map(klaviyoInputs.flatEvent);
   }
-  const recentIds = events.map((event) => event.id).filter((id) => id !== '').slice(-MAX_EVENTS_PER_POLL);
-  const keepFloor = !Number.isNaN(floorMs) && floorMs > now - LOOKBACK_MS && floorMs <= now;
-  await store.put<NewEventState>(STORE_KEY, keepFloor ? { since, checkpoint: pollStartedAt, floor, recentIds } : { since, checkpoint: pollStartedAt, recentIds });
+  const nextCheckpoint = resumeAt === undefined ? pollStartedAt : state.checkpoint;
+  const nextLookback = Math.max(Date.parse(nextCheckpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
+  const kept = boundedSeen({ seen, nextLookback, floorMs });
+  await store.put<NewEventState>(STORE_KEY, {
+    since,
+    checkpoint: nextCheckpoint,
+    seen: kept.seen,
+    recentIds: [],
+    ...(resumeAt === undefined ? {} : { resumeFrom: resumeAt }),
+    ...(kept.floorMs === undefined ? {} : { floor: new Date(kept.floorMs).toISOString() }),
+  });
   return fresh.map(klaviyoInputs.flatEvent);
+}
+
+function seenOf({ state, checkpointMs }: { state: NewEventState; checkpointMs: number }): Record<string, number> {
+  const seen: Record<string, number> = {};
+  for (const id of state.recentIds) {
+    if (typeof id === 'string' && id !== '') {
+      seen[id] = checkpointMs;
+    }
+  }
+  if (isRecord(state.seen)) {
+    for (const [id, value] of Object.entries(state.seen)) {
+      if (typeof value === 'number') {
+        seen[id] = value;
+      }
+    }
+  }
+  return seen;
+}
+
+function boundedSeen({ seen, nextLookback, floorMs }: { seen: Record<string, number>; nextLookback: number; floorMs: number }): { seen: Record<string, number>; floorMs: number | undefined } {
+  const entries = Object.entries(seen).filter(([, value]) => value >= nextLookback);
+  let floor = !Number.isNaN(floorMs) && floorMs > nextLookback ? floorMs : undefined;
+  if (entries.length > MAX_SEEN_IDS) {
+    const cutoff = entries.map(([, value]) => value).sort((left, right) => right - left)[MAX_SEEN_IDS - 1];
+    floor = Math.max(floor ?? cutoff, cutoff);
+  }
+  return { seen: Object.fromEntries(floor === undefined ? entries : entries.filter(([, value]) => value >= floor)), floorMs: floor };
+}
+
+function eventMs(event: KlaviyoResource): number | undefined {
+  const value = Date.parse(String(event.attributes['datetime']));
+  return Number.isNaN(value) ? undefined : value;
 }
 
 function eventFilter({ metricId, profileId }: { metricId: unknown; profileId: unknown }): string | undefined {
@@ -185,6 +228,8 @@ const MAX_EVENTS_PER_POLL = 2000;
 
 const MAX_TIED_EVENTS = 10 * MAX_EVENTS_PER_POLL;
 
+const MAX_SEEN_IDS = 5000;
+
 const TEST_ITEMS = 5;
 
 type NewEventState = {
@@ -192,6 +237,7 @@ type NewEventState = {
   checkpoint: string;
   resumeFrom?: string;
   floor?: string;
+  seen?: Record<string, number>;
   recentIds: string[];
 };
 

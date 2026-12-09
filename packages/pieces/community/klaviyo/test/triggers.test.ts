@@ -130,7 +130,7 @@ describe('klaviyo New Event trigger', () => {
     const items = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now });
     expect(seen[0].searchParams.get('filter')).toBe('equals(metric_id,"M1"),greater-or-equal(datetime,2026-11-11T09:40:00.000Z)');
     expect(items.map((item) => item['id'])).toEqual(['E2']);
-    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:00:00.000Z', recentIds: ['E1', 'E2'] });
+    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:00:00.000Z', seen: {}, recentIds: [] });
   });
 
   test('does not fire twice for the same event on the next poll', async () => {
@@ -155,21 +155,23 @@ describe('klaviyo New Event trigger', () => {
     const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
     expect(first).toHaveLength(2200);
     expect(seen).toHaveLength(11);
-    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:51:00+00:00', recentIds: expect.arrayContaining(['E2000', 'E2199']) });
-    expect(await store.get<{ recentIds: string[] }>('klaviyo_new_event_state')).toHaveProperty('recentIds.length', 200);
+    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:51:00+00:00', seen: expect.objectContaining({ E2000: Date.parse('2026-11-11T09:51:00Z'), E2199: Date.parse('2026-11-11T09:51:00Z') }) });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     const next = stub({ replies: [eventsPage({ ids: ['E2199', 'E2200', 'E2201'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
     const second = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:30Z') });
     expect(second.map((event) => event['id'])).toEqual(['E2200', 'E2201']);
     expect(next[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00+00:00)');
-    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:00:30.000Z', floor: '2026-11-11T09:51:00+00:00', recentIds: ['E2199', 'E2200', 'E2201'] });
+    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('resumeFrom');
+    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('floor');
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    const third = stub({ replies: [eventsPage({ ids: ['E2201', 'E2202'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
+    const burstEnd = eventsPage({ ids: ['E2201', 'E2202'], next: null, datetime: '2026-11-11T09:51:00+00:00' });
+    const late = eventsPage({ ids: ['LATE'], next: null, datetime: '2026-11-11T09:50:40+00:00' });
+    const third = stub({ replies: [{ status: 200, body: { data: [...late.body.data, ...burstEnd.body.data], links: { next: null } } }] });
     const after = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:50Z') });
-    expect(third[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00+00:00)');
-    expect(after.map((event) => event['id'])).toEqual(['E2202']);
+    expect(third[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:50:30.000Z)');
+    expect(after.map((event) => event['id'])).toEqual(['LATE', 'E2202']);
   });
 
   test('2001 events in one second are all fired across two polls', async () => {
@@ -204,12 +206,37 @@ describe('klaviyo New Event trigger', () => {
     expect(seen[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:55:00.000Z)');
   });
 
-  test('a floor in the future is ignored so the window does not jump ahead', async () => {
-    const seen = stub({ replies: [eventsPage({ ids: [], next: null })] });
-    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:58:00.000Z', floor: '2026-11-11T12:00:00+00:00', recentIds: [] } } });
-    await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
-    expect(seen[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:48:00.000Z)');
-    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('floor');
+  test('a burst that ends on a future-dated event neither skips late events nor fires twice afterwards', async () => {
+    const future = '2026-11-11T12:00:00+00:00';
+    const first = stub({ replies: [eventsPage({ ids: ['F1', 'F2'], next: null, datetime: future })] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:58:00.000Z', resumeFrom: future, seen: { F1: Date.parse(future) }, recentIds: [] } } });
+    const resumed = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(first[0].searchParams.get('filter')).toContain(`greater-or-equal(datetime,${future})`);
+    expect(resumed.map((event) => event['id'])).toEqual(['F2']);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    const lateEvent = eventsPage({ ids: ['LATE'], next: null, datetime: '2026-11-11T09:59:00+00:00' });
+    const futures = eventsPage({ ids: ['F1', 'F2'], next: null, datetime: future });
+    const next = stub({ replies: [{ status: 200, body: { data: [...lateEvent.body.data, ...futures.body.data], links: { next: null } } }] });
+    const after = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:01:00Z') });
+    expect(next[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:50:00.000Z)');
+    expect(after.map((event) => event['id'])).toEqual(['LATE']);
+  });
+
+  test('more than 5000 seen events keep the newest 5000 and a floor, so the store stays small and nothing fires twice', async () => {
+    const pages = Array.from({ length: 6 }, (_, minute) => eventsPage({ ids: Array.from({ length: 1000 }, (_, index) => `E${minute * 1000 + index}`), next: null, datetime: `2026-11-11T09:5${minute}:00+00:00` }));
+    const all = { status: 200, body: { data: pages.flatMap((page) => page.body.data), links: { next: null } } };
+    stub({ replies: [all] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:58:00.000Z', recentIds: [] } } });
+    expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T09:59:00Z') })).toHaveLength(6000);
+    const state = await store.get<{ seen: Record<string, number>; floor: string }>('klaviyo_new_event_state');
+    expect(Object.keys(state?.seen ?? {})).toHaveLength(5000);
+    expect(state?.floor).toBe('2026-11-11T09:51:00.000Z');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    const again = stub({ replies: [{ status: 200, body: { data: pages.slice(1).flatMap((page) => page.body.data), links: { next: null } } }] });
+    expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T09:59:30Z') })).toEqual([]);
+    expect(again[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00.000Z)');
   });
 
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
