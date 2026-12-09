@@ -33,9 +33,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function markupText(body: string): string {
+  return body
+    .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function vendorMessage(responseBody: unknown): string {
   if (typeof responseBody === 'string') {
-    const text = responseBody.trim();
+    const text = responseBody.trim().startsWith('<') ? markupText(responseBody) : responseBody.trim();
     return text === '' ? 'no details returned' : text.slice(0, MAX_ERROR_TEXT);
   }
   const errors = isRecord(responseBody) && Array.isArray(responseBody['errors']) ? responseBody['errors'].filter(isRecord) : [];
@@ -43,7 +51,9 @@ export function vendorMessage(responseBody: unknown): string {
     .map((error) => {
       const detail = textOf(error['detail']) ?? textOf(error['title']);
       const code = textOf(error['code']);
-      return [detail, code === undefined ? undefined : `(${code})`].filter((part) => part !== undefined).join(' ');
+      const source = isRecord(error['source']) ? error['source'] : {};
+      const field = textOf(source['pointer']) ?? textOf(source['parameter']);
+      return [detail, code === undefined ? undefined : `(${code})`, field === undefined ? undefined : `at ${field}`].filter((part) => part !== undefined).join(' ');
     })
     .filter((text) => text !== '');
   return parts.length > 0 ? parts.join('; ').slice(0, MAX_ERROR_TEXT) : 'no details returned';

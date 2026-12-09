@@ -8,6 +8,7 @@ import {
   klaviyoApi,
   klaviyoTransport,
   normalizeProfileIds,
+  vendorMessage,
   quoteFilterValue,
   resourcesOf,
 } from '../src/lib/common/client';
@@ -42,6 +43,10 @@ afterEach(() => {
 });
 
 describe('klaviyo client', () => {
+  test('Klaviyo errors name the field they point at and HTML error pages lose their markup', () => {
+    expect(vendorMessage({ errors: [{ detail: 'This field may not be blank.', code: 'invalid', source: { pointer: '/data/attributes/email' } }] })).toBe('This field may not be blank. (invalid) at /data/attributes/email');
+    expect(vendorMessage('<html><head><style>body { color: red }</style><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>')).toBe('502 Bad Gateway 502 Bad Gateway');
+  });
   test('profile ids mapped as comma-separated text are split, JSON arrays parsed, duplicates and blanks dropped', () => {
     expect(normalizeProfileIds('01A, 01B,,01A')).toEqual(['01A', '01B']);
     expect(normalizeProfileIds('["01A"," 01B ",""]')).toEqual(['01A', '01B']);
