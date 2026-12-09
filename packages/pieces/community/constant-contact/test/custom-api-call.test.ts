@@ -13,6 +13,29 @@ describe('custom api call', () => {
     expect(Object.keys(constantContactCustomApiCallAction.props)).not.toContain('followRedirects');
   });
 
+  test('sends an empty form_data text field instead of dropping it', async () => {
+    vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(undefined);
+    const sendRequest = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
+    await constantContactCustomApiCallAction.run(
+      Object.assign(Object.create(null), {
+        auth: { access_token: 'test-token' },
+        propsValue: {
+          method: HttpMethod.POST,
+          url: { url: '/contacts' },
+          headers: {},
+          queryParams: {},
+          body_type: 'form_data',
+          body: { data: [{ fieldName: 'note', fieldType: 'text', textFieldValue: '' }] },
+          failsafe: false,
+        },
+        files: {},
+      }),
+    );
+    const body = sendRequest.mock.calls[0][0].body;
+    expect(body).toBeInstanceOf(FormData);
+    expect(body instanceof FormData ? body.get('note') : null).toBe('');
+  });
+
   test('sends the token only to api.cc.email/v3 through the verified TLS dispatcher with redacted bodies', async () => {
     const dispatcher = { name: 'verified-tls-agent' };
     vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(dispatcher);

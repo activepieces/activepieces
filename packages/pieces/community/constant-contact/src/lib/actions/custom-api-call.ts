@@ -116,7 +116,7 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): HttpR
     }
     const text = field['textFieldValue'];
     const file = ccData.isRecord(field['fileFieldValue']) ? field['fileFieldValue'] : {};
-    if (field['fieldType'] === 'text' && typeof text === 'string' && text !== '') {
+    if (field['fieldType'] === 'text' && typeof text === 'string') {
       form.append(field['fieldName'], text);
     } else if (field['fieldType'] === 'file' && Buffer.isBuffer(file['data'])) {
       form.append(field['fieldName'], new Blob([new Uint8Array(file['data'])]), typeof file['filename'] === 'string' ? file['filename'] : undefined);
