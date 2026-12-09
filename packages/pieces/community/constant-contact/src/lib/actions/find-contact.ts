@@ -8,7 +8,7 @@ import { ccData } from '../common/types';
 export const findContact = createAction({
   auth: constantContactAuth,
   name: 'find_contact',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'Find Contact by Email',
   description: 'Looks up a contact by email address. Returns found = false instead of failing when there is no match. Deleted contacts are not returned.',
   audience: 'human',
