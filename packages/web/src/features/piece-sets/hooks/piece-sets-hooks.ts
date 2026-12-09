@@ -147,7 +147,6 @@ export const pieceSetMutations = {
       mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) =>
         pieceSetsApi.assignProjects(id, { projectIds }),
       onSuccess: (_, { id }) => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
         queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
@@ -181,9 +180,6 @@ export const pieceSetMutations = {
             pieceSetsApi.removeProject(id, projectId),
           ),
         ),
-      onSuccess: () => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
-      },
       onSettled: (_, __, { id }) => {
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });

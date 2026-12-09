@@ -8,6 +8,7 @@ import {
 import { t } from 'i18next';
 import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
 import { Button } from '@/components/ui/button';
@@ -123,6 +124,7 @@ const AssignProjectsForm = ({
     if (error) {
       return;
     }
+    toast.success(t('Your changes have been saved.'), { duration: 3000 });
     onOpenChange(false);
   };
 
