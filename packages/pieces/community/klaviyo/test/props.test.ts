@@ -64,14 +64,14 @@ describe('klaviyo dropdowns', () => {
     expect(state.placeholder).toContain('Missing scope lists:read');
   });
 
-  test('qa: more than 1000 lists leaves a searchable empty dropdown that says to type the exact name', async () => {
+  test('qa: more than 100 lists (10 pages) leaves a searchable empty dropdown that says to type the exact name', async () => {
     const ids = Array.from({ length: 10 }, (_, index) => `L${index}`);
     const seen = stub({ replies: [listPage({ ids, next: 'https://a.klaviyo.com/api/lists?page%5Bcursor%5D=more' })] });
     const state = await listIdDropdown.options({ auth: AUTH }, { searchValue: undefined, server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
-    expect(seen).toHaveLength(100);
+    expect(seen).toHaveLength(10);
     expect(state.disabled).toBe(false);
     expect(state.options).toEqual([]);
-    expect(state.placeholder).toContain('More than 1000 lists');
+    expect(state.placeholder).toContain('More than 100 lists');
   });
 
   test('more than 1000 metrics still lists the first 1000 and search filters by name', async () => {

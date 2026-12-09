@@ -26,6 +26,7 @@ const profileIdentityFields: OutputSchemaField[] = [
   { key: 'created', label: 'Created', format: 'datetime' },
   { key: 'updated', label: 'Updated', format: 'datetime' },
   { key: 'last_event_date', label: 'Last Event Date', format: 'datetime' },
+  { key: 'anonymous_id', label: 'Anonymous ID' },
 ];
 
 const subscriptionsField: OutputSchemaField = {
@@ -68,7 +69,7 @@ const upsertProfile: OutputSchema = {
       children: [
         { key: 'id', label: 'Profile ID' },
         { key: 'type', label: 'Type' },
-        { key: 'attributes', label: 'Attributes', children: [...profileIdentityFields, { key: 'location', label: 'Location', children: locationFields }, { key: 'properties', label: 'Custom Properties' }] },
+        { key: 'attributes', label: 'Attributes', children: [...profileIdentityFields, { key: 'location', label: 'Location', children: locationFields }, { key: 'properties', label: 'Custom Properties' }, subscriptionsField] },
         { key: 'relationships', label: 'Relationships', description: 'Links to the profile\'s lists, segments and other related records.' },
         { key: 'links', label: 'Links', description: 'API link to this profile.' },
       ],

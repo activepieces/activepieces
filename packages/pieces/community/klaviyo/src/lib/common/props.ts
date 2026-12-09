@@ -141,6 +141,7 @@ export const countryCode = Property.ShortText({
 });
 
 const MAX_DROPDOWN_ITEMS = 1000;
+const MAX_GROUP_OPTIONS = 100;
 
 const MAX_METRICS_SCANNED = 5000;
 
@@ -177,7 +178,7 @@ async function groupOptions({ auth, searchValue, path, what }: { auth: KlaviyoAu
       auth,
       path,
       query: search === undefined ? undefined : { filter: equalsFilter({ field: 'name', value: search }) },
-      maxItems: MAX_DROPDOWN_ITEMS,
+      maxItems: MAX_GROUP_OPTIONS,
       what,
     });
     return {
@@ -188,7 +189,7 @@ async function groupOptions({ auth, searchValue, path, what }: { auth: KlaviyoAu
     if (error instanceof KlaviyoCapError) {
       return {
         disabled: false,
-        placeholder: `More than ${MAX_DROPDOWN_ITEMS} ${what}: type the exact name to find one.`,
+        placeholder: `More than ${MAX_GROUP_OPTIONS} ${what}: type the exact name to find one.`,
         options: [],
       };
     }
