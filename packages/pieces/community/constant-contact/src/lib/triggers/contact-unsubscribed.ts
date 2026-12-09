@@ -21,8 +21,8 @@ export const contactUnsubscribedTrigger = createTrigger({
   async onEnable(context) {
     await contactPolling.onEnable({ store: context.store, isRepublish: context.isRepublish, config: CONFIG });
   },
-  async onDisable(context) {
-    await contactPolling.onDisable({ store: context.store, config: CONFIG });
+  async onDisable() {
+    await contactPolling.onDisable();
   },
   async test(context) {
     return contactPolling.sample({ accessToken: context.auth.access_token, config: CONFIG });

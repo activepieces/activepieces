@@ -36,8 +36,8 @@ async function onEnable({ store, isRepublish, config, now = Date.now }: { store:
 	await store.put<PollState>(config.storeKey, { scanned_through: new Date(now()).toISOString(), recent: [] });
 }
 
-async function onDisable({ store, config }: { store: Store; config: ContactPollConfig }): Promise<void> {
-	await store.delete(config.storeKey);
+function onDisable(): Promise<void> {
+	return Promise.resolve();
 }
 
 async function poll({
@@ -149,15 +149,25 @@ async function fetchWindow({
 	}
 }
 
-async function sample({ accessToken, config }: { accessToken: string; config: ContactPollConfig }): Promise<UnknownRecord[]> {
-	const page = await ccClient.listPage({
-		accessToken,
-		path: '/contacts',
-		key: 'contacts',
-		operation: config.operation,
-		query: { ...config.query, include: CONTACT_INCLUDE, limit: SAMPLE_SIZE },
-	});
-	return page.items;
+async function sample({ accessToken, config, now = Date.now }: { accessToken: string; config: ContactPollConfig; now?: () => number }): Promise<UnknownRecord[]> {
+	for (const lookbackMs of SAMPLE_LOOKBACKS_MS) {
+		const page = await ccClient.listPage({
+			accessToken,
+			path: '/contacts',
+			key: 'contacts',
+			operation: config.operation,
+			query: {
+				...config.query,
+				...(lookbackMs === undefined ? {} : { [config.afterParam]: new Date(now() - lookbackMs).toISOString() }),
+				include: CONTACT_INCLUDE,
+				limit: SAMPLE_PAGE_SIZE,
+			},
+		});
+		if (page.items.length > 0 || lookbackMs === undefined) {
+			return [...page.items].sort((a, b) => epochOf(eventTime({ contact: b, config })) - epochOf(eventTime({ contact: a, config }))).slice(0, SAMPLE_SIZE);
+		}
+	}
+	return [];
 }
 
 const OVERLAP_MS = 5 * 60 * 1000;
@@ -166,6 +176,8 @@ const MAX_ITEMS_PER_POLL = 5000;
 const MIN_WINDOW_MS = 1000;
 const MAX_RECENT_KEYS = 5000;
 const SAMPLE_SIZE = 5;
+const SAMPLE_PAGE_SIZE = 500;
+const SAMPLE_LOOKBACKS_MS: (number | undefined)[] = [60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000, undefined];
 const POLL_BUDGET_MS = 40_000;
 const SAME_SECOND_MAX_ITEMS = 50_000;
 

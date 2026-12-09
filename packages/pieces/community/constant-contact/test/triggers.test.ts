@@ -175,11 +175,28 @@ describe('contact polling', () => {
     expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.000Z'));
   });
 
+  test('test() returns the newest five contacts, newest first, whatever order the page comes in', async () => {
+    const { store } = memoryStore({});
+    const contacts = Array.from({ length: 8 }, (_, index) => ({ contact_id: `c${index}`, created_at: `2026-11-10T09:0${index}:00Z` }));
+    route({ routes: { 'GET /v3/contacts': { status: 200, body: { contacts } } } });
+    const items = await newContactTrigger.test(ctx({ propsValue: {}, store }));
+    expect(items.map((item: Record<string, unknown>) => item['contact_id'])).toEqual(['c7', 'c6', 'c5', 'c4', 'c3']);
+  });
+
+  test('onDisable keeps the checkpoint, so a republish that runs onDisable first does not lose events', async () => {
+    const initial = { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] };
+    const { store, data } = memoryStore({ initial: { cc_new_contact_checkpoint: initial } });
+    await newContactTrigger.onDisable(ctx({ propsValue: {}, store }));
+    await newContactTrigger.onEnable({ ...ctx({ propsValue: {}, store }), isRepublish: true });
+    expect(data.get('cc_new_contact_checkpoint')).toEqual(initial);
+  });
+
   test('test() reads a sample page and never touches the store', async () => {
     const { store } = memoryStore({});
     const seen = route({ routes: { 'GET /v3/contacts': { status: 200, body: { contacts: [{ contact_id: 'a' }] } } } });
     expect(await updatedContactTrigger.test(ctx({ propsValue: {}, store }))).toEqual([{ contact_id: 'a' }]);
-    expect(seen[0].query.get('limit')).toBe('5');
+    expect(seen[0].query.get('limit')).toBe('500');
+    expect(seen[0].query.has('updated_after')).toBe(true);
     expect(store.put).not.toHaveBeenCalled();
     expect(store.get).not.toHaveBeenCalled();
   });
