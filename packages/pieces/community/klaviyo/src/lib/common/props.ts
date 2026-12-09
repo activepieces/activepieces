@@ -36,7 +36,7 @@ export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthVa
           options.push(option);
         }
       }
-      if (options.length >= MAX_DROPDOWN_ITEMS) {
+      if (options.length > MAX_DROPDOWN_ITEMS || (options.length === MAX_DROPDOWN_ITEMS && page.has_more)) {
         return { disabled: false, placeholder: `Showing the first ${MAX_DROPDOWN_ITEMS} metrics. Type part of a name to find others.`, options: options.slice(0, MAX_DROPDOWN_ITEMS) };
       }
       if (!page.has_more || page.items.length === 0) {
