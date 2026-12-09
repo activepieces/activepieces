@@ -13,7 +13,7 @@ export const listEmailCampaignsAiAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Lists Constant Contact email campaigns (campaign_id, name, status), optionally by last-updated date range, one page at a time. Use Get Email Campaign for its activity IDs. current_status casing differs between list and get (Draft vs DRAFT), so compare it case-insensitively. Needs the campaign_data permission (reconnect if missing).',
+      'Lists Constant Contact email campaigns (campaign_id, name, status), optionally by last-updated date range, one page at a time. Deleted campaigns are included: check current_status before using a campaign_id. Use Get Email Campaign for its activity IDs. current_status casing differs between list and get (Draft vs DRAFT), so compare it case-insensitively. Needs the campaign_data permission (reconnect if missing).',
     idempotent: true,
   },
   outputSchema: campaignsOutputSchema,

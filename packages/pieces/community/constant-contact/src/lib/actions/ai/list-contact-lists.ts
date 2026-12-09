@@ -10,11 +10,11 @@ export const listContactListsAiAction = createAction({
   name: 'list_contact_lists_ai',
   classification: 'SEARCH',
   displayName: 'List Contact Lists',
-  description: 'Lists the contact lists in the account, one page at a time.',
+  description: 'Lists the email contact lists in the account (SMS lists are not included), one page at a time.',
   audience: 'ai',
   aiMetadata: {
     description:
-      'Lists Constant Contact contact lists (list_id, name, member count), one page at a time; filter by exact name. Use it to find the list IDs other actions need. Pass next_cursor to get the next page.',
+      'Lists Constant Contact email contact lists, not SMS lists (list_id, name, member count), one page at a time; filter by exact name. Use it to find the list IDs other actions need. Pass next_cursor to get the next page.',
     idempotent: true,
   },
   outputSchema: listsOutputSchema,
