@@ -24,6 +24,7 @@ import { getEmailCampaignAiAction } from '../src/lib/actions/ai/get-email-campai
 import { listTagsAiAction } from '../src/lib/actions/ai/list-tags';
 import { listCustomFieldsAiAction } from '../src/lib/actions/ai/list-custom-fields';
 import { constantContact } from '../src/index';
+import { ccProps } from '../src/lib/common/props';
 
 beforeEach(() => stubTransport());
 afterEach(() => {
@@ -292,6 +293,50 @@ describe('text inputs reject lists and objects', () => {
     const seen = route({ routes: { 'POST /v3/activities/add_list_memberships': { status: 201, body: { activity_id: 'x', state: 'completed', activity_errors: [] } } } });
     await addContactsToListAiAction.run(ctx({ propsValue: { contacts: JSON.stringify([CONTACT_ID]), list_ids: JSON.stringify([LIST_A, LIST_B]) } }));
     expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID] }, list_ids: [LIST_A, LIST_B] });
+  });
+});
+
+describe('fix round 2 guards', () => {
+  test('text that only looks like JSON stays text: [2026], [1] and {} are kept as names', async () => {
+    const seen = route({
+      routes: {
+        [`GET /v3/contacts/${CONTACT_ID}`]: { status: 200, body: { contact_id: CONTACT_ID, email_address: { address: 'a@b.co', permission_to_send: 'explicit' } } },
+        [`PUT /v3/contacts/${CONTACT_ID}`]: { status: 200, body: {} },
+      },
+    });
+    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[2026]', last_name: '{}', job_title: '[1]' } }));
+    const put = seen.find((call) => call.key.startsWith('PUT'));
+    expect(put?.body).toMatchObject({ first_name: '[2026]', last_name: '{}', job_title: '[1]' });
+  });
+
+  test('a mapped object in a list field fails with a clear message instead of being split on its commas', async () => {
+    route({ routes: {} });
+    await expect(addContactsToListAiAction.run(ctx({ propsValue: { contacts: '{"a":1,"b":2}', list_ids: LIST_A } }))).rejects.toThrow('Expected a list of values but got a mapped object');
+  });
+
+  test('Custom Fields props() throws without a token instead of returning an empty group that would drop saved values', async () => {
+    const group = ccProps.customFields() as unknown as { props: (ctx: { auth: unknown }) => Promise<unknown> };
+    await expect(group.props({ auth: {} })).rejects.toThrow('Connect Constant Contact first');
+  });
+
+  test('a contact ID after the email budget is spent costs no lookup and is not refused', async () => {
+    let wall = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => (wall += 100_000));
+    const seen = route({ routes: { 'POST /v3/activities/add_list_memberships': { status: 201, body: { activity_id: 'x', state: 'completed', activity_errors: [] } } } });
+    await addContactsToListAiAction.run(ctx({ propsValue: { contacts: `${CONTACT_ID}, ${FIELD_A}`, list_ids: LIST_A } }));
+    expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID, FIELD_A] }, list_ids: [LIST_A] });
+  });
+
+  test('contact IDs after slow email lookups still pass; only another email lookup is refused', async () => {
+    let wall = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => (wall += 50_000));
+    route({
+      routes: {
+        'GET /v3/contacts': { status: 200, body: { contacts: [{ contact_id: CONTACT_ID, email_address: { address: 'a@b.co' } }] } },
+        'POST /v3/activities/add_list_memberships': { status: 201, body: { activity_id: 'x', state: 'completed', activity_errors: [] } },
+      },
+    });
+    await expect(addContactsToListAiAction.run(ctx({ propsValue: { contacts: `a@b.co, c@d.co`, list_ids: LIST_A } }))).rejects.toThrow('took longer than 90 seconds');
   });
 });
 

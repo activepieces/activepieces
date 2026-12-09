@@ -76,7 +76,7 @@ async function resolveContactIds({ accessToken, value, label }: { accessToken: s
 	const ids: string[] = [];
 	const startedAt = Date.now();
 	for (const ref of refs) {
-		if (Date.now() - startedAt > EMAIL_LOOKUP_BUDGET_MS) {
+		if (!ccClient.isUuid(ref) && Date.now() - startedAt > EMAIL_LOOKUP_BUDGET_MS) {
 			throw new Error(`${label}: looking up the email addresses took longer than ${EMAIL_LOOKUP_BUDGET_MS / 1000} seconds, so nothing was changed. Pass contact IDs instead of emails.`);
 		}
 		ids.push(await ccContacts.resolveContactId({ accessToken, value: ref, label }));

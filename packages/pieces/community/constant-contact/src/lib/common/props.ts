@@ -23,7 +23,10 @@ function jsonContainer(text: string): unknown[] | UnknownRecord | undefined {
 	}
 	try {
 		const parsed: unknown = JSON.parse(text);
-		return Array.isArray(parsed) || ccData.isRecord(parsed) ? parsed : undefined;
+		if (Array.isArray(parsed)) {
+			return parsed.some((item) => typeof item === 'string' || (typeof item === 'object' && item !== null)) ? parsed : undefined;
+		}
+		return ccData.isRecord(parsed) && Object.keys(parsed).length > 0 ? parsed : undefined;
 	} catch {
 		return undefined;
 	}
@@ -175,6 +178,9 @@ function textList(value: unknown): string[] {
 		return [];
 	}
 	const mapped = typeof value === 'string' ? jsonContainer(value.trim()) : undefined;
+	if (mapped !== undefined && !Array.isArray(mapped)) {
+		throw new Error(`Expected a list of values but got a mapped object (${String(value).trim().slice(0, 40)}). Map a list or comma-separated text.`);
+	}
 	const items: unknown[] = Array.isArray(value) ? value : Array.isArray(mapped) ? mapped : [value];
 	const raw: unknown[] = items.flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
 	return raw.map((item) => optionalText(item)).filter((item): item is string => item !== undefined);
