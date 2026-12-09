@@ -101,13 +101,13 @@ function transportError({ error, operation, method }: { error: unknown; operatio
 	return new ConstantContactNetworkError(`Could not reach Constant Contact for ${operation}: ${detail}.${unknownOutcome}`);
 }
 
-async function send({ url, method, headers, body, operation }: { url: string; method: CcMethod; headers: Record<string, string>; body: unknown; operation: string }): Promise<{ status: number; body: unknown }> {
+async function send({ url, method, headers, body, operation, timeoutMs = REQUEST_TIMEOUT_MS }: { url: string; method: CcMethod; headers: Record<string, string>; body: unknown; operation: string; timeoutMs?: number }): Promise<{ status: number; body: unknown }> {
 	const dispatcher = await ccTransport.getDispatcher();
 	const httpRequest: HttpRequest = {
 		method: HTTP_METHODS[method],
 		url,
 		headers,
-		timeout: REQUEST_TIMEOUT_MS,
+		timeout: timeoutMs,
 		followRedirects: false,
 		responseType: 'text',
 		redactBodyInErrors: true,
@@ -138,7 +138,7 @@ function failedResponseOf(error: unknown): { status: number; body: unknown } | u
 	return { status: response['status'], body: response['body'] };
 }
 
-async function request({ accessToken, method, path, operation, query, body, requiredScope = 'contact_data' }: CcRequest): Promise<CcResponse> {
+async function request({ accessToken, method, path, operation, query, body, requiredScope = 'contact_data', deadline }: CcRequest): Promise<CcResponse> {
 	const token = accessToken.trim();
 	if (token === '') {
 		throw new Error('The Constant Contact connection has no access token. Reconnect Constant Contact.');
@@ -149,7 +149,16 @@ async function request({ accessToken, method, path, operation, query, body, requ
 		headers['Content-Type'] = 'application/json';
 	}
 	for (let attempt = 0; ; attempt++) {
-		const response = await send({ url, method, headers, body, operation });
+		const remainingMs = deadline === undefined ? REQUEST_TIMEOUT_MS : deadline.at - Date.now();
+		if (deadline !== undefined && remainingMs <= 0) {
+			throw new ConstantContactListDeadlineError({ operation, deadlineMs: deadline.ms });
+		}
+		const response = await send({ url, method, headers, body, operation, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, remainingMs) }).catch((error: unknown) => {
+			if (deadline !== undefined && Date.now() >= deadline.at) {
+				throw new ConstantContactListDeadlineError({ operation, deadlineMs: deadline.ms });
+			}
+			throw error;
+		});
 		if (response.status >= 200 && response.status < 300) {
 			return response;
 		}
@@ -198,7 +207,7 @@ async function listAll({ accessToken, path, key, operation, query, requiredScope
 	let pageQuery: CcQuery | undefined = query;
 	let items: UnknownRecord[] = [];
 	for (;;) {
-		const response = await request({ accessToken, method: 'GET', path, operation, query: pageQuery, requiredScope });
+		const response = await request({ accessToken, method: 'GET', path, operation, query: pageQuery, requiredScope, deadline: { at: startedAt + deadlineMs, ms: deadlineMs } });
 		items = [...items, ...ccData.recordsAt({ value: response.body, key })];
 		const next = nextQuery({ body: response.body, path });
 		if (next === null) {
@@ -508,6 +517,7 @@ export type CcRequest = {
 	query?: CcQuery;
 	body?: unknown;
 	requiredScope?: CcScope;
+	deadline?: { at: number; ms: number };
 };
 
 export type CcResponse = {

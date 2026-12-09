@@ -184,15 +184,53 @@ describe('contact polling', () => {
   });
 
   test('a one-second window that runs out of time on two polls in a row fails with the disable and re-enable message', async () => {
-    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 1000 } } });
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 1000, skip_overlap: true } } });
     windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: '2026-11-10T09:00:00.500Z' })) });
+    let wall = Date.parse('2026-11-10T09:30:00Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => (wall += 2));
     let clock = Date.parse('2026-11-10T10:00:00Z');
     const now = () => {
-      clock += 15_000;
+      clock += 50_000;
       return clock;
     };
     await expect(contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 4 })).rejects.toThrow('Disable and re-enable the trigger');
     expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:00:00.000Z');
+  });
+
+  test('a poll that runs out of time with the overlap included skips the overlap on the next poll', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+    const seen = windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: `2026-11-10T08:5${6 + (index % 3)}:00.000Z` })) });
+    let wall = Date.parse('2026-11-10T09:30:00Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => (wall += 2));
+    let clock = Date.parse('2026-11-10T09:30:00Z');
+    const now = () => {
+      clock += 50_000;
+      return clock;
+    };
+    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 100 })).toEqual([]);
+    expect(data.get('k')).toMatchObject({ scanned_through: '2026-11-10T09:00:00.000Z', skip_overlap: true });
+    await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:31:00Z'), maxItems: 100 });
+    expect(seen[seen.length - 1].get('created_after')).toBe('2026-11-10T09:00:00.000Z');
+    expect(contactPolling.readState(data.get('k'))?.skip_overlap).toBeUndefined();
+  });
+
+  test('test() falls back from the last hour to the last week when the hour is empty', async () => {
+    const { store } = memoryStore({});
+    const seen = route({ routes: { 'GET /v3/contacts': [{ status: 200, body: { contacts: [] } }, { status: 200, body: { contacts: [{ contact_id: 'w1', created_at: '2026-11-05T09:00:00Z' }] } }] } });
+    const items = await newContactTrigger.test(ctx({ propsValue: {}, store }));
+    expect(items.map((item: Record<string, unknown>) => item['contact_id'])).toEqual(['w1']);
+    expect(seen).toHaveLength(2);
+    const first = Date.parse(seen[0].query.get('created_after') ?? '');
+    const second = Date.parse(seen[1].query.get('created_after') ?? '');
+    expect(Math.abs(first - second - (7 * 24 * 60 * 60 * 1000 - 60 * 60 * 1000))).toBeLessThan(5_000);
+  });
+
+  test('test() reads all contacts with no date filter when the last week is empty too', async () => {
+    const { store } = memoryStore({});
+    const seen = route({ routes: { 'GET /v3/contacts': [{ status: 200, body: { contacts: [] } }, { status: 200, body: { contacts: [] } }, { status: 200, body: { contacts: [{ contact_id: 'old' }] } }] } });
+    const items = await newContactTrigger.test(ctx({ propsValue: {}, store }));
+    expect(items.map((item: Record<string, unknown>) => item['contact_id'])).toEqual(['old']);
+    expect(seen[2].query.has('created_after')).toBe(false);
   });
 
   test('test() returns the newest five contacts, newest first, whatever order the page comes in', async () => {

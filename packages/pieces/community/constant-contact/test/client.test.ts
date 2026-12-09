@@ -153,6 +153,15 @@ describe('request', () => {
 });
 
 describe('pagination', () => {
+  test('listAll caps each page request at the time left before its deadline', async () => {
+    route({ routes: { 'GET /v3/contact_tags': { status: 200, body: { tags: [{ tag_id: 'a' }] } } } });
+    const sendRequest = vi.spyOn(httpClient, 'sendRequest');
+    await ccClient.listAll({ accessToken: 't', path: '/contact_tags', key: 'tags', operation: 'list tags', maxItems: 10, deadlineMs: 5_000 });
+    const timeout = sendRequest.mock.calls[0][0].timeout ?? 0;
+    expect(timeout).toBeGreaterThan(0);
+    expect(timeout).toBeLessThanOrEqual(5_000);
+  });
+
   test('listAll follows the cursor from _links.next.href on the fixed origin', async () => {
     const seen = route({
       routes: {

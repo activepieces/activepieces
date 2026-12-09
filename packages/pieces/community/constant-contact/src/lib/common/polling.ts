@@ -12,6 +12,7 @@ function readState(raw: unknown): PollState | undefined {
 		scanned_through: scannedThrough,
 		recent: ccData.stringsAt({ value: raw, key: 'recent' }),
 		...(windowMs !== undefined && windowMs >= MIN_WINDOW_MS ? { window_ms: Math.floor(windowMs) } : {}),
+		...(ccData.isRecord(raw) && raw['skip_overlap'] === true ? { skip_overlap: true } : {}),
 	};
 }
 
@@ -59,9 +60,9 @@ async function poll({
 		await store.put<PollState>(config.storeKey, { scanned_through: new Date(pollStart).toISOString(), recent: [] });
 		return [];
 	}
-	const window = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), windowMs: state.window_ms, pollStart, now, maxItems });
+	const window = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), windowMs: state.window_ms, skipOverlap: state.skip_overlap === true, pollStart, now, maxItems });
 	if (window.contacts === undefined) {
-		await store.put<PollState>(config.storeKey, { ...state, window_ms: window.windowMs });
+		await store.put<PollState>(config.storeKey, { scanned_through: state.scanned_through, recent: state.recent, window_ms: window.windowMs, ...(window.skipOverlap ? { skip_overlap: true } : {}) });
 		return [];
 	}
 	const { contacts, end } = window;
@@ -92,6 +93,7 @@ async function fetchWindow({
 	config,
 	scannedThrough,
 	windowMs,
+	skipOverlap,
 	pollStart,
 	now,
 	maxItems,
@@ -100,15 +102,16 @@ async function fetchWindow({
 	config: ContactPollConfig;
 	scannedThrough: number;
 	windowMs: number | undefined;
+	skipOverlap: boolean;
 	pollStart: number;
 	now: () => number;
 	maxItems: number;
-}): Promise<{ contacts: UnknownRecord[]; end: number; windowMs: number | undefined } | { contacts: undefined; windowMs: number }> {
-	let start = scannedThrough - OVERLAP_MS;
+}): Promise<{ contacts: UnknownRecord[]; end: number; windowMs: number | undefined } | { contacts: undefined; windowMs: number; skipOverlap: boolean }> {
+	let start = skipOverlap ? scannedThrough : scannedThrough - OVERLAP_MS;
 	let end = Math.max(Math.min(pollStart, windowMs === undefined ? pollStart : scannedThrough + windowMs), scannedThrough + 1);
 	let narrowed = windowMs !== undefined;
-	let cap = maxItems;
 	for (;;) {
+		const cap = start >= scannedThrough && end - scannedThrough <= MIN_WINDOW_MS ? Math.max(maxItems, SAME_SECOND_MAX_ITEMS) : maxItems;
 		try {
 			const contacts = await ccClient.listAll({
 				accessToken,
@@ -131,20 +134,21 @@ async function fetchWindow({
 				throw error;
 			}
 			if (error instanceof ConstantContactListDeadlineError || now() - pollStart > POLL_BUDGET_MS) {
+				if (start < scannedThrough) {
+					return { contacts: undefined, windowMs: end - scannedThrough, skipOverlap: true };
+				}
 				if (windowMs === MIN_WINDOW_MS && end - scannedThrough <= MIN_WINDOW_MS) {
 					throw new Error(
 						`Constant Contact ${config.operation}: the contacts in the second after ${new Date(scannedThrough).toISOString()} could not be read within one poll, twice in a row, so the trigger cannot move past them. Disable and re-enable the trigger to skip this batch.`,
 					);
 				}
-				return { contacts: undefined, windowMs: Math.max(Math.floor((end - scannedThrough) / 2), MIN_WINDOW_MS) };
+				return { contacts: undefined, windowMs: Math.max(Math.floor((end - scannedThrough) / 2), MIN_WINDOW_MS), skipOverlap: true };
 			}
 			if (start < scannedThrough) {
 				start = scannedThrough;
 			} else if (end - scannedThrough > MIN_WINDOW_MS) {
 				end = scannedThrough + Math.floor((end - scannedThrough) / 2);
 				narrowed = true;
-			} else if (cap < SAME_SECOND_MAX_ITEMS) {
-				cap = SAME_SECOND_MAX_ITEMS;
 			} else {
 				throw new Error(
 					`Constant Contact ${config.operation}: more than ${SAME_SECOND_MAX_ITEMS} contacts share the second after ${new Date(scannedThrough).toISOString()}, so the trigger cannot page past them. Disable and re-enable the trigger to skip this batch.`,
@@ -240,4 +244,5 @@ export type PollState = {
 	scanned_through: string;
 	recent: string[];
 	window_ms?: number;
+	skip_overlap?: boolean;
 };

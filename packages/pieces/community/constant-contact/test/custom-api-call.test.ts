@@ -13,6 +13,36 @@ describe('custom api call', () => {
     expect(Object.keys(constantContactCustomApiCallAction.props)).not.toContain('followRedirects');
   });
 
+  test('with failsafe on, a failing request returns an output instead of failing the step', async () => {
+    vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(undefined);
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new Error('socket hang up'));
+    const run = (failsafe: boolean) =>
+      constantContactCustomApiCallAction.run(
+        Object.assign(Object.create(null), {
+          auth: { access_token: 'test-token' },
+          propsValue: { method: HttpMethod.GET, url: { url: '/contact_lists' }, headers: {}, queryParams: {}, failsafe },
+          files: {},
+        }),
+      );
+    await expect(run(false)).rejects.toThrow('socket hang up');
+    await expect(run(true)).resolves.toBeDefined();
+  });
+
+  test('writes a binary response to a file named by its content type', async () => {
+    vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(undefined);
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: { 'content-type': 'application/pdf' }, body: Buffer.from('pdf') });
+    const write = vi.fn(async ({ fileName }: { fileName: string }) => `file://${fileName}`);
+    const output = await constantContactCustomApiCallAction.run(
+      Object.assign(Object.create(null), {
+        auth: { access_token: 'test-token' },
+        propsValue: { method: HttpMethod.GET, url: { url: '/reports/x' }, headers: {}, queryParams: {}, response_is_binary: true, failsafe: false },
+        files: { write },
+      }),
+    );
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'output.pdf' }));
+    expect(output).toEqual({ status: 200, headers: { 'content-type': 'application/pdf' }, body: 'file://output.pdf' });
+  });
+
   test('sends an empty form_data text field instead of dropping it', async () => {
     vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(undefined);
     const sendRequest = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
