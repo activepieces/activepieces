@@ -315,7 +315,10 @@ describe('fix round 2 guards', () => {
   });
 
   test('Custom Fields props() throws without a token instead of returning an empty group that would drop saved values', async () => {
-    const group = ccProps.customFields() as unknown as { props: (ctx: { auth: unknown }) => Promise<unknown> };
+    const group: unknown = ccProps.customFields();
+    if (!hasPropsLoader(group)) {
+      throw new Error('Custom Fields is not a dynamic group');
+    }
     await expect(group.props({ auth: {} })).rejects.toThrow('Connect Constant Contact first');
   });
 
@@ -601,3 +604,7 @@ const LIVE_R3: Record<string, { action: string; output: unknown }> = {
     }
   }
 };
+
+function hasPropsLoader(value: unknown): value is { props: (ctx: { auth: unknown }) => Promise<unknown> } {
+  return typeof value === 'object' && value !== null && 'props' in value && typeof value.props === 'function';
+}
