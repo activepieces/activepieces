@@ -13,7 +13,6 @@ import { Separator } from '@/components/ui/separator';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import {
   piecesHooks,
-  PieceSelectorTabType,
   usePieceSelectorTabs,
   PieceSelectorOperation,
   StepMetadataWithSuggestions,
@@ -83,14 +82,6 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   const showActionsOrTriggersList =
     searchQuery.length === 0 && !isMobile && !noResultsFound && !isLoading;
   const showPiecesList = !noResultsFound && !isLoading;
-  if (
-    [
-      PieceSelectorTabType.AI_AND_AGENTS,
-      PieceSelectorTabType.APPROVALS,
-    ].includes(selectedTab)
-  ) {
-    return null;
-  }
   if (isError) {
     return (
       <ScrollArea className="h-full w-full">

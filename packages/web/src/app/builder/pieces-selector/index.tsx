@@ -34,8 +34,6 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 
-import { AITabContent } from './ai-tab-content';
-import { ApprovalsTabContent } from './approvals-tab-content';
 import { PiecesCardList } from './pieces-card-list';
 
 const getTabsList = (
@@ -140,10 +138,19 @@ const PieceSelectorContent = ({
     }
   }, [isOpen]);
   const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
-  const { pieceModel: aiPieceModel } = piecesHooks.useAvailablePiece({
+  const {
+    pieceModel: aiPieceModel,
+    isError: isAiPieceError,
+    refetch: refetchAiPiece,
+  } = piecesHooks.useAvailablePiece({
     name: '@activepieces/piece-ai',
     projectId: authenticationSession.getProjectId() ?? undefined,
   });
+  useEffect(() => {
+    if (isOpen && isAiPieceError) {
+      refetchAiPiece().catch(() => undefined);
+    }
+  }, [isOpen, isAiPieceError, refetchAiPiece]);
   const isAiPieceAvailable =
     Object.keys(aiPieceModel?.actions ?? {}).length > 0;
   const clearSearch = () => {
@@ -236,9 +243,6 @@ const PieceSelectorContent = ({
                 height: listHeight + 'px',
               }}
             >
-              <AITabContent operation={operation} />
-              <ApprovalsTabContent operation={operation} />
-
               <PiecesCardList
                 //this is done to avoid debounced results when user clears search
                 searchQuery={searchQuery === '' ? '' : debouncedQuery}
