@@ -277,7 +277,7 @@ const GlobalConnectionsTable = () => {
                     )}
                   >
                     <Trash className="mr-1 w-4" />
-                    {`${t('Delete')} (${selectedRows.length})`}
+                    {t('Delete')}
                   </Button>
                 )}
               </DeleteConnectionsDialog>

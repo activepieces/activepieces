@@ -163,7 +163,7 @@ const PlatformTemplatesPage = () => {
                   className="text-danger-11 hover:text-danger-11"
                 >
                   <Trash className="mr-1 w-4" />
-                  {`${t('Delete')} (${selectedRows.length})`}
+                  {t('Delete')}
                 </Button>
               )}
             </ConfirmationDeleteDialog>

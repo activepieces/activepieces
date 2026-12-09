@@ -239,7 +239,7 @@ function VariablesPage() {
                   onClick={() => setShowBulkDeleteDialog(true)}
                 >
                   <Trash2 className="h-4 w-4 mr-1" />
-                  {t('Delete')} ({selectedRows.length})
+                  {t('Delete')}
                 </Button>
               </ConfirmationDeleteDialog>
             )}

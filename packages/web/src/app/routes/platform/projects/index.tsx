@@ -362,7 +362,7 @@ export default function ProjectsPage() {
                           {...adminControl(AdminControl.PROJECTS_DELETE_OPEN)}
                         >
                           <Trash className="mr-1 w-4" />
-                          {`${t('Delete')} (${tableSelection.length})`}
+                          {t('Delete')}
                         </Button>
                       )}
                     </ConfirmationDeleteDialog>
