@@ -5,7 +5,6 @@ import { automatumAuth } from '../auth';
 import { AutomatumApiError, automatumRequest, listAll, PATHS } from '../common';
 
 const STORE_KEY = 'automatum_webhook';
-const SAMPLE_SCAN = 100;
 const timeOf = (record: Record<string, unknown>) =>
   Date.parse(String(record['updatedAt'] ?? record['createdAt'] ?? '')) || 0;
 
@@ -33,6 +32,31 @@ type EventConfig = {
   aiDescription: string;
   eventType: string;
   samplePath?: string;
+  /** The webhook `data` for this event, built from a REST record (same fields as live events). */
+  toData: (record: Record<string, unknown>) => Record<string, unknown>;
+  sampleData: Record<string, unknown>;
+};
+
+const pick = (record: Record<string, unknown>, keys: string[]) =>
+  Object.fromEntries(keys.map((key) => [key, record[key] ?? null]));
+
+// Same fields as the backend's entitlementWebhookPayload.
+const entitlementData = (record: Record<string, unknown>) => {
+  const details = (record['details'] ?? {}) as { aws?: { agreementId?: string; offerId?: string } };
+  return {
+    ...pick(record, ['id', 'customerId', 'listingId', 'licenseArn', 'details']),
+    agreementId: details.aws?.agreementId ?? null,
+    offerId: details.aws?.offerId ?? null,
+  };
+};
+const ENTITLEMENT_SAMPLE = {
+  id: 'ent_sample',
+  customerId: 'cust_sample',
+  listingId: 'listing_sample',
+  licenseArn: null,
+  agreementId: 'agmt-sample',
+  offerId: 'offer-sample',
+  details: { subscriptionStatus: 'subscribed' },
 };
 
 function marketplaceTrigger(config: EventConfig) {
@@ -41,7 +65,7 @@ function marketplaceTrigger(config: EventConfig) {
     type: config.eventType,
     created: '2026-12-09T10:00:00.000Z',
     organizationId: 'org_sample',
-    data: { id: 'sample_id' },
+    data: config.sampleData,
   };
 
   return createTrigger({
@@ -100,16 +124,17 @@ function marketplaceTrigger(config: EventConfig) {
     },
     async test(context) {
       if (!config.samplePath) return [sample];
-      // The API pages oldest first, so read a bounded page and keep the newest three.
-      const records = (await listAll(context.auth, config.samplePath, SAMPLE_SCAN))
+      // The API pages oldest first, so read every page and keep the newest three.
+      const records = (await listAll(context.auth, config.samplePath))
         .sort((a, b) => timeOf(b) - timeOf(a))
         .slice(0, 3);
+      // Shape each sample like a live delivery, so flows map only fields that live events carry.
       return records.map((record) => ({
-        id: record['id'],
+        id: `evt_test_${record['id']}`,
         type: config.eventType,
         created: record['updatedAt'] ?? record['createdAt'],
         organizationId: record['organizationId'],
-        data: record,
+        data: config.toData(record),
       }));
     },
   });
@@ -123,6 +148,8 @@ export const newSubscription = marketplaceTrigger({
     'Fires when a buyer subscribes to a product on AWS, Azure or Google Cloud Marketplace (Automatum event entitlement.created). The payload holds the new subscription under data.',
   eventType: 'entitlement.created',
   samplePath: PATHS.entitlements,
+  toData: entitlementData,
+  sampleData: ENTITLEMENT_SAMPLE,
 });
 
 export const updatedSubscription = marketplaceTrigger({
@@ -133,6 +160,8 @@ export const updatedSubscription = marketplaceTrigger({
     'Fires when an existing marketplace subscription changes, such as a renewal, plan or quantity change (event entitlement.updated). Use New Marketplace Subscription for first-time purchases.',
   eventType: 'entitlement.updated',
   samplePath: PATHS.entitlements,
+  toData: entitlementData,
+  sampleData: ENTITLEMENT_SAMPLE,
 });
 
 export const cancelledSubscription = marketplaceTrigger({
@@ -143,6 +172,8 @@ export const cancelledSubscription = marketplaceTrigger({
     'Fires when a buyer cancels or the marketplace ends a subscription (event entitlement.cancelled). Use it for churn alerts and offboarding.',
   eventType: 'entitlement.cancelled',
   samplePath: PATHS.entitlements,
+  toData: entitlementData,
+  sampleData: ENTITLEMENT_SAMPLE,
 });
 
 export const newPrivateOffer = marketplaceTrigger({
@@ -153,6 +184,14 @@ export const newPrivateOffer = marketplaceTrigger({
     'Fires when a private offer is created in Automatum (event private_offer.created). The payload holds the offer under data.',
   eventType: 'private_offer.created',
   samplePath: PATHS.privateOffers,
+  toData: (record) => pick(record, ['id', 'listingId', 'vendorOfferId', 'status', 'details']),
+  sampleData: {
+    id: 'po_sample',
+    listingId: 'listing_sample',
+    vendorOfferId: 'offer-sample',
+    status: 'created',
+    details: { summary: { offerName: 'Sample offer' } },
+  },
 });
 
 export const failedMeteringEvent = marketplaceTrigger({
@@ -162,4 +201,13 @@ export const failedMeteringEvent = marketplaceTrigger({
   aiDescription:
     'Fires when a cloud marketplace rejects a usage (metering) record (event metering.failed). Use it to alert on billing that did not go through.',
   eventType: 'metering.failed',
+  toData: (record) => record,
+  sampleData: {
+    id: 'met_sample',
+    listingId: 'listing_sample',
+    customerId: 'cust_sample',
+    status: 'failed',
+    message: 'AWS Marketplace rejected the usage record',
+    details: { reportingDate: '2026-12-09T10:00:00.000Z', usages: [{ apiKey: 'api_calls', units: 5 }] },
+  },
 });

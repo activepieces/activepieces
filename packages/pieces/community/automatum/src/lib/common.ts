@@ -92,6 +92,20 @@ export async function automatumRequest<T>(
   body?: Record<string, unknown>,
   queryParams?: QueryParams,
 ): Promise<T> {
+  return sessionRequest<T>({ connection }, method, path, body, queryParams);
+}
+
+/** One token for a whole operation: a token minted here is reused by later calls. */
+type Session = { connection: AutomatumConnection; token?: string };
+
+async function sessionRequest<T>(
+  session: Session,
+  method: HttpMethod,
+  path: string,
+  body?: Record<string, unknown>,
+  queryParams?: QueryParams,
+): Promise<T> {
+  const { connection } = session;
   const send = async (token: string) =>
     httpClient.sendRequest<Envelope<T>>({
       method,
@@ -105,11 +119,13 @@ export async function automatumRequest<T>(
   try {
     let response;
     try {
-      response = await send(await getAccessToken(connection));
+      session.token ??= await getAccessToken(connection);
+      response = await send(session.token);
     } catch (error) {
       // A cached token can expire or be revoked early; get a new one once and retry.
       if (statusOf(error) !== 401) throw error;
-      response = await send(await getAccessToken(connection, true));
+      session.token = await getAccessToken(connection, true);
+      response = await send(session.token);
     }
     if (response.body?.success === false) {
       throw new AutomatumApiError(response.body.message ?? 'Automatum API error', response.body.code);
@@ -135,12 +151,13 @@ export async function listAll(
   limit?: number,
 ): Promise<Record<string, unknown>[]> {
   const results: Record<string, unknown>[] = [];
+  const session: Session = { connection };
   let cursor: string | undefined;
   do {
     const pageSize = limit === undefined ? 100 : Math.min(100, limit - results.length);
     const query: QueryParams = { limit: String(pageSize) };
     if (cursor) query['cursor'] = cursor;
-    const data = await automatumRequest<unknown>(connection, HttpMethod.GET, path, undefined, query);
+    const data = await sessionRequest<unknown>(session, HttpMethod.GET, path, undefined, query);
     results.push(...asList(data));
     cursor = (data as { nextCursor?: string } | undefined)?.nextCursor ?? undefined;
   } while (cursor && (limit === undefined || results.length < limit));

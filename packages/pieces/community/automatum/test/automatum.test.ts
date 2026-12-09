@@ -64,11 +64,12 @@ describe('actions', () => {
     sendRequest
       .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'a' }, { id: 'b' }], nextCursor: 'c2' }))
-      .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'c' }, { id: 'd' }], nextCursor: 'c3' }));
     const result = (await listSubscriptions.run(ctx({ limit: 3 }))) as { id: string }[];
     expect(result.map((r) => r.id)).toEqual(['a', 'b', 'c']);
-    expect(sendRequest.mock.calls[3][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
+    expect(sendRequest.mock.calls[2][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
+    // One token for the whole list, not one per page.
+    expect(sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'))).toHaveLength(1);
   });
 
   it('Submit Metering sends the vendor, the units and the idempotency key', async () => {
@@ -204,7 +205,12 @@ describe('trigger', () => {
     sendRequest.mockResolvedValueOnce(tokenResponse).mockResolvedValueOnce(ok({ items: records, nextCursor: null }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const out = await newSubscription.test({ auth: { props }, store: makeStore() } as any);
-    expect(out.map((e: { id: unknown }) => e.id)).toEqual(['e3', 'e1', 'e2']);
+    expect(out.map((e: { data: { id: unknown } }) => e.data.id)).toEqual(['e3', 'e1', 'e2']);
+    // Live-shaped: the event id is not the entitlement id, and data has only webhook fields.
+    expect(out[0].id).toBe('evt_test_e3');
+    expect(Object.keys(out[0].data).sort()).toEqual(
+      ['agreementId', 'customerId', 'details', 'id', 'licenseArn', 'listingId', 'offerId'].sort(),
+    );
   });
 
   it('an event of another type is ignored', async () => {
