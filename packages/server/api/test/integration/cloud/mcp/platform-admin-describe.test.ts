@@ -269,6 +269,25 @@ describe('describing a platform admin write before asking', () => {
         expect(refusalText(await describeWrite({ method: 'POST', path: '/api/v1/platform-model-tiers/reorder', body: { tierIds: [fast.id, fast.id] } }))).toMatch(/^HTTP 400[\s\S]*every tier exactly once/)
     })
 
+    it('refuses a tier delete that moves its users to the same tier, before any card', async () => {
+        const smart = tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, entries: [] })
+        const fast = tierRow({ name: 'Fast', emoji: '⚡', position: 1, isFast: true, entries: [] })
+        await db.save('platform_model_tier', [smart, fast])
+        expect(refusalText(await describeWrite({ method: 'DELETE', path: `/api/v1/platform-model-tiers/${fast.id}`, query: { replacedBy: fast.id } }))).toContain('cannot replace itself')
+    })
+
+    it('refuses reloading models for a key that has no model list, before any card', async () => {
+        const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
+        expect(refusalText(await describeWrite({ method: 'POST', path: `/api/v1/ai-providers/${key.id}/refresh-models` }))).toContain('no model list to reload')
+    })
+
+    it('shows a piece picker section rename', async () => {
+        const tab = { id: 'crm', kind: 'CUSTOM', title: 'CRM', hidden: false, sections: [{ id: 's1', title: 'Sales', pieceNames: [] }] }
+        await db.update('platform', ctx.platform.id, { pieceSelectorConfig: { tabs: [tab] } })
+        const renamed = summaryOf(await describeWrite({ method: 'POST', path: `/api/v1/platforms/${ctx.platform.id}`, body: { pieceSelectorConfig: { tabs: [{ ...tab, sections: [{ id: 's1', title: 'Deals', pieceNames: [] }] }] } } }))
+        expect(renamed.groups[0].rows).toEqual([{ label: { key: adminChangeText.tabNamed, params: { tab: 'CRM' } }, from: { type: 'list', items: ['Sales'], total: 1 }, to: { type: 'list', items: ['Deals'], total: 1 } }])
+    })
+
     it('has a change template for every write the chat can reach', () => {
         const missing = platformAdminApi.exposedRoutes()
             .filter((route) => route.method !== 'GET' && !adminChange.hasTemplate(route))

@@ -462,16 +462,40 @@ function dropSupersededRefusals(blocks: MessageBlock[]): MessageBlock[] {
     if (block.kind !== 'platform-write' || block.outcome.kind !== 'refused') {
       return true;
     }
-    const refusedPage = block.outcome.page;
+    const refused = writeCallOf(block.part);
     return !blocks
       .slice(index + 1)
       .some(
         (later) =>
           later.kind === 'platform-write' &&
           later.outcome.kind === 'done' &&
-          later.outcome.summary.page === refusedPage,
+          retriesWrite({ refused, later: writeCallOf(later.part) }),
       );
   });
+}
+
+function writeCallOf(part: AnyToolPart): WriteCall {
+  const input = isObject(part.input) ? part.input : {};
+  const body = input['body'];
+  return {
+    method: input['method'],
+    path: input['path'],
+    fields: isObject(body) ? Object.keys(body) : [],
+  };
+}
+
+function retriesWrite({
+  refused,
+  later,
+}: {
+  refused: WriteCall;
+  later: WriteCall;
+}): boolean {
+  return (
+    refused.method === later.method &&
+    refused.path === later.path &&
+    refused.fields.every((field) => later.fields.includes(field))
+  );
 }
 
 // Several genuine outcomes in a row (e.g. a handful of individual writes) would
@@ -653,3 +677,5 @@ export type TaskRow = {
 };
 
 export type SourceItem = { key: string; href?: string; title?: string };
+
+type WriteCall = { method: unknown; path: unknown; fields: string[] };

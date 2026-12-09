@@ -39,12 +39,18 @@ describe('every admin write the chat can reach', () => {
         expect(secrets.filter((secret) => json.includes(secret))).toEqual([])
         expect(json).not.toMatch(/""|@[a-z]+\/piece-/)
     })
+
+    it.each(WORKER_ROUTES)('%s is refused before any card, as worker groups are off on cloud', async (route) => {
+        const described = await platformAdminWrites.describe({ userId: ctx.user.id, toolInput: cases[route], log: app.log })
+        expect(JSON.stringify(described)).toContain('Worker groups are not enabled')
+    })
 })
 
 async function seed(): Promise<Record<string, WriteCase>> {
     const platformId = ctx.platform.id
     const openai = await mockAndSaveAIProvider({ platformId, provider: AIProviderName.OPENAI, displayName: 'Prod' })
     const anthropic = await mockAndSaveAIProvider({ platformId, provider: AIProviderName.ANTHROPIC, displayName: 'Research' })
+    const gateway = await mockAndSaveAIProvider({ platformId, provider: AIProviderName.LITELLM, displayName: 'Gateway' })
     const [smart, fast] = [
         tierRow({ name: 'Smart', emoji: '🧠', position: 0, isDefault: true, entries: [{ configId: anthropic.id, modelId: 'claude-sonnet-4-5' }] }),
         tierRow({ name: 'Fast', emoji: '⚡', position: 1, isFast: true, entries: [{ configId: openai.id, modelId: 'gpt-5-mini' }] }),
@@ -76,7 +82,7 @@ async function seed(): Promise<Record<string, WriteCase>> {
     await db.save('oauth_app', oauthApp)
     await db.save('event_destination', destination)
 
-    ids.push(openai.id, anthropic.id, smart.id, fast.id, capability.id, sales.id, marketing.id, northwind.id, acme.id, ctx.project.id, flow.id, piece.id, connection.id, apiKey.id, signingKey.id, oauthApp.id, destination.id, platformId)
+    ids.push(openai.id, anthropic.id, gateway.id, smart.id, fast.id, capability.id, sales.id, marketing.id, northwind.id, acme.id, ctx.project.id, flow.id, piece.id, connection.id, apiKey.id, signingKey.id, oauthApp.id, destination.id, platformId)
     secrets.push(apiKey.value, apiKey.hashedValue, oauthApp.clientId, signingKey.publicKey, connection.value.secret_text, 'tok_SECRET123')
 
     return {
@@ -84,7 +90,7 @@ async function seed(): Promise<Record<string, WriteCase>> {
         'POST /api/v1/platform-configurations': write('POST', '/api/v1/platform-configurations', { maxBarrierSignals: 777 }),
         'POST /api/v1/ai-providers/:id': write('POST', `/api/v1/ai-providers/${openai.id}`, { displayName: 'Prod EU' }),
         'POST /api/v1/ai-providers/:id/recheck': write('POST', `/api/v1/ai-providers/${openai.id}/recheck`),
-        'POST /api/v1/ai-providers/:id/refresh-models': write('POST', `/api/v1/ai-providers/${openai.id}/refresh-models`),
+        'POST /api/v1/ai-providers/:id/refresh-models': write('POST', `/api/v1/ai-providers/${gateway.id}/refresh-models`),
         'DELETE /api/v1/ai-providers/:id': write('DELETE', `/api/v1/ai-providers/${openai.id}`),
         'POST /api/v1/platform-model-tiers': write('POST', '/api/v1/platform-model-tiers', { name: 'Cheap', emoji: '💸', entries: [{ configId: openai.id, modelId: 'gpt-5-nano' }] }),
         'POST /api/v1/platform-model-tiers/reorder': write('POST', '/api/v1/platform-model-tiers/reorder', { tierIds: [fast.id, smart.id] }),
@@ -149,6 +155,9 @@ const ROUTES = [
     'POST /api/v1/piece-sets/:id/projects', 'DELETE /api/v1/piece-sets/:id/projects/:projectId', 'DELETE /api/v1/pieces/:id',
     'POST /api/v1/global-connections/:id', 'DELETE /api/v1/global-connections/:id', 'DELETE /api/v1/api-keys/:id', 'DELETE /api/v1/signing-keys/:id',
     'DELETE /api/v1/oauth-apps/:id', 'DELETE /api/v1/event-destinations/:id', 'DELETE /api/v1/secret-managers/cache',
+]
+
+const WORKER_ROUTES = [
     'POST /api/v1/worker-groups/assignments/projects', 'POST /api/v1/worker-groups/assignments/flows', 'POST /api/v1/worker-groups/assignments/move-all',
 ]
 
