@@ -297,21 +297,21 @@ describe('text inputs reject lists and objects', () => {
 });
 
 describe('fix round 2 guards', () => {
-  test('text that only looks like JSON stays text: [2026], [1] and {} are kept as names', async () => {
+  test('text that only looks like JSON stays text: [2026] and [1] are kept as names', async () => {
     const seen = route({
       routes: {
         [`GET /v3/contacts/${CONTACT_ID}`]: { status: 200, body: { contact_id: CONTACT_ID, email_address: { address: 'a@b.co', permission_to_send: 'explicit' } } },
         [`PUT /v3/contacts/${CONTACT_ID}`]: { status: 200, body: {} },
       },
     });
-    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[2026]', last_name: '{}', job_title: '[1]' } }));
+    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[2026]', job_title: '[1]' } }));
     const put = seen.find((call) => call.key.startsWith('PUT'));
-    expect(put?.body).toMatchObject({ first_name: '[2026]', last_name: '{}', job_title: '[1]' });
+    expect(put?.body).toMatchObject({ first_name: '[2026]', job_title: '[1]' });
   });
 
   test('a mapped object in a list field fails with a clear message instead of being split on its commas', async () => {
     route({ routes: {} });
-    await expect(addContactsToListAiAction.run(ctx({ propsValue: { contacts: '{"a":1,"b":2}', list_ids: LIST_A } }))).rejects.toThrow('Expected a list of values but got a mapped object');
+    await expect(addContactsToListAiAction.run(ctx({ propsValue: { contacts: '{"a":1,"b":2}', list_ids: LIST_A } }))).rejects.toThrow('Contacts: expected a list of values but got a mapped object');
   });
 
   test('Custom Fields props() throws without a token instead of returning an empty group that would drop saved values', async () => {
@@ -340,6 +340,35 @@ describe('fix round 2 guards', () => {
       },
     });
     await expect(addContactsToListAiAction.run(ctx({ propsValue: { contacts: `a@b.co, c@d.co`, list_ids: LIST_A } }))).rejects.toThrow('took longer than 90 seconds');
+  });
+});
+
+describe('fix round 3 guards', () => {
+  test('an empty mapped list in an optional list field means no filter, not one bogus entry', async () => {
+    const seen = route({ routes: { 'GET /v3/contacts': { status: 200, body: { contacts: [] } } } });
+    await findContactsAiAction.run(ctx({ propsValue: { status: '[]', list_ids: '[]', tag_ids: '{}' } }));
+    expect(seen[0].query.get('status')).toBeNull();
+    expect(seen[0].query.get('lists')).toBeNull();
+    expect(seen[0].query.get('tags')).toBeNull();
+  });
+
+  test('an empty mapped list or object in a name field leaves the saved name alone', async () => {
+    const seen = route({
+      routes: {
+        [`GET /v3/contacts/${CONTACT_ID}`]: { status: 200, body: { contact_id: CONTACT_ID, first_name: 'Ada', last_name: 'Lovelace', email_address: { address: 'a@b.co', permission_to_send: 'explicit' } } },
+        [`PUT /v3/contacts/${CONTACT_ID}`]: { status: 200, body: {} },
+      },
+    });
+    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[]', last_name: '{}', job_title: '[null]', company_name: 'ACME' } }));
+    const put = seen.find((call) => call.key.startsWith('PUT'));
+    expect(put?.body).toMatchObject({ first_name: 'Ada', last_name: 'Lovelace', company_name: 'ACME' });
+    expect(JSON.stringify(put?.body)).not.toContain('[]');
+  });
+
+  test('a mapped list of numbers is read as a list, and the error names the field', async () => {
+    route({ routes: {} });
+    await expect(findContactsAiAction.run(ctx({ propsValue: { list_ids: '[1,2]' } }))).rejects.toThrow('"1" is not a Constant Contact ID');
+    await expect(findContactsAiAction.run(ctx({ propsValue: { tag_ids: '{"a":1}' } }))).rejects.toThrow(/^Tag/);
   });
 });
 

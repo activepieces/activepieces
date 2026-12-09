@@ -50,7 +50,7 @@ function yesNo({ value, label }: { value: unknown; label: string }): boolean | u
 }
 
 function emailList({ value, label, max }: { value: unknown; label: string; max: number }): string[] {
-	const emails = [...new Map(ccInput.textList(value).map((email): [string, string] => [email.toLowerCase(), email])).values()];
+	const emails = [...new Map(ccInput.textList({ value, label }).map((email): [string, string] => [email.toLowerCase(), email])).values()];
 	const invalid = emails.find((email) => !EMAIL.test(email));
 	if (invalid !== undefined) {
 		throw new Error(`${label}: "${invalid.slice(0, 80)}" is not an email address.`);
@@ -62,7 +62,7 @@ function emailList({ value, label, max }: { value: unknown; label: string; max: 
 }
 
 async function resolveContactIds({ accessToken, value, label }: { accessToken: string; value: unknown; label: string }): Promise<string[]> {
-	const refs = [...new Map(ccInput.textList(value).map((ref): [string, string] => [ref.toLowerCase(), ref])).values()];
+	const refs = [...new Map(ccInput.textList({ value, label }).map((ref): [string, string] => [ref.toLowerCase(), ref])).values()];
 	if (refs.length === 0) {
 		throw new Error(`${label} is required.`);
 	}
@@ -124,8 +124,8 @@ export const aiProps = {
 			required: false,
 			options: { disabled: false, options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
 		}),
-	text: ({ displayName, description, required = false }: { displayName: string; description: string; required?: boolean }) =>
-		Property.ShortText({ displayName, description, required }),
+	text: ({ displayName, description, placeholder, required = false }: { displayName: string; description: string; placeholder?: string; required?: boolean }) =>
+		Property.ShortText({ displayName, description, placeholder, required }),
 	longText: ({ displayName, description, required = false }: { displayName: string; description: string; required?: boolean }) =>
 		Property.LongText({ displayName, description, required }),
 	customFieldsJson: () =>

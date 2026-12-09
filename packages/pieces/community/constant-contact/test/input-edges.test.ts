@@ -37,7 +37,7 @@ describe('input edges', () => {
   });
 
   test('comma-joined values inside an array are split', () => {
-    expect(ccInput.textList(['a, b', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(ccInput.textList({ value: ['a, b', 'c'], label: 'Values' })).toEqual(['a', 'b', 'c']);
   });
 
   test('custom field JSON keys that differ only by case give one value', () => {

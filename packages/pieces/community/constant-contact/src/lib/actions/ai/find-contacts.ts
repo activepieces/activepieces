@@ -27,16 +27,16 @@ export const findContactsAiAction = createAction({
       displayName: 'Status',
       description: 'Comma-separated: all, active, deleted, not_set, pending_confirmation, temp_hold, unsubscribed. Default: every status except deleted.',
     }),
-    created_after: aiProps.text({ displayName: 'Created After', description: 'Date, or date-time with Z or an offset.' }),
-    created_before: aiProps.text({ displayName: 'Created Before', description: 'Date, or date-time with Z or an offset.' }),
-    updated_after: aiProps.text({ displayName: 'Updated After', description: 'Date, or date-time with Z or an offset.' }),
-    updated_before: aiProps.text({ displayName: 'Updated Before', description: 'Date, or date-time with Z or an offset.' }),
+    created_after: aiProps.text({ displayName: 'Created After', description: 'ISO 8601 date, or date-time with Z or an offset.', placeholder: '2026-03-01 or 2026-03-01T09:00:00Z' }),
+    created_before: aiProps.text({ displayName: 'Created Before', description: 'ISO 8601 date, or date-time with Z or an offset.', placeholder: '2026-03-01 or 2026-03-01T09:00:00Z' }),
+    updated_after: aiProps.text({ displayName: 'Updated After', description: 'ISO 8601 date, or date-time with Z or an offset.', placeholder: '2026-03-01 or 2026-03-01T09:00:00Z' }),
+    updated_before: aiProps.text({ displayName: 'Updated Before', description: 'ISO 8601 date, or date-time with Z or an offset.', placeholder: '2026-03-01 or 2026-03-01T09:00:00Z' }),
     include_count: aiProps.yesNo({ displayName: 'Include Total Count', description: 'yes to also return contacts_count, the total number of matches.' }),
     limit: aiProps.limit({ max: 500, fallback: 50 }),
     cursor: aiProps.cursor(),
   },
   async run({ auth, propsValue }) {
-    const statuses = ccInput.textList(propsValue.status).map((status) => status.toLowerCase());
+    const statuses = ccInput.textList({ value: propsValue.status, label: 'Status' }).map((status) => status.toLowerCase());
     const invalid = statuses.find((status) => !CONTACT_STATUSES.includes(status));
     if (invalid !== undefined) {
       throw new Error(`Status "${invalid.slice(0, 30)}" is not valid. Use ${CONTACT_STATUSES.join(', ')}.`);

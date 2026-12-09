@@ -11,10 +11,22 @@ function optionalText(value: unknown): string | undefined {
 		throw new Error(`Expected a text value but got ${Array.isArray(value) ? 'a list' : 'an object'}. Map a single value, not a list or object.`);
 	}
 	const text = String(value).trim();
-	if (jsonContainer(text) !== undefined) {
-		throw new Error(`Expected a text value but got a mapped ${text.startsWith('[') ? 'list' : 'object'} (${text.slice(0, 40)}). Map a single value, not a list or object.`);
+	const mapped = jsonContainer(text);
+	if (mapped !== undefined && isEmptyContainer(mapped)) {
+		return undefined;
+	}
+	if (mapped !== undefined && looksMapped(mapped)) {
+		throw new Error(`Expected a text value but got a mapped ${Array.isArray(mapped) ? 'list' : 'object'} (${text.slice(0, 40)}). Map a single value, not a list or object.`);
 	}
 	return text === '' ? undefined : text;
+}
+
+function isEmptyContainer(mapped: unknown[] | UnknownRecord): boolean {
+	return Array.isArray(mapped) ? mapped.every((item) => item === null) : Object.keys(mapped).length === 0;
+}
+
+function looksMapped(mapped: unknown[] | UnknownRecord): boolean {
+	return Array.isArray(mapped) ? mapped.some((item) => typeof item === 'string' || (typeof item === 'object' && item !== null)) : true;
 }
 
 function jsonContainer(text: string): unknown[] | UnknownRecord | undefined {
@@ -23,10 +35,7 @@ function jsonContainer(text: string): unknown[] | UnknownRecord | undefined {
 	}
 	try {
 		const parsed: unknown = JSON.parse(text);
-		if (Array.isArray(parsed)) {
-			return parsed.some((item) => typeof item === 'string' || (typeof item === 'object' && item !== null)) ? parsed : undefined;
-		}
-		return ccData.isRecord(parsed) && Object.keys(parsed).length > 0 ? parsed : undefined;
+		return Array.isArray(parsed) || ccData.isRecord(parsed) ? parsed : undefined;
 	} catch {
 		return undefined;
 	}
@@ -173,13 +182,16 @@ function mergeCustomFields({ json, dynamic }: { json: CustomFieldValue[]; dynami
 	return [...json.filter((entry) => !dynamicIds.has(entry.custom_field_id)), ...dynamic];
 }
 
-function textList(value: unknown): string[] {
+function textList({ value, label }: { value: unknown; label: string }): string[] {
 	if (value === undefined || value === null || value === '') {
 		return [];
 	}
 	const mapped = typeof value === 'string' ? jsonContainer(value.trim()) : undefined;
 	if (mapped !== undefined && !Array.isArray(mapped)) {
-		throw new Error(`Expected a list of values but got a mapped object (${String(value).trim().slice(0, 40)}). Map a list or comma-separated text.`);
+		if (isEmptyContainer(mapped)) {
+			return [];
+		}
+		throw new Error(`${label}: expected a list of values but got a mapped object (${String(value).trim().slice(0, 40)}). Map a list or comma-separated text.`);
 	}
 	const items: unknown[] = Array.isArray(value) ? value : Array.isArray(mapped) ? mapped : [value];
 	const raw: unknown[] = items.flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
@@ -187,7 +199,7 @@ function textList(value: unknown): string[] {
 }
 
 function idList({ value, label, max, required }: { value: unknown; label: string; max: number; required: boolean }): string[] {
-	const ids = [...new Set(textList(value).map((id) => id.toLowerCase()))];
+	const ids = [...new Set(textList({ value, label }).map((id) => id.toLowerCase()))];
 	const invalid = ids.find((id) => !ccClient.isUuid(id));
 	if (invalid !== undefined) {
 		throw new Error(`${label}: "${invalid.slice(0, 60)}" is not a Constant Contact ID (UUID).`);
