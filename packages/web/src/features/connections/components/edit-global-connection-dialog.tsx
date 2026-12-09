@@ -80,12 +80,14 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
     if (isUpdatingGlobalConnection) {
       return;
     }
-    resetUpdate();
-    editConnectionForm.reset({
-      displayName: currentName,
-      projectIds,
-      preSelectForNewProjects,
-    });
+    if (!open) {
+      resetUpdate();
+      editConnectionForm.reset({
+        displayName: currentName,
+        projectIds,
+        preSelectForNewProjects,
+      });
+    }
     setIsOpen(open);
   };
 
