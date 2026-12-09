@@ -1,7 +1,7 @@
 import { expect, Locator } from '@playwright/test';
 import { BasePage } from './base';
 
-export class PieceSelectorPage extends BasePage {
+export class PlatformPieceSelectorPage extends BasePage {
   url = '/platform/pieces/selector';
 
   async open(): Promise<void> {

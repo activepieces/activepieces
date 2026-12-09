@@ -1,7 +1,7 @@
 import { e2eApi } from '../../../fixtures/api';
 import { expect, test } from '../../../fixtures/piece-selector';
 import formSubmit from '../../../fixtures/templates/form-submit.json';
-import { PieceSelectorPage } from '../../../pages/piece-selector.page';
+import { PlatformPieceSelectorPage } from '../../../pages/platform-piece-selector.page';
 import { ProjectSettingsPage } from '../../../pages/project-settings.page';
 
 test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }, () => {
@@ -11,7 +11,7 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
     expect(pieceSelector.before.pinnedPieces, 'A test pinned Webhook and did not unpin it').not.toContain(WEBHOOK.name);
     const tabName = e2eApi.uniqueName('tab');
     const sectionName = e2eApi.uniqueName('section');
-    const selectorPage = new PieceSelectorPage(page);
+    const selectorPage = new PlatformPieceSelectorPage(page);
     await selectorPage.open();
 
     await selectorPage.pinPiece({ search: WEBHOOK.displayName, pieceName: WEBHOOK.name });
@@ -47,7 +47,7 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
 
   test('preview what a piece set blocks, then discard the draft', async ({ page, emptyPieceSet }) => {
     const tabName = e2eApi.uniqueName('tab');
-    const selectorPage = new PieceSelectorPage(page);
+    const selectorPage = new PlatformPieceSelectorPage(page);
     await selectorPage.open();
 
     await selectorPage.addTab(tabName);
