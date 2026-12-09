@@ -111,6 +111,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   let cursor: string | null = null;
   let boundary: string | undefined;
   const deadline = Date.now() + POLL_TIME_BUDGET_MS;
+  const stopAt = Date.now() + POLL_HARD_STOP_MS;
   for (;;) {
     const page: KlaviyoPage = await klaviyoApi.listPage({
       auth,
@@ -121,6 +122,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
         'page[size]': PAGE_SIZE,
       },
       cursor,
+      stopAt,
     });
     events.push(...page.items);
     if (!page.has_more || page.items.length === 0) {
@@ -237,6 +239,7 @@ const MAX_EVENTS_PER_POLL = 2000;
 
 const MAX_TIED_EVENTS = 10 * MAX_EVENTS_PER_POLL;
 const POLL_TIME_BUDGET_MS = 40_000;
+const POLL_HARD_STOP_MS = 55_000;
 
 const MAX_SEEN_IDS = 5000;
 

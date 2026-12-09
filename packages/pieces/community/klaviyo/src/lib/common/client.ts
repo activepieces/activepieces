@@ -333,6 +333,7 @@ const PROFILE_CHUNK_SIZE = 100;
 
 const POLL_HARD_CAP_FACTOR = 10;
 const POLL_TIME_BUDGET_MS = 40_000;
+const POLL_HARD_STOP_MS = 55_000;
 
 const POLL_CURSOR_KEY = 'klaviyo_poll_cursor';
 
@@ -408,7 +409,7 @@ function transportError({ method, path, error }: { method: HttpMethod; path: str
   return new Error(`Klaviyo ${method} ${path} could not reach a.klaviyo.com (${transportReason(error)}).${mayHaveApplied}`);
 }
 
-async function request({ authorization, method, path, query, body, revision = KLAVIYO_REVISION, timeoutMs = REQUEST_TIMEOUT_MS }: KlaviyoRequest): Promise<KlaviyoResponse> {
+async function request({ authorization, method, path, query, body, revision = KLAVIYO_REVISION, timeoutMs = REQUEST_TIMEOUT_MS, stopAt }: KlaviyoRequest): Promise<KlaviyoResponse> {
   const headers: Record<string, string> = {
     Authorization: authorization,
     Accept: JSON_API,
@@ -432,14 +433,19 @@ async function request({ authorization, method, path, query, body, revision = KL
   }
   const dispatcher = await klaviyoTransport.getDispatcher();
   for (let attempt = 0; ; attempt++) {
+    if (stopAt !== undefined) {
+      httpRequest.timeout = Math.max(1, Math.min(timeoutMs, REQUEST_TIMEOUT_MS, stopAt - Date.now()));
+    }
     const response = await sendOnce({ request: httpRequest, dispatcher, method, path });
     if (response.status >= 200 && response.status < 300) {
       return { status: response.status, body: response.body };
     }
     if (response.status === 429 && method === HttpMethod.GET && attempt < MAX_RATE_LIMIT_RETRIES) {
-      const waitSeconds = response.retryAfter ?? FALLBACK_RETRY_WAIT_SECONDS[attempt];
-      await klaviyoTransport.sleep(Math.min(waitSeconds, MAX_RETRY_WAIT_SECONDS) * 1000);
-      continue;
+      const waitMs = Math.min(response.retryAfter ?? FALLBACK_RETRY_WAIT_SECONDS[attempt], MAX_RETRY_WAIT_SECONDS) * 1000;
+      if (stopAt === undefined || Date.now() + waitMs < stopAt) {
+        await klaviyoTransport.sleep(waitMs);
+        continue;
+      }
     }
     if (response.status >= 300 && response.status < 400) {
       throw new KlaviyoApiError({ method, path, status: response.status, responseBody: 'unexpected redirect, not followed' });
@@ -532,11 +538,12 @@ async function send({ auth, ...rest }: KlaviyoSendRequest): Promise<KlaviyoRespo
   return request({ authorization: authorizationOf(auth), ...rest });
 }
 
-async function listPage({ auth, path, query, cursor }: KlaviyoPageRequest): Promise<KlaviyoPage> {
+async function listPage({ auth, path, query, cursor, stopAt }: KlaviyoPageRequest): Promise<KlaviyoPage> {
   const response = await send({
     auth,
     method: HttpMethod.GET,
     path,
+    stopAt,
     query: { ...query, 'page[cursor]': cursor ?? undefined },
   });
   const nextCursor = cursorFromNextLink(response.body);
@@ -574,6 +581,7 @@ async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRe
   const resume = isRecord(saved) && saved['path'] === path && typeof saved['cursor'] === 'string' && typeof saved['boundary'] === 'string' && typeof saved['since'] === 'string' ? { cursor: saved['cursor'], boundary: saved['boundary'], since: saved['since'] } : undefined;
   const filterSince = resume?.since ?? since;
   const deadline = Date.now() + POLL_TIME_BUDGET_MS;
+  const stopAt = Date.now() + POLL_HARD_STOP_MS;
   const items: KlaviyoResource[] = [];
   let cursor: string | null = resume?.cursor ?? null;
   let boundary: string | undefined = resume?.boundary;
@@ -583,6 +591,7 @@ async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRe
       path,
       query: { filter: `greater-than(${field},${filterSince})`, sort: field, 'page[size]': 100 },
       cursor,
+      stopAt,
     });
     for (const item of page.items) {
       const value = textOf(item.attributes[field]) ?? '';
@@ -651,6 +660,7 @@ export type KlaviyoRequest = {
   body?: unknown;
   revision?: string;
   timeoutMs?: number;
+  stopAt?: number;
 };
 
 export type KlaviyoSendRequest = Omit<KlaviyoRequest, 'authorization'> & {
@@ -662,6 +672,7 @@ export type KlaviyoPageRequest = {
   path: string;
   query?: KlaviyoQuery;
   cursor?: string | null;
+  stopAt?: number;
 };
 
 export type KlaviyoListAllRequest = {

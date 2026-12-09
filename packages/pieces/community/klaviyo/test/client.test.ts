@@ -107,6 +107,14 @@ describe('klaviyo client', () => {
     expect(vi.mocked(klaviyoTransport.sleep).mock.calls).toEqual([[2_000], [5_000]]);
   });
 
+  test('a poll page near its stop time fails on a 429 instead of waiting past the trigger limit', async () => {
+    const seen = stub({ replies: [{ status: 429, body: { errors: [{ detail: 'Throttled' }] } }] });
+    const error = await klaviyoApi.listPage({ auth: AUTH, path: '/profiles', stopAt: Date.now() + 1_000 }).catch((caught: unknown) => caught);
+    expect(seen).toHaveLength(1);
+    expect(vi.mocked(klaviyoTransport.sleep)).not.toHaveBeenCalled();
+    expect(error instanceof KlaviyoApiError ? error.status : undefined).toBe(429);
+  });
+
   test('429 on POST is never retried', async () => {
     const seen = stub({ replies: [{ status: 429, body: { errors: [{ detail: 'Throttled' }] }, headers: { 'retry-after': '3' } }] });
     const error = await klaviyoApi.send({ auth: AUTH, method: HttpMethod.POST, path: '/events', body: {} }).catch((caught: unknown) => caught);
