@@ -1,5 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
+  MarkdownVariant,
   Property,
   StaticPropsValue,
   TriggerStrategy,
@@ -17,31 +18,55 @@ const triggerProps = {
   tenant_id: props.tenant_id,
   payment_types: Property.StaticMultiSelectDropdown({
     displayName: 'Payment Types',
+    description: 'Default: received on sales invoices.',
     required: false,
     options: {
       options: [
-        { label: 'ACCRECPAYMENT (Received on Sales Invoice)', value: 'ACCRECPAYMENT' },
-        { label: 'ACCPAYPAYMENT (Paid on Bill)', value: 'ACCPAYPAYMENT' },
+        { label: 'Received on Sales Invoice', value: 'ACCRECPAYMENT' },
+        { label: 'Paid on Bill', value: 'ACCPAYPAYMENT' },
       ],
     },
     defaultValue: ['ACCRECPAYMENT'],
   }),
   statuses: Property.StaticMultiSelectDropdown({
     displayName: 'Statuses',
+    description: 'Only these statuses. Default: Authorised.',
     required: false,
     options: {
       options: [
-        { label: 'AUTHORISED', value: 'AUTHORISED' },
-        { label: 'DELETED', value: 'DELETED' },
+        { label: 'Authorised', value: 'AUTHORISED' },
+        { label: 'Deleted', value: 'DELETED' },
       ],
     },
     defaultValue: ['AUTHORISED'],
   }),
-  invoice_id: props.invoice_id(false),
-  reference: Property.ShortText({ displayName: 'Reference', required: false }),
-  date_from: Property.ShortText({ displayName: 'Date From (YYYY-MM-DD)', required: false }),
-  date_to: Property.ShortText({ displayName: 'Date To (YYYY-MM-DD)', required: false }),
-  page_size: Property.Number({ displayName: 'Page Size (1-1000)', required: false }),
+  invoice_id: { ...props.invoice_id(false), description: 'Only payments on this invoice.' },
+  reference: Property.ShortText({
+    displayName: 'Reference',
+    description: 'Exact match.',
+    placeholder: 'INV-0042',
+    required: false,
+  }),
+  date_from: Property.ShortText({
+    displayName: 'Date From',
+    description: 'Payment date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  date_to: Property.ShortText({
+    displayName: 'Date To',
+    description: 'Payment date before this day, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  page_size: Property.Number({
+    displayName: 'Page Size',
+    description: 'Records per request, 1 to 1000. Default 200.',
+    required: false,
+    advanced: true,
+  }),
 };
 
 type PaymentProps = StaticPropsValue<typeof triggerProps>;
@@ -63,13 +88,17 @@ export const xeroNewPayment = createTrigger({
   name: 'xero_new_payment',
   classification: 'READ',
   displayName: 'New Payment',
-  description: 'Fires the first time a payment is recorded or changed after the trigger is turned on.',
+  description: 'Fires once for each payment recorded or changed after turn-on.',
   aiMetadata: {
     description:
       'Fires once per payment the first time it is seen after the trigger is enabled, optionally filtered by payment type (received on sales invoices or paid on bills), status, invoice, reference or date range. Xero records have no creation time, so a payment recorded before enabling but edited afterwards also fires once. Each item is one full payment with its invoice and bank account.',
   },
   props: {
     tenant_id: triggerProps.tenant_id,
+    info: Property.MarkDown({
+      value: 'Checks Xero every few minutes. Each payment is sent once.',
+      variant: MarkdownVariant.INFO,
+    }),
     payment_types: triggerProps.payment_types,
     statuses: triggerProps.statuses,
     invoice_id: triggerProps.invoice_id,
@@ -78,6 +107,10 @@ export const xeroNewPayment = createTrigger({
     date_to: triggerProps.date_to,
     page_size: triggerProps.page_size,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['tenant_id', 'info', 'payment_types', 'statuses', 'invoice_id', 'reference'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['date_from', 'date_to'] },
+  ],
   type: TriggerStrategy.POLLING,
   outputSchema: xeroOutputSchemas.payment,
   sampleData: xeroSamples.payment,

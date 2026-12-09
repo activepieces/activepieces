@@ -1,5 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
+  MarkdownVariant,
   Property,
   StaticPropsValue,
   TriggerStrategy,
@@ -18,31 +19,55 @@ const triggerProps = {
   tenant_id: props.tenant_id,
   types: Property.StaticMultiSelectDropdown({
     displayName: 'Types',
+    description: 'Only these types. Empty: all.',
     required: false,
     options: {
       options: [
-        { label: 'ACCRECCREDIT (Sales Credit)', value: 'ACCRECCREDIT' },
-        { label: 'ACCPAYCREDIT (Supplier Credit)', value: 'ACCPAYCREDIT' },
+        { label: 'Sales Credit', value: 'ACCRECCREDIT' },
+        { label: 'Supplier Credit', value: 'ACCPAYCREDIT' },
       ],
     },
   }),
   statuses: Property.StaticMultiSelectDropdown({
-    displayName: 'Statuses (optional)',
+    displayName: 'Statuses',
+    description: 'Only these statuses. Empty: all.',
     required: false,
     options: {
       options: [
-        { label: 'DRAFT', value: 'DRAFT' },
-        { label: 'AUTHORISED', value: 'AUTHORISED' },
-        { label: 'PAID', value: 'PAID' },
-        { label: 'VOIDED', value: 'VOIDED' },
+        { label: 'Draft', value: 'DRAFT' },
+        { label: 'Authorised', value: 'AUTHORISED' },
+        { label: 'Paid', value: 'PAID' },
+        { label: 'Voided', value: 'VOIDED' },
       ],
     },
   }),
   contact_id: props.contact_dropdown(false),
-  reference: Property.ShortText({ displayName: 'Reference', required: false }),
-  date_from: Property.ShortText({ displayName: 'Date From (YYYY-MM-DD)', required: false }),
-  date_to: Property.ShortText({ displayName: 'Date To (YYYY-MM-DD)', required: false }),
-  page_size: Property.Number({ displayName: 'Page Size (1-1000)', required: false }),
+  reference: Property.ShortText({
+    displayName: 'Reference',
+    description: 'Exact match.',
+    placeholder: 'CN-0042',
+    required: false,
+  }),
+  date_from: Property.ShortText({
+    displayName: 'Date From',
+    description: 'Credit note date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  date_to: Property.ShortText({
+    displayName: 'Date To',
+    description: 'Credit note date before this day, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  page_size: Property.Number({
+    displayName: 'Page Size',
+    description: 'Records per request, 1 to 1000. Default 200.',
+    required: false,
+    advanced: true,
+  }),
 };
 
 type CreditNoteProps = StaticPropsValue<typeof triggerProps>;
@@ -64,13 +89,17 @@ export const xeroNewCreditNote = createTrigger({
   name: 'xero_new_credit_note',
   classification: 'READ',
   displayName: 'New Credit Note',
-  description: 'Fires the first time a credit note is created or changed after the trigger is turned on.',
+  description: 'Fires once for each credit note created or changed after turn-on.',
   aiMetadata: {
     description:
       'Fires once per credit note (customer ACCRECCREDIT or supplier ACCPAYCREDIT) the first time it is seen after the trigger is enabled, optionally filtered by type, status, contact, reference or date range. Xero records have no creation time, so a credit note created before enabling but edited afterwards also fires once. Each item is one full credit note.',
   },
   props: {
     tenant_id: triggerProps.tenant_id,
+    info: Property.MarkDown({
+      value: 'Checks Xero every few minutes. Each credit note is sent once.',
+      variant: MarkdownVariant.INFO,
+    }),
     types: triggerProps.types,
     statuses: triggerProps.statuses,
     contact_id: triggerProps.contact_id,
@@ -79,6 +108,10 @@ export const xeroNewCreditNote = createTrigger({
     date_to: triggerProps.date_to,
     page_size: triggerProps.page_size,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['tenant_id', 'info', 'types', 'statuses', 'contact_id', 'reference'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['date_from', 'date_to'] },
+  ],
   type: TriggerStrategy.POLLING,
   outputSchema: xeroOutputSchemas.creditNote,
   sampleData: xeroSamples.creditNote,

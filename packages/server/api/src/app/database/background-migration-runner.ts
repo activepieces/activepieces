@@ -14,17 +14,28 @@ export const backgroundMigrationRunner = {
         await ensureBackgroundMigrationsTable(ds)
     },
 
+    listNames(): string[] {
+        return getBackgroundMigrations().map(MigrationClass => new MigrationClass().name)
+    },
+
     async run({
         log,
         migrations,
         dataSource,
+        expectedMigrations,
     }: {
         log: FastifyBaseLogger
         migrations?: (new () => BackgroundMigration)[]
         dataSource?: DataSource
+        expectedMigrations?: string[]
     }): Promise<void> {
         const ds = dataSource ?? databaseConnection()
         const source = migrations ?? getBackgroundMigrations()
+        const sourceNames = new Set(source.map(MigrationClass => new MigrationClass().name))
+        const unknownMigrations = (expectedMigrations ?? []).filter(name => !sourceNames.has(name))
+        if (unknownMigrations.length > 0) {
+            throw new Error(`This server does not ship background migrations ${unknownMigrations.join(', ')}; an older version picked up the job during a rolling upgrade, so it is retried for a newer server`)
+        }
         await ensureBackgroundMigrationsTable(ds)
         const completed = await getCompletedNames(ds)
         const pending = source

@@ -1,9 +1,9 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { apDayjs, apDayjsDuration, createLogger, wideEvent } from '@activepieces/server-utils'
+import { apDayjs, apDayjsDuration, wideEvent } from '@activepieces/server-utils'
 import { DelayedError, Job, JobsOptions, JobState, Queue, Worker } from 'bullmq'
 import { Dayjs } from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { jobFailureLogger } from '../../workers/job-queue/job-failure-logger'
 import { exceptionHandler } from '../exception-handler'
 import { SystemJobData, SystemJobName, SystemJobSchedule, UpsertJobResult } from './common'
@@ -38,6 +38,7 @@ export const systemJobsSchedule = (log: FastifyBaseLogger): SystemJobSchedule =>
         }
 
         systemJobsQueue = new Queue(SYSTEM_JOB_QUEUE, queueConfig)
+        redisHelper.logErrors({ emitter: systemJobsQueue, source: 'system-jobs-queue' })
         await systemJobsQueue.waitUntilReady()
 
         const { error } = await tryCatch(async () => removeDeprecatedJobs(log))
@@ -61,20 +62,12 @@ export const systemJobsSchedule = (log: FastifyBaseLogger): SystemJobSchedule =>
                     throw new DelayedError()
                 }
                 log.debug({ jobName: job.name }, '[systemJob#worker] Executing job')
-                const jobLogger = createLogger({
-                    event: 'system-job.execute',
-                    job: { id: job.id, type: job.name },
-                })
-                return wideEvent.run({
-                    logger: jobLogger,
-                    fn: () => processSystemJob(job)
-                        .then(() => wideEvent.set({ outcome: 'success' }))
-                        .catch((error: unknown) => {
-                            wideEvent.error(error)
-                            wideEvent.set({ outcome: 'failed' })
-                            throw error
-                        })
-                        .finally(() => jobLogger.emit()),
+                return wideEvent.runJob({
+                    fields: {
+                        event: 'system-job.execute',
+                        job: { id: job.id, type: job.name },
+                    },
+                    fn: () => processSystemJob(job),
                 })
             },
             {
@@ -86,6 +79,7 @@ export const systemJobsSchedule = (log: FastifyBaseLogger): SystemJobSchedule =>
             },
         )
 
+        redisHelper.logErrors({ emitter: systemJobWorker, source: 'system-jobs-worker' })
         systemJobWorker.on('failed', (job, err) => {
             const attemptsUsed = job?.attemptsMade ?? 0
             if (systemJobFailurePager.gaveUp({ attemptsMade: attemptsUsed, attempts: job?.opts?.attempts, error: err })) {

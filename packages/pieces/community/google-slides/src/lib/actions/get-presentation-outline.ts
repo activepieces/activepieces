@@ -21,7 +21,7 @@ export const getPresentationOutline = createAction({
   },
   outputSchema: getPresentationOutlineOutputSchema,
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
+    presentation_id: slidesProps.presentationProp(),
   },
   async run(context) {
     const presentationId = slidesIds.parsePresentationId(context.propsValue.presentation_id);

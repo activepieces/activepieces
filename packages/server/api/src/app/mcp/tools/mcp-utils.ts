@@ -1,6 +1,6 @@
-import { applyFunctionToValuesSync, connectionTemplate, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesError, applyFunctionToValuesSync, connectionTemplate, ErrorCode, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { AiMetadata, OutputSchema, OutputSchemaField, PieceMetadataModel, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
-import { BranchOperator, EngineResponse, EngineResponseStatus, flowStructureUtil, McpServerType, McpToolResult, ProjectScopedMcpServer, PropertyExecutionType, PropertySettings, singleValueConditions, WorkerJobType } from '@activepieces/shared'
+import { BranchOperator, EngineResponse, EngineResponseStatus, FlowActionType, flowStructureUtil, McpServerType, McpToolResult, MISSING_AUTH_INPUT_TEXT, ProjectScopedMcpServer, PropertyExecutionType, PropertySettings, singleValueConditions, WorkerJobType } from '@activepieces/shared'
 import type { BranchedAction, Step } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -28,10 +28,15 @@ const RESOLVABLE_PROP_TYPES = new Set<PropertyType>([
 
 const STEP_REFERENCE_HINT = 'Reference a prior step\'s output with {{stepName[\'output\'].field}} (output is nested under [\'output\'], e.g. {{trigger[\'output\'].body.email}}, {{send_email[\'output\'].id}}). For a continue-on-failure step\'s error, use {{stepName[\'error\'].message}}.'
 
+const BATCH_ITEMS_HINT = 'A step inside a PROCESS_IN_BATCHES body reads its batch as {{<batchStepName>[\'output\'].items}}, a list: loop over it to handle one item at a time. After the batch step, {{<batchStepName>[\'output\']}} is its summary (total, succeeded, failed, timedOut, ...).'
+
 function mcpToolError(prefix: string, err: unknown): McpToolResult {
     const entityDetail = extractEntityNotFoundDetail(err)
     if (entityDetail) {
         return { content: [{ type: 'text', text: `❌ ${prefix}: ${entityDetail} not found. Check the ID or name and try again.` }], isError: true }
+    }
+    if (err instanceof ActivepiecesError && err.error.code === ErrorCode.FLOW_OPERATION_INVALID) {
+        return { content: [{ type: 'text', text: `❌ ${prefix}: ${err.error.params.message}` }], isError: true }
     }
     const raw = err instanceof Error ? err.message : String(err)
     const message = sanitizeErrorMessage(raw)
@@ -179,7 +184,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
 
     const hasAuth = pieceAuth !== undefined && pieceAuth !== null && requireAuth
     if (hasAuth && !input.auth) {
-        missing.push('auth (connection required — use ap_list_connections)')
+        missing.push(MISSING_AUTH_INPUT_TEXT)
     }
     const parts: string[] = []
     if (unknownKeys.length > 0) {
@@ -203,7 +208,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
         parts.push(`Missing required inputs: ${missing.join(', ')}.`)
     }
     if (uiRequired.length > 0) {
-        parts.push(`These inputs are dropdown/dynamic fields — resolve their values with ap_resolve_property_options (or ap_get_piece_props with auth) and pass the returned value (ID), then retry: ${uiRequired.join(', ')}.`)
+        parts.push(`These inputs are dropdown/dynamic fields — resolve their values with ap_resolve_property_chain (or ap_get_piece_props with auth) and pass the returned value (ID), then retry: ${uiRequired.join(', ')}.`)
     }
     if (allProps.length > 0 && unknownKeys.length === 0) {
         parts.push(`Expected inputs: ${allProps.join(', ')}.`)
@@ -283,7 +288,7 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
                 summary.options = prop.options.options.map((o: { label: string, value: unknown }) => ({ label: o.label, value: o.value }))
             }
             if (prop.type === PropertyType.DROPDOWN || prop.type === PropertyType.MULTI_SELECT_DROPDOWN) {
-                summary.note = 'Resolve with ap_resolve_property_options. Use the returned value (ID), not label.'
+                summary.note = 'Resolve with ap_resolve_property_chain. Use the returned value (ID), not label.'
             }
             if (prop.type === PropertyType.DYNAMIC) {
                 summary.note = 'DYNAMIC — call ap_get_piece_props with auth+input to resolve sub-fields.'
@@ -296,7 +301,7 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
         })
 }
 
-const RESOLUTION_SENTINEL = '<resolve with ap_resolve_property_options>'
+const RESOLUTION_SENTINEL = '<resolve with ap_resolve_property_chain>'
 
 function exampleValueForProp(prop: PropSummary): unknown {
     if (prop.options && prop.options.length > 0) {
@@ -393,7 +398,8 @@ function flattenOutputSchemaFields(fields: OutputSchemaField[], prefix = ''): st
         }
         const typeHint = field.format ? ` (${field.format})` : ''
         const dynamicNote = field.dynamicKey ? ' (dynamic key)' : ''
-        return [`${path}${typeHint}${dynamicNote}`]
+        const description = field.description ? ` — ${field.description}` : ''
+        return [`${path}${typeHint}${dynamicNote}${description}`]
     })
 }
 
@@ -438,7 +444,7 @@ function normalizePieceName(pieceName: string | undefined): string | undefined {
     return `@activepieces/piece-${normalized}`
 }
 
-async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
+async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, version, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
     const normalized = normalizePieceName(pieceName)
     if (isNil(normalized)) {
         return { error: mcpToolError('Validation failed', new Error('pieceName is required')) }
@@ -454,7 +460,11 @@ async function lookupPieceComponent({ pieceName, componentName, componentType, p
     else {
         return { error: mcpToolError('Validation failed', new Error('Either platformId or projectId is required to look up a piece')) }
     }
-    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId })
+    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId, ...spreadIfDefined('version', version) })
+    return pickPieceComponent({ piece, pieceName: normalized, componentName, componentType })
+}
+
+function pickPieceComponent({ piece, pieceName: normalized, componentName, componentType }: PickPieceComponentParams): LookupPieceComponentResult {
     if (isNil(piece)) {
         return { error: { content: [{ type: 'text', text: `❌ Piece "${normalized}" not found. Use ap_research_pieces to get valid piece names.` }], isError: true } }
     }
@@ -624,6 +634,27 @@ async function fillDefaultsForMissingOptionalProps({ settings, platformId, log }
     catch (err) {
         log.warn({ error: err, piece: { name: pieceName }, actionName }, 'fillDefaultsForMissingOptionalProps: failed, skipping defaults')
     }
+}
+
+const ERROR_HANDLING_ACTION_TYPES = new Set<FlowActionType>([FlowActionType.CODE, FlowActionType.PIECE, FlowActionType.PROCESS_IN_BATCHES])
+
+function validateErrorHandlingSupport({ stepType, stepLabel, continueOnFailure, retryOnFailure, rejectFalseOnUnsupported = false }: {
+    stepType: FlowActionType
+    stepLabel: string
+    continueOnFailure?: boolean
+    retryOnFailure?: boolean
+    rejectFalseOnUnsupported?: boolean
+}): McpToolResult | null {
+    const setsFlag = rejectFalseOnUnsupported
+        ? continueOnFailure !== undefined || retryOnFailure !== undefined
+        : continueOnFailure === true || retryOnFailure === true
+    if (setsFlag && !ERROR_HANDLING_ACTION_TYPES.has(stepType)) {
+        return { content: [{ type: 'text', text: `❌ continueOnFailure/retryOnFailure can only be set on ${[...ERROR_HANDLING_ACTION_TYPES].join(', ')} steps, but ${stepLabel} is type ${stepType}.` }], isError: true }
+    }
+    if (retryOnFailure === true && stepType === FlowActionType.PROCESS_IN_BATCHES) {
+        return { content: [{ type: 'text', text: `❌ retryOnFailure is not supported on ${FlowActionType.PROCESS_IN_BATCHES} steps — a retry re-dispatches every batch. Set continueOnFailure instead: the flow then carries on, and the step output is the batch summary.` }], isError: true }
+    }
+    return null
 }
 
 function buildErrorHandlingOptions({ continueOnFailure, retryOnFailure }: {
@@ -935,13 +966,36 @@ function rankActionsByIntent({ actions, forIntent }: { actions: RankableAction[]
         if (c === 'single') return -1
         return 0
     }
+    const siblingNames = collectSiblingNames(actions)
     const scored = actions.map((a) => {
-        const haystack = `${a.displayName} ${a.description} ${a.aiDescription ?? ''}`.toLowerCase()
+        const haystack = intentHaystack({ action: a, siblingNames })
         const tokenScore = tokens.reduce((acc, t) => acc + (haystack.includes(t) ? 1 : 0), 0)
-        return { name: a.name, score: tokenScore + cardinalityBonus(a.cardinality) }
+        return { name: a.name, score: tokenScore + cardinalityBonus(a.cardinality), isAi: a.audience === AI_AUDIENCE }
     })
-    return scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map((s) => s.name)
+    return scored
+        .filter((s) => s.score > 0)
+        .sort((a, b) => b.score - a.score || Number(b.isAi) - Number(a.isAi))
+        .slice(0, 5)
+        .map((s) => s.name)
 }
+
+function collectSiblingNames(actions: RankableAction[]): string[] {
+    return actions.flatMap((a) => [
+        ...(IDENTIFIER_NAME.test(a.name) ? [a.name.toLowerCase()] : []),
+        ...(a.displayName.trim().includes(' ') ? [a.displayName.trim().toLowerCase()] : []),
+    ]).sort((a, b) => b.length - a.length)
+}
+
+function intentHaystack({ action, siblingNames }: { action: RankableAction, siblingNames: string[] }): string {
+    const ownNames = [action.name.toLowerCase(), action.displayName.trim().toLowerCase()]
+    const description = siblingNames
+        .filter((name) => !ownNames.includes(name))
+        .reduce((text, name) => text.split(name).join(' '), `${action.description} ${action.aiDescription ?? ''}`.toLowerCase())
+    return `${action.displayName.toLowerCase()} ${description}`
+}
+
+const AI_AUDIENCE = 'ai'
+const IDENTIFIER_NAME = /[_-]|[a-z][A-Z]/
 
 const INTENT_STOP_WORDS = new Set(['the', 'all', 'any', 'and', 'for', 'with', 'get', 'from', 'into', 'out', 'list', 'show', 'find', 'see', 'view', 'fetch', 'pull'])
 
@@ -969,6 +1023,7 @@ export const mcpUtils = {
     deriveFieldPathsFromSample,
     normalizePieceName,
     lookupPieceComponent,
+    pickPieceComponent,
     findResolvableProps,
     resolveConnectionExternalId,
     validateAuth,
@@ -976,6 +1031,7 @@ export const mcpUtils = {
     folderSuffix,
     resolveFolder,
     fillDefaultsForMissingOptionalProps,
+    validateErrorHandlingSupport,
     buildErrorHandlingOptions,
     resolveLatestPieceVersion,
     resolvePlatformId,
@@ -988,6 +1044,7 @@ export const mcpUtils = {
     syncContainerExecutionTypes,
     RESOLVE_TIMEOUT_MS,
     STEP_REFERENCE_HINT,
+    BATCH_ITEMS_HINT,
     BRANCH_CONDITIONS_INPUT_SCHEMA,
     FOLDER_NAME_SCHEMA,
 }
@@ -1052,7 +1109,15 @@ type LookupPieceComponentParams = {
     componentType: 'action' | 'trigger'
     projectId: string | undefined
     platformId?: string
+    version?: string
     log: FastifyBaseLogger
+}
+
+type PickPieceComponentParams = {
+    piece: PieceMetadataModel | undefined
+    pieceName: string
+    componentName: string
+    componentType: 'action' | 'trigger'
 }
 
 type LookupPieceComponentResult =
@@ -1081,4 +1146,5 @@ export type RankableAction = {
     description: string
     cardinality: ActionCardinality
     aiDescription?: string
+    audience?: string
 }

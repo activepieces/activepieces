@@ -18,9 +18,10 @@ export const createThreadAction = createAction({
   },
   props: {
     channelId: heartbeatProps.id({ displayName: 'Channel ID', description: 'A posts channel. Use List Channels to find the ID.', required: true }),
+    messageNote: heartbeatProps.messageNote,
     text: heartbeatProps.richText({ displayName: 'Text', required: true }),
-    authorUserId: heartbeatProps.author({ displayName: 'Author (Admin User ID)' }),
-    createdAt: Property.DateTime({ displayName: 'Created At', description: 'Optional backdated creation time, for example when migrating posts. Defaults to now.', required: false }),
+    authorUserId: heartbeatProps.author({ displayName: 'Author', advanced: true }),
+    createdAt: Property.DateTime({ displayName: 'Created At', description: 'Backdate the post. Empty: now.', required: false, advanced: true }),
   },
   outputSchema: heartbeatOutputSchemas.createdThread,
   async run({ auth, propsValue }) {
@@ -32,7 +33,7 @@ export const createThreadAction = createAction({
       body: {
         text: heartbeatApi.richText({ value: propsValue.text, label: 'Text' }),
         channelID: heartbeatApi.uuid({ value: propsValue.channelId, label: 'Channel ID' }),
-        userID: heartbeatApi.optionalUuid({ value: propsValue.authorUserId, label: 'Author (Admin User ID)' }),
+        userID: heartbeatApi.optionalUuid({ value: propsValue.authorUserId, label: 'Author' }),
         createdAt: heartbeatApi.isoDate({ value: propsValue.createdAt, label: 'Created At' }),
       },
     });
