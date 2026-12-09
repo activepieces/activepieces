@@ -11,10 +11,14 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { Info } from 'lucide-react';
+import { createRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChatInput } from '@/app/routes/chat-with-ai/components/chat-input';
+import {
+  ChatInput,
+  ComposerHandle,
+} from '@/app/routes/chat-with-ai/components/chat-input';
 import { NoteStrip } from '@/features/chat/components/note-strip';
 import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatDom } from '@/features/chat/lib/chat-dom';
@@ -282,6 +286,48 @@ describe('ChatInput queue', () => {
     expect(composer().value).toBe('Then do this');
   });
 
+  it('clears a failed draft left untouched once its retry is sent', async () => {
+    const handle = createRef<ComposerHandle>();
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(async () => false),
+      composerRef: handle,
+    });
+    dropFiles([new File(['a'], 'leads.csv', { type: 'text/csv' })]);
+    queueMessage('Summarise this');
+    await waitFor(() => expect(composer().value).toBe('Summarise this'));
+    expect(screen.getByText('leads.csv')).toBeTruthy();
+
+    act(() => handle.current?.dropFailedDraft());
+
+    expect(composer().value).toBe('');
+    await waitFor(() => expect(screen.queryByText('leads.csv')).toBeNull());
+  });
+
+  it('keeps edited text and new files but removes the retried files', async () => {
+    const handle = createRef<ComposerHandle>();
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(async () => false),
+      composerRef: handle,
+    });
+    dropFiles([new File(['a'], 'leads.csv', { type: 'text/csv' })]);
+    queueMessage('Summarise this');
+    await waitFor(() => expect(composer().value).toBe('Summarise this'));
+    fireEvent.change(composer(), {
+      target: { value: 'Summarise this briefly' },
+    });
+    dropFiles([new File(['b'], 'notes.txt', { type: 'text/plain' })]);
+
+    act(() => handle.current?.dropFailedDraft());
+
+    expect(composer().value).toBe('Summarise this briefly');
+    await waitFor(() => expect(screen.queryByText('leads.csv')).toBeNull());
+    expect(screen.getByText('notes.txt')).toBeTruthy();
+  });
+
   it('keeps the other file when two files share a name and one is removed', async () => {
     renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
     fireEvent.drop(composer(), {
@@ -524,6 +570,7 @@ function input({
   sendBlockedReason,
   note,
   path = '/',
+  composerRef,
 }: {
   isStreaming: boolean;
   replying?: boolean;
@@ -533,6 +580,7 @@ function input({
   sendBlockedReason?: string;
   note?: React.ReactNode;
   path?: string;
+  composerRef?: React.Ref<ComposerHandle>;
 }) {
   return (
     <MemoryRouter initialEntries={[path]}>
@@ -547,6 +595,7 @@ function input({
           placeholder="Reply…"
           sendBlockedReason={sendBlockedReason}
           note={note}
+          ref={composerRef}
         />
       </div>
     </MemoryRouter>
