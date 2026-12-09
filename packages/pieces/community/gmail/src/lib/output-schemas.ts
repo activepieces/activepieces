@@ -18,6 +18,7 @@ const attachmentFields: OutputSchema['fields'] = [
   { key: 'mimeType', label: 'MIME Type' },
   { key: 'size', label: 'Size', format: 'filesize' },
   { key: 'data', label: 'Download URL', format: 'url' },
+  { key: 'error', label: 'Error' },
 ];
 
 const parsedMessageFields: OutputSchema['fields'] = [
@@ -28,6 +29,7 @@ const parsedMessageFields: OutputSchema['fields'] = [
   { key: 'cc', label: 'Cc', children: addressObjectFields },
   { key: 'date', label: 'Date', format: 'datetime' },
   { key: 'messageId', label: 'RFC Message-ID' },
+  { key: 'headers', label: 'Headers', dynamicKey: true },
   { key: 'text', label: 'Text Body' },
   { key: 'html', label: 'HTML Body', format: 'html' },
   {
@@ -302,6 +304,12 @@ export const gmailSearchMailActionOutputSchema: OutputSchema = {
           value: 'messageId',
         },
         {
+          key: 'headers',
+          label: 'Headers',
+          value: 'headers',
+          dynamicKey: true,
+        },
+        {
           key: 'replyToAddress',
           label: 'Reply-To Address',
           value: 'replyTo.value[0].address',
@@ -334,6 +342,11 @@ export const gmailSearchMailActionOutputSchema: OutputSchema = {
               label: 'Download URL',
               value: 'data',
               format: 'url',
+            },
+            {
+              key: 'error',
+              label: 'Error',
+              value: 'error',
             },
           ],
         },
@@ -392,6 +405,12 @@ export const gmailGetMailActionOutputSchema: OutputSchema = {
       label: 'Message ID',
     },
     {
+      key: 'headers',
+      label: 'Headers',
+      value: 'headers',
+      dynamicKey: true,
+    },
+    {
       key: 'fromValue',
       label: 'From Addresses',
       value: 'from.value',
@@ -428,22 +447,8 @@ export const gmailGetMailActionOutputSchema: OutputSchema = {
     {
       key: 'attachments',
       label: 'Attachments',
-      labelKey: 'filename',
-      listItems: [
-        {
-          key: 'filename',
-          label: 'Filename',
-        },
-        {
-          key: 'contentType',
-          label: 'Content Type',
-        },
-        {
-          key: 'size',
-          label: 'Size',
-          format: 'filesize',
-        },
-      ],
+      labelKey: 'fileName',
+      listItems: attachmentFields,
     },
   ],
 };
@@ -476,6 +481,11 @@ export const newAttachmentTriggerOutputSchema: OutputSchema = {
           value: 'data',
           format: 'url',
         },
+        {
+          key: 'error',
+          label: 'Error',
+          value: 'error',
+        },
       ],
     },
     {
@@ -500,14 +510,20 @@ export const newAttachmentTriggerOutputSchema: OutputSchema = {
       value: 'message.to.text',
     },
     {
-      key: 'messageId',
+      key: 'id',
       label: 'Message ID',
+      value: 'message.id',
+    },
+    {
+      key: 'messageId',
+      label: 'RFC Message-ID',
       value: 'message.messageId',
     },
     {
-      key: 'id',
-      label: 'Gmail Message ID',
-      value: 'message.id',
+      key: 'headers',
+      label: 'Headers',
+      value: 'message.headers',
+      dynamicKey: true,
     },
     {
       key: 'fromDetails',
@@ -616,9 +632,20 @@ export const gmailNewEmailReceivedTriggerOutputSchema: OutputSchema = {
       format: 'html',
     },
     {
-      key: 'messageId',
+      key: 'id',
       label: 'Message ID',
+      value: 'message.id',
+    },
+    {
+      key: 'messageId',
+      label: 'RFC Message-ID',
       value: 'message.messageId',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      value: 'message.headers',
+      dynamicKey: true,
     },
     {
       key: 'from',
@@ -746,6 +773,12 @@ export const newLabeledEmailTriggerOutputSchema: OutputSchema = {
       value: 'data.message.messageId',
     },
     {
+      key: 'headers',
+      label: 'Headers',
+      value: 'data.message.headers',
+      dynamicKey: true,
+    },
+    {
       key: 'addedAt',
       label: 'Label Added At',
       value: 'data.labelInfo.addedAt',
@@ -755,25 +788,8 @@ export const newLabeledEmailTriggerOutputSchema: OutputSchema = {
       key: 'attachments',
       label: 'Attachments',
       value: 'data.message.attachments',
-      labelKey: 'filename',
-      listItems: [
-        {
-          key: 'filename',
-          label: 'Filename',
-          value: 'filename',
-        },
-        {
-          key: 'contentType',
-          label: 'Content Type',
-          value: 'contentType',
-        },
-        {
-          key: 'size',
-          label: 'Size',
-          value: 'size',
-          format: 'filesize',
-        },
-      ],
+      labelKey: 'fileName',
+      listItems: attachmentFields,
     },
     {
       key: 'thread',

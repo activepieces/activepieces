@@ -28,12 +28,17 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
         ].sort())
     })
 
-    it('marks embedding support iff the provider lists embedding models, the first being the default', () => {
-        for (const provider of Object.values(AIProviderName)) {
-            const caps = AI_PROVIDER_CAPABILITIES[provider]
-            expect(caps.supportsEmbedding).toBe(caps.embeddingModels.length > 0)
-            expect(caps.defaultEmbeddingModel).toBe(caps.embeddingModels[0])
-        }
+    it('supports embeddings for providers with built-in embedding models or typed models', () => {
+        const embedding = Object.values(AIProviderName).filter((provider) => AI_PROVIDER_CAPABILITIES[provider].supportsEmbedding)
+        expect(embedding.sort()).toEqual([
+            AIProviderName.ACTIVEPIECES,
+            AIProviderName.AZURE,
+            AIProviderName.CUSTOM,
+            AIProviderName.GOOGLE,
+            AIProviderName.LITELLM,
+            AIProviderName.OPENAI,
+            AIProviderName.OPENROUTER,
+        ].sort())
     })
 })
 

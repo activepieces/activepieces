@@ -1,0 +1,35 @@
+# Overlay that adds a fake LiteLLM and a Postgres with pgvector, so the embeddings spec can sync,
+# save and use LiteLLM embedding models and index knowledge base files without the internet.
+# Knowledge bases only exist when Postgres has pgvector, which plain postgres:14.4 lacks.
+#
+# Usage (e2e-matrix.yml adds it to the EE configs, after the SearXNG overlay):
+#   docker compose -f benchmark/docker-compose.yml -f benchmark/docker-compose.searxng.yml -f benchmark/docker-compose.litellm.yml up -d
+#
+# nginx serves three proxies under /big, /alt and /small. Each lists one embedding model in
+# /v1/model/info and answers /v1/embeddings with a fixed vector: 1024 dims for big and alt
+# (orthogonal to each other, so a search only matches the model that embedded the file),
+# and 384 dims for small, which the save check must refuse. Each call returns one vector, so the
+# spec's files stay one chunk long.
+# The allow list names this fake (.14) and the SearXNG fake (.12), because the last overlay's
+# value replaces the earlier one. .13 stays blocked: the SearXNG spec uses it as a private
+# address that is not allowed.
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg14
+
+  litellm:
+    image: nginx:1.25
+    volumes:
+      - ./litellm-fake/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./litellm-fake/static:/usr/share/nginx/litellm/static:ro
+    networks:
+      bench:
+        ipv4_address: 172.30.0.14
+
+  app:
+    environment:
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32,172.30.0.14/32
+
+  worker:
+    environment:
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32,172.30.0.14/32

@@ -17,9 +17,10 @@ export const getFormAction = createAction({
       'Returns one Drip opt-in form by Form ID with its headline, description, button text and display settings. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'record', display: 'section', label: 'Form', icon: 'file', props: ['id'] }],
   props: {
     accountId: dripProps.accountId(),
-    id: Property.ShortText({ displayName: 'Form ID', description: 'Form ID (digits, from List Forms).', required: true }),
+    id: Property.ShortText({ displayName: 'Form ID', description: 'Numeric ID from List Forms or the Drip URL.', placeholder: '123456', required: true }),
   },
   outputSchema: dripOutputSchemas.form,
   async run({ auth, propsValue }) {

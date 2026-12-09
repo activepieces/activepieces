@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "tools to manipulate data structure",
+  "Reshape data from earlier steps into a new object.": "Reshape data from earlier steps into a new object.",
   "Advanced Mapping": "Advanced Mapping",
-  "Map data from one format to another": "Map data from one format to another",
+  "Rename, pick or nest fields from earlier steps into one object.": "Rename, pick or nest fields from earlier steps into one object.",
+  "Markdown": "Markdown",
   "Mapping": "Mapping",
-  "The mapping to use": "The mapping to use",
+  "This step returns the object below, with inserted values filled in.": "This step returns the object below, with inserted values filled in.",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "Keys become output fields. Put inserted text values in \"quotes\".",
   "Data Mapper": "Data Mapper"
 }

@@ -136,7 +136,7 @@ export const zendesk = createPiece({
 
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/zendesk.png',
-  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud","aryel780","onyedikachi-david","murex971"],
+  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud","aryel780","onyedikachi-david","murex971","Talaljaber"],
   categories: [PieceCategory.CUSTOMER_SUPPORT],
   auth: zendeskAuth,
   actions: [
@@ -259,6 +259,12 @@ export const zendesk = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => (auth ? getZendeskBaseUrl(auth) : ''),
       auth: zendeskAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Zendesk API address.',
+          placeholder: '/tickets.json',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: getZendeskAuthorizationHeader(auth),
       }),

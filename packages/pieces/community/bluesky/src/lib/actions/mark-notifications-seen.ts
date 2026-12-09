@@ -19,7 +19,7 @@ export const markNotificationsSeen = createAction({
   props: {
     seenAt: Property.DateTime({
       displayName: 'Seen Up To',
-      description: 'Notifications up to this time are marked as seen. Leave empty for now.',
+      description: 'Mark notifications up to this time. Empty: now.',
       required: false,
     }),
   },

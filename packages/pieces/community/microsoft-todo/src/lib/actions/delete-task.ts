@@ -9,14 +9,14 @@ export const deleteTaskAction = createAction({
     outputSchema: deleteTaskOutputSchema,
     classification: 'DESTRUCTIVE',
     displayName: 'Delete Task',
-    description: 'Deletes an existing task.',
+    description: 'Deletes a task.',
     audience: 'human',
     aiMetadata: { description: 'Permanently delete a specific Microsoft To Do task identified by its task list id and task id. Use to remove a task; resolve the task id first via list/find actions. Idempotent on the end state (the task ends up gone), but destructive and irreversible — a repeat call on an already-deleted task will error.', idempotent: true },
     props: {
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The list containing the task you want to delete.',
+            description: 'The list that holds the task.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
@@ -34,7 +34,7 @@ export const deleteTaskAction = createAction({
         task_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task',
-            description: 'The specific task to delete.',
+            description: 'Pick a task, or map a task ID from an earlier step.',
             required: true,
             refreshers: ['task_list_id'],
             options: async ({ auth, task_list_id }) => {
@@ -52,6 +52,9 @@ export const deleteTaskAction = createAction({
             },
         }),
     },
+    propertyGroups: [
+        { key: 'task', display: 'section', label: 'Task', icon: 'inbox', props: ['task_list_id', 'task_id'] },
+    ],
     async run(context) {
         const { auth, propsValue } = context;
         const { task_list_id, task_id } = propsValue;

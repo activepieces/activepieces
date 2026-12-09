@@ -62,19 +62,33 @@ describe.each([
     expect(body['due_string']).toBeUndefined();
   });
 
-  test('a date-time with an offset is sent as due_datetime and keeps the instant', async () => {
-    const body = await send('2026-12-31T15:00:00+02:00');
-    expect(body['due_datetime']).toBe('2026-12-31T13:00:00.000Z');
-    expect(body['due_date']).toBeUndefined();
-    expect(body['due_string']).toBeUndefined();
-  });
-
   test('natural-language text is sent as due_string', async () => {
     const body = await send('tomorrow 5pm');
     expect(body['due_string']).toBe('tomorrow 5pm');
     expect(body['due_date']).toBeUndefined();
     expect(body['due_datetime']).toBeUndefined();
   });
+
+  test.each([
+    'Dec 25',
+    'every day at 9',
+    'aug 1 2027',
+    '2026/12/31',
+    '12/31/2026',
+    '2026-12-31T15:00',
+    '2026-12-31T15:00:00+02:00',
+    '2026-12-31 15:00:00+02:00',
+    'Thu, 31 Dec 2026 15:00:00 +0000',
+    '2026-02-30T10:00:00Z',
+  ])(
+    '%s is left for Todoist to read as due_string',
+    async (text) => {
+      const body = await send(text);
+      expect(body['due_string']).toBe(text);
+      expect(body['due_date']).toBeUndefined();
+      expect(body['due_datetime']).toBeUndefined();
+    },
+  );
 });
 
 type Seen = { url: string; body: string | null };

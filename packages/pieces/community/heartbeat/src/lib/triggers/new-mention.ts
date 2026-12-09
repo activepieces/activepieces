@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
 import { heartbeatAuth } from '../auth';
 import { heartbeatApi } from '../common/client';
 import { heartbeatProps } from '../common/props';
@@ -11,15 +11,19 @@ export const newMentionTrigger = createTrigger({
   auth: heartbeatAuth,
   name: 'heartbeat_new_mention',
   displayName: 'New Mention in Thread or Comment',
-  description: 'Fires when chosen members or groups are @mentioned in a thread or comment.',
+  description: 'Fires when chosen members or groups are mentioned in a thread or comment.',
   classification: 'READ',
   aiMetadata: {
     description: 'Fires once when one of the chosen members or groups is @mentioned in a new thread or comment (optionally only in some channels). Returns which of the chosen members or groups were mentioned (read from the stored content, not the webhook), the author ID, and the thread and comment, re-read from Heartbeat.',
   },
   props: {
-    userIds: heartbeatProps.ids({ displayName: 'Mentioned User IDs', description: 'Fire when any of these members is mentioned. Use List Members to find IDs.', required: false }),
-    groupIds: heartbeatProps.ids({ displayName: 'Mentioned Group IDs', description: 'Fire when any of these groups is mentioned. Use List Groups to find IDs.', required: false }),
-    channelIds: heartbeatProps.ids({ displayName: 'Channel IDs', description: 'Only mentions in these channels. Leave empty for all channels.', required: false }),
+    targetsNote: Property.MarkDown({
+      value: 'Add at least one mentioned user ID or group ID.',
+      variant: MarkdownVariant.INFO,
+    }),
+    userIds: heartbeatProps.ids({ displayName: 'Mentioned User IDs', description: 'Fire when any of these members is mentioned. See List Members.', required: false }),
+    groupIds: heartbeatProps.ids({ displayName: 'Mentioned Group IDs', description: 'Fire when any of these groups is mentioned. See List Groups.', required: false }),
+    channelIds: heartbeatProps.ids({ displayName: 'Channel IDs', description: 'Only mentions in these channels. Empty: every channel.', required: false }),
   },
   type: TriggerStrategy.WEBHOOK,
   sampleData: heartbeatSamples.mention,

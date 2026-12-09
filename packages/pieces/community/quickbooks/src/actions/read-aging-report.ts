@@ -8,45 +8,65 @@ export const readAgingReportAction = createAction({
 	auth: quickbooksAuth,
 	name: 'read_aging_report',
 	classification: 'READ',
-	displayName: 'Read AR/AP Aging',
-	description: 'Reads an accounts receivable or accounts payable aging report from QuickBooks.',
+	displayName: 'Get Aging Report',
+	description: 'Gets an accounts receivable or payable aging report.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Fetch an aging report showing outstanding receivables (money owed to the company) or payables (money the company owes), bucketed by how overdue they are. Choose the report type, optionally set the as-of date, the number of days per aging bucket, the number of buckets, the aging method, and a minimum past-due days filter. Returns both the raw QuickBooks report and a flattened "rows" array (one object per report line, columns as keys) ready for reconciliation or spreadsheet export. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'report',
+			display: 'section',
+			label: 'Report',
+			icon: 'file',
+			props: ['reportType', 'reportDate', 'pastDue'],
+		},
+		{
+			key: 'buckets',
+			display: 'section',
+			label: 'Aging Buckets',
+			icon: 'sliders',
+			props: ['agingPeriod', 'numPeriods', 'agingMethod'],
+		},
+	],
 	props: {
 		reportType: Property.StaticDropdown({
-			displayName: 'Report',
+			displayName: 'Report Type',
+			description: 'A/R is what customers owe you; A/P is what you owe vendors.',
+			display: 'cards',
 			required: true,
 			options: {
 				options: [
-					{ label: 'A/R Aging Summary', value: 'AgedReceivables' },
-					{ label: 'A/R Aging Detail', value: 'AgedReceivableDetail' },
-					{ label: 'A/P Aging Summary', value: 'AgedPayables' },
-					{ label: 'A/P Aging Detail', value: 'AgedPayableDetail' },
+					{ label: 'A/R Summary', value: 'AgedReceivables', description: 'By customer' },
+					{ label: 'A/R Detail', value: 'AgedReceivableDetail', description: 'Each invoice' },
+					{ label: 'A/P Summary', value: 'AgedPayables', description: 'By vendor' },
+					{ label: 'A/P Detail', value: 'AgedPayableDetail', description: 'Each bill' },
 				],
 			},
 			defaultValue: 'AgedReceivables',
 		}),
 		reportDate: Property.DateTime({
 			displayName: 'As Of Date',
-			description: 'The date to age balances against. Defaults to today if empty.',
+			description: 'Empty: today.',
 			required: false,
 		}),
 		agingPeriod: Property.Number({
 			displayName: 'Days Per Period',
-			description: 'Number of days in each aging bucket (e.g. 30).',
+			description: 'Days in each bucket. Empty: 30.',
 			required: false,
+			width: 'half',
 		}),
 		numPeriods: Property.Number({
 			displayName: 'Number of Periods',
-			description: 'How many aging buckets to include.',
+			description: 'How many buckets. Empty: 4.',
 			required: false,
+			width: 'half',
 		}),
 		agingMethod: Property.StaticDropdown({
 			displayName: 'Aging Method',
-			description: 'Whether buckets are calculated from the report date or from each transaction\'s due date.',
+			description: 'Report Date ages against the As Of Date; Current against today.',
 			required: false,
 			options: {
 				options: [

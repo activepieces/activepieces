@@ -1,11 +1,16 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "信頼できる研究を生み出すのに役立つ数百の文書からの知識を検索、要約、翻訳するのに役立ちます。",
-  "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ": "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ",
+  "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "APIキーを取得するには:\n1. Afforaiアカウントにログインします。\n2. 左側パネルで**API**を開きます。\n3. 右上に表示されるAPIキーをコピーします。",
   "Ask Chatbot": "チャットボットに聞く",
-  "Gets AI-generated completions for a given chatbot.": "特定のチャットボットのAI生成完了を取得します。",
+  "Ask one of your Afforai chatbots a question and get its answer.": "Afforaiのチャットボットの1つに質問をして、その回答を取得します。",
   "Chatbot ID": "チャットボットID",
   "Chat History": "チャット履歴",
-  "AI should search more deeply for information in the given files ?": "AIは指定されたファイル内の情報をもっと深く検索するべきですか?",
-  "AI to search for information on Google?": "Googleで情報を検索するAI?",
-  "You can find Chatbot ID by clicking settings button under **Actions** for given chatbot.": "チャットボットの **Actions** の下の設定ボタンをクリックするとチャットボットIDが表示されます。"
+  "Deep File Search": "詳細ファイル検索",
+  "Google Search": "Google検索",
+  "Find it in Afforai under the chatbot's Actions menu > Settings.": "Afforaiのチャットボットの「Actions」メニュー > 「Settings」にあります。",
+  "One row per message, oldest first.": "メッセージごとに1行、古い順。",
+  "Search the chatbot's files more thoroughly before answering.": "回答する前に、チャットボットのファイルをより徹底的に検索してください。",
+  "Also look for answers on Google, not only in the chatbot's files.": "チャットボットのファイルだけでなく、Googleでも答えを探してください。",
+  "Conversation": "会話",
+  "Search Options": "検索オプション"
 }

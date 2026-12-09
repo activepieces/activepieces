@@ -33,6 +33,7 @@ import {
 } from './data-selector-size-togglers';
 import { pathHelpers } from './path-helpers';
 import { DataSelectorTreeNode } from './type';
+import { useClearStaleInsertMention } from './use-clear-stale-insert-mention';
 import { dataSelectorUtils } from './utils';
 import { schemaTreeUtils } from './utils-schema';
 import { VariablesTab } from './variables-tab';
@@ -379,6 +380,8 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
       doesElementHaveAnInputThatUsesMentions(document.activeElement);
     setShowDataSelector(isTextMentionInputFocused);
   }, []);
+
+  useClearStaleInsertMention({ dataSelectorRef: containerRef });
 
   useEffect(() => {
     document.addEventListener('focusin', checkFocus);

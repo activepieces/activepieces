@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Organization dropdown', () => {
+describe('Organisation dropdown', () => {
   it('lists every connected tenant, organisations first, values are tenant IDs', async () => {
     const fetchMock = stubFetch({
       status: 200,
@@ -46,7 +46,7 @@ describe('Organization dropdown', () => {
     expect(result).toEqual({
       disabled: true,
       options: [],
-      placeholder: 'No Xero organizations are connected. Reconnect and select at least one organization.',
+      placeholder: 'No Xero organisations are connected. Reconnect and pick at least one.',
     });
   });
 
@@ -62,7 +62,7 @@ describe('Organization dropdown', () => {
   it('asks to authenticate when there is no connection', async () => {
     const result = await Reflect.apply(props.tenant_id.options, props.tenant_id, [{ auth: undefined }, ctx]);
 
-    expect(result).toEqual({ disabled: true, options: [], placeholder: 'Please authenticate first' });
+    expect(result).toEqual({ disabled: true, options: [], placeholder: 'Connect your Xero account first.' });
   });
 
   it('falls back to the tenant ID when the tenant has no name and skips entries without an ID', () => {

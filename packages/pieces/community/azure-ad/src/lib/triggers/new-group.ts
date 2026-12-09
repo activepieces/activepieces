@@ -10,7 +10,7 @@ import {
 } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
 import { azureAdAuth } from '../auth';
-import { fetchGraphDeltaChanges } from '../common';
+import { fetchGraphDeltaChanges, fetchNewestDirectoryObjects } from '../common';
 
 const STORE_KEY = '_delta_link_new_group';
 const GROUP_SELECT =
@@ -47,7 +47,11 @@ export const newGroupTrigger = createTrigger({
     await context.store.delete(STORE_KEY);
   },
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    return fetchNewestDirectoryObjects<GraphGroup>({
+      accessToken: context.auth.access_token,
+      path: '/groups',
+      select: GROUP_SELECT,
+    });
   },
   async run(context) {
     return await pollingHelper.poll(polling, context);

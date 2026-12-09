@@ -30,15 +30,26 @@ export const xeroCreateProject = createAction({
       required: true,
     }),
     deadline_utc: Property.ShortText({
-      displayName: 'Deadline (UTC ISO-8601)',
-      description: 'Example: 2017-04-23T18:25:43.511Z',
+      displayName: 'Deadline',
+      description: 'UTC date and time in ISO 8601.',
+      placeholder: '2026-01-31T17:00:00Z',
       required: false,
     }),
     estimate_amount: Property.Number({
       displayName: 'Estimate Amount',
+      description: 'Estimated project value.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Project',
+      icon: 'file',
+      props: ['tenant_id', 'contact_id', 'name', 'deadline_utc', 'estimate_amount'],
+    },
+  ],
   async run(context) {
     const { tenant_id, contact_id, name, deadline_utc, estimate_amount } =
       context.propsValue;

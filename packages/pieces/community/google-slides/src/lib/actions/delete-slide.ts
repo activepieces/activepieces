@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
 import { slidesIds } from '../commons/ids';
@@ -19,10 +19,24 @@ export const deleteSlide = createAction({
     idempotent: false,
   },
   outputSchema: deleteSlideOutputSchema,
+  propertyGroups: [
+    {
+      key: 'slide',
+      display: 'section',
+      label: 'Slide',
+      icon: 'file',
+      props: ['presentation_id', 'slide_selector_info', 'slide_number', 'slide_object_id', 'delete_warning'],
+    },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
-    slide_number: slidesProps.slideNumberProp(),
-    slide_object_id: slidesProps.slideObjectIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    slide_selector_info: slidesProps.slideSelectorInfo(),
+    slide_number: slidesProps.slideNumberField(),
+    slide_object_id: slidesProps.slideObjectIdField(),
+    delete_warning: Property.MarkDown({
+      value: 'Deleting by Slide Number can hit a different slide if the deck changed. Slide Object ID is safer.',
+      variant: MarkdownVariant.WARNING,
+    }),
   },
   async run(context) {
     const presentationId = slidesIds.parsePresentationId(context.propsValue.presentation_id);

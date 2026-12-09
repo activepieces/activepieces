@@ -1,7 +1,197 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "linkedin_internal_id",
+      "label": "Internal ID"
+    },
+    {
+      "key": "name",
+      "label": "Name"
+    },
+    {
+      "key": "description",
+      "label": "Description"
+    },
+    {
+      "key": "website",
+      "label": "Website",
+      "format": "url"
+    },
+    {
+      "key": "industry",
+      "label": "Industry"
+    },
+    {
+      "key": "company_size",
+      "label": "Company Size Range [min, max]"
+    },
+    {
+      "key": "company_size_on_linkedin",
+      "label": "Employees on Network",
+      "format": "number"
+    },
+    {
+      "key": "company_type",
+      "label": "Company Type"
+    },
+    {
+      "key": "founded_year",
+      "label": "Founded Year",
+      "format": "number"
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline"
+    },
+    {
+      "key": "universal_name_id",
+      "label": "Universal Name"
+    },
+    {
+      "key": "profile_pic_url",
+      "label": "Logo",
+      "format": "image"
+    },
+    {
+      "key": "background_cover_image_url",
+      "label": "Background Image",
+      "format": "image"
+    },
+    {
+      "key": "follower_count",
+      "label": "Follower Count",
+      "format": "number"
+    },
+    {
+      "key": "specialities",
+      "label": "Specialities"
+    },
+    {
+      "key": "hq",
+      "label": "Headquarters",
+      "children": [
+        {
+          "key": "country",
+          "label": "Country"
+        },
+        {
+          "key": "city",
+          "label": "City"
+        },
+        {
+          "key": "postal_code",
+          "label": "Postal Code"
+        },
+        {
+          "key": "line_1",
+          "label": "Address Line 1"
+        },
+        {
+          "key": "state",
+          "label": "State"
+        },
+        {
+          "key": "is_hq",
+          "label": "Is Headquarters",
+          "format": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "locations",
+      "label": "Locations",
+      "labelKey": "city",
+      "listItems": [
+        {
+          "key": "country",
+          "label": "Country"
+        },
+        {
+          "key": "city",
+          "label": "City"
+        },
+        {
+          "key": "postal_code",
+          "label": "Postal Code"
+        },
+        {
+          "key": "line_1",
+          "label": "Address Line 1"
+        },
+        {
+          "key": "state",
+          "label": "State"
+        },
+        {
+          "key": "is_hq",
+          "label": "Is Headquarters",
+          "format": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "similar_companies",
+      "label": "Similar Companies"
+    },
+    {
+      "key": "affiliated_companies",
+      "label": "Affiliated Companies"
+    },
+    {
+      "key": "categories",
+      "label": "Categories"
+    },
+    {
+      "key": "funding_data",
+      "label": "Funding Rounds"
+    },
+    {
+      "key": "exit_data",
+      "label": "Exits"
+    },
+    {
+      "key": "acquisitions",
+      "label": "Acquisitions"
+    },
+    {
+      "key": "extra",
+      "label": "Extra Data"
+    },
+    {
+      "key": "search_id",
+      "label": "Search ID"
+    },
+    {
+      "key": "customer_list",
+      "label": "Customer List"
+    },
+    {
+      "key": "meta",
+      "label": "Metadata",
+      "children": [
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "thin_profile",
+          "label": "Thin Profile",
+          "format": "boolean"
+        }
+      ]
+    },
+    {
+      "key": "updates",
+      "label": "Recent Updates"
+    }
+  ]
+};
 
 export const getCompanyProfile = createAction({
   name: 'get_company_profile',
@@ -10,6 +200,8 @@ export const getCompanyProfile = createAction({
   description:
     'Get structured data of a Company Profile from a professional network URL (1 credit)',
   audience: 'both',
+  classification: 'READ',
+  outputSchema,
   aiMetadata: {
     description:
       "Retrieve a full structured company profile from a known professional-network company URL; read-only and safe to retry. Use this when you already have the company's profile URL. If you only have a name or domain, call Look Up Company first to resolve the URL. Optional add-ons (funding, acquisitions, categories, extra Crunchbase data) cost extra credits.",
@@ -28,7 +220,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -39,7 +231,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -50,7 +242,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -61,7 +253,7 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -73,18 +265,19 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description:
+        "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
@@ -95,17 +288,17 @@ export const getCompanyProfile = createAction({
       required: false,
       options: {
         options: [
-          { label: 'On Error (default)', value: 'on-error' },
+          { label: 'On Error', value: 'on-error' },
           { label: 'Never', value: 'never' },
         ],
       },
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.COMPANY_PROFILE,
-      {
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.COMPANY_PROFILE,
+      queryParams: {
         url: context.propsValue.url,
         categories: context.propsValue.categories,
         funding_data: context.propsValue.funding_data,
@@ -115,6 +308,6 @@ export const getCompanyProfile = createAction({
         use_cache: context.propsValue.use_cache,
         fallback_to_cache: context.propsValue.fallback_to_cache,
       },
-    );
+    });
   },
 });

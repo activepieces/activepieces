@@ -10,7 +10,7 @@ export const xeroSearchBankTransactions = createAction({
   name: 'xero_search_bank_transactions',
   classification: 'SEARCH',
   displayName: 'Search Bank Transactions',
-  description: 'Searches spend and receive money transactions by type, status, bank account, contact or date range.',
+  description: 'Searches spend and receive money transactions, one page at a time.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,33 +18,64 @@ export const xeroSearchBankTransactions = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.bankTransactionsPage,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['tenant_id', 'type', 'status', 'bank_account_id', 'contact_id', 'is_reconciled'],
+    },
+    {
+      key: 'dates',
+      display: 'section',
+      label: 'Dates',
+      icon: 'calendar',
+      props: ['date_from', 'date_to'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page', 'page_size'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     type: Property.StaticDropdown({
       displayName: 'Type',
       required: false,
       options: {
-        options: ['RECEIVE', 'SPEND', 'RECEIVE-OVERPAYMENT', 'SPEND-OVERPAYMENT', 'RECEIVE-PREPAYMENT', 'SPEND-PREPAYMENT', 'RECEIVE-TRANSFER', 'SPEND-TRANSFER'].map(
-          (type) => ({ label: type, value: type }),
-        ),
+        options: [
+          { label: 'Receive Money', value: 'RECEIVE' },
+          { label: 'Spend Money', value: 'SPEND' },
+          { label: 'Receive Overpayment', value: 'RECEIVE-OVERPAYMENT' },
+          { label: 'Spend Overpayment', value: 'SPEND-OVERPAYMENT' },
+          { label: 'Receive Prepayment', value: 'RECEIVE-PREPAYMENT' },
+          { label: 'Spend Prepayment', value: 'SPEND-PREPAYMENT' },
+          { label: 'Receive Transfer', value: 'RECEIVE-TRANSFER' },
+          { label: 'Spend Transfer', value: 'SPEND-TRANSFER' },
+        ],
       },
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
       required: false,
-      options: { options: [{ label: 'AUTHORISED', value: 'AUTHORISED' }, { label: 'DELETED', value: 'DELETED' }] },
+      options: { options: [{ label: 'Authorised', value: 'AUTHORISED' }, { label: 'Deleted', value: 'DELETED' }] },
     }),
-    bank_account_id: Property.ShortText({ displayName: 'Bank Account ID', description: 'Xero AccountID of the bank account (List Accounts).', required: false }),
-    contact_id: Property.ShortText({ displayName: 'Contact ID', required: false }),
+    bank_account_id: Property.ShortText({ displayName: 'Bank Account ID', description: "The bank account's Xero AccountID, from List Accounts.", required: false }),
+    contact_id: Property.ShortText({ displayName: 'Contact ID', description: "The contact's Xero ContactID, from Find Contact.", required: false }),
     is_reconciled: Property.StaticDropdown({
       displayName: 'Reconciled',
+      description: 'Empty: both.',
       required: false,
       options: { options: [{ label: 'Reconciled only', value: 'true' }, { label: 'Unreconciled only', value: 'false' }] },
     }),
-    date_from: Property.ShortText({ displayName: 'Date From (YYYY-MM-DD)', required: false }),
-    date_to: Property.ShortText({ displayName: 'Date To (YYYY-MM-DD)', required: false }),
-    page: Property.Number({ displayName: 'Page', description: 'Page number, starting at 1.', required: false, defaultValue: 1 }),
-    page_size: Property.Number({ displayName: 'Page Size', description: 'Transactions per page, 1 to 100.', required: false, defaultValue: 100 }),
+    date_from: Property.ShortText({ displayName: 'Date From', description: 'Format YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
+    date_to: Property.ShortText({ displayName: 'Date To', description: 'Format YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
+    page: Property.Number({ displayName: 'Page', description: 'Page number, starting at 1.', required: false, defaultValue: 1, width: 'half' }),
+    page_size: Property.Number({ displayName: 'Page Size', description: 'Results per page, 1 to 100.', required: false, defaultValue: 100, width: 'half' }),
   },
   async run(context) {
     const { tenant_id, type, status, bank_account_id, contact_id, is_reconciled, date_from, date_to, page, page_size } = context.propsValue;

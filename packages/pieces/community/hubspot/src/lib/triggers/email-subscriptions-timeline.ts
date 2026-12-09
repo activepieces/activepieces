@@ -46,12 +46,19 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Re
 			for (const item of response.body.timeline) {
 				items.push(item);
 			}
+			if (!lastFetchEpochMS) {
+				break;
+			}
 		} while (hasMore);
 
-		return items.map((item) => ({
-			epochMilliSeconds: item.timestamp as number,
-			data: item,
-		}));
+		return items
+			.map((item) => ({
+				epochMilliSeconds: Number(item.timestamp),
+				data: item,
+			}))
+			.sort((a, b) =>
+				lastFetchEpochMS ? a.epochMilliSeconds - b.epochMilliSeconds : b.epochMilliSeconds - a.epochMilliSeconds,
+			);
 	},
 };
 

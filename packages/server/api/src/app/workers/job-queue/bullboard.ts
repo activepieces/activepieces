@@ -14,13 +14,12 @@ const QUEUE_BASE_PATH = '/ui'
 const QUEUE_UI_FULL_PATH = `/api${QUEUE_BASE_PATH}`
 
 export async function setupBullMQBoard(app: FastifyInstance): Promise<void> {
-    const isQueueEnabled = (system.getBoolean(AppSystemProp.QUEUE_UI_ENABLED) ?? false)
-    if (!isQueueEnabled) {
+    const queueUsername = system.get(AppSystemProp.QUEUE_UI_USERNAME)
+    const queuePassword = system.get(AppSystemProp.QUEUE_UI_PASSWORD)
+    if (isNil(queueUsername) || isNil(queuePassword)) {
         app.log.info('[setupBullMQBoard] Queue UI is disabled')
         return
     }
-    const queueUsername = system.getOrThrow(AppSystemProp.QUEUE_UI_USERNAME)
-    const queuePassword = system.getOrThrow(AppSystemProp.QUEUE_UI_PASSWORD)
     app.log.info(
         `[setupBullMQBoard] Setting up bull board, visit ${QUEUE_UI_FULL_PATH} to see the queues`,
     )

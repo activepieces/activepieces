@@ -1,4 +1,4 @@
-import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import type { AppBskyFeedDefs, AtpAgent } from '@atproto/api';
 import { blueskyAuth } from '../common/auth';
 import { newPostTriggerOutputSchema } from '../output-schemas';
@@ -13,45 +13,55 @@ export const newPost = createTrigger({
   auth: blueskyAuth,
   name: 'newPost',
   classification: 'READ',
-  displayName: 'New Post (with Search Options)',
+  displayName: 'New Post Matching Search',
   description: 'Triggers when posts match your search criteria',
   aiMetadata: {
     description:
       'Fires when a new public Bluesky post matches a configured search query (keywords, hashtags, or mentions), with optional language filter and "only with images/videos" filters; each event represents one newly indexed matching post. With Most Popular sorting only the first page of top results is checked.',
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['searchQuery', 'searchLanguage', 'sortBy'] },
+    { key: 'media', display: 'section', label: 'Media', icon: 'paperclip', props: ['mediaInfo', 'includeImages', 'includeVideos'] },
+  ],
   props: {
     searchQuery: Property.ShortText({
       displayName: 'Search Query',
-      description: 'Keywords, hashtags (#example), or mentions (@handle) to find',
+      description: 'Words, #hashtags or @handles to look for.',
+      placeholder: '#bluesky',
       required: true,
     }),
     searchLanguage: {
       ...blueskyProps.simpleLanguageDropdown,
       displayName: 'Language Filter',
-      description: 'Filter by language',
+      description: 'Only posts in this language. Other: any language.',
+      width: 'half',
       required: false,
     },
+    mediaInfo: Property.MarkDown({ value: 'Tick one at most: a post has images or a video, not both.', variant: MarkdownVariant.WARNING }),
     includeImages: Property.Checkbox({
-      displayName: 'Filter by Images',
-      description: 'When ticked, only posts with images trigger the flow',
+      displayName: 'Images Only',
+      description: 'Only posts with images.',
+      width: 'half',
       required: false,
       defaultValue: undefined,
     }),
     includeVideos: Property.Checkbox({
-      displayName: 'Filter by Videos',
-      description: 'When ticked, only posts with a video trigger the flow',
+      displayName: 'Videos Only',
+      description: 'Only posts with a video.',
+      width: 'half',
       required: false,
       defaultValue: undefined,
     }),
     sortBy: Property.StaticDropdown({
-      displayName: 'Sort Order',
-      description: 'How to sort results',
+      displayName: 'Sort',
+      description: 'Top checks only the first page of results.',
+      width: 'half',
       required: false,
       defaultValue: 'latest',
       options: {
         options: [
-          { label: 'Latest First', value: 'latest' },
-          { label: 'Most Popular', value: 'top' },
+          { label: 'Latest', value: 'latest' },
+          { label: 'Top', value: 'top' },
         ],
       },
     }),

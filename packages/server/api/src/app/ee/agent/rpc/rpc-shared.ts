@@ -2,7 +2,7 @@ import { ActivepiecesError, connectionTemplate, ErrorCode, isNil, Permission, sp
 import { ActionClassification, isReadOnlyClassification } from '@activepieces/pieces-framework'
 import { AgentActionKind, AgentActionOutcome, AgentActionRef, AgentConversation, AgentConversationStatus, AgentPieceToolMetadata, AgentRunSource, agentToolClassification, ApplicationEventName } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import { agentHelpers } from '.././agent-helpers'
+import { agentHelpers, isEvalConversationId } from '.././agent-helpers'
 import { agentService } from '.././agent-service'
 import { agentToolPinning } from '.././agent-tool-pinning'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
@@ -107,6 +107,23 @@ export async function confinedRunFor({ conversationId }: { conversationId?: stri
         projectId: conversation.projectId,
         ...spreadIfDefined('editableAgentId', conversation.source === AgentRunSource.AGENT ? conversation.agentId ?? undefined : undefined),
     }
+}
+
+export function confinesToConversationProject({ source, conversationId, confineToConversationProject }: {
+    source: AgentRunSource | undefined
+    conversationId: string | undefined
+    confineToConversationProject?: boolean
+}): boolean {
+    return source !== AgentRunSource.CHAT || confineToConversationProject === true || (!isNil(conversationId) && isEvalConversationId(conversationId))
+}
+
+export function readableProjectIdsFor({ conversation, projectIds, confineToConversationProject }: {
+    conversation: Pick<AgentConversation, 'id' | 'source' | 'projectId'>
+    projectIds: string[]
+    confineToConversationProject?: boolean
+}): string[] {
+    const confined = confinesToConversationProject({ source: conversation.source, conversationId: conversation.id, confineToConversationProject })
+    return confined ? projectIds.filter((projectId) => projectId === conversation.projectId) : projectIds
 }
 
 export async function pinConnectionToAgent({ conversationId, pieceName, externalId, platformId, userId, log }: {

@@ -10,14 +10,14 @@ export const getTaskAction = createAction({
     outputSchema: createTaskOutputSchema,
     classification: 'READ',
     displayName: 'Get Task',
-    description: 'Gets the details of a specific task.',
+    description: 'Gets a task\'s details.',
     audience: 'human',
     aiMetadata: { description: 'Retrieve the full details of a single Microsoft To Do task by its task list id and task id. Use when you already know the exact task and need its current fields (title, status, dates, etc.). Read-only and idempotent.', idempotent: true },
     props: {
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The list containing the task you want to retrieve.',
+            description: 'The list that holds the task.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
@@ -35,7 +35,7 @@ export const getTaskAction = createAction({
         task_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task',
-            description: 'The specific task to retrieve.',
+            description: 'Pick a task, or map a task ID from an earlier step.',
             required: true,
             refreshers: ['task_list_id'],
             options: async ({ auth, task_list_id }) => {
@@ -53,6 +53,9 @@ export const getTaskAction = createAction({
             },
         }),
     },
+    propertyGroups: [
+        { key: 'task', display: 'section', label: 'Task', icon: 'inbox', props: ['task_list_id', 'task_id'] },
+    ],
     async run(context) {
         const { auth, propsValue } = context;
         const { task_list_id, task_id } = propsValue;

@@ -17,9 +17,10 @@ export const getWorkflowAction = createAction({
       'Returns one Drip workflow by Workflow ID with its name, status (draft, active, paused) and creation date. Use to check a workflow is active before starting someone on it. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'record', display: 'section', label: 'Workflow', icon: 'send', props: ['id'] }],
   props: {
     accountId: dripProps.accountId(),
-    id: Property.ShortText({ displayName: 'Workflow ID', description: 'Workflow ID (digits, from List Workflows).', required: true }),
+    id: Property.ShortText({ displayName: 'Workflow ID', description: 'Numeric ID from List Workflows or the Drip URL.', placeholder: '123456', required: true }),
   },
   outputSchema: dripOutputSchemas.workflow,
   async run({ auth, propsValue }) {

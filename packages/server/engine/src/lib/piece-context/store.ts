@@ -32,6 +32,30 @@ export function createContextStore({ apiUrl, prefix, flowId, engineToken }: { ap
     }
 }
 
+export function createInMemoryStore({ flowId }: { flowId: FlowId }): Store {
+    const entries = new Map<string, string>()
+    return {
+        async put<T>(key: string, value: T, scope = StoreScope.FLOW): Promise<T> {
+            const modifiedKey = createKey('', scope, flowId, key)
+            if (modifiedKey.length > STORE_KEY_MAX_LENGTH) {
+                throw new StorageInvalidKeyError(modifiedKey)
+            }
+            if (utils.sizeof(value) > STORE_VALUE_MAX_SIZE) {
+                throw new StorageLimitError(modifiedKey, STORE_VALUE_MAX_SIZE)
+            }
+            entries.set(modifiedKey, JSON.stringify(value) ?? 'null')
+            return value
+        },
+        async delete(key: string, scope = StoreScope.FLOW): Promise<void> {
+            entries.delete(createKey('', scope, flowId, key))
+        },
+        async get<T>(key: string, scope = StoreScope.FLOW): Promise<T | null> {
+            const serializedValue = entries.get(createKey('', scope, flowId, key))
+            return isNil(serializedValue) ? null : JSON.parse(serializedValue)
+        },
+    }
+}
+
 function createStoreClient({ engineToken, apiUrl }: CreateStoreClientParams): StoreClient {
     return {
         async get(key: string): Promise<StoreEntry | null> {

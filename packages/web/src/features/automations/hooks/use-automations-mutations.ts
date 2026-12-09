@@ -213,7 +213,7 @@ export function useAutomationsMutations(deps: MutationDeps) {
 
   const { mutate: duplicateFlow, isPending: isDuplicating } = useMutation({
     mutationFn: async (flow: PopulatedFlow) => {
-      const version = flow.version;
+      const { version } = await flowsApi.get(flow.id);
       const displayName = `${version.displayName} - Copy`;
       const createdFlow = await flowsApi.create({
         displayName,

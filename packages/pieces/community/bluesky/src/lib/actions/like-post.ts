@@ -23,8 +23,9 @@ export const likePost = createAction({
     selectionMethod: blueskyProps.selectionMethodDropdown,
     postSelection: blueskyProps.timelinePostDropdown(),
     postUrl: Property.ShortText({
-      displayName: 'Post URL',
-      description: 'Paste the Bluesky post URL',
+      displayName: 'Post',
+      description: 'Used with Paste Link. Link to the post, or its at:// URI.',
+      placeholder: 'https://bsky.app/profile/…/post/3kq…',
       required: false,
     }),
   },

@@ -24,8 +24,9 @@ const ApTableFooter = ({
   const hasSelectedRows = selectedRecords.size > 0;
   const areAllRecordsSelected =
     selectedRecords.size === recordsCount && recordsCount > 0;
+  // pl: --notch-clearance is set by AppShell while the chat notch shows.
   return (
-    <div className="flex items-center justify-between bg-gray-3/30 px-2 h-[40px]">
+    <div className="flex items-center justify-between bg-gray-3/30 pr-2 pl-(--notch-clearance,0.5rem) h-[40px]">
       <div className="flex items-center gap-2">
         <div className="text-sm mt-1">
           {!areAllRecordsSelected && (

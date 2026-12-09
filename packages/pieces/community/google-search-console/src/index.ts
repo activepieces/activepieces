@@ -1,6 +1,6 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { addSite } from './lib/actions/add-a-site';
+import { gscCustomApiCall } from './lib/actions/custom-api-call';
 import { deleteSiteBySiteUrl } from './lib/actions/ai/delete-site-by-site-url';
 import { deleteSitemapBySiteUrl } from './lib/actions/ai/delete-sitemap-by-site-url';
 import { getSite } from './lib/actions/ai/get-site';
@@ -44,12 +44,6 @@ export const googleSearchConsolePiece = createPiece({
     deleteSiteBySiteUrl,
     urlInspection,
     inspectUrlBySiteUrl,
-    createCustomApiCallAction({
-      baseUrl: () => 'https://www.googleapis.com/webmasters/v3',
-      auth: googleSearchConsoleAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    gscCustomApiCall,
   ],
 });

@@ -3,7 +3,7 @@ import { OtpType } from '@activepieces/shared'
 
 export const otpGenerator = {
     generate({ type }: GenerateParams): string {
-        if (type !== OtpType.EMAIL_LOGIN) {
+        if (type !== OtpType.EMAIL_LOGIN && type !== OtpType.EMAIL_CHANGE) {
             return randomUUID()
         }
         const upperBound = 10 ** LOGIN_CODE_LENGTH

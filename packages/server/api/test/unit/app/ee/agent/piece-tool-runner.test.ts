@@ -68,20 +68,28 @@ describe('pieceToolRunner: preparing then running a configured action', () => {
         }))
     })
 
-    it('does not pin a version on execution, because the adhoc path validates against the latest', async () => {
+    it('runs the latest version when the tool saved none', async () => {
         await run()
 
         const call = mockExecutePieceActionRun.mock.calls[0]?.[0] ?? {}
         expect(call).not.toHaveProperty('pieceVersion')
-    })
-
-    it('reads the latest metadata, the same version the adhoc path will validate against', async () => {
-        await run()
-
         expect(mockGetOrThrow).toHaveBeenCalledWith(expect.objectContaining({
             name: '@activepieces/piece-slack',
             version: undefined,
         }))
+    })
+
+    it.each([
+        ['reads and runs the newest patch of the version the tool was saved on', '0.14.1', '~0.14.1'],
+        ['keeps a saved version that is already a range', '^0.14.1', '^0.14.1'],
+    ])('%s', async (_title, savedVersion, expectedRange) => {
+        await run({ piece: { pieceName: '@activepieces/piece-slack', actionName: 'send_message', pieceVersion: savedVersion } })
+
+        expect(mockGetOrThrow).toHaveBeenCalledWith(expect.objectContaining({
+            name: '@activepieces/piece-slack',
+            version: expectedRange,
+        }))
+        expect(mockExecutePieceActionRun).toHaveBeenCalledWith(expect.objectContaining({ pieceVersion: expectedRange }))
     })
 
     it('resolves properties against the version it actually read', async () => {

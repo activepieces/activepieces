@@ -19,16 +19,19 @@ export const copyPresentation = createAction({
     idempotent: false,
   },
   outputSchema: copyPresentationOutputSchema,
+  propertyGroups: [{ key: 'copy', display: 'section', label: 'Copy', icon: 'file', props: ['presentation_id', 'name'] }],
   props: {
-    presentation_id: slidesProps.presentationIdProp('Presentation to Copy'),
+    presentation_id: slidesProps.presentationProp(),
     name: Property.ShortText({
       displayName: 'New Name',
+      placeholder: 'Q3 Business Review (copy)',
       description: 'Name of the copy. Leave empty for Google\'s default ("Copy of <name>").',
       required: false,
     }),
-    folder_id: slidesProps.folderIdProp(
-      'Optional Drive folder for the copy: its ID or URL (https://drive.google.com/drive/folders/<id>). Leave empty to use the default location. A service account needs a folder in a Shared Drive here.'
-    ),
+    folder_id: slidesProps.folderIdProp({
+      description: 'Empty: default location. Service accounts need a Shared Drive folder.',
+      advanced: true,
+    }),
   },
   async run(context) {
     const sourceId = slidesIds.parsePresentationId(context.propsValue.presentation_id);

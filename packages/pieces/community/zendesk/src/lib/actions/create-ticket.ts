@@ -20,44 +20,93 @@ export const createTicketAction = createAction({
   description: 'Create a new ticket in Zendesk.',
   audience: 'human',
   aiMetadata: { description: 'Creates a new support ticket in Zendesk, requiring either a plain-text or HTML comment body as the opening message. Use to open a new case, log a customer request, or file an issue; the subject defaults to the first comment if omitted. Requester, assignee, collaborator, and follower are passed as emails (resolved to user IDs, creating a new requester user if no match) rather than IDs, and tags, priority, status, and custom fields can be set on creation. Not idempotent: each call creates a distinct ticket.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'ticket',
+      display: 'section',
+      label: 'Ticket',
+      icon: 'inbox',
+      props: ['subject'],
+    },
+    {
+      key: 'message',
+      display: 'section',
+      label: 'Message',
+      icon: 'text',
+      props: ['comment_body', 'comment_html_body', 'comment_public'],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['requester_email', 'requester_name', 'assignee_email', 'group_id', 'collaborator_emails', 'follower_emails'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['priority', 'type', 'status', 'tags'],
+    },
+  ],
   props: {
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'The subject of the ticket (optional - will use first comment text if not provided)',
+      description: 'If empty, Zendesk uses the start of the comment.',
       required: false,
     }),
     comment_body: Property.LongText({
-      displayName: 'Comment Body',
-      description: 'The comment body (text). Use this for plain text comments.',
+      displayName: 'Comment',
+      description: 'Plain text. Fill this or HTML Comment.',
       required: false,
     }),
     comment_html_body: Property.LongText({
-      displayName: 'Comment HTML Body',
-      description: 'The comment body (HTML). Use this for HTML formatted comments. If provided, this takes precedence over Comment Body.',
+      displayName: 'HTML Comment',
+      description: 'Sent instead of Comment when both are set.',
+      required: false,
+    }),
+    comment_public: Property.Checkbox({
+      displayName: 'Public Comment',
+      description: 'Off: an internal note the requester cannot see.',
       required: false,
     }),
     requester_email: Property.ShortText({
       displayName: 'Requester Email',
-      description: 'Email address of the ticket requester. If not provided, the authenticated user will be the requester.',
+      description: 'Empty: you are the requester. A new email creates a user.',
+      placeholder: 'customer@example.com',
       required: false,
     }),
     requester_name: Property.ShortText({
       displayName: 'Requester Name',
-      description: 'Name of the ticket requester (used when creating a new user).',
+      description: 'Used when the email is new.',
+      placeholder: 'Jane Doe',
       required: false,
     }),
     assignee_email: Property.ShortText({
       displayName: 'Assignee Email',
-      description: 'Email address of the agent to assign the ticket to.',
+      description: 'Agent who works the ticket.',
+      placeholder: 'agent@example.com',
+      required: false,
+    }),
+    group_id: groupIdDropdown,
+    collaborator_emails: Property.Array({
+      displayName: 'Collaborator Emails',
+      description: 'People copied on the ticket. Unknown emails are skipped.',
+      required: false,
+    }),
+    follower_emails: Property.Array({
+      displayName: 'Follower Emails',
+      description: 'Agents who follow it. Unknown emails are skipped.',
       required: false,
     }),
     priority: Property.StaticDropdown({
       displayName: 'Priority',
-      description: 'The priority of the ticket.',
       required: false,
+      width: 'half',
       options: {
         disabled: false,
-        placeholder: 'Select priority (optional)',
+        placeholder: 'Select priority',
         options: [
           { label: 'Low', value: 'low' },
           { label: 'Normal', value: 'normal' },
@@ -68,11 +117,11 @@ export const createTicketAction = createAction({
     }),
     type: Property.StaticDropdown({
       displayName: 'Type',
-      description: 'The type of ticket.',
       required: false,
+      width: 'half',
       options: {
         disabled: false,
-        placeholder: 'Select type (optional)',
+        placeholder: 'Select type',
         options: [
           { label: 'Problem', value: 'problem' },
           { label: 'Incident', value: 'incident' },
@@ -83,11 +132,10 @@ export const createTicketAction = createAction({
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'The status of the ticket.',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select status (optional)',
+        placeholder: 'Select status',
         options: [
           { label: 'New', value: 'new' },
           { label: 'Open', value: 'open' },
@@ -100,35 +148,35 @@ export const createTicketAction = createAction({
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Array of tags to apply to the ticket.',
+      description: 'Tags to add to the ticket.',
       required: false,
     }),
-    organization_id: organizationIdDropdown,
-    group_id: groupIdDropdown,
+    organization_id: organizationIdDropdown({ required: false }),
+    brand_id: brandIdDropdown,
+    problem_id: problemTicketIdDropdown,
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'An external ID for the ticket (useful for integrations).',
+      description: 'Your own ID, to link this ticket to another system.',
       required: false,
-    }),
-    collaborator_emails: Property.Array({
-      displayName: 'Collaborator Emails',
-      description: 'Array of email addresses to add as collaborators.',
-      required: false,
-    }),
-    follower_emails: Property.Array({
-      displayName: 'Follower Emails', 
-      description: 'Array of email addresses to add as followers.',
-      required: false,
+      advanced: true,
     }),
     due_at: Property.DateTime({
       displayName: 'Due Date',
-      description: 'The date and time when the ticket is due.',
+      description: 'Only used when Type is Task.',
       required: false,
+      advanced: true,
+    }),
+    forum_topic_id: Property.Number({
+      displayName: 'Forum Topic ID',
+      description: 'Help Center topic linked to this ticket.',
+      required: false,
+      advanced: true,
     }),
     custom_fields: Property.DynamicProperties({
       auth: zendeskAuth,
       displayName: 'Custom Fields',
-      description: 'Custom ticket field values',
+      description: 'Values for your custom ticket fields.',
+      advanced: true,
       required: false,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -268,18 +316,6 @@ export const createTicketAction = createAction({
         }
       },
     }),
-    comment_public: Property.Checkbox({
-      displayName: 'Public Comment',
-      description: 'Whether the comment is public (visible to the requester). Defaults to true.',
-      required: false,
-    }),
-    brand_id: brandIdDropdown,
-    forum_topic_id: Property.Number({
-      displayName: 'Forum Topic ID',
-      description: 'The ID of the forum topic associated with the ticket.',
-      required: false,
-    }),
-    problem_id: problemTicketIdDropdown,
   },
   async run({ propsValue, auth }) {
     const authentication = auth;

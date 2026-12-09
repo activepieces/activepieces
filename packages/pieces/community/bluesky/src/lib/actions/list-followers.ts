@@ -20,7 +20,7 @@ export const listFollowers = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.optionalActorProperty({ description: 'Handle (alice.bsky.social), DID or profile link. Leave empty for your own account.' }),
+    actor: blueskyProps.optionalActorProperty({ description: 'Handle, DID or profile link. Empty: your own account.' }),
     limit: blueskyProps.limitProperty(),
     cursor: blueskyProps.cursorProperty(),
   },

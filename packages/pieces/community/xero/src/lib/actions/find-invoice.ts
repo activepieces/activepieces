@@ -23,16 +23,26 @@ export const xeroFindInvoice = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.invoiceEnvelope,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['tenant_id', 'search_by', 'value', 'type_filter', 'summary_only', 'page'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     search_by: Property.StaticDropdown({
       displayName: 'Search By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Invoice Number (exact)', value: 'INVOICE_NUMBER' },
-          { label: 'Reference (exact)', value: 'REFERENCE' },
-          { label: 'Search Term (InvoiceNumber/Reference)', value: 'SEARCH_TERM' },
+          { label: 'Number', value: 'INVOICE_NUMBER', description: 'Exact match', icon: 'file' },
+          { label: 'Reference', value: 'REFERENCE', description: 'Exact match', icon: 'tag' },
+          { label: 'Search Term', value: 'SEARCH_TERM', description: 'Broad search', icon: 'filter' },
         ],
       },
       defaultValue: 'INVOICE_NUMBER',
@@ -44,20 +54,26 @@ export const xeroFindInvoice = createAction({
     }),
     type_filter: Property.StaticDropdown({
       displayName: 'Type Filter',
+      description: 'Empty: both.',
       required: false,
       options: {
         options: [
-          { label: 'Sales Invoice (ACCREC)', value: 'ACCREC' },
-          { label: 'Bill (ACCPAY)', value: 'ACCPAY' },
+          { label: 'Sales Invoice', value: 'ACCREC' },
+          { label: 'Bill', value: 'ACCPAY' },
         ],
       },
     }),
     summary_only: Property.Checkbox({
-      displayName: 'Summary Only (faster, lighter)',
+      displayName: 'Summary Only',
+      description: 'On: faster, without line items.',
       required: false,
       defaultValue: true,
     }),
-    page: Property.Number({ displayName: 'Page', required: false }),
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Page number, starting at 1.',
+      required: false,
+    }),
   },
   async run(context) {
     const { tenant_id, search_by, value, type_filter, summary_only, page } =

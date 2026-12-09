@@ -9,6 +9,7 @@ import { createMockPlatform, createMockPlatformPlan, createMockUser, createMockU
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 vi.mock('../../../../src/app/ee/authentication/saml-authn/saml-client', () => ({
+    invalidateSamlClientCache: () => undefined,
     createSamlClient: async () => ({
         getLoginUrl: () => 'https://idp.example.com/sso',
         parseAndValidateLoginResponse: async () => ({
@@ -17,7 +18,6 @@ vi.mock('../../../../src/app/ee/authentication/saml-authn/saml-client', () => ({
             lastName: 'User',
         }),
     }),
-    invalidateSamlClientCache: () => undefined,
 }))
 
 const PREFIXED_FRONTEND_URL = 'https://apps.customer.example.com/automation'

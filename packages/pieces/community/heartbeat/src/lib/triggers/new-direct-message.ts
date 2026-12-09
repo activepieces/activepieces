@@ -17,7 +17,7 @@ export const newDirectMessageTrigger = createTrigger({
     description: 'Fires once when the chosen admin receives a direct message and returns the chat ID, the sender ID (from the stored message), the receiver ID (the chosen admin) and the message (content, time, attachments), re-read from Heartbeat. Messages the admin sent, and chats that are not between the admin and the sender, are ignored.',
   },
   props: {
-    adminUserId: heartbeatProps.id({ displayName: 'Admin User ID', description: 'The admin whose incoming direct messages fire this trigger. Use List Members (Admins Only) to find the ID.', required: true }),
+    adminUserId: heartbeatProps.id({ displayName: 'Admin User ID', description: 'The admin whose incoming messages fire this. See List Members.', required: true }),
   },
   type: TriggerStrategy.WEBHOOK,
   sampleData: heartbeatSamples.directMessage,

@@ -90,7 +90,9 @@ function KnowledgeBaseDialogContent({
 
   const fileOptions = (kbFiles ?? []).map((f) => ({
     value: f.id,
-    label: f.displayName,
+    label: f.updating
+      ? t('{name} (Updating index)', { name: f.displayName })
+      : f.displayName,
   }));
 
   const tableOptions = (tablesData?.data ?? []).map((table) => ({
@@ -221,6 +223,7 @@ function KnowledgeBaseDialogContent({
               <input
                 ref={fileInputRef}
                 type="file"
+                data-testid="agent-knowledge-base-file-input"
                 accept=".pdf,.txt,.csv,.docx"
                 className="hidden"
                 onChange={handleFileUpload}

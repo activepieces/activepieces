@@ -159,6 +159,7 @@ export const stripe = createPiece({
     'abuaboud',
     'Prabhukiran161',
     'sanket-a11y',
+    'ibrahim-abuznaid',
   ],
   categories: [PieceCategory.COMMERCE, PieceCategory.PAYMENT_PROCESSING],
   auth: stripeAuth,

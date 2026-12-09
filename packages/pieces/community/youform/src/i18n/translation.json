@@ -1,5 +1,5 @@
 {
-  "You can obtain API token from [Account Settings](https://app.youform.com/account).": "You can obtain API token from [Account Settings](https://app.youform.com/account).",
+  "Find your API token in Youform under [Account Settings](https://app.youform.com/account).": "Find your API token in Youform under [Account Settings](https://app.youform.com/account).",
   "List Forms": "List Forms",
   "Get Form": "Get Form",
   "List Submissions": "List Submissions",
@@ -46,6 +46,7 @@
   "Request": "Request",
   "Data to send": "Data to send",
   "New Submission": "New Submission",
-  "Triggers When a new submission is recieved.": "Triggers When a new submission is recieved.",
-  "Form": "Form"
+  "Triggers when a form receives a new submission.": "Triggers when a form receives a new submission.",
+  "Form": "Form",
+  "New submissions to this form start the flow.": "New submissions to this form start the flow."
 }

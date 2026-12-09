@@ -1,11 +1,16 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.",
-  "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ": "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ",
+  "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.",
   "Ask Chatbot": "Ask Chatbot",
-  "Gets AI-generated completions for a given chatbot.": "Gets AI-generated completions for a given chatbot.",
+  "Ask one of your Afforai chatbots a question and get its answer.": "Ask one of your Afforai chatbots a question and get its answer.",
   "Chatbot ID": "Chatbot ID",
   "Chat History": "Chat History",
-  "AI should search more deeply for information in the given files ?": "AI should search more deeply for information in the given files ?",
-  "AI to search for information on Google?": "AI to search for information on Google?",
-  "You can find Chatbot ID by clicking settings button under **Actions** for given chatbot.": "You can find Chatbot ID by clicking settings button under **Actions** for given chatbot."
+  "Deep File Search": "Deep File Search",
+  "Google Search": "Google Search",
+  "Find it in Afforai under the chatbot's Actions menu > Settings.": "Find it in Afforai under the chatbot's Actions menu > Settings.",
+  "One row per message, oldest first.": "One row per message, oldest first.",
+  "Search the chatbot's files more thoroughly before answering.": "Search the chatbot's files more thoroughly before answering.",
+  "Also look for answers on Google, not only in the chatbot's files.": "Also look for answers on Google, not only in the chatbot's files.",
+  "Conversation": "Conversation",
+  "Search Options": "Search Options"
 }

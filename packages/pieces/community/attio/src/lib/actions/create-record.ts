@@ -10,13 +10,14 @@ export const createRecordAction = createAction({
 	outputSchema: createRecordOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Record',
-	description: 'Creates a new record such as peron,company or deal.',
+	description: 'Creates a record, such as a person, company or deal.',
 	audience: 'human',
 	aiMetadata: { description: 'Creates a new record (person, company, deal, or any custom object type) in Attio with the given attribute values. Choose this to add a brand-new CRM entity; the object type must be selected and its attributes supplied. Not idempotent — each call creates a separate record even with identical input.', idempotent: false },
 	auth: attioAuth,
 	props: {
 		objectTypeId: objectTypeIdDropdown({
 			displayName: 'Object',
+			description: 'The type of record to create.',
 			required: true,
 		}),
 		attributes: objectFields(),

@@ -1,11 +1,16 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "Ajuda a pesquisar, resumir e traduzir conhecimento de centenas de documentos para ajudá-lo a produzir pesquisas dignas de confiança.",
-  "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ": "\n  Para obter sua chave de API, siga estes passos:\n  1. Entrar em sua conta Afforai.\n  2. Navegue até a seção de **API** no painel esquerdo.\n  3. Na parte superior direita, você pode encontrar a sua chave API.\n ",
+  "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "Para obter sua chave de API:\n1. Faça login na sua conta Afforai.\n2. Abra **API** no painel esquerdo.\n3. Copie a chave de API mostrada no canto superior direito.",
   "Ask Chatbot": "Pergunte ao Chatbot",
-  "Gets AI-generated completions for a given chatbot.": "Obtém compleções geradas por IA para um determinado chatbot.",
+  "Ask one of your Afforai chatbots a question and get its answer.": "Faça uma pergunta a um dos seus chatbots da Afforai e receba a resposta.",
   "Chatbot ID": "ID do Chatbot",
   "Chat History": "Histórico de bate-papo",
-  "AI should search more deeply for information in the given files ?": "AI deve procurar mais profundamente informação nos arquivos indicados ?",
-  "AI to search for information on Google?": "AI para procurar informações no Google?",
-  "You can find Chatbot ID by clicking settings button under **Actions** for given chatbot.": "Você pode encontrar o ID do Chatbot clicando no botão de configurações em **Ações** para o ChatBot indicado."
+  "Deep File Search": "Busca Profunda em Arquivos",
+  "Google Search": "Pesquisa no Google",
+  "Find it in Afforai under the chatbot's Actions menu > Settings.": "Encontre isso na Afforai no menu Ações do chatbot > Configurações.",
+  "One row per message, oldest first.": "Uma linha por mensagem, as mais antigas primeiro.",
+  "Search the chatbot's files more thoroughly before answering.": "Pesquise os arquivos do chatbot com mais profundidade antes de responder.",
+  "Also look for answers on Google, not only in the chatbot's files.": "Também procure respostas no Google, não apenas nos arquivos do chatbot.",
+  "Conversation": "Conversa",
+  "Search Options": "Opções de Pesquisa"
 }

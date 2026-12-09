@@ -10,7 +10,7 @@ export const newTagAddedToContact = createTrigger({
     name: 'newTagAddedToContact',
     classification: 'READ',
     displayName: 'New Tag Added to Contact',
-    description: 'Fires when a tag is assigned to a contact (optionally only a chosen tag)',
+    description: 'Fires when a tag is added to a contact',
     aiMetadata: {
       description: 'Fires when a tag is added to a contact in Systeme.io, delivering the affected contact and the tag that was added. Fires for every tag unless the optional tag filter is set. Use to react to a contact being labeled or entering a tag-based segment.',
     },
@@ -18,7 +18,7 @@ export const newTagAddedToContact = createTrigger({
         tag: tagPicker({
             required: false,
             displayName: 'Only for Tag',
-            description: 'Optional. Pick a tag to run the flow only when that tag is added. Leave empty to run for every tag.',
+            description: 'Leave empty to run for every tag.',
         }),
     },
     sampleData: {

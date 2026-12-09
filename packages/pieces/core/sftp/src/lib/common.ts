@@ -7,7 +7,11 @@ export async function getProtocolBackwardCompatibility(protocol: string | undefi
   if (isNil(protocol)) {
     return 'sftp';
   }
-  return protocol;
+  const normalizedProtocol = protocol.trim().toLowerCase();
+  if (!SUPPORTED_PROTOCOLS.includes(normalizedProtocol)) {
+    throw new Error(`Unsupported protocol "${protocol}". Use sftp, ftp or ftps.`);
+  }
+  return normalizedProtocol;
 }
 
 export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined }): Promise<T> {
@@ -113,3 +117,5 @@ export async function endClient(client: Client | FTPClient, protocol: string | u
     (client as FTPClient).close();
   }
 }
+
+const SUPPORTED_PROTOCOLS: string[] = ['sftp', 'ftp', 'ftps'];

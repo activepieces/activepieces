@@ -10,7 +10,7 @@ export const xeroGetBalanceSheet = createAction({
   name: 'xero_get_balance_sheet',
   classification: 'READ',
   displayName: 'Get Balance Sheet',
-  description: 'Runs the Balance Sheet report as at a date, with optional comparison periods.',
+  description: 'Runs the Balance Sheet as at a date, with optional comparisons.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,23 +18,33 @@ export const xeroGetBalanceSheet = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.report,
+  propertyGroups: [
+    {
+      key: 'period',
+      display: 'section',
+      label: 'Period',
+      icon: 'calendar',
+      props: ['tenant_id', 'date', 'timeframe', 'periods'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    date: Property.ShortText({ displayName: 'As At Date (YYYY-MM-DD)', required: false }),
+    date: Property.ShortText({ displayName: 'As At', description: 'YYYY-MM-DD. Defaults to month end.', placeholder: '2026-01-31', required: false }),
     timeframe: Property.StaticDropdown({
       displayName: 'Period Length',
       description: 'Length of each comparison period.',
       required: false,
+      width: 'half',
       options: { options: [{ label: 'Month', value: 'MONTH' }, { label: 'Quarter', value: 'QUARTER' }, { label: 'Year', value: 'YEAR' }] },
     }),
-    periods: Property.Number({ displayName: 'Comparison Periods', description: 'Number of earlier periods to compare with, 1 to 11.', required: false }),
-    standard_layout: Property.Checkbox({ displayName: 'Standard Layout', description: 'Ignore custom report layouts.', required: false }),
-    payments_only: Property.Checkbox({ displayName: 'Cash Basis (Payments Only)', required: false }),
+    periods: Property.Number({ displayName: 'Comparison Periods', description: 'Earlier periods to compare with, 1 to 11.', required: false, width: 'half' }),
+    standard_layout: Property.Checkbox({ displayName: 'Standard Layout', description: 'Ignores custom report layouts.', required: false, advanced: true }),
+    payments_only: Property.Checkbox({ displayName: 'Cash Basis', description: 'Counts only paid transactions.', required: false, advanced: true }),
   },
   async run(context) {
     const values = context.propsValue;
     const params = {
-      date: xeroInput.parseDateInput({ value: values.date, field: 'As At Date' }),
+      date: xeroInput.parseDateInput({ value: values.date, field: 'As At' }),
       periods: xeroReports.periodsParam({ value: values.periods }),
       timeframe: values.timeframe,
       standardLayout: values.standard_layout,

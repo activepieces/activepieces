@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { formIdDropdown } from '../common/props';
 import { filloutFormsAuth } from '../auth';
 import { makeRequest } from '../common';
@@ -14,13 +14,20 @@ export const newFormResponse = createTrigger({
   classification: 'READ',
   displayName: 'New Form Response',
   description:
-    'Triggers when a new submission is received for a selected Fillout form.',
+    'Triggers when a Fillout form gets a new response.',
   aiMetadata: {
     description: 'Fires when a new submission is received for the selected Fillout form, delivering the submitted answers, calculations, and metadata. Use to start a workflow whenever someone completes the form.',
   },
   outputSchema: newFormResponseTriggerOutputSchema,
+  propertyGroups: [
+    { key: 'form', display: 'section', label: 'Watch', icon: 'file', props: ['formId', 'webhook_info'] },
+  ],
   props: {
     formId: formIdDropdown,
+    webhook_info: Property.MarkDown({
+      value: 'A webhook is added to this form in Fillout when you publish the flow, and removed when you turn it off.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
 
   type: TriggerStrategy.WEBHOOK,
@@ -28,16 +35,15 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = (await makeRequest(
+    const response = await makeRequest<{ id: number }>({
       apiKey,
-      HttpMethod.POST,
-      '/webhook/create',
-      undefined,
-      {
+      method: HttpMethod.POST,
+      path: '/webhook/create',
+      body: {
         formId,
         url: context.webhookUrl,
-      }
-    )) as { id: number };
+      },
+    });
 
     await context.store.put<number>(TRIGGER_KEY, response.id);
   },
@@ -46,8 +52,11 @@ export const newFormResponse = createTrigger({
 
     const webhookId = await context.store.get<number>(TRIGGER_KEY);
     if (!isNil(webhookId)) {
-      await makeRequest(apiKey, HttpMethod.POST, '/webhook/delete', undefined, {
-        webhookId,
+      await makeRequest({
+        apiKey,
+        method: HttpMethod.POST,
+        path: '/webhook/delete',
+        body: { webhookId },
       });
     }
   },
@@ -55,26 +64,24 @@ export const newFormResponse = createTrigger({
     const { formId } = context.propsValue;
     const apiKey = context.auth.secret_text;
 
-    const response = await makeRequest(
+    const submissions = await makeRequest<{ responses: Record<string, unknown>[] }>({
       apiKey,
-      HttpMethod.GET,
-      `/forms/${formId}/submissions`,
-      {
+      method: HttpMethod.GET,
+      path: `/forms/${formId}/submissions`,
+      queryParams: {
         limit: '10',
         sort: 'desc',
-      }
-    );
-
-    const submissions = response as { responses: Record<string, any>[] };
+      },
+    });
 
     return submissions.responses;
   },
   async run(context) {
     const body = context.payload.body;
-    const payload = (typeof body === 'string' ? JSON.parse(body) : body) as {
-      submission: Record<string, any>;
-    };
-    return [payload.submission];
+    const payload: unknown = typeof body === 'string' ? JSON.parse(body) : body;
+    const submission =
+      typeof payload === 'object' && payload !== null ? Reflect.get(payload, 'submission') : undefined;
+    return [submission];
   },
   sampleData: {
     questions: [

@@ -3,13 +3,13 @@ import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentTo
 import { jsonSchema, JSONSchema7, tool, ToolSet } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
-import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard, truncateLargeResult } from './tool-primitives'
+import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard } from './tool-primitives'
 
 export const MAX_BATCH_SIZE = 100
 const MAX_CONFIGURED_TOOL_CALLS = 50
 export const MAX_IDENTICAL_ACTION_FAILURES = 2
-export async function executeBatchAction({ executeWithTimeout, eventEmitter, toolCallId, pieceName, actionName, items, description }: {
-    executeWithTimeout: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
+export async function executeBatchAction({ executeTool, eventEmitter, toolCallId, pieceName, actionName, items, description }: {
+    executeTool: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
     eventEmitter: AgentEventEmitter
     toolCallId: string
     pieceName: string
@@ -52,7 +52,7 @@ export async function executeBatchAction({ executeWithTimeout, eventEmitter, too
         const batchResults = await Promise.all(
             batch.map(async (item, offset) => {
                 const idx = itemOffset + offset
-                const { data: result, error } = await tryCatch(() => executeWithTimeout('ap_execute_action', {
+                const { data: result, error } = await tryCatch(() => executeTool('ap_execute_action', {
                     pieceName, actionName, input: item,
                 }))
                 if (error) return { index: idx, success: false as const, error: truncateForCard(error.message) }
@@ -155,7 +155,7 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
                     log.warn({ tool: { name: configured.toolName } }, '[configuredPieceTool] Action reported a failure')
                     return { content: [{ type: 'text', text: `That action failed: ${extractUserFacingError({ result: data.result })}` }] }
                 }
-                return truncateLargeResult(data.result)
+                return data.result
             },
         }),
     ]))
@@ -189,7 +189,7 @@ export function createConfiguredKnowledgeBaseTools({ tools, runKnowledgeBaseTool
                         log.warn({ error, tool: { name: configured.toolName } }, '[configuredKnowledgeBaseTool] Search did not return a result')
                         return { content: [{ type: 'text', text: `That search failed: ${String(error)}` }] }
                     }
-                    return truncateLargeResult(data.result)
+                    return data.result
                 },
             }),
         ]))
@@ -228,7 +228,7 @@ export function createConfiguredFlowTools({ tools, runFlowTool, taintState, log 
                     log.warn({ tool: { name: configured.toolName }, flow: { id: configured.flowId } }, '[configuredFlowTool] Flow reported a failure')
                     return { content: [{ type: 'text', text: `That flow failed: ${extractUserFacingError({ result: data.result })}` }] }
                 }
-                return truncateLargeResult(data.result)
+                return data.result
             },
         }),
     ]))

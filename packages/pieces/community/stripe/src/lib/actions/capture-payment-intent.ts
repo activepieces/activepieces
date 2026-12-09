@@ -17,7 +17,7 @@ export const stripeCapturePaymentIntent = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Captures the funds of a PaymentIntent that was authorized with manual capture (status requires_capture). Optionally capture a partial amount (in the smallest currency unit, e.g. cents) and mark it as the final capture. Use to settle a held authorization. Money-moving and not idempotent.',
+      'Captures the funds of a PaymentIntent that was authorized with manual capture (status requires_capture). Optionally capture a partial amount (in the smallest currency unit, e.g. cents). The capture is final and releases the rest of the hold unless final_capture is false, which only PaymentIntents with multicapture accept. Use to settle a held authorization. Money-moving and not idempotent.',
     idempotent: false,
   },
   props: {
@@ -36,8 +36,9 @@ export const stripeCapturePaymentIntent = createAction({
     final_capture: Property.Checkbox({
       displayName: 'Final Capture',
       description:
-        'If true, the remaining uncaptured amount is released back to the customer.',
+        'Releases the rest of the hold. Turn off only with multicapture.',
       required: false,
+      defaultValue: true,
     }),
     metadata: Property.Json({
       displayName: 'Metadata',
@@ -54,7 +55,7 @@ export const stripeCapturePaymentIntent = createAction({
     if (amount_to_capture !== undefined && amount_to_capture !== null) {
       body.amount_to_capture = amount_to_capture;
     }
-    if (final_capture !== undefined) body.final_capture = final_capture;
+    if (final_capture === false) body.final_capture = false;
     if (metadata && typeof metadata === 'object') {
       Object.keys(metadata).forEach((key) => {
         body[`metadata[${key}]`] = (metadata as Record<string, string>)[key];

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { heartbeatAuth } from '../auth';
 import { heartbeatApi } from '../common/client';
 import { heartbeatProps } from '../common/props';
@@ -17,12 +17,17 @@ export const updateGroupAction = createAction({
     description: "Changes a group's name, description, isolated or joinable setting; omitted fields (and 'unchanged') stay as they are, and a call with nothing to change is refused. Use after List Groups. Applying the same values again changes nothing, so it is idempotent.",
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'group', display: 'section', label: 'Group to Update', icon: 'users', props: ['groupId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesNote', 'name', 'description', 'isIsolated', 'isJoinable'] },
+  ],
   props: {
     groupId: heartbeatProps.id({ displayName: 'Group ID', description: 'Use List Groups to find the ID.', required: true }),
+    changesNote: Property.MarkDown({ value: 'Fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    isIsolated: heartbeatProps.triState({ displayName: 'Isolated', description: 'Members of an isolated group only see content shared with the group.' }),
-    isJoinable: heartbeatProps.triState({ displayName: 'Joinable', description: 'Members can join the group themselves.' }),
+    isIsolated: heartbeatProps.triState({ displayName: 'Isolated', description: 'Members only see content shared with the group.', width: 'half' }),
+    isJoinable: heartbeatProps.triState({ displayName: 'Joinable', description: 'Members can join the group themselves.', width: 'half' }),
   },
   outputSchema: heartbeatOutputSchemas.updatedGroup,
   async run({ auth, propsValue }) {

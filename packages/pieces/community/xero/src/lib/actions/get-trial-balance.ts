@@ -18,15 +18,24 @@ export const xeroGetTrialBalance = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.report,
+  propertyGroups: [
+    {
+      key: 'period',
+      display: 'section',
+      label: 'Period',
+      icon: 'calendar',
+      props: ['tenant_id', 'date'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    date: Property.ShortText({ displayName: 'As At Date (YYYY-MM-DD)', required: false }),
-    payments_only: Property.Checkbox({ displayName: 'Cash Basis (Payments Only)', required: false }),
+    date: Property.ShortText({ displayName: 'As At', description: 'YYYY-MM-DD. Defaults to today.', placeholder: '2026-01-31', required: false }),
+    payments_only: Property.Checkbox({ displayName: 'Cash Basis', description: 'Counts only paid transactions.', required: false, advanced: true }),
   },
   async run(context) {
     const values = context.propsValue;
     const params = {
-      date: xeroInput.parseDateInput({ value: values.date, field: 'As At Date' }),
+      date: xeroInput.parseDateInput({ value: values.date, field: 'As At' }),
       paymentsOnly: values.payments_only,
     };
     return xeroReports.fetchReport({

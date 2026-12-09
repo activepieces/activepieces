@@ -1,0 +1,144 @@
+{
+  "name": "Run approval",
+  "flows": [
+    {
+      "displayName": "Run approval",
+      "schemaVersion": null,
+      "notes": null,
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "valid": true,
+        "displayName": "Catch Webhook",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.43",
+          "triggerName": "catch_webhook",
+          "input": {
+            "authType": "none"
+          },
+          "propertySettings": {}
+        },
+        "nextAction": {
+          "name": "step_1",
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "Create Approval Links",
+          "settings": {
+            "pieceName": "@activepieces/piece-approval",
+            "pieceVersion": "0.2.3",
+            "actionName": "create_approval_links",
+            "input": {},
+            "propertySettings": {},
+            "errorHandlingOptions": {
+              "continueOnFailure": {
+                "value": false
+              },
+              "retryOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "lastUpdatedDate": "2026-11-29T00:00:00.000Z",
+          "nextAction": {
+            "name": "step_2",
+            "type": "PIECE",
+            "valid": true,
+            "displayName": "Wait for Approval",
+            "settings": {
+              "pieceName": "@activepieces/piece-approval",
+              "pieceVersion": "0.2.3",
+              "actionName": "wait_for_approval",
+              "input": {},
+              "propertySettings": {},
+              "errorHandlingOptions": {
+                "continueOnFailure": {
+                  "value": false
+                },
+                "retryOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "lastUpdatedDate": "2026-11-29T00:00:00.000Z",
+            "nextAction": {
+              "name": "step_3",
+              "type": "ROUTER",
+              "valid": true,
+              "displayName": "Router",
+              "settings": {
+                "executionType": "EXECUTE_FIRST_MATCH",
+                "branches": [
+                  {
+                    "branchName": "Approved",
+                    "branchType": "CONDITION",
+                    "conditions": [
+                      [
+                        {
+                          "operator": "BOOLEAN_IS_TRUE",
+                          "firstValue": "{{step_2['output']['approved']}}"
+                        }
+                      ]
+                    ]
+                  },
+                  {
+                    "branchName": "Otherwise",
+                    "branchType": "FALLBACK"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "name": "step_4",
+                  "type": "CODE",
+                  "valid": true,
+                  "displayName": "Approve path",
+                  "settings": {
+                    "sourceCode": {
+                      "code": "export const code = async () => {\n  return { path: 'approve' };\n};",
+                      "packageJson": "{}"
+                    },
+                    "input": {},
+                    "errorHandlingOptions": {
+                      "continueOnFailure": {
+                        "value": false
+                      },
+                      "retryOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "lastUpdatedDate": "2026-11-29T00:00:00.000Z"
+                },
+                {
+                  "name": "step_5",
+                  "type": "CODE",
+                  "valid": true,
+                  "displayName": "Disapprove path",
+                  "settings": {
+                    "sourceCode": {
+                      "code": "export const code = async () => {\n  return { path: 'disapprove' };\n};",
+                      "packageJson": "{}"
+                    },
+                    "input": {},
+                    "errorHandlingOptions": {
+                      "continueOnFailure": {
+                        "value": false
+                      },
+                      "retryOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "lastUpdatedDate": "2026-11-29T00:00:00.000Z"
+                }
+              ],
+              "lastUpdatedDate": "2026-11-29T00:00:00.000Z"
+            }
+          }
+        },
+        "lastUpdatedDate": "2026-11-29T00:00:00.000Z"
+      }
+    }
+  ]
+}

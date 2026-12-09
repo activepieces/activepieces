@@ -1,4 +1,5 @@
 import { ErrorCode } from '@activepieces/core-utils';
+import { t } from 'i18next';
 
 import { HttpError } from '@/lib/api';
 
@@ -14,4 +15,8 @@ function isRejection(error: HttpError): boolean {
   );
 }
 
-export const captchaUtils = { isRejection };
+function rejectionMessage(): string {
+  return t('That verification expired. Please try again.');
+}
+
+export const captchaUtils = { isRejection, rejectionMessage };

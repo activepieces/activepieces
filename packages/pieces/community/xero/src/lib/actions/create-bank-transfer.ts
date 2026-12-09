@@ -29,11 +29,14 @@ export const xeroCreateBankTransfer = createAction({
     amount: Property.Number({
       displayName: 'Amount',
       description: 'Amount to transfer. Currencies must match between accounts.',
+      width: 'half',
       required: true,
     }),
     date: Property.ShortText({
       displayName: 'Transfer Date',
-      description: 'YYYY-MM-DD. Defaults to today if not provided.',
+      description: 'YYYY-MM-DD. Defaults to today.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     reference: Property.ShortText({
@@ -42,18 +45,34 @@ export const xeroCreateBankTransfer = createAction({
       required: false,
     }),
     from_is_reconciled: Property.Checkbox({
-      displayName: 'From Is Reconciled',
-      description: 'Mark source account transaction as reconciled.',
+      displayName: 'Reconcile From',
+      description: 'Marks the money out as reconciled.',
       required: false,
       defaultValue: false,
     }),
     to_is_reconciled: Property.Checkbox({
-      displayName: 'To Is Reconciled',
-      description: 'Mark destination account transaction as reconciled.',
+      displayName: 'Reconcile To',
+      description: 'Marks the money in as reconciled.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'accounts',
+      display: 'section',
+      label: 'Accounts',
+      icon: 'inbox',
+      props: ['tenant_id', 'from_bank_account_id', 'to_bank_account_id'],
+    },
+    {
+      key: 'transfer',
+      display: 'section',
+      label: 'Transfer',
+      icon: 'send',
+      props: ['amount', 'date', 'reference', 'from_is_reconciled', 'to_is_reconciled'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

@@ -3,6 +3,7 @@ import { generateText, ModelMessage } from 'ai'
 import { MockLanguageModelV3 } from 'ai/test'
 import Fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
+import { largeResultUtils } from '@activepieces/server-utils'
 import { agentCompaction } from '../../../../src/app/ee/agent/agent-compaction'
 
 vi.mock('ai', async (importOriginal) => ({
@@ -12,6 +13,8 @@ vi.mock('ai', async (importOriginal) => ({
 
 const summaryModel = new MockLanguageModelV3()
 const silentLog = Fastify({ logger: false }).log
+const RESERVED_TOKENS = 11_872 + 52_000
+const SUMMARIZER = { provider: AIProviderName.OPENROUTER, modelId: 'z-ai/glm-5.3' }
 
 function makeMessages(count: number, charsPer = 100): ModelMessage[] {
     return Array.from({ length: count }, (_, i) => ({
@@ -23,21 +26,54 @@ function makeMessages(count: number, charsPer = 100): ModelMessage[] {
 describe('agentCompaction.estimateTokenCount', () => {
     it('estimates tokens from message character length', () => {
         const messages = makeMessages(2, 100)
-        const result = agentCompaction.estimateTokenCount({ messages, systemPromptLength: 0 })
+        const result = agentCompaction.estimateTokenCount({ messages, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
         expect(result).toBeGreaterThan(0)
         expect(result).toBe(Math.ceil(JSON.stringify(messages).length / 4))
     })
 
     it('includes system prompt length in estimate', () => {
         const messages = makeMessages(1)
-        const withoutSystem = agentCompaction.estimateTokenCount({ messages, systemPromptLength: 0 })
-        const withSystem = agentCompaction.estimateTokenCount({ messages, systemPromptLength: 400 })
+        const withoutSystem = agentCompaction.estimateTokenCount({ messages, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
+        const withSystem = agentCompaction.estimateTokenCount({ messages, summary: null, summarizedUpToIndex: null, systemPromptLength: 400 })
         expect(withSystem - withoutSystem).toBe(100)
     })
 
     it('returns 1 for empty messages with no system prompt', () => {
-        const result = agentCompaction.estimateTokenCount({ messages: [], systemPromptLength: 0 })
+        const result = agentCompaction.estimateTokenCount({ messages: [], summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
         expect(result).toBe(Math.ceil('[]'.length / 4))
+    })
+
+    it('counts only the summary and the messages after summarizedUpToIndex', () => {
+        const messages = makeMessages(10, 1_000)
+        const tailOnly = agentCompaction.estimateTokenCount({ messages: messages.slice(6), summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
+        const withSummary = agentCompaction.estimateTokenCount({ messages, summary: 'short summary', summarizedUpToIndex: 6, systemPromptLength: 0 })
+        const full = agentCompaction.estimateTokenCount({ messages, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
+        expect(withSummary).toBeGreaterThan(tailOnly)
+        expect(withSummary - tailOnly).toBeLessThan(50)
+        expect(withSummary).toBeLessThan(full)
+    })
+
+    it('does not trigger compaction again on the turn after a pass', async () => {
+        const history = makeMessages(40, 10_000)
+        const provider = AIProviderName.ANTHROPIC
+        const before = agentCompaction.estimateTokenCount({ messages: history, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
+        expect(agentCompaction.shouldCompact({ estimatedTokens: before, provider, messageCount: history.length, reservedTokens: RESERVED_TOKENS })).toBe(true)
+
+        const compacted = await agentCompaction.compactMessages({
+            messages: history,
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+        const nextTurn = [...history, { role: 'user' as const, content: 'next question' }]
+        const after = agentCompaction.estimateTokenCount({ messages: nextTurn, summary: compacted.summary, summarizedUpToIndex: compacted.summarizedUpToIndex, systemPromptLength: 0 })
+
+        expect(compacted.summarizedUpToIndex).toBeGreaterThan(0)
+        expect(agentCompaction.shouldCompact({ estimatedTokens: after, provider, messageCount: nextTurn.length, reservedTokens: RESERVED_TOKENS })).toBe(false)
     })
 })
 
@@ -178,6 +214,27 @@ describe('agentCompaction.buildCompactedPayload', () => {
         }))
     })
 
+    it('counts an attached screenshot as an image, not as its base64 text, so the message still fits', () => {
+        const withScreenshot: ModelMessage[] = [{
+            role: 'user',
+            content: [
+                { type: 'text', text: 'This is the flow.' },
+                { type: 'file', mediaType: 'image/png', data: 'A'.repeat(2_000_000) },
+            ],
+        }]
+
+        const result = agentCompaction.buildCompactedPayload({
+            messages: withScreenshot,
+            summary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.ACTIVEPIECES,
+            reservedTokens: 0,
+        })
+
+        expect(result).toEqual(withScreenshot)
+        expect(agentCompaction.estimateTokenCount({ messages: withScreenshot, systemPromptLength: 0 })).toBeLessThan(5_000)
+    })
+
     it('skips orphaned tool messages when trimming the recent window', () => {
         const messages: ModelMessage[] = [
             { role: 'user', content: 'msg 0' },
@@ -224,7 +281,6 @@ describe('agentCompaction.buildCompactedPayload', () => {
 })
 
 describe('agentCompaction with reserved tokens', () => {
-    const RESERVED_TOKENS = 11_872 + 52_000
 
     it('compacts a history that fits the window only if output and tool schemas were free', () => {
         expect(agentCompaction.shouldCompact({
@@ -251,21 +307,75 @@ describe('agentCompaction with reserved tokens', () => {
         expect(payloadTokens + RESERVED_TOKENS).toBeLessThanOrEqual(200_000)
     })
 
-    it('sizes the recent window by tokens, so a few huge messages are summarized', async () => {
+    it('sizes the recent window by tokens, and summarizes a big backlog in bounded passes that always move forward', async () => {
         const messages: ModelMessage[] = Array.from({ length: 12 }, (_, i) => ({
             role: i % 2 === 0 ? 'user' as const : 'assistant' as const,
             content: 'x'.repeat(78_000),
         }))
+        const indexes = await compactRepeatedly({ messages, passes: 12 })
+        indexes.slice(1).forEach((index, i) => {
+            expect(index > indexes[i] || index >= 8).toBe(true)
+        })
+        expect(indexes.at(-1)).toBeGreaterThanOrEqual(8)
+    })
+
+    it('caps the input of one summary pass so a long chat cannot time out the summarizer', async () => {
         const result = await agentCompaction.compactMessages({
+            messages: makeMessages(120, 4_000),
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.ACTIVEPIECES,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+        expect(lastPromptTokens()).toBeLessThanOrEqual(32_000)
+        expect(result.summarizedUpToIndex).toBeGreaterThan(0)
+    })
+
+    it('rejects a timed-out pass so the caller can try the next model', async () => {
+        vi.mocked(generateText).mockRejectedValueOnce(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+        await expect(agentCompaction.compactMessages({
+            messages: makeMessages(120, 4_000),
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.ACTIVEPIECES,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })).rejects.toMatchObject({ name: 'TimeoutError' })
+    })
+
+    it('moves past a timed-out pass on the next turn instead of re-sending the whole backlog', async () => {
+        const messages = makeMessages(120, 4_000)
+        const next = await agentCompaction.compactMessages({
             messages,
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.ACTIVEPIECES,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+        expect(next.summarizedUpToIndex).toBeGreaterThan(0)
+        expect(lastPromptTokens()).toBeLessThanOrEqual(32_000)
+    })
+
+    it('turns reasoning off for the summary model', async () => {
+        await agentCompaction.compactMessages({
+            messages: makeMessages(40, 20_000),
             existingSummary: null,
             summarizedUpToIndex: null,
             provider: AIProviderName.ANTHROPIC,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
+            summarizer: { provider: AIProviderName.ANTHROPIC, modelId: 'claude-sonnet-4-6' },
             log: silentLog,
         })
-        expect(result.summarizedUpToIndex).toBeGreaterThanOrEqual(8)
+        expect(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.providerOptions?.anthropic).toEqual({ thinking: { type: 'disabled' } })
     })
 
     it('bounds the summary request so oversized documents cannot overflow it', async () => {
@@ -280,6 +390,7 @@ describe('agentCompaction with reserved tokens', () => {
             provider: AIProviderName.ANTHROPIC,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
+            summarizer: SUMMARIZER,
             log: silentLog,
         })
         const request = vi.mocked(generateText).mock.calls.at(-1)?.[0]
@@ -301,6 +412,7 @@ describe('agentCompaction with reserved tokens', () => {
             provider: AIProviderName.OPENROUTER,
             reservedTokens: 66_000,
             model: summaryModel,
+            summarizer: SUMMARIZER,
             log: silentLog,
         })
         const prompt = String(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.prompt)
@@ -325,10 +437,66 @@ describe('agentCompaction with reserved tokens', () => {
             provider: AIProviderName.OPENROUTER,
             reservedTokens: 66_000,
             model: summaryModel,
+            summarizer: SUMMARIZER,
             log: silentLog,
         })
         const request = vi.mocked(generateText).mock.calls.at(-1)?.[0]
         expect(String(request?.prompt)).toContain('THE-LAST-DETAIL')
+    })
+
+    it('keeps the id of a saved tool result through compaction, from a fetch persisted and reloaded between turns', async () => {
+        const comments = Array.from({ length: 500 }, (_, index) => ({ postId: Math.floor(index / 5) + 1, id: index + 1, email: `user${index + 1}@site.biz`, body: 'b'.repeat(150) }))
+        const bounded = await largeResultUtils.boundToolResult({ result: { url: 'https://jsonplaceholder.typicode.com/comments', content: JSON.stringify(comments, null, 2) }, toolName: 'ap_fetch_url', saveFullOutput: async () => 'LbnpQFK7XMptfQ97hbueh' })
+        const persisted: ModelMessage[] = JSON.parse(JSON.stringify([
+            { role: 'user', content: 'Get the comments' },
+            { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'fetch', toolName: 'ap_fetch_url', input: { url: 'https://jsonplaceholder.typicode.com/comments' } }] },
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'fetch', toolName: 'ap_fetch_url', output: { type: 'json', value: bounded } }] },
+            { role: 'assistant', content: 'Fetched 500 comments.' },
+            { role: 'user', content: 'Now read 12 Wikipedia pages' },
+            ...Array.from({ length: 12 }, (_, index) => [
+                { role: 'assistant', content: [{ type: 'tool-call', toolCallId: `wiki${index}`, toolName: 'ap_lazy_tool', input: { tool: 'ap_fetch_url' } }] },
+                { role: 'tool', content: [{ type: 'tool-result', toolCallId: `wiki${index}`, toolName: 'ap_lazy_tool', output: { type: 'json', value: { content: [{ type: 'text', text: 'w'.repeat(39_000) }] } } }] },
+            ]).flat(),
+            { role: 'assistant', content: 'Read them all.' },
+            { role: 'user', content: 'Back to the comments: who wrote comment 499?' },
+        ]))
+
+        const { summary } = await agentCompaction.compactMessages({
+            messages: persisted,
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.OPENROUTER,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+
+        expect(String(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.prompt)).toContain('[Full output saved as file LbnpQFK7XMptfQ97hbueh]')
+        expect(summary).toBe('summary\n- Saved tool results, still readable with ap_read_result: file LbnpQFK7XMptfQ97hbueh (ap_fetch_url result)')
+    })
+
+    it('leaves the server page note out of the summary but keeps user text that looks like one', async () => {
+        const messages: ModelMessage[] = [
+            { role: 'user', content: [{ type: 'text', text: '[Page context] When the user sent this message, they were looking at flow "Leads" (id f1) in project p1. They may be on another page now.', providerOptions: { activepieces: { pageContextNote: true } } }, { type: 'text', text: '[Page context] RENAME-THE-FLOW' }] },
+            ...Array.from({ length: 19 }, (_, i) => ({
+                role: i % 2 === 0 ? 'assistant' as const : 'user' as const,
+                content: i % 2 === 0 ? 'Noted.' : 'x'.repeat(29_000),
+            })),
+        ]
+        await agentCompaction.compactMessages({
+            messages,
+            existingSummary: null,
+            summarizedUpToIndex: null,
+            provider: AIProviderName.OPENROUTER,
+            reservedTokens: 66_000,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+        const prompt = String(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.prompt)
+        expect(prompt).toContain('[Page context] RENAME-THE-FLOW')
+        expect(prompt).not.toContain('they were looking at')
     })
 
     it('caps the summary length and bounds how long it may run', async () => {
@@ -339,6 +507,7 @@ describe('agentCompaction with reserved tokens', () => {
             provider: AIProviderName.ANTHROPIC,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
+            summarizer: SUMMARIZER,
             log: silentLog,
         })
         const request = vi.mocked(generateText).mock.calls.at(-1)?.[0]
@@ -346,17 +515,43 @@ describe('agentCompaction with reserved tokens', () => {
         expect(request?.abortSignal).toBeInstanceOf(AbortSignal)
     })
 
-    it('keeps the previous summary when the summarizer times out, so the turn still runs', async () => {
-        vi.mocked(generateText).mockRejectedValueOnce(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
-        const result = await agentCompaction.compactMessages({
+    it('uses the caller deadline so fallback attempts share one time budget', async () => {
+        const deadline = new AbortController().signal
+        await agentCompaction.compactMessages({
             messages: makeMessages(40, 20_000),
-            existingSummary: 'earlier summary',
-            summarizedUpToIndex: 4,
+            existingSummary: null,
+            summarizedUpToIndex: null,
             provider: AIProviderName.ANTHROPIC,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
+            summarizer: SUMMARIZER,
             log: silentLog,
+            deadline,
         })
-        expect(result).toEqual({ summary: 'earlier summary', summarizedUpToIndex: 4 })
+        expect(vi.mocked(generateText).mock.calls.at(-1)?.[0].abortSignal).toBe(deadline)
     })
 })
+
+async function compactRepeatedly({ messages, passes }: { messages: ModelMessage[], passes: number }): Promise<number[]> {
+    const indexes: number[] = []
+    let state: { summary: string | null, summarizedUpToIndex: number | null } = { summary: null, summarizedUpToIndex: null }
+    for (let i = 0; i < passes; i++) {
+        const result = await agentCompaction.compactMessages({
+            messages,
+            existingSummary: state.summary,
+            summarizedUpToIndex: state.summarizedUpToIndex,
+            provider: AIProviderName.ANTHROPIC,
+            reservedTokens: RESERVED_TOKENS,
+            model: summaryModel,
+            summarizer: SUMMARIZER,
+            log: silentLog,
+        })
+        indexes.push(result.summarizedUpToIndex)
+        state = result
+    }
+    return indexes
+}
+
+function lastPromptTokens(): number {
+    return String(vi.mocked(generateText).mock.calls.at(-1)?.[0]?.prompt).length / 4
+}

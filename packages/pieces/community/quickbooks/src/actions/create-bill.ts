@@ -1,4 +1,9 @@
-import { Property, createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
+import {
+	MarkdownVariant,
+	Property,
+	createAction,
+	OAuth2PropertyValue,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { quickbooksAuth } from '../lib/auth';
 import { quickbooksApiCall, quickbooksQuery, QuickbooksEntityResponse } from '../lib/common';
@@ -9,15 +14,33 @@ export const createBillAction = createAction({
 	name: 'create_bill',
 	classification: 'WRITE',
 	displayName: 'Create Bill',
-	description: 'Creates a bill (accounts payable) in QuickBooks.',
+	description: 'Creates a vendor bill to pay later.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Record a new bill owed to a vendor, with one or more account-based line items (each needs an amount and an expense account Id, and optionally a Class Id on QuickBooks Plus/Advanced). Optionally set the bill date, due date, bill number, and memo. Not idempotent: each call creates a new bill, so guard against duplicates.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'vendor', display: 'section', label: 'Bill From', icon: 'user', props: ['vendorRef'] },
+		{
+			key: 'lines',
+			display: 'section',
+			label: 'Categories',
+			icon: 'tag',
+			props: ['lines_info', 'lineItems'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Details',
+			icon: 'calendar',
+			props: ['txnDate', 'dueDate', 'docNumber', 'privateNote'],
+		},
+	],
 	props: {
 		vendorRef: Property.Dropdown({
 			auth: quickbooksAuth,
+			description: 'The vendor that sent the bill.',
 			displayName: 'Vendor',
 			required: true,
 			refreshers: [],
@@ -53,9 +76,13 @@ export const createBillAction = createAction({
 				};
 			},
 		}),
+		lines_info: Property.MarkDown({
+			value: "Get each line's Expense Account ID from Find Account (type Expense).",
+			variant: MarkdownVariant.INFO,
+		}),
 		lineItems: Property.Array({
 			displayName: 'Line Items',
-			description: 'Details of the bill (expense categories). At least one line is required.',
+			description: 'What the bill is for, one line per expense category.',
 			required: true,
 			properties: {
 				amount: Property.Number({
@@ -80,36 +107,37 @@ export const createBillAction = createAction({
 					defaultValue: 'AccountBasedExpenseLineDetail',
 				}),
 				expenseAccountId: Property.ShortText({
-					displayName: 'Expense Category/Account ID',
-					description:
-						'The Id of the expense account. Use the "Find Account" action (filter by type Expense) to look this up.',
+					displayName: 'Expense Account ID',
+					description: 'The ID of the expense account for this line.',
 					required: true,
 				}),
 				classId: Property.ShortText({
 					displayName: 'Class ID',
-					description:
-						'Optional. The Id of the class to tag this line with. Only available on QuickBooks Plus and Advanced plans with class tracking enabled for per-line transactions; on other plans this is ignored.',
+					description: 'Used only when class tracking per line is on (Plus and Advanced).',
 					required: false,
 				}),
 			},
 		}),
 		txnDate: Property.DateTime({
 			displayName: 'Bill Date',
-			description: 'The date of the bill. Defaults to today if empty.',
+			description: 'Empty: today.',
 			required: false,
+			width: 'half',
 		}),
 		dueDate: Property.DateTime({
 			displayName: 'Due Date',
-			description: 'The date the payment is due. If empty, the vendor/company term is used.',
+			description: "Empty: the vendor's or company's terms.",
 			required: false,
+			width: 'half',
 		}),
 		docNumber: Property.ShortText({
 			displayName: 'Bill Number',
-			description: 'Reference number for the bill.',
+			description: "The vendor's bill or reference number.",
+			placeholder: 'INV-2041',
 			required: false,
 		}),
 		privateNote: Property.LongText({
-			displayName: 'Memo (Private Note)',
+			displayName: 'Private Memo',
 			description: 'Internal note about the bill.',
 			required: false,
 		}),
@@ -127,7 +155,7 @@ export const createBillAction = createAction({
 
 		const lines = (props['lineItems'] as any[]).map((line) => {
 			if (!line['expenseAccountId']) {
-				throw new Error('Expense Category/Account ID is required for each line.');
+				throw new Error('Expense Account ID is required on each line.');
 			}
 			return {
 				Amount: line['amount'],

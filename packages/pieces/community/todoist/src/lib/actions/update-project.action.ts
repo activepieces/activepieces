@@ -37,12 +37,14 @@ export const todoistUpdateProjectAction = createAction({
     }),
     view_style: Property.StaticDropdown({
       displayName: 'View Style',
-      description: 'How the project is displayed in Todoist.',
+      description: 'list, board, calendar or table; calendar/table need Todoist premium.',
       required: false,
       options: {
         options: [
           { label: 'List', value: 'list' },
           { label: 'Board', value: 'board' },
+          { label: 'Calendar', value: 'calendar' },
+          { label: 'Table', value: 'table' },
         ],
       },
     }),

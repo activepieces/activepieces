@@ -154,7 +154,7 @@ function isFileLike(value: unknown): value is { data: Uint8Array; filename?: str
   return typeof value === 'object' && value !== null && 'data' in value && value.data instanceof Uint8Array;
 }
 
-function verifiedTls(): Promise<unknown> {
+export function verifiedTls(): Promise<unknown> {
   verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
   return verifiedTlsAgent;
 }

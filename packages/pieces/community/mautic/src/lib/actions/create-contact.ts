@@ -6,7 +6,7 @@ import { createMauticContactOutputSchema } from '../output-schemas';
 
 export const createContactAction = createAction({
   auth: mauticAuth,
-  description: 'Creates a new contact in Mautic CRM',
+  description: 'Create a contact in Mautic.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,6 +20,9 @@ export const createContactAction = createAction({
   props: {
     fields: mauticProps.contactFields({ required: true }),
   },
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact details', icon: 'user', props: ['fields'] },
+  ],
   run: async function (context) {
     return await mauticApi.createContact({ auth: context.auth, fields: context.propsValue.fields });
   },

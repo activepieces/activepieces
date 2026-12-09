@@ -19,8 +19,12 @@ export const addSlide = createAction({
     idempotent: false,
   },
   outputSchema: addSlideOutputSchema,
+  propertyGroups: [
+    { key: 'slide', display: 'section', label: 'Slide', icon: 'file', props: ['presentation_id', 'layout', 'position'] },
+    { key: 'content', display: 'section', label: 'Content', icon: 'text', props: ['title', 'body'] },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
+    presentation_id: slidesProps.presentationProp(),
     layout: Property.StaticDropdown({
       displayName: 'Layout',
       description: "Layout of the new slide, from the presentation's theme.",
@@ -30,17 +34,19 @@ export const addSlide = createAction({
     }),
     position: Property.Number({
       displayName: 'Position',
-      description: 'Where to put the slide, starting at 1 for the first slide. Leave empty to add it at the end.',
+      description: '1 is the first slide. Leave empty to add it at the end.',
       required: false,
     }),
     title: Property.ShortText({
       displayName: 'Title',
       description: 'Text for the slide title. Leave empty to keep the placeholder empty.',
+      placeholder: 'Quarterly results',
       required: false,
     }),
     body: Property.LongText({
       displayName: 'Body',
-      description: 'Text for the body (or the subtitle, on the Title slide layout). New lines start new paragraphs.',
+      description: 'Body text, or the subtitle on the Title slide layout.',
+      placeholder: 'Revenue grew 12% this quarter',
       required: false,
     }),
   },

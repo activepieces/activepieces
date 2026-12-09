@@ -1,8 +1,9 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
 import { slidesIds } from '../commons/ids';
 import { slidesText } from '../commons/presentation-text';
+import { slidesProps } from '../commons/props';
 import { FIELD_MASKS } from '../commons/requests';
 import { refreshSheetsChartsOutputSchema } from '../output-schemas';
 
@@ -10,7 +11,7 @@ export const refreshSheetsCharts = createAction({
   name: 'refresh_sheets_charts',
   classification: 'WRITE',
   displayName: 'Refresh Sheets Charts',
-  description: 'Refresh all Google Sheets charts in the presentation',
+  description: 'Refresh every linked Google Sheets chart in the presentation.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,11 +21,7 @@ export const refreshSheetsCharts = createAction({
   auth: googleSlidesAuth,
   outputSchema: refreshSheetsChartsOutputSchema,
   props: {
-    presentation_id: Property.ShortText({
-      displayName: 'Presentation ID',
-      description: 'The presentation ID (between /d/ and /edit in its URL), or the full URL.',
-      required: true,
-    }),
+    presentation_id: slidesProps.presentationProp(),
   },
   async run(context) {
     const presentationId = slidesIds.parsePresentationId(context.propsValue.presentation_id);

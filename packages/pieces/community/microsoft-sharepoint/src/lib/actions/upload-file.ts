@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { buffer as readableToBuffer } from 'node:stream/consumers';
 import { microsoftSharePointAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod, AuthenticationType, HttpResponse, streamUtils } from '@activepieces/pieces-common';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
@@ -17,7 +17,7 @@ export const uploadFile = createAction({
   outputSchema: microsoftSharepointReplaceFileContentOutputSchema,
   classification: 'WRITE',
   displayName: 'Upload File',
-  description: 'Uploads a new file at path you specify.',
+  description: 'Uploads a file to the folder you choose.',
   audience: 'both',
   aiMetadata: {
     description: 'Uploads file content to a SharePoint document library (drive), placing it under a parent folder path with the file name you specify. Files over 250 MB are uploaded in chunks automatically. Use to push a file (from a prior step or URL) into a site. Idempotent on the target path: uploading the same name to the same folder replaces the existing file rather than creating a duplicate.',
@@ -28,21 +28,45 @@ export const uploadFile = createAction({
     driveId: microsoftSharePointCommon.driveId,
     file: Property.File({
       displayName: "File",
-      description: "The file or url you want to upload",
+      description: 'The file to upload, or a URL to it.',
       required: true,
       streaming: true,
     }),
+    replaceInfo: Property.MarkDown({
+      value: 'A file with the same name in this folder is replaced.',
+      variant: MarkdownVariant.WARNING,
+    }),
     parentFolder: Property.ShortText({
       displayName: 'Parent Folder',
-      description: `Parent folder, like "/demo/" or "/docs/assignment/".Leave it default if you want to create folder at the root (**CHANGE THIS BACK//**) level.`,
+      description: 'Path from the library root. Use / for the top level.',
       required: true,
       defaultValue: '/',
+      width: 'half',
     }),
     fileName: Property.ShortText({
       displayName: 'File Name',
+      description: 'Name to save it as, with extension.',
+      placeholder: 'report.pdf',
       required: true,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'location',
+      props: ['siteId', 'driveId'],
+    },
+    {
+      key: 'file',
+      display: 'section',
+      label: 'File',
+      icon: 'file',
+      props: ['file', 'parentFolder', 'fileName', 'replaceInfo'],
+    },
+  ],
   async run(context) {
     const { siteId, driveId, file, parentFolder, fileName } = context.propsValue;
 

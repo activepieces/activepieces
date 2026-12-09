@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import type { AtpAgent, BlobRef } from '@atproto/api';
 import { blueskyAuth } from '../common/auth';
 import { updateProfileOutputSchema } from '../output-schemas';
@@ -23,12 +23,22 @@ export const updateProfile = createAction({
     idempotent: true,
   },
   props: {
-    displayName: Property.ShortText({ displayName: 'Display Name', description: 'New display name. Leave empty to keep the current one.', required: false }),
-    clearDisplayName: Property.Checkbox({ displayName: 'Clear Display Name', description: 'Remove the display name.', required: false, defaultValue: false }),
-    description: Property.LongText({ displayName: 'Bio', description: 'New bio. Leave empty to keep the current one.', required: false }),
-    clearDescription: Property.Checkbox({ displayName: 'Clear Bio', description: 'Remove the bio.', required: false, defaultValue: false }),
-    avatarUrl: Property.ShortText({ displayName: 'Avatar Image URL', description: 'PNG or JPEG, max 1 MB. Leave empty to keep the current avatar.', required: false }),
+    changesInfo: Property.MarkDown({ value: 'Fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
+    displayName: Property.ShortText({ displayName: 'Display Name', description: `Up to ${MAX_DISPLAY_NAME} characters.`, required: false }),
+    clearDisplayName: Property.Checkbox({ displayName: 'Clear Display Name', description: 'Remove the current display name.', required: false, defaultValue: false }),
+    description: Property.LongText({ displayName: 'Bio', description: `Up to ${MAX_DESCRIPTION} characters.`, required: false }),
+    clearDescription: Property.Checkbox({ displayName: 'Clear Bio', description: 'Remove the current bio.', required: false, defaultValue: false }),
+    avatarUrl: Property.ShortText({ displayName: 'Avatar Image URL', description: 'PNG or JPEG, up to 1 MB.', placeholder: 'https://example.com/avatar.png', required: false }),
   },
+  propertyGroups: [
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'user',
+      props: ['changesInfo', 'displayName', 'clearDisplayName', 'description', 'clearDescription', 'avatarUrl'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const displayName = textChange({ value: propsValue.displayName, clear: propsValue.clearDisplayName, max: MAX_DISPLAY_NAME, label: 'Display Name' });
     const description = textChange({ value: propsValue.description, clear: propsValue.clearDescription, max: MAX_DESCRIPTION, label: 'Bio' });

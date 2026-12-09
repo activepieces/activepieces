@@ -100,3 +100,11 @@ export const tagChangeOutputSchema: OutputSchema = {
     },
   ],
 };
+
+export const customApiCallOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+  ],
+};

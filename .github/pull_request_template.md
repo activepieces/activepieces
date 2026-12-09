@@ -11,6 +11,12 @@
 
 
 
+### If this goes wrong
+
+<!-- Required when the PR is labelled tier-high (database, run path, billing/auth, code pieces share, CI/deploy). How do we undo it: revert, flag, follow-up migration? Or write "irreversible:" and why it is safe. Delete this section otherwise. -->
+
+
+
 ### Linear ticket
 
 <!-- "Fixes" on the last PR of the work, "Refs" on an earlier PR in a stack. Any team key works: ENG, AI, SRE, GIT, PIE. -->

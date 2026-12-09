@@ -10,7 +10,7 @@ export const addImageToPdf = createAction({
 	name: 'add_image_to_pdf',
 	classification: 'WRITE',
 	displayName: 'Add Image to PDF',
-	description: 'Add image to a PDF document.',
+	description: 'Add an image to a PDF at a set position.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -19,43 +19,53 @@ export const addImageToPdf = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.legacyEdit,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{
+			key: 'image',
+			display: 'section',
+			label: 'Image',
+			icon: 'paperclip',
+			props: ['imageUrl', 'xCoordinate', 'yCoordinate', 'width', 'height'],
+		},
+	],
 	props: {
 		url: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to modify.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
+		pages: pdfCoProps.pages({ base: 0 }),
 		imageUrl: Property.ShortText({
 			displayName: 'Image URL',
+			description: 'Public link to a PNG or JPG image.',
+			placeholder: 'https://example.com/logo.png',
 			required: true,
 		}),
 		xCoordinate: Property.Number({
 			displayName: 'X Coordinate',
-			description: 'X coordinate (from top-left corner) to place the image.',
+			description: 'Points from the left edge.',
 			required: true,
+			width: 'half',
 		}),
 		yCoordinate: Property.Number({
 			displayName: 'Y Coordinate',
+			description: 'Points from the top edge.',
 			required: true,
-			description: 'Y coordinate (from top-left corner) to place the image.',
+			width: 'half',
 		}),
 		width: Property.Number({
 			displayName: 'Width',
-			description:
-				'Optional width for the image on the PDF (in points). Aspect ratio is kept by default.',
+			description: 'Points. The image keeps its aspect ratio.',
 			required: false,
+			width: 'half',
 		}),
 		height: Property.Number({
 			displayName: 'Height',
-			description:
-				'Optional height for the image on the PDF (in points). Aspect ratio is kept by default.',
+			description: 'Points. The image keeps its aspect ratio.',
 			required: false,
-		}),
-		pages: Property.ShortText({
-			displayName: 'Target Pages',
-			description:
-				'Page indexes as comma-separated values or ranges (first page is 0), e.g. "0, 1, 2-" or "1, 2, 3-7".',
-			required: false,
+			width: 'half',
 		}),
 		...commonProps,
 		saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnExistingActions }),

@@ -11,7 +11,7 @@ export const listMyLists = createAction({
   name: 'list_my_lists',
   classification: 'SEARCH',
   displayName: 'List Lists',
-  description: 'List the user lists and moderation lists an account created',
+  description: 'List the lists an account created',
   audience: 'both',
   outputSchema: listListOutputSchema,
   aiMetadata: {
@@ -20,17 +20,18 @@ export const listMyLists = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.optionalActorProperty({ description: 'Handle, DID or profile link of the list owner. Leave empty for your own lists.' }),
+    actor: blueskyProps.optionalActorProperty({ description: 'Owner of the lists. Empty: your own lists.' }),
     purpose: Property.StaticDropdown({
-      displayName: 'Kind',
+      displayName: 'List Type',
+      description: 'Which kind of lists to return. Pages can then come back short.',
       required: false,
       defaultValue: 'all',
       options: {
         options: [
           { label: 'All lists', value: 'all' },
-          { label: 'User lists (curation)', value: 'app.bsky.graph.defs#curatelist' },
+          { label: 'Curated lists', value: 'app.bsky.graph.defs#curatelist' },
           { label: 'Moderation lists', value: 'app.bsky.graph.defs#modlist' },
-          { label: 'Reference lists (starter packs)', value: 'app.bsky.graph.defs#referencelist' },
+          { label: 'Starter pack lists', value: 'app.bsky.graph.defs#referencelist' },
         ],
       },
     }),

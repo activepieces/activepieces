@@ -23,7 +23,8 @@ export const contactUpdatedTrigger = createTrigger({
 			"Fires when an existing contact (lead) in Mautic is saved after being modified, representing a change to that contact's field values. Use to react to edits on already-existing contacts; for newly created contacts use the New Contact trigger.",
 	},
 	props: {
-		name: mauticProps.webhookName({ required: true }),
+		info: mauticProps.webhookInfo(),
+		name: mauticProps.webhookName({ required: true, placeholder: 'Mautic contact updates' }),
 		description: mauticProps.webhookDescription({ required: true }),
 	},
 	sampleData: mauticUtils.contactSampleData({ eventType: EVENT_TYPE }),

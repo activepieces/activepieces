@@ -19,7 +19,7 @@ export const searchUsers = createAction({
     idempotent: true,
   },
   props: {
-    query: Property.ShortText({ displayName: 'Search Query', description: 'Words to search for, for example a name or company.', required: true }),
+    query: Property.ShortText({ displayName: 'Search Query', description: 'Words to search for in names, handles and bios.', placeholder: 'Acme', required: true }),
     limit: blueskyProps.limitProperty(),
     cursor: blueskyProps.cursorProperty(),
   },

@@ -10,7 +10,7 @@ export const addTextToPdf = createAction({
 	name: 'add_text_to_pdf',
 	classification: 'WRITE',
 	displayName: 'Add Text to PDF',
-	description: 'Adds text to PDF.',
+	description: 'Write text onto a PDF at a set position.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -19,63 +19,89 @@ export const addTextToPdf = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.legacyEdit,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{
+			key: 'text',
+			display: 'section',
+			label: 'Text',
+			icon: 'type',
+			props: ['text', 'fontName', 'fontSize', 'color', 'fontBold', 'fontStrikeout', 'fontUnderline'],
+		},
+		{
+			key: 'position',
+			display: 'section',
+			label: 'Position',
+			icon: 'sliders',
+			props: ['xCoordinate', 'yCoordinate', 'textBoxWidth', 'textBoxHeight', 'textBoxAlignment'],
+		},
+	],
 	props: {
 		url: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to modify.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
+		pages: pdfCoProps.pages({ base: 0 }),
 		text: Property.LongText({
 			displayName: 'Text to Add',
 			required: true,
 		}),
-		xCoordinate: Property.Number({
-			displayName: 'X Coordinate',
-			required: true,
-		}),
-		yCoordinate: Property.Number({
-			displayName: 'Y Coordinate',
-			required: true,
-		}),
-		fontSize: Property.Number({
-			displayName: 'Font Size',
-			required: false,
-		}),
-		color: Property.ShortText({
-			displayName: 'Color',
-			defaultValue: '#000000',
-			required: false,
-		}),
-		fontBold: Property.Checkbox({
-			displayName: 'Bold Font ?',
-			required: false,
-		}),
-		fontStrikeout: Property.Checkbox({
-			displayName: 'Stikeout Font ?',
-			required: false,
-		}),
-		fontUnderline: Property.Checkbox({
-			displayName: 'Underline Font ?',
-			required: false,
-		}),
 		fontName: Property.ShortText({
 			displayName: 'Font Name',
+			description: 'A standard font name, such as Arial or Times New Roman.',
 			defaultValue: 'Arial',
 			required: false,
 		}),
-		pages: Property.ShortText({
-			displayName: 'Target Pages',
-			description:
-				'Page indexes as comma-separated values or ranges (first page is 0), e.g. "0, 1, 2-" or "1, 2, 3-7".',
+		fontSize: Property.Number({
+			displayName: 'Font Size',
+			description: 'Points. Default 12.',
+			required: false,
+			width: 'half',
+		}),
+		color: Property.ShortText({
+			displayName: 'Color',
+			description: 'Hex color as RRGGBB or AARRGGBB.',
+			defaultValue: '#000000',
+			required: false,
+			width: 'half',
+		}),
+		fontBold: Property.Checkbox({
+			displayName: 'Bold',
 			required: false,
 		}),
-		textBoxHeight: Property.Number({
-			displayName: 'Text Box Height',
+		fontStrikeout: Property.Checkbox({
+			displayName: 'Strikethrough',
 			required: false,
+		}),
+		fontUnderline: Property.Checkbox({
+			displayName: 'Underline',
+			required: false,
+		}),
+		xCoordinate: Property.Number({
+			displayName: 'X Coordinate',
+			description: 'Points from the left edge.',
+			required: true,
+			width: 'half',
+		}),
+		yCoordinate: Property.Number({
+			displayName: 'Y Coordinate',
+			description: 'Points from the top edge.',
+			required: true,
+			width: 'half',
 		}),
 		textBoxWidth: Property.Number({
 			displayName: 'Text Box Width',
+			description: 'In points.',
 			required: false,
+			width: 'half',
+		}),
+		textBoxHeight: Property.Number({
+			displayName: 'Text Box Height',
+			description: 'In points.',
+			required: false,
+			width: 'half',
 		}),
 		textBoxAlignment: Property.StaticDropdown({
 			displayName: 'Text Box Alignment',
@@ -84,9 +110,9 @@ export const addTextToPdf = createAction({
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'left', value: 'left' },
-					{ label: 'right', value: 'right' },
-					{ label: 'center', value: 'center' },
+					{ label: 'Left', value: 'left' },
+					{ label: 'Right', value: 'right' },
+					{ label: 'Center', value: 'center' },
 				],
 			},
 		}),

@@ -22,19 +22,21 @@ export const createList = createAction({
     idempotent: false,
   },
   props: {
-    name: Property.ShortText({ displayName: 'Name', description: `List name (max ${MAX_LIST_NAME} characters).`, required: true }),
+    name: Property.ShortText({ displayName: 'Name', description: `Up to ${MAX_LIST_NAME} characters.`, required: true }),
     purpose: Property.StaticDropdown({
-      displayName: 'Kind',
+      displayName: 'List Type',
+      description: 'Curated lists collect accounts; moderation lists mute or block them.',
+      display: 'cards',
       required: true,
       defaultValue: 'app.bsky.graph.defs#curatelist',
       options: {
         options: [
-          { label: 'User list (curation)', value: 'app.bsky.graph.defs#curatelist' },
-          { label: 'Moderation list', value: 'app.bsky.graph.defs#modlist' },
+          { label: 'Curated', value: 'app.bsky.graph.defs#curatelist' },
+          { label: 'Moderation', value: 'app.bsky.graph.defs#modlist' },
         ],
       },
     }),
-    description: Property.LongText({ displayName: 'Description', description: `Optional (max ${MAX_LIST_DESCRIPTION} characters).`, required: false }),
+    description: Property.LongText({ displayName: 'Description', description: `Up to ${MAX_LIST_DESCRIPTION} characters.`, required: false }),
   },
   async run({ auth, propsValue }) {
     const name = propsValue.name.trim();
@@ -47,7 +49,7 @@ export const createList = createAction({
     }
     const purpose = propsValue.purpose;
     if (purpose !== 'app.bsky.graph.defs#curatelist' && purpose !== 'app.bsky.graph.defs#modlist') {
-      throw new Error('Kind must be a user list or a moderation list.');
+      throw new Error('List Type must be Curated or Moderation.');
     }
     return blueskyClient.withBluesky({
       auth: auth.props,

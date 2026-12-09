@@ -12,7 +12,7 @@ import {
   Search,
   Wrench,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ReactNode, useId, useState } from 'react';
 
 import { adminSurface } from '@/app/components/admin';
 import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
@@ -50,6 +50,7 @@ export function KeyModelList({
   tiersByModel,
   selection,
   isLoading,
+  action,
   onChange,
 }: KeyModelListProps) {
   const switchId = useId();
@@ -130,6 +131,7 @@ export function KeyModelList({
               )
             }
           />
+          {action}
         </div>
       </div>
 
@@ -204,7 +206,7 @@ export function KeyModelList({
         <span className="hidden md:block">{t('Can')}</span>
       </div>
 
-      <div className="flex flex-col">
+      <div className="flex flex-col" data-testid="ai-provider-model-list">
         {isLoading &&
           [0, 1, 2].map((row) => (
             <div
@@ -234,6 +236,7 @@ export function KeyModelList({
             return (
               <label
                 key={model.id}
+                data-testid="ai-provider-model-row"
                 className={cn(
                   ROW_GRID,
                   'min-h-12 border-b border-gray-6 py-2.5 transition-colors last:border-b-0',
@@ -320,6 +323,11 @@ function ModelBadges({
       {model.type === AIProviderModelType.IMAGE && (
         <Badge variant="secondary" className="shrink-0">
           {t('Image')}
+        </Badge>
+      )}
+      {model.type === AIProviderModelType.EMBEDDING && (
+        <Badge variant="secondary" className="shrink-0">
+          {t('Embedding')}
         </Badge>
       )}
       {stale && (
@@ -424,5 +432,6 @@ type KeyModelListProps = {
   tiersByModel: Map<string, string[]>;
   selection: KeyModelSelection;
   isLoading: boolean;
+  action?: ReactNode;
   onChange: (selection: KeyModelSelection) => void;
 };

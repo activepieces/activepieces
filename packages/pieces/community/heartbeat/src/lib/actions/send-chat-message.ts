@@ -19,14 +19,15 @@ export const sendChatMessageAction = createAction({
   },
   props: {
     channelId: heartbeatProps.id({ displayName: 'Channel ID', description: 'A chat channel. Use List Channels to find the ID.', required: true }),
+    messageNote: heartbeatProps.messageNote,
     text: heartbeatProps.richText({ displayName: 'Text', required: true }),
-    fromUserId: heartbeatProps.author({ displayName: 'Sender (Admin User ID)' }),
+    fromUserId: heartbeatProps.author({ displayName: 'Sender', advanced: true }),
   },
   outputSchema: heartbeatOutputSchemas.sentChatMessage,
   async run({ auth, propsValue }) {
     const channelId = heartbeatApi.uuid({ value: propsValue.channelId, label: 'Channel ID' });
     const text = heartbeatApi.richText({ value: propsValue.text, label: 'Text' });
-    const fromUserId = heartbeatApi.optionalUuid({ value: propsValue.fromUserId, label: 'Sender (Admin User ID)' });
+    const fromUserId = heartbeatApi.optionalUuid({ value: propsValue.fromUserId, label: 'Sender' });
     const sentAfter = Date.now();
     await heartbeatApi.request({
       token: auth.secret_text,

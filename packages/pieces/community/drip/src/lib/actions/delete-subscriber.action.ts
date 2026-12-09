@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { dripAuth } from '../auth';
 import { dripApi } from '../common/client';
 import { dripProps } from '../common/props';
@@ -17,8 +17,13 @@ export const deleteSubscriberAction = createAction({
       'Permanently deletes a subscriber and all their history from Drip, by email or subscriber ID; this cannot be undone. Use only when the user asks to erase a contact; to stop emails use Unsubscribe From All Emails instead. A repeat call finds them gone and reports alreadyDeleted=true, so it is idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['deleteWarning', 'subscriber'] }],
   props: {
     accountId: dripProps.accountId(),
+    deleteWarning: Property.MarkDown({
+      value: 'This cannot be undone. To stop emails but keep the record, use Unsubscribe from All Emails.',
+      variant: MarkdownVariant.WARNING,
+    }),
     subscriber: dripProps.subscriber(),
   },
   outputSchema: dripOutputSchemas.deleteSubscriber,

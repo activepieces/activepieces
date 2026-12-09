@@ -9,7 +9,7 @@ export const retableGetAllWorkspacesAction = createAction({
   name: 'retable_get_workspaces',
   classification: 'SEARCH',
   displayName: 'Get Workspaces',
-  description: 'Gets all workspaces',
+  description: 'Lists every workspace your API key can access.',
   audience: 'both',
   aiMetadata: { description: 'Lists all Retable workspaces accessible with the connected API key. Use as the entry point to discover workspace IDs needed by project, retable, and record actions. Takes no input; read-only and idempotent.', idempotent: true },
   props: {},

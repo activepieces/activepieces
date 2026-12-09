@@ -31,14 +31,14 @@ export const newFileInFolderTrigger = createTrigger({
     folderId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'Folder to Monitor',
-      description: 'The folder to watch for new files. Select "Root Folder" for the top-level folder of the drive.',
+      description: 'Pick "Root Folder" for the top level of the library.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }

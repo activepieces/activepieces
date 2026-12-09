@@ -13,14 +13,18 @@ export const dripTagAppliedEvent = createTrigger({
   name: 'tag_applied_to_subscribers',
   classification: 'READ',
   displayName: 'Tag Applied',
-  description: 'Triggers when a tag is applied.',
+  description: 'Triggers when a tag is applied to a subscriber.',
   aiMetadata: {
     description: 'Fires when a tag is applied to a subscriber in the selected Drip account (Drip event subscriber.applied_tag), optionally only for one tag; the payload has the subscriber and the tag in data.properties.tag.',
   },
   props: {
     account_id: dripCommon.account_id,
-    tag: Property.ShortText({ displayName: 'Tag', description: 'Only trigger for this tag (not case-sensitive). Leave empty for every tag.', required: false }),
+    tag: Property.ShortText({ displayName: 'Tag', description: 'Not case-sensitive. Empty: every tag.', placeholder: 'Customer', required: false }),
   },
+  propertyGroups: [
+    { key: 'account', display: 'section', label: 'Account', icon: 'users', props: ['account_id'] },
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['tag'] },
+  ],
   sampleData: dripSamples.event({ name: EVENT, properties: { tag: 'Customer' } }),
   outputSchema: dripOutputSchemas.tagEvent,
   type: TriggerStrategy.WEBHOOK,

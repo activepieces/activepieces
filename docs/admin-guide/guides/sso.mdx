@@ -49,21 +49,27 @@ While a domain is being verified it shows as **Verifying**, with **Waiting for D
 You can also verify the domain from the first step of the SAML setup, described below.
 
 <Warning>
-  **Remove domain** also deletes your SAML connection, so single sign-on stops working. To confirm, type the domain name. You can't remove it while single sign-on is the only way to sign in: turn on email and password or Google sign-in first.
+  Removing your last verified domain turns single sign-on off. Its SAML setup is kept: verify a domain again, then turn single sign-on back on. On Cloud, it also locks the sign-in methods until you verify a domain again. To confirm, type the domain name. You can't remove it while single sign-on is the only way to sign in: turn on email and password or Google sign-in first.
 </Warning>
 
 ## Set up SAML
 
 Under **Sign-in methods**, click **Set up** next to **Single sign-on** (or **Manage** once it's connected). The setup has two steps:
 
-1. **SSO Domain**: verify your domain, or confirm the one you already verified.
+1. **Domain**: verify your domain, or confirm the one you already verified.
 2. **SAML 2.0**:
    - **Copy these into your identity provider**: the **Single sign-on URL** and the **Audience URI (SP Entity ID)**, which is `Activepieces`.
-   - **Paste these from your identity provider**: the **IDP Metadata** (the metadata XML, or a metadata URL) and the **IDP Certificate**.
+   - **Paste these from your identity provider**: the **Identity provider metadata** (the metadata XML, or a metadata URL) and the **Identity provider certificate**.
 
 The **SAML 2.0** step opens once the domain is verified. Once saved, the fields say **Saved**; paste new values only to replace them.
 
-To turn single sign-on off, open **Manage**, click **Disable** under the SAML step and type `disable` to confirm. This deletes the SAML connection but keeps your verified domain, so you can connect again later. As with removing the domain, it's blocked while single sign-on is the only way to sign in.
+## Turn single sign-on on or off
+
+Once SAML is set up, **Single sign-on** gets a switch under **Sign-in methods**. Turning it off stops single sign-on but keeps the SAML setup, so turning it back on needs nothing pasted again. Each change asks you to confirm and says how many members it affects. Turning it on needs a verified domain, and verifying a domain never turns it on by itself. Turning it off is blocked while single sign-on is the only way to sign in: turn on email and password or Google sign-in first.
+
+You can change the identity provider while single sign-on is off: open **Manage** and save the new values. Single sign-on stays off until you turn it on.
+
+To remove the SAML setup completely, open **Manage**, click **Delete** under **Delete SAML setup** and type `delete` to confirm. Your verified domain stays, so you can set it up again later. Like turning it off, this is blocked while single sign-on is the only way to sign in.
 
 **Signing in with SAML on Cloud**
 
@@ -76,6 +82,8 @@ On the cloud sign-in page, **Sign in with SAML** asks for the organization's dom
 ## Google and email and password
 
 Turn **Continue with Google** and **Email and password** on or off under **Sign-in methods**. Each change asks you to confirm. You can't turn off the last sign-in method that works: turn on another one first. On a self-hosted server, Google only counts once it's set up.
+
+On Cloud, the sign-in methods stay locked until your domain is verified, and then only apply to members and accepted invitees whose email is at your verified domain. Everyone else can still use every method: guests from other domains, colleagues on a domain you haven't verified, and everyone on a platform without a verified domain. [Allowed domains](#allowed-domains) can still refuse their email sign-in. On self-hosted Enterprise, these switches apply to everyone.
 
 On self-hosted instances, the Google button only appears once `AP_GOOGLE_CLIENT_ID` and `AP_GOOGLE_CLIENT_SECRET` are set. See [Google sign-in on self-hosted](#google).
 
@@ -149,7 +157,7 @@ On Cloud, Continue with Google works without setup. On self-hosted instances, cr
   </Step>
   <Step title="Configure Activepieces">
     - Paste the **IdP Metadata** XML into the corresponding field
-    - Copy the **X.509 Certificate** from Okta and paste it into the **IDP Certificate** field
+    - Copy the **X.509 Certificate** from Okta and paste it into the **Identity provider certificate** field
   </Step>
   <Step title="Save Configuration">
     Click **Save** to complete the setup.
@@ -188,7 +196,7 @@ On Cloud, Continue with Google works without setup. On self-hosted instances, cr
     You can paste this URL directly into the **IdP Metadata** field in Activepieces — Activepieces will fetch the metadata XML automatically. Alternatively, open the URL in a browser, save the XML, and paste its contents.
   </Step>
   <Step title="Copy the Signing Certificate">
-    Download the **Certificate (Base64)** from the **SAML Certificates** section. Open the file and copy its contents (including the `-----BEGIN CERTIFICATE-----` / `-----END CERTIFICATE-----` markers) into the **IDP Certificate** field in Activepieces.
+    Download the **Certificate (Base64)** from the **SAML Certificates** section. Open the file and copy its contents (including the `-----BEGIN CERTIFICATE-----` / `-----END CERTIFICATE-----` markers) into the **Identity provider certificate** field in Activepieces.
   </Step>
   <Step title="Assign Users">
     Go to **Users and groups** in the application and assign the users or groups that should be allowed to sign in.
@@ -253,7 +261,7 @@ On Cloud, Continue with Google works without setup. On self-hosted instances, cr
     -----END CERTIFICATE-----
     ```
 
-    Paste this into the **IDP Certificate** field.
+    Paste this into the **Identity provider certificate** field.
   </Step>
   <Step title="Assign Users to Application">
     In JumpCloud, assign the application to the appropriate users or user groups.

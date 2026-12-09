@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { getCurrentMemberAction, getNetworkAction } from './lib/actions/ai/account';
 import {
@@ -50,30 +49,11 @@ import { assignBadgeAction } from './lib/actions/assign-badge';
 import { createDiscussionAction } from './lib/actions/create-discussion';
 import { createQuestionAction } from './lib/actions/create-question';
 import { revokeBadgeAction } from './lib/actions/revoke-badge';
+import { bettermodeCustomApiCall } from './lib/actions/custom-api-call';
 import { bettermodeAuth } from './lib/auth';
-import {
-  assertCustomCallUrl,
-  assertRegion,
-  BettermodeCredentials,
-  BettermodeTokenStore,
-  bindTokenStore,
-  getSession,
-  readPath,
-} from './lib/common/client';
 import { newMemberTrigger } from './lib/triggers/new-member';
 import { newPostTrigger } from './lib/triggers/new-post';
 import { newReplyTrigger } from './lib/triggers/new-reply';
-
-function withTokenStore<T extends { run: unknown; test: unknown }>(action: T & { run: StoreRunner; test: StoreRunner }): T {
-  return Object.assign(action, { run: bindingStore(action.run), test: bindingStore(action.test) });
-}
-
-function bindingStore<C extends StoreContext, R>(run: (context: C) => Promise<R>): (context: C) => Promise<R> {
-  return async (context) => {
-    bindTokenStore({ credentials: context.auth.props, store: context.store });
-    return run(context);
-  };
-}
 
 export const bettermode = createPiece({
   displayName: 'Bettermode',
@@ -128,17 +108,8 @@ export const bettermode = createPiece({
     listEventsAction,
     registerForEventAction,
     listModerationItemsAction,
-    withTokenStore(createCustomApiCallAction({
-      baseUrl: (auth) => (auth ? assertRegion(auth.props.region) : ''),
-      auth: bettermodeAuth,
-      authMapping: async (auth, propsValue) => {
-        assertCustomCallUrl({ region: auth.props.region, url: readPath({ value: propsValue, path: ['url', 'url'] }) });
-        return { Authorization: `Bearer ${(await getSession(auth.props)).token}` };
-      },
-    })),
+    bettermodeCustomApiCall,
   ],
   triggers: [newPostTrigger, newMemberTrigger, newReplyTrigger],
 });
 
-type StoreContext = { auth: { props: BettermodeCredentials }; store: BettermodeTokenStore };
-type StoreRunner = (context: never) => Promise<unknown>;

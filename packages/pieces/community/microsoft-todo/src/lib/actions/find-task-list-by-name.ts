@@ -11,18 +11,18 @@ export const findTaskListByNameAction = createAction({
 	outputSchema: findTaskListByNameOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find Task List',
-	description: 'Finds a task list by its name.',
+	description: 'Finds task lists whose name matches the text.',
 	audience: 'human',
 	aiMetadata: { description: 'Search the authenticated user\'s Microsoft To Do task lists by display name and return all matches. The match mode is configurable — contains (default), starts-with, or exact — so you can do a loose lookup or pin down one list. Use to resolve a list id from a name before acting on it. Read-only and idempotent.', idempotent: true },
 	props: {
 		name: Property.ShortText({
-			displayName: 'Title',
-			description: 'The name (or partial name) of the task list to find.',
+			displayName: 'Name',
+			description: 'Text to look for in list names.',
+			placeholder: 'Groceries',
 			required: true,
 		}),
 		match_type: Property.StaticDropdown({
 			displayName: 'Match Type',
-			description: 'How to match the list name.',
 			required: false,
 			defaultValue: 'contains',
 			options: {
@@ -34,21 +34,25 @@ export const findTaskListByNameAction = createAction({
 			},
 		}),
 	},
+	propertyGroups: [
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['name', 'match_type'] },
+	],
 	async run(context) {
 		const { auth, propsValue } = context;
 		const { name, match_type } = propsValue;
+		const escapedName = name.replace(/'/g, "''");
 
 		let filterString = '';
 		switch (match_type) {
 			case 'startsWith':
-				filterString = `startsWith(displayName, '${name}')`;
+				filterString = `startsWith(displayName, '${escapedName}')`;
 				break;
 			case 'exact':
-				filterString = `displayName eq '${name}'`;
+				filterString = `displayName eq '${escapedName}'`;
 				break;
 			case 'contains':
 			default:
-				filterString = `contains(displayName, '${name}')`;
+				filterString = `contains(displayName, '${escapedName}')`;
 				break;
 		}
 

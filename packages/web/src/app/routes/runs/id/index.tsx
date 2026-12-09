@@ -30,7 +30,6 @@ const FlowRunPage = () => {
       };
     },
     enabled: runId !== undefined,
-    refetchInterval: 15000,
   });
 
   const { data: sampleData, isLoading: isSampleDataLoading } =
@@ -49,7 +48,7 @@ const FlowRunPage = () => {
 
   return (
     data && (
-      <ReactFlowProvider>
+      <ReactFlowProvider key={data.run.id}>
         <BuilderStateProvider
           flow={data.flow}
           flowVersion={data.flow.version}

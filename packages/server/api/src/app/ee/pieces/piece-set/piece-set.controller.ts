@@ -4,11 +4,13 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../../../core/security/authorization/common'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
+import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { pieceSetService } from './piece-set.service'
 
 const platformAdminSecurity = securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE])
 
 export const pieceSetController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/manage-pieces'))
     const service = pieceSetService(app.log)
 
     app.get('/', ListPieceSets, async (req) => {
@@ -90,7 +92,7 @@ const ListPieceSets = {
 }
 
 const CreatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name', 'key'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -125,7 +127,7 @@ const GetProjectPieceSet = {
 }
 
 const UpdatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name', 'key', 'pieces', 'actions', 'triggers', 'requiredActions'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -136,7 +138,7 @@ const UpdatePieceSet = {
 }
 
 const DeletePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: [] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -147,7 +149,7 @@ const DeletePieceSet = {
 }
 
 const DuplicatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -159,7 +161,7 @@ const DuplicatePieceSet = {
 }
 
 const AssignProjects = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['projectIds'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -171,7 +173,7 @@ const AssignProjects = {
 }
 
 const RemoveProjectAssignment = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: [] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],

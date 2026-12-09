@@ -36,7 +36,6 @@ describe('loginsToRequest', () => {
 describe('roundRobinPicks', () => {
     const team = (slug: string, at: string) => ({ event: 'review_requested', created_at: at, requested_team: { slug } })
     const user = (login: string, at: string) => ({ event: 'review_requested', created_at: at, requested_reviewer: { login } })
-    const teamMembers = { core: ['othmanemad', 'ziyadev'], pieces: ['othmanemad', 'kishanprmr'] }
 
     it('picks the user requested right after the team, not the Co-Owner requested a few seconds later', () => {
         const events = [
@@ -45,20 +44,20 @@ describe('roundRobinPicks', () => {
             user('AbdulTheActivePiecer', '2026-11-05T19:26:33Z'),
             user('othmanemad', '2026-11-05T19:26:36Z'),
         ]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual(['AbdulTheActivePiecer'])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual(['AbdulTheActivePiecer'])
     })
 
     it('never picks the Co-Owner, even when round-robin chose them', () => {
         const events = [team('core', '2026-11-05T19:26:32Z'), user('OthmanEmad', '2026-11-05T19:26:33Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual([])
     })
 
     it('ignores a user requested long after the team', () => {
         const events = [team('core', '2026-11-05T19:26:32Z'), user('kareem834', '2026-11-05T19:40:00Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual([])
     })
 
-    it('takes one pick for each team when the Co-Owner is in every requested team', () => {
+    it('takes one pick for each requested team', () => {
         const events = [
             team('core', '2026-11-05T19:26:32Z'),
             team('pieces', '2026-11-05T19:26:32Z'),
@@ -66,28 +65,28 @@ describe('roundRobinPicks', () => {
             user('kishanprmr', '2026-11-05T19:26:33Z'),
             user('lina-alomari', '2026-11-05T19:40:00Z'),
         ]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual(['ziyadev', 'kishanprmr'])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual(['ziyadev', 'kishanprmr'])
     })
 
-    it('keeps every pick when the Co-Owner is not in one of the requested teams', () => {
+    it('removes the picks of teams the Co-Owner is not in', () => {
         const coreOnly = [team('core', '2026-11-05T19:26:32Z'), user('ziyadev', '2026-11-05T19:26:33Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events: coreOnly, coOwners: ['kishanprmr'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events: coreOnly, coOwners: ['kishanprmr'] })).toEqual(['ziyadev'])
         const coreAndPieces = [team('core', '2026-11-05T19:26:32Z'), team('pieces', '2026-11-05T19:26:32Z'), user('ziyadev', '2026-11-05T19:26:33Z'), user('othmanemad', '2026-11-05T19:26:33Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events: coreAndPieces, coOwners: ['ziyadev'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events: coreAndPieces, coOwners: ['ziyadev'] })).toEqual(['othmanemad'])
     })
 
     it('keeps an author request when round-robin chose the Co-Owner', () => {
         const events = [team('core', '2026-11-05T19:26:32Z'), user('othmanemad', '2026-11-05T19:26:33Z'), user('lina-alomari', '2026-11-05T19:26:35Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual([])
     })
 
     it('removes only the round-robin pick when the author adds a reviewer in the window', () => {
         const events = [team('core', '2026-11-05T19:26:32Z'), user('ziyadev', '2026-11-05T19:26:33Z'), user('lina-alomari', '2026-11-05T19:26:35Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual(['ziyadev'])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual(['ziyadev'])
     })
 
     it('keeps a pick that someone requested again later', () => {
         const events = [team('core', '2026-11-05T19:26:32Z'), user('ziyadev', '2026-11-05T19:26:33Z'), user('ziyadev', '2026-11-06T10:00:00Z')]
-        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'], teamMembers })).toEqual([])
+        expect(requestCoOwnerReview.roundRobinPicks({ events, coOwners: ['othmanemad'] })).toEqual([])
     })
 })

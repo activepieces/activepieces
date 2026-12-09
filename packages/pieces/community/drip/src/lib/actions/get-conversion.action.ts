@@ -17,9 +17,10 @@ export const getConversionAction = createAction({
       'Returns one Drip conversion (goal) by ID with name, status, URL, default value in cents and counting method. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'record', display: 'section', label: 'Conversion', icon: 'inbox', props: ['id'] }],
   props: {
     accountId: dripProps.accountId(),
-    id: Property.ShortText({ displayName: 'Conversion ID', description: 'Conversion ID (digits, from List Conversions).', required: true }),
+    id: Property.ShortText({ displayName: 'Conversion ID', description: 'Numeric ID from List Conversions or the Drip URL.', placeholder: '123456', required: true }),
   },
   outputSchema: dripOutputSchemas.conversion,
   async run({ auth, propsValue }) {

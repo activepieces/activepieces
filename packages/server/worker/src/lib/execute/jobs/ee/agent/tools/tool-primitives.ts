@@ -1,6 +1,5 @@
-import { isNil, isObject, spreadIfDefined } from '@activepieces/core-utils'
-import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
-import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, agentToolPhases, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, PersistedAgentMessageSchema, PersistedAgentRole, SubagentProgressEvent, ToolProgressEvent } from '@activepieces/shared'
+import { isNil, isObject } from '@activepieces/core-utils'
+import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, agentToolPhases, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, MISSING_AUTH_INPUT_TEXT, PersistedAgentMessageSchema, PersistedAgentRole, SubagentProgressEvent, ToolProgressEvent } from '@activepieces/shared'
 import { JSONSchema7, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 
@@ -51,34 +50,7 @@ export async function withToolTimeout<T>({ fn, timeoutMs, toolName }: {
     }
 }
 
-export function truncateLargeResult(result: unknown): unknown {
-    const byteSize = largeResultUtils.byteSizeOf(result)
-    if (byteSize !== null && byteSize <= MAX_TOOL_RESULT_BYTES) return result
-
-    const sizeNote = byteSize === null ? '' : ` The full response was ${Math.round(byteSize / 1024)}KB.`
-    const fitted = largeResultUtils.fitToBudget({
-        value: result,
-        maxBytes: MAX_TOOL_RESULT_BYTES,
-        wrap: (json) => buildOversizeEnvelope({
-            result,
-            text: `[LARGE RESPONSE — long values were truncated to fit, structure preserved]${sizeNote} Truncated values are marked with "…[truncated]". This is not the full data, so never answer as if you saw all of it: narrow the request (a filter, fewer items or fields), or hand the digging to a task when you can.\n\n${json}`,
-        }),
-    })
-    return fitted ?? buildOversizeEnvelope({
-        result,
-        text: `[LARGE RESPONSE] The response could not be included.${sizeNote} Retry with a more specific filter, request fewer items, or fetch only IDs/metadata.`,
-    })
-}
-
-function buildOversizeEnvelope({ result, text }: { result: unknown, text: string }): { content: Array<{ type: 'text', text: string }> } {
-    const meta = isObject(result) && isObject(result['_meta']) ? result['_meta'] : undefined
-    return {
-        content: [{ type: 'text', text }],
-        ...spreadIfDefined('_meta', meta),
-    }
-}
-
-export function plainJsonSchema<T = JSONSchema7>(schema: JSONSchema7): T {
+export function plainJsonSchema<T = JSONSchema7>(schema: unknown): T {
     const plain: T = JSON.parse(JSON.stringify(schema))
     return plain
 }
@@ -128,6 +100,13 @@ export function isSuccessResult(result: unknown): boolean {
         return !agentToolClassification.hasFailureTextPrefix(text)
     }
     return false
+}
+
+export function isMissingConnectionResult(result: unknown): boolean {
+    if (isObject(result) && (result['missingConnection'] === true || isMissingConnectionResult(result['value']))) {
+        return true
+    }
+    return isObject(result) && extractResultText(result).includes(MISSING_AUTH_INPUT_TEXT)
 }
 
 export function extractResultText(result: unknown): string {
@@ -222,7 +201,11 @@ export function wrapToolsWithTaint({ tools, taintState }: { tools: ToolSet, tain
     }))
 }
 
-export type ResolvedToolConfig = { provider: string, apiKey: string, config?: Record<string, unknown> }
+export const TASK_TOOL_NAME = 'ap_run_task'
+export const RESEARCH_TOOL_NAME = 'ap_deep_research'
+export const SHAPED_OUTPUT_TOOL_NAMES = [TASK_TOOL_NAME, RESEARCH_TOOL_NAME]
+
+export type ResolvedToolConfig = { provider: string, apiKey?: string, config?: Record<string, unknown> }
 export type ImageStyle = 'realistic' | 'graphic_text' | 'brand_vector' | 'abstract'
 export type ImageAspect = 'square' | 'landscape' | 'portrait'
 export type ScrapedPage = { markdown: string, metadata: Record<string, unknown> }

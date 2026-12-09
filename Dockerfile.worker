@@ -66,14 +66,13 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV AP_CONTAINER_TYPE=WORKER
-ENV AP_CACHE_BASE_PATH=/tmp/cache
 # The forked engine spawns the code sandbox from this exact path (no PATH lookup).
 ENV AP_DENO_PATH=/usr/local/bin/deno
 
 COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=build /usr/local/bin/deno /usr/local/bin/deno
 # isolated-vm at the filesystem-root node_modules so the forked engine resolves it by ancestor walk
-# from /tmp/cache/.../main.js (Node's standard resolution, independent of cwd/NODE_PATH).
+# from /app/cache/.../main.js (Node's standard resolution, independent of cwd/NODE_PATH).
 COPY --from=build /usr/src/node_modules/isolated-vm /node_modules/isolated-vm
 COPY --from=build /out/worker.js ./worker.js
 COPY --from=build /usr/src/app/dist/packages/engine ./dist/packages/engine

@@ -19,12 +19,18 @@ export const deletePdfPages = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+		{ key: 'pages', display: 'section', label: 'Pages', icon: 'trash', props: ['pages'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		pages: Property.ShortText({
 			displayName: 'Pages to Delete',
-			description: 'Pages to remove, comma-separated. The first page is 1 (not 0). Example: "1,3-4" or "5-" for page 5 to the end.',
+			description: 'Comma-separated; first page is 1. "5-" means page 5 to the end.',
+			placeholder: '1,3-4',
 			required: true,
 		}),
 		...pdfCoProps.httpAuth(),

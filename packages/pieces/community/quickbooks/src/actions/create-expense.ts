@@ -1,4 +1,9 @@
-import { Property, createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
+import {
+	MarkdownVariant,
+	Property,
+	createAction,
+	OAuth2PropertyValue,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { quickbooksAuth } from '../lib/auth';
 import { quickbooksApiCall, quickbooksQuery, QuickbooksEntityResponse } from '../lib/common';
@@ -14,18 +19,41 @@ export const createExpenseAction = createAction({
 	name: 'create_expense',
 	classification: 'WRITE',
 	displayName: 'Create Expense',
-	description: 'Creates an expense transaction (purchase) in QuickBooks.',
+	description: 'Records money spent from a bank or credit card account.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Record a new expense (purchase) paid from a chosen bank or credit-card account, with one or more account-based line items (each needs an amount and an expense account Id) and a payment type of cash, check, or credit card. Optionally attach a payee/vendor, payment date, and memo. Not idempotent: each call creates a new purchase, so guard against duplicates.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'payment',
+			display: 'section',
+			label: 'Payment',
+			icon: 'send',
+			props: ['paymentType', 'accountRef', 'entityRef'],
+		},
+		{
+			key: 'lines',
+			display: 'section',
+			label: 'Categories',
+			icon: 'tag',
+			props: ['lines_info', 'lineItems'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Details',
+			icon: 'calendar',
+			props: ['txnDate', 'privateNote'],
+		},
+	],
 	props: {
 		accountRef: Property.Dropdown({
 			auth: quickbooksAuth,
 
-			displayName: 'Bank/Credit Card Account',
-			description: 'The account from which the expense was paid.',
+			displayName: 'Paid From Account',
+			description: 'The bank or credit card account the money came from.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -64,6 +92,8 @@ export const createExpenseAction = createAction({
 		}),
 		paymentType: Property.StaticDropdown({
 			displayName: 'Payment Type',
+			description: 'How the expense was paid.',
+			display: 'cards',
 			required: true,
 			options: {
 				options: [
@@ -77,8 +107,8 @@ export const createExpenseAction = createAction({
 		entityRef: Property.Dropdown({
 			auth: quickbooksAuth,
 
-			displayName: 'Payee (Vendor)',
-			description: 'Optional - The vendor the expense was paid to.',
+			displayName: 'Payee',
+			description: 'The vendor that was paid.',
 			required: false,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -116,14 +146,16 @@ export const createExpenseAction = createAction({
 		}),
 		txnDate: Property.DateTime({
 			displayName: 'Payment Date',
-			description: 'The date the expense occurred.',
-			required: false, // Defaults to today if empty
+			description: 'Empty: today.',
+			required: false,
 		}),
-		// Line items for the expense details
+		lines_info: Property.MarkDown({
+			value: "Get each line's Expense Account ID from Find Account (type Expense).",
+			variant: MarkdownVariant.INFO,
+		}),
 		lineItems: Property.Array({
 			displayName: 'Line Items',
-			description:
-				'Details of the expense (e.g., categories or items purchased). At least one line is required.',
+			description: 'What the money was spent on, one line per expense category.',
 			required: true,
 			properties: {
 				amount: Property.Number({
@@ -148,15 +180,14 @@ export const createExpenseAction = createAction({
 					defaultValue: 'AccountBasedExpenseLineDetail',
 				}),
 				expenseAccountId: Property.ShortText({
-					displayName: 'Expense Category/Account ID',
-					description:
-						'The Id of the expense account. Use the "Find Account" action (filter by type Expense) to look this up.',
+					displayName: 'Expense Account ID',
+					description: 'The ID of the expense account for this line.',
 					required: true,
 				}),
 			},
 		}),
 		privateNote: Property.LongText({
-			displayName: 'Memo (Private Note)',
+			displayName: 'Private Memo',
 			description: 'Internal note about the expense.',
 			required: false,
 		}),
@@ -176,9 +207,7 @@ export const createExpenseAction = createAction({
 			};
 			if (line['detailType'] === 'AccountBasedExpenseLineDetail') {
 				if (!line['expenseAccountId']) {
-					throw new Error(
-						'Expense Category/Account ID is required for Account Based Expense Line Detail.',
-					);
+					throw new Error('Expense Account ID is required on each line.');
 				}
 				detail.AccountBasedExpenseLineDetail = {
 					AccountRef: { value: line['expenseAccountId'] },

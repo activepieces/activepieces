@@ -18,7 +18,8 @@ export const createTag = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Tag Name',
-      description: 'The tag name, up to 64 characters, e.g. "Webinar 2026 attendee".',
+      description: 'Up to 64 characters.',
+      placeholder: 'VIP customer',
       required: true,
     }),
   },

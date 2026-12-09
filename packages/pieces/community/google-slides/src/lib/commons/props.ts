@@ -1,4 +1,4 @@
-import { Property } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property } from '@activepieces/pieces-framework';
 
 function presentationIdProp(displayName = 'Presentation') {
   return Property.ShortText({
@@ -9,11 +9,54 @@ function presentationIdProp(displayName = 'Presentation') {
   });
 }
 
-function folderIdProp(description: string) {
+function presentationProp() {
+  return Property.ShortText({
+    displayName: 'Presentation',
+    description: "The presentation's URL or ID.",
+    placeholder: 'https://docs.google.com/presentation/d/…/edit',
+    required: true,
+  });
+}
+
+function slideSelectorInfo() {
+  return Property.MarkDown({
+    value: 'Fill in **Slide Number** or **Slide Object ID**, not both.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function slideNumberField() {
+  return Property.Number({
+    displayName: 'Slide Number',
+    description: 'Position in the deck. 1 is the first slide.',
+    required: false,
+  });
+}
+
+function slideObjectIdField() {
+  return Property.ShortText({
+    displayName: 'Slide Object ID',
+    description: 'From Get Presentation Outline, or a slide URL ending in #slide=id.…',
+    placeholder: 'g2c8d1e5a7f_0_12',
+    required: false,
+  });
+}
+
+function textTokenInfo() {
+  return Property.MarkDown({
+    value:
+      'To find a token, write it as `[[name]]`. Double curly braces in a field insert data from an earlier step.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function folderIdProp({ description, advanced = false }: { description: string; advanced?: boolean }) {
   return Property.ShortText({
     displayName: 'Folder',
     description,
+    placeholder: 'https://drive.google.com/drive/folders/…',
     required: false,
+    advanced,
   });
 }
 
@@ -46,8 +89,7 @@ function matchCaseProp() {
 function slideScopeProp() {
   return Property.Array({
     displayName: 'Only on These Slides',
-    description:
-      'Optional list of slide object IDs (or slide URLs) to limit the change to. Leave empty for every slide. Speaker notes pages cannot be listed here.',
+    description: 'Slide object IDs or URLs. Leave empty for every slide.',
     required: false,
   });
 }
@@ -138,6 +180,11 @@ export const slidesProps = {
   colorProp,
   enumProp,
   presentationIdProp,
+  presentationProp,
+  slideSelectorInfo,
+  slideNumberField,
+  slideObjectIdField,
+  textTokenInfo,
   folderIdProp,
   slideNumberProp,
   slideObjectIdProp,

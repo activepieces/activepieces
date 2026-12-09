@@ -9,7 +9,7 @@ export const createChannelCategoryAction = createAction({
   name: 'heartbeat_create_channel_category',
   classification: 'WRITE',
   displayName: 'Create Channel Category',
-  description: 'Creates a channel category (sidebar section).',
+  description: 'Creates a channel category in the sidebar.',
   audience: 'both',
   aiMetadata: {
     description: 'Creates a channel category (a sidebar section that groups channels) and returns its ID and name. Use before Create Channel when no suitable category exists. Not idempotent: each call creates another category even with the same name.',

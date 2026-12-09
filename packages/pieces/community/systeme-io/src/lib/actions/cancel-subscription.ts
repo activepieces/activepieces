@@ -17,19 +17,24 @@ export const cancelSubscription = createAction({
       "Cancels a Systeme.io subscription, either immediately or when the current billing period ends (the default and safer choice). Needs the contact id and the subscription id; it first checks that the subscription belongs to that contact and cancels nothing otherwise. With the end-of-period option the subscription stays active until the period ends. Idempotent: a subscription that is already cancelled is reported with already_cancelled=true and not cancelled again; if Systeme.io refuses a repeat end-of-period cancel, the action converges when the subscription is already set to end.",
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'subscription', display: 'section', label: 'Subscription', icon: 'user', props: ['contact_id', 'subscription_id'] },
+    { key: 'timing', display: 'section', label: 'Cancellation', icon: 'calendar', props: ['cancel'] },
+  ],
   props: {
     contact_id: contactPicker({ required: true }),
     subscription_id: subscriptionDropdown,
     cancel: Property.StaticDropdown({
-      displayName: 'When',
-      description: "'WhenBillingPeriodEnds' (default) keeps access until the paid period ends; 'Now' cancels immediately.",
+      displayName: 'When to Cancel',
+      description: 'Period end keeps access until the paid period ends.',
+      display: 'cards',
       required: true,
       defaultValue: 'WhenBillingPeriodEnds',
       options: {
         disabled: false,
         options: [
-          { label: 'At the end of the billing period', value: 'WhenBillingPeriodEnds' },
-          { label: 'Immediately', value: 'Now' },
+          { label: 'Period end', value: 'WhenBillingPeriodEnds', icon: 'calendar' },
+          { label: 'Now', value: 'Now', icon: 'trash' },
         ],
       },
     }),

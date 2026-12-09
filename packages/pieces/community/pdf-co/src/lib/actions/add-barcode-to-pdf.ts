@@ -19,50 +19,54 @@ export const addBarcodeToPdf = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.rawResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourcePdfUrl', 'pages'] },
+		{ key: 'barcode', display: 'section', label: 'Barcode', icon: 'tag', props: ['barcodeValue', 'barcodeType'] },
+		{ key: 'position', display: 'section', label: 'Position', icon: 'sliders', props: ['x', 'y', 'width', 'height'] },
+	],
 	props: {
 		sourcePdfUrl: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to add the barcode to.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
+		pages: pdfCoProps.pages({ base: 0 }),
 		barcodeValue: Property.ShortText({
 			displayName: 'Barcode Value',
-			description: 'The text or data to encode in the barcode.',
+			description: 'Text, number or link to encode.',
 			required: true,
 		}),
 		barcodeType: Property.StaticDropdown({
 			displayName: 'Barcode Type',
 			description: 'Select the type of barcode to generate.',
 			required: true,
-			options: { disabled: false, options: BARCODE_TYPES, placeholder: 'Select Barcode Type' },
+			defaultValue: 'QRCode',
+			options: { disabled: false, options: BARCODE_TYPES },
 		}),
 		x: Property.Number({
 			displayName: 'X Coordinate',
-			description: 'X coordinate (from top-left corner) to place the barcode.',
+			description: 'Points from the left edge.',
 			required: true,
+			width: 'half',
 		}),
 		y: Property.Number({
 			displayName: 'Y Coordinate',
-			description: 'Y coordinate (from top-left corner) to place the barcode.',
+			description: 'Points from the top edge.',
 			required: true,
+			width: 'half',
 		}),
 		width: Property.Number({
-			displayName: 'Width (optional)',
-			description:
-				'Optional width for the barcode image on the PDF (in points). Aspect ratio is kept by default.',
+			displayName: 'Width',
+			description: 'Points. The image keeps its aspect ratio.',
 			required: false,
+			width: 'half',
 		}),
 		height: Property.Number({
-			displayName: 'Height (optional)',
-			description:
-				'Optional height for the barcode image on the PDF (in points). Aspect ratio is kept by default.',
+			displayName: 'Height',
+			description: 'Points. The image keeps its aspect ratio.',
 			required: false,
-		}),
-		pages: Property.ShortText({
-			displayName: 'Pages',
-			description:
-				'Comma-separated page indexes or ranges to add the barcode (first page is 0), e.g. "0,2,5-10". Leave empty for all pages.',
-			required: false,
+			width: 'half',
 		}),
 		...commonProps,
 		saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnExistingActions }),

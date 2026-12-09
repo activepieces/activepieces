@@ -1,19 +1,25 @@
-import { isNil } from '@activepieces/core-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
 import { ApEdition, createRpcServer, PrincipalType, WebsocketServerEvent, WorkerMachineHealthcheckRequest, WorkerToApiContract } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
+import { Socket } from 'socket.io'
 import { z } from 'zod'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
 import { websocketService } from '../../core/websockets.service'
 import { system } from '../../helper/system/system'
+import { platformAdminApi } from '../../mcp/platform-admin/platform-admin-api'
 import { QueueName } from '../job'
 import { jobBroker } from '../job-queue/job-broker'
 import { jobQueue } from '../job-queue/job-queue'
 import { createHandlers } from '../rpc/worker-rpc-service'
 import { workerGroupQueues } from '../worker-groups/worker-group-queues'
 import { machineService } from './machine-service'
+import { sandboxPrometheusMetrics } from './sandbox-prometheus-metrics'
+
+const socketsWithRpcServer = new WeakSet<Socket>()
 
 export const workerMachineController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/workers'))
 
     websocketService.addListener(PrincipalType.WORKER, WebsocketServerEvent.FETCH_WORKER_SETTINGS, (socket) => {
         return async (request: WorkerMachineHealthcheckRequest, _principal, _projectId, callback?: (data: unknown) => void) => {
@@ -29,9 +35,16 @@ export const workerMachineController: FastifyPluginAsyncZod = async (app) => {
                 value: typeof rawWorkerGroupValue === 'string' ? rawWorkerGroupValue : undefined,
                 scope,
             })
-            const response = await machineService(app.log).onConnection(request, assignment)
-            callback?.(response)
-            createRpcServer<WorkerToApiContract>(socket, createHandlers(app.log, assignment, socket), app.log)
+            const settings = await machineService(app.log).getSettings()
+            if (!socketsWithRpcServer.has(socket)) {
+                socketsWithRpcServer.add(socket)
+                createRpcServer<WorkerToApiContract>(socket, createHandlers(app.log, assignment, socket), app.log)
+            }
+            callback?.(settings)
+            const { error } = await tryCatch(() => machineService(app.log).onConnection(request, assignment))
+            if (error) {
+                app.log.error({ error, worker: { id: request.workerId } }, '[workerMachineController#fetchWorkerSettings] Failed to register the worker; its next poll registers it again')
+            }
         }
     })
 
@@ -70,6 +83,11 @@ export const workerMachineController: FastifyPluginAsyncZod = async (app) => {
             }
             return reply.type('text/plain').send(await queue.exportPrometheusMetrics())
         })
+
+        app.get('/sandbox-metrics/prometheus', PrometheusSandboxMetricsParams, async (request, reply) => {
+            const workers = await machineService(app.log).list(request.principal.platform.id)
+            return reply.type('text/plain').send(sandboxPrometheusMetrics.format({ workers }))
+        })
     }
 }
 
@@ -106,5 +124,11 @@ const PrometheusQueueMetricsParams = {
         params: z.object({
             queueName: z.string().default(QueueName.WORKER_JOBS),
         }),
+    },
+}
+
+const PrometheusSandboxMetricsParams = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
 }

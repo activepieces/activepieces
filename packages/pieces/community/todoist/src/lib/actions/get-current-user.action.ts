@@ -35,8 +35,10 @@ export const todoistGetCurrentUserAction = createAction({
     };
 
     try {
-      const response = await httpClient.sendRequest(request);
-      return response.body;
+      const response = await httpClient.sendRequest<Record<string, unknown>>(request);
+      return Object.fromEntries(
+        Object.entries(response.body).filter(([key]) => !CREDENTIAL_KEYS.includes(key)),
+      );
     } catch (error: any) {
       if (error.response?.status === 403) {
         throw new Error('Todoist denied access to the user profile (insufficient scope).');
@@ -48,3 +50,5 @@ export const todoistGetCurrentUserAction = createAction({
     }
   },
 });
+
+const CREDENTIAL_KEYS = ['token', 'websocket_url'];

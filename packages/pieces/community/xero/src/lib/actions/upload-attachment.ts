@@ -37,12 +37,15 @@ export const xeroUploadAttachment = createAction({
     idempotent: false,
   },
   outputSchema: xeroOutputSchemas.attachmentEnvelope,
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Attach To', icon: 'paperclip', props: ['tenant_id', 'resource_type', 'resource_id'] },
+    { key: 'file', display: 'section', label: 'File', icon: 'file', props: ['file'] },
+  ],
   props: {
     tenant_id: props.tenant_id,
     resource_type: Property.StaticDropdown({
       displayName: 'Resource Type',
-      description:
-        'The Xero resource to attach the file to. Receipt works only on connections created before version 0.8.0.',
+      description: 'Receipt works only on connections made before version 0.8.0.',
       required: true,
       options: {
         options: [
@@ -55,7 +58,7 @@ export const xeroUploadAttachment = createAction({
           { label: 'Contact', value: 'Contacts' },
           { label: 'Account', value: 'Accounts' },
           { label: 'Manual Journal', value: 'ManualJournals' },
-          { label: 'Receipt (connections created before 0.8.0 only)', value: 'Receipts' },
+          { label: 'Receipt', value: 'Receipts' },
           { label: 'Repeating Invoice', value: 'RepeatingInvoices' },
         ],
       },
@@ -63,7 +66,7 @@ export const xeroUploadAttachment = createAction({
     resource_id: Property.Dropdown({
       auth: xeroAuth,
       displayName: 'Resource',
-      description: 'Select the specific resource to attach the file to.',
+      description: 'Shows the first 100 records.',
       required: true,
       refreshers: ['tenant_id', 'resource_type'],
       options: async ({ auth, propsValue, tenant_id, resource_type }) => {
@@ -79,13 +82,13 @@ export const xeroUploadAttachment = createAction({
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
         if (!tenantId)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
         if (!resourceType)
           return {
@@ -207,22 +210,27 @@ export const xeroUploadAttachment = createAction({
     }),
     file: Property.File({
       displayName: 'File',
-      description: 'The file to upload. Max 10MB per Xero limits.',
+      description: 'Up to 10 MB.',
       required: true,
     }),
     file_name: Property.ShortText({
-      displayName: 'File Name (override)',
-      description: 'Optional file name to use in Xero. Avoid characters: < > : " / \\ | ? *',
+      displayName: 'File Name',
+      description: 'Overrides the file\'s name; avoid < > : " / \\ | ? *.',
+      placeholder: 'receipt.pdf',
+      advanced: true,
       required: false,
     }),
     content_type: Property.ShortText({
       displayName: 'Content Type',
-      description: 'MIME type of the file (e.g., image/png). If not set, will be inferred or default to application/octet-stream.',
+      description: 'Detected from the file when empty.',
+      placeholder: 'application/pdf',
+      advanced: true,
       required: false,
     }),
     include_online: Property.Checkbox({
       displayName: 'Include with Online Invoice',
-      description: 'Only applicable to ACCREC invoices and ACCREC credit notes. Adds IncludeOnline=true query parameter.',
+      description: 'Sales invoices and credit notes only.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),

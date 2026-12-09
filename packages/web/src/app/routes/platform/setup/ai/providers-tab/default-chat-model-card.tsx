@@ -1,6 +1,6 @@
 import { AIProviderName, isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
   ModelChoice,
@@ -178,7 +178,7 @@ function statusOf({
       : []),
     ...(!hasEmbeddingsKey &&
     isNil(options.credits) &&
-    !canEmbed({ provider: keyProviderOf({ value, tiers, configsById }) })
+    !canEmbed({ key: keyOf({ value, tiers, configsById }) })
       ? [
           t(
             "This key can't index knowledge-base files. Set an Embeddings key in Capabilities.",
@@ -189,7 +189,7 @@ function statusOf({
   return { placeholder: undefined, warnings, unavailable: false };
 }
 
-function keyProviderOf({
+function keyOf({
   value,
   tiers,
   configsById,
@@ -197,25 +197,20 @@ function keyProviderOf({
   value: ModelChoice;
   tiers: PlatformModelTier[];
   configsById: Map<string, AIProviderWithoutSensitiveData>;
-}): AIProviderName | undefined {
-  if (value.type === 'model') {
-    return value.provider;
-  }
-  const mainConfigId = tiers.find((tier) => tier.id === value.tierId)
-    ?.entries[0]?.configId;
-  return isNil(mainConfigId)
-    ? undefined
-    : configsById.get(mainConfigId)?.provider;
+}): AIProviderWithoutSensitiveData | undefined {
+  const configId =
+    value.type === 'model'
+      ? value.providerConfigId
+      : tiers.find((tier) => tier.id === value.tierId)?.entries[0]?.configId;
+  return isNil(configId) ? undefined : configsById.get(configId);
 }
 
 function canEmbed({
-  provider,
+  key,
 }: {
-  provider: AIProviderName | undefined;
+  key: AIProviderWithoutSensitiveData | undefined;
 }): boolean {
-  return (
-    isNil(provider) || AI_PROVIDER_CAPABILITIES[provider].supportsEmbedding
-  );
+  return isNil(key) || aiProviderUtils.embeddingModelIds(key).length > 0;
 }
 
 function sameChoice({

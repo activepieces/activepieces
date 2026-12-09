@@ -10,7 +10,7 @@ export const listDirectMessagesAction = createAction({
   name: 'heartbeat_list_direct_messages',
   classification: 'SEARCH',
   displayName: 'List Direct Messages',
-  description: 'Lists the 100 most recent messages of a direct chat that includes an admin.',
+  description: 'Lists the last 100 messages of a direct chat with an admin.',
   audience: 'both',
   aiMetadata: {
     description: 'Returns the 100 most recent messages (sender ID, HTML content, time) of a direct chat by chat ID. Only chats that include at least one admin can be read. Get the chat ID from Get Direct Chat or the New Direct Message trigger. Read-only and idempotent.',

@@ -19,8 +19,12 @@ export const dripCustomEventPerformedEvent = createTrigger({
   },
   props: {
     account_id: dripCommon.account_id,
-    action: Property.ShortText({ displayName: 'Event Action', description: 'Only trigger for this event name (not case-sensitive). Leave empty for every custom event.', required: false }),
+    action: Property.ShortText({ displayName: 'Event Name', description: 'Not case-sensitive. Empty: every custom event.', placeholder: 'Logged in', required: false }),
   },
+  propertyGroups: [
+    { key: 'account', display: 'section', label: 'Account', icon: 'users', props: ['account_id'] },
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['action'] },
+  ],
   sampleData: dripSamples.event({ name: EVENT, properties: { action: 'Logged in', plan: 'pro' } }),
   outputSchema: dripOutputSchemas.customEvent,
   type: TriggerStrategy.WEBHOOK,
