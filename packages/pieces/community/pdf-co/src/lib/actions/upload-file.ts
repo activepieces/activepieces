@@ -8,7 +8,7 @@ export const uploadFile = createAction({
 	auth: pdfCoAuth,
 	name: 'upload_file',
 	displayName: 'Upload File to PDF.co',
-	description: 'Upload a file to PDF.co temporary storage and get a link other PDF.co actions can use.',
+	description: 'Upload a file to PDF.co and get a link other PDF.co steps can use.',
 	audience: 'both',
 	classification: 'WRITE',
 	aiMetadata: {
@@ -20,7 +20,7 @@ export const uploadFile = createAction({
 	props: {
 		file: Property.File({
 			displayName: 'File',
-			description: 'The file to upload, for example a PDF from an earlier step.',
+			description: 'For example a PDF from an earlier step.',
 			required: true,
 		}),
 	},

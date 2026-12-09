@@ -1,5 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
+  MarkdownVariant,
   Property,
   StaticPropsValue,
   TriggerStrategy,
@@ -15,30 +16,48 @@ import { xeroTriggerState } from '../common/trigger-state';
 import { xeroOutputSchemas } from '../output-schemas';
 
 const statusOptions = [
-  { label: 'DRAFT', value: 'DRAFT' },
-  { label: 'SUBMITTED', value: 'SUBMITTED' },
-  { label: 'AUTHORISED', value: 'AUTHORISED' },
-  { label: 'BILLED', value: 'BILLED' },
-  { label: 'DELETED', value: 'DELETED' },
+  { label: 'Draft', value: 'DRAFT' },
+  { label: 'Submitted', value: 'SUBMITTED' },
+  { label: 'Authorised', value: 'AUTHORISED' },
+  { label: 'Billed', value: 'BILLED' },
+  { label: 'Deleted', value: 'DELETED' },
 ];
 
 const triggerProps = {
   tenant_id: props.tenant_id,
   statuses: Property.StaticMultiSelectDropdown({
-    displayName: 'Filter by Status (optional)',
+    displayName: 'Statuses',
+    description: 'Only these statuses. Empty: all.',
     required: false,
     options: { options: statusOptions },
   }),
   first_time_status: Property.StaticDropdown({
-    displayName: 'First-time Status (optional)',
-    description: 'Also fire when a purchase order enters this status for the first time (since enabling).',
+    displayName: 'Also Fire on Status',
+    description: 'Fires again when an order first reaches it; add it to Statuses too.',
     required: false,
     options: { options: statusOptions },
   }),
   contact_id: props.contact_dropdown(false),
-  date_from: Property.ShortText({ displayName: 'Date From (YYYY-MM-DD)', required: false }),
-  date_to: Property.ShortText({ displayName: 'Date To (YYYY-MM-DD)', required: false }),
-  page_size: Property.Number({ displayName: 'Page Size (1-1000)', required: false }),
+  date_from: Property.ShortText({
+    displayName: 'Date From',
+    description: 'Order date, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  date_to: Property.ShortText({
+    displayName: 'Date To',
+    description: 'Order date before this day, YYYY-MM-DD.',
+    placeholder: '2026-01-31',
+    required: false,
+    width: 'half',
+  }),
+  page_size: Property.Number({
+    displayName: 'Page Size',
+    description: 'Records per request, 1 to 1000. Default 200.',
+    required: false,
+    advanced: true,
+  }),
 };
 
 type PurchaseOrderProps = StaticPropsValue<typeof triggerProps>;
@@ -60,13 +79,17 @@ export const xeroNewPurchaseOrder = createTrigger({
   name: 'xero_new_purchase_order',
   classification: 'READ',
   displayName: 'New Purchase Order',
-  description: 'Fires the first time a purchase order is created or changed after the trigger is turned on, or enters a chosen status for the first time.',
+  description: 'Fires once for each new or changed purchase order, or one reaching a status.',
   aiMetadata: {
     description:
       'Fires once per purchase order the first time it is seen after the trigger is enabled, and optionally again when it first enters a chosen status (for example AUTHORISED or BILLED); filters by status, contact or date range. Xero records have no creation time, so a purchase order created before enabling but edited afterwards also fires once. Each item is one full purchase order.',
   },
   props: {
     tenant_id: triggerProps.tenant_id,
+    info: Property.MarkDown({
+      value: 'Checks Xero every few minutes. Each order is sent once, and again on Also Fire on Status.',
+      variant: MarkdownVariant.INFO,
+    }),
     statuses: triggerProps.statuses,
     first_time_status: triggerProps.first_time_status,
     contact_id: triggerProps.contact_id,
@@ -74,6 +97,10 @@ export const xeroNewPurchaseOrder = createTrigger({
     date_to: triggerProps.date_to,
     page_size: triggerProps.page_size,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['tenant_id', 'info', 'statuses', 'first_time_status', 'contact_id'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['date_from', 'date_to'] },
+  ],
   type: TriggerStrategy.POLLING,
   outputSchema: xeroOutputSchemas.purchaseOrder,
   sampleData: xeroSamples.purchaseOrder,
