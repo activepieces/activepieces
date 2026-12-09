@@ -59,6 +59,26 @@ describe('platform token', () => {
   });
 });
 
+describe('API URL and pagination limits', () => {
+  it('rejects an API URL that is not https', async () => {
+    const { baseUrl } = await import('../src/lib/common');
+    expect(() => baseUrl({ ...props, apiUrl: 'http://api.test' })).toThrow(/https/);
+    expect(baseUrl({ ...props, apiUrl: '' })).toBe('https://api.automatum.io');
+  });
+
+  it('listAll returns nothing for a limit below 1 and stops on a repeated cursor', async () => {
+    const { listAll } = await import('../src/lib/common');
+    expect(await listAll({ props }, '/api/v1/customers', 0)).toEqual([]);
+    sendRequest
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok({ items: [{ id: 'a' }], nextCursor: 'same' }))
+      .mockResolvedValueOnce(ok({ items: [{ id: 'b' }], nextCursor: 'same' }));
+    const out = await listAll({ props }, '/api/v1/customers');
+    expect(out.map((r) => r['id'])).toEqual(['a', 'b']);
+    expect(sendRequest).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('actions', () => {
   it('List Subscriptions follows nextCursor until the limit', async () => {
     sendRequest
@@ -217,6 +237,39 @@ describe('trigger', () => {
     const other = { ...body, type: 'metering.failed' };
     const signature = `sha256=${createHmac('sha256', 'shh').update(JSON.stringify(other)).digest('hex')}`;
     expect(await newSubscription.run(runCtx(signature, other))).toEqual([]);
+  });
+
+  it('verifies the signature over the exact raw body, not a re-serialized one', async () => {
+    const rawWithSpaces = '{ "id": "evt_1", "type": "entitlement.created", "data": { "id": "ent_1" } }';
+    const signature = `sha256=${createHmac('sha256', 'shh').update(rawWithSpaces).digest('hex')}`;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ctx: any = {
+      auth: { props },
+      store: makeStore(),
+      payload: { body, rawBody: rawWithSpaces, headers: { 'x-automatum-signature': signature } },
+    };
+    expect(await newSubscription.run(ctx)).toHaveLength(1);
+  });
+
+  it('ignores a signed call with an empty body', async () => {
+    const signature = `sha256=${createHmac('sha256', 'shh').update('null').digest('hex')}`;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ctx: any = { auth: { props }, store: makeStore(), payload: { body: null, rawBody: 'null', headers: { 'x-automatum-signature': signature } } };
+    expect(await newSubscription.run(ctx)).toEqual([]);
+  });
+
+  it('onEnable removes a webhook left by an earlier enable before creating a new one', async () => {
+    sendRequest
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok(null))
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok({ id: 'wh_2' }));
+    const store = makeStore();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await newSubscription.onEnable({ auth: { props }, store, webhookUrl: 'https://hooks.test/x' } as any);
+    const calls = sendRequest.mock.calls.map(([r]) => `${r.method} ${r.url}`);
+    expect(calls).toContain('DELETE https://api.test/webhooks/wh_1');
+    expect(await store.get('automatum_webhook')).toMatchObject({ id: 'wh_2' });
   });
 
   it('onDisable succeeds when the webhook is already gone (404)', async () => {

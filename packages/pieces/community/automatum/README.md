@@ -9,6 +9,9 @@ In Automatum, go to **Settings > Integrations > API Access**, create an OAuth
 application, and copy its Client ID and Client Secret. Keep all scopes
 selected. **Create Customer** needs the **Write Customers** scope.
 
+Leave **API URL** empty to use `https://api.automatum.io`. Set it only for a
+dedicated Automatum environment. It must start with `https://`.
+
 ## Triggers
 
 - New / Updated / Cancelled Marketplace Subscription

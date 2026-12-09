@@ -32,7 +32,12 @@ export class AutomatumApiError extends Error {
 type Envelope<T> = { code?: number; success?: boolean; message?: string; data?: T };
 
 export function baseUrl(auth: AutomatumAuthValue): string {
-  return (auth.apiUrl || 'https://api.automatum.io').replace(/\/$/, '');
+  const url = (auth.apiUrl?.trim() || 'https://api.automatum.io').replace(/\/$/, '');
+  // The client secret and tokens go to this URL, so only HTTPS is allowed.
+  if (!/^https:\/\/[^\s/]+/.test(url)) {
+    throw new AutomatumApiError('The API URL must start with https://.');
+  }
+  return url;
 }
 
 function statusOf(error: unknown): number | undefined {
@@ -150,10 +155,17 @@ export async function listAll(
   path: string,
   limit?: number,
 ): Promise<Record<string, unknown>[]> {
+  if (limit !== undefined && limit < 1) return [];
   const results: Record<string, unknown>[] = [];
   const session: Session = { connection };
+  const seenCursors = new Set<string>();
   let cursor: string | undefined;
   do {
+    // A cursor that repeats would loop forever; stop instead.
+    if (cursor) {
+      if (seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    }
     const pageSize = limit === undefined ? 100 : Math.min(100, limit - results.length);
     const query: QueryParams = { limit: String(pageSize) };
     if (cursor) query['cursor'] = cursor;

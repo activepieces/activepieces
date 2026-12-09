@@ -79,6 +79,17 @@ function marketplaceTrigger(config: EventConfig) {
     sampleData: sample,
     type: TriggerStrategy.WEBHOOK,
     async onEnable(context) {
+      // A second enable without a disable (for example after a crash) must not leave
+      // the first webhook sending to this flow.
+      const previous = await context.store.get<StoredWebhook>(STORE_KEY);
+      if (previous) {
+        await automatumRequest(context.auth, HttpMethod.DELETE, `${PATHS.webhooks}/${previous.id}`).catch(
+          (error) => {
+            if (!(error instanceof AutomatumApiError && error.status === 404)) throw error;
+          },
+        );
+        await context.store.delete(STORE_KEY);
+      }
       const secret = randomBytes(32).toString('hex');
       const webhook = await automatumRequest<{ id: string }>(context.auth, HttpMethod.POST, PATHS.webhooks, {
         name: `Workflow trigger: ${config.eventType}`,
@@ -114,7 +125,8 @@ function marketplaceTrigger(config: EventConfig) {
       if (!stored || !isValidSignature(rawBodyOf(context.payload), stored.secret, headers['x-automatum-signature'])) {
         return [];
       }
-      const body = context.payload.body as { id?: string; type?: string };
+      const body = context.payload.body as { id?: string; type?: string } | null;
+      if (!body || typeof body !== 'object') return [];
       if (body?.type && body.type !== config.eventType) return [];
       if (!body?.id) return [body];
       // The platform drops a second delivery of the same key within 30 seconds, atomically.
