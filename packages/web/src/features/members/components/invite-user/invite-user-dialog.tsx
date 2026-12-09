@@ -427,7 +427,7 @@ const InviteUserDialogInternal = ({
                   <FormField
                     control={form.control}
                     name="emails"
-                    render={({ field }) => (
+                    render={({ field, fieldState }) => (
                       <FormItem className="grid gap-2">
                         <Label htmlFor="emails">{t('Emails')}</Label>
                         <UserSuggestionsPopover
@@ -437,6 +437,7 @@ const InviteUserDialogInternal = ({
                           invitationType={invitationType}
                           onOpenChange={setSuggestionsOpen}
                           existingEmails={existingEmails}
+                          invalid={!!fieldState.error}
                         />
                         {existingEmailsMessages({
                           existingEmails,
