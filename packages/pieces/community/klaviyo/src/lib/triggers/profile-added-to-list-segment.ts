@@ -109,7 +109,6 @@ export const profileAddedToListOrSegmentTrigger = createTrigger({
     await pollingHelper.onEnable(polling, context);
   },
   async onDisable(context) {
-    await klaviyoApi.clearPollCursor(context.store);
     await pollingHelper.onDisable(polling, context);
   },
   async run(context) {
