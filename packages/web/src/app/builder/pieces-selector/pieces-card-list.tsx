@@ -169,29 +169,32 @@ const transformPiecesMetadataToVirtualizedItems = (
   searchResult: CategorizedStepMetadataWithSuggestions[],
   showActionsOrTriggersInsidePiecesList: boolean,
 ) => {
-  return searchResult.reduce<VirtualizedItem[]>((result, category) => {
-    if (!showActionsOrTriggersInsidePiecesList) {
-      result.push({
-        id: category.title,
-        displayName: category.title,
-        height: PIECE_SELECTOR_ELEMENTS_HEIGHTS.CATEGORY_ITEM_HEIGHT,
-        isCategory: true,
-      });
-    }
-    category.metadata.forEach((pieceMetadata, index) => {
-      result.push({
-        id: `${pieceMetadata.displayName}-${index}`,
-        height: getItemHeight(
+  return searchResult.reduce<VirtualizedItem[]>(
+    (result, category, categoryIndex) => {
+      if (!showActionsOrTriggersInsidePiecesList) {
+        result.push({
+          id: `${categoryIndex}-${category.title}`,
+          displayName: category.title,
+          height: PIECE_SELECTOR_ELEMENTS_HEIGHTS.CATEGORY_ITEM_HEIGHT,
+          isCategory: true,
+        });
+      }
+      category.metadata.forEach((pieceMetadata, index) => {
+        result.push({
+          id: `${categoryIndex}-${index}-${pieceMetadata.displayName}`,
+          height: getItemHeight(
+            pieceMetadata,
+            showActionsOrTriggersInsidePiecesList,
+          ),
+          isCategory: false,
           pieceMetadata,
-          showActionsOrTriggersInsidePiecesList,
-        ),
-        isCategory: false,
-        pieceMetadata,
-        displayName: pieceMetadata.displayName,
+          displayName: pieceMetadata.displayName,
+        });
       });
-    });
-    return result;
-  }, []);
+      return result;
+    },
+    [],
+  );
 };
 
 const getItemHeight = (
