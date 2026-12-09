@@ -198,10 +198,11 @@ const InviteUserDialogInternal = ({
       ),
     onSuccess: ({ done, failed }) => {
       const results = done.map(({ value }) => value);
-      const addedCount = results.filter((result) =>
+      const merged = withRetried({ previous: invitationResults, results });
+      const addedCount = merged.filter((result) =>
         wasAddedNow({ result }),
       ).length;
-      const invitedCount = results.filter((r) => r.link).length;
+      const invitedCount = merged.filter((r) => r.link).length;
 
       if (failed.length > 0) {
         if (results.length > 0) {
@@ -209,11 +210,7 @@ const InviteUserDialogInternal = ({
           refetchPlatform().catch(() => undefined);
           onInviteSuccess?.();
         }
-        if (invitedCount > 0) {
-          setInvitationResults((previous) =>
-            withRetried({ previous, results }),
-          );
-        }
+        setInvitationResults(merged);
         setFailedInvitations(
           failed.map(({ item, error }) => ({
             email: item,
@@ -231,7 +228,7 @@ const InviteUserDialogInternal = ({
           toast.error(
             t("Couldn't invite {failed} of {total}", {
               failed: failed.length,
-              total: results.length + failed.length,
+              total: merged.length + failed.length,
             }),
             { description: sharedFailureReason(failed), duration: 4000 },
           );
@@ -241,16 +238,17 @@ const InviteUserDialogInternal = ({
 
       setFailedInvitations([]);
       if (invitedCount > 0 || hasLinks) {
-        setInvitationResults((previous) => withRetried({ previous, results }));
+        setInvitationResults(merged);
       } else {
         setOpen(false);
         form.reset();
+        setInvitationResults([]);
       }
 
       const toastMessage = buildInviteToast({
         addedCount,
         invitedCount,
-        sentCount: results.length - addedCount - invitedCount,
+        sentCount: merged.length - addedCount - invitedCount,
         projectName: project?.displayName ?? platform.name,
       });
       if (toastMessage) {
