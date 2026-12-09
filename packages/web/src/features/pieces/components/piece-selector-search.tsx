@@ -1,8 +1,6 @@
 import { t } from 'i18next';
-import { ArrowLeftIcon } from 'lucide-react';
 
 import { SearchInput } from '@/components/custom/search-input';
-import { Button } from '@/components/ui/button';
 import { usePieceSearchContext } from '@/features/pieces/stores/piece-search-context';
 import {
   PieceSelectorTabType,
@@ -19,28 +17,10 @@ const PiecesSearchInput = ({
   onSearchChange,
 }: PiecesSearchInputProps) => {
   const { searchQuery, setSearchQuery } = usePieceSearchContext();
-  const {
-    resetToBeforeNoneWasSelected: resetToPreviousValue,
-    setSelectedTab,
-    selectedPieceInExplore,
-    selectedTab,
-    setSelectedPieceInExplore,
-  } = usePieceSelectorTabs();
-  const showBackButton =
-    selectedPieceInExplore && selectedTab === PieceSelectorTabType.EXPLORE;
+  const { resetToBeforeNoneWasSelected: resetToPreviousValue, setSelectedTab } =
+    usePieceSelectorTabs();
   return (
     <div className="flex items-center gap-2 px-3 pt-3">
-      {showBackButton && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => {
-            setSelectedPieceInExplore(null);
-          }}
-        >
-          <ArrowLeftIcon className="size-4" />
-        </Button>
-      )}
       <SearchInput
         placeholder={t('Search')}
         value={searchQuery}

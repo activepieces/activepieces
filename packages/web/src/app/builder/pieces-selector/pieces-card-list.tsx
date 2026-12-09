@@ -84,7 +84,6 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   const showPiecesList = !noResultsFound && !isLoading;
   if (
     [
-      PieceSelectorTabType.EXPLORE,
       PieceSelectorTabType.AI_AND_AGENTS,
       PieceSelectorTabType.APPROVALS,
     ].includes(selectedTab)
@@ -97,6 +96,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   return (
     <>
       <div
+        data-testid="pieces-selector-list"
         onMouseMove={() => {
           setMouseMoved(!isLoadingPieces);
         }}

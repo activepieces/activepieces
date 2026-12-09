@@ -22,7 +22,16 @@ export class PieceSelectorPage extends BuilderPage {
   }
 
   async openExplorePiece(displayName: string) {
-    await this.explorePiece(displayName).click();
+    const piece = this.explorePiece(displayName);
+    await this.page.getByTestId('pieces-selector-list').hover();
+    await expect(async () => {
+      if (await piece.isVisible()) {
+        return;
+      }
+      await this.page.mouse.wheel(0, LIST_SCROLL_STEP);
+      throw new Error(`${displayName} is not in the rendered rows yet`);
+    }).toPass({ intervals: [100], timeout: 30_000 });
+    await piece.click();
   }
 
   async pick(displayName: string) {
@@ -59,7 +68,7 @@ export class PieceSelectorPage extends BuilderPage {
   }
 
   explorePiece(displayName: string) {
-    return this.page.getByTestId(`piece-selector-explore-${displayName}`);
+    return this.page.getByTestId(displayName);
   }
 
   tab(key: string) {
@@ -77,3 +86,4 @@ export class PieceSelectorPage extends BuilderPage {
 
 const AI_PROVIDERS = '/api/v1/ai-providers';
 const PIECES = '/api/v1/pieces';
+const LIST_SCROLL_STEP = 300;
