@@ -5,10 +5,20 @@ import { cn } from '@/lib/utils';
 
 export function FailureAlert({ title, reason, className }: FailureAlertProps) {
   return (
-    <Alert variant="destructive" className={className}>
+    <Alert
+      variant="destructive"
+      className={cn(
+        'gap-x-2 rounded-lg border-0 bg-danger-2 p-3 *:[svg]:text-danger-10',
+        className,
+      )}
+    >
       <CircleAlert />
-      {title && <AlertTitle>{title}</AlertTitle>}
-      <AlertDescription className={cn('break-words', title && 'text-gray-11!')}>
+      {title && (
+        <AlertTitle className="font-semibold text-danger-12">
+          {title}
+        </AlertTitle>
+      )}
+      <AlertDescription className="break-words text-danger-11">
         {reason}
       </AlertDescription>
     </Alert>
