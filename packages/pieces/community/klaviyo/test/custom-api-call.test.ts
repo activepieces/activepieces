@@ -24,14 +24,14 @@ describe('klaviyo custom api call', () => {
     expect(Object.keys(klaviyoCustomApiCallAction.props)).not.toContain('followRedirects');
   });
 
-  test('sends the key only to a.klaviyo.com/api through the verified TLS dispatcher, with redacted bodies and the fixed revision', async () => {
+  test('sends the key only to a.klaviyo.com/api through the verified TLS dispatcher, with redacted bodies, a revision the user sets and never a user Authorization', async () => {
     const dispatcher = { name: 'verified-tls-agent' };
     vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(dispatcher);
     const sendRequest = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { data: [] } });
     await run({ url: '/lists', headers: { Authorization: 'Bearer stolen', revision: '1999-01-01' } });
     const [request, options] = sendRequest.mock.calls[0];
     expect(request.url).toBe('https://a.klaviyo.com/api/lists');
-    expect(request.headers).toMatchObject({ Authorization: 'Klaviyo-API-Key pk_test', revision: '2025-04-15' });
+    expect(request.headers).toEqual({ Authorization: 'Klaviyo-API-Key pk_test', revision: '1999-01-01', accept: 'application/vnd.api+json' });
     expect(request.followRedirects).toBe(false);
     expect(request.redactBodyInErrors).toBe(true);
     expect(options).toEqual({ dispatcher });

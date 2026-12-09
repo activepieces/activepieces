@@ -124,8 +124,11 @@ function authHeaders(auth: KlaviyoAuthValue): Record<string, string> {
   return { Authorization: getAuthorizationHeader(auth), revision: CUSTOM_API_CALL_REVISION, accept: 'application/vnd.api+json' };
 }
 
-function withoutReservedHeaders(headers: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).filter(([key]) => !['authorization', 'revision', 'accept'].includes(key.toLowerCase())));
+function requestHeaders({ auth, userHeaders }: { auth: KlaviyoAuthValue; userHeaders: Record<string, string> }): Record<string, string> {
+  const own = Object.entries(userHeaders).filter(([key]) => key.toLowerCase() !== 'authorization');
+  const overridden = new Set(own.map(([key]) => key.toLowerCase()));
+  const defaults = Object.entries(authHeaders(auth)).filter(([key]) => key === 'Authorization' || !overridden.has(key.toLowerCase()));
+  return Object.fromEntries([...own, ...defaults]);
 }
 
 const base = createCustomApiCallAction({
@@ -145,7 +148,7 @@ export const klaviyoCustomApiCallAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Sends a raw authenticated request to the Klaviyo API (https://a.klaviyo.com/api) with revision 2025-04-15. Needs a method and a path relative to that base; absolute URLs on other hosts are refused. Returns the HTTP status, response headers and body.',
+      'Sends a raw authenticated request to the Klaviyo API (https://a.klaviyo.com/api) with revision 2025-04-15 unless a revision header is given. Needs a method and a path relative to that base; absolute URLs on other hosts are refused. Returns the HTTP status, response headers and body.',
     idempotent: false,
   },
   async run({ auth, propsValue, files }) {
@@ -155,7 +158,7 @@ export const klaviyoCustomApiCallAction = createAction({
     const request: HttpRequest = {
       method,
       url,
-      headers: { ...withoutReservedHeaders(stringMap(propsValue['headers'])), ...authHeaders(auth) },
+      headers: requestHeaders({ auth, userHeaders: stringMap(propsValue['headers']) }),
       queryParams: stringMap(propsValue['queryParams']),
       timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
       followRedirects: false,
