@@ -41,7 +41,7 @@ describe('contact polling', () => {
     expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:00:00.000Z', recent: [], enabled_at: '2026-11-10T10:00:00.000Z' });
   });
 
-  test('polls the window with overlap, pages every cursor, emits oldest first and dedupes', async () => {
+  test('polls the new window, then rescans the overlap, pages every cursor, emits oldest first and dedupes', async () => {
     const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T10:00:00.000Z', recent: ['old|2026-11-10T09:58:00Z'] } } });
     const seen = route({
       routes: {
@@ -62,11 +62,13 @@ describe('contact polling', () => {
     });
     const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:05:00Z') });
     expect(items.map((item) => item['contact_id'])).toEqual(['a', 'b']);
-    expect(seen[0].query.get('created_after')).toBe('2026-11-10T09:55:00.000Z');
+    expect(seen[0].query.get('created_after')).toBe('2026-11-10T10:00:00.000Z');
     expect(seen[0].query.get('created_before')).toBe('2026-11-10T10:05:00.000Z');
     expect(seen[0].query.get('limit')).toBe('500');
     expect(seen[1].query.get('cursor')).toBe('cGFnZTI=');
-    expect(seen[1].query.get('created_after')).toBe('2026-11-10T09:55:00.000Z');
+    expect(seen[1].query.get('created_after')).toBe('2026-11-10T10:00:00.000Z');
+    expect(seen[2].query.get('created_after')).toBe('2026-11-10T09:55:00.000Z');
+    expect(seen[2].query.get('created_before')).toBe('2026-11-10T10:00:00.000Z');
     const state = contactPolling.readState(data.get('k'));
     expect(state?.scanned_through).toBe('2026-11-10T10:05:00.000Z');
     expect(state?.recent).toEqual(expect.arrayContaining(['a|2026-11-10T10:01:00Z', 'b|2026-11-10T10:03:00Z']));
@@ -148,14 +150,36 @@ describe('contact polling', () => {
     expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.400Z'));
   });
 
-  test('a burst inside the overlap drops the overlap before narrowing, so the checkpoint moves past it in one poll', async () => {
-    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+  test('a burst inside the overlap keeps the overlap: the rescan narrows itself, still dedupes, and the checkpoint moves past the burst in one poll', async () => {
     const burst = Array.from({ length: 6 }, (_, index) => ({ contact_id: `o${index}`, created_at: `2026-11-10T08:5${7 + (index % 2)}:00.000Z` }));
+    const known = burst.slice(0, 5).map((contact) => `${contact.contact_id}|${contact.created_at}`);
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: known } } });
     const fresh = [{ contact_id: 'n0', created_at: '2026-11-10T09:01:00.000Z' }];
-    windowedContacts({ contacts: [...burst, ...fresh] });
+    const seen = windowedContacts({ contacts: [...burst, ...fresh] });
     const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:02:00Z'), maxItems: 4 });
-    expect(items.map((item) => item['contact_id'])).toEqual(['n0']);
-    expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:02:00.000Z');
+    expect(items.map((item) => item['contact_id'])).toEqual(['o5', 'n0']);
+    const state = contactPolling.readState(data.get('k'));
+    expect(state?.scanned_through).toBe('2026-11-10T09:02:00.000Z');
+    expect(state?.rescan_from).toBeUndefined();
+    expect(seen.some((query) => query.get('created_after') === '2026-11-10T08:55:00.000Z')).toBe(true);
+    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:03:00Z'), maxItems: 4 })).toEqual([]);
+  });
+
+  test('a rescan never refires contacts older than the oldest key still stored when the key list is full', async () => {
+    const recent = Array.from({ length: 5000 }, (_, index) => `k${index}|2026-11-10T08:58:00.000Z`);
+    const { store } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent } } });
+    windowedContacts({ contacts: [{ contact_id: 'dropped', created_at: '2026-11-10T08:57:00.000Z' }, { contact_id: 'tie', created_at: '2026-11-10T08:58:00.000Z' }] });
+    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:01:00Z') })).toEqual([]);
+  });
+
+  test('a cap hit in the new window narrows the new window only, never the overlap', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
+    const late = { contact_id: 'late', created_at: '2026-11-10T08:58:00.000Z' };
+    const burst = Array.from({ length: 6 }, (_, index) => ({ contact_id: `b${index}`, created_at: `2026-11-10T09:4${index}:00.000Z` }));
+    windowedContacts({ contacts: [late, ...burst] });
+    const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z'), maxItems: 4 });
+    expect(items.map((item) => item['contact_id'])).toEqual(['late']);
+    expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.000Z'));
   });
 
   test('a poll that runs out of time keeps the checkpoint and stores a narrower window for the next poll', async () => {
@@ -175,16 +199,17 @@ describe('contact polling', () => {
     expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.000Z'));
   });
 
-  test('a catch-up poll with a stored window still reads the 5-minute overlap before the checkpoint', async () => {
+  test('a catch-up poll with a stored window still rescans the 5-minute overlap before the checkpoint', async () => {
     const { store } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 60_000 } } });
     const seen = windowedContacts({ contacts: [{ contact_id: 'late', created_at: '2026-11-10T08:58:00.000Z' }] });
     const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z'), maxItems: 4 });
-    expect(seen[0].get('created_after')).toBe('2026-11-10T08:55:00.000Z');
+    expect(seen[0].get('created_after')).toBe('2026-11-10T09:00:00.000Z');
+    expect(seen[1].get('created_after')).toBe('2026-11-10T08:55:00.000Z');
     expect(items.map((item) => item['contact_id'])).toEqual(['late']);
   });
 
   test('a one-second window that runs out of time on two polls in a row fails with the disable and re-enable message', async () => {
-    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 1000, skip_overlap: true } } });
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 1000 } } });
     windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: '2026-11-10T09:00:00.500Z' })) });
     let wall = Date.parse('2026-11-10T09:30:00Z');
     vi.spyOn(Date, 'now').mockImplementation(() => (wall += 2));
@@ -197,21 +222,29 @@ describe('contact polling', () => {
     expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:00:00.000Z');
   });
 
-  test('a poll that runs out of time with the overlap included skips the overlap on the next poll', async () => {
+  test('a rescan that runs out of time still advances the checkpoint and resumes the overlap on the next poll', async () => {
     const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [] } } });
-    const seen = windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: `2026-11-10T08:5${6 + (index % 3)}:00.000Z` })) });
+    const contacts = [
+      ...Array.from({ length: 6 }, (_, index) => ({ contact_id: `o${index}`, created_at: `2026-11-10T08:5${6 + (index % 3)}:00.000Z` })),
+      { contact_id: 'n0', created_at: '2026-11-10T09:10:00.000Z' },
+    ];
+    const seen = windowedContacts({ contacts });
     let wall = Date.parse('2026-11-10T09:30:00Z');
     vi.spyOn(Date, 'now').mockImplementation(() => (wall += 2));
     let clock = Date.parse('2026-11-10T09:30:00Z');
     const now = () => {
-      clock += 50_000;
+      clock += 15_000;
       return clock;
     };
-    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 100 })).toEqual([]);
-    expect(data.get('k')).toMatchObject({ scanned_through: '2026-11-10T09:00:00.000Z', skip_overlap: true });
-    await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:31:00Z'), maxItems: 100 });
-    expect(seen[seen.length - 1].get('created_after')).toBe('2026-11-10T09:00:00.000Z');
-    expect(contactPolling.readState(data.get('k'))?.skip_overlap).toBeUndefined();
+    const first = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 100 });
+    expect(first.map((item) => item['contact_id'])).toEqual(['n0']);
+    expect(data.get('k')).toMatchObject({ scanned_through: '2026-11-10T09:30:15.000Z', rescan_from: '2026-11-10T08:55:00.000Z' });
+    vi.mocked(Date.now).mockRestore();
+    const second = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:31:00Z'), maxItems: 100 });
+    expect(seen[seen.length - 1].get('created_after')).toBe('2026-11-10T08:55:00.000Z');
+    expect(second.map((item) => item['contact_id']).sort()).toEqual(['o0', 'o1', 'o2', 'o3', 'o4', 'o5']);
+    expect(contactPolling.readState(data.get('k'))?.rescan_from).toBeUndefined();
+    expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T09:32:00Z'), maxItems: 100 })).toEqual([]);
   });
 
   test('test() falls back from the last hour to the last week when the hour is empty', async () => {
