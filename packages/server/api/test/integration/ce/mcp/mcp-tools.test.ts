@@ -88,6 +88,7 @@ beforeAll(async () => {
                 displayName: 'New Email',
                 description: 'Triggers on new email',
                 requireAuth: false,
+                type: TriggerStrategy.WEBHOOK,
                 props: {
                     folder: { type: 'SHORT_TEXT', displayName: 'Folder', required: false },
                     label: { type: 'SHORT_TEXT', displayName: 'Label', required: false },
@@ -2352,7 +2353,8 @@ describe('MCP Tools integration', () => {
             input: {},
         })
 
-        await apLockAndPublishTool({ mcp }, mockLog).execute({ flowId })
+        const publishResult = await apLockAndPublishTool({ mcp }, mockLog).execute({ flowId })
+        expect(text(publishResult)).toContain('✅')
 
         const result = await apAddStepTool({ mcp }, mockLog).execute({
             flowId,
