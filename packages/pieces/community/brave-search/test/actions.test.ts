@@ -46,7 +46,7 @@ describe('connection check', () => {
     if (!validator) {
       throw new Error('braveSearchAuth has no validate');
     }
-    return validator({ auth, auth_extra: undefined, server: { apiUrl: '', publicUrl: '' } } as unknown as Parameters<typeof validator>[0]);
+    return validator({ auth, server: { apiUrl: 'http://localhost:3000/', publicUrl: 'http://localhost:4200/', mintOidcToken: async () => '' } });
   }
   function rejectWith({ status, body }: { status: number; body: unknown }) {
     return vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status, responseBody: body }));
