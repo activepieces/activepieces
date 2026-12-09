@@ -343,8 +343,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
         },
     })
 
-    systemJobHandlers.registerJobHandler(SystemJobName.RUN_BACKGROUND_MIGRATIONS, async () => {
-        await backgroundMigrationRunner.run({ log: app.log })
+    systemJobHandlers.registerJobHandler(SystemJobName.RUN_BACKGROUND_MIGRATIONS, async ({ expectedMigrations }) => {
+        await backgroundMigrationRunner.run({ log: app.log, expectedMigrations })
     })
 
     app.get(
@@ -571,7 +571,7 @@ async function dispatchBackgroundMigrations(log: FastifyBaseLogger): Promise<voi
     await systemJobsSchedule(log).upsertJob({
         job: {
             name: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
-            data: {},
+            data: { expectedMigrations: backgroundMigrationRunner.listNames() },
             jobId: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
         },
         schedule: {
