@@ -10,12 +10,12 @@ import { sideQuestRequest } from '../common';
 type Quest = { id: string; status: string } & Record<string, unknown>;
 
 const STATUSES = [
-  { label: 'Proof submitted', value: 'submitted' },
+  { label: 'Answers in', value: 'submitted' },
   { label: 'Approved', value: 'approved' },
   { label: 'Paid', value: 'paid' },
   { label: 'Disputed', value: 'disputed' },
   { label: 'Cancelled', value: 'cancelled' },
-  { label: 'Accepted by a quester', value: 'claimed' },
+  { label: 'Caller assigned', value: 'claimed' },
 ];
 
 async function listQuests(apiKey: string): Promise<Quest[]> {
@@ -37,8 +37,8 @@ function snapshot(list: Quest[]): Record<string, string> {
 export const questUpdated = createTrigger({
   auth: sideQuestAuth,
   name: 'quest_updated',
-  displayName: 'Quest Updated',
-  description: 'Runs when one of your quests reaches a status you pick, like proof submitted.',
+  displayName: 'Call Finished',
+  description: 'Runs when a call’s answers come in, or another status you pick.',
   classification: 'READ',
   aiMetadata: {
     description:

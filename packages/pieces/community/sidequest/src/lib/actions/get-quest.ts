@@ -6,8 +6,8 @@ import { sideQuestRequest } from '../common';
 export const getQuest = createAction({
   auth: sideQuestAuth,
   name: 'get_quest',
-  displayName: 'Get Quest',
-  description: 'Get a quest’s status, the quester’s answers, and the call transcript.',
+  displayName: 'Get Call Results',
+  description: 'Get the answers, notes, and recording from a call.',
   classification: 'READ',
   audience: 'both',
   aiMetadata: {
@@ -17,8 +17,8 @@ export const getQuest = createAction({
   },
   props: {
     quest_id: Property.ShortText({
-      displayName: 'Quest ID',
-      description: 'The id from Make a $1 Phone Call, like q_abc123.',
+      displayName: 'Call ID',
+      description: 'The id from Call a Business, like q_abc123.',
       required: true,
     }),
   },

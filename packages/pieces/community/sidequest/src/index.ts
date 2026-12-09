@@ -16,7 +16,7 @@ import { SIDEQUEST_BASE_URL, sideQuestRequest } from './lib/common';
 export const sideQuestAuth = PieceAuth.SecretText({
   displayName: 'API Key',
   description:
-    'Get a free API key at https://sidequestpays.com, then add balance to post quests.',
+    'Get your free API key at https://sidequestpays.com, then add balance. Calls are paid from it.',
   required: true,
   validate: async ({ auth }) => {
     try {
@@ -35,7 +35,7 @@ export const sideQuestAuth = PieceAuth.SecretText({
 export const sidequest = createPiece({
   displayName: 'SideQuest',
   description:
-    'Hire real people for phone calls, store checks, inspections, and errands. Quick calls start at $1.',
+    'A real person calls a business for you and writes down what they said. $1 a call.',
   minimumSupportedRelease: '0.36.1',
   logoUrl: 'https://cdn.activepieces.com/pieces/sidequest.png',
   categories: [PieceCategory.COMMUNICATION, PieceCategory.PRODUCTIVITY],

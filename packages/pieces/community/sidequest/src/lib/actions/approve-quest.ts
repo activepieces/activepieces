@@ -6,8 +6,8 @@ import { sideQuestRequest } from '../common';
 export const approveQuest = createAction({
   auth: sideQuestAuth,
   name: 'approve_quest',
-  displayName: 'Approve Quest',
-  description: 'Approve submitted proof and pay the quester.',
+  displayName: 'Approve and Pay Caller',
+  description: 'Approve the results and pay the person who made the call.',
   classification: 'WRITE',
   audience: 'both',
   aiMetadata: {
@@ -17,7 +17,7 @@ export const approveQuest = createAction({
   },
   props: {
     quest_id: Property.ShortText({
-      displayName: 'Quest ID',
+      displayName: 'Call ID',
       required: true,
     }),
     rating: Property.Number({

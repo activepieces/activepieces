@@ -6,9 +6,9 @@ import { sideQuestRequest } from '../common';
 export const makeQuickCall = createAction({
   auth: sideQuestAuth,
   name: 'make_quick_call',
-  displayName: 'Make a $1 Phone Call',
+  displayName: 'Call a Business ($1)',
   description:
-    'A real person calls one number, gets your answer, and reports back. $1.00 total, paid from your SideQuest balance.',
+    'A real person calls, asks your questions, and writes down the answers. $1 a call, paid from your SideQuest balance.',
   classification: 'WRITE',
   audience: 'both',
   aiMetadata: {
@@ -63,9 +63,9 @@ export const makeQuickCall = createAction({
       defaultValue: true,
     }),
     confirm_accurate: Property.Checkbox({
-      displayName: 'I Confirm This Is Accurate',
+      displayName: 'The Number and Questions Are Correct',
       description:
-        'Required. Confirm the number and request are accurate and complete. Misdescribed quests can get the account banned from posting.',
+        'Required. Wrong details can get your account blocked from posting.',
       required: true,
       defaultValue: false,
     }),
@@ -73,7 +73,7 @@ export const makeQuickCall = createAction({
   async run(context) {
     const p = context.propsValue;
     if (!p.confirm_accurate) {
-      throw new Error('Check "I Confirm This Is Accurate" before posting the call.');
+      throw new Error('Check "The Number and Questions Are Correct" before placing the call.');
     }
     const who = p.on_behalf_of ? ` If asked, you are calling on behalf of ${p.on_behalf_of}.` : '';
     return sideQuestRequest({
