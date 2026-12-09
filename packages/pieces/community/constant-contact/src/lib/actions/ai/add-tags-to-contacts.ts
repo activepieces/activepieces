@@ -3,7 +3,7 @@ import { constantContactAuth } from '../../auth';
 import { ccContacts } from '../../common/client';
 import { aiInput, aiProps } from '../../common/ai-props';
 import { ccInput } from '../../common/props';
-import { activityOutputSchema } from '../../common/output-schemas';
+import { tagActivityOutputSchema } from '../../common/output-schemas';
 
 export const addTagsToContactsAiAction = createAction({
   auth: constantContactAuth,
@@ -17,7 +17,7 @@ export const addTagsToContactsAiAction = createAction({
       'Adds up to 50 tags to up to 500 Constant Contact contacts in one background activity. Waits up to about 12 seconds and returns the activity state. Fails when the activity reports errors. status.items_total_count 0 means nothing changed: the contacts were already in that state, or the IDs do not exist; check with Get Contact.',
     idempotent: true,
   },
-  outputSchema: activityOutputSchema,
+  outputSchema: tagActivityOutputSchema,
   props: {
     contacts: aiProps.contactRefs(),
     tag_ids: aiProps.tagIds({ description: 'Comma-separated tag IDs (up to 50). Get them from List Tags.' }),

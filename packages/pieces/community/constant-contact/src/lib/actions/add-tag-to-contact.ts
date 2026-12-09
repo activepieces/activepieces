@@ -1,7 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { constantContactAuth } from '../auth';
 import { ccContacts } from '../common/client';
-import { activityOutputSchema } from '../common/output-schemas';
+import { tagActivityOutputSchema } from '../common/output-schemas';
 import { ccInput, ccProps } from '../common/props';
 
 export const addTagToContact = createAction({
@@ -15,7 +15,7 @@ export const addTagToContact = createAction({
     description: 'Adds one tag to one existing Constant Contact contact.',
     idempotent: true,
   },
-  outputSchema: activityOutputSchema,
+  outputSchema: tagActivityOutputSchema,
   props: {
     contact: ccProps.contactRef({
       displayName: 'Contact Email or ID',

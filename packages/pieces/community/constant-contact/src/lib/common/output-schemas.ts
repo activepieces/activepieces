@@ -36,6 +36,8 @@ const contactFields: OutputSchema['fields'] = [
 			{ key: 'phone_number_id', label: 'Phone Number ID' },
 			{ key: 'phone_number', label: 'Phone Number' },
 			{ key: 'kind', label: 'Type' },
+			{ key: 'create_source', label: 'Created By' },
+			{ key: 'update_source', label: 'Last Updated By' },
 			{ key: 'created_at', label: 'Created At', format: 'datetime' },
 			{ key: 'updated_at', label: 'Updated At', format: 'datetime' },
 		],
@@ -83,6 +85,7 @@ const tagFields: OutputSchema['fields'] = [
 	{ key: 'tag_id', label: 'Tag ID' },
 	{ key: 'name', label: 'Name' },
 	{ key: 'contacts_count', label: 'Contacts', format: 'number' },
+	{ key: 'tag_source', label: 'Tag Source' },
 	{ key: 'created_at', label: 'Created At', format: 'datetime' },
 	{ key: 'updated_at', label: 'Updated At', format: 'datetime' },
 ];
@@ -92,30 +95,31 @@ const customFieldFields: OutputSchema['fields'] = [
 	{ key: 'label', label: 'Label' },
 	{ key: 'name', label: 'Name' },
 	{ key: 'type', label: 'Type' },
+	{ key: 'metadata', label: 'Metadata' },
 	{ key: 'version', label: 'Version', format: 'number' },
 	{ key: 'choices', label: 'Choices', labelKey: 'choice_label', listItems: [{ key: 'choice_id', label: 'Choice ID' }, { key: 'choice_label', label: 'Label' }] },
 	{ key: 'created_at', label: 'Created At', format: 'datetime' },
 	{ key: 'updated_at', label: 'Updated At', format: 'datetime' },
 ];
 
-const activityFields: OutputSchema['fields'] = [
-	{ key: 'activity_id', label: 'Activity ID' },
-	{ key: 'state', label: 'State', description: 'initialized, processing, completed, cancelled, failed or timed_out' },
-	{ key: 'percent_done', label: 'Percent Done', format: 'number' },
-	{ key: 'activity_errors', label: 'Errors' },
-	{
-		key: 'status',
-		label: 'Status',
-		children: [
-			{ key: 'items_total_count', label: 'Items Total', format: 'number' },
-			{ key: 'items_completed_count', label: 'Items Completed', format: 'number' },
-			{ key: 'list_count', label: 'Lists', format: 'number' },
-		],
-	},
-	{ key: 'created_at', label: 'Created At', format: 'datetime' },
-	{ key: 'started_at', label: 'Started At', format: 'datetime' },
-	{ key: 'completed_at', label: 'Completed At', format: 'datetime' },
-	{ key: 'updated_at', label: 'Updated At', format: 'datetime' },
+function activityFields(statusFields: OutputSchema['fields']): OutputSchema['fields'] {
+	return [
+		{ key: 'activity_id', label: 'Activity ID' },
+		{ key: 'state', label: 'State', description: 'initialized, processing, completed, cancelled, failed or timed_out' },
+		{ key: 'percent_done', label: 'Percent Done', format: 'number' },
+		{ key: 'activity_errors', label: 'Errors' },
+		{ key: 'status', label: 'Status', children: statusFields },
+		{ key: 'created_at', label: 'Created At', format: 'datetime' },
+		{ key: 'started_at', label: 'Started At', format: 'datetime' },
+		{ key: 'completed_at', label: 'Completed At', format: 'datetime' },
+		{ key: 'updated_at', label: 'Updated At', format: 'datetime' },
+		{ key: '_links', label: 'Links' },
+	];
+}
+
+const activityStatusFields: OutputSchema['fields'] = [
+	{ key: 'items_total_count', label: 'Items Total', format: 'number' },
+	{ key: 'items_completed_count', label: 'Items Completed', format: 'number' },
 ];
 
 const campaignSummaryFields: OutputSchema['fields'] = [
@@ -207,7 +211,11 @@ export const deleteContactOutputSchema: OutputSchema = {
 	],
 };
 
-export const activityOutputSchema: OutputSchema = { fields: activityFields };
+export const activityOutputSchema: OutputSchema = {
+	fields: activityFields([...activityStatusFields, { key: 'list_count', label: 'Lists', format: 'number' }]),
+};
+
+export const tagActivityOutputSchema: OutputSchema = { fields: activityFields(activityStatusFields) };
 
 export const listOutputSchema: OutputSchema = { fields: listFields };
 

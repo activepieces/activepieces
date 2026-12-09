@@ -8,6 +8,9 @@ import { addContactToList } from '../src/lib/actions/add-contact-to-list';
 import { removeContactFromList } from '../src/lib/actions/remove-contact-from-list';
 import { addTagToContact } from '../src/lib/actions/add-tag-to-contact';
 import { deleteContact } from '../src/lib/actions/delete-contact';
+import { listAccountEmailsAiAction } from '../src/lib/actions/ai/list-account-emails';
+import { listTagsAiAction } from '../src/lib/actions/ai/list-tags';
+import { listCustomFieldsAiAction } from '../src/lib/actions/ai/list-custom-fields';
 import { constantContact } from '../src';
 import { constantContactAuth } from '../src/lib/auth';
 
@@ -233,6 +236,10 @@ describe('outputSchemas against vendor-shaped fixtures (swagger examples, not li
     ['find_contact', findContact.outputSchema, { found: true, contact: FULL_CONTACT }],
     ['update_contact', updateContact.outputSchema, FULL_CONTACT],
     ['add_contact_to_list', addContactToList.outputSchema, ACTIVITY],
+    ['add_tag_to_contact', addTagToContact.outputSchema, TAG_ACTIVITY],
+    ['list_tags_ai', listTagsAiAction.outputSchema, { tags: [TAG], next_cursor: 'Y3Vy' }],
+    ['list_custom_fields_ai', listCustomFieldsAiAction.outputSchema, { custom_fields: [CUSTOM_FIELD], next_cursor: 'Y3Vy' }],
+    ['list_account_emails_ai', listAccountEmailsAiAction.outputSchema, { emails: [ACCOUNT_EMAIL] }],
     ['create_or_update_contact', createOrUpdateContact.outputSchema, { contact_id: CONTACT_ID, action: 'created' }],
     ['delete_contact', deleteContact.outputSchema, { contact_id: CONTACT_ID, deleted: true }],
   ])('%s', (_name, schema, value) => {
@@ -289,7 +296,7 @@ const FULL_CONTACT = {
   created_at: '2026-11-01T10:00:00Z',
   updated_at: '2026-11-01T10:00:00Z',
   phone_numbers: [
-    { phone_number_id: 'a2b3c4d5-0000-11e9-9c8a-fa163e6b01c1', phone_number: '+1 555 0100', kind: 'mobile', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z' },
+    { phone_number_id: 'a2b3c4d5-0000-11e9-9c8a-fa163e6b01c1', phone_number: '+1 555 0100', kind: 'mobile', create_source: 'Account', update_source: 'Account', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z' },
   ],
   street_addresses: [
     { street_address_id: 'b2b3c4d5-0000-11e9-9c8a-fa163e6b01c1', kind: 'home', street: '1 Main St', city: 'Town', state: 'MA', postal_code: '02451', country: 'United States', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z' },
@@ -309,6 +316,44 @@ const ACTIVITY = {
   percent_done: 100,
   activity_errors: [],
   status: { items_total_count: 1, items_completed_count: 1, list_count: 1 },
+  _links: { self: { href: '/v3/activities/a4d1e5a0-1234-11ea-a1cb-fa163e56c9b0' } },
+};
+
+const TAG_ACTIVITY = {
+  ...ACTIVITY,
+  status: { items_total_count: 1, items_completed_count: 1 },
+};
+
+const TAG = {
+  tag_id: 'c6915956-fde3-4081-977e-c3b8d1b068a7',
+  name: 'VIP',
+  contacts_count: 3,
+  created_at: '2026-11-01T10:00:00Z',
+  updated_at: '2026-11-01T10:00:00Z',
+  tag_source: 'Contact',
+};
+
+const CUSTOM_FIELD = {
+  custom_field_id: '2618ae62-4752-11e9-9c8a-fa163e6b01c1',
+  label: 'Tier',
+  name: 'tier',
+  type: 'string',
+  metadata: { tag_inclusion: 'none' },
+  version: 1,
+  choices: [{ choice_id: 1, choice_label: 'Gold' }],
+  created_at: '2026-11-01T10:00:00Z',
+  updated_at: '2026-11-01T10:00:00Z',
+};
+
+const ACCOUNT_EMAIL = {
+  email_address: 'owner@example.com',
+  email_id: 1,
+  confirm_status: 'CONFIRMED',
+  confirm_time: '2026-11-01T10:00:00Z',
+  confirm_source: 'SITE_OWNER',
+  confirm_source_type: 'SITE_OWNER',
+  roles: ['CONTACT'],
+  pending_roles: [],
 };
 
 
