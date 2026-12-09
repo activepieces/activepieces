@@ -153,9 +153,10 @@ export function textOf(value: unknown): string | undefined {
 }
 
 function idTextOf(item: unknown): string | undefined {
-  const raw = isRecord(item) && 'id' in item ? item['id'] : item;
+  const hasId = isRecord(item) && 'id' in item;
+  const raw = hasId ? item['id'] : item;
   const text = textOf(raw);
-  if (text === undefined && raw !== undefined && raw !== null && raw !== '') {
+  if (text === undefined && (hasId || (raw !== undefined && raw !== null && raw !== ''))) {
     throw new Error(`Expected each ID to be text, but got ${JSON.stringify(item)}.`);
   }
   return text?.trim();
@@ -163,7 +164,7 @@ function idTextOf(item: unknown): string | undefined {
 
 export function normalizeProfileIds(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return [...new Set(value.map(idTextOf).filter((item): item is string => item !== undefined && item !== ''))];
+    return [...new Set(value.flatMap((item) => (idTextOf(item) ?? '').split(',')).map((item) => item.trim()).filter((item) => item !== ''))];
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
@@ -334,6 +335,7 @@ const PROFILE_CHUNK_SIZE = 100;
 const POLL_HARD_CAP_FACTOR = 10;
 const POLL_TIME_BUDGET_MS = 40_000;
 const POLL_HARD_STOP_MS = 55_000;
+const MIN_REQUEST_MS = 2_000;
 
 const POLL_CURSOR_KEY = 'klaviyo_poll_cursor';
 
@@ -434,7 +436,11 @@ async function request({ authorization, method, path, query, body, revision = KL
   const dispatcher = await klaviyoTransport.getDispatcher();
   for (let attempt = 0; ; attempt++) {
     if (stopAt !== undefined) {
-      httpRequest.timeout = Math.max(1, Math.min(timeoutMs, REQUEST_TIMEOUT_MS, stopAt - Date.now()));
+      const left = stopAt - Date.now();
+      if (left < MIN_REQUEST_MS) {
+        throw new Error(`Klaviyo ${method} ${path} was not sent: this run reached its time limit. The next run continues from the last saved point.`);
+      }
+      httpRequest.timeout = Math.min(timeoutMs, REQUEST_TIMEOUT_MS, left);
     }
     const response = await sendOnce({ request: httpRequest, dispatcher, method, path });
     if (response.status >= 200 && response.status < 300) {
@@ -442,7 +448,7 @@ async function request({ authorization, method, path, query, body, revision = KL
     }
     if (response.status === 429 && method === HttpMethod.GET && attempt < MAX_RATE_LIMIT_RETRIES) {
       const waitMs = Math.min(response.retryAfter ?? FALLBACK_RETRY_WAIT_SECONDS[attempt], MAX_RETRY_WAIT_SECONDS) * 1000;
-      if (stopAt === undefined || Date.now() + waitMs < stopAt) {
+      if (stopAt === undefined || Date.now() + waitMs + MIN_REQUEST_MS < stopAt) {
         await klaviyoTransport.sleep(waitMs);
         continue;
       }
@@ -551,12 +557,12 @@ async function listPage({ auth, path, query, cursor, stopAt }: KlaviyoPageReques
   return { items: resourcesOf(response.body), included, next_cursor: nextCursor, has_more: nextCursor !== null };
 }
 
-async function listAll({ auth, path, query, maxItems, what, deadlineAt }: KlaviyoListAllRequest): Promise<KlaviyoListAll> {
+async function listAll({ auth, path, query, maxItems, what, deadlineAt, stopAt }: KlaviyoListAllRequest): Promise<KlaviyoListAll> {
   const items: KlaviyoResource[] = [];
   const included: KlaviyoResource[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const page: KlaviyoPage = await listPage({ auth, path, query, cursor });
+    const page: KlaviyoPage = await listPage({ auth, path, query, cursor, stopAt });
     items.push(...page.items);
     included.push(...page.included);
     if (!page.has_more || page.items.length === 0) {
@@ -682,6 +688,7 @@ export type KlaviyoListAllRequest = {
   maxItems: number;
   what: string;
   deadlineAt?: number;
+  stopAt?: number;
 };
 
 export type ConsentChannel = 'email' | 'sms' | 'sms_transactional';

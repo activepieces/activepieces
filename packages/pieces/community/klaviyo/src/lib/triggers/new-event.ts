@@ -189,7 +189,7 @@ function boundedSeen({ seen, nextLookback, floorMs }: { seen: Record<string, num
   let floor = !Number.isNaN(floorMs) && floorMs > nextLookback ? floorMs : undefined;
   if (entries.length > MAX_SEEN_IDS) {
     const times = entries.map(([, value]) => value).sort((left, right) => right - left);
-    const cutoff = times[MAX_SEEN_IDS] === times[MAX_SEEN_IDS - 1] ? times[MAX_SEEN_IDS - 1] + 1 : times[MAX_SEEN_IDS - 1];
+    const cutoff = times[MAX_SEEN_IDS] === times[MAX_SEEN_IDS - 1] ? wholeSecond(times[MAX_SEEN_IDS - 1]) + 1000 : times[MAX_SEEN_IDS - 1];
     floor = Math.max(floor ?? cutoff, cutoff);
   }
   return { seen: Object.fromEntries(floor === undefined ? entries : entries.filter(([, value]) => value >= floor)), floorMs: floor };

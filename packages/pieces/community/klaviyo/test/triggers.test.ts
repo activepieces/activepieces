@@ -313,12 +313,12 @@ describe('klaviyo New Event trigger', () => {
     expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T09:59:30Z') })).toHaveLength(6000);
     const state = store.data.get('klaviyo_new_event_state');
     expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThan(512 * 1024);
-    expect(state).toMatchObject({ floor: '2026-11-11T09:59:00.001Z' });
+    expect(state).toMatchObject({ floor: '2026-11-11T09:59:01.000Z' });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     const again = stub({ replies: [eventsPage({ ids: [], next: null })] });
     expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') })).toEqual([]);
-    expect(again[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:59:00.001Z)');
+    expect(again[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:59:01.000Z)');
   });
 
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {

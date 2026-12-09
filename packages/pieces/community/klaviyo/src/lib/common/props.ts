@@ -29,7 +29,7 @@ export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthVa
     let cursor: string | null = null;
     const deadlineAt = Date.now() + OPTIONS_TIME_BUDGET_MS;
     for (let scanned = 0; scanned < MAX_METRICS_SCANNED && Date.now() < deadlineAt; ) {
-      const page: KlaviyoPage = await klaviyoApi.listPage({ auth, path: '/metrics', cursor });
+      const page: KlaviyoPage = await klaviyoApi.listPage({ auth, path: '/metrics', cursor, stopAt: deadlineAt + OPTIONS_STOP_GRACE_MS });
       scanned += page.items.length;
       for (const metric of page.items) {
         const option = metricOption(metric);
@@ -139,6 +139,7 @@ const MAX_GROUP_OPTIONS = 500;
 
 const MAX_METRICS_SCANNED = 5000;
 const OPTIONS_TIME_BUDGET_MS = 40_000;
+const OPTIONS_STOP_GRACE_MS = 15_000;
 
 async function profileOptions({ auth, searchValue, multi }: { auth: KlaviyoAuthValue | undefined; searchValue: string | undefined; multi?: boolean }): Promise<DropdownResult> {
   if (!auth) {
@@ -155,7 +156,7 @@ async function profileOptions({ auth, searchValue, multi }: { auth: KlaviyoAuthV
     });
     return {
       disabled: false,
-      placeholder: search !== undefined ? undefined : multi === true ? 'Showing the 100 newest profiles. Map profile IDs for others.' : 'Type an exact email to find others',
+      placeholder: search !== undefined ? undefined : multi === true ? (page.has_more ? 'Showing the 100 newest profiles. Map profile IDs for others.' : undefined) : 'Type an exact email to find others',
       options: page.items.map(profileOption),
     };
   } catch (error) {
@@ -176,6 +177,7 @@ async function groupOptions({ auth, searchValue, path, what }: { auth: KlaviyoAu
       maxItems: MAX_GROUP_OPTIONS,
       what,
       deadlineAt: Date.now() + OPTIONS_TIME_BUDGET_MS,
+      stopAt: Date.now() + OPTIONS_TIME_BUDGET_MS + OPTIONS_STOP_GRACE_MS,
     });
     return {
       disabled: false,

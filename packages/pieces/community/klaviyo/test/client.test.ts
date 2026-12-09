@@ -53,6 +53,8 @@ describe('klaviyo client', () => {
     expect(normalizeProfileIds('["01A"," 01B ",""]')).toEqual(['01A', '01B']);
     expect(normalizeProfileIds([{ id: 'Lst1' }, 'Lst2'])).toEqual(['Lst1', 'Lst2']);
     expect(() => normalizeProfileIds(['Lst1', { name: 'VIP' }])).toThrow('Expected each ID to be text');
+    expect(() => normalizeProfileIds([{ id: null }, 'Lst2'])).toThrow('Expected each ID to be text');
+    expect(normalizeProfileIds(['01A, 01B', '01C'])).toEqual(['01A', '01B', '01C']);
     expect(normalizeProfileIds('01A')).toEqual(['01A']);
     expect(normalizeProfileIds('  ')).toEqual([]);
   });
@@ -108,11 +110,17 @@ describe('klaviyo client', () => {
   });
 
   test('a poll page near its stop time fails on a 429 instead of waiting past the trigger limit', async () => {
-    const seen = stub({ replies: [{ status: 429, body: { errors: [{ detail: 'Throttled' }] } }] });
-    const error = await klaviyoApi.listPage({ auth: AUTH, path: '/profiles', stopAt: Date.now() + 1_000 }).catch((caught: unknown) => caught);
+    const seen = stub({ replies: [{ status: 429, body: { errors: [{ detail: 'Throttled' }] }, headers: { 'retry-after': '10' } }] });
+    const error = await klaviyoApi.listPage({ auth: AUTH, path: '/profiles', stopAt: Date.now() + 3_000 }).catch((caught: unknown) => caught);
     expect(seen).toHaveLength(1);
     expect(vi.mocked(klaviyoTransport.sleep)).not.toHaveBeenCalled();
     expect(error instanceof KlaviyoApiError ? error.status : undefined).toBe(429);
+  });
+
+  test('a poll page is not sent once the run is out of time', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [] } }] });
+    await expect(klaviyoApi.listPage({ auth: AUTH, path: '/events', stopAt: Date.now() + 500 })).rejects.toThrow('reached its time limit');
+    expect(seen).toHaveLength(0);
   });
 
   test('429 on POST is never retried', async () => {
