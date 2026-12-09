@@ -16,6 +16,8 @@
   "Tables": "Tabellen",
   "Query": "Zoekopdracht",
   "Arguments": "Argumenten",
+  "Output Format": "Uitvoer formaat",
+  "File Options": "Bestandsopties",
   "SQL Query": "SQL-query",
   "Parameters": "Parameters",
   "Rows": "Rows",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "Lijst van tabellen om aan te maken in de database",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "Gelieve $1, $2, etc. te gebruiken voor geparameteriseerde zoekopdrachten om SQL-injectie te voorkomen.",
   "Arguments to be used in the query": "Argumenten te gebruiken in de query",
+  "Return rows inline, or write them to a file (best for large results).": "Geef rijen inline terug, of schrijf ze naar een bestand (het beste voor grote resultaten).",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "Een JSON-object dat elke tabelnaam aan zijn rijen toewijst, bijv. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Kolommen worden afgeleid uit de rijsleutels en typen worden gedetecteerd op basis van de waarden; een genest object blijft één STRUCT-kolom, die met puntnotatie wordt opgevraagd (meta.city). Elke tabel heeft minstens één rij nodig.",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "Eén DuckDB-SQL-instructie over de bovenstaande tabellen, bijv. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Zet tabel- of kolomnamen die geen gewone identifiers zijn tussen dubbele aanhalingstekens.",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "Een JSON-array met waarden die in de query zijn gebonden aan $1, $2, …, in volgorde, bijv. [\"IN\", 10, null]. Tekenreeksen, getallen, booleans of null.",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "Een JSON-array met rijobjecten. Mag leeg zijn.",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "Kolomnamen die een duplicaat identificeren, bijv. [\"email\"]. Laat leeg om alleen volledig identieke rijen als duplicaten te behandelen.",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "Welke voorkomen van elke duplicaatgroep moet worden behouden, op positie in de rijen. Standaard is eerste.",
+  "Rows (default)": "Rijen (standaard)",
+  "JSON file": "JSON-bestand",
+  "CSV file": "CSV-bestand",
   "First": "Eerste",
   "Last": "Laatste"
 }

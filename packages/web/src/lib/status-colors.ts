@@ -12,6 +12,7 @@ import {
 import {
   ChatStatus,
   CreditsSeverity,
+  DataFetchStatus,
   DomainVerificationStatus,
   HandlerFlowStatus,
   HealthCheckStatus,
@@ -66,6 +67,7 @@ function colorsOf(status: Status): StatusColors {
     case SecretManagerStatus.DISCONNECTED:
     case BatchChildStatus.FAILED_TO_START:
     case ChatStatus.FAILED:
+    case SaveBarStatus.FAILED:
       return DANGER;
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
@@ -74,6 +76,7 @@ function colorsOf(status: Status): StatusColors {
     case DomainVerificationStatus.VERIFYING:
     case SaveBarStatus.UNSAVED:
     case MemberStatus.INVITED:
+    case DataFetchStatus.LOAD_FAILED:
       return WARNING;
     case SaveBarStatus.LOCKED:
     case StepNodeBadgeStatus.TESTING:
@@ -104,6 +107,7 @@ function colorsOf(status: Status): StatusColors {
     case StepOutputStatus.RUNNING:
     case AgentConversationStatus.STREAMING:
     case BatchChildStatus.STILL_RUNNING:
+    case SaveBarStatus.SAVING:
       return RUNNING;
     case StepNodeBadgeStatus.NEEDS_TEST:
     case StepNodeBadgeStatus.UNTESTED:
@@ -182,6 +186,7 @@ export type Status =
   | McpActivityStatus
   | UserStatus
   | MemberStatus
+  | DataFetchStatus
   | PieceSelectionMode
   | WorkerHealth
   | HandlerFlowStatus

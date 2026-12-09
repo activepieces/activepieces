@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable testing-library/no-unnecessary-act */
+import { AxiosError, AxiosResponse } from 'axios';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -18,6 +19,7 @@ const state = vi.hoisted(() => ({
   invalidate: vi.fn(async (_filters: unknown) => undefined),
   saving: Promise.resolve() as Promise<unknown>,
   runOrShowLockedDialog: vi.fn(),
+  blocker: { state: 'unblocked', proceed: vi.fn() },
 }));
 
 vi.mock('i18next', () => ({
@@ -28,12 +30,16 @@ vi.mock('sonner', () => ({
   toast: { success: state.toastSuccess },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
   useMutation: (options: MutationOptions) => {
     const run = (variables: SaveVariables) => {
       state.saving = options.mutationFn(variables).then(
-        (data: unknown) => options.onSuccess(data, variables),
+        (data: unknown) => {
+          successToast.show({ success: options.meta.success, variables, data });
+          options.onSuccess(data, variables);
+        },
         (error: unknown) => options.onError(error),
       );
       return state.saving;
@@ -108,6 +114,11 @@ vi.mock('@/components/ui/input', () => {
   return { Input };
 });
 
+vi.mock('@/components/custom/leave-without-saving', () => ({
+  useWarnBeforeLosingChanges: () => state.blocker,
+  LeaveWithoutSavingDialog: () => null,
+}));
+
 vi.mock('@/components/custom/color-picker', () => ({
   ColorPicker: ({ value, onChange }: ColorPickerMockProps) => (
     <input
@@ -134,6 +145,7 @@ vi.mock('@/features/billing', () => ({
 }));
 
 import { AppearanceSection } from '@/app/routes/platform/setup/general/appearance-section';
+import { MutationSuccess, successToast } from '@/lib/success-toast';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -247,11 +259,35 @@ describe('AppearanceSection', () => {
     state.brandColor = '#6e41e2';
     state.themeColors = null;
     state.statusColors = {};
+    state.blocker = { state: 'unblocked', proceed: vi.fn() };
   });
 
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  it('keeps an edit made during a save unsaved and stays on the page', async () => {
+    let finishSave = () => undefined as void;
+    state.update.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishSave = () => resolve(undefined);
+      }),
+    );
+    await render();
+    await type({ selector: '#name', value: 'Contoso' });
+    await act(async () => {
+      submitButton().click();
+    });
+    state.blocker = { state: 'blocked', proceed: vi.fn() };
+    await type({ selector: '#name', value: 'Contoso Ltd' });
+    await act(async () => {
+      finishSave();
+      await state.saving;
+    });
+    expect(sentFields().name).toBe('Contoso');
+    expect(hasUnsavedNotice()).toBe(true);
+    expect(state.blocker.proceed).not.toHaveBeenCalled();
   });
 
   it('saves a name change on a platform with a legacy colour, without sending the colour', async () => {
@@ -446,16 +482,17 @@ describe('AppearanceSection', () => {
   });
 
   it('reports a failed save in place instead of confirming it', async () => {
-    state.update.mockRejectedValueOnce(new Error('network down'));
+    state.update.mockRejectedValueOnce(
+      new AxiosError('Request failed', undefined, undefined, undefined, {
+        status: 500,
+        data: {},
+      } as AxiosResponse),
+    );
     await render();
     await type({ selector: '#name', value: 'Contoso' });
     await save();
     expect(state.toastSuccess).not.toHaveBeenCalled();
-    expect(
-      container.textContent?.includes(
-        'Failed to save changes. Please try again.',
-      ),
-    ).toBe(true);
+    expect(container.textContent?.includes("Couldn't save changes")).toBe(true);
   });
 });
 
@@ -533,6 +570,7 @@ type MutationOptions = {
   mutationFn: (variables: SaveVariables) => Promise<unknown>;
   onSuccess: (data: unknown, variables: SaveVariables) => void;
   onError: (error: unknown) => void;
+  meta: { success: MutationSuccess };
 };
 
 type ButtonMockProps = {

@@ -1,4 +1,4 @@
-import { ApId, assertNotNullOrUndefined, SeekPage } from '@activepieces/core-utils'
+import { ActivepiecesError, ApId, assertNotNullOrUndefined, ErrorCode, SeekPage } from '@activepieces/core-utils'
 import { ApEdition, ListPlatformUsersWithInvitationsRequest, ListUsersRequestBody, PLATFORM_USER_LIST_STATUSES, PlatformUserListItem, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdateUserRequestBody, UserWithMetaInformation } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -53,6 +53,14 @@ export const platformUserController: FastifyPluginAsyncZod = async (app) => {
     app.delete('/:id', DeleteUserRequest, async (req, res) => {
         const platformId = req.principal.platform.id
         assertNotNullOrUndefined(platformId, 'platformId')
+        if (req.principal.id === req.params.id) {
+            throw new ActivepiecesError({
+                code: ErrorCode.AUTHORIZATION,
+                params: {
+                    message: 'Users cannot delete themselves',
+                },
+            })
+        }
 
         const edition = system.getEdition()
         if (edition === ApEdition.CLOUD) {
