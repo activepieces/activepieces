@@ -2,7 +2,7 @@
   "Open source Survey Platform": "Open Source Umfrageplattform",
   "App URL": "APP-URL",
   "API Key": "API-Schlüssel",
-  "\n**Create an API key:**\n1. Log in to Formbricks.\n2. Open **Organization Settings > API Keys**.\n3. Click **Add API Key**, give it a label and grant **read & write** access to each workspace you want to automate.\n4. Copy the key and paste it below.\n\n**App URL:**\n- Formbricks Cloud: `https://app.formbricks.com`\n- Self-hosted: the address you open Formbricks at, for example `https://surveys.example.com`. A trailing slash or `/api` is removed automatically.\n": "\n**Create an API key:**\n1. Log in to Formbricks.\n2. Open **Organization Settings > API Keys**.\n3. Click **Add API Key**, give it a label and grant **read & write** access to each workspace you want to automate.\n4. Copy the key and paste it below.\n\n**App URL:**\n- Formbricks Cloud: `https://app.formbricks.com`\n- Self-hosted: the address you open Formbricks at, for example `https://surveys.example.com`. A trailing slash or `/api` is removed automatically.\n",
+  "\n**Create an API key:**\n1. Log in to Formbricks.\n2. Open **Organization Settings > API Keys**.\n3. Click **Add API Key**, give it a label and grant **read & write** access to each workspace you want to automate.\n4. Copy the key and paste it below.\n\n**App URL:**\n- Formbricks Cloud: `https://app.formbricks.com`\n- Self-hosted: the address you open Formbricks at, for example `https://surveys.example.com`. A trailing slash or `/api` is removed automatically.\n": "\n**Einen API-Schlüssel erstellen:**\n1. Melden Sie sich bei Formbricks an.\n2. Öffnen Sie **Organization Settings > API Keys**.\n3. Klicken Sie auf **Add API Key**, vergeben Sie eine Bezeichnung und gewähren Sie **read & write**-Zugriff für jeden Workspace, den Sie automatisieren möchten.\n4. Kopieren Sie den Schlüssel und fügen Sie ihn unten ein.\n\n**App-URL:**\n- Formbricks Cloud: `https://app.formbricks.com`\n- Self-hosted: die Adresse, unter der Sie Formbricks öffnen, zum Beispiel `https://surveys.example.com`. Ein abschließender Schrägstrich oder `/api` wird automatisch entfernt.\n",
   "List Surveys": "Umfragen auflisten",
   "Get Survey": "Umfrage abrufen",
   "Update Survey Status": "Umfragestatus aktualisieren",
@@ -88,7 +88,7 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
   "Timeout": "Timeout",
   "Follow redirects": "Weiterleitungen folgen",
   "Only list surveys from this workspace. Leave empty for every workspace the API key can access.": "Nur Umfragen aus diesem Workspace auflisten. Leer lassen für jeden Workspace, auf den der API-Schlüssel zugreifen kann.",
@@ -157,10 +157,10 @@
   "Response Created": "Antwort erstellt",
   "Response Updated": "Antwort aktualisiert",
   "Response Finished": "Antwort abgeschlossen",
-  "Triggers when someone starts answering a survey (a new response is created).": "Triggers when someone starts answering a survey (a new response is created).",
-  "Triggers when an existing response gets new or changed answers.": "Triggers when an existing response gets new or changed answers.",
-  "Triggers when a respondent completes a survey.": "Triggers when a respondent completes a survey.",
+  "Triggers when someone starts answering a survey (a new response is created).": "Wird ausgelöst, wenn jemand mit dem Beantworten einer Umfrage beginnt (eine neue Antwort wird erstellt).",
+  "Triggers when an existing response gets new or changed answers.": "Wird ausgelöst, wenn eine vorhandene Antwort neue oder geänderte Antworten erhält.",
+  "Triggers when a respondent completes a survey.": "Wird ausgelöst, wenn ein Befragter eine Umfrage abschließt.",
   "Surveys": "Umfragen",
-  "The Formbricks workspace whose survey responses start this flow.": "The Formbricks workspace whose survey responses start this flow.",
-  "Only responses to these surveys start the flow. Leave empty to react to every survey in the workspace.": "Only responses to these surveys start the flow. Leave empty to react to every survey in the workspace."
+  "The Formbricks workspace whose survey responses start this flow.": "Der Formbricks-Workspace, dessen Umfrageantworten diesen Flow starten.",
+  "Only responses to these surveys start the flow. Leave empty to react to every survey in the workspace.": "Nur Antworten auf diese Umfragen starten den Flow. Leer lassen, um auf jede Umfrage im Workspace zu reagieren."
 }
