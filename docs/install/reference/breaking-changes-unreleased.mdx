@@ -16,6 +16,8 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - Agents that used the old Freshservice actions as tools: switch to the new agent actions.
 - Flow steps keep working unchanged.
+- **Custom API Call** now only sends to your own `https://<domain>.freshservice.com/api/v2`: a full URL on another host or account fails, and the **Follow redirects** option is gone (redirects are never followed with your API key).
+- A connection whose domain is not a plain Freshservice subdomain (for example `acme`, or `acme.freshservice.com`) now fails with a message asking for the subdomain.
 
 #### Quickzu 0.2.0: Order Created outputs the order, and the discount actions move to AI versions
 
