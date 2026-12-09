@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { internalErrorMessage } from '@/components/ui/sonner';
@@ -18,7 +19,7 @@ export const bulkDeleteFailureToast = ({
   title,
   failed,
 }: {
-  title: string;
+  title: ReactNode;
   failed: { error: unknown }[];
 }) => {
   toast.error(title, { description: sharedFailureReason(failed) });

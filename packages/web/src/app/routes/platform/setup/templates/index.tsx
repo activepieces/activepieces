@@ -4,6 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
 import { useMemo } from 'react';
+import { Trans } from 'react-i18next';
 import { toast } from 'sonner';
 
 import {
@@ -67,10 +68,16 @@ const PlatformTemplatesPage = () => {
       }
       if (result.failed.length > 0) {
         bulkDeleteFailureToast({
-          title: t("Couldn't delete {failed} of {total} templates", {
-            failed: result.failed.length,
-            total: result.done.length + result.failed.length,
-          }),
+          title: (
+            <Trans
+              i18nKey="<b>{failed} of {total} templates</b> couldn't be deleted"
+              values={{
+                failed: result.failed.length,
+                total: result.done.length + result.failed.length,
+              }}
+              components={{ b: <span className="font-semibold" /> }}
+            />
+          ),
           failed: result.failed,
         });
         return;

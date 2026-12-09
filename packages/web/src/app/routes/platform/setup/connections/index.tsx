@@ -16,6 +16,7 @@ import {
   Puzzle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -279,12 +280,15 @@ const GlobalConnectionsTable = () => {
                     return;
                   }
                   bulkDeleteFailureToast({
-                    title: t(
-                      "Couldn't delete {failed} of {total} connections",
-                      {
-                        failed: result.failed.length,
-                        total: result.done.length + result.failed.length,
-                      },
+                    title: (
+                      <Trans
+                        i18nKey="<b>{failed} of {total} connections</b> couldn't be deleted"
+                        values={{
+                          failed: result.failed.length,
+                          total: result.done.length + result.failed.length,
+                        }}
+                        components={{ b: <span className="font-semibold" /> }}
+                      />
                     ),
                     failed: result.failed,
                   });
