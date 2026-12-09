@@ -83,6 +83,9 @@ export function ChatBottomBar({
   const rejectGate = useChatStoreContext((s) => s.rejectGate);
   const dismissForm = useChatStoreContext((s) => s.dismissForm);
   const questionForm = useRef<QuestionFormHandle>(null);
+  const dismissLastForm = () => {
+    if (lastMessageId) dismissForm(lastMessageId);
+  };
 
   let activeCard: ReactNode = null;
   let skip: { label: string; run: () => void; blocked: boolean } | null = null;
@@ -120,14 +123,14 @@ export function ChatBottomBar({
         activeQuestions={activeQuestions}
         questionForm={questionForm}
         onResolve={(payload) => approveGate(toolCallId, payload)}
-        onSkip={() => skipCard()}
+        onSkip={skipCard}
       />
     );
   } else if (hasActiveForm && !isStreaming) {
     skip = {
       label: t('Skipped the questions'),
       run: () => {
-        if (lastMessageId) dismissForm(lastMessageId);
+        dismissLastForm();
         onSend(t('Skip these questions')).catch(() => undefined);
       },
       blocked: sendBlocked,
@@ -139,10 +142,10 @@ export function ChatBottomBar({
         questions={activeQuestions}
         blockedReason={sendBlockedReason}
         onSubmit={(text) => {
-          if (lastMessageId) dismissForm(lastMessageId);
+          dismissLastForm();
           onSend(text).catch(() => undefined);
         }}
-        onDismiss={() => skipCard()}
+        onDismiss={skipCard}
       />
     );
   }
@@ -167,7 +170,7 @@ export function ChatBottomBar({
       if (activeDisplayTool || pendingActionPreview) {
         skip.run();
         setSkipped({ label: skip.label });
-      } else if (lastMessageId) dismissForm(lastMessageId);
+      } else dismissLastForm();
     }
     return sent;
   };

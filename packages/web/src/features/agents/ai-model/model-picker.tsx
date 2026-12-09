@@ -54,26 +54,13 @@ export function ModelPicker({
     surface,
     tierId: value?.type === 'tier' ? value.tierId : undefined,
   });
-  const view = useMemo(
-    () =>
-      isNil(data) || variant === 'pill'
-        ? null
-        : modelPickerView({
-            options: withTiers ? data : { ...data, tiers: [] },
-            shown: value,
-          }),
-    [data, value, withTiers, variant],
-  );
-  const pillView = useMemo(
-    () =>
-      isNil(data) || variant !== 'pill'
-        ? null
-        : modelPillView({
-            options: withTiers ? data : { ...data, tiers: [] },
-            shown: value,
-          }),
-    [data, value, withTiers, variant],
-  );
+  const { view, pillView } = useMemo(() => {
+    if (isNil(data)) return { view: null, pillView: null };
+    const options = withTiers ? data : { ...data, tiers: [] };
+    return variant === 'pill'
+      ? { view: null, pillView: modelPillView({ options, shown: value }) }
+      : { view: modelPickerView({ options, shown: value }), pillView: null };
+  }, [data, value, withTiers, variant]);
 
   if (isLoading) {
     return (
