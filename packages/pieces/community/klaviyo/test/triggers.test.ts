@@ -82,6 +82,29 @@ describe('klaviyo New Profile trigger', () => {
     expect(store.data.get('lastPoll')).toBe(Date.parse(same));
   });
 
+  test('a poll that runs out of time saves the page cursor with its own filter and the next poll resumes it', async () => {
+    const seen = stub({
+      replies: [
+        profilesPage({ count: 100, created: '2026-11-11T09:00:00+00:00', next: 'https://a.klaviyo.com/api/profiles?page%5Bcursor%5D=c1', offset: 0 }),
+        profilesPage({ count: 100, created: '2026-11-11T09:00:00+00:00', next: 'https://a.klaviyo.com/api/profiles?page%5Bcursor%5D=c2', offset: 100 }),
+        { status: 200, body: { data: [{ type: 'profile', id: 'LATER', attributes: { created: '2026-11-11T09:00:05+00:00' } }], links: { next: null } } },
+      ],
+    });
+    const realNow = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(realNow);
+    const store = memoryStore({ initial: { lastPoll: Date.parse('2026-11-11T08:00:00Z') } });
+    const context = { ...createMockPollingTriggerContext({ propsValue: {} }), auth: AUTH, store };
+    clock.mockReturnValueOnce(realNow).mockReturnValue(realNow + 41_000);
+    const first = await newProfileTrigger.run(context);
+    expect(first).toHaveLength(100);
+    expect(seen).toHaveLength(1);
+    clock.mockReturnValue(realNow + 50_000);
+    const second = await newProfileTrigger.run(context);
+    expect(seen[1].searchParams.get('page[cursor]')).toBe('c1');
+    expect(seen[1].searchParams.get('filter')).toBe(seen[0].searchParams.get('filter'));
+    expect(second.map(idOf)).toEqual(Array.from({ length: 100 }, (_, index) => `P${100 + index}`));
+  });
+
   test('a same-second batch over ten times the cap fires across polls, each profile once, instead of failing', async () => {
     const same = '2026-11-11T09:00:00+00:00';
     const seen = stub({
@@ -97,6 +120,7 @@ describe('klaviyo New Profile trigger', () => {
     expect(first).toHaveLength(5000);
     const second = await newProfileTrigger.run(context);
     expect(seen[50].searchParams.get('page[cursor]')).toBe('c50');
+    expect(seen[50].searchParams.get('filter')).toBe(seen[0].searchParams.get('filter'));
     expect(second.map(idOf)).toEqual([...Array.from({ length: 100 }, (_, index) => `P${5000 + index}`), 'LAST_TIE']);
     const third = await newProfileTrigger.run(context);
     expect(third.map(idOf)).toEqual(['LATER']);
@@ -149,6 +173,18 @@ describe('klaviyo New Event trigger', () => {
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });
     await expect(pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: 'P1', now: Date.now() })).rejects.toThrow('boom');
     expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
+  });
+
+  test('a poll that runs out of time stops at the end of the current second and resumes there', async () => {
+    const pages = Array.from({ length: 4 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}`, datetime: `2026-11-11T09:${String(41 + page).padStart(2, '0')}:00+00:00` }));
+    const seen = stub({ replies: pages });
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValueOnce(realNow).mockReturnValue(realNow + 41_000);
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] } } });
+    const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(first).toHaveLength(400);
+    expect(seen).toHaveLength(2);
+    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:42:00+00:00' });
   });
 
   test('a window of more than 2000 events fires them, reads to the end of the last second and resumes there', async () => {

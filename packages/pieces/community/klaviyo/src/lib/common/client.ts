@@ -309,6 +309,7 @@ const MAX_ERROR_TEXT = 500;
 const PROFILE_CHUNK_SIZE = 100;
 
 const POLL_HARD_CAP_FACTOR = 10;
+const POLL_TIME_BUDGET_MS = 40_000;
 
 const POLL_CURSOR_KEY = 'klaviyo_poll_cursor';
 
@@ -540,7 +541,9 @@ async function listAll({ auth, path, query, maxItems, what }: KlaviyoListAllRequ
 
 async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRequest): Promise<KlaviyoPollResult> {
   const saved = await store.get<unknown>(POLL_CURSOR_KEY);
-  const resume = isRecord(saved) && saved['path'] === path && typeof saved['cursor'] === 'string' && typeof saved['boundary'] === 'string' ? { cursor: saved['cursor'], boundary: saved['boundary'] } : undefined;
+  const resume = isRecord(saved) && saved['path'] === path && typeof saved['cursor'] === 'string' && typeof saved['boundary'] === 'string' && typeof saved['since'] === 'string' ? { cursor: saved['cursor'], boundary: saved['boundary'], since: saved['since'] } : undefined;
+  const filterSince = resume?.since ?? since;
+  const deadline = Date.now() + POLL_TIME_BUDGET_MS;
   const items: KlaviyoResource[] = [];
   let cursor: string | null = resume?.cursor ?? null;
   let boundary: string | undefined = resume?.boundary;
@@ -548,7 +551,7 @@ async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRe
     const page: KlaviyoPage = await listPage({
       auth,
       path,
-      query: { filter: `greater-than(${field},${since})`, sort: field, 'page[size]': 100 },
+      query: { filter: `greater-than(${field},${filterSince})`, sort: field, 'page[size]': 100 },
       cursor,
     });
     for (const item of page.items) {
@@ -558,7 +561,7 @@ async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRe
         return { items, resumed: resume !== undefined };
       }
       items.push(item);
-      if (boundary === undefined && items.length >= cap) {
+      if (boundary === undefined && (items.length >= cap || Date.now() >= deadline)) {
         boundary = value;
       }
     }
@@ -567,8 +570,8 @@ async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRe
       return { items, resumed: resume !== undefined };
     }
     cursor = page.next_cursor;
-    if (boundary !== undefined && items.length >= cap * POLL_HARD_CAP_FACTOR) {
-      await store.put(POLL_CURSOR_KEY, { path, cursor, boundary });
+    if (boundary !== undefined && (items.length >= cap * POLL_HARD_CAP_FACTOR || Date.now() >= deadline)) {
+      await store.put(POLL_CURSOR_KEY, { path, cursor, boundary, since: filterSince });
       return { items, resumed: resume !== undefined };
     }
   }
