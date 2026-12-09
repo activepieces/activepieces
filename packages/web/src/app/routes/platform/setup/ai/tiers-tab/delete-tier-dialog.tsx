@@ -142,6 +142,7 @@ function DeleteTierConfirm({
         )
       }
       buttonText={t('Delete tier')}
+      pendingText={t('Deleting…')}
       confirmDisabled={!isLast && replacement === undefined}
       controlId={AdminControl.AI_TIER_DELETE_CONFIRM}
       mutationFn={async () => {

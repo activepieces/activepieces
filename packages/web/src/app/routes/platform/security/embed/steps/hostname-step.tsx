@@ -171,6 +171,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
           )}
           warning={t('This action cannot be undone.')}
           buttonText={t('Update domain')}
+          pendingText={t('Updating…')}
           entityName={t('domain')}
           mutationFn={handleConfirm}
           controlId={AdminControl.EMBEDDING_HOSTNAME_UPDATE_CONFIRM}

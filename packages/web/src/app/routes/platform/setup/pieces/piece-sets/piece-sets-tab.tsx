@@ -151,6 +151,7 @@ export const PieceSetsTab = () => {
             <ConfirmationDeleteDialog
               errorTitle={t("Couldn't delete piece set")}
               buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
               title={t('Delete {name}', { name: row.original.name })}
               entityName={t('Piece Set')}
               controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}

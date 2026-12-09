@@ -279,6 +279,7 @@ const SelectorTabsEditor = ({
               'All your custom tabs and sections will be permanently removed.',
             )}
             buttonText={t('Reset')}
+            pendingText={t('Resetting…')}
             entityName={t('customization')}
             controlId={AdminControl.PIECES_SELECTOR_RESET_CONFIRM}
             mutationFn={async () => {

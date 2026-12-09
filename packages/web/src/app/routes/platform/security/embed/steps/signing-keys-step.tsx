@@ -118,6 +118,7 @@ const SigningKeysList = ({
                 )}
                 entityName={t('Signing Key')}
                 buttonText={t('Delete')}
+                pendingText={t('Deleting…')}
                 mutationFn={async () => {
                   await signingKeyApi.delete(signingKey.id);
                   refetch();

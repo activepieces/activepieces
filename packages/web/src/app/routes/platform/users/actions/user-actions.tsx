@@ -99,6 +99,7 @@ export const UserActions = ({
           )}
           <ConfirmationDeleteDialog
             buttonText={t('Delete')}
+            pendingText={t('Deleting…')}
             errorTitle={
               isInvitation
                 ? t("Couldn't delete invitation")

@@ -511,6 +511,7 @@ function ConfigRow({
         <ConfirmationDeleteDialog
           errorTitle={t("Couldn't delete key")}
           buttonText={t('Delete')}
+          pendingText={t('Deleting…')}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           title={t('Delete {name}', { name: config.name })}

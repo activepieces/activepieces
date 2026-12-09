@@ -112,6 +112,7 @@ const ApiKeysPage = () => {
                     )}
                     entityName={t('API Key')}
                     buttonText={t('Revoke')}
+                    pendingText={t('Revoking…')}
                     controlId={AdminControl.API_KEYS_API_KEY_REVOKE_CONFIRM}
                     mutationFn={async () => {
                       await apiKeyApi.delete(apiKey.id);

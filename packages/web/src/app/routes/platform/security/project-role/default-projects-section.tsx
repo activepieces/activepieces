@@ -166,6 +166,7 @@ function RemoveDefaultProjectButton({
       )}
       entityName={projectName}
       buttonText={t('Remove')}
+      pendingText={t('Removing…')}
       mutationFn={onRemove}
     >
       {removeIconButton({ projectName })}

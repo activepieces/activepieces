@@ -80,6 +80,7 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
         }
         confirmText={confirmationTarget}
         buttonText={t('Delete platform')}
+        pendingText={t('Deleting…')}
         controlId={AdminControl.GENERAL_PLATFORM_DELETE_CONFIRM}
         mutationFn={() => deletePlatform()}
       />

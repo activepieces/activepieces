@@ -118,6 +118,7 @@ export const AllowedDomainsSection = ({
                       })}
                       entityName={domain}
                       buttonText={t('Remove domain')}
+                      pendingText={t('Removing…')}
                       controlId={AdminControl.SSO_ALLOWED_DOMAIN_REMOVE_CONFIRM}
                       contentClassName={adminLayout.dialog.md}
                       keepOpenOnOutsideClick

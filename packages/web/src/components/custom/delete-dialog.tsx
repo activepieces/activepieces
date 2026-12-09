@@ -34,6 +34,7 @@ type ConfirmationDeleteDialogProps = {
   open?: boolean;
   isDanger?: boolean;
   buttonText?: string;
+  pendingText?: string;
   onOpenChange?: (open: boolean) => void;
   onError?: (error: Error) => void;
   warning?: React.ReactNode | string;
@@ -62,6 +63,7 @@ export const ConfirmationDeleteDialog = ({
   isDanger,
   entityName,
   buttonText,
+  pendingText,
   children,
   open,
   onError,
@@ -211,7 +213,7 @@ export const ConfirmationDeleteDialog = ({
             ) : (
               isDanger && <TriangleAlert className="size-4" />
             )}
-            {buttonText || t('Remove')}
+            {isPending && pendingText ? pendingText : buttonText || t('Remove')}
           </Button>
         </DialogFooter>
       </DialogContent>

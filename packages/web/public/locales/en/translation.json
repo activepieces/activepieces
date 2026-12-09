@@ -4288,5 +4288,11 @@
   "Nothing was changed.": "Nothing was changed.",
   "couldntSendInvites": "{count, plural, =1 {Couldn't send invite} other {Couldn't send invites}}",
   "Couldn't update subscription": "Couldn't update subscription",
-  "Check the license key and try again.": "Check the license key and try again."
+  "Check the license key and try again.": "Check the license key and try again.",
+  "Deleting…": "Deleting…",
+  "Revoking…": "Revoking…",
+  "Removing…": "Removing…",
+  "Updating…": "Updating…",
+  "Resetting…": "Resetting…",
+  "Saving…": "Saving…"
 }

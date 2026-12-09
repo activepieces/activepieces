@@ -293,6 +293,7 @@ const DomainRow = ({
                 ? t('Remove and turn off')
                 : t('Remove domain')
             }
+            pendingText={t('Removing…')}
             controlId={AdminControl.SSO_DOMAIN_REMOVE_CONFIRM}
             confirmTestId="sso-domain-remove-confirm"
             contentClassName={adminLayout.dialog.md}

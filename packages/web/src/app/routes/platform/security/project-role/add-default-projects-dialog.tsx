@@ -212,6 +212,7 @@ function AddDefaultProjectsContent({
           })}
           entityName={t('Default projects')}
           buttonText={t('Remove')}
+          pendingText={t('Removing…')}
           mutationFn={() => onSave(selectedIds)}
         />
       </div>

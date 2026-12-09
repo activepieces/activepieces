@@ -491,6 +491,7 @@ export function ConfigDetail({
             <ConfirmationDeleteDialog
               errorTitle={t("Couldn't delete key")}
               buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
               open={deleteOpen}
               onOpenChange={setDeleteOpen}
               title={t('Delete {name}', { name: config.name })}
@@ -555,6 +556,7 @@ export function ConfigDetail({
         entityName={config.name}
         isDanger={false}
         buttonText={t('Save anyway')}
+        pendingText={t('Saving…')}
         showToast={false}
         mutationFn={() => save({ inlineError: true })}
       />

@@ -178,6 +178,7 @@ const SecretManagersPage = () => {
               <ConfirmationDeleteDialog
                 errorTitle={t("Couldn't delete connection")}
                 buttonText={t('Delete')}
+                pendingText={t('Deleting…')}
                 title={t('Delete Connection')}
                 message={t(
                   'Are you sure you want to delete this secret manager connection?',

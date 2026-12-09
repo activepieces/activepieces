@@ -24,6 +24,7 @@ export function TurnOnPersonalProjectsDialog({
       title={t('Turn on personal projects?')}
       message={t('New members get their own personal project when they join.')}
       buttonText={t('Turn on')}
+      pendingText={t('Turning on…')}
       confirmVariant="default"
       mutationFn={() => onConfirm({ createForExistingMembers })}
       body={
@@ -88,6 +89,7 @@ export function TurnOffPersonalProjectsDialog({
         </Alert>
       }
       buttonText={t('Turn off')}
+      pendingText={t('Turning off…')}
       mutationFn={onConfirm}
     />
   );

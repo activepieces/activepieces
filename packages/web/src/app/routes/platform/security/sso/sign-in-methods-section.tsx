@@ -270,6 +270,7 @@ export const SignInMethodsSection = ({
           emailDomains: emailDomains ?? [],
         })}
         buttonText={samlChange.enable ? t('Turn on') : t('Turn off')}
+        pendingText={samlChange.enable ? t('Turning on…') : t('Turning off…')}
         confirmVariant={samlChange.enable ? 'default' : 'destructive'}
         warning={
           !samlChange.enable && samlIsLastMethod ? (
@@ -334,6 +335,7 @@ export const SignInMethodsSection = ({
           )
         }
         buttonText={googleChange.enable ? t('Turn on') : t('Turn off')}
+        pendingText={googleChange.enable ? t('Turning on…') : t('Turning off…')}
         confirmVariant={googleChange.enable ? 'default' : 'destructive'}
         warning={
           !googleChange.enable && googleIsLastMethod ? (
@@ -370,6 +372,7 @@ export const SignInMethodsSection = ({
           scopedToDomains: cloud,
         })}
         buttonText={emailChange.enable ? t('Turn on') : t('Turn off')}
+        pendingText={emailChange.enable ? t('Turning on…') : t('Turning off…')}
         confirmVariant={emailChange.enable ? 'default' : 'destructive'}
         warning={
           !emailChange.enable && emailIsLastMethod ? (

@@ -144,6 +144,7 @@ const PlatformTemplatesPage = () => {
             <ConfirmationDeleteDialog
               errorTitle={t("Couldn't delete templates")}
               buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
               title={t('Delete Templates')}
               message={t(
                 'Are you sure you want to delete the selected templates?',
