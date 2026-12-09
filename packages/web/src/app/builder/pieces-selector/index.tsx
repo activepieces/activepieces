@@ -36,7 +36,6 @@ import { authenticationSession } from '@/lib/authentication-session';
 
 import { AITabContent } from './ai-tab-content';
 import { ApprovalsTabContent } from './approvals-tab-content';
-import { ExploreTabContent } from './explore-tab-content';
 import { PiecesCardList } from './pieces-card-list';
 
 const getTabsList = (
@@ -237,7 +236,6 @@ const PieceSelectorContent = ({
                 height: listHeight + 'px',
               }}
             >
-              <ExploreTabContent operation={operation} />
               <AITabContent operation={operation} />
               <ApprovalsTabContent operation={operation} />
 
