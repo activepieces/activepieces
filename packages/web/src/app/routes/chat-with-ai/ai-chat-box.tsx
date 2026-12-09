@@ -412,6 +412,27 @@ function ChatBoxContent({
 
   const hasConversations = useHasConversations();
 
+  const loadingReason = historyLoading ? t('Loading…') : undefined;
+  const reloadText = t('Load this chat again before you reply.');
+  const sendBlock = historyFailed
+    ? {
+        note: {
+          text: reloadText,
+          action: { label: t('Reload'), onClick: reloadHistory },
+        },
+        reason: reloadText,
+      }
+    : pickUnavailable
+    ? {
+        note: {
+          text: t(
+            'Your model is no longer offered. Pick another model to send.',
+          ),
+        },
+        reason: loadingReason ?? t('Pick another model to continue'),
+      }
+    : { note: null, reason: loadingReason };
+
   if (gate === 'loading') {
     return <MessageSkeletons />;
   }
@@ -602,29 +623,8 @@ function ChatBoxContent({
                 />
               ) : null
             }
-            blockedNote={
-              historyFailed
-                ? {
-                    text: t('Load this chat again before you reply.'),
-                    action: { label: t('Reload'), onClick: reloadHistory },
-                  }
-                : pickUnavailable
-                ? {
-                    text: t(
-                      'Your model is no longer offered. Pick another model to send.',
-                    ),
-                  }
-                : null
-            }
-            sendBlockedReason={
-              historyFailed
-                ? t('Load this chat again before you reply.')
-                : historyLoading
-                ? t('Loading…')
-                : pickUnavailable
-                ? t('Pick another model to continue')
-                : undefined
-            }
+            blockedNote={sendBlock.note}
+            sendBlockedReason={sendBlock.reason}
             lastAssistantMessage={lastAssistantMessage}
             lastMessageId={lastMessage?.id}
             placeholder={

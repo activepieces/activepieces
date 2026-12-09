@@ -1,11 +1,11 @@
 import { t } from 'i18next';
-import { LucideIcon, X } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { DismissButton } from '@/features/chat/components/note-strip';
 import { chatFileUtils } from '@/features/chat/lib/chat-file-utils';
-import { focusRing } from '@/features/chat/lib/focus-ring';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
@@ -56,17 +56,7 @@ export function ComposerFileChip({
           {kind.label} · {chatFileUtils.formatSize({ bytes: file.size })}
         </span>
       </div>
-      <button
-        type="button"
-        aria-label={t('Remove file')}
-        onClick={onRemove}
-        className={cn(
-          'flex size-6 shrink-0 items-center justify-center rounded-md text-gray-10 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12',
-          focusRing,
-        )}
-      >
-        <X className="size-3" />
-      </button>
+      <DismissButton label={t('Remove file')} onClick={onRemove} />
     </motion.div>
   );
 }

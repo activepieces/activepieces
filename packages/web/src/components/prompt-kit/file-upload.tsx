@@ -15,8 +15,6 @@ import { cn } from '@/lib/utils';
 type FileUploadContextValue = {
   isDragging: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  multiple?: boolean;
-  disabled?: boolean;
 };
 
 const FileUploadContext = createContext<FileUploadContextValue | null>(null);
@@ -116,9 +114,7 @@ function FileUpload({
   };
 
   return (
-    <FileUploadContext.Provider
-      value={{ isDragging, inputRef, multiple, disabled }}
-    >
+    <FileUploadContext.Provider value={{ isDragging, inputRef }}>
       <input
         type="file"
         ref={inputRef}

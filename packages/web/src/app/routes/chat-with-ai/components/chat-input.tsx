@@ -123,18 +123,29 @@ export function ChatInput({
   const caretToEndRef = useRef(false);
   const activeQueued = queued?.chatSession === chatSession ? queued : null;
 
+  const reportHasInput = useCallback(
+    (text: string) => {
+      const hasInput = text.trim().length > 0;
+      if (hasInput === lastHasInputRef.current) return;
+      lastHasInputRef.current = hasInput;
+      onInputChange?.(hasInput);
+    },
+    [onInputChange],
+  );
+
   const handleValueChange = useCallback(
     (v: string) => {
       setValue(v);
       setNotice((current) => (current === 'heldForCard' ? null : current));
-      const hasInput = v.trim().length > 0;
-      if (hasInput !== lastHasInputRef.current) {
-        lastHasInputRef.current = hasInput;
-        onInputChange?.(hasInput);
-      }
+      reportHasInput(v);
     },
-    [onInputChange],
+    [reportHasInput],
   );
+
+  const updateFocus = (next: boolean) => {
+    setFocused(next);
+    onFocusChange?.(next);
+  };
 
   useImperativeHandle(
     ref,
@@ -187,8 +198,7 @@ export function ChatInput({
   });
 
   const beginListening = () => {
-    setFocused(false);
-    onFocusChange?.(false);
+    updateFocus(false);
     startRecording();
   };
 
@@ -221,20 +231,13 @@ export function ChatInput({
   const putBack = useCallback(
     (item: Draft) => {
       caretToEndRef.current = true;
-      setValue((current) => {
-        const joined = [item.text, current]
-          .filter((part) => part.length > 0)
-          .join('\n');
-        const hasInput = joined.trim().length > 0;
-        if (hasInput !== lastHasInputRef.current) {
-          lastHasInputRef.current = hasInput;
-          onInputChange?.(hasInput);
-        }
-        return joined;
-      });
+      setValue((current) =>
+        [item.text, current].filter((part) => part.length > 0).join('\n'),
+      );
+      if (item.text.trim().length > 0) reportHasInput(item.text);
       setAttachedFiles((prev) => [...item.files, ...prev]);
     },
-    [onInputChange],
+    [reportHasInput],
   );
 
   const restoreQueued = useCallback(
@@ -331,17 +334,15 @@ export function ChatInput({
   ]);
 
   const handleFilesAdded = useCallback((files: File[]) => {
-    const { accepted, refused } = files.reduce<{
-      accepted: File[];
-      refused: RefusedFile[];
-    }>(
-      (acc, file) => {
-        const reason = chatFileUtils.refusalOf({ file });
-        return isNil(reason)
-          ? { ...acc, accepted: [...acc.accepted, file] }
-          : { ...acc, refused: [...acc.refused, { name: file.name, reason }] };
-      },
-      { accepted: [], refused: [] },
+    const checked = files.map((file) => ({
+      file,
+      reason: chatFileUtils.refusalOf({ file }),
+    }));
+    const accepted = checked
+      .filter(({ reason }) => isNil(reason))
+      .map(({ file }) => file);
+    const refused = checked.flatMap(({ file, reason }): RefusedFile[] =>
+      isNil(reason) ? [] : [{ name: file.name, reason }],
     );
     if (refused.length > 0) showRefused({ refused });
     setAttachedFiles((prev) => [...prev, ...accepted]);
@@ -413,7 +414,6 @@ export function ChatInput({
         onFilesAdded={handleFilesAdded}
         dropZone={dropZone}
         accept={chatFileUtils.ACCEPT}
-        multiple
       >
         <ComposerSurface
           boxRef={boxRef}
@@ -452,14 +452,8 @@ export function ChatInput({
               autoFocus={returnToTextarea || (autoFocus ?? !minimalUntilFocus)}
               placeholder={placeholder}
               compact={!showToolbar}
-              onFocus={() => {
-                setFocused(true);
-                onFocusChange?.(true);
-              }}
-              onBlur={() => {
-                setFocused(false);
-                onFocusChange?.(false);
-              }}
+              onFocus={() => updateFocus(true)}
+              onBlur={() => updateFocus(false)}
             />
           )}
           {showToolbar && (
@@ -469,7 +463,7 @@ export function ChatInput({
                   <button
                     type="button"
                     aria-label={t('Attach files')}
-                    className={cn(ICON_BUTTON_CLASS, 'hover:bg-gray-3')}
+                    className={ICON_BUTTON_CLASS}
                   >
                     <Paperclip className="size-4" />
                   </button>
@@ -496,7 +490,6 @@ export function ChatInput({
                     onClick={beginListening}
                     className={cn(
                       ICON_BUTTON_CLASS,
-                      'hover:bg-gray-3',
                       !isVoiceSupported && 'invisible',
                     )}
                   >
@@ -594,7 +587,7 @@ function ComposerTextarea({
       placeholder={dragging ? t('Drop files here') : placeholder}
       className={cn(
         INPUT_AREA_CLASS,
-        'resize-none rounded-none border-none px-1.75 py-0 pt-1.5 placeholder:text-gray-9',
+        'resize-none rounded-none border-none py-0 pt-1.5 placeholder:text-gray-9',
         compact && 'min-h-6',
       )}
       {...props}
@@ -604,7 +597,7 @@ function ComposerTextarea({
 
 const INPUT_AREA_CLASS = 'min-h-11 px-1.75 pt-1.5 text-base leading-5.5';
 const ICON_BUTTON_CLASS = cn(
-  'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
+  'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
   focusRing,
 );
 const COMPOSER_MAX_HEIGHT_PX = 182;
