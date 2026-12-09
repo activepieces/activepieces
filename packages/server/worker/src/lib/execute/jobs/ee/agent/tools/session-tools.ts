@@ -3,7 +3,7 @@ import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-util
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { asSchema, FlexibleSchema, jsonSchema, JSONSchema7, tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
-import { AgentEventEmitter, GateDecision, gateNoResponseMessage, plainJsonSchema, TaintState, toolHasExecute } from './tool-primitives'
+import { AgentEventEmitter, GateDecision, gateNoResponseMessage, plainJsonSchema, QUESTION_ICON_NAMES, TaintState, toolHasExecute } from './tool-primitives'
 
 export function createLocalTools({ onSetProjectContext, projects }: {
     onSetProjectContext: (projectId: string | null) => Promise<{ success: boolean, error?: string }>
@@ -242,11 +242,12 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
     }
     const tools: ToolSet = {
         ap_set_build_plan: tool({
-            description: 'The live build card for a brand-new automation, whatever starts it (silent, internal — no thinking status). Use it only while following the build_flow guide; never for a one-time task, a lookup, an answer or a small edit to an existing automation. When the solution is several flows, give each flow one row and set its flowName, then pass that row\'s id as planStepId when you build the flow. Call it once with phase "detecting", flowName, tagline and every step "pending" before building. Later calls only need what changed (usually just phase): any field you leave out keeps the card\'s current value. Send each update alongside the next step\'s real tool calls instead of as a step on its own, and set phase done or failed only after the result that decides it has come back.',
+            description: 'The live build card for a brand-new automation, whatever starts it (silent, internal — no thinking status). Use it only while following the build_flow guide; never for a one-time task, a lookup, an answer or a small edit to an existing automation. When the solution is several flows, give each flow one row and set its flowName, then pass that row\'s id as planStepId when you build the flow. Call it once with phase "detecting", flowName, tagline, iconName and every step "pending" before building. Later calls only need what changed (usually just phase): any field you leave out keeps the card\'s current value. Send each update alongside the next step\'s real tool calls instead of as a step on its own, and set phase done or failed only after the result that decides it has come back.',
             inputSchema: z.object({
                 phase: z.enum(['detecting', 'building', 'testing', 'done', 'failed']).optional().describe('"detecting" = just decided to build (celebrate); "building" = constructing steps; "testing" = running test cases; "done" = built & verified; "failed" = gave up. Left out, the card starts at "detecting" and later keeps its phase.'),
                 flowName: z.string().optional().describe('Human-readable automation name shown on the card. Required on the first call; omit later to keep it.'),
                 tagline: z.string().optional().describe('A big, bold, fun marketing-style headline about the specific manual work this automation kills — casual and celebratory, max ~7 words, no period. Make it about THIS user\'s task, not generic. E.g. "Say goodbye to copy-pasting leads", "No more chasing invoices by hand", "Never sort support emails again". Required on the first call; omit later to keep it.'),
+                iconName: z.string().optional().describe(`The single icon that best represents this automation's business case, shown as a playful doodle on the card. Pick the closest match to the task — e.g. mail/email triage, dollar-sign or credit-card for invoices/payments, users for CRM/leads, calendar or calendar-clock for scheduling, bot for AI work, bar-chart or pie-chart for reporting, truck or package for logistics/orders, message-square for chat/Slack, file-text for documents, bell for alerts. Required on the first call; omit later to keep it. Allowed names: ${QUESTION_ICON_NAMES}`),
                 flowId: z.string().optional().describe('Filled in from the built flows; set it only to point the card at a different flow, e.g. a solution\'s entry flow.'),
                 steps: z.array(z.object({
                     id: z.string().describe('Stable id you reuse across updates, e.g. "trigger", "classify", "route"'),
@@ -258,11 +259,12 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
             execute: async (input) => {
                 const flowName = input.flowName ?? currentPlan?.flowName
                 const tagline = input.tagline ?? currentPlan?.tagline
+                const iconName = input.iconName ?? currentPlan?.iconName
                 const sentRows = isNil(input.steps) || input.steps.length === 0 ? undefined : input.steps
                 const rows = isNil(sentRows)
                     ? (plannedRows.length > 0 || builtFlows.size > 0 ? plannedRows : undefined)
                     : mergeRows({ current: plannedRows, sent: sentRows })
-                if (isNil(flowName) || isNil(tagline) || isNil(rows)) {
+                if (isNil(flowName) || isNil(tagline) || isNil(iconName) || isNil(rows)) {
                     return { ok: false, error: FIRST_CARD_FIELDS_NOTE }
                 }
                 const event: BuildPlanEvent = {
@@ -270,6 +272,7 @@ export function createBuildPlanTools({ eventEmitter, getProjectId }: {
                     phase: input.phase ?? currentPlan?.phase ?? (builtFlows.size > 0 ? 'building' : 'detecting'),
                     flowName,
                     tagline,
+                    iconName,
                     steps: rows.map(({ id, label, status, flowName: rowFlowName }) => ({ id, label, status, ...spreadIfDefined('flowName', rowFlowName) })),
                     updatedAt: new Date().toISOString(),
                     ...spreadIfDefined('flowId', input.flowId ?? currentPlan?.flowId),
@@ -479,8 +482,8 @@ function readableLabel(name: string): string {
 }
 
 const REPEATED_CALL_NOTE = 'Same call as before, same answer. Change where, search or offset.'
-const FIRST_CARD_FIELDS_NOTE = 'No build card is showing yet, so this first call needs flowName, tagline and steps. Send them all once; later calls only need what changed.'
-const MISSING_CARD_NOTE = 'No build card is showing. Call ap_set_build_plan now with phase "building", a short flowName and tagline; its rows fill in from what you build.'
+const FIRST_CARD_FIELDS_NOTE = 'No build card is showing yet, so this first call needs flowName, tagline, iconName and steps. Send them all once; later calls only need what changed.'
+const MISSING_CARD_NOTE = 'No build card is showing. Call ap_set_build_plan now with phase "building", a short flowName, tagline and iconName; its rows fill in from what you build.'
 
 const NO_PLAN_STEP = 'none'
 const FLOW_CREATING_TOOLS = new Set(['ap_build_flow', 'ap_create_flow'])

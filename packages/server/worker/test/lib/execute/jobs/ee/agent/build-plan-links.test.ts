@@ -5,7 +5,7 @@ import { agentWorkerTools } from '../../../../../../src/lib/execute/jobs/ee/agen
 import { buildPlanSync } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/session-tools'
 
 const CALL = { toolCallId: 'call_1', messages: [], abortSignal: new AbortController().signal, context: undefined }
-const PLAN: BuildPlanEvent = { buildId: 'b1', phase: 'building', flowName: 'Sales', tagline: 'No more copy-paste', updatedAt: '2026-12-08T00:00:00.000Z', steps: [] }
+const PLAN: BuildPlanEvent = { buildId: 'b1', phase: 'building', flowName: 'Sales', tagline: 'No more copy-paste', iconName: 'mail', updatedAt: '2026-12-08T00:00:00.000Z', steps: [] }
 const flowResult = (flowId: string, name: string, ok = true) => ({ structuredContent: { flowId, displayName: name, flowSteps: [{ displayName: 'Step', state: ok ? 'ok' : 'problem' }] } })
 const built = (flowId: string, name: string) => {
     const flow = buildPlanSync.builtFlowOf({ result: flowResult(flowId, name) })
@@ -22,7 +22,7 @@ function session(rows: { id: string, label: string, status: 'pending', flowName?
     const buildPlan = agentWorkerTools.createBuildPlanTools({ eventEmitter: { emitBuildPlan: (plan: BuildPlanEvent) => plans.push(plan) } as never, getProjectId: () => null })
     const setPlan = (input: Record<string, unknown>) => buildPlan.tools['ap_set_build_plan'].execute?.(input, CALL)
     const build = (flowId: string, name: string, planStepId?: string, ok = true) => buildPlan.onFlowToolResult({ toolName: 'ap_build_flow', input: planStepId === undefined ? {} : { planStepId }, result: flowResult(flowId, name, ok) })
-    return { ...buildPlan, plans, setPlan, build, start: () => setPlan({ phase: 'building', flowName: 'Sales', tagline: 't', steps: rows }), last: () => plans.at(-1) }
+    return { ...buildPlan, plans, setPlan, build, start: () => setPlan({ phase: 'building', flowName: 'Sales', tagline: 't', iconName: 'mail', steps: rows }), last: () => plans.at(-1) }
 }
 
 describe('build card rows link to flows by plan step id', () => {

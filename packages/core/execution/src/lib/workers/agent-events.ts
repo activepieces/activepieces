@@ -90,6 +90,7 @@ export type BuildPlanEvent = {
     flowId?: string
     flowName?: string
     tagline?: string
+    iconName?: string
     projectId?: string
     phase: BuildPlanPhase
     steps: BuildPlanStep[]
