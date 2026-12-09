@@ -25,12 +25,13 @@ test.describe('Connection step', { tag: '@feature:connections' }, () => {
     });
 
     await test.step('Call the webhook flow through a new connection', async () => {
+      const propsUseTheConnection = builderPage.waitForPropsThatMention(echo.webhookUrl);
       const connectionId = await builderPage.createConnection({
         name: e2eFlows.uniqueName('connection'),
         fields: { 'Base URL': echo.webhookUrl, 'API Key': apiKey },
       });
       cleanup.track({ resource: 'app-connections', id: connectionId });
-      await builderPage.expectTextInputText({ name: 'URL', text: echo.webhookUrl });
+      await propsUseTheConnection;
       await builderPage.setTextInput({ name: 'URL', value: '/' });
       await builderPage.testStep();
     });
