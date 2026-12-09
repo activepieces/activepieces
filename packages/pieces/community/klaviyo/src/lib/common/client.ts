@@ -423,15 +423,76 @@ async function request({ authorization, method, path, query, body, revision = KL
 }
 
 async function sendOnce({ request, dispatcher, method, path }: { request: HttpRequest; dispatcher: unknown; method: HttpMethod; path: string }): Promise<RawResponse> {
+  const watched = await watchRetryAfter(dispatcher);
   try {
-    const response = await httpClient.sendRequest<string>(request, { dispatcher });
+    const response = await httpClient.sendRequest<string>(request, { dispatcher: watched.dispatcher });
     return { status: response.status, body: parseText(response.body), retryAfter: retryAfterSeconds(response.headers?.['retry-after']) };
   } catch (error) {
     if (error instanceof HttpError) {
-      return { status: error.response.status, body: parseText(error.response.body), retryAfter: undefined };
+      return { status: error.response.status, body: parseText(error.response.body), retryAfter: retryAfterSeconds(watched.retryAfter()) };
     }
     throw transportError({ method, path, error });
   }
+}
+
+type ComposableDispatcher = { compose: (interceptor: (dispatch: DispatchFn) => DispatchFn) => unknown };
+
+type DispatchFn = (options: unknown, handler: unknown) => boolean;
+
+function isComposable(value: unknown): value is ComposableDispatcher {
+  return isRecord(value) && typeof value['compose'] === 'function';
+}
+
+async function watchRetryAfter(dispatcher: unknown): Promise<{ dispatcher: unknown; retryAfter: () => string | undefined }> {
+  let seen: string | undefined;
+  const record = (value: unknown): void => {
+    seen = Array.isArray(value) ? String(value[0]) : typeof value === 'string' ? value : seen;
+  };
+  if (!isComposable(dispatcher)) {
+    return { dispatcher, retryAfter: () => seen };
+  }
+  const watchedDispatcher = dispatcher.compose((dispatch) => (options, handler) => dispatch(options, retryAfterHandler({ handler, record })));
+  return { dispatcher: watchedDispatcher, retryAfter: () => seen };
+}
+
+function retryAfterHandler({ handler, record }: { handler: unknown; record: (value: unknown) => void }): unknown {
+  if (!isRecord(handler)) {
+    return handler;
+  }
+  return new Proxy(handler, {
+    get(target, property) {
+      const value: unknown = Reflect.get(target, property, target);
+      if (typeof value !== 'function') {
+        return value;
+      }
+      if (property === 'onResponseStart') {
+        return (...args: unknown[]) => {
+          const headers = args[2];
+          record(isRecord(headers) ? headers['retry-after'] : undefined);
+          return value.apply(target, args);
+        };
+      }
+      if (property === 'onHeaders') {
+        return (...args: unknown[]) => {
+          record(rawHeaderValue({ rawHeaders: args[1], name: 'retry-after' }));
+          return value.apply(target, args);
+        };
+      }
+      return value.bind(target);
+    },
+  });
+}
+
+function rawHeaderValue({ rawHeaders, name }: { rawHeaders: unknown; name: string }): string | undefined {
+  if (!Array.isArray(rawHeaders)) {
+    return undefined;
+  }
+  for (let index = 0; index + 1 < rawHeaders.length; index += 2) {
+    if (String(rawHeaders[index]).toLowerCase() === name) {
+      return String(rawHeaders[index + 1]);
+    }
+  }
+  return undefined;
 }
 
 function parseText(value: unknown): unknown {

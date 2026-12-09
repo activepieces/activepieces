@@ -163,3 +163,20 @@ describe('resourcesOf', () => {
     expect(list.links).toEqual({ self: 'https://a.klaviyo.com/api/lists/L1/' });
   });
 });
+
+describe('Retry-After on a 429', () => {
+  test('a throttled GET waits the Retry-After Klaviyo sends, read through the TLS dispatcher', async () => {
+    const { MockAgent } = await import('undici');
+    const agent = new MockAgent();
+    agent.disableNetConnect();
+    const pool = agent.get('https://a.klaviyo.com');
+    pool.intercept({ path: '/api/lists', method: 'GET' }).reply(429, { errors: [{ detail: 'slow down' }] }, { headers: { 'retry-after': '7' } });
+    pool.intercept({ path: '/api/lists', method: 'GET' }).reply(200, { data: [] });
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(agent);
+    const sleep = vi.spyOn(klaviyoTransport, 'sleep').mockResolvedValue(undefined);
+    const response = await klaviyoApi.request({ authorization: 'Klaviyo-API-Key pk_test', method: HttpMethod.GET, path: '/lists' });
+    expect(response.status).toBe(200);
+    expect(sleep).toHaveBeenCalledWith(7000);
+    await agent.close();
+  });
+});
