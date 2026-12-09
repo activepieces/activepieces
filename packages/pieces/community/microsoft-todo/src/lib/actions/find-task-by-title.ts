@@ -12,14 +12,14 @@ export const findTaskByTitleAction = createAction({
 	outputSchema: findTaskByTitleOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find Task',
-	description: 'Finds tasks by title.',
+	description: 'Finds tasks whose title matches the text.',
 	audience: 'human',
 	aiMetadata: { description: 'Search a specific Microsoft To Do task list for tasks whose title matches the given text and return all matches. The match mode is configurable — contains (default), starts-with, or exact. Use to resolve a task id from its title before reading, updating, completing, or deleting it. Requires a task list id; read-only and idempotent.', idempotent: true },
 	props: {
 		task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
 			displayName: 'Task List',
-			description: 'Select a specific task list to search within.',
+			description: 'The list to search.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -30,14 +30,14 @@ export const findTaskByTitleAction = createAction({
 			},
 		}),
 		title: Property.ShortText({
-			displayName: 'Task Title',
-			description: 'The title (or partial title) of the task to find.',
+			displayName: 'Title',
+			description: 'Text to look for in task titles.',
+			placeholder: 'groceries',
 			required: true,
 		}),
 
 		match_type: Property.StaticDropdown({
 			displayName: 'Match Type',
-			description: 'How to match the task title.',
 			required: false,
 			defaultValue: 'contains',
 			options: {
@@ -49,23 +49,28 @@ export const findTaskByTitleAction = createAction({
 			},
 		}),
 	},
+	propertyGroups: [
+		{ key: 'list', display: 'section', label: 'List to Search', icon: 'inbox', props: ['task_list_id'] },
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['title', 'match_type'] },
+	],
 	async run(context) {
 		const { auth, propsValue } = context;
 		const { title, task_list_id, match_type } = propsValue;
 
 		const client = createTodoClient(auth);
+		const escapedTitle = title.replace(/'/g, "''");
 
 		let titleFilterString = '';
 		switch (match_type) {
 			case 'startsWith':
-				titleFilterString = `startsWith(title, '${title}')`;
+				titleFilterString = `startsWith(title, '${escapedTitle}')`;
 				break;
 			case 'exact':
-				titleFilterString = `title eq '${title}'`;
+				titleFilterString = `title eq '${escapedTitle}'`;
 				break;
 			case 'contains':
 			default:
-				titleFilterString = `contains(title, '${title}')`;
+				titleFilterString = `contains(title, '${escapedTitle}')`;
 				break;
 		}
 

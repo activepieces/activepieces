@@ -9,7 +9,7 @@ export const listCollectionsAction = createAction({
 	name: 'list_collections',
 	outputSchema: listCollectionsOutputSchema,
 	classification: 'SEARCH',
-	description: 'List all collections in a site',
+	description: 'Lists the CMS collections on a site.',
 	displayName: 'List Collections',
 	audience: 'human',
 	aiMetadata: { description: 'Lists all CMS collections within a given Webflow site, identified by site ID, returning their IDs and metadata. Use to discover a collection ID before reading, creating, or updating collection items. Read-only and idempotent.', idempotent: true },

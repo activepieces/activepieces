@@ -23,27 +23,39 @@ export const xeroFindItem = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.itemEnvelope,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['tenant_id', 'search_by', 'value', 'order'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     search_by: Property.StaticDropdown({
       displayName: 'Search By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Code (exact)', value: 'CODE' },
-          { label: 'Name (exact)', value: 'NAME' },
+          { label: 'Code', value: 'CODE', description: 'Exact match', icon: 'tag' },
+          { label: 'Name', value: 'NAME', description: 'Exact match', icon: 'text' },
         ],
       },
       defaultValue: 'CODE',
     }),
     value: Property.ShortText({
       displayName: 'Value',
-      description: 'Item Code or Name (exact match).',
+      description: "The item's exact code or name.",
+      placeholder: 'WIDGET-01',
       required: true,
     }),
     order: Property.ShortText({
-      displayName: 'Order (optional)',
-      description: 'e.g. Name or Name DESC',
+      displayName: 'Sort By',
+      description: 'A field name, optionally with DESC.',
+      placeholder: 'Name DESC',
       required: false,
     }),
   },

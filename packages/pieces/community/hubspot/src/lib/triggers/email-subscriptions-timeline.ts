@@ -8,7 +8,6 @@ import {
 	QueryParams,
 } from '@activepieces/pieces-common';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
-import { hubspotPolling } from '../common/polling';
 import {
 	AppConnectionValueForAuthProperty,
 	createTrigger,
@@ -83,7 +82,7 @@ export const newEmailSubscriptionsTimelineTrigger = createTrigger({
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await pollingHelper.poll(polling, context);
