@@ -22,7 +22,7 @@ export function RefreshFailedNote({
       <TriangleAlert
         className={cn(
           'size-4 shrink-0',
-          statusColors.of(DataFetchStatus.LOAD_FAILED).text,
+          statusColors.of(DataFetchStatus.REFRESH_FAILED).text,
         )}
       />
       {t("Couldn't refresh. Showing data from {time}", { time })}

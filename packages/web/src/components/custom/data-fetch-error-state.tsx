@@ -29,6 +29,7 @@ export function DataFetchErrorState({
   };
 
   const title = t("Couldn't load {entity}", { entity });
+  const isSection = variant === 'section';
 
   if (variant === 'inline') {
     return (
@@ -67,26 +68,30 @@ export function DataFetchErrorState({
       role="alert"
       className={cn(
         'flex w-full flex-col items-center justify-center gap-2 px-4 py-10 text-center',
+        { 'py-6': isSection },
         className,
       )}
     >
       <div
         className={cn(
-          'flex size-10 items-center justify-center rounded-xl',
+          'flex items-center justify-center',
+          isSection ? 'size-8 rounded-lg' : 'size-10 rounded-xl',
           colors.background,
           colors.text,
         )}
       >
-        <TriangleAlert className="size-5" />
+        <TriangleAlert className={isSection ? 'size-4' : 'size-5'} />
       </div>
-      <p className="text-lg font-semibold">{title}</p>
+      <p className={cn('font-semibold', isSection ? 'text-base' : 'text-lg')}>
+        {title}
+      </p>
       {onRetry && (
         <Button
           data-testid="data-fetch-error-retry"
           type="button"
           variant="outline"
           size="sm"
-          className="mt-2"
+          className={isSection ? 'mt-1' : 'mt-2'}
           loading={isRetrying}
           onClick={handleRetry}
         >
@@ -101,6 +106,6 @@ export function DataFetchErrorState({
 type DataFetchErrorStateProps = {
   entity: string;
   onRetry?: () => unknown;
-  variant?: 'block' | 'inline';
+  variant?: 'block' | 'section' | 'inline';
   className?: string;
 };

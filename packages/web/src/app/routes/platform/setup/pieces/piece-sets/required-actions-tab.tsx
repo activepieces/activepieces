@@ -147,6 +147,7 @@ export function RequiredActionsTab({ pieceSet }: { pieceSet: PieceSet }) {
           </div>
         ) : isLoadingError ? (
           <DataFetchErrorState
+            variant="section"
             entity={t('required actions')}
             onRetry={refetch}
             className={adminSurface.card}

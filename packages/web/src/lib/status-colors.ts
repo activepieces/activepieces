@@ -75,6 +75,7 @@ function colorsOf(status: Status): StatusColors {
     case SaveBarStatus.UNSAVED:
     case MemberStatus.INVITED:
     case DataFetchStatus.LOAD_FAILED:
+    case DataFetchStatus.REFRESH_FAILED:
       return WARNING;
     case SaveBarStatus.LOCKED:
     case StepNodeBadgeStatus.TESTING:

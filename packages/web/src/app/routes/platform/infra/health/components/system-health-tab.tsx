@@ -197,6 +197,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       </Alert>
       {isLoadingError ? (
         <DataFetchErrorState
+          variant="section"
           entity={t('system health')}
           onRetry={refetch}
           className={adminSurface.card}

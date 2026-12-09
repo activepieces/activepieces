@@ -347,52 +347,52 @@ function CapabilityForm({
                   <FormLabel>
                     {isEmbeddings ? t('Embedding model') : t('Image model')}
                   </FormLabel>
-                  {isModelsError ? (
-                    <DataFetchErrorState
-                      variant="inline"
-                      entity={t('models')}
-                      onRetry={refetchModels}
-                    />
-                  ) : (
-                    <Select
-                      key={source}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
-                      <FormControl>
-                        <SelectTrigger data-testid="ai-capability-model">
-                          <SelectValue placeholder={t('Choose a model')}>
-                            {selectedModel && (
-                              <span className="flex min-w-0 items-baseline gap-2">
-                                <span className="truncate">
-                                  {selectedModel.name}
-                                </span>
-                                {selectedModel.name !== selectedModel.id && (
-                                  <span className="truncate text-xs text-gray-11">
-                                    {selectedModel.id}
-                                  </span>
-                                )}
+                  <Select
+                    key={source}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="ai-capability-model">
+                        <SelectValue placeholder={t('Choose a model')}>
+                          {selectedModel && (
+                            <span className="flex min-w-0 items-baseline gap-2">
+                              <span className="truncate">
+                                {selectedModel.name}
                               </span>
-                            )}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {modelOptions.map((model) => (
-                          <SelectItem key={model.id} value={model.id}>
-                            <span className="flex flex-col">
-                              <span>{model.name}</span>
-                              {model.name !== model.id && (
-                                <span className="text-xs text-gray-11">
-                                  {model.id}
+                              {selectedModel.name !== selectedModel.id && (
+                                <span className="truncate text-xs text-gray-11">
+                                  {selectedModel.id}
                                 </span>
                               )}
                             </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
+                          )}
+                        </SelectValue>
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
+                      {modelOptions.map((model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          <span className="flex flex-col">
+                            <span>{model.name}</span>
+                            {model.name !== model.id && (
+                              <span className="text-xs text-gray-11">
+                                {model.id}
+                              </span>
+                            )}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
