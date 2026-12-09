@@ -6,8 +6,14 @@ import {
   CreateAIProviderRequest,
   UpdateAIProviderRequest,
 } from '@activepieces/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { AxiosError } from 'axios';
+import { t } from 'i18next';
 
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -83,31 +89,26 @@ export const aiProviderMutations = {
         onSuccess();
       },
       onError,
+      meta: { success: { verb: 'refreshed', name: t('Models') } },
     });
   },
-  useDeleteAiProvider: ({
-    onSuccess,
-    onError,
-  }: {
-    onSuccess: () => void;
-    onError?: (
-      error: AxiosError<{ message?: string; params?: { message: string } }>,
-    ) => void;
-  }) => {
+  useDeleteAiProvider: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationFn: (providerId: string) => aiProviderApi.delete(providerId),
       onSuccess,
-      onError,
+      meta: { inlineError: true },
     });
   },
   useUpdateAiProvider: ({
     onSuccess,
     onError,
+    meta,
   }: {
     onSuccess: () => void;
     onError?: (
       error: AxiosError<{ message?: string; params?: { message: string } }>,
     ) => void;
+    meta?: MutationMeta;
   }) => {
     return useMutation({
       mutationFn: ({
@@ -119,6 +120,13 @@ export const aiProviderMutations = {
       }) => aiProviderApi.update(providerId, request),
       onSuccess,
       onError,
+      meta: {
+        ...meta,
+        success: ({ request }: { request: UpdateAIProviderRequest }) => ({
+          verb: 'saved',
+          name: request.displayName,
+        }),
+      },
     });
   },
   useUpsertAiProvider: ({
@@ -143,6 +151,12 @@ export const aiProviderMutations = {
       },
       onSuccess,
       onError,
+      meta: {
+        success: ({ displayName }: CreateAIProviderRequest) => ({
+          verb: providerId ? 'saved' : 'added',
+          name: displayName,
+        }),
+      },
     });
   },
 };

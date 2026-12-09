@@ -48,7 +48,7 @@ export function useTypeToConfirm({
     setOpenSeen(open);
     setValue('');
   }
-  return { value, setValue, confirmed: !text || value === text };
+  return { value, setValue, confirmed: !text || value.trim() === text.trim() };
 }
 
 const TEXT_SLOT = '\u0000';

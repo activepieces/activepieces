@@ -20,8 +20,8 @@ import {
 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LogoPlate } from '@/components/custom/logo-plate';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
@@ -49,11 +49,12 @@ export function ModelPicker({
   className,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
-  const { data, isLoading, isError, refetch } = aiModelHooks.useModelOptions({
-    projectId,
-    surface,
-    tierId: value?.type === 'tier' ? value.tierId : undefined,
-  });
+  const { data, isLoading, isLoadingError, refetch } =
+    aiModelHooks.useModelOptions({
+      projectId,
+      surface,
+      tierId: value?.type === 'tier' ? value.tierId : undefined,
+    });
   const { view, pillView } = useMemo(() => {
     if (isNil(data)) return { view: null, pillView: null };
     const options = withTiers ? data : { ...data, tiers: [] };
@@ -78,7 +79,7 @@ export function ModelPicker({
       <ModelPillPicker
         groups={pillView?.groups ?? []}
         current={pillView?.current ?? pickAModel({ warn: false })}
-        isError={isError}
+        isError={isLoadingError}
         onRetry={() => refetch()}
         onPick={onChange}
         disabled={disabled}
@@ -91,18 +92,13 @@ export function ModelPicker({
       matchTriggerWidth
       groups={view?.groups ?? []}
       notices={
-        isError ? (
-          <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-xs text-gray-11">
-            {t('Trouble loading models')}
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={() => refetch()}
-            >
-              {t('Retry')}
-            </Button>
-          </div>
+        isLoadingError ? (
+          <DataFetchErrorState
+            variant="inline"
+            entity={t('models')}
+            onRetry={refetch}
+            className="border-b px-3 py-2"
+          />
         ) : undefined
       }
       emptyText={t(
