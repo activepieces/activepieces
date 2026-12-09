@@ -39,7 +39,10 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { internalErrorMessage } from '@/components/ui/sonner';
+import {
+  internalErrorMessage,
+  internalErrorToast,
+} from '@/components/ui/sonner';
 import {
   SelfServeTrialSalesLink,
   LockedGem,
@@ -212,6 +215,10 @@ export const AppearanceSection = ({
       }
     },
     onError: (error) => {
+      if (leaveGuard.left()) {
+        internalErrorToast({ error, title: t("Couldn't save changes") });
+        return;
+      }
       form.setError('root.serverError', {
         type: 'manual',
         message: apiErrors.userFacingMessage(error, internalErrorMessage()),

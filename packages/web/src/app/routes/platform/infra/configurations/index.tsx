@@ -26,7 +26,10 @@ import {
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { internalErrorMessage } from '@/components/ui/sonner';
+import {
+  internalErrorMessage,
+  internalErrorToast,
+} from '@/components/ui/sonner';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { apiErrors } from '@/lib/api-errors';
@@ -100,6 +103,10 @@ const ConfigurationsContent = ({
       leaveGuard.leaveIfWaiting();
     },
     onError: (error) => {
+      if (leaveGuard.left()) {
+        internalErrorToast({ error, title: t("Couldn't save changes") });
+        return;
+      }
       form.setError('root.serverError', {
         type: 'manual',
         message: apiErrors.userFacingMessage(error, internalErrorMessage()),
