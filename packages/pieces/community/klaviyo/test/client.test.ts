@@ -120,7 +120,7 @@ describe('klaviyo client', () => {
 
   test('a poll page is not sent once the run is out of time', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [] } }] });
-    await expect(klaviyoApi.listPage({ auth: AUTH, path: '/events', stopAt: Date.now() + 500 })).rejects.toThrow('reached its time limit');
+    await expect(klaviyoApi.listPage({ auth: AUTH, path: '/events', stopAt: Date.now() + 500 })).rejects.toThrow('answered too slowly');
     expect(seen).toHaveLength(0);
   });
 

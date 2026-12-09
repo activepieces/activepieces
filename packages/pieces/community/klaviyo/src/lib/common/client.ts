@@ -38,11 +38,11 @@ function markupText(body: string): string {
     .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -163,7 +163,7 @@ function idTextOf(item: unknown): string | undefined {
   const raw = hasId ? item['id'] : item;
   const text = textOf(raw);
   if (text === undefined && (hasId || (raw !== undefined && raw !== null && raw !== ''))) {
-    throw new Error(`Expected each ID to be text, but got ${JSON.stringify(item)}.`);
+    throw new Error(`Expected each ID to be text, but got ${Array.isArray(item) ? 'a list' : typeof item === 'object' ? 'an object without a text id' : typeof item}.`);
   }
   return text?.trim();
 }
@@ -444,7 +444,7 @@ async function request({ authorization, method, path, query, body, revision = KL
     if (stopAt !== undefined) {
       const left = stopAt - Date.now();
       if (left < MIN_REQUEST_MS) {
-        throw new Error(`Klaviyo ${method} ${path} was not sent: this run reached its time limit before the page could be read.`);
+        throw new Error(`Klaviyo ${method} ${path} was not sent: Klaviyo answered too slowly to finish within the time limit. Try again later.`);
       }
       httpRequest.timeout = Math.min(timeoutMs, REQUEST_TIMEOUT_MS, left);
     }
