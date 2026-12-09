@@ -6,10 +6,11 @@ import { platformMcpApi } from './platform-mcp-api';
 const QUERY_KEY = ['platform-mcp-server'];
 
 export const platformMcpHooks = {
-  usePlatformMcpServer() {
+  usePlatformMcpServer({ enabled = true }: { enabled?: boolean } = {}) {
     return useQuery({
       queryKey: QUERY_KEY,
       queryFn: () => platformMcpApi.get(),
+      enabled,
       retry: false,
     });
   },

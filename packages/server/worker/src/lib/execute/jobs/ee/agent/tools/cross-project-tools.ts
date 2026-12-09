@@ -1,10 +1,10 @@
 import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { largeResultUtils } from '@activepieces/server-utils'
-import { ActionPreviewEvent, agentToolClassification } from '@activepieces/shared'
+import { ActionPreviewEvent, agentReceiptTitle, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
-import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, stableStringify, TaintState } from './tool-primitives'
+import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, receiptTitleFields, stableStringify, TaintState } from './tool-primitives'
 
 export function createProgressGuard() {
     const failureCounts = new Map<string, number>()
@@ -118,6 +118,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             description: 'Execute a piece action once or in batch. Before the FIRST call to an action you have not already inspected this conversation, call ap_get_piece_props to get the exact prop names, required fields, dropdown values, and dynamic sub-field shapes — never guess the input shape (guessing fails validation and wastes turns). Get the connection through ap_show_connection_picker, which also checks whether the piece needs one. A piece that needs an account fails until one is picked with ap_show_connection_picker. If a call fails, fix the input from the returned error and retry ONCE; do not re-send a near-identical call repeatedly. For batch execution, provide an items array where each element is a complete input object for one invocation.',
             inputSchema: z.object({
                 ...cardTitleFields,
+                ...receiptTitleFields,
                 pieceName: z.string().describe('Piece name, e.g. "@activepieces/piece-gmail"'),
                 actionName: z.string().describe('Action to run, e.g. "gmail_search_mail"'),
                 input: z.record(z.string(), z.unknown()).optional().describe('Input for the action (single-item mode)'),
@@ -162,7 +163,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         input: toolInput.input ?? {},
                         isBatch: !!isBatch,
                         batchCount: isBatch ? toolInput.items!.length : undefined,
-                        batchSamples: isBatch ? gatedInputs.slice(0, 3) : undefined,
+                        batchSamples: isBatch ? gatedInputs.slice(0, MAX_PREVIEW_SAMPLES) : undefined,
                     }
                     eventEmitter.emitActionPreview(previewData)
                     if (onGateOpened) {
@@ -174,7 +175,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                                 pieceName: toolInput.pieceName,
                                 actionName: toolInput.actionName,
                                 input: toolInput.input ?? {},
-                                items: isBatch ? gatedInputs.slice(0, 3) : undefined,
+                                items: isBatch ? gatedInputs.slice(0, MAX_PREVIEW_SAMPLES) : undefined,
                                 batchCount: isBatch ? toolInput.items!.length : undefined,
                             },
                         }))
@@ -199,6 +200,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         actionName: toolInput.actionName,
                         items: toolInput.items!,
                         description: toolInput.description,
+                        abortSignal: options.abortSignal,
                     })
                 }
                 const rawResult = await executeTool('ap_execute_action', toolInput)
@@ -227,6 +229,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                     eventEmitter.emitActionReceipt({
                         toolCallId: options.toolCallId,
                         actionDisplayName: toolInput.title ?? toolInput.actionName,
+                        ...spreadIfDefined('title', agentReceiptTitle.of(toolInput.resultTitle)),
                         pieceName: toolInput.pieceName,
                         connectionLabel: typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined,
                         status: rawSuccess ? 'success' : 'failed',
@@ -348,6 +351,7 @@ function hasAuthInput(input: Record<string, unknown>): boolean {
 }
 
 const MAX_MISSING_CONNECTION_FAILURES = 2
+const MAX_PREVIEW_SAMPLES = 50
 
 export type ProgressGuard = ReturnType<typeof createProgressGuard>
 

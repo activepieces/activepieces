@@ -192,5 +192,8 @@
   "Data to send": "要傳送的資料",
   "New Submission": "New Submission",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.",
-  "Form": "Form"
+  "Markdown": "Markdown",
+  "Form": "Form",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform 會在每筆新的提交到達時，將其傳送到此流程。答案會以依其問題命名的欄位傳入（例如 `your_message`），而 `pretty` 會以文字形式保存每個答案。",
+  "The form whose new submissions start this flow.": "觸發此流程的新提交所屬的表單。"
 }
