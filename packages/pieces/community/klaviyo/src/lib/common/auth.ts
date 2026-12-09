@@ -16,7 +16,7 @@ import {
 export const klaviyoAuth = [
   PieceAuth.SecretText({
     displayName: 'Private API Key',
-    description: `Authenticate using your Klaviyo Private API Key.\n\n**Steps:**\n1. Log in to Klaviyo → go to **Settings → API Keys**\n2. Click **Create Private API Key**\n3. Choose **Custom Key** and give it these scopes (scopes can't be changed later):\n   - Accounts: Read\n   - Profiles: Read/Write\n   - Lists: Read/Write\n   - Segments: Read\n   - Subscriptions: Read/Write\n   - Events: Read/Write\n   - Metrics: Read\n   - Tags: Read/Write\n4. Copy the key (starts with \`pk_\`) and paste it below`,
+    description: `Authenticate using your Klaviyo Private API Key.\n\n**Steps:**\n1. Log in to Klaviyo → go to **Settings → API Keys**\n2. Click **Create Private API Key**\n3. Choose **Custom Key** and give it these scopes (scopes can't be changed later):\n   - Accounts: Read\n   - Profiles: Read/Write\n   - Lists: Read/Write\n   - Segments: Read/Write\n   - Subscriptions: Read/Write\n   - Events: Read/Write\n   - Metrics: Read\n   - Tags: Read/Write\n4. Copy the key (starts with \`pk_\`) and paste it below`,
     required: true,
     validate: async ({ auth }) => validateKey({ authorization: `Klaviyo-API-Key ${auth.trim()}` }),
     getConnectionIdentifier: async ({ auth }) =>
@@ -32,6 +32,7 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
   - tags:read
   - tags:write
   - segments:read
+  - segments:write
   - events:read
   - events:write
   - metrics:read
@@ -49,6 +50,7 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
       'tags:read',
       'tags:write',
       'segments:read',
+      'segments:write',
       'events:read',
       'events:write',
       'metrics:read',
