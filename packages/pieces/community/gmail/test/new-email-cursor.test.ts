@@ -261,7 +261,7 @@ describe.each([
   });
 
   it.each(['lastPoll', 'recentMessages'])(
-    'redelivers the batch when saving %s fails',
+    'delivers a batch exactly once when saving %s fails',
     async (failingKey) => {
       const store = memoryStore();
       await enable({ trigger, store });
@@ -269,13 +269,53 @@ describe.each([
       const failing = failOncePutting({ store, key: failingKey });
 
       vendor.clock += 60_000;
-      await expect(check_({ trigger, store: failing })).rejects.toThrow();
+      const first = await check_({ trigger, store: failing }).catch(() => []);
       vendor.clock += 60_000;
       const retried = await check_({ trigger, store: failing });
 
-      expect(retried).toEqual(['one']);
+      expect([...first, ...retried]).toEqual(['one']);
     }
   );
+
+  it.each(['lastPoll', 'recentMessages'])(
+    'delivers a batch of only late emails exactly once when saving %s fails',
+    async (failingKey) => {
+      const store = memoryStore();
+      await enable({ trigger, store });
+      arrive({ id: 'newer' });
+      vendor.clock += 60_000;
+      expect(await check_({ trigger, store })).toEqual(['newer']);
+      vendor.messages.push({
+        id: 'late',
+        internalDate: vendor.messages[0].internalDate - 500,
+        visibleAt: vendor.clock,
+      });
+      const failing = failOncePutting({ store, key: failingKey });
+
+      vendor.clock += 60_000;
+      const first = await check_({ trigger, store: failing }).catch(() => []);
+      vendor.clock += 60_000;
+      const retried = await check_({ trigger, store: failing });
+
+      expect([...first, ...retried]).toEqual(['late']);
+    }
+  );
+
+  it('starts from the new enable time after the flow is turned off and on again', async () => {
+    const store = memoryStore();
+    await enable({ trigger, store });
+    arrive({ id: 'before-off' });
+    vendor.clock += 60_000;
+    expect(await check_({ trigger, store })).toEqual(['before-off']);
+    arrive({ id: 'while-off' });
+    vendor.clock += 60_000;
+    await enable({ trigger, store });
+    arrive({ id: 'after-on' });
+
+    const delivered = await checkUntilQuiet({ trigger, store });
+
+    expect(delivered).toEqual(['after-on']);
+  });
 
   it('returns the samples fetched before a rate limit when testing the trigger', async () => {
     arrive({ id: 'first' });

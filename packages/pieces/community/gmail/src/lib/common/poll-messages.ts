@@ -9,10 +9,13 @@ async function poll<T>({
   toEvents,
 }: PollParams<T>): Promise<T[]> {
   const startedAt = Date.now();
-  const cursor = (await store.get<number>(CURSOR_KEY)) ?? 0;
+  const enabledAt = (await store.get<number>(ENABLED_AT_KEY)) ?? 0;
   const stored = await store.get<unknown>(RECENT_KEY);
   const recent =
-    isRecentMessages(stored) && stored.cursor === cursor ? stored : undefined;
+    isRecentMessages(stored) && stored.enabledAt === enabledAt
+      ? stored
+      : undefined;
+  const cursor = recent?.cursor ?? enabledAt;
   const from = recent ? recent.from : cursor + 1;
   const seen = (recent?.seen ?? []).filter((entry) => entry.epoch >= from);
   const seenIds = new Set(seen.map((entry) => entry.id));
@@ -58,6 +61,7 @@ async function poll<T>({
     cursor
   );
   const recentAfter = boundRecent({
+    enabledAt,
     cursor: cursorAfter,
     from: Math.max(from, cursorAfter - LOOKBACK_MS),
     seen: [
@@ -67,20 +71,25 @@ async function poll<T>({
     ],
   });
   await store.put(RECENT_KEY, recentAfter);
-  await store.put(CURSOR_KEY, cursorAfter);
   return events;
 }
 
-function boundRecent({ cursor, from, seen }: RecentMessages): RecentMessages {
+function boundRecent({
+  enabledAt,
+  cursor,
+  from,
+  seen,
+}: RecentMessages): RecentMessages {
   const inWindow = seen
     .filter((entry) => entry.epoch >= from)
     .sort((a, b) => a.epoch - b.epoch);
   if (inWindow.length <= MAX_SEEN) {
-    return { cursor, from, seen: inWindow };
+    return { enabledAt, cursor, from, seen: inWindow };
   }
   const lastDropped = inWindow[inWindow.length - MAX_SEEN - 1];
   const narrowedFrom = lastDropped.epoch + 1;
   return {
+    enabledAt,
     cursor,
     from: narrowedFrom,
     seen: inWindow.filter((entry) => entry.epoch >= narrowedFrom),
@@ -216,6 +225,8 @@ function isRecentMessages(value: unknown): value is RecentMessages {
   return (
     typeof value === 'object' &&
     value !== null &&
+    'enabledAt' in value &&
+    typeof value.enabledAt === 'number' &&
     'cursor' in value &&
     typeof value.cursor === 'number' &&
     'from' in value &&
@@ -226,7 +237,7 @@ function isRecentMessages(value: unknown): value is RecentMessages {
   );
 }
 
-const CURSOR_KEY = 'lastPoll';
+const ENABLED_AT_KEY = 'lastPoll';
 const RECENT_KEY = 'recentMessages';
 const LOOKBACK_MS = 10 * 60_000;
 const TIME_BUDGET_MS = 40_000;
@@ -238,7 +249,12 @@ export const gmailMessagePoll = { poll, newest };
 
 type SeenEntry = { id: string; epoch: number };
 
-type RecentMessages = { cursor: number; from: number; seen: SeenEntry[] };
+type RecentMessages = {
+  enabledAt: number;
+  cursor: number;
+  from: number;
+  seen: SeenEntry[];
+};
 
 type PollParams<T> = {
   store: Store;
