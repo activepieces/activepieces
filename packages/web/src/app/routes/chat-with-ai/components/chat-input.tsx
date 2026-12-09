@@ -231,13 +231,10 @@ export function ChatInput({
   const putBack = useCallback(
     (item: Draft) => {
       caretToEndRef.current = true;
-      setValue((current) => {
-        const joined = [item.text, current]
-          .filter((part) => part.length > 0)
-          .join('\n');
-        reportHasInput(joined);
-        return joined;
-      });
+      setValue((current) =>
+        [item.text, current].filter((part) => part.length > 0).join('\n'),
+      );
+      if (item.text.trim().length > 0) reportHasInput(item.text);
       setAttachedFiles((prev) => [...item.files, ...prev]);
     },
     [reportHasInput],
