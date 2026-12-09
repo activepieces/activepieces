@@ -74,6 +74,14 @@ describe('klaviyo dropdowns', () => {
     expect(state.placeholder).toContain('More than 100 lists');
   });
 
+  test('exactly 1000 metrics lists them all with no more-exist placeholder', async () => {
+    const page = (offset: number, last: boolean): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: `Metric ${offset + index}` } })), links: { next: last ? null : `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
+    stub({ replies: Array.from({ length: 5 }, (_, index) => page(index * 200, index === 4)) });
+    const all = await metricOptions({ auth: AUTH });
+    expect(all.options).toHaveLength(1000);
+    expect(all.placeholder).toBeUndefined();
+  });
+
   test('more than 1000 metrics still lists the first 1000 and search filters by name', async () => {
     const page = (offset: number): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: offset + index === 1234 ? 'Placed Order' : `Metric ${offset + index}` } })), links: { next: `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
     stub({ replies: Array.from({ length: 25 }, (_, index) => page(index * 200)) });
