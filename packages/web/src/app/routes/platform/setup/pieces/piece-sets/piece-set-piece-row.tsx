@@ -39,7 +39,15 @@ export function PieceSetPieceRow({
       </span>
       {onOpen && (
         <>
-          <span className="shrink-0 text-sm text-gray-11">
+          <span
+            className={cn(
+              'shrink-0 text-sm',
+              pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece })
+                .limited
+                ? 'font-medium text-warning-11'
+                : 'text-gray-11',
+            )}
+          >
             <ComponentsSummaryText piece={piece} pieceSet={pieceSet} />
           </span>
           <ChevronRight className="size-4 shrink-0 text-gray-11" />
