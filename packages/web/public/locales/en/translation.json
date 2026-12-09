@@ -4218,7 +4218,6 @@
   "Failed to create flow from template": "Failed to create flow from template",
   "This template includes {count} flows with all dependencies. A new folder will be created to organize them.": "This template includes {count} flows with all dependencies. A new folder will be created to organize them.",
   "Select the project and folder where you want to use this template.": "Select the project and folder where you want to use this template.",
-  "Variables deleted": "Variables deleted",
   "Opened {name} behind the chat.": "Opened {name} behind the chat.",
   "Opened {name} beside the chat.": "Opened {name} beside the chat.",
   "License activated successfully!": "License activated successfully!",
