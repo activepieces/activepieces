@@ -92,7 +92,7 @@
     },
     "packages/core/ai-providers": {
       "name": "@activepieces/ai-providers",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -104,6 +104,7 @@
         "@ai-sdk/google-vertex": "5.0.36",
         "@ai-sdk/openai": "4.0.25",
         "@ai-sdk/openai-compatible": "3.0.18",
+        "@ai-sdk/provider": "4.0.4",
         "@openrouter/ai-sdk-provider": "3.0.0",
         "ai": "7.0.44",
         "ai-gateway-provider": "4.0.0",
@@ -147,7 +148,7 @@
     },
     "packages/core/piece-types": {
       "name": "@activepieces/core-piece-types",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@activepieces/core-utils": "workspace:*",
         "tslib": "2.6.2",
@@ -11389,7 +11390,6 @@
         "@activepieces/shared": "workspace:*",
         "@ai-sdk/amazon-bedrock": "5.0.38",
         "@ai-sdk/anthropic": "4.0.25",
-        "@ai-sdk/azure": "4.0.26",
         "@ai-sdk/google": "4.0.29",
         "@ai-sdk/openai": "4.0.25",
         "@ai-sdk/openai-compatible": "3.0.18",
