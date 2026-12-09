@@ -4,6 +4,7 @@ import {
   equalsFilter,
   isRecord,
   KlaviyoCapError,
+  KlaviyoPage,
   klaviyoApi,
   KlaviyoResource,
   pathFor,
@@ -18,21 +19,32 @@ export async function segmentOptions({ auth, searchValue }: { auth: KlaviyoAuthV
   return groupOptions({ auth, searchValue, path: '/segments', what: 'segments' });
 }
 
-export async function metricOptions({ auth }: { auth: KlaviyoAuthValue | undefined }): Promise<DropdownResult> {
+export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | undefined; searchValue?: string }): Promise<DropdownResult> {
   if (!auth) {
     return { disabled: true, placeholder: 'Connect your account', options: [] };
   }
+  const search = textOf(searchValue?.trim())?.toLowerCase();
   try {
-    const { items } = await klaviyoApi.listAll({ auth, path: '/metrics', maxItems: MAX_DROPDOWN_ITEMS, what: 'metrics' });
-    return {
-      disabled: false,
-      options: items.map((metric) => {
-        const name = textOf(metric.attributes['name']) ?? metric.id;
-        const integration = metric.attributes['integration'];
-        const source = isRecord(integration) ? textOf(integration['name']) : undefined;
-        return { label: source === undefined ? name : `${name} (${source})`, value: metric.id };
-      }),
-    };
+    const options: { label: string; value: string }[] = [];
+    let cursor: string | null = null;
+    for (let scanned = 0; scanned < MAX_METRICS_SCANNED; ) {
+      const page: KlaviyoPage = await klaviyoApi.listPage({ auth, path: '/metrics', cursor });
+      scanned += page.items.length;
+      for (const metric of page.items) {
+        const option = metricOption(metric);
+        if (search === undefined || option.label.toLowerCase().includes(search)) {
+          options.push(option);
+        }
+      }
+      if (options.length >= MAX_DROPDOWN_ITEMS) {
+        return { disabled: false, placeholder: `Showing the first ${MAX_DROPDOWN_ITEMS} metrics. Type part of a name to find others.`, options: options.slice(0, MAX_DROPDOWN_ITEMS) };
+      }
+      if (!page.has_more || page.items.length === 0) {
+        return { disabled: false, options };
+      }
+      cursor = page.next_cursor;
+    }
+    return { disabled: false, placeholder: `Searched the first ${MAX_METRICS_SCANNED} metrics. Type a more exact name if yours is missing.`, options };
   } catch (error) {
     return errorState(error);
   }
@@ -130,6 +142,8 @@ export const countryCode = Property.ShortText({
 
 const MAX_DROPDOWN_ITEMS = 1000;
 
+const MAX_METRICS_SCANNED = 5000;
+
 async function profileOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | undefined; searchValue: string | undefined }): Promise<DropdownResult> {
   if (!auth) {
     return { disabled: true, placeholder: 'Connect your account', options: [] };
@@ -187,6 +201,13 @@ function profileOption(profile: KlaviyoResource): { label: string; value: string
   const contact = textOf(profile.attributes['email']) ?? textOf(profile.attributes['phone_number']);
   const label = name !== '' && contact !== undefined ? `${name} (${contact})` : name !== '' ? name : contact ?? profile.id;
   return { label, value: profile.id };
+}
+
+function metricOption(metric: KlaviyoResource): { label: string; value: string } {
+  const name = textOf(metric.attributes['name']) ?? metric.id;
+  const integration = metric.attributes['integration'];
+  const source = isRecord(integration) ? textOf(integration['name']) : undefined;
+  return { label: source === undefined ? name : `${name} (${source})`, value: metric.id };
 }
 
 function errorState(error: unknown): DropdownResult {

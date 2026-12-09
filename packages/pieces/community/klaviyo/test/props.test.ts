@@ -1,7 +1,8 @@
 import { AppConnectionType } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { klaviyoTransport } from '../src/lib/common/client';
-import { allProfileIdsMultiSelectDropdown, listIdDropdown, normalizePhone, profileIdsMultiSelectDropdown } from '../src/lib/common/props';
+import { allProfileIdsMultiSelectDropdown, listIdDropdown, metricOptions, normalizePhone, profileIdsMultiSelectDropdown } from '../src/lib/common/props';
+import { klaviyoInputs } from '../src/lib/common/ai-props';
 
 function stub({ replies }: { replies: Reply[] }): URL[] {
   const seen: URL[] = [];
@@ -71,6 +72,26 @@ describe('klaviyo dropdowns', () => {
     expect(state.disabled).toBe(false);
     expect(state.options).toEqual([]);
     expect(state.placeholder).toContain('More than 1000 lists');
+  });
+
+  test('more than 1000 metrics still lists the first 1000 and search filters by name', async () => {
+    const page = (offset: number): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: offset + index === 1234 ? 'Placed Order' : `Metric ${offset + index}` } })), links: { next: `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
+    stub({ replies: Array.from({ length: 25 }, (_, index) => page(index * 200)) });
+    const all = await metricOptions({ auth: AUTH });
+    expect(all.disabled).toBe(false);
+    expect(all.options).toHaveLength(1000);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    stub({ replies: Array.from({ length: 25 }, (_, index) => page(index * 200)) });
+    const found = await metricOptions({ auth: AUTH, searchValue: 'placed' });
+    expect(found.options).toEqual([{ label: 'Placed Order', value: 'M1234' }]);
+  });
+
+  test('input helpers trim blanks and reject impossible dates', () => {
+    expect(klaviyoInputs.pageSize({ value: ' ', max: 10, defaultValue: 10 })).toBe(10);
+    expect(() => klaviyoInputs.isoDateTime({ value: '2026-02-30T10:00:00Z', label: 'Time' })).toThrow('ISO 8601');
+    expect(klaviyoInputs.isoDateTime({ value: '2028-02-29T10:00:00Z', label: 'Time' })).toBe('2028-02-29T10:00:00Z');
+    expect(klaviyoInputs.profileAttributes({ latitude: ' ', longitude: 0 })).toEqual({ location: { longitude: 0 } });
   });
 
   test('normalizePhone strips separators and adds a missing +', () => {

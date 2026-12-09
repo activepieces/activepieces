@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
-import { isRecord, klaviyoApi } from '../common/client';
+import { klaviyoApi } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
@@ -71,7 +71,7 @@ export const trackEvent = createAction({
       throw new Error('Value must be a number.');
     }
     const attributes: Record<string, unknown> = {
-      properties: isRecord(propsValue.properties) ? propsValue.properties : {},
+      properties: klaviyoInputs.objectValue({ value: propsValue.properties, label: 'Properties' }) ?? {},
       metric: { data: { type: 'metric', attributes: { name: metricName } } },
       profile: {
         data: {

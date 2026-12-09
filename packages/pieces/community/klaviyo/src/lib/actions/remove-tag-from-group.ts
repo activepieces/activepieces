@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
-import { klaviyoApi, pathFor } from '../common/client';
+import { klaviyoApi, pathFor, normalizeProfileIds } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
@@ -46,7 +46,7 @@ export const removeTagFromGroup = createAction({
     if (targetType === undefined) {
       throw new Error('Target Type is required.');
     }
-    const targetIds = (propsValue.target_ids ?? []).map((id) => klaviyoInputs.optionalText(id)).filter((id): id is string => id !== undefined);
+    const targetIds = normalizeProfileIds(propsValue.target_ids);
     if (targetIds.length === 0) {
       throw new Error('Provide at least one list or segment ID.');
     }

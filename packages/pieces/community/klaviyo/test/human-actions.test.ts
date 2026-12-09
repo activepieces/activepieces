@@ -209,6 +209,39 @@ describe('klaviyo human actions', () => {
     expect(seen).toHaveLength(0);
   });
 
+  test('subscribe with SMS refuses a profile that has no phone number instead of skipping SMS for it', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'profile', id: 'P1', attributes: { email: 'a@b.com' } }, { type: 'profile', id: 'P2', attributes: { email: 'c@d.com', phone_number: '+15005550006' } }] } }, { status: 202 }] });
+    await expect(subscribeProfile.run(context({ propsValue: { list_id: 'L1', profile_ids: ['P1', 'P2'], subscribe_email: true, subscribe_sms: true } }))).rejects.toThrow('no phone number (P1)');
+    expect(seen).toHaveLength(1);
+  });
+
+  test('subscribe refuses a consent date without historical import instead of dropping it', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [] } }] });
+    await expect(subscribeProfile.run(context({ propsValue: { list_id: 'L1', profile_ids: ['P1'], subscribe_email: true, historical_import: false, consented_at: '2026-01-15T10:00:00Z' } }))).rejects.toThrow('only used with Historical Import');
+    expect(seen).toHaveLength(0);
+  });
+
+  test('duplicate profile ids are sent and counted once', async () => {
+    const seen = stub({ replies: [{ status: 204 }] });
+    await addProfileToList.run(context({ propsValue: { list_id: 'L1', profile_id: ['P1', 'P1'] } }));
+    expect(seen[0].body).toEqual({ data: [{ type: 'profile', id: 'P1' }] });
+  });
+
+  test('add tag accepts target ids given as a JSON array string', async () => {
+    const seen = stub({ replies: [{ status: 204 }] });
+    await addTagToGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'list', target_ids: '["L1","L2"]' } }));
+    expect(seen[0].body).toEqual({ data: [{ type: 'list', id: 'L1' }, { type: 'list', id: 'L2' }] });
+  });
+
+  test('custom properties and event properties given as JSON text are sent, invalid JSON fails', async () => {
+    const seen = stub({ replies: [{ status: 201, body: { data: { type: 'profile', id: 'P1', attributes: {} } } }, { status: 202 }] });
+    await createProfile.run(context({ propsValue: { email: 'a@b.com', custom_properties: '{"tier":"gold"}', latitude: ' ', longitude: '' } }));
+    expect(seen[0].body).toEqual({ data: { type: 'profile', attributes: { email: 'a@b.com', properties: { tier: 'gold' } } } });
+    await trackEvent.run(context({ propsValue: { metric_name: 'X', email: 'a@b.com', properties: '{"OrderId":"1"}' } }));
+    expect(seen[1].body).toMatchObject({ data: { attributes: { properties: { OrderId: '1' } } } });
+    await expect(trackEvent.run(context({ propsValue: { metric_name: 'X', email: 'a@b.com', properties: 'not json' } }))).rejects.toThrow('Properties must be a JSON object.');
+  });
+
   test('qa: find tag by name escapes quotes and backslashes in the contains filter', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [], links: { next: null } } }] });
     await findTagByName.run(context({ propsValue: { search_query: 'a"b\\c' } }));

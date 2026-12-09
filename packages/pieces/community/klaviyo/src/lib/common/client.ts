@@ -140,7 +140,7 @@ export function textOf(value: unknown): string | undefined {
 
 export function normalizeProfileIds(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return value.map((item) => textOf(item)?.trim()).filter((item): item is string => item !== undefined && item !== '');
+    return [...new Set(value.map((item) => textOf(item)?.trim()).filter((item): item is string => item !== undefined && item !== ''))];
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
@@ -264,12 +264,19 @@ export async function consentProfiles({ auth, profileIds, channels }: { auth: Kl
       channels,
     };
   });
-  const unusable = resolved.filter((profile) => profile.email === undefined && profile.phone_number === undefined).map((profile) => profile.id);
-  if (unusable.length > 0) {
-    const extra = unusable.length > 10 ? ` and ${unusable.length - 10} more` : '';
-    throw new Error(`These profiles were not found, or have no email or phone number for the selected channels: ${unusable.slice(0, 10).join(', ')}${extra}.`);
+  const missing = [
+    ...(wantsEmail ? [{ what: 'email address', ids: resolved.filter((profile) => profile.email === undefined).map((profile) => profile.id) }] : []),
+    ...(wantsSms ? [{ what: 'phone number', ids: resolved.filter((profile) => profile.phone_number === undefined).map((profile) => profile.id) }] : []),
+  ].filter((entry) => entry.ids.length > 0);
+  if (missing.length > 0) {
+    throw new Error(`Nothing was changed. These profiles were not found, or have no ${missing.map((entry) => `${entry.what} (${listIds(entry.ids)})`).join(' and no ')}. Untick that channel or remove these profiles.`);
   }
   return resolved;
+}
+
+function listIds(ids: string[]): string {
+  const extra = ids.length > 10 ? ` and ${ids.length - 10} more` : '';
+  return `${ids.slice(0, 10).join(', ')}${extra}`;
 }
 
 export function jobIdOf(body: unknown): string | null {

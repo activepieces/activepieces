@@ -34,7 +34,8 @@ export const newEventTrigger = createTrigger({
       required: true,
       auth: klaviyoAuth,
       refreshers: ['auth'],
-      options: async ({ auth }) => metricOptions({ auth }),
+      refreshOnSearch: true,
+      options: async ({ auth }, { searchValue }) => metricOptions({ auth, searchValue }),
     }),
     profile_id: Property.ShortText({
       displayName: 'Profile ID',
@@ -63,8 +64,8 @@ export const newEventTrigger = createTrigger({
     const enabledAt = new Date().toISOString();
     await context.store.put<NewEventState>(STORE_KEY, { since: enabledAt, checkpoint: enabledAt, recentIds: [] });
   },
-  async onDisable(context) {
-    await context.store.delete(STORE_KEY);
+  async onDisable() {
+    return;
   },
   async test(context) {
     const page = await klaviyoApi.listPage({
@@ -98,9 +99,11 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   }
   const since = textOf(state.since) ?? state.checkpoint;
   const sinceMs = Date.parse(since);
-  const windowStart = new Date(Date.parse(state.checkpoint) - LOOKBACK_MS).toISOString();
+  const resumeFrom = textOf(state.resumeFrom);
+  const windowStart = resumeFrom ?? new Date(Date.parse(state.checkpoint) - LOOKBACK_MS).toISOString();
   const events: KlaviyoResource[] = [];
   let cursor: string | null = null;
+  let capped = false;
   for (;;) {
     const page: KlaviyoPage = await klaviyoApi.listPage({
       auth,
@@ -117,12 +120,22 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
       break;
     }
     if (events.length >= MAX_EVENTS_PER_POLL) {
-      throw new Error(`Klaviyo returned more than ${MAX_EVENTS_PER_POLL} events in one poll window; stopped instead of skipping some. Narrow the trigger to one profile or a less busy metric.`);
+      capped = true;
+      break;
     }
     cursor = page.next_cursor;
   }
   const seen = new Set(state.recentIds);
   const fresh = events.filter((event) => event.id !== '' && !seen.has(event.id) && !isBefore({ event, sinceMs }));
+  if (capped) {
+    const lastTime = textOf(events[events.length - 1]?.attributes['datetime']);
+    if (fresh.length === 0 || lastTime === undefined) {
+      throw new Error(`Klaviyo returned more than ${MAX_EVENTS_PER_POLL} events with the same time; stopped instead of skipping some. Narrow the trigger to one profile or a less busy metric.`);
+    }
+    const carried = [...state.recentIds, ...events.map((event) => event.id).filter((id) => id !== '')].slice(-MAX_RECENT_IDS);
+    await store.put<NewEventState>(STORE_KEY, { since, checkpoint: state.checkpoint, resumeFrom: lastTime, recentIds: carried });
+    return fresh.map(klaviyoInputs.flatEvent);
+  }
   const recentIds = events.map((event) => event.id).filter((id) => id !== '').slice(-MAX_EVENTS_PER_POLL);
   await store.put<NewEventState>(STORE_KEY, { since, checkpoint: pollStartedAt, recentIds });
   return fresh.map(klaviyoInputs.flatEvent);
@@ -157,11 +170,14 @@ const PAGE_SIZE = 200;
 
 const MAX_EVENTS_PER_POLL = 2000;
 
+const MAX_RECENT_IDS = 2 * MAX_EVENTS_PER_POLL;
+
 const TEST_ITEMS = 5;
 
 type NewEventState = {
   since?: string;
   checkpoint: string;
+  resumeFrom?: string;
   recentIds: string[];
 };
 

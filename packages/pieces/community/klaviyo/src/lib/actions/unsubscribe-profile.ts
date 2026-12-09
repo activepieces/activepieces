@@ -18,10 +18,10 @@ export const unsubscribeProfile = createAction({
   name: 'unsubscribeProfile',
   classification: 'DESTRUCTIVE',
   displayName: 'Unsubscribe Profile',
-  description: 'Unsubscribe profiles from email or SMS marketing, optionally on a list. Profiles not in the selected list are unsubscribed globally. Klaviyo queues the change; Job ID is null when Klaviyo returns no job ID.',
+  description: 'Unsubscribe profiles of the selected list from email or SMS marketing. Klaviyo queues the change; Job ID is null when Klaviyo returns no job ID.',
   audience: 'human',
   aiMetadata: {
-    description: 'Opts profiles out of email, SMS, and/or SMS transactional consent via a bulk unsubscribe job, optionally scoped to a list. Profiles not in the selected list are unsubscribed globally. At least one channel must be selected (max 100 profiles). Idempotent: repeating it leaves the profiles unsubscribed.',
+    description: 'Opts profiles out of email, SMS, and/or SMS transactional consent via a bulk unsubscribe job for profiles of the selected list. At least one channel must be selected (max 100 profiles). Idempotent: repeating it leaves the profiles unsubscribed.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.unsubscribeProfile,

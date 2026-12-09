@@ -67,10 +67,11 @@ function yesNo({ value, label }: { value: unknown; label: string }): boolean | u
 }
 
 function pageSize({ value, max, defaultValue }: { value: unknown; max: number; defaultValue: number }): number {
-  if (value === undefined || value === null || value === '') {
+  const text = optionalText(value);
+  if (text === undefined) {
     return defaultValue;
   }
-  const number = Number(value);
+  const number = Number(text);
   if (!Number.isInteger(number) || number < 1 || number > max) {
     throw new Error(`Page Size must be a whole number between 1 and ${max}.`);
   }
@@ -82,7 +83,7 @@ function isoDateTime({ value, label }: { value: unknown; label: string }): strin
   if (text === undefined) {
     return undefined;
   }
-  if (!ISO_DATE_TIME.test(text) || Number.isNaN(Date.parse(text))) {
+  if (!ISO_DATE_TIME.test(text) || Number.isNaN(Date.parse(text)) || !isRealDate(text)) {
     throw new Error(`${label} must be an ISO 8601 date-time with a timezone, for example 2026-01-15T10:00:00Z.`);
   }
   return text;
@@ -218,8 +219,8 @@ function profileAttributes(input: ProfileInput): Record<string, unknown> {
   }
   const coordinates: ('latitude' | 'longitude')[] = ['latitude', 'longitude'];
   for (const field of coordinates) {
-    const raw = input[field];
-    if (raw !== undefined && raw !== null && raw !== '') {
+    const raw = optionalText(input[field]);
+    if (raw !== undefined) {
       const number = Number(raw);
       if (!Number.isFinite(number)) {
         throw new Error(`${field === 'latitude' ? 'Latitude' : 'Longitude'} must be a number.`);
@@ -230,10 +231,41 @@ function profileAttributes(input: ProfileInput): Record<string, unknown> {
   if (Object.keys(location).length > 0) {
     attributes['location'] = location;
   }
-  if (isRecord(input.custom_properties) && Object.keys(input.custom_properties).length > 0) {
-    attributes['properties'] = input.custom_properties;
+  const customProperties = objectValue({ value: input.custom_properties, label: 'Custom Properties' });
+  if (customProperties !== undefined && Object.keys(customProperties).length > 0) {
+    attributes['properties'] = customProperties;
   }
   return attributes;
+}
+
+function isRealDate(text: string): boolean {
+  const [year, month, day] = text.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function objectValue({ value, label }: { value: unknown; label: string }): Record<string, unknown> | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (isRecord(value)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '') {
+      return undefined;
+    }
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (isRecord(parsed)) {
+        return parsed;
+      }
+    } catch {
+      throw new Error(`${label} must be a JSON object.`);
+    }
+  }
+  throw new Error(`${label} must be a JSON object.`);
 }
 
 export const klaviyoInputs = {
@@ -247,6 +279,7 @@ export const klaviyoInputs = {
   pageSize,
   isoDateTime,
   oneOf,
+  objectValue,
   flatProfile,
   flatGroup,
   relationshipId,

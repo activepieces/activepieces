@@ -18,10 +18,10 @@ export const subscribeProfile = createAction({
   name: 'subscribeProfile',
   classification: 'WRITE',
   displayName: 'Subscribe Profile',
-  description: 'Subscribe profiles to email or SMS marketing, optionally on a list. This grants marketing consent: it re-subscribes profiles that had unsubscribed or were suppressed, and a double opt-in list sends a confirmation email. Klaviyo queues the change; Job ID is null when Klaviyo returns no job ID.',
+  description: 'Subscribe profiles to email or SMS marketing on a list. This grants marketing consent: it re-subscribes profiles that had unsubscribed or were suppressed, and a double opt-in list sends a confirmation email. Klaviyo queues the change; Job ID is null when Klaviyo returns no job ID.',
   audience: 'human',
   aiMetadata: {
-    description: 'Opts profiles in to email and/or SMS marketing consent via a bulk subscription job, optionally scoped to a list. Grants consent: it lifts unsubscribe, spam-report and manual suppressions, and a double opt-in list sends a confirmation email. Enabling historical import bypasses double opt-in and requires a consent date. Not idempotent: a repeat may send another confirmation email (max 1000 profiles).',
+    description: 'Opts profiles in to email and/or SMS marketing consent via a bulk subscription job on the selected list. Grants consent: it lifts unsubscribe, spam-report and manual suppressions, and a double opt-in list sends a confirmation email. Enabling historical import bypasses double opt-in and requires a consent date. Not idempotent: a repeat may send another confirmation email (max 1000 profiles).',
     idempotent: false,
   },
   outputSchema: klaviyoOutputSchemas.subscribeProfile,
@@ -74,6 +74,9 @@ export const subscribeProfile = createAction({
       throw new Error(
         'At least one subscription channel must be selected (Email or SMS).'
       );
+    }
+    if (!historical_import && consentedAt !== undefined) {
+      throw new Error('Consent Date is only used with Historical Import. Turn on Historical Import or clear Consent Date.');
     }
     if (historical_import && consentedAt === undefined) {
       throw new Error(
