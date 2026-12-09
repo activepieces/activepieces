@@ -138,9 +138,18 @@ export function textOf(value: unknown): string | undefined {
   return undefined;
 }
 
+function idTextOf(item: unknown): string | undefined {
+  const raw = isRecord(item) && 'id' in item ? item['id'] : item;
+  const text = textOf(raw);
+  if (text === undefined && raw !== undefined && raw !== null && raw !== '') {
+    throw new Error(`Expected each ID to be text, but got ${JSON.stringify(item)}.`);
+  }
+  return text?.trim();
+}
+
 export function normalizeProfileIds(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return [...new Set(value.map((item) => textOf(item)?.trim()).filter((item): item is string => item !== undefined && item !== ''))];
+    return [...new Set(value.map(idTextOf).filter((item): item is string => item !== undefined && item !== ''))];
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();

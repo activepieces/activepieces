@@ -45,6 +45,8 @@ describe('klaviyo client', () => {
   test('profile ids mapped as comma-separated text are split, JSON arrays parsed, duplicates and blanks dropped', () => {
     expect(normalizeProfileIds('01A, 01B,,01A')).toEqual(['01A', '01B']);
     expect(normalizeProfileIds('["01A"," 01B ",""]')).toEqual(['01A', '01B']);
+    expect(normalizeProfileIds([{ id: 'Lst1' }, 'Lst2'])).toEqual(['Lst1', 'Lst2']);
+    expect(() => normalizeProfileIds(['Lst1', { name: 'VIP' }])).toThrow('Expected each ID to be text');
     expect(normalizeProfileIds('01A')).toEqual(['01A']);
     expect(normalizeProfileIds('  ')).toEqual([]);
   });
