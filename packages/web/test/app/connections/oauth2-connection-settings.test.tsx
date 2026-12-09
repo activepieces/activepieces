@@ -245,7 +245,7 @@ function ClientIdErrorHarness({ authProperty }: { authProperty: typeof AUTH }) {
     <FormProvider {...form}>
       <OAuth2ConnectionSettings
         authProperty={authProperty}
-        oauth2App={{ oauth2Type: AppConnectionType.OAUTH2, clientId: '' }}
+        oauth2App={{ oauth2Type: AppConnectionType.OAUTH2, clientId: null }}
         piece={PIECE}
         grantType={OAuth2GrantType.AUTHORIZATION_CODE}
       />
