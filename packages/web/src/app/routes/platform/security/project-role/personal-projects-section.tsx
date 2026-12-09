@@ -74,7 +74,7 @@ export function PersonalProjectsSection() {
   }) => {
     if (createForExistingMembers) {
       await createMissing();
-      refetchPlatform().catch(() => undefined);
+      await refetchPlatform();
       toast.success(t('Creating personal projects for members without one.'));
       return;
     }
