@@ -105,7 +105,10 @@ export const templatesMutations = {
       },
       meta: {
         inlineError: true,
-        success: { verb: 'deleted', name: t('Templates') },
+        success: (templateIds: string[]) => ({
+          verb: 'deleted',
+          name: t('templateCount', { count: templateIds.length }),
+        }),
       },
     });
   },

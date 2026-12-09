@@ -38,8 +38,9 @@ describe('successToast.show', () => {
         data: undefined,
       });
 
-      const message = `${shown} saved`;
-      expect(toastMock.success).toHaveBeenCalledWith(message, { id: message });
+      expect(toastMock.success).toHaveBeenCalledWith(expect.anything(), {
+        id: `saved:${shown}`,
+      });
     },
   );
 

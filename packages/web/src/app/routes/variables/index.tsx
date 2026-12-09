@@ -219,7 +219,9 @@ function VariablesPage() {
                 message={t(
                   'This permanently deletes the selected variables. Flows that reference them will fail at runtime.',
                 )}
-                entityName={t('Variables')}
+                entityName={t('variableCount', {
+                  count: selectedRows.length,
+                })}
                 buttonText={t('Delete')}
                 successVerb="deleted"
                 isDanger

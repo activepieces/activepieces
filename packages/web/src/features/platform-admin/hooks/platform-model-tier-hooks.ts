@@ -25,6 +25,7 @@ import {
 } from '@/features/agents/ai-model/model-meta';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { apiErrors } from '@/lib/api-errors';
+import { successToast } from '@/lib/success-toast';
 
 import { aiProviderApi } from '../api/ai-provider-api';
 import { platformModelTierApi } from '../api/platform-model-tier-api';
@@ -134,12 +135,18 @@ export const platformModelTierMutations = {
           (old) => upsertTier({ tiers: old ?? [], tier: updated }),
         );
         const before = context?.previous?.find((tier) => tier.id === id);
+        if (!mainModelChanged({ before, after: updated })) {
+          successToast.show({
+            success: { verb: 'saved', name: updated.name },
+            variables: undefined,
+            data: undefined,
+          });
+          return;
+        }
         toast.success(
-          mainModelChanged({ before, after: updated })
-            ? t('Everything using {tier} now runs on the new model.', {
-                tier: updated.name,
-              })
-            : t('{name} saved', { name: updated.name }),
+          t('Everything using {tier} now runs on the new model.', {
+            tier: updated.name,
+          }),
           { duration: TOAST_SUCCESS_MS },
         );
       },
