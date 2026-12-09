@@ -7922,6 +7922,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/reap": {
+      "name": "@activepieces/piece-reap",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/recall-ai": {
       "name": "@activepieces/piece-recall-ai",
       "version": "0.2.2",
@@ -12773,6 +12785,8 @@
     "@activepieces/piece-reachinbox": ["@activepieces/piece-reachinbox@workspace:packages/pieces/community/reachinbox"],
 
     "@activepieces/piece-readwise": ["@activepieces/piece-readwise@workspace:packages/pieces/community/readwise"],
+
+    "@activepieces/piece-reap": ["@activepieces/piece-reap@workspace:packages/pieces/community/reap"],
 
     "@activepieces/piece-recall-ai": ["@activepieces/piece-recall-ai@workspace:packages/pieces/community/recall-ai"],
 
