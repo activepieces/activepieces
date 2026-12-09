@@ -73,7 +73,8 @@ const ConfigurationsContent = ({
   const queryClient = useQueryClient();
 
   const form = useForm<PlatformConfigurationSettings>({
-    defaultValues: toFormValues(configuration),
+    values: toFormValues(configuration),
+    resetOptions: { keepDirtyValues: true },
     resolver: zodResolver(PlatformConfigurationSettings),
     mode: 'onChange',
   });
@@ -142,7 +143,9 @@ const ConfigurationsContent = ({
               saving={isPending}
               error={form.formState.errors.root?.serverError?.message}
               leaveGuard={leaveGuard}
-              onDiscard={() => form.reset()}
+              onDiscard={() =>
+                form.reset(undefined, { keepDirtyValues: false })
+              }
             />
           }
         >

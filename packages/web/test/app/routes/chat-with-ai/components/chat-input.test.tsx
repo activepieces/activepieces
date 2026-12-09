@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import {
   act,
   cleanup,
@@ -11,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { Info } from 'lucide-react';
 import { createRef } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -18,6 +20,7 @@ import {
   ComposerHandle,
 } from '@/app/routes/chat-with-ai/components/chat-input';
 import { NoteStrip } from '@/features/chat/components/note-strip';
+import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
@@ -70,6 +73,7 @@ describe('ChatInput queue', () => {
   });
 
   afterEach(() => {
+    adminPageDismissal.reset();
     cleanup();
     vi.unstubAllGlobals();
   });
@@ -101,6 +105,29 @@ describe('ChatInput queue', () => {
       undefined,
       expect.objectContaining({ pageContext: null }),
     );
+  });
+
+  it('sends the platform admin page when the admin page chip is kept', () => {
+    window.history.pushState({}, '', '/platform/users');
+    const onSend = vi.fn(async () => true);
+    const path = '/platform/users';
+    const view = renderInput({
+      isStreaming: true,
+      chatSession: 1,
+      onSend,
+      path,
+    });
+    queueMessage('Who is an admin?');
+
+    view.rerender(input({ isStreaming: false, chatSession: 1, onSend, path }));
+    window.history.pushState({}, '', '/');
+
+    expect(onSend).toHaveBeenCalledWith('Who is an admin?', undefined, {
+      pageContext: {
+        kind: 'platform-admin',
+        doc: 'admin-guide/guides/permissions',
+      },
+    });
   });
 
   it('puts the text back in the composer on Cancel', () => {
@@ -389,6 +416,7 @@ describe('ChatInput queue', () => {
 
   it('offers only files chat can read in the file picker', () => {
     renderInput({ isStreaming: false, chatSession: 1, onSend: vi.fn() });
+    // eslint-disable-next-line testing-library/no-node-access -- a file input has no role
     const picker = document.querySelector('input[type="file"]');
 
     expect(picker?.getAttribute('accept')).toContain('.md');
@@ -439,6 +467,69 @@ describe('ChatInput queue', () => {
     }
   });
 
+  it('names the admin page in a chip and drops it once it is removed', async () => {
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(),
+      path: '/platform/users',
+    });
+    expect(screen.getByText('Users')).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Remove page'));
+
+    await waitFor(() => expect(screen.queryByText('Users')).toBeNull());
+    expect(screen.queryByLabelText('Remove page')).toBeNull();
+  });
+
+  it('keeps a removed admin page removed across its sub pages and while others are removed', () => {
+    const show = (path: string) => {
+      cleanup();
+      renderInput({
+        isStreaming: false,
+        chatSession: 1,
+        onSend: vi.fn(),
+        path,
+      });
+    };
+
+    show('/platform/ai/tiers');
+    fireEvent.click(screen.getByLabelText('Remove page'));
+    show('/platform/ai/usage');
+    expect(screen.queryByLabelText('Remove page')).toBeNull();
+
+    show('/platform/users');
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Remove page'));
+
+    show('/platform/ai/tiers');
+    expect(screen.queryByLabelText('Remove page')).toBeNull();
+    show('/platform/health');
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
+  });
+
+  it('shows no admin chip on an admin page the AI cannot read', () => {
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(),
+      path: '/platform/analytics',
+    });
+
+    expect(screen.queryByLabelText('Remove page')).toBeNull();
+  });
+
+  it('shows no admin chip on a project page', () => {
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(),
+      path: '/projects/p1/flows',
+    });
+
+    expect(screen.queryByLabelText('Remove page')).toBeNull();
+  });
+
   it('turns Send off while listening even with text typed', () => {
     const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: false, chatSession: 1, onSend });
@@ -478,32 +569,36 @@ function input({
   onSend,
   sendBlockedReason,
   note,
+  path = '/',
   composerRef,
 }: {
   isStreaming: boolean;
   replying?: boolean;
   holdQueued?: boolean;
   chatSession: number;
-  onSend: (text: string, files?: File[]) => Promise<boolean>;
+  onSend: (text: string, files?: File[], options?: unknown) => Promise<boolean>;
   sendBlockedReason?: string;
   note?: React.ReactNode;
+  path?: string;
   composerRef?: React.Ref<ComposerHandle>;
 }) {
   return (
-    <div id={chatLayoutUtils.PANEL_ID}>
-      <ChatInput
-        isStreaming={isStreaming}
-        replying={replying ?? isStreaming}
-        holdQueued={holdQueued}
-        chatSession={chatSession}
-        onSend={onSend}
-        onStop={vi.fn()}
-        placeholder="Reply…"
-        sendBlockedReason={sendBlockedReason}
-        note={note}
-        ref={composerRef}
-      />
-    </div>
+    <MemoryRouter initialEntries={[path]}>
+      <div id={chatLayoutUtils.PANEL_ID}>
+        <ChatInput
+          isStreaming={isStreaming}
+          replying={replying ?? isStreaming}
+          holdQueued={holdQueued}
+          chatSession={chatSession}
+          onSend={onSend}
+          onStop={vi.fn()}
+          placeholder="Reply…"
+          sendBlockedReason={sendBlockedReason}
+          note={note}
+          ref={composerRef}
+        />
+      </div>
+    </MemoryRouter>
   );
 }
 
@@ -512,7 +607,7 @@ function renderInput(props: Parameters<typeof input>[0]) {
 }
 
 function composer(): HTMLTextAreaElement {
-  const textarea = document.querySelector('textarea');
+  const textarea = screen.getByRole('textbox');
   if (!(textarea instanceof HTMLTextAreaElement)) {
     throw new Error('composer not rendered');
   }

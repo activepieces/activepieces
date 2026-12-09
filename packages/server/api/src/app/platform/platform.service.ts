@@ -572,7 +572,7 @@ async function getPlan(log: FastifyBaseLogger, platform: PlatformWithoutFederate
     return platformPlanService(log).getOrCreateForPlatform(platform.id)
 }
 
-async function assertPersonalProjectsCanBeTurnedOff({ platform, log }: AssertPersonalProjectsCanBeTurnedOffParams): Promise<void> {
+export async function assertPersonalProjectsCanBeTurnedOff({ platform, log }: AssertPersonalProjectsCanBeTurnedOffParams): Promise<void> {
     const plan = await getPlan(log, platform)
     if (!plan.projectRolesEnabled) {
         throw new ActivepiecesError({

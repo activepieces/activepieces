@@ -14,6 +14,12 @@ import {
   ThinkingStep,
   chatPartUtils,
 } from '@/features/chat/lib/chat-types';
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
+
+import {
+  platformWriteOutcome,
+  PlatformWriteOutcome,
+} from './platform-write-outcome';
 
 // Group an assistant message's raw parts into render blocks. A segment is the
 // stretch between real `text` parts: all reasoning, tool steps, and
@@ -44,6 +50,7 @@ export function buildMessageBlocks({
   const sources: SourceItem[] = [];
   const seenSourceKeys = new Set<string>();
   const startedBuildIds = new Set<string>();
+  const refusedPages = new Set<string | null>();
   const approvalShowingId = findShowingApprovalId({ parts, toolCallMeta });
 
   function addSource(source: SourceItem) {
@@ -107,6 +114,19 @@ export function buildMessageBlocks({
     const toolName = chatPartUtils.getToolPartName(p);
     const toolCallId = chatPartUtils.getToolCallId(p);
     if (!toolCallId) return;
+
+    if (toolName === PLATFORM_TOOLS.write) {
+      const outcome = platformWriteOutcome.of(p);
+      if (!outcome && !toolCallMeta[toolCallId]?.approvedPreview) return;
+      if (outcome) {
+        if (outcome.kind === 'refused') {
+          if (refusedPages.has(outcome.page)) return;
+          refusedPages.add(outcome.page);
+        }
+        result.push({ kind: 'platform-write', part: p, outcome });
+        return;
+      }
+    }
 
     // Read-only executions (lookups / HTTP GETs) are not outcomes: no card, no
     // skeleton. They already show as a step in the thinking accordion above.
@@ -301,7 +321,9 @@ export function buildMessageBlocks({
   });
 
   return {
-    blocks: groupAdjacentCards(groupBuildBlocks(cleaned, isStreaming)),
+    blocks: groupAdjacentCards(
+      groupBuildBlocks(dropSupersededRefusals(cleaned), isStreaming),
+    ),
     hasContent: hasText,
     sources,
     approvalShowingId,
@@ -433,6 +455,47 @@ function taskRows({
     output: outputs[index],
     subject,
   }));
+}
+
+function dropSupersededRefusals(blocks: MessageBlock[]): MessageBlock[] {
+  return blocks.filter((block, index) => {
+    if (block.kind !== 'platform-write' || block.outcome.kind !== 'refused') {
+      return true;
+    }
+    const refused = writeCallOf(block.part);
+    return !blocks
+      .slice(index + 1)
+      .some(
+        (later) =>
+          later.kind === 'platform-write' &&
+          later.outcome.kind === 'done' &&
+          retriesWrite({ refused, later: writeCallOf(later.part) }),
+      );
+  });
+}
+
+function writeCallOf(part: AnyToolPart): WriteCall {
+  const input = isObject(part.input) ? part.input : {};
+  const body = input['body'];
+  return {
+    method: input['method'],
+    path: input['path'],
+    fields: isObject(body) ? Object.keys(body) : [],
+  };
+}
+
+function retriesWrite({
+  refused,
+  later,
+}: {
+  refused: WriteCall;
+  later: WriteCall;
+}): boolean {
+  return (
+    refused.method === later.method &&
+    refused.path === later.path &&
+    refused.fields.every((field) => later.fields.includes(field))
+  );
 }
 
 // Several genuine outcomes in a row (e.g. a handful of individual writes) would
@@ -581,6 +644,11 @@ export type MessageBlock =
   | OutcomeCardBlock
   | { kind: 'card-group'; cards: OutcomeCardBlock[] }
   | {
+      kind: 'platform-write';
+      part: AnyToolPart;
+      outcome: PlatformWriteOutcome;
+    }
+  | {
       kind: 'card-skeleton';
       cardKind: PendingCardKind;
       toolCallId: string;
@@ -609,3 +677,5 @@ export type TaskRow = {
 };
 
 export type SourceItem = { key: string; href?: string; title?: string };
+
+type WriteCall = { method: unknown; path: unknown; fields: string[] };

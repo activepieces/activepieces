@@ -35,6 +35,7 @@ import { useChatStoreApi, useChatStoreContext } from './chat-store-context';
 import { ChatUIMessage, QuickRepliesData, chatPartUtils } from './chat-types';
 import { ChatModelPick, chatUtils } from './chat-utils';
 import { pageContextUtils } from './page-context';
+import { PLATFORM_TOOLS } from './platform-api-pages';
 import { useStreamingReducer } from './use-streaming-reducer';
 
 function applyQuickRepliesToStore({
@@ -108,7 +109,15 @@ const TOOL_GATES_WITHOUT_A_PIECE = new Set([
   'ap_update_agent',
   'ap_add_agent_tool',
   'ap_remove_agent_tool',
+  PLATFORM_TOOLS.write,
 ]);
+
+function canAsk(preview: ActionPreviewEvent): boolean {
+  return (
+    preview.actionName !== PLATFORM_TOOLS.write ||
+    preview.adminChange !== undefined
+  );
+}
 
 function buildToolCallMetaFromGate(
   gate: PendingGate,
@@ -154,9 +163,10 @@ function buildToolCallMetaFromGate(
       actionDisplayName: gate.displayName,
       input: gate.toolName === 'ap_test_flow' ? {} : gateInput,
       isBatch: false,
+      ...(gate.adminChange ? { adminChange: gate.adminChange } : {}),
     };
   }
-  if (!actionPreview) return {};
+  if (!actionPreview || !canAsk(actionPreview)) return {};
   return {
     [gate.gateId]: {
       actionPreview: gate.taskTitle
@@ -359,7 +369,11 @@ export function useAgentChat({
   onCreditsExhausted,
   onTurnEnd,
   onConversationMissing,
+  onToolChunks,
+  onPendingGate,
 }: {
+  onToolChunks?: (chunks: readonly unknown[]) => void;
+  onPendingGate?: (gate: PendingGate) => void;
   agentId?: string;
   builder?: boolean;
   projectId?: string | null;
@@ -437,6 +451,8 @@ export function useAgentChat({
   onConversationCreatedRef.current = onConversationCreated;
   const onConversationMissingRef = useRef(onConversationMissing);
   onConversationMissingRef.current = onConversationMissing;
+  const onPendingGateRef = useRef(onPendingGate);
+  onPendingGateRef.current = onPendingGate;
   const sessionGenRef = useRef(0);
   const [session, setSession] = useState(0);
   const createAbortRef = useRef<AbortController | null>(null);
@@ -522,7 +538,7 @@ export function useAgentChat({
 
   const handleActionPreview = useCallback(
     (event: ActionPreviewEvent) => {
-      updateToolCallMeta('actionPreview', event);
+      if (canAsk(event)) updateToolCallMeta('actionPreview', event);
     },
     [updateToolCallMeta],
   );
@@ -626,6 +642,7 @@ export function useAgentChat({
     onFileProduced: handleFileProduced,
     onBuildPlan: handleBuildPlan,
     onSubagentProgress: handleSubagentProgress,
+    onChunks: onToolChunks,
     onStreamFinished: (convId) => {
       chatDebug.info({ conversation: { id: convId } }, 'stream finished');
       settleStreamRef.current(convId);
@@ -1160,6 +1177,7 @@ export function useAgentChat({
           initialParts: gatePart ? [...(baseParts ?? []), gatePart] : baseParts,
         });
         if (gate) {
+          onPendingGateRef.current?.(gate);
           store.setState((prev) => ({
             toolCallMeta: {
               ...prev.toolCallMeta,

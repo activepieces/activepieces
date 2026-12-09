@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  name: 'Northwind',
   primaryColor: '#6e41e2',
   brandColor: '#6e41e2',
   themeColors: null as Record<string, unknown> | null,
@@ -60,7 +61,7 @@ vi.mock('@/hooks/platform-hooks', () => ({
     useCurrentPlatform: () => ({
       platform: {
         id: 'platform-1',
-        name: 'Northwind',
+        name: state.name,
         primaryColor: state.primaryColor,
         themeColors: state.themeColors,
         fullLogoUrl: '',
@@ -249,6 +250,7 @@ function sentFields(): Record<string, FormDataEntryValue> {
 
 describe('AppearanceSection', () => {
   beforeEach(() => {
+    state.name = 'Northwind';
     state.update.mockReset();
     state.update.mockResolvedValue(undefined);
     state.toastSuccess.mockClear();
@@ -468,6 +470,26 @@ describe('AppearanceSection', () => {
       { queryKey: ['flags'] },
     ]);
     expect(state.toastSuccess).toHaveBeenCalled();
+  });
+
+  it('shows a platform name changed elsewhere unless the admin is editing it', async () => {
+    await render();
+    const rerender = async () => {
+      await act(async () => {
+        root.render(<AppearanceSection />);
+      });
+    };
+    const name = () =>
+      container.querySelector<HTMLInputElement>('#name')?.value;
+
+    state.name = 'Fabrikam';
+    await rerender();
+    expect(name()).toBe('Fabrikam');
+
+    await type({ selector: '#name', value: 'Draft' });
+    state.name = 'Globex';
+    await rerender();
+    expect(name()).toBe('Draft');
   });
 
   it('lets the admin retry after a failed save', async () => {

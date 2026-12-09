@@ -2,12 +2,14 @@ import { ActionPreviewEvent } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useRef } from 'react';
 
+import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
+import { AdminChangeCard } from './admin-change/admin-change-card';
 import { BatchApprovalTable } from './chat-ui/batch-approval-table';
 import { CardEnter } from './chat-ui/card-enter';
 import { CardFooter } from './chat-ui/card-footer';
@@ -23,7 +25,18 @@ import { KeyValueWell } from './chat-ui/value-well';
 export function ActionPreviewCard(props: ActionPreviewCardProps) {
   return (
     <CardEnter animate={!props.running}>
-      <ActionPreviewBody {...props} />
+      {props.preview.actionName === PLATFORM_TOOLS.write ? (
+        props.preview.adminChange && (
+          <AdminChangeCard
+            summary={props.preview.adminChange}
+            onRun={props.onRun}
+            onCancel={props.onCancel}
+            running={props.running}
+          />
+        )
+      ) : (
+        <ActionPreviewBody {...props} />
+      )}
     </CardEnter>
   );
 }
