@@ -303,6 +303,9 @@ const InviteUserDialogInternal = ({
   const visibleFailures = failedInvitations.filter((failure) =>
     enteredEmails.includes(failure.email),
   );
+  const failedEmails = new Set(
+    visibleFailures.map((failure) => failure.email.trim().toLowerCase()),
+  );
   const invitesSomeoneNew =
     enteredEmails.length === 0 ||
     enteredEmails.some(
@@ -480,7 +483,10 @@ const InviteUserDialogInternal = ({
                           invitationType={invitationType}
                           onOpenChange={setSuggestionsOpen}
                           existingEmails={existingEmails}
-                          invalid={!!fieldState.error}
+                          invalid={
+                            !!fieldState.error || visibleFailures.length > 0
+                          }
+                          failedEmails={failedEmails}
                         />
                         {existingEmailsMessages({
                           existingEmails,
@@ -660,12 +666,21 @@ function FailedInvitationsList({ failed }: { failed: FailedInvitation[] }) {
   if (failed.length === 0) {
     return null;
   }
+  const rows =
+    new Set(failed.map(({ reason }) => reason)).size === 1
+      ? [
+          {
+            email: failed.map(({ email }) => email).join(', '),
+            reason: failed[0].reason,
+          },
+        ]
+      : failed;
   return (
     <ul
       className="flex flex-col gap-1 text-sm text-danger-11"
       aria-live="polite"
     >
-      {failed.map((failure) => (
+      {rows.map((failure) => (
         <li key={failure.email} className="break-words">
           {t("Couldn't invite {email}. {reason}", {
             email: failure.email,

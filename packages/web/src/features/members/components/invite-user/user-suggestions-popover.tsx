@@ -20,6 +20,7 @@ function UserSuggestionsPopover({
   onOpenChange,
   existingEmails,
   invalid,
+  failedEmails,
 }: UserSuggestionsPopoverProps) {
   const [inputValue, setInputValue] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -43,6 +44,12 @@ function UserSuggestionsPopover({
   const getTagMeta = useCallback(
     (email: string): TagMeta | undefined => {
       const trimmed = email.trim();
+      if (failedEmails?.has(trimmed.toLowerCase())) {
+        return {
+          className: INVALID_TAG_CLASS_NAME,
+          icon: <CircleAlert className="size-3 shrink-0" />,
+        };
+      }
       if (!formatUtils.emailRegex.test(trimmed)) {
         return {
           className: INVALID_TAG_CLASS_NAME,
@@ -78,7 +85,7 @@ function UserSuggestionsPopover({
         tooltip: isPlatformInvite ? t('New User') : t('New Member'),
       };
     },
-    [platformUserEmails, isPlatformInvite, existingEmails],
+    [platformUserEmails, isPlatformInvite, existingEmails, failedEmails],
   );
 
   const handleSelectUser = (email: string) => {
@@ -208,6 +215,7 @@ type UserSuggestionsPopoverProps = {
   onOpenChange?: (open: boolean) => void;
   existingEmails?: Map<string, ExistingEmailStatus>;
   invalid?: boolean;
+  failedEmails?: Set<string>;
 };
 
 export { UserSuggestionsPopover };
