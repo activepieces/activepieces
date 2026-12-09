@@ -1,8 +1,6 @@
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 
-export const SIDEQUEST_BASE_URL = 'https://sidequestpays.com';
-
-export async function sideQuestRequest<T = unknown>({
+async function request<T = unknown>({
   apiKey,
   method,
   path,
@@ -17,7 +15,7 @@ export async function sideQuestRequest<T = unknown>({
 }): Promise<T> {
   const response = await httpClient.sendRequest<T>({
     method,
-    url: SIDEQUEST_BASE_URL + path,
+    url: BASE_URL + path,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -27,3 +25,7 @@ export async function sideQuestRequest<T = unknown>({
   });
   return response.body;
 }
+
+const BASE_URL = 'https://sidequestpays.com';
+
+export const sideQuestCommon = { baseUrl: BASE_URL, request };

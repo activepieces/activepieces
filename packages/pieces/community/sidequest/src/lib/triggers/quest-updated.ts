@@ -5,9 +5,7 @@ import {
 } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { sideQuestAuth } from '../..';
-import { sideQuestRequest } from '../common';
-
-type Quest = { id: string; status: string } & Record<string, unknown>;
+import { sideQuestCommon } from '../common';
 
 const STATUSES = [
   { label: 'Answers in', value: 'submitted' },
@@ -19,7 +17,7 @@ const STATUSES = [
 ];
 
 async function listQuests(apiKey: string): Promise<Quest[]> {
-  const list = await sideQuestRequest<Quest[]>({
+  const list = await sideQuestCommon.request<Quest[]>({
     apiKey,
     method: HttpMethod.GET,
     path: '/v1/quests',
@@ -90,3 +88,5 @@ export const questUpdated = createTrigger({
     return fired.reverse();
   },
 });
+
+type Quest = { id: string; status: string } & Record<string, unknown>;

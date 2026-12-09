@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { sideQuestAuth } from '../..';
-import { sideQuestRequest } from '../common';
+import { sideQuestCommon } from '../common';
 
 export const approveQuest = createAction({
   auth: sideQuestAuth,
@@ -28,7 +28,7 @@ export const approveQuest = createAction({
   },
   async run(context) {
     const { quest_id, rating } = context.propsValue;
-    return sideQuestRequest({
+    return sideQuestCommon.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,
       path: '/v1/quests/' + encodeURIComponent(quest_id) + '/approve',

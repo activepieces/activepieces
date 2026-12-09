@@ -11,7 +11,7 @@ import { makeQuickCall } from './lib/actions/make-quick-call';
 import { getQuest } from './lib/actions/get-quest';
 import { approveQuest } from './lib/actions/approve-quest';
 import { questUpdated } from './lib/triggers/quest-updated';
-import { SIDEQUEST_BASE_URL, sideQuestRequest } from './lib/common';
+import { sideQuestCommon } from './lib/common';
 
 export const sideQuestAuth = PieceAuth.SecretText({
   displayName: 'API Key',
@@ -20,7 +20,7 @@ export const sideQuestAuth = PieceAuth.SecretText({
   required: true,
   validate: async ({ auth }) => {
     try {
-      await sideQuestRequest({
+      await sideQuestCommon.request({
         apiKey: auth,
         method: HttpMethod.GET,
         path: '/v1/balance',
@@ -46,7 +46,7 @@ export const sidequest = createPiece({
     getQuest,
     approveQuest,
     createCustomApiCallAction({
-      baseUrl: () => SIDEQUEST_BASE_URL,
+      baseUrl: () => sideQuestCommon.baseUrl,
       auth: sideQuestAuth,
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.secret_text}`,

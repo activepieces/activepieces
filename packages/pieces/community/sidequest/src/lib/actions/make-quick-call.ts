@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { sideQuestAuth } from '../..';
-import { sideQuestRequest } from '../common';
+import { sideQuestCommon } from '../common';
 
 export const makeQuickCall = createAction({
   auth: sideQuestAuth,
@@ -76,7 +76,7 @@ export const makeQuickCall = createAction({
       throw new Error('Check "The Number and Questions Are Correct" before placing the call.');
     }
     const who = p.on_behalf_of ? ` If asked, you are calling on behalf of ${p.on_behalf_of}.` : '';
-    return sideQuestRequest({
+    return sideQuestCommon.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,
       path: '/v1/quests',

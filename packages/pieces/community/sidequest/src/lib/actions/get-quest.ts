@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { sideQuestAuth } from '../..';
-import { sideQuestRequest } from '../common';
+import { sideQuestCommon } from '../common';
 
 export const getQuest = createAction({
   auth: sideQuestAuth,
@@ -23,7 +23,7 @@ export const getQuest = createAction({
     }),
   },
   async run(context) {
-    return sideQuestRequest({
+    return sideQuestCommon.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.GET,
       path: '/v1/quests/' + encodeURIComponent(context.propsValue.quest_id),
