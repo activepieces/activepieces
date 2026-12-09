@@ -6,6 +6,10 @@ import { newProfileTrigger } from '../src/lib/triggers/new-profile';
 import { newEventTrigger, pollNewEvents } from '../src/lib/triggers/new-event';
 import { profileAddedToListOrSegmentTrigger } from '../src/lib/triggers/profile-added-to-list-segment';
 
+function idOf(item: unknown): string {
+  return typeof item === 'object' && item !== null && 'id' in item ? String(item.id) : '';
+}
+
 function stub({ replies }: { replies: Reply[] }): URL[] {
   const seen: URL[] = [];
   vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue({});
@@ -93,10 +97,10 @@ describe('klaviyo New Profile trigger', () => {
     expect(first).toHaveLength(5000);
     const second = await newProfileTrigger.run(context);
     expect(seen[50].searchParams.get('page[cursor]')).toBe('c50');
-    expect(second.map((item) => (item as { id: string }).id)).toEqual([...Array.from({ length: 100 }, (_, index) => `P${5000 + index}`), 'LAST_TIE']);
+    expect(second.map(idOf)).toEqual([...Array.from({ length: 100 }, (_, index) => `P${5000 + index}`), 'LAST_TIE']);
     const third = await newProfileTrigger.run(context);
-    expect(third.map((item) => (item as { id: string }).id)).toEqual(['LATER']);
-    const ids = [...first, ...second, ...third].map((item) => (item as { id: string }).id);
+    expect(third.map(idOf)).toEqual(['LATER']);
+    const ids = [...first, ...second, ...third].map(idOf);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });

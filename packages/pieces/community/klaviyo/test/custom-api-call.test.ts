@@ -26,7 +26,7 @@ describe('klaviyo custom api call', () => {
 
   test('sends the key only to a.klaviyo.com/api through the verified TLS dispatcher, with redacted bodies and the fixed revision', async () => {
     const dispatcher = { name: 'verified-tls-agent' };
-    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(dispatcher as never);
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(dispatcher);
     const sendRequest = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { data: [] } });
     await run({ url: '/lists', headers: { Authorization: 'Bearer stolen', revision: '1999-01-01' } });
     const [request, options] = sendRequest.mock.calls[0];
@@ -38,7 +38,7 @@ describe('klaviyo custom api call', () => {
   });
 
   test('refuses other hosts and dot segments', async () => {
-    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined as never);
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined);
     const sendRequest = vi.spyOn(httpClient, 'sendRequest');
     await expect(run({ url: 'https://evil.example.com/api/lists' })).rejects.toThrow('must start with https://a.klaviyo.com/api/');
     await expect(run({ url: '/lists/../../x' })).rejects.toThrow('"." or ".."');
@@ -46,7 +46,7 @@ describe('klaviyo custom api call', () => {
   });
 
   test('with failsafe on, a failing request returns an output', async () => {
-    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined as never);
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined);
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new Error('socket hang up'));
     await expect(run({ url: '/lists' })).rejects.toThrow('socket hang up');
     await expect(run({ url: '/lists', failsafe: true })).resolves.toBeDefined();
