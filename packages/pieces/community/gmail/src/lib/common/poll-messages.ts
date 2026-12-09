@@ -29,9 +29,11 @@ async function poll<T>({
   const pending = ids.filter((id) => !seenIds.has(id)).reverse();
 
   const handled: SeenEntry[] = [];
+  const skippedIds: string[] = [];
   const events: T[] = [];
   for (const id of pending) {
-    if (handled.length > 0 && Date.now() - startedAt > TIME_BUDGET_MS) {
+    const attempted = handled.length + skippedIds.length;
+    if (attempted > 0 && Date.now() - startedAt > TIME_BUDGET_MS) {
       break;
     }
     const { data: result, error } = await tryCatch(() =>
@@ -46,6 +48,8 @@ async function poll<T>({
     if (result) {
       events.push(...result.events);
       handled.push({ id, epoch: result.epoch });
+    } else {
+      skippedIds.push(id);
     }
   }
 
@@ -56,23 +60,30 @@ async function poll<T>({
   const recentAfter = boundRecent({
     cursor: cursorAfter,
     from: Math.max(from, cursorAfter - LOOKBACK_MS),
-    seen: [...seen, ...handled],
+    seen: [
+      ...seen,
+      ...handled,
+      ...skippedIds.map((id) => ({ id, epoch: Math.max(cursorAfter, from) })),
+    ],
   });
-  await store.put(CURSOR_KEY, cursorAfter);
   await store.put(RECENT_KEY, recentAfter);
+  await store.put(CURSOR_KEY, cursorAfter);
   return events;
 }
 
 function boundRecent({ cursor, from, seen }: RecentMessages): RecentMessages {
-  const inWindow = seen.filter((entry) => entry.epoch >= from);
+  const inWindow = seen
+    .filter((entry) => entry.epoch >= from)
+    .sort((a, b) => a.epoch - b.epoch);
   if (inWindow.length <= MAX_SEEN) {
     return { cursor, from, seen: inWindow };
   }
-  const narrowedFrom = Math.max(from, cursor);
+  const lastDropped = inWindow[inWindow.length - MAX_SEEN - 1];
+  const narrowedFrom = lastDropped.epoch + 1;
   return {
     cursor,
     from: narrowedFrom,
-    seen: seen.filter((entry) => entry.epoch >= narrowedFrom),
+    seen: inWindow.filter((entry) => entry.epoch >= narrowedFrom),
   };
 }
 
@@ -85,7 +96,16 @@ async function newest<T>({
   const ids = await listNewestIds({ gmail, query, labelIds });
   const results = [];
   for (const id of ids.reverse()) {
-    results.push(await fetchEvents({ gmail, id, from: 0, toEvents }));
+    const { data: result, error } = await tryCatch(() =>
+      fetchEvents({ gmail, id, from: 0, toEvents })
+    );
+    if (error) {
+      if (isRateLimitError(error)) {
+        break;
+      }
+      throw error;
+    }
+    results.push(result);
   }
   return results.flatMap((result) => result?.events ?? []);
 }
@@ -210,9 +230,9 @@ const CURSOR_KEY = 'lastPoll';
 const RECENT_KEY = 'recentMessages';
 const LOOKBACK_MS = 10 * 60_000;
 const TIME_BUDGET_MS = 40_000;
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 500;
 const FIRST_POLL_SIZE = 5;
-const MAX_SEEN = 2000;
+const MAX_SEEN = 5000;
 
 export const gmailMessagePoll = { poll, newest };
 

@@ -26,7 +26,7 @@ vi.mock('@googleapis/gmail', () => ({
             .filter(
               (message) =>
                 message.visibleAt <= vendor.clock &&
-                message.internalDate > afterMs
+                (message.receivedAt ?? message.internalDate) > afterMs
             )
             .sort((a, b) => b.internalDate - a.internalDate);
           const size = maxResults ?? 100;
@@ -185,8 +185,8 @@ describe.each([
   it('keeps the stored state under the 512 KB store limit after a huge burst', async () => {
     const store = memoryStore();
     await enable({ trigger, store });
-    range(3000).forEach((i) => {
-      vendor.clock += 100;
+    range(6000).forEach((i) => {
+      vendor.clock += 50;
       vendor.messages.push({
         id: `bulk${i}`,
         internalDate: vendor.clock,
@@ -200,10 +200,91 @@ describe.each([
     vendor.clock += 60_000;
     const second = await check_({ trigger, store });
 
-    expect(first).toHaveLength(3000);
+    expect(first).toHaveLength(6000);
     expect(Buffer.byteLength(stored)).toBeLessThan(STORE_VALUE_MAX_SIZE);
-    expect(JSON.parse(stored).seen.length).toBeLessThanOrEqual(2000);
+    expect(JSON.parse(stored).seen.length).toBeLessThanOrEqual(5000);
     expect(second).toEqual([]);
+  });
+
+  it('still delivers a delayed email inside the lookback after a burst larger than the saved-id cap', async () => {
+    const store = memoryStore();
+    await enable({ trigger, store });
+    range(6000).forEach((i) => {
+      vendor.clock += 50;
+      vendor.messages.push({
+        id: `bulk${i}`,
+        internalDate: vendor.clock,
+        visibleAt: vendor.clock,
+      });
+    });
+    vendor.messages.push({
+      id: 'delayed',
+      internalDate: vendor.clock - 60_000,
+      visibleAt: vendor.clock + 90_000,
+    });
+
+    vendor.clock += 60_000;
+    const first = await check_({ trigger, store });
+    vendor.clock += 60_000;
+    const second = await check_({ trigger, store });
+
+    expect(first).toHaveLength(6000);
+    expect(second).toEqual(['delayed']);
+  });
+
+  it('does not get stuck on many old-dated emails received after the cursor, such as a mailbox import', async () => {
+    const store = memoryStore();
+    await enable({ trigger, store });
+    range(30).forEach((i) => {
+      vendor.clock += 100;
+      vendor.messages.push({
+        id: `imported${i}`,
+        internalDate: START - 86_400_000,
+        receivedAt: vendor.clock,
+        visibleAt: vendor.clock,
+      });
+    });
+    arrive({ id: 'fresh' });
+    vendor.getCostMs = 5_000;
+
+    const durations: number[] = [];
+    const delivered: string[] = [];
+    for (let check = 0; check < 8; check++) {
+      vendor.clock += 60_000;
+      const startedAt = vendor.clock;
+      delivered.push(...(await check_({ trigger, store })));
+      durations.push(vendor.clock - startedAt);
+    }
+
+    expect(Math.max(...durations)).toBeLessThan(TRIGGER_LIMIT_MS);
+    expect(delivered).toEqual(['fresh']);
+  });
+
+  it.each(['lastPoll', 'recentMessages'])(
+    'redelivers the batch when saving %s fails',
+    async (failingKey) => {
+      const store = memoryStore();
+      await enable({ trigger, store });
+      arrive({ id: 'one' });
+      const failing = failOncePutting({ store, key: failingKey });
+
+      vendor.clock += 60_000;
+      await expect(check_({ trigger, store: failing })).rejects.toThrow();
+      vendor.clock += 60_000;
+      const retried = await check_({ trigger, store: failing });
+
+      expect(retried).toEqual(['one']);
+    }
+  );
+
+  it('returns the samples fetched before a rate limit when testing the trigger', async () => {
+    arrive({ id: 'first' });
+    arrive({ id: 'second' });
+    vendor.rateLimitOnce.add('second');
+
+    const events = await trigger.test(contextFor({ store: memoryStore() }));
+
+    expect([...new Set(events.map(messageIdOf))]).toEqual(['first']);
   });
 
   it('does not re-deliver older emails for a flow published before this change', async () => {
@@ -315,6 +396,20 @@ function contextFor({ store }: { store: Store }) {
   } as unknown as Parameters<AnyTrigger['run']>[0];
 }
 
+function failOncePutting({ store, key }: { store: Store; key: string }): Store {
+  let failed = false;
+  return {
+    ...store,
+    put: async <T>(putKey: string, value: T): Promise<T> => {
+      if (putKey === key && !failed) {
+        failed = true;
+        throw new Error(`store write failed for ${key}`);
+      }
+      return store.put(putKey, value);
+    },
+  };
+}
+
 function memoryStore(): Store {
   const data = new Map<string, string>();
   return {
@@ -338,4 +433,9 @@ const STORE_VALUE_MAX_SIZE = 512 * 1024;
 
 type Store = import('@activepieces/pieces-framework').Store;
 type AnyTrigger = typeof gmailNewEmailTrigger;
-type VendorMessage = { id: string; internalDate: number; visibleAt: number };
+type VendorMessage = {
+  id: string;
+  internalDate: number;
+  visibleAt: number;
+  receivedAt?: number;
+};
