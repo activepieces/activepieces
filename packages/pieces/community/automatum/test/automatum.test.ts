@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listSubscriptions } from '../src/lib/actions/records';
 import { findCustomer } from '../src/lib/actions/customers';
 import { submitMetering } from '../src/lib/actions/submit-metering';
-import { getAccessToken } from '../src/lib/common';
+import { clearTokenCache, getAccessToken } from '../src/lib/common';
 import { isValidSignature, newSubscription } from '../src/lib/triggers/marketplace-events';
 
 const sendRequest = vi.fn();
@@ -26,7 +26,10 @@ const tokenResponse = ok({ access_token: 'at_1', expires_in: 3600 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ctx = (propsValue: Record<string, unknown>) => ({ auth: { props }, propsValue }) as any;
 
-beforeEach(() => sendRequest.mockReset());
+beforeEach(() => {
+  sendRequest.mockReset();
+  clearTokenCache();
+});
 
 describe('auth', () => {
   it('asks for every scope and unwraps the token', async () => {
@@ -39,16 +42,37 @@ describe('auth', () => {
   });
 });
 
+describe('token cache', () => {
+  it('reuses a token across calls and gets a new one after a 401', async () => {
+    const { HttpError } = await import('@activepieces/pieces-common');
+    const unauthorized = new HttpError({}, { status: 401, responseBody: { success: false } } as never);
+    sendRequest
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok([]))
+      .mockResolvedValueOnce(ok([]))
+      .mockRejectedValueOnce(unauthorized)
+      .mockResolvedValueOnce(ok({ access_token: 'at_2', expires_in: 3600 }))
+      .mockResolvedValueOnce(ok([]));
+    await findCustomer.run(ctx({ term: 'x' }));
+    await findCustomer.run(ctx({ term: 'x' }));
+    await findCustomer.run(ctx({ term: 'x' }));
+    const tokenCalls = sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'));
+    expect(tokenCalls).toHaveLength(2);
+    expect(sendRequest.mock.calls[5][0].headers.Authorization).toBe('Bearer at_2');
+  });
+});
+
 describe('actions', () => {
   it('List Subscriptions follows nextCursor until the limit', async () => {
     sendRequest
       .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'a' }, { id: 'b' }], nextCursor: 'c2' }))
-      .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'c' }, { id: 'd' }], nextCursor: 'c3' }));
     const result = (await listSubscriptions.run(ctx({ limit: 3 }))) as { id: string }[];
     expect(result.map((r) => r.id)).toEqual(['a', 'b', 'c']);
-    expect(sendRequest.mock.calls[3][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
+    expect(sendRequest.mock.calls[2][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
+    // One token for all pages.
+    expect(sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'))).toHaveLength(1);
   });
 
   it('Submit Metering sends the vendor, the units and the idempotency key', async () => {
@@ -57,6 +81,7 @@ describe('actions', () => {
       ctx({
         customerId: 'cus_1',
         marketplace: 'azure',
+        planId: 'plan_pro',
         dimension: 'api_calls',
         units: 42.5,
         incrementId: 'use_1',
@@ -69,7 +94,7 @@ describe('actions', () => {
       details: {
         customer: { id: 'cus_1' },
         reportingDate: '2026-12-09T10:00:00.000Z',
-        usages: [{ apiKey: 'api_calls', units: 42.5 }],
+        usages: [{ apiKey: 'api_calls', units: 42.5, planId: 'plan_pro' }],
       },
     });
   });
@@ -78,6 +103,16 @@ describe('actions', () => {
     await expect(
       submitMetering.run(ctx({ customerId: 'cus_1', marketplace: 'aws', dimension: 'api_calls', units: 1.5 })),
     ).rejects.toThrow('whole number');
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('Submit Metering needs the plan ID for Azure and a usage time with an idempotency key', async () => {
+    await expect(
+      submitMetering.run(ctx({ customerId: 'c', marketplace: 'azure', dimension: 'd', units: 1 })),
+    ).rejects.toThrow('Plan ID');
+    await expect(
+      submitMetering.run(ctx({ customerId: 'c', marketplace: 'aws', dimension: 'd', units: 1, incrementId: 'k' })),
+    ).rejects.toThrow('Usage Time');
     expect(sendRequest).not.toHaveBeenCalled();
   });
 
@@ -164,12 +199,11 @@ describe('trigger', () => {
     sendRequest
       .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ id: 'wh_9' }))
-      .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok(null));
     const failingStore = { ...makeStore(false), put: async () => Promise.reject(new Error('store down')) };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const enableCtx: any = { auth: { props }, webhookUrl: 'https://example.com/hook', store: failingStore };
     await expect(newSubscription.onEnable(enableCtx)).rejects.toThrow('store down');
-    expect(sendRequest.mock.calls[3][0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/webhooks/wh_9' });
+    expect(sendRequest.mock.calls[2][0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/webhooks/wh_9' });
   });
 });

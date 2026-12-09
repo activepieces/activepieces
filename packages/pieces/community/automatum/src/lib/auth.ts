@@ -31,7 +31,7 @@ export const automatumAuth = PieceAuth.CustomAuth({
   },
   validate: async ({ auth }) => {
     try {
-      await getAccessToken(auth);
+      await getAccessToken(auth, true);
       return { valid: true };
     } catch (error) {
       return {

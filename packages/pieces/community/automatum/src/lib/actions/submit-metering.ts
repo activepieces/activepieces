@@ -13,7 +13,7 @@ export const submitMetering = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Report billable usage units for one customer and pricing dimension to AWS or Azure Marketplace through Automatum. Without an Idempotency Key each call adds the units again, so pass a stable key (for example your own usage event ID) to make retries safe.',
+      'Report billable usage units for one customer and pricing dimension to AWS or Azure Marketplace through Automatum. Azure needs the plan ID. Without an Idempotency Key (plus a fixed Usage Time) each call adds the units again, so pass both to make retries safe.',
     idempotent: false,
   },
   props: {
@@ -35,6 +35,11 @@ export const submitMetering = createAction({
       description: 'The pricing dimension key from your marketplace listing, for example `api_calls`.',
       required: true,
     }),
+    planId: Property.ShortText({
+      displayName: 'Azure Plan ID',
+      description: 'Azure only, and required for Azure: the plan ID of the offer the customer bought.',
+      required: false,
+    }),
     units: Property.Number({
       displayName: 'Units',
       description: 'AWS needs a whole number. Azure accepts decimals.',
@@ -43,7 +48,7 @@ export const submitMetering = createAction({
     incrementId: Property.ShortText({
       displayName: 'Idempotency Key',
       description:
-        'Optional. A unique ID for this usage, for example your own event ID. If the same key is sent again, Automatum does not count the units twice.',
+        'Optional. A unique ID for this usage, for example your own event ID. If the same key is sent again, Automatum does not count the units twice. Needs Usage Time.',
       required: false,
     }),
     reportingDate: Property.DateTime({
@@ -67,6 +72,13 @@ export const submitMetering = createAction({
     if (p.marketplace === 'aws' && !Number.isInteger(p.units)) {
       throw new Error('AWS Marketplace needs a whole number of units.');
     }
+    if (p.marketplace === 'azure' && !p.planId) {
+      throw new Error('Azure Marketplace needs the Azure Plan ID.');
+    }
+    // The API keys usage by UTC hour, so a retry with the same key must keep the same time.
+    if (p.incrementId && !p.reportingDate) {
+      throw new Error('Set Usage Time when you use an Idempotency Key, so retries land in the same hour.');
+    }
     const reportingDate = p.reportingDate ? new Date(p.reportingDate).toISOString() : new Date().toISOString();
     return automatumRequest(auth.props, HttpMethod.POST, PATHS.metering, {
       vendor: p.marketplace,
@@ -75,7 +87,7 @@ export const submitMetering = createAction({
       details: {
         customer: { id: p.customerId },
         reportingDate,
-        usages: [{ apiKey: p.dimension, units: p.units }],
+        usages: [{ apiKey: p.dimension, units: p.units, ...(p.marketplace === 'azure' ? { planId: p.planId } : {}) }],
         ...(p.licenseArn ? { licenseArn: p.licenseArn } : {}),
       },
     });

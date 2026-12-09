@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { HttpError, HttpMethod, httpClient, QueryParams } from '@activepieces/pieces-common';
 import { Property } from '@activepieces/pieces-framework';
 
@@ -32,10 +33,29 @@ function apiMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Exchanges the client ID and secret for a one-hour access token. */
-export async function getAccessToken(auth: AutomatumAuthValue): Promise<string> {
+// Each token the API issues is a stored record, so reuse a token until shortly before it expires.
+const tokenCache = new Map<string, { token: string; expiresAt: number }>();
+const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+
+/** Forgets cached tokens. Used by tests. */
+export function clearTokenCache(): void {
+  tokenCache.clear();
+}
+
+function cacheKey(auth: AutomatumAuthValue): string {
+  const secretHash = createHash('sha256').update(auth.clientSecret).digest('hex');
+  return `${baseUrl(auth)}|${auth.clientId}|${secretHash}`;
+}
+
+/** Returns an access token for the client ID and secret. Reuses a cached token unless `fresh` is set. */
+export async function getAccessToken(auth: AutomatumAuthValue, fresh = false): Promise<string> {
+  const key = cacheKey(auth);
+  const cached = tokenCache.get(key);
+  if (!fresh && cached && cached.expiresAt - REFRESH_MARGIN_MS > Date.now()) {
+    return cached.token;
+  }
   try {
-    const response = await httpClient.sendRequest<Envelope<{ access_token?: string }>>({
+    const response = await httpClient.sendRequest<Envelope<{ access_token?: string; expires_in?: number }>>({
       method: HttpMethod.POST,
       url: `${baseUrl(auth)}/oauth/token`,
       // The body holds the client secret; keep it out of error logs.
@@ -49,8 +69,11 @@ export async function getAccessToken(auth: AutomatumAuthValue): Promise<string> 
     });
     const token = response.body.data?.access_token;
     if (!token) throw new Error('Automatum did not return an access token.');
+    const expiresIn = response.body.data?.expires_in ?? 3600;
+    tokenCache.set(key, { token, expiresAt: Date.now() + expiresIn * 1000 });
     return token;
   } catch (error) {
+    tokenCache.delete(key);
     if (error instanceof HttpError && (error.response.status === 401 || error.response.status === 400)) {
       throw new Error('The Client ID or Client Secret is not valid.');
     }
@@ -66,9 +89,8 @@ export async function automatumRequest<T>(
   body?: Record<string, unknown>,
   queryParams?: QueryParams,
 ): Promise<T> {
-  const token = await getAccessToken(auth);
-  try {
-    const response = await httpClient.sendRequest<Envelope<T>>({
+  const send = async (token: string) =>
+    httpClient.sendRequest<Envelope<T>>({
       method,
       url: `${baseUrl(auth)}${path}`,
       headers: { Authorization: `Bearer ${token}` },
@@ -77,6 +99,15 @@ export async function automatumRequest<T>(
       body,
       queryParams,
     });
+  try {
+    let response;
+    try {
+      response = await send(await getAccessToken(auth));
+    } catch (error) {
+      // A cached token can be revoked early; get a new one once and retry.
+      if (!(error instanceof HttpError && error.response.status === 401)) throw error;
+      response = await send(await getAccessToken(auth, true));
+    }
     if (response.body?.success === false) {
       throw new Error(response.body.message ?? 'Automatum API error');
     }
