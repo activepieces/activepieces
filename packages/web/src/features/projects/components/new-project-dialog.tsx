@@ -195,7 +195,7 @@ const NewProjectForm = ({
         <form className="grid space-y-4" onSubmit={submit}>
           <FormField
             name="displayName"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem className="grid space-y-2">
                 <Label htmlFor="displayName" showRequiredIndicator>
                   {t('Project Name')}
@@ -203,6 +203,7 @@ const NewProjectForm = ({
                 <Input
                   {...field}
                   id="displayName"
+                  aria-invalid={!!fieldState.error}
                   data-testid="new-project-name"
                   placeholder={t('Project Name')}
                 />

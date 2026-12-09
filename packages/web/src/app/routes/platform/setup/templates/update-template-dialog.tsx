@@ -126,7 +126,7 @@ export const UpdateTemplateDialog = ({
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
             <FormField
               name="displayName"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="name" showRequiredIndicator>
                     {t('Name')}
@@ -135,6 +135,7 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     required
                     id="name"
+                    aria-invalid={!!fieldState.error}
                     placeholder={t('Template Name')}
                   />
                   <FormMessage />
@@ -189,7 +190,7 @@ export const UpdateTemplateDialog = ({
             />
             <FormField
               name="template"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="template">{t('Template')}</Label>
                   <Input
@@ -210,6 +211,7 @@ export const UpdateTemplateDialog = ({
                       });
                     }}
                     id="template"
+                    aria-invalid={!!fieldState.error}
                     placeholder={t('Template')}
                   />
                   <FormMessage />

@@ -224,6 +224,7 @@ function RoleDialogBody({
                 }}
                 placeholder={t('Role name')}
                 aria-label={t('Role name')}
+                aria-invalid={nameChecked && !!nameError}
                 data-testid="project-role-name-input"
                 className="max-w-xs"
               />

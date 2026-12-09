@@ -134,7 +134,7 @@ export const CreateTemplateDialog = ({
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
             <FormField
               name="displayName"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="name" showRequiredIndicator>
                     {t('Name')}
@@ -143,6 +143,7 @@ export const CreateTemplateDialog = ({
                     {...field}
                     required
                     id="name"
+                    aria-invalid={!!fieldState.error}
                     data-testid="create-template-name-input"
                     placeholder={t('Template Name')}
                   />
@@ -198,7 +199,7 @@ export const CreateTemplateDialog = ({
             />
             <FormField
               name="template"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="template" showRequiredIndicator>
                     {t('Template')}
@@ -222,6 +223,7 @@ export const CreateTemplateDialog = ({
                     }}
                     required
                     id="template"
+                    aria-invalid={!!fieldState.error}
                     data-testid="create-template-file-input"
                     placeholder={t('Template')}
                   />
