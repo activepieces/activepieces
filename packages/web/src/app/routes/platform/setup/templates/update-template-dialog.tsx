@@ -28,9 +28,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { templatesApi } from '@/features/templates';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-import { templateErrors } from './template-errors';
-
 import { readTemplateFile } from './read-template-file';
+import { templateErrors } from './template-errors';
 
 const UpdateFlowTemplateSchema = z.object({
   displayName: z.string().min(1, t('Name is required')),
