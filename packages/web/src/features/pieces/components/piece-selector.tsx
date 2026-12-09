@@ -164,7 +164,7 @@ export const PieceSelector = ({
           </div>
         ) : (
           <>
-            <div className="flex w-75 shrink-0 flex-col overflow-y-auto border-r p-2">
+            <div className="flex min-h-0 w-75 shrink-0 flex-col border-r">
               <PieceSelectorGroupList
                 tab={searching ? null : activeTab}
                 groups={groups}
