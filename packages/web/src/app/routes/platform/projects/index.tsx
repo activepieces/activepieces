@@ -298,6 +298,9 @@ export default function ProjectsPage() {
                       buttonText={t('deleteProjectsCount', {
                         count: deletableProjects.length,
                       })}
+                      pendingText={t('deletingProjectsCount', {
+                        count: deletableProjects.length,
+                      })}
                       controlId={AdminControl.PROJECTS_DELETE_CONFIRM}
                       mutationFn={async () => {
                         const failures = await projectCollectionUtils.delete(

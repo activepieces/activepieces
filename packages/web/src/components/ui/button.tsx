@@ -87,9 +87,10 @@ function renderButtonContent(
   variant: ButtonProps['variant'],
   keyboardShortcut: string | undefined,
   children: React.ReactNode,
+  loadingText: string | undefined,
 ) {
   if (loading) {
-    return (
+    const spinner = (
       <LoadingSpinner
         className={cn('size-4', {
           'stroke-on-accent': variant === 'default',
@@ -98,6 +99,15 @@ function renderButtonContent(
         })}
       />
     );
+    if (loadingText) {
+      return (
+        <>
+          {spinner}
+          {loadingText}
+        </>
+      );
+    }
+    return spinner;
   }
 
   if (keyboardShortcut) {
@@ -125,6 +135,7 @@ function Button({
   size = 'default',
   asChild = false,
   loading = false,
+  loadingText,
   keyboardShortcut,
   onKeyboardShortcut,
   disabled,
@@ -155,7 +166,13 @@ function Button({
         }
       }}
     >
-      {renderButtonContent(loading, variant, keyboardShortcut, children)}
+      {renderButtonContent(
+        loading,
+        variant,
+        keyboardShortcut,
+        children,
+        loadingText,
+      )}
     </Comp>
   );
 }
@@ -167,6 +184,7 @@ type ButtonProps = React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
     loading?: boolean;
+    loadingText?: string;
     keyboardShortcut?: string;
     onKeyboardShortcut?: () => void;
   };

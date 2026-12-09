@@ -30,6 +30,7 @@ interface ConfirmationDeleteDialogProps {
   open?: boolean;
   isDanger?: boolean;
   buttonText?: string;
+  pendingText?: string;
   onOpenChange?: (open: boolean) => void;
   showToast?: boolean;
   onError?: (error: Error) => void;
@@ -52,6 +53,7 @@ export const ConfirmationDeleteDialog = ({
   isDanger,
   entityName,
   buttonText,
+  pendingText,
   children,
   open,
   onError,
@@ -139,6 +141,7 @@ export const ConfirmationDeleteDialog = ({
           <Button
             variant={confirmVariant}
             loading={isPending}
+            loadingText={pendingText}
             disabled={confirmDisabled || !typed.confirmed}
             onClick={() => mutate()}
             data-testid={confirmTestId}
