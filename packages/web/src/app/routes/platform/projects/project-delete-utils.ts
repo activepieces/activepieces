@@ -8,47 +8,6 @@ const MAX_NAMED_FAILURES = 3;
 const DEFAULT_PROJECT_SERVER_MESSAGE =
   'Remove this project from default projects before deleting it';
 
-function defaultProjectSentence(names: string[], moreCount: number): string {
-  if (names.length === 1 && moreCount === 0) {
-    return t(
-      '{name} is a default project. Remove it in Roles & Access first.',
-      {
-        name: names[0],
-      },
-    );
-  }
-  const list =
-    moreCount > 0
-      ? t('{names} and {count} more', {
-          names: names.join(', '),
-          count: moreCount,
-        })
-      : t('{names} and {last}', {
-          names: names.slice(0, -1).join(', '),
-          last: names[names.length - 1],
-        });
-  return t(
-    '{names} are default projects. Remove them in Roles & Access first.',
-    { names: list },
-  );
-}
-
-function failureReason(error: unknown): string | undefined {
-  const status = api.isError(error) ? error.response?.status : undefined;
-  const isClientError = status !== undefined && status >= 400 && status < 500;
-  if (!isClientError) {
-    return undefined;
-  }
-  const message = api.serverErrorMessage(error);
-  if (message === DEFAULT_PROJECT_SERVER_MESSAGE) {
-    return DEFAULT_PROJECT_SERVER_MESSAGE;
-  }
-  if (message === undefined) {
-    return undefined;
-  }
-  return /[.!?]$/.test(message) ? message : `${message}.`;
-}
-
 export const projectDeleteUtils = {
   describeFailures: (failures: ProjectDeleteFailure[]): string => {
     const named = failures.slice(0, MAX_NAMED_FAILURES).map((failure) => ({
@@ -98,3 +57,44 @@ export const projectDeleteUtils = {
     return sentences.join(' ');
   },
 };
+
+function defaultProjectSentence(names: string[], moreCount: number): string {
+  if (names.length === 1 && moreCount === 0) {
+    return t(
+      '{name} is a default project. Remove it in Roles & Access first.',
+      {
+        name: names[0],
+      },
+    );
+  }
+  const list =
+    moreCount > 0
+      ? t('{names} and {count} more', {
+          names: names.join(', '),
+          count: moreCount,
+        })
+      : t('{names} and {last}', {
+          names: names.slice(0, -1).join(', '),
+          last: names[names.length - 1],
+        });
+  return t(
+    '{names} are default projects. Remove them in Roles & Access first.',
+    { names: list },
+  );
+}
+
+function failureReason(error: unknown): string | undefined {
+  const status = api.isError(error) ? error.response?.status : undefined;
+  const isClientError = status !== undefined && status >= 400 && status < 500;
+  if (!isClientError) {
+    return undefined;
+  }
+  const message = api.serverErrorMessage(error);
+  if (message === DEFAULT_PROJECT_SERVER_MESSAGE) {
+    return DEFAULT_PROJECT_SERVER_MESSAGE;
+  }
+  if (message === undefined) {
+    return undefined;
+  }
+  return /[.!?]$/.test(message) ? message : `${message}.`;
+}
