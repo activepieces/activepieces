@@ -19,12 +19,16 @@ export const getTaskAction = createAction({
 			'Returns one Taskade task by project and task ID: text, parent, completion and, unless Include Details is off, its date, note, assignees and custom field values (empty when not set). With details it makes 5 requests, so turn details off when you only need the text. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'options', display: 'section', label: 'Options', icon: 'sliders', props: ['includeDetails'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),
 		includeDetails: Property.Checkbox({
 			displayName: 'Include Details',
-			description: 'Also fetch the date, note, assignees and custom field values (4 more requests).',
+			description: 'Also fetch date, note, assignees and custom fields (4 more calls).',
 			required: false,
 			defaultValue: true,
 		}),

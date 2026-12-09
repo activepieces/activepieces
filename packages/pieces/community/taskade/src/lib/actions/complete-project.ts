@@ -10,7 +10,7 @@ import { taskadeOutputSchemas } from '../output-schemas';
 export const completeProjectAction = createAction({
 	auth: taskadeAuth,
 	name: 'complete_project',
-	displayName: 'Complete (Archive) Project',
+	displayName: 'Complete Project',
 	description: 'Marks a project as completed, which archives it.',
 	classification: 'WRITE',
 	audience: 'both',

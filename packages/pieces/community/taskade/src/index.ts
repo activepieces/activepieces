@@ -57,7 +57,7 @@ export const taskade = createPiece({
 	categories: [PieceCategory.PRODUCTIVITY],
 	description: 'Collaboration platform for remote teams to organize projects, tasks and AI agents.',
 	logoUrl: 'https://cdn.activepieces.com/pieces/taskade.png',
-	authors: ['kishanprmr'],
+	authors: ['kishanprmr', 'Talaljaber'],
 	actions: [
 		createTaskAction,
 		completeTaskAction,
@@ -104,6 +104,12 @@ export const taskade = createPiece({
 			baseUrl: () => TASKADE_BASE_URL,
 			auth: taskadeAuth,
 			authMapping: async (auth) => taskadeApi.authHeaders(auth.secret_text),
+			props: {
+				url: {
+					description: `Full URL, or a path relative to ${TASKADE_BASE_URL}`,
+					placeholder: '/workspaces',
+				},
+			},
 		}),
 	],
 	triggers: [taskDueTrigger, taskAssignedTrigger, commentCreatedTrigger, projectCreatedTrigger, projectAssignedTrigger, projectJoinedTrigger],

@@ -19,21 +19,27 @@ export const moveTaskAction = createAction({
 			'Moves one Taskade task (with its subtasks) within the same project: before or after a target task, or inside it as its first or last subtask. Moving it to where it already is changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'tasks', display: 'section', label: 'Tasks', icon: 'file', props: ['projectId', 'taskId', 'targetTaskId'] },
+		{ key: 'position', display: 'section', label: 'Move To', icon: 'sliders', props: ['position'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId({ displayName: 'Task ID to Move' }),
 		targetTaskId: taskadeAiProps.taskId({ displayName: 'Target Task ID', description: 'The task to move next to or into.' }),
 		position: Property.StaticDropdown({
 			displayName: 'Position',
+			display: 'cards',
+			description: 'Where the task goes, relative to the target.',
 			required: true,
 			defaultValue: 'afterend',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Before the target', value: 'beforebegin' },
-					{ label: 'After the target', value: 'afterend' },
-					{ label: 'First subtask of the target', value: 'afterbegin' },
-					{ label: 'Last subtask of the target', value: 'beforeend' },
+					{ label: 'Before', value: 'beforebegin', description: 'Above target' },
+					{ label: 'After', value: 'afterend', description: 'Below target' },
+					{ label: 'First subtask', value: 'afterbegin', description: 'Inside, at top' },
+					{ label: 'Last subtask', value: 'beforeend', description: 'Inside, at end' },
 				],
 			},
 		}),

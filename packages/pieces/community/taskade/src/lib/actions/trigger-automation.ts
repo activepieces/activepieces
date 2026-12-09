@@ -1,5 +1,5 @@
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { taskadeAuth } from '../auth';
 import { taskadeApi } from '../common/client';
 import { taskadeOutputSchemas } from '../output-schemas';
@@ -8,7 +8,7 @@ export const triggerAutomationAction = createAction({
 	auth: taskadeAuth,
 	name: 'trigger_automation',
 	displayName: 'Trigger Taskade Automation',
-	description: 'Starts a Taskade automation that begins with a Webhook trigger, sending a JSON payload.',
+	description: 'Starts a Taskade automation that has a Webhook trigger.',
 	classification: 'WRITE',
 	audience: 'both',
 	aiMetadata: {
@@ -16,10 +16,19 @@ export const triggerAutomationAction = createAction({
 			'Starts a Taskade automation whose trigger is a Webhook, by POSTing a JSON object to the automation\'s https://www.taskade.com/webhooks/... URL; the payload fields become automation variables. Use when the user gives that URL. Not idempotent: each call runs the automation again.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'automation', display: 'section', label: 'Automation', icon: 'send', props: ['setupNote', 'webhookUrl'] },
+		{ key: 'payload', display: 'section', label: 'Data to send', icon: 'code', props: ['payload'] },
+	],
 	props: {
+		setupNote: Property.MarkDown({
+			value: 'In the Taskade automation, add a Webhook trigger and copy its URL into the field below.',
+			variant: MarkdownVariant.INFO,
+		}),
 		webhookUrl: Property.ShortText({
 			displayName: 'Automation Webhook URL',
-			description: 'In the Taskade automation, add a Webhook trigger and copy its URL (https://www.taskade.com/webhooks/...).',
+			description: 'Starts with https://www.taskade.com/webhooks/.',
+			placeholder: 'https://www.taskade.com/webhooks/…',
 			required: true,
 		}),
 		payload: Property.Json({
@@ -30,8 +39,9 @@ export const triggerAutomationAction = createAction({
 		}),
 		bearerToken: Property.ShortText({
 			displayName: 'Webhook Bearer Token',
-			description: 'Only if the webhook trigger has Bearer Token authentication turned on. This is the webhook\'s own secret, not your personal access token.',
+			description: 'Only if the webhook trigger uses Bearer Token auth. Not your personal token.',
 			required: false,
+			advanced: true,
 		}),
 	},
 	outputSchema: taskadeOutputSchemas['triggerAutomation'],

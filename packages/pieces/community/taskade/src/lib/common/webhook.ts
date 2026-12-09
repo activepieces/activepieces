@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, Store, TestOrRunHookContext, TriggerHookContext, TriggerStrategy } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, Store, TestOrRunHookContext, TriggerHookContext, TriggerStrategy } from '@activepieces/pieces-framework';
 import { taskadeAuth } from '../auth';
 import { taskadeApi } from './client';
 import { taskadeDropdowns } from './props';
@@ -84,15 +84,19 @@ function toSpaceIds(value: unknown): string[] {
 }
 
 const webhookTriggerProps = {
+	planNote: Property.MarkDown({
+		value: 'Needs a Taskade Pro plan or above. If Taskade sends an event twice, the flow runs twice.',
+		variant: MarkdownVariant.INFO,
+	}),
 	workspaceIds: Property.MultiSelectDropdown({
 		auth: taskadeAuth,
 		displayName: 'Workspaces',
-		description: 'Only fire for events in these workspaces. Leave empty for all workspaces.',
+		description: 'Only fire for these workspaces. Empty: all workspaces.',
 		required: false,
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
-				return { disabled: true, options: [], placeholder: 'Please connect account first.' };
+				return { disabled: true, options: [], placeholder: 'Connect your Taskade account first.' };
 			}
 			try {
 				const response = await taskadeDropdowns.listWorkspaces(auth.secret_text);

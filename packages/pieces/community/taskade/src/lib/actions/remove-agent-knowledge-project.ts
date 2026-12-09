@@ -17,6 +17,9 @@ export const removeAgentKnowledgeProjectAction = createAction({
 			'Removes a Taskade project from an AI agent\'s knowledge; the project itself is not changed. Removing a project that is not linked also succeeds, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'knowledge', display: 'section', label: 'Agent and Project', icon: 'users', props: ['agentId', 'projectId'] },
+	],
 	props: {
 		agentId: taskadeAiProps.agentId(),
 		projectId: taskadeAiProps.projectId(),

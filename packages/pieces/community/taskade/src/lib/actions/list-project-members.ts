@@ -19,6 +19,10 @@ export const listProjectMembersAction = createAction({
 			'Lists the members of one Taskade project with their handle and display name, one page at a time. Use to get the handle to pass to Assign Task; pass nextPage to continue. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Source', icon: 'file', props: ['projectId'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		limit: taskadeAiProps.limit({ max: 100, defaultValue: 100 }),

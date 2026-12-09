@@ -19,6 +19,10 @@ export const listAgentsAction = createAction({
 			'Lists the Taskade AI agents in one workspace or folder (a workspace ID lists its home folder), with ID, name, workspace ID, description and command names, one page at a time. Use to get an agent ID for Ask AI Agent; pass nextPage to continue. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId(),
 		limit: taskadeAiProps.limit({ max: 100, defaultValue: 20 }),

@@ -3,9 +3,8 @@ import { Property } from '@activepieces/pieces-framework';
 function projectId({ displayName = 'Project ID', description }: { displayName?: string; description?: string } = {}) {
 	return Property.ShortText({
 		displayName,
-		description:
-			description ??
-			'The project ID, or the project link (https://www.taskade.com/d/<project id>). Get it from List Projects or List My Recent Projects.',
+		description: description ?? 'Project ID or link, from List Projects or List My Recent Projects.',
+		placeholder: 'https://www.taskade.com/d/…',
 		required: true,
 	});
 }
@@ -13,7 +12,7 @@ function projectId({ displayName = 'Project ID', description }: { displayName?: 
 function taskId({ displayName = 'Task ID', description, required = true }: { displayName?: string; description?: string; required?: boolean } = {}) {
 	return Property.ShortText({
 		displayName,
-		description: description ?? 'The task ID. Get it from List Tasks or Find Tasks.',
+		description: description ?? 'Task ID, from List Tasks or Find Tasks.',
 		required,
 	});
 }
@@ -21,9 +20,7 @@ function taskId({ displayName = 'Task ID', description, required = true }: { dis
 function folderId({ description }: { description?: string } = {}) {
 	return Property.ShortText({
 		displayName: 'Workspace or Folder ID',
-		description:
-			description ??
-			'A workspace ID or folder ID. A workspace ID works for its home folder. Get IDs from List Workspaces and List Folders.',
+		description: description ?? 'A folder from List Folders, or a workspace from List Workspaces.',
 		required: true,
 	});
 }
@@ -31,7 +28,7 @@ function folderId({ description }: { description?: string } = {}) {
 function agentId() {
 	return Property.ShortText({
 		displayName: 'Agent ID',
-		description: 'The AI agent ID. Get it from List AI Agents.',
+		description: 'Get it from List AI Agents.',
 		required: true,
 	});
 }
@@ -39,7 +36,7 @@ function agentId() {
 function limit({ max, defaultValue }: { max: number; defaultValue: number }) {
 	return Property.Number({
 		displayName: 'Limit',
-		description: `How many items to return (1-${max}, default ${defaultValue}).`,
+		description: `Most items to return, from 1 to ${max}. Default ${defaultValue}.`,
 		required: false,
 		defaultValue,
 	});
@@ -48,8 +45,9 @@ function limit({ max, defaultValue }: { max: number; defaultValue: number }) {
 function page() {
 	return Property.Number({
 		displayName: 'Page',
-		description: 'Page number, starting at 1. Pass nextPage from the previous result to get more.',
+		description: 'Start at 1. For more, pass nextPage from the previous result.',
 		required: false,
+		advanced: true,
 		defaultValue: 1,
 	});
 }
@@ -57,6 +55,7 @@ function page() {
 function format() {
 	return Property.StaticDropdown({
 		displayName: 'Text Format',
+		description: 'How Taskade reads the text.',
 		required: false,
 		defaultValue: 'text/markdown',
 		options: {

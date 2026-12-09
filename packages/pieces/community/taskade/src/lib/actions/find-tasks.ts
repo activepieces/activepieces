@@ -11,7 +11,7 @@ export const findTasksAction = createAction({
 	auth: taskadeAuth,
 	name: 'find_tasks',
 	displayName: 'Find Tasks',
-	description: 'Finds tasks in a project whose text contains some words.',
+	description: 'Finds tasks in a project whose text contains a phrase.',
 	classification: 'SEARCH',
 	audience: 'both',
 	aiMetadata: {
@@ -19,15 +19,22 @@ export const findTasksAction = createAction({
 			'Finds tasks in one Taskade project whose text contains the given words (case-insensitive), optionally only open or only completed ones, scanning up to 5,000 tasks per call (truncated=true and nextCursor when more remain). Use when the user names a task instead of giving its ID. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Search In', icon: 'file', props: ['projectId'] },
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['textContains', 'status', 'maxResults'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		textContains: Property.ShortText({
 			displayName: 'Text Contains',
-			description: 'Words to look for in the task text (case-insensitive).',
+			description: 'Text the task must contain, as written. Case does not matter.',
+			placeholder: 'invoice',
 			required: true,
 		}),
 		status: Property.StaticDropdown({
 			displayName: 'Status',
+			description: 'Which tasks to include.',
+			width: 'half',
 			required: false,
 			defaultValue: 'any',
 			options: {
@@ -41,13 +48,15 @@ export const findTasksAction = createAction({
 		}),
 		maxResults: Property.Number({
 			displayName: 'Max Results',
-			description: 'Stop after this many matches (1-500, default 50).',
+			description: 'Most matches to return, from 1 to 500. Default 50.',
+			width: 'half',
 			required: false,
 			defaultValue: 50,
 		}),
 		startCursor: Property.ShortText({
 			displayName: 'Start Cursor',
-			description: 'To continue a truncated search, pass nextCursor from the previous result.',
+			description: 'To continue a cut-off search, pass nextCursor from the last result.',
+			advanced: true,
 			required: false,
 		}),
 	},
