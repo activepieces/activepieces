@@ -16,6 +16,7 @@ import { addTagToGroup } from '../src/lib/actions/add-tag-to-group';
 import { deleteList } from '../src/lib/actions/delete-list';
 import { findTagByName } from '../src/lib/actions/find-tag-by-name';
 import { createList } from '../src/lib/actions/create-list';
+import { removeTagFromGroup } from '../src/lib/actions/remove-tag-from-group';
 
 function stub({ replies }: { replies: Reply[] }): Seen[] {
   const seen: Seen[] = [];
@@ -177,6 +178,17 @@ describe('klaviyo human actions', () => {
     await addTagToGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'segment', target_ids: ['S1'] } }));
     expect(seen[0].url.pathname).toBe('/api/tags/T1/relationships/segments');
     expect(seen[0].body).toEqual({ data: [{ type: 'segment', id: 'S1' }] });
+  });
+
+  test('remove tag sends DELETE to the list or segment relationship and caps the ids at 100', async () => {
+    const seen = stub({ replies: [{ status: 204 }] });
+    await removeTagFromGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'list', target_ids: ['L1', 'L1', 'L2'] } }));
+    await removeTagFromGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'segment', target_ids: ['S1'] } }));
+    expect(seen.map((call) => [call.method, call.url.pathname])).toEqual([['DELETE', '/api/tags/T1/relationships/lists'], ['DELETE', '/api/tags/T1/relationships/segments']]);
+    expect(seen[0].body).toEqual({ data: [{ type: 'list', id: 'L1' }, { type: 'list', id: 'L2' }] });
+    expect(seen[1].body).toEqual({ data: [{ type: 'segment', id: 'S1' }] });
+    await expect(removeTagFromGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'list', target_ids: Array.from({ length: 101 }, (_, index) => `L${index}`) } }))).rejects.toThrow('at most 100');
+    expect(seen).toHaveLength(2);
   });
 
   test('delete list sends DELETE to the encoded list path', async () => {
