@@ -33,6 +33,7 @@ import {
   countFailedReceipts,
   getLastThinkingSegment,
   isLiveThinking,
+  isCardGroupOpenByDefault,
   MessageBlock,
   OutcomeCardBlock,
 } from '../lib/message-blocks';
@@ -641,7 +642,7 @@ function CardGroup({
   const failed = countFailedReceipts({ cards, toolCallMeta });
   const receiptsOnly = cards.every((card) => card.kind === 'action-receipt');
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = userOpen ?? failed > 0;
+  const open = userOpen ?? isCardGroupOpenByDefault({ cards, toolCallMeta });
   const summary = cardMeta.join([
     cards.length - failed > 0 &&
       t('{count} done', { count: cards.length - failed }),
