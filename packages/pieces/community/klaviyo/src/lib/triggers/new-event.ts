@@ -23,7 +23,7 @@ export const newEventTrigger = createTrigger({
   name: 'new_event',
   classification: 'READ',
   displayName: 'New Event',
-  description: 'Triggers when Klaviyo records a new event for the chosen metric (for example Placed Order or Opened Email). Events whose time is more than 10 minutes before Klaviyo receives them are not caught.',
+  description: 'Triggers when Klaviyo records a new event for the chosen metric (for example Placed Order or Opened Email). Events whose time is more than 10 minutes before Klaviyo receives them are not caught, and for 10 minutes after a burst of more than 2,000 events, back-dated events older than that burst are not caught either.',
   aiMetadata: {
     description: 'Fires once per new Klaviyo event of the chosen metric, optionally only for one profile, by polling events by their event time with a 10-minute look-back and de-duplicating by event ID. Events back-dated by more than 10 minutes when they reach Klaviyo are not caught.',
   },
