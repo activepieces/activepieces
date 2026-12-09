@@ -29,10 +29,7 @@ describe('Gmail label filter', () => {
     listMock.mockResolvedValue({ data: { messages: [] } });
   });
 
-  it.each([
-    ['New Email', gmailNewEmailTrigger],
-    ['New Attachment', gmailNewAttachmentTrigger],
-  ])('%s filters by the label id, not its saved name', async (_name, trigger) => {
+  it.each(POLLING_TRIGGERS)('%s filters by the label id, not its saved name', async (_name, trigger) => {
     await trigger.run(triggerContext({ label: RENAMED_LABEL }));
 
     const request = listMock.mock.calls[0][0];
@@ -71,6 +68,42 @@ describe('Gmail New Attachment file extension', () => {
     expect(fileNames(events)).toEqual(['invoice.pdf', 'logo.png']);
   });
 });
+
+describe('Gmail drafts', () => {
+  beforeEach(async () => {
+    const raw = await rawEmailWithInvoiceAndLogo();
+    listMock.mockReset();
+    listMock.mockImplementation(async ({ q, labelIds }: { q: string; labelIds?: string[] }) => ({
+      data: {
+        messages: MAILBOX.filter(
+          (message) =>
+            !(q.includes('-in:drafts') && message.labelIds.includes('DRAFT')) &&
+            (labelIds ?? []).every((id) => message.labelIds.includes(id)),
+        ).map(({ id }) => ({ id, threadId: `thread-${id}` })),
+      },
+    }));
+    getMock.mockReset();
+    getMock.mockImplementation(async ({ id }: { id: string }) => ({
+      data: { id, threadId: `thread-${id}`, internalDate: String(Date.now()), raw },
+    }));
+  });
+
+  it.each(POLLING_TRIGGERS)('%s ignores unsent drafts', async (_name, trigger) => {
+    const events = await trigger.run(triggerContext({}));
+
+    expect([...new Set(messageIds(events))]).toEqual(['received']);
+  });
+
+  it.each(POLLING_TRIGGERS)('%s still returns drafts when filtered by the Drafts label', async (_name, trigger) => {
+    const events = await trigger.run(triggerContext({ label: DRAFT_LABEL }));
+
+    expect([...new Set(messageIds(events))]).toEqual(['draft']);
+  });
+});
+
+function messageIds(events: unknown[]): unknown[] {
+  return events.map((event) => Reflect.get(Object(Reflect.get(Object(event), 'message')), 'id'));
+}
 
 function fileNames(events: unknown[]): unknown[] {
   return events.map((event) => Reflect.get(Object(Reflect.get(Object(event), 'attachment')), 'fileName'));
@@ -122,3 +155,12 @@ function memoryStore(initial: Record<string, unknown>) {
 }
 
 const RENAMED_LABEL = { id: 'Label_42', name: 'Old Name' };
+const DRAFT_LABEL = { id: 'DRAFT', name: 'DRAFT' };
+const POLLING_TRIGGERS = [
+  ['New Email', gmailNewEmailTrigger],
+  ['New Attachment', gmailNewAttachmentTrigger],
+] as const;
+const MAILBOX = [
+  { id: 'draft', labelIds: ['DRAFT'] },
+  { id: 'received', labelIds: ['INBOX', 'UNREAD'] },
+];
