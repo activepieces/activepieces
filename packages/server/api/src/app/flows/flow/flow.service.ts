@@ -975,6 +975,14 @@ async function changeStatusOrRestore({ previousFlow, versionIdToUnlock, ...param
 }
 
 async function restorePreviousPublishedVersion({ previousFlow, versionIdToUnlock, isRepublish, isTriggerUnchanged, log }: RestorePreviousPublishedVersionParams): Promise<void> {
+    await triggerSourceService(log).disable({
+        flowId: previousFlow.id,
+        projectId: previousFlow.projectId,
+        simulate: false,
+        ignoreError: true,
+        isRepublish,
+        isTriggerUnchanged,
+    })
     await transaction(async (entityManager) => {
         await flowRepo(entityManager).update({ id: previousFlow.id, projectId: previousFlow.projectId }, {
             publishedVersionId: previousFlow.publishedVersionId,
