@@ -52,7 +52,6 @@ export enum MemberStatus {
 
 export enum DataFetchStatus {
   LOAD_FAILED = 'LOAD_FAILED',
-  REFRESH_FAILED = 'REFRESH_FAILED',
 }
 
 export enum SaveBarStatus {
