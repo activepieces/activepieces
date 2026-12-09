@@ -8,7 +8,7 @@ import { klaviyoOutputSchemas } from '../common/output-schemas';
 export const removeTagFromGroup = createAction({
   auth: klaviyoAuth,
   name: 'remove_tag_from_group',
-  classification: 'WRITE',
+  classification: 'DESTRUCTIVE',
   displayName: 'Remove Tag from List or Segment',
   description: 'Remove a tag from lists or segments. The tag itself is kept.',
   audience: 'both',

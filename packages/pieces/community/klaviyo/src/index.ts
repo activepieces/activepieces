@@ -1,7 +1,6 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { klaviyoAuth, getAuthorizationHeader } from './lib/common/auth';
-import { BASE_URL, CUSTOM_API_CALL_REVISION } from './lib/common/client';
+import { klaviyoAuth } from './lib/common/auth';
+import { klaviyoCustomApiCallAction } from './lib/actions/custom-api-call';
 import { createProfile } from './lib/actions/create-profile';
 import { updateProfile } from './lib/actions/update-profile';
 import { addProfileToList } from './lib/actions/add-profile-to-list';
@@ -46,15 +45,7 @@ export const klaviyo = createPiece({
     removeTagFromGroup,
     deleteList,
     ...klaviyoAiActions,
-    createCustomApiCallAction({
-      baseUrl: () => BASE_URL,
-      auth: klaviyoAuth,
-      authMapping: async (auth) => ({
-        Authorization: getAuthorizationHeader(auth),
-        revision: CUSTOM_API_CALL_REVISION,
-        accept: 'application/vnd.api+json',
-      }),
-    }),
+    klaviyoCustomApiCallAction,
   ],
   triggers: [newProfileTrigger, profileAddedToListOrSegmentTrigger, newEventTrigger],
 });

@@ -63,7 +63,7 @@ describe('klaviyo AI metadata', () => {
 
   test('classification and idempotent flags', () => {
     const byName = klaviyo.actions();
-    expect(byName['unsubscribe_profile_ai'].classification).toBe('DESTRUCTIVE');
+    expect(byName['unsubscribe_profile_ai'].classification).toBe('WRITE');
     expect(byName['delete_list'].classification).toBe('DESTRUCTIVE');
     expect(byName['delete_list'].aiMetadata?.idempotent).toBe(false);
     expect(byName['track_event'].aiMetadata?.idempotent).toBe(false);

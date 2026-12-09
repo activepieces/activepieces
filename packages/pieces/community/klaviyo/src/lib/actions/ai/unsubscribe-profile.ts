@@ -16,7 +16,7 @@ function internationalPhone(value: string): string {
 export const unsubscribeProfileAi = createAction({
   auth: klaviyoAuth,
   name: 'unsubscribe_profile_ai',
-  classification: 'DESTRUCTIVE',
+  classification: 'WRITE',
   displayName: 'Unsubscribe Profile from Marketing',
   description: 'Remove one person\'s email and/or SMS marketing consent.',
   audience: 'ai',
