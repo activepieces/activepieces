@@ -9196,6 +9196,18 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/switchy": {
+      "name": "@activepieces/piece-switchy",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/synthesia": {
       "name": "@activepieces/piece-synthesia",
       "version": "0.1.8",
@@ -12967,6 +12979,8 @@
     "@activepieces/piece-surveytale": ["@activepieces/piece-surveytale@workspace:packages/pieces/community/surveytale"],
 
     "@activepieces/piece-swarmnode": ["@activepieces/piece-swarmnode@workspace:packages/pieces/community/swarmnode"],
+
+    "@activepieces/piece-switchy": ["@activepieces/piece-switchy@workspace:packages/pieces/community/switchy"],
 
     "@activepieces/piece-synthesia": ["@activepieces/piece-synthesia@workspace:packages/pieces/community/synthesia"],
 
