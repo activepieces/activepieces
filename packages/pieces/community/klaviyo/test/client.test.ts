@@ -8,6 +8,7 @@ import {
   klaviyoApi,
   klaviyoTransport,
   quoteFilterValue,
+  resourcesOf,
 } from '../src/lib/common/client';
 
 function stub({ replies }: { replies: Reply[] }): Seen[] {
@@ -155,3 +156,10 @@ const AUTH: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = { typ
 type Reply = { status: number; body?: unknown; headers?: Record<string, string>; network?: boolean };
 
 type Seen = { url: URL; method: string; headers: Headers; body: unknown; dispatcher: unknown; redirect: RequestRedirect | undefined };
+
+describe('resourcesOf', () => {
+  test('keeps each record\'s links so raw outputs still carry them', () => {
+    const [list] = resourcesOf({ data: [{ type: 'list', id: 'L1', attributes: { name: 'VIP' }, relationships: {}, links: { self: 'https://a.klaviyo.com/api/lists/L1/' } }] });
+    expect(list.links).toEqual({ self: 'https://a.klaviyo.com/api/lists/L1/' });
+  });
+});

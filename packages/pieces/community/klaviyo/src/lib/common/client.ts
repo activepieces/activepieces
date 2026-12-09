@@ -335,6 +335,7 @@ function toResource(record: Record<string, unknown>): KlaviyoResource {
     id: textOf(record['id']) ?? '',
     attributes: isRecord(record['attributes']) ? record['attributes'] : {},
     relationships: isRecord(record['relationships']) ? record['relationships'] : {},
+    ...(isRecord(record['links']) ? { links: record['links'] } : {}),
   };
 }
 
@@ -512,6 +513,7 @@ export type KlaviyoResource = {
   id: string;
   attributes: Record<string, unknown>;
   relationships: Record<string, unknown>;
+  links?: Record<string, unknown>;
 };
 
 export type KlaviyoResponse = {
