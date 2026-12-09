@@ -344,12 +344,13 @@ describe('fix round 2 guards', () => {
 });
 
 describe('fix round 3 guards', () => {
-  test('an empty mapped list in an optional list field means no filter, not one bogus entry', async () => {
+  test('an empty mapped list in a list filter fails with a clear message instead of widening the search', async () => {
     const seen = route({ routes: { 'GET /v3/contacts': { status: 200, body: { contacts: [] } } } });
-    await findContactsAiAction.run(ctx({ propsValue: { status: '[]', list_ids: '[]', tag_ids: '{}' } }));
-    expect(seen[0].query.get('status')).toBeNull();
-    expect(seen[0].query.get('lists')).toBeNull();
-    expect(seen[0].query.get('tags')).toBeNull();
+    await expect(findContactsAiAction.run(ctx({ propsValue: { list_ids: '[]' } }))).rejects.toThrow('List IDs: the mapped list is empty');
+    await expect(findContactsAiAction.run(ctx({ propsValue: { status: '[""]' } }))).rejects.toThrow('Status: the mapped list is empty');
+    await expect(findContactsAiAction.run(ctx({ propsValue: { tag_ids: '{}' } }))).rejects.toThrow('Tag IDs: the mapped list is empty');
+    await expect(findContactsAiAction.run(ctx({ propsValue: { list_ids: '[{"list_id":"x"}]' } }))).rejects.toThrow('List IDs: Expected a text value');
+    expect(seen).toHaveLength(0);
   });
 
   test('an empty mapped list or object in a name field leaves the saved name alone', async () => {
@@ -359,7 +360,7 @@ describe('fix round 3 guards', () => {
         [`PUT /v3/contacts/${CONTACT_ID}`]: { status: 200, body: {} },
       },
     });
-    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[]', last_name: '{}', job_title: '[null]', company_name: 'ACME' } }));
+    await updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '[]', last_name: '{}', job_title: '[""]', company_name: 'ACME' } }));
     const put = seen.find((call) => call.key.startsWith('PUT'));
     expect(put?.body).toMatchObject({ first_name: 'Ada', last_name: 'Lovelace', company_name: 'ACME' });
     expect(JSON.stringify(put?.body)).not.toContain('[]');

@@ -22,7 +22,7 @@ function optionalText(value: unknown): string | undefined {
 }
 
 function isEmptyContainer(mapped: unknown[] | UnknownRecord): boolean {
-	return Array.isArray(mapped) ? mapped.every((item) => item === null) : Object.keys(mapped).length === 0;
+	return Array.isArray(mapped) ? mapped.every((item) => item === null || item === '') : Object.keys(mapped).length === 0;
 }
 
 function looksMapped(mapped: unknown[] | UnknownRecord): boolean {
@@ -187,15 +187,23 @@ function textList({ value, label }: { value: unknown; label: string }): string[]
 		return [];
 	}
 	const mapped = typeof value === 'string' ? jsonContainer(value.trim()) : undefined;
+	if (mapped !== undefined && isEmptyContainer(mapped)) {
+		throw new Error(`${label}: the mapped list is empty (${String(value).trim().slice(0, 40)}). Leave the field blank to skip it.`);
+	}
 	if (mapped !== undefined && !Array.isArray(mapped)) {
-		if (isEmptyContainer(mapped)) {
-			return [];
-		}
 		throw new Error(`${label}: expected a list of values but got a mapped object (${String(value).trim().slice(0, 40)}). Map a list or comma-separated text.`);
 	}
 	const items: unknown[] = Array.isArray(value) ? value : Array.isArray(mapped) ? mapped : [value];
 	const raw: unknown[] = items.flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
-	return raw.map((item) => optionalText(item)).filter((item): item is string => item !== undefined);
+	return raw.map((item) => labelled({ label, read: () => optionalText(item) })).filter((item): item is string => item !== undefined);
+}
+
+function labelled<T>({ label, read }: { label: string; read: () => T }): T {
+	try {
+		return read();
+	} catch (error) {
+		throw new Error(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 function idList({ value, label, max, required }: { value: unknown; label: string; max: number; required: boolean }): string[] {
