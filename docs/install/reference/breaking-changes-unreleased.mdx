@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Capsule CRM 0.2.0: existing actions are no longer AI agent tools, and Create/Update Contact return the contact itself
+
+The 10 existing Capsule CRM actions (Create Contact, Update Contact, Create Opportunity, Update Opportunity, Create Project, Create Task, Add Note to Entity, Find Contact, Find Opportunity, Find Project) are now shown only in the flow builder. AI agents and MCP clients get the new Capsule CRM agent tools instead (Search Contacts, Create Person, Create Organisation, Update Contact, Create Opportunity, Add Note, Create Task and others).
+
+**Create Contact** and **Update Contact** now return the contact record itself, with `id` at the top level, instead of a `{ party: { ... } }` wrapper.
+
+#### What you need to do
+
+- Agents that used the old actions as tools: switch to the new Capsule CRM agent tools.
+- Steps that read `party.id` (or any `party.*` field) from Create Contact or Update Contact: read `id` (or the field) directly instead.
+
 #### Captain Data 0.3.0: the v3 actions are retired, and the piece now uses Captain Data's v1 API
 
 Captain Data shut down its v3 API on January 9, 2026. **Launch a workflow** and **Get job results** are now marked (Deprecated), are shown only in the flow builder, and fail with a message that explains the shutdown. Their Workflow and Job dropdowns are now plain text fields. AI agents and MCP clients get the new people and company tools instead (Find Person, Search People, Enrich Person, Find Company, Search Companies, Enrich Company, Find Company Employees and others).
