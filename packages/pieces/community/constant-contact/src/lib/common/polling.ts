@@ -8,11 +8,13 @@ function readState(raw: unknown): PollState | undefined {
 		return undefined;
 	}
 	const windowMs = ccData.numberAt({ value: raw, key: 'window_ms' });
+	const enabledAt = ccData.textAt({ value: raw, key: 'enabled_at' });
 	return {
 		scanned_through: scannedThrough,
 		recent: ccData.stringsAt({ value: raw, key: 'recent' }),
 		...(windowMs !== undefined && windowMs >= MIN_WINDOW_MS ? { window_ms: Math.floor(windowMs) } : {}),
 		...(ccData.isRecord(raw) && raw['skip_overlap'] === true ? { skip_overlap: true } : {}),
+		...(enabledAt !== undefined && !Number.isNaN(Date.parse(enabledAt)) ? { enabled_at: enabledAt } : {}),
 	};
 }
 
@@ -34,7 +36,8 @@ async function onEnable({ store, isRepublish, config, now = Date.now }: { store:
 	if (isRepublish === true && readState(await store.get<unknown>(config.storeKey)) !== undefined) {
 		return;
 	}
-	await store.put<PollState>(config.storeKey, { scanned_through: new Date(now()).toISOString(), recent: [] });
+	const enabledAt = new Date(now()).toISOString();
+	await store.put<PollState>(config.storeKey, { scanned_through: enabledAt, recent: [], enabled_at: enabledAt });
 }
 
 function onDisable(): Promise<void> {
@@ -57,12 +60,13 @@ async function poll({
 	const pollStart = now();
 	const state = readState(await store.get<unknown>(config.storeKey));
 	if (state === undefined) {
-		await store.put<PollState>(config.storeKey, { scanned_through: new Date(pollStart).toISOString(), recent: [] });
+		const enabledAt = new Date(pollStart).toISOString();
+		await store.put<PollState>(config.storeKey, { scanned_through: enabledAt, recent: [], enabled_at: enabledAt });
 		return [];
 	}
-	const window = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), windowMs: state.window_ms, skipOverlap: state.skip_overlap === true, pollStart, now, maxItems });
+	const window = await fetchWindow({ accessToken, config, scannedThrough: epochOf(state.scanned_through), windowMs: state.window_ms, skipOverlap: state.skip_overlap === true, enabledAt: state.enabled_at === undefined ? undefined : epochOf(state.enabled_at), pollStart, now, maxItems });
 	if (window.contacts === undefined) {
-		await store.put<PollState>(config.storeKey, { scanned_through: state.scanned_through, recent: state.recent, window_ms: window.windowMs, ...(window.skipOverlap ? { skip_overlap: true } : {}) });
+		await store.put<PollState>(config.storeKey, { scanned_through: state.scanned_through, recent: state.recent, window_ms: window.windowMs, ...(window.skipOverlap ? { skip_overlap: true } : {}), ...(state.enabled_at === undefined ? {} : { enabled_at: state.enabled_at }) });
 		return [];
 	}
 	const { contacts, end } = window;
@@ -84,6 +88,7 @@ async function poll({
 		scanned_through: new Date(end).toISOString(),
 		recent: [...new Set(recent)].slice(-MAX_RECENT_KEYS),
 		...(window.windowMs === undefined ? {} : { window_ms: window.windowMs }),
+		...(state.enabled_at === undefined || epochOf(state.enabled_at) < end - OVERLAP_MS ? {} : { enabled_at: state.enabled_at }),
 	});
 	return fresh;
 }
@@ -94,6 +99,7 @@ async function fetchWindow({
 	scannedThrough,
 	windowMs,
 	skipOverlap,
+	enabledAt,
 	pollStart,
 	now,
 	maxItems,
@@ -103,11 +109,12 @@ async function fetchWindow({
 	scannedThrough: number;
 	windowMs: number | undefined;
 	skipOverlap: boolean;
+	enabledAt: number | undefined;
 	pollStart: number;
 	now: () => number;
 	maxItems: number;
 }): Promise<{ contacts: UnknownRecord[]; end: number; windowMs: number | undefined } | { contacts: undefined; windowMs: number; skipOverlap: boolean }> {
-	let start = skipOverlap ? scannedThrough : scannedThrough - OVERLAP_MS;
+	let start = skipOverlap ? scannedThrough : Math.max(scannedThrough - OVERLAP_MS, enabledAt ?? Number.NEGATIVE_INFINITY);
 	let end = Math.max(Math.min(pollStart, windowMs === undefined ? pollStart : scannedThrough + windowMs), scannedThrough + 1);
 	let narrowed = windowMs !== undefined;
 	for (;;) {
@@ -245,4 +252,5 @@ export type PollState = {
 	recent: string[];
 	window_ms?: number;
 	skip_overlap?: boolean;
+	enabled_at?: string;
 };

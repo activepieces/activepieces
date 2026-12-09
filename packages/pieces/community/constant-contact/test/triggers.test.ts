@@ -36,9 +36,9 @@ describe('contact polling', () => {
   test('onEnable sets the checkpoint to now and keeps it on republish', async () => {
     const { store, data } = memoryStore({});
     await contactPolling.onEnable({ store, isRepublish: false, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z') });
-    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:00:00.000Z', recent: [] });
+    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:00:00.000Z', recent: [], enabled_at: '2026-11-10T10:00:00.000Z' });
     await contactPolling.onEnable({ store, isRepublish: true, config: NEW_CONFIG, now: () => Date.parse('2026-11-11T10:00:00Z') });
-    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:00:00.000Z', recent: [] });
+    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:00:00.000Z', recent: [], enabled_at: '2026-11-10T10:00:00.000Z' });
   });
 
   test('polls the window with overlap, pages every cursor, emits oldest first and dedupes', async () => {
@@ -96,7 +96,7 @@ describe('contact polling', () => {
     const seen = route({ routes: {} });
     expect(await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:05:00Z') })).toEqual([]);
     expect(seen).toHaveLength(0);
-    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:05:00.000Z', recent: [] });
+    expect(data.get('k')).toEqual({ scanned_through: '2026-11-10T10:05:00.000Z', recent: [], enabled_at: '2026-11-10T10:05:00.000Z' });
   });
 
   test('unsubscribed trigger filters by status and opt-out date and keys on opt_out_date', async () => {
@@ -231,6 +231,23 @@ describe('contact polling', () => {
     const items = await newContactTrigger.test(ctx({ propsValue: {}, store }));
     expect(items.map((item: Record<string, unknown>) => item['contact_id'])).toEqual(['old']);
     expect(seen[2].query.has('created_after')).toBe(false);
+  });
+
+  test('the first poll after enable does not fire contacts created in the 5 minutes before enable', async () => {
+    const { store, data } = memoryStore({});
+    await contactPolling.onEnable({ store, isRepublish: false, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z') });
+    const seen = windowedContacts({
+      contacts: [
+        { contact_id: 'before', created_at: '2026-11-10T09:58:00.000Z' },
+        { contact_id: 'after', created_at: '2026-11-10T10:00:30.000Z' },
+      ],
+    });
+    const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:01:00Z') });
+    expect(items.map((item) => item['contact_id'])).toEqual(['after']);
+    expect(seen[0].get('created_after')).toBe('2026-11-10T10:00:00.000Z');
+    const later = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:10:00Z') });
+    expect(later).toEqual([]);
+    expect(contactPolling.readState(data.get('k'))?.enabled_at).toBeUndefined();
   });
 
   test('test() returns the newest five contacts, newest first, whatever order the page comes in', async () => {
