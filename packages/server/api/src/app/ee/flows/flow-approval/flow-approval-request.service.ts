@@ -133,12 +133,13 @@ export const flowApprovalRequestService = (log: FastifyBaseLogger) => ({
                     })
                 }
                 await flowExecutionCache(log).invalidate(flow.id)
-                await flowService(log).changeStatusHoldingLock({
+                await flowService(log).changeStatusOrRestoreHoldingLock({
                     id: flow.id,
                     projectId: approval.projectId,
                     newStatus: approval.requestedStatus,
                     isRepublish,
                     isTriggerUnchanged,
+                    previousFlow: flow,
                 })
             },
         })
