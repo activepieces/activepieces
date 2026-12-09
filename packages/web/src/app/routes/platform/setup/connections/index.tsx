@@ -52,7 +52,10 @@ import { PieceIconWithPieceName } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { bulkDeleteFailureToast } from '@/lib/bulk-delete-failure-toast';
+import {
+  bulkDeleteFailureToast,
+  sharedFailureReason,
+} from '@/lib/bulk-delete-failure-toast';
 import { formatUtils } from '@/lib/format-utils';
 
 import { sampleData } from '../../sample-data';
@@ -263,7 +266,8 @@ const GlobalConnectionsTable = () => {
                     selectedRows,
                   );
                   if (result.done.length === 0 && result.failed.length > 0) {
-                    throw result.failed[0].error;
+                    const reason = sharedFailureReason(result.failed);
+                    throw reason ? new Error(reason) : result.failed[0].error;
                   }
                   resetSelection(result.failed.map(({ item }) => item.id));
                   if (result.failed.length === 0) {
