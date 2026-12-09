@@ -42,17 +42,10 @@ export function NoteStrip({
       )}
       {trailing}
       {onDismiss !== undefined && (
-        <button
-          type="button"
-          aria-label={dismissLabel ?? t('Cancel')}
+        <DismissButton
+          label={dismissLabel ?? t('Cancel')}
           onClick={onDismiss}
-          className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-md text-gray-10 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12',
-            focusRing,
-          )}
-        >
-          <X className="size-3" />
-        </button>
+        />
       )}
     </motion.div>
   );
@@ -75,6 +68,28 @@ export function NoteStripButton({
       )}
     >
       {children}
+    </button>
+  );
+}
+
+export function DismissButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        'flex size-6 shrink-0 items-center justify-center rounded-md text-gray-10 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12',
+        focusRing,
+      )}
+    >
+      <X className="size-3" />
     </button>
   );
 }

@@ -81,6 +81,9 @@ export function ChatBottomBar({
   const approveGate = useChatStoreContext((s) => s.approveGate);
   const rejectGate = useChatStoreContext((s) => s.rejectGate);
   const dismissForm = useChatStoreContext((s) => s.dismissForm);
+  const dismissLastForm = () => {
+    if (lastMessageId) dismissForm(lastMessageId);
+  };
 
   let activeCard: ReactNode = null;
   let skip: { label: string; run: () => void; blocked: boolean } | null = null;
@@ -100,7 +103,7 @@ export function ChatBottomBar({
         preview={pendingActionPreview}
         onRun={() => approveGate(toolCallId)}
         onCancel={() => rejectGate(toolCallId)}
-        onDismiss={() => skipCard()}
+        onDismiss={skipCard}
       />
     );
   } else if (activeDisplayTool) {
@@ -116,14 +119,14 @@ export function ChatBottomBar({
         toolCallId={toolCallId}
         activeQuestions={activeQuestions}
         onResolve={(payload) => approveGate(toolCallId, payload)}
-        onSkip={() => skipCard()}
+        onSkip={skipCard}
       />
     );
   } else if (hasActiveForm && !isStreaming) {
     skip = {
       label: t('Skipped the questions'),
       run: () => {
-        if (lastMessageId) dismissForm(lastMessageId);
+        dismissLastForm();
         onSend(t('Skip these questions')).catch(() => undefined);
       },
       blocked: sendBlocked,
@@ -134,10 +137,10 @@ export function ChatBottomBar({
         questions={activeQuestions}
         blockedReason={sendBlockedReason}
         onSubmit={(text) => {
-          if (lastMessageId) dismissForm(lastMessageId);
+          dismissLastForm();
           onSend(text).catch(() => undefined);
         }}
-        onDismiss={() => skipCard()}
+        onDismiss={skipCard}
       />
     );
   }
@@ -159,7 +162,7 @@ export function ChatBottomBar({
       if (activeDisplayTool || pendingActionPreview) {
         skip.run();
         setSkipped({ label: skip.label });
-      } else if (lastMessageId) dismissForm(lastMessageId);
+      } else dismissLastForm();
     }
     return sent;
   };
