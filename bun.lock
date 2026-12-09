@@ -2014,6 +2014,20 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/clerkfield": {
+      "name": "@activepieces/piece-clerkfield",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/clicdata": {
       "name": "@activepieces/piece-clicdata",
       "version": "0.0.11",
@@ -11909,6 +11923,8 @@
     "@activepieces/piece-clearout": ["@activepieces/piece-clearout@workspace:packages/pieces/community/clearout"],
 
     "@activepieces/piece-clearoutphone": ["@activepieces/piece-clearoutphone@workspace:packages/pieces/community/clearoutphone"],
+
+    "@activepieces/piece-clerkfield": ["@activepieces/piece-clerkfield@workspace:packages/pieces/community/clerkfield"],
 
     "@activepieces/piece-clicdata": ["@activepieces/piece-clicdata@workspace:packages/pieces/community/clicdata"],
 
