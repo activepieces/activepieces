@@ -787,6 +787,9 @@
       "@activepieces/piece-lead-connector": [
         "packages/pieces/community/lead-connector/src/index.ts"
       ],
+      "@activepieces/piece-leadboxer": [
+        "packages/pieces/community/leadboxer/src/index.ts"
+      ],
       "@activepieces/piece-lemlist": [
         "packages/pieces/community/lemlist/src/index.ts"
       ],
