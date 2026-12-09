@@ -39,6 +39,21 @@ describe('resolveInteger', () => {
   });
 });
 
+describe('clampInteger', () => {
+  it.each([
+    { value: 25, expected: 20 },
+    { value: 0, expected: 1 },
+    { value: 7.5, expected: 8 },
+    { value: 5, expected: 5 },
+  ])('clamps $value to $expected', ({ value, expected }) => {
+    expect(braveApi.clampInteger({ value, min: 1, max: 20 })).toBe(expected);
+  });
+  it('leaves empty input unset', () => {
+    expect(braveApi.clampInteger({ value: undefined, min: 1, max: 20 })).toBeUndefined();
+    expect(braveApi.clampInteger({ value: null, min: 1, max: 20 })).toBeUndefined();
+  });
+});
+
 describe('validateQuery', () => {
   it('rejects empty queries', () => {
     expect(() => braveApi.validateQuery({ query: '  ', maxChars: 400, maxWords: 50 })).toThrow(/empty/);
@@ -84,11 +99,27 @@ describe('get', () => {
     expect(error).not.toHaveProperty('body');
   });
   it('maps the 422 invalid-key response to the key message', async () => {
-    const body = { error: { code: 'SUBSCRIPTION_TOKEN_INVALID', detail: 'The provided API key is invalid.' } };
+    const body = {
+      error: { code: 'SUBSCRIPTION_TOKEN_INVALID', detail: 'The provided subscription token is invalid.', meta: { component: 'authentication' }, status: 422 },
+      type: 'ErrorResponse',
+    };
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 422, responseBody: body }));
     await expect(braveApi.get({ apiKey: 'k', path: '/web/search', query: { q: 'x' }, operation: 'web search' })).rejects.toThrow(
       /the API key is invalid or revoked/,
     );
+  });
+  it('maps the invalid-key response when Brave sends it as a JSON string', async () => {
+    const body = JSON.stringify({ error: { code: 'SUBSCRIPTION_TOKEN_INVALID', detail: 'The provided subscription token is invalid.' } });
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 422, responseBody: body }));
+    const error = await braveApi.get({ apiKey: 'k', path: '/web/search', query: { q: 'x' }, operation: 'web search' }).catch((e: unknown) => e);
+    expect(error instanceof BraveSearchApiError && error.invalidKey).toBe(true);
+  });
+  it('keeps a 422 about an input as an input error', async () => {
+    const body = { error: { code: 'VALIDATION', detail: 'Unable to validate request parameter(s)', meta: { errors: [{ loc: ['query', 'count'] }] } } };
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 422, responseBody: body }));
+    const error = await braveApi.get({ apiKey: 'k', path: '/web/search', query: { q: 'x' }, operation: 'web search' }).catch((e: unknown) => e);
+    expect(error instanceof BraveSearchApiError && error.invalidKey).toBe(false);
+    expect(error instanceof BraveSearchApiError && error.message).toMatch(/rejected one of the inputs/);
   });
   it('maps network errors', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new Error('ETIMEDOUT'));

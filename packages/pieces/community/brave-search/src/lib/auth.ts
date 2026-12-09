@@ -22,8 +22,11 @@ export const braveSearchAuth = PieceAuth.SecretText({
       });
       return { valid: true };
     } catch (error) {
-      if (error instanceof BraveSearchApiError && (error.status === 401 || (error.status === 422 && /api key/i.test(error.message)))) {
+      if (error instanceof BraveSearchApiError && error.invalidKey) {
         return { valid: false, error: 'Invalid Brave Search API key. Copy a key from https://api-dashboard.search.brave.com and try again.' };
+      }
+      if (error instanceof BraveSearchApiError && error.status === 429) {
+        return { valid: true };
       }
       return { valid: false, error: error instanceof Error ? error.message : 'Could not verify the Brave Search API key.' };
     }

@@ -92,6 +92,13 @@ function resolveInteger({
   return value;
 }
 
+function clampInteger({ value, min, max }: { value: number | null | undefined; min: number; max: number }): number | undefined {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 function validateQuery({ query, maxChars, maxWords }: { query: string | null | undefined; maxChars: number; maxWords: number }): string {
   const trimmed = (query ?? '').trim();
   if (trimmed.length === 0) {
@@ -148,13 +155,34 @@ function vendorMessage(body: unknown): string | undefined {
   return readString({ source: error, key: 'detail' }) ?? readString({ source: body, key: 'message' });
 }
 
-function isApiKeyDetail({ detail }: { detail: string | undefined }): boolean {
-  return detail !== undefined && /api key/i.test(detail);
+function parseBody(body: unknown): unknown {
+  if (typeof body !== 'string') {
+    return body;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
 }
 
-function describeStatus({ status, detail }: { status: number; detail: string | undefined }): string {
+function isInvalidKeyResponse({ status, body }: { status: number; body: unknown }): boolean {
+  if (status === 401) {
+    return true;
+  }
+  if (status !== 422) {
+    return false;
+  }
+  const error = readRecord({ source: parseBody(body), key: 'error' });
+  const code = readString({ source: error, key: 'code' });
+  const component = readString({ source: readRecord({ source: error, key: 'meta' }), key: 'component' });
+  const detail = readString({ source: error, key: 'detail' });
+  return code === 'SUBSCRIPTION_TOKEN_INVALID' || component === 'authentication' || (detail !== undefined && /api key|subscription token/i.test(detail));
+}
+
+function describeStatus({ status, detail, invalidKey }: { status: number; detail: string | undefined; invalidKey: boolean }): string {
   const suffix = detail ? ` Brave said: ${detail}` : '';
-  if (status === 401 || (status === 422 && isApiKeyDetail({ detail }))) {
+  if (invalidKey) {
     return `the API key is invalid or revoked. Copy a key from https://api-dashboard.search.brave.com and reconnect.${suffix}`;
   }
   if (status === 403) {
@@ -195,10 +223,12 @@ async function get<T>({
   } catch (error) {
     if (error instanceof HttpError) {
       const status = error.response.status;
+      const invalidKey = isInvalidKeyResponse({ status, body: error.response.body });
       throw new BraveSearchApiError({
-        message: `Brave Search ${operation} failed: ${describeStatus({ status, detail: vendorMessage(error.response.body) })}`,
+        message: `Brave Search ${operation} failed: ${describeStatus({ status, detail: vendorMessage(error.response.body), invalidKey })}`,
         status,
         responseBody: error.response.body,
+        invalidKey,
       });
     }
     const reason = error instanceof Error ? error.message : 'unknown network error';
@@ -305,11 +335,13 @@ function normalizeLlmContext(body: unknown): NormalizedLlmContext {
 class BraveSearchApiError extends Error {
   readonly status: number;
   readonly responseBody: unknown;
-  constructor({ message, status, responseBody }: { message: string; status: number; responseBody: unknown }) {
+  readonly invalidKey: boolean;
+  constructor({ message, status, responseBody, invalidKey }: { message: string; status: number; responseBody: unknown; invalidKey: boolean }) {
     super(message);
     this.name = 'BraveSearchApiError';
     this.status = status;
     this.responseBody = responseBody;
+    this.invalidKey = invalidKey;
   }
 }
 
@@ -319,6 +351,7 @@ export const braveApi = {
   get,
   buildQuery,
   resolveInteger,
+  clampInteger,
   validateQuery,
   resolveFreshness,
   resolveChoice,

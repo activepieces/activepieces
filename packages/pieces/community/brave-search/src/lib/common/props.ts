@@ -49,6 +49,10 @@ function count({ min, max, defaultValue, description }: { min: number; max: numb
     description: description ?? `How many results to return (${min}-${max}, default ${defaultValue}).`,
     required: false,
     defaultValue,
+    display: 'stepper',
+    min,
+    max,
+    step: 1,
   });
 }
 

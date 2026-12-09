@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { AppConnectionType, AppConnectionValueForAuthProperty, InputPropertyMap, StaticPropsValue } from '@activepieces/pieces-framework';
 import { createMockActionContext } from '../../../framework/src/lib/test';
 import { braveSearch } from '../src';
@@ -40,6 +40,45 @@ describe('piece', () => {
   });
 });
 
+describe('connection check', () => {
+  function validate(auth: string) {
+    const validator = braveSearchAuth.validate;
+    if (!validator) {
+      throw new Error('braveSearchAuth has no validate');
+    }
+    return validator({ auth, auth_extra: undefined, server: { apiUrl: '', publicUrl: '' } } as unknown as Parameters<typeof validator>[0]);
+  }
+  function rejectWith({ status, body }: { status: number; body: unknown }) {
+    return vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status, responseBody: body }));
+  }
+
+  it('accepts a key Brave answers', async () => {
+    const spy = mockBrave();
+    await expect(validate('good-key')).resolves.toEqual({ valid: true });
+    expect(lastRequest(spy)).toMatchObject({ method: HttpMethod.GET, url: 'https://api.search.brave.com/res/v1/web/search', queryParams: { q: 'test', count: '1' } });
+  });
+
+  it("rejects Brave's 422 invalid subscription token with the key message", async () => {
+    rejectWith({ status: 422, body: { error: { code: 'SUBSCRIPTION_TOKEN_INVALID', detail: 'The provided subscription token is invalid.', meta: { component: 'authentication' } } } });
+    await expect(validate('bad-key')).resolves.toEqual({ valid: false, error: expect.stringMatching(/^Invalid Brave Search API key/) });
+  });
+
+  it('rejects a 401 with the key message', async () => {
+    rejectWith({ status: 401, body: {} });
+    await expect(validate('bad-key')).resolves.toEqual({ valid: false, error: expect.stringMatching(/^Invalid Brave Search API key/) });
+  });
+
+  it('accepts a valid key that is only rate limited or out of credit', async () => {
+    rejectWith({ status: 429, body: { error: { detail: 'Request rate limit exceeded for plan.' } } });
+    await expect(validate('good-key')).resolves.toEqual({ valid: true });
+  });
+
+  it('reports other failures with their message', async () => {
+    rejectWith({ status: 500, body: 'oops' });
+    await expect(validate('good-key')).resolves.toEqual({ valid: false, error: expect.stringMatching(/Brave returned status 500/) });
+  });
+});
+
 describe('action requests', () => {
   it('Search the Web sends GET /web/search with result_filter, moderate safesearch and no extra_snippets by default', async () => {
     const spy = mockBrave();
@@ -66,6 +105,16 @@ describe('action requests', () => {
     expect(request.method).toBe(HttpMethod.GET);
     expect(request.url).toBe('https://api.search.brave.com/res/v1/web/search');
     expect(request.queryParams).toMatchObject({ q: 'cats', count: '5', offset: '1', country: 'DE', freshness: 'pw' });
+  });
+
+  it('Web Search clamps an out-of-range count and leaves empty count and safe search to Brave, like 0.2.x', async () => {
+    const spy = mockBrave();
+    await braveWebSearchAction.run(context<typeof braveWebSearchAction.props>({ propsValue: { query: 'cats', count: 25 } }));
+    expect(lastRequest(spy).queryParams).toMatchObject({ q: 'cats', count: '20' });
+    await braveWebSearchAction.run(context<typeof braveWebSearchAction.props>({ propsValue: { query: 'cats', count: 7.5 } }));
+    expect(lastRequest(spy).queryParams).toMatchObject({ count: '8' });
+    await braveWebSearchAction.run(context<typeof braveWebSearchAction.props>({ propsValue: { query: 'cats' } }));
+    expect(lastRequest(spy).queryParams).toEqual({ q: 'cats' });
   });
 
   it('Search News sends GET /news/search with strict safesearch by default', async () => {

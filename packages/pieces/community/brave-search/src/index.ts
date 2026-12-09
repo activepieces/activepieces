@@ -15,7 +15,7 @@ export const braveSearch = createPiece({
   auth: braveSearchAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/brave-search.png',
-  authors: ['ErisMorn', 'sanket-a11y'],
+  authors: ['ErisMorn', 'sanket-a11y', 'OdaiAhmed99'],
   actions: [
     braveWebSearchAction,
     aiSearchWebAction,

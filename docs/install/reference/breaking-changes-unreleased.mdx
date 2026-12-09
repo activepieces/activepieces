@@ -15,7 +15,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 After you upgrade:
 
 - Existing flows that use Web Search keep working unchanged.
-- Web Search now checks **Count** (1–20) and the query length before calling Brave, so out-of-range values fail with a clear message instead of Brave's 422 error.
+- Web Search still clamps **Number of Results** to 1–20 as before. It now checks the query length (400 characters, 50 words) before calling Brave, so a query that is too long fails with a clear message instead of Brave's 422 error.
 
 #### What you need to do
 
