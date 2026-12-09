@@ -60,7 +60,7 @@ export function PersonalProjectsSection() {
     setIsCheckingMembers(true);
     const fresh = await refetchSummary();
     setIsCheckingMembers(false);
-    const membersWithoutPersonalProject = fresh.isError
+    const membersWithoutPersonalProject = fresh.isLoadingError
       ? 0
       : fresh.data?.membersWithoutPersonalProject ?? 0;
     setMembersToOffer(membersWithoutPersonalProject);

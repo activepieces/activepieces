@@ -46,7 +46,12 @@ import { UpdateTemplateDialog } from './update-template-dialog';
 const PlatformTemplatesPage = () => {
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.manageTemplatesEnabled;
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = useQuery({
     queryKey: [...templateKeys.all, 'platform'],
     staleTime: 0,
     queryFn: () => templatesApi.list({ type: TemplateType.CUSTOM }),

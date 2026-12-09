@@ -72,7 +72,7 @@ export default function UsersPage() {
   const {
     data: usersPage,
     isLoading,
-    isError,
+    isLoadingError: isError,
     isPlaceholderData,
   } = platformUserHooks.useUsersWithInvitationsPage({
     statuses: selectedStatuses,
@@ -81,14 +81,13 @@ export default function UsersPage() {
   });
 
   const queryClient = useQueryClient();
-  const refetch = () => {
+  const refetch = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: platformUserKeys.users }),
       queryClient.invalidateQueries({
         queryKey: platformUserKeys.invitations,
       }),
     ]).catch(() => undefined);
-  };
 
   const { data: usersData } = platformUserHooks.useUsers();
   const { data: invitationsData } = platformUserHooks.usePlatformInvitations();

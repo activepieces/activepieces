@@ -244,9 +244,9 @@ function useLiveDestinations(enabled: boolean): LiveDestinations {
     return () => collectionQueryClient.unmount();
   }, [enabled]);
   if (!enabled) {
-    return { data: [], isLoading: false, isError: false };
+    return { data: [], isLoading: false, isLoadingError: false };
   }
-  return { data: data ?? [], isLoading, isError: hasLoadFailed };
+  return { data: data ?? [], isLoading, isLoadingError: hasLoadFailed };
 }
 
 function subscribeToDestinationsQuery(onChange: () => void): () => void {
@@ -262,10 +262,8 @@ function readDestinationsQueryState():
 }
 
 function readHasLoadFailed(): boolean {
-  return (
-    collectionQueryClient.getQueryState(DESTINATIONS_QUERY_KEY)?.status ===
-    'error'
-  );
+  const state = collectionQueryClient.getQueryState(DESTINATIONS_QUERY_KEY);
+  return state?.status === 'error' && state.data === undefined;
 }
 
 async function fetchAllDestinations(): Promise<EventDestination[]> {
@@ -321,7 +319,7 @@ type WebhookTriggerPayload = {
 export type LiveDestinations = {
   data: EventDestination[];
   isLoading: boolean;
-  isError: boolean;
+  isLoadingError: boolean;
 };
 
 export type FreshDestination =

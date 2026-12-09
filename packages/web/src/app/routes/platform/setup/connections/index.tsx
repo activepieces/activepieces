@@ -18,7 +18,6 @@ import {
 import { useMemo, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   AdminDataTable,
@@ -58,6 +57,7 @@ import {
   sharedFailureReason,
 } from '@/lib/bulk-delete-failure-toast';
 import { formatUtils } from '@/lib/format-utils';
+import { successToast } from '@/lib/success-toast';
 
 import { sampleData } from '../../sample-data';
 
@@ -212,7 +212,7 @@ const GlobalConnectionsTable = () => {
   const {
     data: globalConnections,
     isLoading: isLoadingGlobalConnections,
-    isError: isGlobalConnectionsError,
+    isLoadingError: isGlobalConnectionsError,
     refetch: refetchGlobalConnections,
   } = globalConnectionsQueries.useGlobalConnections({
     request: {
@@ -272,11 +272,17 @@ const GlobalConnectionsTable = () => {
                   }
                   resetSelection(result.failed.map(({ item }) => item.id));
                   if (result.failed.length === 0) {
-                    toast.success(
-                      t('Removed {entityName}', {
-                        entityName: t('connection'),
-                      }),
-                    );
+                    successToast.show({
+                      success: {
+                        verb: 'deleted',
+                        name:
+                          result.done.length > 1
+                            ? t('Connections')
+                            : result.done[0].item.displayName,
+                      },
+                      variables: undefined,
+                      data: undefined,
+                    });
                     return;
                   }
                   bulkDeleteFailureToast({

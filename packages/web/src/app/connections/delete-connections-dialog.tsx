@@ -82,10 +82,11 @@ function DeleteConnectionsDialog({
       }
       buttonText={t('Delete')}
       pendingText={t('Deleting…')}
-      successVerb="deleted"
       confirmDisabled={isLoading || isError}
       controlId={controlId}
-      showToast={showToast}
+      {...(showToast
+        ? ({ showToast: true, successVerb: 'deleted' } as const)
+        : ({ showToast: false } as const))}
       errorTitle={errorTitle}
     >
       {children}

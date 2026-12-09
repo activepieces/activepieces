@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -193,7 +194,11 @@ function CapabilityForm({
   const source = form.watch('source');
   const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
@@ -366,6 +371,14 @@ function CapabilityForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
                       {modelOptions.map((model) => (
                         <SelectItem key={model.id} value={model.id}>
                           <span className="flex flex-col">
@@ -496,7 +509,10 @@ function CapabilityForm({
             </Button>
             <Button
               type="submit"
-              disabled={sourceCount === 0}
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
               loading={saving}
               {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
               data-testid="ai-capability-submit"

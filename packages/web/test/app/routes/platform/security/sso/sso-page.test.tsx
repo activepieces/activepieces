@@ -1753,7 +1753,7 @@ describe('SamlSetupPage', () => {
     emailDomainApiMock.list.mockRejectedValue(new Error('Request failed'));
     await mountSetupPage();
 
-    expect(screen.getByText('Trouble loading domains')).toBeDefined();
+    expect(screen.getByText("Couldn't load domains")).toBeDefined();
     expect(screen.queryByLabelText('Domain')).toBeNull();
   });
 
@@ -1771,7 +1771,7 @@ describe('SamlSetupPage', () => {
     });
 
     expect(client.getQueryState(['email-domains'])?.status).toBe('error');
-    expect(screen.queryByText('Trouble loading domains')).toBeNull();
+    expect(screen.queryByText("Couldn't load domains")).toBeNull();
     expect(
       screen.getByLabelText<HTMLTextAreaElement>('Identity provider metadata')
         .value,
