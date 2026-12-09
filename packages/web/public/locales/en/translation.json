@@ -4271,5 +4271,6 @@
   "Couldn't move all from {group}": "Couldn't move all from {group}",
   "Nothing was changed.": "Nothing was changed.",
   "couldntSendInvites": "{count, plural, =1 {Couldn't send invite} other {Couldn't send invites}}",
-  "Couldn't update subscription": "Couldn't update subscription"
+  "Couldn't update subscription": "Couldn't update subscription",
+  "Check the license key and try again.": "Check the license key and try again."
 }

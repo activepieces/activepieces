@@ -99,7 +99,11 @@ export const platformHooks = {
             ? t("Couldn't activate license")
             : messages.error;
         if (!isNil(errorMessage)) {
-          internalErrorToast({ error, title: errorMessage });
+          internalErrorToast({
+            error,
+            title: errorMessage,
+            fallback: t('Check the license key and try again.'),
+          });
         }
       },
     });
