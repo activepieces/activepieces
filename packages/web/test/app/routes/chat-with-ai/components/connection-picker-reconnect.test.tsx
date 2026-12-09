@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
   pickerConnections: null as null | {
     connections: unknown[];
     reconnectOnly: boolean;
+    projectId?: string;
   },
 }));
 
@@ -264,6 +265,26 @@ describe('connection picker reconnect', () => {
     fireEvent.keyDown(search, { key: 'Enter', isComposing: true });
 
     expect(onResolve).not.toHaveBeenCalled();
+  });
+
+  it("connects a deleted pinned account again in the agent's project, not the session's", async () => {
+    server.pickerConnections = {
+      connections: [],
+      reconnectOnly: true,
+      projectId: 'project-agent',
+    };
+    const onResolve = vi.fn();
+    renderCard(onResolve, { piece: 'slack', displayName: 'Slack' });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect again' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save dialog' }));
+
+    await waitFor(() => expect(onResolve).toHaveBeenCalled());
+    expect(onResolve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectId: 'project-agent' }),
+    );
   });
 
   it('lists pinned accounts that all need a sign-in without radios', async () => {

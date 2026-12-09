@@ -359,13 +359,14 @@ async function pinnedAccounts({ conversation, pieceName, platformId, userId, log
 function connectionOffer<T extends { externalId: string, projectId: string }>({ connections, pinned }: {
     connections: T[]
     pinned: PinnedAccounts | null
-}): { connections: T[], reconnectOnly: boolean } {
+}): { connections: T[], reconnectOnly: boolean, projectId?: string } {
     if (isNil(pinned) || pinned.externalIds.length === 0) {
         return { connections, reconnectOnly: false }
     }
     return {
         connections: connections.filter((connection) => connection.projectId === pinned.projectId && pinned.externalIds.includes(connection.externalId)),
         reconnectOnly: true,
+        projectId: pinned.projectId,
     }
 }
 

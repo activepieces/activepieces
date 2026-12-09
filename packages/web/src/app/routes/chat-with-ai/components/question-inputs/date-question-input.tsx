@@ -43,7 +43,7 @@ export function DateQuestionInput({
   const shortcuts =
     mode === 'single'
       ? dayShortcuts(today)
-      : rangeShortcuts(today, weekStartsOn);
+      : rangeShortcuts({ today, weekStartsOn, futureOnly });
 
   function pickDay(date: Date | undefined) {
     onChange({ display: date ? format(date, 'MMM d, yyyy') : '', value: date });
@@ -233,12 +233,20 @@ function dayShortcuts(today: Date): Shortcut[] {
   ];
 }
 
-function rangeShortcuts(today: Date, weekStartsOn: WeekDay): Shortcut[] {
+function rangeShortcuts({
+  today,
+  weekStartsOn,
+  futureOnly,
+}: {
+  today: Date;
+  weekStartsOn: WeekDay;
+  futureOnly: boolean;
+}): Shortcut[] {
   const nextWeek = startOfWeek(addWeeks(today, 1), { weekStartsOn });
   return [
     {
       label: t('This week'),
-      from: today,
+      from: futureOnly ? today : startOfWeek(today, { weekStartsOn }),
       to: endOfWeek(today, { weekStartsOn }),
     },
     {

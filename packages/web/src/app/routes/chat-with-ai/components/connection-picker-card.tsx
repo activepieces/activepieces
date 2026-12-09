@@ -189,14 +189,14 @@ export function ConnectionPickerCard({
   } = useQuery({
     queryKey: ['chat-picker-connections', conversationId, pieceName],
     queryFn: async () => {
-      const { connections, reconnectOnly } = await chatApi.getPickerConnections(
-        {
+      const { connections, reconnectOnly, projectId } =
+        await chatApi.getPickerConnections({
           conversationId: conversationId!,
           pieceName,
-        },
-      );
+        });
       return {
         reconnectOnly,
+        pinnedProjectId: projectId ?? null,
         connections: connections.map((c) => ({
           ...c,
           status: c.status as AppConnectionStatus,
@@ -330,7 +330,9 @@ export function ConnectionPickerCard({
 
   const handleNewConnection = (resolveNow: boolean) => {
     setResolveOnSave(resolveNow);
-    setReconnectProjectId(null);
+    setReconnectProjectId(
+      reconnectOnly ? fetchedConnections?.pinnedProjectId ?? null : null,
+    );
     setReconnectConnection(null);
     setConnectDialogOpen(true);
   };

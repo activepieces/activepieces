@@ -147,7 +147,11 @@ async function getPickerConnections({
 }: {
   conversationId: string;
   pieceName: string;
-}): Promise<{ connections: ConnectionOption[]; reconnectOnly: boolean }> {
+}): Promise<{
+  connections: ConnectionOption[];
+  reconnectOnly: boolean;
+  projectId?: string;
+}> {
   return api.get(`/v1/agents/conversations/${conversationId}/connections`, {
     pieceName,
   });
