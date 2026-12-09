@@ -7,9 +7,14 @@ function getAction(name: string, noun: string, path: string) {
   return createAction({
     auth: automatumAuth,
     name: `get_${name}`,
+    classification: 'READ',
     displayName: `Get ${noun}`,
     description: `Gets a ${noun.toLowerCase()} by ID.`,
-    classification: 'READ',
+    audience: 'both',
+    aiMetadata: {
+      description: `Get one Automatum ${noun.toLowerCase()} by its ID. Use List ${noun}s to browse when you do not know the ID.`,
+      idempotent: true,
+    },
     props: {
       id: Property.ShortText({ displayName: `${noun} ID`, required: true }),
     },
@@ -23,9 +28,14 @@ function listAction(name: string, nounPlural: string, path: string) {
   return createAction({
     auth: automatumAuth,
     name: `list_${name}`,
+    classification: 'SEARCH',
     displayName: `List ${nounPlural}`,
     description: `Lists ${nounPlural.toLowerCase()}.`,
-    classification: 'READ',
+    audience: 'both',
+    aiMetadata: {
+      description: `List Automatum ${nounPlural.toLowerCase()} across AWS, Azure and Google Cloud marketplaces, up to an optional limit.`,
+      idempotent: true,
+    },
     props: { limit: limitProp },
     async run({ auth, propsValue }) {
       return listAll(auth.props, path, propsValue.limit ?? undefined);

@@ -7,7 +7,7 @@ To connect Automatum:
 1. In Automatum, go to **Settings > Integrations > API Access**.
 2. Create an OAuth application and copy its **Client ID** and **Client Secret**.
 
-Activepieces exchanges them for a short-lived access token on each run.
+The connection exchanges them for a short-lived access token on each run.
 `;
 
 export const automatumAuth = PieceAuth.CustomAuth({

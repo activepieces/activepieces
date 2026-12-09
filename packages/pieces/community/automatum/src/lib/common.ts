@@ -38,6 +38,8 @@ export async function getAccessToken(auth: AutomatumAuthValue): Promise<string> 
     const response = await httpClient.sendRequest<Envelope<{ access_token?: string }>>({
       method: HttpMethod.POST,
       url: `${baseUrl(auth)}/oauth/token`,
+      // The body holds the client secret; keep it out of error logs.
+      redactBodyInErrors: true,
       body: {
         grant_type: 'client_credentials',
         client_id: auth.clientId,
@@ -70,6 +72,8 @@ export async function automatumRequest<T>(
       method,
       url: `${baseUrl(auth)}${path}`,
       headers: { Authorization: `Bearer ${token}` },
+      // Bodies can hold customer data and webhook secrets.
+      redactBodyInErrors: true,
       body,
       queryParams,
     });

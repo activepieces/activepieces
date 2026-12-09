@@ -51,18 +51,40 @@ describe('actions', () => {
     expect(sendRequest.mock.calls[3][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
   });
 
-  it('Submit Metering sends one usage row with whole units', async () => {
+  it('Submit Metering sends the vendor, the units and the idempotency key', async () => {
     sendRequest.mockResolvedValueOnce(tokenResponse).mockResolvedValueOnce(ok({ id: 'met_1' }));
     await submitMetering.run(
-      ctx({ customerId: 'cus_1', dimension: 'api_calls', units: 42.7, reportingDate: '2026-12-09T10:00:00.000Z' }),
+      ctx({
+        customerId: 'cus_1',
+        marketplace: 'azure',
+        dimension: 'api_calls',
+        units: 42.5,
+        incrementId: 'use_1',
+        reportingDate: '2026-12-09T10:00:00.000Z',
+      }),
     );
     expect(sendRequest.mock.calls[1][0].body).toEqual({
+      vendor: 'azure',
+      incrementId: 'use_1',
       details: {
         customer: { id: 'cus_1' },
         reportingDate: '2026-12-09T10:00:00.000Z',
-        usages: [{ apiKey: 'api_calls', units: 42 }],
+        usages: [{ apiKey: 'api_calls', units: 42.5 }],
       },
     });
+  });
+
+  it('Submit Metering rejects fractional units for AWS before calling the API', async () => {
+    await expect(
+      submitMetering.run(ctx({ customerId: 'cus_1', marketplace: 'aws', dimension: 'api_calls', units: 1.5 })),
+    ).rejects.toThrow('whole number');
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('API errors do not put request bodies in the error', async () => {
+    sendRequest.mockResolvedValueOnce(tokenResponse).mockResolvedValueOnce(ok([]));
+    await findCustomer.run(ctx({ term: 'x' }));
+    expect(sendRequest.mock.calls.every(([request]) => request.redactBodyInErrors === true)).toBe(true);
   });
 
   it('Find Customer matches email without case', async () => {
@@ -91,11 +113,21 @@ describe('trigger', () => {
   const raw = JSON.stringify(body);
   const sign = (secret: string) => `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}`;
 
+  // A store that starts with the saved webhook, unless `withWebhook` is false.
+  const makeStore = (withWebhook = true) => {
+    const data = new Map<string, unknown>(withWebhook ? [['automatum_webhook', { id: 'wh_1', secret: 'shh' }]] : []);
+    return {
+      get: async (key: string) => data.get(key) ?? null,
+      put: async (key: string, value: unknown) => void data.set(key, value),
+      delete: async (key: string) => void data.delete(key),
+    };
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const runCtx = (signature: string, payloadBody: unknown = body): any => ({
+  const runCtx = (signature: string, payloadBody: unknown = body, store = makeStore()): any => ({
     auth: { props },
-    store: { get: async () => ({ id: 'wh_1', secret: 'shh' }) },
-    payload: { body: payloadBody, rawBody: raw, headers: { 'x-automatum-signature': signature } },
+    store,
+    payload: { body: payloadBody, rawBody: JSON.stringify(payloadBody), headers: { 'x-automatum-signature': signature } },
   });
 
   it('accepts the right HMAC and rejects others', () => {
@@ -112,8 +144,32 @@ describe('trigger', () => {
     expect(await newSubscription.run(runCtx('sha256=bad'))).toEqual([]);
   });
 
+  it('a call is ignored when no signing secret is saved', async () => {
+    expect(await newSubscription.run(runCtx(sign('shh'), body, makeStore(false)))).toEqual([]);
+  });
+
+  it('a retried delivery of the same event starts only one run', async () => {
+    const store = makeStore();
+    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toEqual([body]);
+    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toEqual([]);
+  });
+
   it('an event of another type is ignored', async () => {
     const other = { ...body, type: 'metering.failed' };
-    expect(await newSubscription.run(runCtx(sign('shh'), other))).toEqual([]);
+    const signature = `sha256=${createHmac('sha256', 'shh').update(JSON.stringify(other)).digest('hex')}`;
+    expect(await newSubscription.run(runCtx(signature, other))).toEqual([]);
+  });
+
+  it('onEnable deletes the new webhook when saving its state fails', async () => {
+    sendRequest
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok({ id: 'wh_9' }))
+      .mockResolvedValueOnce(tokenResponse)
+      .mockResolvedValueOnce(ok(null));
+    const failingStore = { ...makeStore(false), put: async () => Promise.reject(new Error('store down')) };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const enableCtx: any = { auth: { props }, webhookUrl: 'https://example.com/hook', store: failingStore };
+    await expect(newSubscription.onEnable(enableCtx)).rejects.toThrow('store down');
+    expect(sendRequest.mock.calls[3][0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/webhooks/wh_9' });
   });
 });
