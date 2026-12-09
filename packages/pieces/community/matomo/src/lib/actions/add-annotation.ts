@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { matomoApi } from '../api';
 import { matomoAuth } from '../auth';
+import { matomoProps } from '../props';
 
 export const addAnnotationAction = createAction({
   name: 'add_annotation',
@@ -32,31 +33,11 @@ export const addAnnotationAction = createAction({
       required: false,
       defaultValue: false,
     }),
-    site_id: Property.Dropdown({
-      auth: matomoAuth,
-      displayName: 'Site',
-      description: 'The site to add the note to. Leave empty to use the site of the connection.',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return { disabled: true, placeholder: 'Connect your Matomo account first.', options: [] };
-        }
-        try {
-          const sites = await matomoApi.listSites({ auth: auth.props });
-          return {
-            disabled: false,
-            options: sites.map((site) => ({ label: `${site.name} (${site.id})`, value: site.id })),
-          };
-        } catch {
-          return { disabled: true, placeholder: 'Could not load the sites. Check the connection.', options: [] };
-        }
-      },
-    }),
+    site_id: matomoProps.site({ description: 'The site to add the note to.' }),
   },
   async run(context) {
     const auth = context.auth.props;
-    const siteId = context.propsValue.site_id || auth.siteId;
+    const siteId = matomoProps.siteOf({ auth, picked: context.propsValue.site_id });
     const date = await matomoApi.annotationDate({ auth, siteId, value: context.propsValue.date });
     const data = await matomoApi.addAnnotation({
       auth,
