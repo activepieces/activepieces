@@ -1,6 +1,6 @@
 import { PieceSelectionMode, PieceSet } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight, ChevronsUpDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { ComponentProps, useState } from 'react';
 
 import {
@@ -10,14 +10,8 @@ import {
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import EditableText from '@/components/custom/editable-text';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { pieceSetMutations } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -149,18 +143,19 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     skipProjectFilter: true,
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
-  const mode = pieceSet.config.pieces.mode;
-  const options = modeOptions();
+  const includeNewPieces =
+    pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
 
-  const changeMode = (value: string) => {
-    const nextMode = options.find((option) => option.value === value)?.value;
-    if (!nextMode || nextMode === mode || !pieces) return;
+  const toggleNewPieces = (include: boolean) => {
+    if (!pieces) return;
     updateSet({
       id: pieceSet.id,
       request: {
         pieces: pieceSetInclusionUtils.flipSelectionMode({
           current: pieceSet.config.pieces,
-          mode: nextMode,
+          mode: include
+            ? PieceSelectionMode.INCLUDE_ALL
+            : PieceSelectionMode.EXCLUDE_ALL,
           knownPieceNames: pieces.map((piece) => piece.name),
         }),
       },
@@ -168,44 +163,24 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   };
 
   return (
-    <DropdownMenu>
-      <SettingsRow
-        className={interactiveRowClass}
-        title={
-          <DropdownMenuTrigger asChild disabled={isLoading}>
-            <RowButton
-              {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
-              data-testid="piece-set-include-new-pieces"
-            >
-              {t('Pieces')}
-            </RowButton>
-          </DropdownMenuTrigger>
-        }
-        value={options.find((option) => option.value === mode)?.label}
-      >
-        <ChevronsUpDown className="size-4 text-gray-11" />
-      </SettingsRow>
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup value={mode} onValueChange={changeMode}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <SettingsRow
+      title={t('Pieces')}
+      value={
+        includeNewPieces
+          ? t('New pieces are allowed')
+          : t('New pieces are blocked')
+      }
+    >
+      <Switch
+        {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
+        data-testid="piece-set-include-new-pieces"
+        aria-label={t('Include new pieces')}
+        checked={includeNewPieces}
+        disabled={isLoading}
+        onCheckedChange={toggleNewPieces}
+      />
+    </SettingsRow>
   );
-}
-
-function modeOptions(): { value: PieceSelectionMode; label: string }[] {
-  return [
-    { value: PieceSelectionMode.EXCLUDE_ALL, label: t('Only the ones below') },
-    {
-      value: PieceSelectionMode.INCLUDE_ALL,
-      label: t('All except the ones below'),
-    },
-  ];
 }
 
 const interactiveRowClass =
