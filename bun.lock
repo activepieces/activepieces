@@ -4418,6 +4418,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/happy-scribe": {
+      "name": "@activepieces/piece-happy-scribe",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/harvest": {
       "name": "@activepieces/piece-harvest",
       "version": "0.2.2",
@@ -12261,6 +12273,8 @@
     "@activepieces/piece-guidelite": ["@activepieces/piece-guidelite@workspace:packages/pieces/community/guidelite"],
 
     "@activepieces/piece-hackernews": ["@activepieces/piece-hackernews@workspace:packages/pieces/community/hackernews"],
+
+    "@activepieces/piece-happy-scribe": ["@activepieces/piece-happy-scribe@workspace:packages/pieces/community/happy-scribe"],
 
     "@activepieces/piece-harvest": ["@activepieces/piece-harvest@workspace:packages/pieces/community/harvest"],
 

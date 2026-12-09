@@ -663,6 +663,9 @@
       "@activepieces/piece-hackernews": [
         "packages/pieces/community/hackernews/src/index.ts"
       ],
+      "@activepieces/piece-happy-scribe": [
+        "packages/pieces/community/happy-scribe/src/index.ts"
+      ],
       "@activepieces/piece-harvest": [
         "packages/pieces/community/harvest/src/index.ts"
       ],
