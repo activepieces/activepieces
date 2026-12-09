@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { attioAuth } from '../auth';
 import { attioPaginatedApiCall, buildMembersMap, normalizeRecord } from '../common/client';
@@ -11,8 +11,7 @@ export const findListEntryAction = createAction({
 	outputSchema: findListEntryOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find List Entry',
-	description:
-		'Search for entries in a specific list in Attio using filters and return matching results.',
+	description: 'Finds entries in a list by matching field values.',
 	audience: 'human',
 	aiMetadata: { description: 'Queries the entries of a specific Attio list, returning entries that match the supplied attribute filters; at least one filter is required. Use this to find list entries before updating or referencing them. Read-only and idempotent.', idempotent: true },
 	auth: attioAuth,
@@ -20,6 +19,10 @@ export const findListEntryAction = createAction({
 		listId: listIdDropdown({
 			displayName: 'List',
 			required: true,
+		}),
+		matchNote: Property.MarkDown({
+			value: 'Fill at least one field. Entries must match every field you fill, exactly.',
+			variant: MarkdownVariant.INFO,
 		}),
 		attributes: listFields(true),
 	},

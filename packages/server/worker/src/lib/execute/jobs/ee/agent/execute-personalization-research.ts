@@ -6,7 +6,7 @@ import { runPrefillLookup } from './personalization-enrichment'
 import { curateCards, fallbackResearch, generateCards, generateProfile } from './personalization-generate'
 import { PersonalizationUseCaseResult } from './personalization-research-shared'
 import { aOrAn, isMinorSpellingFix, retargetProfileForUser } from './personalization-shaping'
-import { buildHomepageDigest, readHomepage, SearchQuery, tavilyResearch } from './personalization-sources'
+import { buildHomepageDigest, readHomepage, SearchQuery, webResearch } from './personalization-sources'
 
 export const executePersonalizationResearchJob: JobHandler<ExecutePersonalizationResearchJobData, FireAndForgetJobResult> = {
     jobType: WorkerJobType.EXECUTE_PERSONALIZATION_RESEARCH,
@@ -135,7 +135,7 @@ async function runResearch({ data, config, progress, log }: {
         isNil(domain) ? Promise.resolve(null) : readHomepage({ domain, log }),
         isNil(config.webSearch)
             ? Promise.resolve(null)
-            : tavilyResearch({ apiKey: config.webSearch.apiKey, queries: searchQueries, log }),
+            : webResearch({ webSearch: config.webSearch, queries: searchQueries, log }),
     ])
 
     const groundwork = [

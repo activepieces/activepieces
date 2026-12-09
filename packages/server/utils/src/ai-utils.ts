@@ -1,14 +1,14 @@
-import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, observedProviderFetch, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createImageModel, createLanguageModel, withAutoToolChoice } from '@activepieces/ai-providers';
+import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
+import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, EMBEDDING_DIMENSIONS, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
 import { ACTIVEPIECES_IMAGE_TIERS, AI_PROVIDER_CAPABILITIES, AiProviderCredentials, aiProviderUtils, getEffectiveProviderAndModel } from '@activepieces/shared';
 import { anthropic } from '@ai-sdk/anthropic'
-import { createAzure } from '@ai-sdk/azure'
-import { createGoogleGenerativeAI, google } from '@ai-sdk/google'
-import { createOpenAI, openai } from '@ai-sdk/openai'
-import { SharedV3ProviderOptions } from '@ai-sdk/provider'
-import { createOpenRouter, OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
-import { EmbeddingModel, generateText, ImageModel, LanguageModel, ToolSet } from 'ai'
+import { google } from '@ai-sdk/google'
+import { openai } from '@ai-sdk/openai'
+import { OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
+import { generateText, ImageModel, LanguageModel, ToolSet } from 'ai'
 import { billedEmbeddingModel, billedLanguageModel } from './activepieces-ai-cost'
+import { agentAiUtils } from './agent-ai-utils'
+import { agentProviderOptions } from './agent-provider-options'
 import { keyHealthReporterFor } from './ai-provider-key-health'
 import { modelTierCatalog } from './model-tier-catalog'
 
@@ -16,8 +16,6 @@ const DEFAULT_WEB_SEARCH_RESULTS = 5
 const MIN_OPENROUTER_WEB_SEARCH_RESULTS = 1
 const MAX_OPENROUTER_WEB_SEARCH_RESULTS = 10
 const REPORT_WHAT_THE_CALL_COST = { usage: { include: true } } as const
-const EMBEDDING_REPORTS_WHAT_IT_COST = { extraBody: { usage: { include: true } } } as const
-
 const NATIVE_WEB_SEARCH_TOOLS: Record<string, (params: NativeWebSearchToolParams) => ToolSet> = {
     [AIProviderName.ANTHROPIC]: ({ options }) => ({
         web_search: anthropic.tools.webSearch_20250305({
@@ -83,9 +81,11 @@ async function searchWeb({ credentials, modelId, providerConfigId, billing, turn
     const { text, sources } = await generateText({
         model: createModel({ credentials, modelId, billing, turnAlreadyCharged, usageOnly, webSearchEnabled: true, ...spreadIfDefined('providerConfigId', providerConfigId) }),
         tools: buildWebSearchTools({ provider: credentials.provider, model: modelId }),
+        providerOptions: agentProviderOptions.buildProviderOptions({ provider: credentials.provider, thinkingBudget: 0, modelId, disableThinking: true }),
         system,
         prompt,
         abortSignal,
+        ...agentAiUtils.buildTelemetry({ functionId: 'web-search', ...spreadIfDefined('billing', billing) }),
     })
     const pages = sources.flatMap((source) => source.sourceType === 'url' ? [{ url: source.url, title: source.title ?? '' }] : [])
     return { text, sources: [...new Map(pages.map((page) => [page.url, page])).values()] }
@@ -214,10 +214,36 @@ function buildModel({ credentials, modelId, metadata, flowStep, webSearchEnabled
         options: {
             openRouterSettings: openRouterModelSettings({ provider, webSearchEnabled, options: webSearchOptions }),
             mistralViaOpenRouter: isNil(flowStep),
-            ...spreadIfDefined('extraHeaders', flowStepMetadataHeaders(flowStep) ?? managedProviderMetadataHeaders({ provider, metadata })),
+            ...spreadIfDefined('extraHeaders', extraHeadersFor({ provider, flowStep, metadata })),
             ...spreadIfDefined('onOutcome', onOutcome),
         },
     })
+}
+
+function extraHeadersFor({ provider, flowStep, metadata }: { provider: AIProviderName, flowStep?: FlowStepMetadata, metadata?: ChatModelMetadata }): Record<string, string> | undefined {
+    const metadataHeaders = flowStepMetadataHeaders(flowStep) ?? managedProviderMetadataHeaders({ provider, metadata })
+    const spendHeaders = litellmSpendHeaders({ provider, flowStep, metadata })
+    return isNil(metadataHeaders) && isNil(spendHeaders) ? undefined : { ...metadataHeaders, ...spendHeaders }
+}
+
+function litellmSpendHeaders({ provider, flowStep, metadata }: { provider: AIProviderName, flowStep?: FlowStepMetadata, metadata?: ChatModelMetadata }): Record<string, string> | undefined {
+    if (provider !== AIProviderName.LITELLM) {
+        return undefined
+    }
+    if (!isNil(flowStep)) {
+        return {
+            'x-litellm-customer-id': flowStep.projectId,
+            'x-litellm-trace-id': flowStep.runId,
+            'x-litellm-tags': `ap-surface:flow,ap-platform:${flowStep.platformId}`,
+        }
+    }
+    if (isNil(metadata)) {
+        return undefined
+    }
+    return {
+        'x-litellm-trace-id': metadata.conversationId,
+        'x-litellm-tags': `ap-surface:${metadata.surface ?? 'chat'},ap-platform:${metadata.platformId}`,
+    }
 }
 
 function cloudflareGatewayMetadata(flowStep?: FlowStepMetadata): CloudflareGatewayMetadata | undefined {
@@ -239,11 +265,13 @@ function flowStepMetadataHeaders(flowStep?: FlowStepMetadata): Record<string, st
     }
 }
 
-function createModelForImages({ credentials, modelId, flowStep, adminChosenImageModelId }: {
+function createModelForImages({ credentials, modelId, flowStep, adminChosenImageModelId, platformId, providerConfigId }: {
     credentials: AiProviderCredentials
     modelId: string
     flowStep?: FlowStepMetadata
     adminChosenImageModelId?: string
+    platformId?: string
+    providerConfigId?: string
 }): ImageModel | undefined {
     assertManagedModelAllowed({ provider: credentials.provider, modelId, image: true, ...spreadIfDefined('adminChosenModelId', adminChosenImageModelId) })
     if (credentials.provider === AIProviderName.CLOUDFLARE_GATEWAY) {
@@ -255,7 +283,14 @@ function createModelForImages({ credentials, modelId, flowStep, adminChosenImage
             ...spreadIfDefined('metadata', cloudflareGatewayMetadata(flowStep)),
         })
     }
-    return createImageModel({ credentials, modelId })
+    return createImageModel({
+        credentials,
+        modelId,
+        options: {
+            ...spreadIfDefined('extraHeaders', extraHeadersFor({ provider: credentials.provider, flowStep })),
+            ...spreadIfDefined('onOutcome', keyHealthReporterFor({ platformId, providerConfigId })),
+        },
+    })
 }
 
 function toStorageEmbedding(embedding: number[]): number[] {
@@ -269,48 +304,19 @@ function toStorageEmbedding(embedding: number[]): number[] {
 
 function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId }: {
     credentials: AiProviderCredentials
-    modelId?: string
+    modelId: string
     billing: ActivepiecesAiBilling | null
     platformId?: string
     providerConfigId?: string
-}): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    const embeddingModelId = modelId ?? AI_PROVIDER_CAPABILITIES[credentials.provider].defaultEmbeddingModel
-    if (isNil(embeddingModelId)) {
-        throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
+}): ProviderEmbeddingModel {
+    const onOutcome = keyHealthReporterFor({ platformId, providerConfigId })
+    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome) } })
+    if (isNil(built)) {
+        throw new Error(`${credentials.provider} cannot embed with ${modelId}`)
     }
-    const built = buildEmbeddingModel({ credentials, embeddingModelId, fetch: observedProviderFetch(keyHealthReporterFor({ platformId, providerConfigId })) })
     return {
-        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId: embeddingModelId, billing }),
+        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId, billing }),
         providerOptions: built.providerOptions,
-    }
-}
-
-function buildEmbeddingModel({ credentials, embeddingModelId, fetch }: {
-    credentials: AiProviderCredentials
-    embeddingModelId: string
-    fetch: typeof globalThis.fetch | undefined
-}): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    switch (credentials.provider) {
-        case AIProviderName.OPENAI:
-            return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
-        case AIProviderName.GOOGLE:
-            return { model: createGoogleGenerativeAI({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) }).textEmbeddingModel(embeddingModelId), providerOptions: {} }
-        case AIProviderName.AZURE: {
-            const { resourceName, apiVersion } = credentials.config
-            return {
-                model: createAzure({ resourceName: resourceName ?? '', apiKey: credentials.auth.apiKey, ...spreadIfDefined('apiVersion', apiVersion), ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId),
-                providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS,
-            }
-        }
-        case AIProviderName.ACTIVEPIECES:
-        case AIProviderName.OPENROUTER:
-            return {
-                model: createOpenRouter({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) })
-                    .textEmbeddingModel(embeddingModelId, EMBEDDING_REPORTS_WHAT_IT_COST),
-                providerOptions: OPENROUTER_EMBEDDING_PROVIDER_OPTIONS,
-            }
-        default:
-            throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
     }
 }
 
@@ -328,16 +334,6 @@ function managedProviderMetadataHeaders({ provider, metadata }: {
     }
 }
 
-export const EMBEDDING_DIMENSIONS = 768
-const OPENAI_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
-}
-
-const OPENROUTER_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openrouter: { dimensions: EMBEDDING_DIMENSIONS },
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
-}
-
 export const aiUtils = {
     createModel,
     createModelForImages,
@@ -347,6 +343,7 @@ export const aiUtils = {
     buildWebSearchTools,
     buildWebSearchToolsOrThrow,
     searchWeb,
+    litellmSpendHeaders,
 }
 
 type NativeWebSearchToolParams = {
@@ -384,6 +381,7 @@ type ChatModelMetadata = {
     platformId: string
     conversationId: string
     runId?: string
+    surface?: 'chat' | 'agent'
 }
 
 type WebSearchResult = {

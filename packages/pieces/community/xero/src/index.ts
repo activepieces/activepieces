@@ -122,7 +122,7 @@ export const xero = createPiece({
 
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/xero.png',
-  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'thejaachi'],
+  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'thejaachi', 'Talaljaber'],
   categories: [PieceCategory.ACCOUNTING],
   auth: xeroAuth,
   actions: [
@@ -186,6 +186,15 @@ export const xero = createPiece({
     createCustomApiCallAction({
       baseUrl: () => 'https://api.xero.com/api.xro/2.0',
       auth: xeroAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to https://api.xero.com/api.xro/2.0',
+          placeholder: '/Invoices',
+        },
+        headers: {
+          description: 'Your token is added; add Xero-Tenant-Id with your organisation ID.',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${(auth as OAuth2PropertyValue).access_token}`,
       }),

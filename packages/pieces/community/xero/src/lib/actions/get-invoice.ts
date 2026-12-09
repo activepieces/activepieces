@@ -10,7 +10,7 @@ export const xeroGetInvoice = createAction({
   name: 'xero_get_invoice',
   classification: 'READ',
   displayName: 'Get Invoice',
-  description: 'Gets one invoice or bill by its ID or invoice number, including line items.',
+  description: 'Gets one invoice or bill by ID or number, with its lines.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,11 +18,21 @@ export const xeroGetInvoice = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.invoice,
+  propertyGroups: [
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['tenant_id', 'invoice_id'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     invoice_id: Property.ShortText({
       displayName: 'Invoice ID or Number',
-      description: 'The Xero InvoiceID (a GUID) or the invoice number, for example INV-0042.',
+      description: 'The Xero InvoiceID or the invoice number.',
+      placeholder: 'INV-0042',
       required: true,
     }),
   },

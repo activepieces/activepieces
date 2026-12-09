@@ -22,6 +22,7 @@ export const createListAction = createAction({
     siteId: microsoftSharePointCommon.siteId,
     displayName: Property.ShortText({
       displayName: 'List Name',
+      placeholder: 'Projects',
       required: true,
     }),
     description: Property.ShortText({

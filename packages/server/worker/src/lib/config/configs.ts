@@ -1,4 +1,5 @@
-import { environmentMigrations } from '@activepieces/server-utils'
+import { environmentMigrations, EnvValidator, envValidators } from '@activepieces/server-utils'
+import { ExecutionMode, WorkerGroupScope } from '@activepieces/shared'
 
 function env(prop: string) {
     return environmentMigrations.migrate(prop)
@@ -44,7 +45,6 @@ export enum WorkerSystemProp {
     LOKI_PASSWORD = 'AP_LOKI_PASSWORD',
     BETTERSTACK_TOKEN = 'AP_BETTERSTACK_TOKEN',
     BETTERSTACK_HOST = 'AP_BETTERSTACK_HOST',
-    LOAD_TRANSLATIONS_FOR_DEV_PIECES = 'AP_LOAD_TRANSLATIONS_FOR_DEV_PIECES',
     WORKER_GROUP_ID = 'AP_WORKER_GROUP_ID',
     WORKER_GROUP_SCOPE = 'AP_WORKER_GROUP_SCOPE',
     IS_CANARY_WORKER = 'AP_IS_CANARY_WORKER',
@@ -53,8 +53,8 @@ export enum WorkerSystemProp {
     EXECUTION_MODE = 'AP_EXECUTION_MODE',
     SANDBOX_MEMORY_LIMIT = 'AP_SANDBOX_MEMORY_LIMIT',
     REUSE_SANDBOX = 'AP_REUSE_SANDBOX',
-    CACHE_BASE_PATH = 'AP_CACHE_BASE_PATH',
-    PREWARM_CACHE_ON_STARTUP = 'AP_PREWARM_CACHE_ON_STARTUP',
+    RECYCLE_SANDBOX_AT = 'AP_RECYCLE_SANDBOX_AT',
+    ENABLE_PREWARM_PIECES = 'AP_ENABLE_PREWARM_PIECES',
 }
 
 const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
@@ -63,13 +63,8 @@ const defaultValues: Partial<Record<WorkerSystemProp, string>> = {
     [WorkerSystemProp.LOG_PRETTY]: 'false',
     [WorkerSystemProp.LOG_FILE]: 'false',
     [WorkerSystemProp.OTEL_ENABLED]: 'false',
-    // Transitional default (ADR 0004): N boxes per worker preserves main's historical behavior.
-    // The destination is concurrency 1 + horizontal replicas (ADR 0003).
-    [WorkerSystemProp.WORKER_CONCURRENCY]: '5',
-    [WorkerSystemProp.CACHE_BASE_PATH]: 'cache',
-    // Off by default: prewarm resolves and compiles every enabled flow on the platform, so its
-    // startup memory/CPU cost grows with flow count and can OOM small workers on large instances.
-    [WorkerSystemProp.PREWARM_CACHE_ON_STARTUP]: 'false',
+    [WorkerSystemProp.WORKER_CONCURRENCY]: '1',
+    [WorkerSystemProp.ENABLE_PREWARM_PIECES]: 'false',
 }
 
 export const system = {
@@ -93,4 +88,36 @@ export const system = {
     },
 }
 
-export { getApiUrl, getSocketUrl }
+function validateWorkerEnv(): void {
+    const errors = envValidators.collectErrors({
+        validators: workerPropValidators,
+        read: (name) => {
+            const value = env(name)
+            return value === '' ? undefined : value
+        },
+    })
+    const lines = Object.entries(errors).map(([name, error]) => `${name}: ${error}`)
+    if (lines.length > 0) {
+        throw new Error(`Some worker environment variables have invalid values. Fix them and start again.\n${lines.join('\n')}`)
+    }
+}
+
+const workerPropValidators: Partial<Record<WorkerSystemProp, EnvValidator>> = {
+    [WorkerSystemProp.CONTAINER_TYPE]: envValidators.enumOf(['WORKER', 'APP', 'WORKER_AND_APP']),
+    [WorkerSystemProp.PORT]: envValidators.port,
+    [WorkerSystemProp.EXECUTION_MODE]: envValidators.enumOf(Object.values(ExecutionMode)),
+    [WorkerSystemProp.LOG_LEVEL]: envValidators.enumOf(['fatal', 'error', 'warn', 'info', 'debug', 'trace']),
+    [WorkerSystemProp.LOG_PRETTY]: envValidators.boolean,
+    [WorkerSystemProp.LOG_FILE]: envValidators.boolean,
+    [WorkerSystemProp.LOG_SAMPLE_RATE_INFO]: envValidators.integer({ min: 0, max: 100 }),
+    [WorkerSystemProp.LOG_KEEP_SLOW_MS]: envValidators.integer({ min: 0 }),
+    [WorkerSystemProp.OTEL_ENABLED]: envValidators.boolean,
+    [WorkerSystemProp.WORKER_CONCURRENCY]: envValidators.integer({ min: 1 }),
+    [WorkerSystemProp.WORKER_GROUP_SCOPE]: envValidators.enumOf(Object.values(WorkerGroupScope)),
+    [WorkerSystemProp.PROJECT_WORKER]: envValidators.boolean,
+    [WorkerSystemProp.IS_CANARY_WORKER]: envValidators.boolean,
+    [WorkerSystemProp.REUSE_SANDBOX]: envValidators.boolean,
+    [WorkerSystemProp.ENABLE_PREWARM_PIECES]: envValidators.boolean,
+}
+
+export { getApiUrl, getSocketUrl, validateWorkerEnv }
