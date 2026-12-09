@@ -64,7 +64,6 @@ const AITabContent = ({ operation }: { operation: PieceSelectorOperation }) => {
     <div className="w-full">
       <AIPieceActionsList
         stepMetadataWithSuggestions={pieceMetadataWithSuggestion}
-        hidePieceIconAndDescription={false}
         operation={operation}
       />
     </div>

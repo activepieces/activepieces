@@ -113,6 +113,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
         {showPiecesList && (
           <VirtualizedScrollArea
             key={`${selectedTab}-${searchQuery}`}
+            className="p-2"
             initialScroll={{
               index: initialIndexToScrollToInPiecesList,
               clickAfterScroll: true,
@@ -124,7 +125,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
               if (item.isCategory) {
                 return (
                   <div
-                    className={cn('p-2 pb-0 text-sm text-gray-11')}
+                    className="flex h-8 items-center px-2 text-xs font-medium text-gray-11"
                     id={item.displayName}
                   >
                     {item.displayName}
@@ -151,7 +152,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
           <Separator orientation="vertical" className="h-full" />
           <PieceActionsOrTriggersList
             stepMetadataWithSuggestions={selectedPieceMetadataInPieceSelector}
-            hidePieceIconAndDescription={false}
+            nested={false}
             operation={operation}
           />
         </>

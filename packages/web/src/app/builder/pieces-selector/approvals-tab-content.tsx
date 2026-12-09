@@ -1,7 +1,8 @@
 import { isNil } from '@activepieces/core-utils';
 import { FlowActionType, FlowOperationType } from '@activepieces/shared';
 
-import { CardList, CardListItemSkeleton } from '@/components/custom/card-list';
+import { CardListItemSkeleton } from '@/components/custom/card-list';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   piecesHooks,
   PieceSelectorTabType,
@@ -108,7 +109,8 @@ const ApprovalsTabContent = ({
   });
 
   return (
-    <CardList listClassName="gap-0">
+    <ScrollArea className="h-full w-full">
+      <div className="flex flex-col gap-1 p-2">
       {allApprovalActions.map((item) => (
         <GenericActionOrTriggerItem
           key={`${item.pieceMetadata.pieceName}-${item.action.name}`}
@@ -117,7 +119,7 @@ const ApprovalsTabContent = ({
             type: FlowActionType.PIECE,
             pieceMetadata: item.pieceMetadata,
           }}
-          hidePieceIconAndDescription={false}
+          layout="with-icon"
           stepMetadataWithSuggestions={{
             ...item.pieceMetadata,
             suggestedActions: [item.action],
@@ -136,7 +138,8 @@ const ApprovalsTabContent = ({
           }}
         />
       ))}
-    </CardList>
+      </div>
+    </ScrollArea>
   );
 };
 

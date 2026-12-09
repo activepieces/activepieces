@@ -1,10 +1,7 @@
 import { FlowOperationType } from '@activepieces/shared';
 import { t } from 'i18next';
 
-import {
-  CardListItem,
-  CardListItemSkeleton,
-} from '@/components/custom/card-list';
+import { CardListItemSkeleton } from '@/components/custom/card-list';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -64,7 +61,7 @@ const ExploreTabContent = ({
       <div className="w-full">
         <PieceActionsOrTriggersList
           stepMetadataWithSuggestions={selectedPieceInExplore}
-          hidePieceIconAndDescription={false}
+          nested={false}
           operation={operation}
         />
       </div>
@@ -73,30 +70,29 @@ const ExploreTabContent = ({
 
   return (
     <ScrollArea className="h-full w-full">
-      <div className="flex  p-2  ">
+      <div className="flex gap-2 p-2">
         {categories.map((category) => (
-          <div key={category.title} className="flex w-[50%] flex-col gap-0.5 ">
-            <div className="text-sm text-gray-11 mb-1.5">{category.title}</div>
-
+          <div key={category.title} className="flex w-1/2 min-w-0 flex-col">
+            <div className="flex h-8 items-center px-2 text-xs font-medium text-gray-11">
+              {category.title}
+            </div>
             {category.metadata.map((pieceMetadata) => (
-              <CardListItem
-                className="rounded-md py-3"
+              <div
+                className="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm text-gray-12 transition-colors duration-(--dur-micro) ease-(--ease-ap-out) hover:bg-gray-3"
                 key={pieceMetadata.displayName}
                 onClick={() => setSelectedPieceInExplore(pieceMetadata)}
                 data-testid={`piece-selector-explore-${pieceMetadata.displayName}`}
               >
-                <div className="flex gap-2 items-center h-full">
-                  <PieceIcon
-                    logoUrl={pieceMetadata.logoUrl}
-                    displayName={pieceMetadata.displayName}
-                    showTooltip={false}
-                    size={'sm'}
-                  />
-                  <div className="grow h-full flex items-center text-sm">
-                    {pieceMetadata.displayName}
-                  </div>
-                </div>{' '}
-              </CardListItem>
+                <PieceIcon
+                  logoUrl={pieceMetadata.logoUrl}
+                  displayName={pieceMetadata.displayName}
+                  showTooltip={false}
+                  size="xs"
+                />
+                <span className="min-w-0 truncate">
+                  {pieceMetadata.displayName}
+                </span>
+              </div>
             ))}
           </div>
         ))}

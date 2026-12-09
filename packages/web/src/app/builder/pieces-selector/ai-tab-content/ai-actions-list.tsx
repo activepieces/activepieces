@@ -18,12 +18,10 @@ import {
 import { flagsHooks } from '@/hooks/flags-hooks';
 
 import { useBuilderStateContext } from '../../builder-hooks';
+import GenericActionOrTriggerItem from '../generic-piece-selector-item';
 import { convertStepMetadataToPieceSelectorItems } from '../piece-actions-or-triggers-list';
 
-import AIActionItem from './ai-action';
-
 type AIPieceActionsListProps = {
-  hidePieceIconAndDescription: boolean;
   stepMetadataWithSuggestions: StepMetadataWithSuggestions;
   operation: PieceSelectorOperation;
 };
@@ -40,7 +38,6 @@ const ACTION_ICON_MAP: Record<string, string> = {
 
 export const AIPieceActionsList: React.FC<AIPieceActionsListProps> = ({
   stepMetadataWithSuggestions,
-  hidePieceIconAndDescription,
   operation,
 }) => {
   const { capture } = useTelemetry();
@@ -58,18 +55,18 @@ export const AIPieceActionsList: React.FC<AIPieceActionsListProps> = ({
   );
 
   return (
-    <ScrollArea className="h-full" viewPortClassName="h-full">
-      <div className="grid grid-cols-3 p-2 gap-3 min-w-[350px]">
+    <ScrollArea className="h-full w-full" viewPortClassName="h-full">
+      <div className="flex min-w-[350px] flex-col gap-1 p-2">
         {aiActions.map((item, index) => {
           const actionIcon =
             item.type === FlowActionType.PIECE
               ? ACTION_ICON_MAP[item.actionOrTrigger.name]
               : 'https://cdn.activepieces.com/pieces/new-core/image-ai.svg';
           return (
-            <AIActionItem
+            <GenericActionOrTriggerItem
               key={index}
               item={item}
-              hidePieceIconAndDescription={hidePieceIconAndDescription}
+              layout="with-icon"
               stepMetadataWithSuggestions={{
                 ...stepMetadataWithSuggestions,
                 logoUrl: actionIcon,

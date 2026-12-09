@@ -29,23 +29,18 @@ export const PieceSelectorTabs = ({
       className="w-full min-w-0"
     >
       <TabsList
-        className={`h-full w-full flex gap-3 px-2 justify-start rounded-none bg-gray-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]`}
+        variant="outline"
+        className="flex h-8 w-full justify-start gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.key}
             value={tab.key}
             data-testid={`piece-selector-tab-${tab.key}`}
-            className={`flex flex-col h-full rounded-md w-[85px] max-w-[85px] shrink-0
-              hover:bg-gray-4
-               data-[state=active]:text-accent-11 data-[state=active]:shadow-none
-               border-transparent data-[state=active]:border-accent-9 data-[state=active]:bg-transparent
-               text-gray-12 [&>svg]:size-5 [&>svg]:shrink-0`}
+            className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 font-normal text-gray-11 transition-colors duration-(--dur-micro) ease-(--ease-ap-out) hover:bg-gray-4 data-[state=active]:bg-gray-3 data-[state=active]:font-medium data-[state=active]:text-gray-12 data-[state=active]:shadow-none [&>svg]:size-4 [&>svg]:shrink-0"
           >
             {tab.icon}
-            <span className="mt-1.5 text-sm truncate w-full text-center">
-              {tab.name}
-            </span>
+            <span className="max-w-40 truncate">{tab.name}</span>
           </TabsTrigger>
         ))}
       </TabsList>
