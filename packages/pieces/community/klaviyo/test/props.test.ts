@@ -91,6 +91,9 @@ describe('klaviyo dropdowns', () => {
     expect(klaviyoInputs.pageSize({ value: ' ', max: 10, defaultValue: 10 })).toBe(10);
     expect(() => klaviyoInputs.isoDateTime({ value: '2026-02-30T10:00:00Z', label: 'Time' })).toThrow('ISO 8601');
     expect(klaviyoInputs.isoDateTime({ value: '2028-02-29T10:00:00Z', label: 'Time' })).toBe('2028-02-29T10:00:00Z');
+    expect(() => klaviyoInputs.isoDateTime({ value: '2026-01-15T24:00:00Z', label: 'Time' })).toThrow('ISO 8601');
+    expect(() => klaviyoInputs.isoDateTime({ value: { at: 'x' }, label: 'Time' })).toThrow('single text value');
+    expect(normalizePhone('+44 (0)20 7946 0958')).toBe('+442079460958');
     expect(klaviyoInputs.profileAttributes({ latitude: ' ', longitude: 0 })).toEqual({ location: { longitude: 0 } });
   });
 

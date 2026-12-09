@@ -51,7 +51,7 @@ export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthVa
 }
 
 export function normalizePhone(value: string): string {
-  const stripped = value.trim().replace(/[\s\-().]/g, '');
+  const stripped = value.trim().replace(/^(\+\d{1,3})\s*\(0\)/, '$1').replace(/[\s\-().]/g, '');
   return /^\d+$/.test(stripped) ? `+${stripped}` : stripped;
 }
 
