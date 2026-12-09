@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { AgentToolType, McpAuthType } from '@activepieces/core-piece-types'
+import { AgentMcpTool, AgentToolType, McpAuthConfig, McpAuthType } from '@activepieces/core-piece-types'
 import { ActivepiecesError, AIProviderName, apId, ApId, connectionTemplate, Cursor, ErrorCode, isNil, omit, Permission, PlatformId, ProjectId, sanitizeObjectForPostgresql, SeekPage, tryCatch, unique, UserId } from '@activepieces/core-utils'
 import { Agent, AgentConfig, AgentFlowTool, AgentKnowledgeBaseTool, AgentListSort, AgentMoveLoss, AgentMoveLossKind, AgentMovePreview, AgentRunSource, AgentSummary, agentUtils, AgentVisibility, aiProviderUtils, CreateAgentRequest, DefaultProjectRole, Project, ProjectType, UpdateAgentRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
@@ -128,7 +128,7 @@ export const agentService = (log: FastifyBaseLogger) => ({
         await getFolderIdFromRequest({ projectId, folderId: request.folderId ?? undefined, folderName: undefined, log })
         await transaction(async (entityManager) => {
             const locked = await lockedAgentInProjectOrThrow({ entityManager, id, projectId })
-            const draft = requestedDraft ?? locked.draft
+            const draft = isNil(requestedDraft) ? locked.draft : withStoredToolSecrets({ draft: requestedDraft, stored: isNil(locked.published) ? [locked.draft] : [locked.draft, locked.published] })
             const visibility = request.visibility ?? locked.visibility
             const sharedWithUserIds = await resolveShare({ visibility, requested: request.sharedWithUserIds, stored: locked.sharedWithUserIds, projectId, log })
             const goingLive = goLive && agentUtils.isPublishable(draft)
@@ -720,9 +720,49 @@ function withoutToolSecrets(agent: Agent): Agent {
 function redactConfig(config: AgentConfig): AgentConfig {
     return {
         ...config,
-        tools: config.tools.map((tool) => tool.type !== AgentToolType.MCP || tool.auth.type === McpAuthType.NONE
-            ? tool
-            : { ...tool, auth: { type: tool.auth.type } as typeof tool.auth }),
+        tools: config.tools.map((tool) => tool.type === AgentToolType.MCP ? { ...tool, auth: blankSecrets(tool.auth) } : tool),
+    }
+}
+
+function blankSecrets(auth: McpAuthConfig): McpAuthConfig {
+    switch (auth.type) {
+        case McpAuthType.NONE:
+            return auth
+        case McpAuthType.ACCESS_TOKEN:
+            return { ...auth, accessToken: '' }
+        case McpAuthType.API_KEY:
+            return { ...auth, apiKey: '' }
+        case McpAuthType.HEADERS:
+            return { ...auth, headers: Object.fromEntries(Object.keys(auth.headers).map((name) => [name, ''])) }
+    }
+}
+
+function withStoredToolSecrets({ draft, stored }: { draft: AgentConfig, stored: AgentConfig[] }): AgentConfig {
+    const storedMcpTools = stored.flatMap((config) => config.tools).filter((tool): tool is AgentMcpTool => tool.type === AgentToolType.MCP)
+    return {
+        ...draft,
+        tools: draft.tools.map((tool) => {
+            if (tool.type !== AgentToolType.MCP) {
+                return tool
+            }
+            const sameServer = storedMcpTools.find((storedTool) => storedTool.toolName === tool.toolName && storedTool.serverUrl === tool.serverUrl)
+            return isNil(sameServer) ? tool : { ...tool, auth: fillBlankSecrets({ auth: tool.auth, stored: sameServer.auth }) }
+        }),
+    }
+}
+
+function fillBlankSecrets({ auth, stored }: { auth: McpAuthConfig, stored: McpAuthConfig }): McpAuthConfig {
+    switch (auth.type) {
+        case McpAuthType.NONE:
+            return auth
+        case McpAuthType.ACCESS_TOKEN:
+            return stored.type === McpAuthType.ACCESS_TOKEN && auth.accessToken === '' ? { ...auth, accessToken: stored.accessToken } : auth
+        case McpAuthType.API_KEY:
+            return stored.type === McpAuthType.API_KEY && auth.apiKey === '' ? { ...auth, apiKey: stored.apiKey } : auth
+        case McpAuthType.HEADERS:
+            return stored.type === McpAuthType.HEADERS
+                ? { ...auth, headers: Object.fromEntries(Object.entries(auth.headers).map(([name, value]) => [name, value === '' ? stored.headers[name] ?? '' : value])) }
+                : auth
     }
 }
 
