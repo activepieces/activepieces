@@ -37,6 +37,12 @@ function markupText(body: string): string {
   return body
     .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -401,12 +407,12 @@ function transportReason(error: unknown): string {
   return (code ?? error.message).slice(0, 200);
 }
 
-function transportError({ method, path, error }: { method: HttpMethod; path: string; error: unknown }): Error {
+function transportError({ method, path, error, timeoutMs }: { method: HttpMethod; path: string; error: unknown; timeoutMs: number }): Error {
   const mayHaveApplied = method !== HttpMethod.GET
     ? ' The request may still have been applied; check Klaviyo before running the step again.'
     : '';
   if (isTimeout(error)) {
-    return new Error(`Klaviyo ${method} ${path} did not answer within ${REQUEST_TIMEOUT_MS / 1000} s.${mayHaveApplied}`);
+    return new Error(`Klaviyo ${method} ${path} did not answer within ${Math.round(timeoutMs / 1000)} s.${mayHaveApplied}`);
   }
   return new Error(`Klaviyo ${method} ${path} could not reach a.klaviyo.com (${transportReason(error)}).${mayHaveApplied}`);
 }
@@ -438,7 +444,7 @@ async function request({ authorization, method, path, query, body, revision = KL
     if (stopAt !== undefined) {
       const left = stopAt - Date.now();
       if (left < MIN_REQUEST_MS) {
-        throw new Error(`Klaviyo ${method} ${path} was not sent: this run reached its time limit. The next run continues from the last saved point.`);
+        throw new Error(`Klaviyo ${method} ${path} was not sent: this run reached its time limit before the page could be read.`);
       }
       httpRequest.timeout = Math.min(timeoutMs, REQUEST_TIMEOUT_MS, left);
     }
@@ -469,7 +475,7 @@ async function sendOnce({ request, dispatcher, method, path }: { request: HttpRe
     if (error instanceof HttpError) {
       return { status: error.response.status, body: parseText(error.response.body), retryAfter: retryAfterSeconds(watched.retryAfter()) };
     }
-    throw transportError({ method, path, error });
+    throw transportError({ method, path, error, timeoutMs: request.timeout ?? REQUEST_TIMEOUT_MS });
   }
 }
 
