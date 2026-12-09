@@ -118,5 +118,16 @@
   "Last occurrence": "Last occurrence",
   "Keep only these columns": "Keep only these columns",
   "Remove these columns": "Remove these columns",
+  "CSV Input": "CSV-Eingabe",
+  "JSON Output": "JSON-Ausgabe",
+  "JSON Input": "JSON-Eingabe",
+  "CSV Output": "CSV-Ausgabe",
+  "Reading Options": "Leseoptionen",
+  "Spreadsheet Options": "Tabellenoptionen",
+  "Keep Rows Where": "Zeilen beibehalten, wenn",
+  "Sort": "Sortieren",
+  "Duplicates": "Duplikate",
+  "CSVs to Merge": "Zu mergende CSVs",
+  "Chunks": "Chunks",
   "CSV": "CSV"
 }

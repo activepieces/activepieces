@@ -64,7 +64,7 @@ export class VariablesPage extends BasePage {
     for (const name of names) {
       await this.row(name).getByRole('checkbox').click();
     }
-    await this.page.getByRole('button', { name: `Delete (${names.length})`, exact: true }).click();
+    await this.page.getByRole('button', { name: 'Delete', exact: true }).click();
     const dialog = this.dialog('Delete variables');
     const relisted = this.page.waitForResponse(isVariablesList);
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();

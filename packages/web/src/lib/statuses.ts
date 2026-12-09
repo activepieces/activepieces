@@ -50,9 +50,15 @@ export enum MemberStatus {
   INVITED = 'INVITED',
 }
 
+export enum DataFetchStatus {
+  LOAD_FAILED = 'LOAD_FAILED',
+}
+
 export enum SaveBarStatus {
   LOCKED = 'LOCKED',
   UNSAVED = 'UNSAVED',
+  SAVING = 'SAVING',
+  FAILED = 'FAILED',
 }
 
 export enum HandlerFlowStatus {

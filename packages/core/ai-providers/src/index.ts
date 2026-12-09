@@ -1,5 +1,7 @@
-export { createImageModel, createLanguageModel, createTypedEmbeddingModel, buildOpenAICompatibleHeaders, withAutoToolChoice } from './lib/create-language-model'
+export { createImageModel, createLanguageModel, buildOpenAICompatibleHeaders, withAutoToolChoice } from './lib/create-language-model'
 export type { CreateImageModelParams, CreateLanguageModelParams, ImageModelOptions, LanguageModelOptions } from './lib/create-language-model'
+export { createEmbeddingModel, EMBEDDING_DIMENSIONS } from './lib/create-embedding-model'
+export type { CreateEmbeddingModelParams, ProviderEmbeddingModel } from './lib/create-embedding-model'
 export { litellmAuth } from './lib/litellm'
 export { createCloudflareGatewayModel } from './lib/create-cloudflare-gateway-model'
 export type { CreateCloudflareGatewayModelParams, CloudflareGatewayMetadata, CloudflareGatewayRouting } from './lib/create-cloudflare-gateway-model'

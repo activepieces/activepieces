@@ -1,7 +1,7 @@
 {
-  "AI Driven Pop-up Builder that can convert visitors into customers,increase subscriber count, and skyrocket sales.": "訪問者を顧客に変換したり、加入者数を増やしたり、急増したりできるAI駆動型ポップアップビルダー。",
+  "AI popup builder that turns website visitors into leads and customers.": "Webサイト訪問者をリードと顧客に変えるAIポップアップビルダー。",
   "New Lead": "新しいリード",
-  "Triggers when a new lead is obtained from popup.": "ポップアップから新しいリードが取得されたときにトリガーします。",
+  "Triggers when a Poper popup captures a new lead.": "Poperのポップアップが新しいリードを獲得したときにトリガーされます。",
   "Markdown": "Markdown",
-  "\n1. Log in to your [Poper Account](https://app.poper.ai/).\n2. Click on the popup for which you want to set up a trigger.\n3. On the left-side menu, click on Integrations and search for **Webhook**.\n4. Enter an appropriate webhook name and paste the following URL:\n  ```text\n  {{webhookUrl}}\n  ```\n": "\n1. Log in to your [Poper Account](https://app.poper.ai/).\n2. Click on the popup for which you want to set up a trigger.\n3. On the left-side menu, click on Integrations and search for **Webhook**.\n4. Enter an appropriate webhook name and paste the following URL:\n  ```text\n  {{webhookUrl}}\n  ```\n"
+  "1. In [Poper](https://app.poper.ai/), open your popup and click **Edit Popup**.\n2. Open the **Integrations** tab and choose **Webhooks**.\n3. Name the webhook and paste this URL:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Click **Connect**, then save the popup.\n": "1. [Poper](https://app.poper.ai/) で、ポップアップを開いて **Edit Popup** をクリックします。\n2. **Integrations** タブを開き、**Webhooks** を選択します。\n3. Webhookに名前を付け、次のURLを貼り付けます:\n   ```text\n   {{webhookUrl}}\n   ```\n4. **Connect** をクリックし、ポップアップを保存します。\n"
 }

@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "データ構造を操作するツール",
+  "Reshape data from earlier steps into a new object.": "以前のステップのデータを新しいオブジェクトに再構成します。",
   "Advanced Mapping": "高度なマッピング",
-  "Map data from one format to another": "あるフォーマットから別のフォーマットにデータをマップします",
+  "Rename, pick or nest fields from earlier steps into one object.": "以前のステップからフィールドの名前を変更、選択、またはネストして1つのオブジェクトにします。",
+  "Markdown": "Markdown",
   "Mapping": "マッピング",
-  "The mapping to use": "使用するマッピング",
+  "This step returns the object below, with inserted values filled in.": "このステップは、挿入された値が埋め込まれた下のオブジェクトを返します。",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "キーは出力フィールドになります。挿入されたテキスト値は「引用符」で囲んでください。",
   "Data Mapper": "Data Mapper"
 }

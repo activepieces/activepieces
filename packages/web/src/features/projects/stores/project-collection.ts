@@ -22,6 +22,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { HttpStatusCode } from 'axios';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -69,11 +70,18 @@ export const projectCollection = createCollection<ProjectWithLimits, string>(
       for (const { original } of transaction.mutations) {
         await api.delete<void>(`/v1/projects/${original.id}`);
       }
+      return { refetch: false };
     },
   }),
 );
 
 let authoritativeProjectsGeneration = 0;
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    api.isError(error) && error.response?.status === HttpStatusCode.NotFound
+  );
+}
 
 export const projectCollectionUtils = {
   syncFromServer: (project: ProjectWithLimits) => {
@@ -111,10 +119,7 @@ export const projectCollectionUtils = {
       },
     });
   },
-  useUpdateProject: (
-    onSuccess: () => void,
-    onError: (error: Error) => void,
-  ) => {
+  useUpdateProject: (onSuccess: () => void) => {
     return useMutation({
       mutationFn: ({
         projectId,
@@ -128,7 +133,7 @@ export const projectCollectionUtils = {
         projectCollection.utils.writeUpdate(data);
         onSuccess();
       },
-      onError,
+      meta: { inlineError: true },
     });
   },
   useSetDefaultProjects: () => {
@@ -162,8 +167,29 @@ export const projectCollectionUtils = {
       );
     });
   },
-  delete: (projectIds: string[]) => {
-    projectCollection.delete(projectIds);
+  delete: async (projects: ProjectWithLimits[]) => {
+    const failures: ProjectDeleteFailure[] = [];
+    const deletedIds: string[] = [];
+    for (const project of projects) {
+      if (!projectCollection.has(project.id)) continue;
+      try {
+        await projectCollection.delete(project.id, { optimistic: false })
+          .isPersisted.promise;
+        deletedIds.push(project.id);
+      } catch (error) {
+        if (isNotFoundError(error)) {
+          deletedIds.push(project.id);
+        } else {
+          failures.push({ project, error });
+        }
+      }
+    }
+    const idsStillListed = deletedIds.filter((id) => projectCollection.has(id));
+    if (idsStillListed.length > 0) {
+      projectCollection.utils.writeDelete(idsStillListed);
+    }
+    await projectCollectionUtils.refetchProjects().catch(() => undefined);
+    return failures;
   },
   refetchProjects: () => {
     authoritativeProjectsGeneration += 1;
@@ -353,6 +379,11 @@ export const projectHooks = {
       };
     }, [projectId, embedState.isEmbedded, location.pathname]);
   },
+};
+
+export type ProjectDeleteFailure = {
+  project: ProjectWithLimits;
+  error: unknown;
 };
 
 type SetDefaultProjectsRequest = {

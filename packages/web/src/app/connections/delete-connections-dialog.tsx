@@ -17,6 +17,8 @@ function DeleteConnectionsDialog({
   open,
   onOpenChange,
   controlId,
+  showToast = true,
+  errorTitle,
   children,
 }: DeleteConnectionsDialogProps) {
   const {
@@ -73,11 +75,19 @@ function DeleteConnectionsDialog({
         ) : undefined
       }
       mutationFn={mutationFn}
-      entityName={t('connection')}
+      entityName={
+        connections.length > 1
+          ? t('Connections')
+          : connections[0]?.displayName ?? t('Connection')
+      }
       buttonText={t('Delete')}
+      pendingText={t('Deleting…')}
       confirmDisabled={isLoading || isError}
       controlId={controlId}
-      showToast
+      {...(showToast
+        ? ({ showToast: true, successVerb: 'deleted' } as const)
+        : ({ showToast: false } as const))}
+      errorTitle={errorTitle}
     >
       {children}
     </ConfirmationDeleteDialog>
@@ -94,5 +104,7 @@ type DeleteConnectionsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   controlId?: AdminControl;
+  showToast?: boolean;
+  errorTitle?: string;
   children?: React.ReactNode;
 };
