@@ -4283,6 +4283,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/gravitec": {
+      "name": "@activepieces/piece-gravitec",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/gravityforms": {
       "name": "@activepieces/piece-gravityforms",
       "version": "0.3.1",
@@ -12241,6 +12253,8 @@
     "@activepieces/piece-granola": ["@activepieces/piece-granola@workspace:packages/pieces/community/granola"],
 
     "@activepieces/piece-graphql": ["@activepieces/piece-graphql@workspace:packages/pieces/core/graphql"],
+
+    "@activepieces/piece-gravitec": ["@activepieces/piece-gravitec@workspace:packages/pieces/community/gravitec"],
 
     "@activepieces/piece-gravityforms": ["@activepieces/piece-gravityforms@workspace:packages/pieces/community/gravityforms"],
 
