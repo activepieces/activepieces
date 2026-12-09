@@ -134,6 +134,8 @@ describe('klaviyo AI actions', () => {
     });
     expect(result).toEqual({ accepted: true, email: 'a@b.com', phone_number: null, channels: ['email'], list_id: null });
     await expect(subscribeProfileAi.run(context({ propsValue: { email: 'a@b.com', channel: 'email', historical_import: 'yes' } }))).rejects.toThrow('Consented At is required');
+    await expect(subscribeProfileAi.run(context({ propsValue: { phone_number: '020 7946 0958', channel: 'sms' } }))).rejects.toThrow('country code');
+    await expect(unsubscribeProfileAi.run(context({ propsValue: { phone_number: '5005550006', channel: 'sms' } }))).rejects.toThrow('country code');
     await expect(subscribeProfileAi.run(context({ propsValue: { email: 'a@b.com', channel: 'email', consented_at: '2025-01-01T00:00:00Z' } }))).rejects.toThrow('only be sent with Historical Import');
     await expect(subscribeProfileAi.run(context({ propsValue: { email: 'a@b.com', channel: 'sms' } }))).rejects.toThrow('Phone Number is required');
     expect(await subscribeProfileAi.run(context({ propsValue: { email: 'a@b.com', phone_number: '+15005550006', channel: 'sms' } }))).toMatchObject({ email: null, phone_number: '+15005550006' });

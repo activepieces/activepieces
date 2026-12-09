@@ -247,6 +247,15 @@ describe('klaviyo human actions', () => {
     await findTagByName.run(context({ propsValue: { search_query: 'a"b\\c' } }));
     expect(seen[0].url.searchParams.get('filter')).toBe('contains(name,"a\\"b\\\\c")');
   });
+
+  test('find tag by name returns the first 500 matches and says more exist, instead of failing', async () => {
+    const page = (n: number) => ({ status: 200, body: { data: Array.from({ length: 50 }, (_, i) => ({ type: 'tag', id: `T${n * 50 + i}`, attributes: { name: `VIP ${n * 50 + i}` } })), links: { next: `https://a.klaviyo.com/api/tags?page%5Bcursor%5D=c${n + 1}` } } });
+    const seen = stub({ replies: Array.from({ length: 10 }, (_, n) => page(n)) });
+    const result = await findTagByName.run(context({ propsValue: { search_query: 'VIP' } }));
+    expect(seen).toHaveLength(10);
+    expect(result).toMatchObject({ success: true, count: 500 });
+    expect(result.message).toContain('more exist');
+  });
 });
 
 const AUTH: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = { type: AppConnectionType.SECRET_TEXT, secret_text: 'pk_test' };

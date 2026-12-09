@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { klaviyoAuth } from '../common/auth';
-import { klaviyoApi, quoteFilterValue, textOf } from '../common/client';
+import { KlaviyoPage, KlaviyoResource, klaviyoApi, quoteFilterValue, textOf } from '../common/client';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
 export const findTagByName = createAction({
@@ -27,17 +27,26 @@ export const findTagByName = createAction({
     if (trimmedQuery.length === 0) {
       throw new Error('Tag name is required');
     }
-    const { items } = await klaviyoApi.listAll({
-      auth,
-      path: '/tags',
-      query: {
-        filter: `contains(name,${quoteFilterValue(trimmedQuery)})`,
-        'page[size]': 50,
-        sort: 'name',
-      },
-      maxItems: MAX_TAGS,
-      what: `tags containing "${trimmedQuery}"`,
-    });
+    const items: KlaviyoResource[] = [];
+    let cursor: string | null = null;
+    let hasMore = false;
+    for (;;) {
+      const page: KlaviyoPage = await klaviyoApi.listPage({
+        auth,
+        path: '/tags',
+        query: { filter: `contains(name,${quoteFilterValue(trimmedQuery)})`, 'page[size]': 50, sort: 'name' },
+        cursor,
+      });
+      items.push(...page.items);
+      if (!page.has_more || page.items.length === 0) {
+        break;
+      }
+      if (items.length >= MAX_TAGS) {
+        hasMore = true;
+        break;
+      }
+      cursor = page.next_cursor;
+    }
     if (items.length === 0) {
       return {
         success: false,
@@ -48,7 +57,7 @@ export const findTagByName = createAction({
     }
     return {
       success: true,
-      message: `Found ${items.length} tag(s) containing "${trimmedQuery}"`,
+      message: hasMore ? `Showing the first ${items.length} tags containing "${trimmedQuery}"; more exist, so narrow the search.` : `Found ${items.length} tag(s) containing "${trimmedQuery}"`,
       tags: items.map((tag) => ({ id: tag.id, name: textOf(tag.attributes['name']) ?? '' })),
       count: items.length,
       search_query: trimmedQuery,

@@ -6,6 +6,13 @@ import { normalizePhone } from '../../common/props';
 import { klaviyoInputs } from '../../common/ai-props';
 import { klaviyoOutputSchemas } from '../../common/output-schemas';
 
+function internationalPhone(value: string): string {
+  if (!value.trim().startsWith('+')) {
+    throw new Error('Phone Number must start with + and the country code, for example +15005550006.');
+  }
+  return normalizePhone(value);
+}
+
 export const subscribeProfileAi = createAction({
   auth: klaviyoAuth,
   name: 'subscribe_profile_ai',
@@ -61,7 +68,7 @@ export const subscribeProfileAi = createAction({
     const channels: ConsentChannel[] = channel === 'both' ? ['email', 'sms'] : channel === 'sms' ? ['sms'] : ['email'];
     const email = klaviyoInputs.optionalText(propsValue.email);
     const phoneText = klaviyoInputs.optionalText(propsValue.phone_number);
-    const phone = phoneText === undefined ? undefined : normalizePhone(phoneText);
+    const phone = phoneText === undefined ? undefined : internationalPhone(phoneText);
     if (channels.includes('email') && email === undefined) {
       throw new Error('Email is required for the email channel.');
     }

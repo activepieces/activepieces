@@ -100,7 +100,10 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const since = textOf(state.since) ?? state.checkpoint;
   const sinceMs = Math.floor(Date.parse(since) / 1000) * 1000;
   const resumeFrom = textOf(state.resumeFrom);
-  const windowStart = resumeFrom ?? new Date(Math.max(Date.parse(state.checkpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs)).toISOString();
+  const floor = resumeFrom ?? textOf(state.floor);
+  const floorMs = floor === undefined ? Number.NaN : Date.parse(floor);
+  const lookbackStart = Math.max(Date.parse(state.checkpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
+  const windowStart = resumeFrom ?? (!Number.isNaN(floorMs) && floorMs > lookbackStart ? floor : new Date(lookbackStart).toISOString());
   const events: KlaviyoResource[] = [];
   let cursor: string | null = null;
   let boundary: string | undefined;
@@ -138,11 +141,12 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
       throw new Error('Klaviyo returned an event without a time; stopped instead of skipping events.');
     }
     const carried = events.filter((event) => eventTime(event) === lastTime).map((event) => event.id).filter((id) => id !== '');
-    await store.put<NewEventState>(STORE_KEY, { since, checkpoint: state.checkpoint, resumeFrom: lastTime, recentIds: carried });
+    await store.put<NewEventState>(STORE_KEY, { since, checkpoint: state.checkpoint, resumeFrom: lastTime, floor: lastTime, recentIds: carried });
     return fresh.map(klaviyoInputs.flatEvent);
   }
   const recentIds = events.map((event) => event.id).filter((id) => id !== '').slice(-MAX_EVENTS_PER_POLL);
-  await store.put<NewEventState>(STORE_KEY, { since, checkpoint: pollStartedAt, recentIds });
+  const keepFloor = !Number.isNaN(floorMs) && floorMs > now - LOOKBACK_MS;
+  await store.put<NewEventState>(STORE_KEY, keepFloor ? { since, checkpoint: pollStartedAt, floor, recentIds } : { since, checkpoint: pollStartedAt, recentIds });
   return fresh.map(klaviyoInputs.flatEvent);
 }
 
@@ -187,6 +191,7 @@ type NewEventState = {
   since?: string;
   checkpoint: string;
   resumeFrom?: string;
+  floor?: string;
   recentIds: string[];
 };
 

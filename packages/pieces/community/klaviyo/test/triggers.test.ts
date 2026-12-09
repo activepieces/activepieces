@@ -138,10 +138,16 @@ describe('klaviyo New Event trigger', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     const next = stub({ replies: [eventsPage({ ids: ['E2199', 'E2200', 'E2201'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
-    const second = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:01:00Z') });
+    const second = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:30Z') });
     expect(second.map((event) => event['id'])).toEqual(['E2200', 'E2201']);
     expect(next[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00+00:00)');
-    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:01:00.000Z', recentIds: ['E2199', 'E2200', 'E2201'] });
+    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:00:30.000Z', floor: '2026-11-11T09:51:00+00:00', recentIds: ['E2199', 'E2200', 'E2201'] });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    const third = stub({ replies: [eventsPage({ ids: ['E2201', 'E2202'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
+    const after = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:50Z') });
+    expect(third[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00+00:00)');
+    expect(after.map((event) => event['id'])).toEqual(['E2202']);
   });
 
   test('2001 events in one second are all fired across two polls', async () => {
