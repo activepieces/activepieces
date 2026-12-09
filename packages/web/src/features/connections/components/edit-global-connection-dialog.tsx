@@ -200,6 +200,7 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
                 </Button>
                 <Button
                   loading={isUpdatingGlobalConnection}
+                  loadingText={t('Saving…')}
                   {...adminControl(
                     AdminControl.CONNECTIONS_CONNECTION_EDIT_SUBMIT,
                   )}

@@ -279,6 +279,7 @@ const EditProjectForm = ({
             type="submit"
             disabled={isPending}
             loading={isPending}
+            loadingText={t('Saving…')}
             {...adminControl(AdminControl.PROJECTS_EDIT_SUBMIT)}
           >
             {t('Save')}

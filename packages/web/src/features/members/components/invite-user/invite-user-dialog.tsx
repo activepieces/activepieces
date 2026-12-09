@@ -537,6 +537,9 @@ const InviteUserDialogInternal = ({
                     <Button
                       type="submit"
                       loading={isPending}
+                      loadingText={
+                        isPlatformInvite ? t('Inviting…') : t('Adding…')
+                      }
                       disabled={needsAProjectFirst || everyEmailIsSkipped}
                       {...adminControl(AdminControl.USERS_INVITE_SUBMIT)}
                     >

@@ -174,6 +174,7 @@ export const NewApiKeyDialog = ({
                 <Button
                   disabled={isPending}
                   loading={isPending}
+                  loadingText={t('Creating…')}
                   {...adminControl(AdminControl.API_KEYS_API_KEY_SUBMIT)}
                 >
                   {t('Create')}

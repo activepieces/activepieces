@@ -219,6 +219,7 @@ export const UpdateUserDialog = ({
           <Button
             disabled={isPending}
             loading={isPending}
+            loadingText={t('Saving…')}
             {...adminControl(AdminControl.USERS_EDIT_SUBMIT)}
             onClick={(e) => {
               e.stopPropagation();

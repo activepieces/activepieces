@@ -442,6 +442,7 @@ function RoleDialogBody({
                 type="button"
                 disabled={!canSubmit}
                 loading={isSaving}
+                loadingText={isCreate ? t('Creating…') : t('Saving…')}
                 onClick={submit}
                 {...adminControl(
                   isCreate
