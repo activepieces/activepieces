@@ -936,6 +936,20 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/automatum": {
+      "name": "@activepieces/piece-automatum",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/avian": {
       "name": "@activepieces/piece-avian",
       "version": "0.0.9",
@@ -11743,6 +11757,8 @@
     "@activepieces/piece-attio": ["@activepieces/piece-attio@workspace:packages/pieces/community/attio"],
 
     "@activepieces/piece-autocalls": ["@activepieces/piece-autocalls@workspace:packages/pieces/community/autocalls"],
+
+    "@activepieces/piece-automatum": ["@activepieces/piece-automatum@workspace:packages/pieces/community/automatum"],
 
     "@activepieces/piece-avian": ["@activepieces/piece-avian@workspace:packages/pieces/community/avian"],
 
