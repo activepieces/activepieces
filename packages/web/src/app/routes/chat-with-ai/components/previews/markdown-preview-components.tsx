@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import React from 'react';
 import { Components } from 'react-markdown';
 
@@ -9,7 +10,7 @@ import {
 import { CodeFilePreview } from './code-file-preview';
 import { DocumentPreview } from './document-preview';
 import { EmailPreview } from './email-preview';
-import { HtmlPreview } from './html-preview';
+import { HtmlArtifact } from './html-artifact';
 import { JsonPreview } from './json-preview';
 import { previewUtils, HastNode } from './preview-utils';
 import { SpreadsheetPreview } from './spreadsheet-preview';
@@ -27,7 +28,7 @@ function isInlineCode(node: HastNode | undefined): boolean {
   return !position || position.start.line === position.end.line;
 }
 
-function PreviewCode(props: MarkdownCodeProps) {
+function PreviewCode({ streaming = false, ...props }: PreviewCodeProps) {
   const { className, children, node } = props;
 
   if (isInlineCode(node) || !DefaultCode) {
@@ -36,19 +37,27 @@ function PreviewCode(props: MarkdownCodeProps) {
 
   const language = extractLanguage(className);
   const code = typeof children === 'string' ? children : String(children ?? '');
-  const fallback = <DefaultCode {...props} />;
+  const fallback = previewUtils.isShortSnippet(code) ? (
+    <DefaultCode {...props} />
+  ) : (
+    <CodeFilePreview code={code} language={language} />
+  );
   const kind = previewUtils.detectPreviewKind(language, code);
 
   switch (kind) {
     case 'html':
-      return <HtmlPreview html={code} />;
+      return <HtmlArtifact html={code} />;
     case 'svg':
-      return <SvgPreview svg={code} />;
+      return <SvgPreview svg={code} streaming={streaming} />;
     case 'email':
       return <EmailPreview content={code} />;
     case 'csv': {
       const table = previewUtils.parseCsv(code);
-      return table ? <SpreadsheetPreview table={table} /> : fallback;
+      return table ? (
+        <SpreadsheetPreview table={table} label={t('CSV')} />
+      ) : (
+        fallback
+      );
     }
     case 'json': {
       const parsed = previewUtils.parseJsonSafe(code);
@@ -57,7 +66,7 @@ function PreviewCode(props: MarkdownCodeProps) {
     case 'markdown':
       return <DocumentPreview markdown={code} />;
     default:
-      return <CodeFilePreview code={code} language={language} />;
+      return fallback;
   }
 }
 
@@ -78,11 +87,20 @@ export const markdownPreviewComponents: Partial<Components> = {
   table: PreviewTable as Components['table'],
 };
 
+export const streamingPreviewComponents: Partial<Components> = {
+  ...markdownPreviewComponents,
+  code: ((props: MarkdownCodeProps) => (
+    <PreviewCode {...props} streaming />
+  )) as Components['code'],
+};
+
 type MarkdownCodeProps = {
   className?: string;
   children?: React.ReactNode;
   node?: HastNode;
 };
+
+type PreviewCodeProps = MarkdownCodeProps & { streaming?: boolean };
 
 type MarkdownTableProps = {
   children?: React.ReactNode;

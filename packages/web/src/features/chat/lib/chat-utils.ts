@@ -49,15 +49,18 @@ function humanizePieceName(raw: string): string {
 // get extracted and are translated when they're shown.
 const translationKey = (key: string): string => key;
 
+const RUN_ACTION_LABEL = {
+  active: translationKey('Running action'),
+  done: translationKey('Ran action'),
+};
+
 const TOOL_LABELS: Record<string, { active: string; done: string }> = {
   [LAZY_TOOL_NAME]: {
     active: translationKey('Working on it'),
     done: translationKey('Finished a step'),
   },
-  ap_execute_action: {
-    active: translationKey('Running action'),
-    done: translationKey('Ran action'),
-  },
+  ap_execute_action: RUN_ACTION_LABEL,
+  ap_run_action: RUN_ACTION_LABEL,
   ap_discover_action_auth: {
     active: translationKey('Checking connections'),
     done: translationKey('Checked connections'),
@@ -192,10 +195,12 @@ function labelForRawToolName(raw: string, variant: 'active' | 'done'): string {
       generated[1].replace(/-/g, '_').replace(/^(.+)_\1(?=_|$)/, '$1'),
     );
   }
-  return (
-    translateLabel(TOOL_LABELS[raw]?.[variant]) ??
-    formatUtils.convertEnumToHumanReadable(raw.replace(/^ap_/, ''))
-  );
+  const label = translateLabel(TOOL_LABELS[raw]?.[variant]);
+  if (label) return label;
+  if (!raw.startsWith('ap_'))
+    return formatUtils.convertEnumToHumanReadable(raw);
+  const words = raw.replace(/^ap_/, '').split('_').join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function formatToolName({

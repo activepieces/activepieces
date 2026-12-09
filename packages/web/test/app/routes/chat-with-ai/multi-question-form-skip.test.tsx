@@ -1,22 +1,19 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+/* eslint-disable jest-dom/prefer-in-document -- this vitest setup has no jest-dom matchers and no auto cleanup */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MultiQuestionForm } from '@/app/routes/chat-with-ai/components/multi-question-form';
 import { MultiQuestion } from '@/features/chat/lib/chat-store-types';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
-afterEach(() => {
-  cleanup();
-});
-
 describe('MultiQuestionForm Skip', () => {
   it('sends nothing when the only question, a color, is skipped', async () => {
     const { onSubmit, onDismiss } = renderForm([COLOR_QUESTION]);
-    await screen.findByDisplayValue('#112233');
+    await screen.findByRole('radio', { name: '#112233', checked: true });
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
@@ -28,7 +25,7 @@ describe('MultiQuestionForm Skip', () => {
     const { onSubmit } = renderForm([CHOICE_QUESTION, COLOR_QUESTION]);
 
     fireEvent.click(screen.getByText('Gmail'));
-    await screen.findByDisplayValue('#112233');
+    await screen.findByRole('radio', { name: '#112233', checked: true });
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
     expect(onSubmit).toHaveBeenCalledWith('- **Which inbox?** Gmail');
@@ -43,12 +40,15 @@ describe('MultiQuestionForm Skip', () => {
         blockedReason="Loading…"
       />,
     );
-    const color = await screen.findByDisplayValue('#112233');
+    const color = await screen.findByRole('radio', {
+      name: '#112233',
+      checked: true,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByDisplayValue('#112233')).toBe(color);
+    expect(screen.getByRole('radio', { checked: true })).toBe(color);
   });
 
   it('keeps the card and the answer while sending is blocked', async () => {
@@ -64,7 +64,7 @@ describe('MultiQuestionForm Skip', () => {
     fireEvent.click(screen.getByText('Gmail'));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.queryByText('Answers submitted')).toBeNull();
+    expect(screen.queryAllByText('Answers submitted')).toHaveLength(0);
 
     view.rerender(
       <MultiQuestionForm questions={[CHOICE_QUESTION]} onSubmit={onSubmit} />,

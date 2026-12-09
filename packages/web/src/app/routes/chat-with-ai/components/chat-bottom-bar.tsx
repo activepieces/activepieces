@@ -31,7 +31,7 @@ import { ConnectionPickerCard } from './connection-picker-card';
 import { FollowFinishedNote } from './follow-finished-note';
 import { FollowOfferRow } from './follow-offer-row';
 import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
-import { MultiQuestionForm } from './multi-question-form';
+import { MultiQuestionForm, QuestionFormHandle } from './multi-question-form';
 import { ProjectPickerCard } from './project-picker-card';
 
 export function ChatBottomBar({
@@ -82,6 +82,7 @@ export function ChatBottomBar({
   const approveGate = useChatStoreContext((s) => s.approveGate);
   const rejectGate = useChatStoreContext((s) => s.rejectGate);
   const dismissForm = useChatStoreContext((s) => s.dismissForm);
+  const questionForm = useRef<QuestionFormHandle>(null);
   const dismissLastForm = () => {
     if (lastMessageId) dismissForm(lastMessageId);
   };
@@ -120,6 +121,7 @@ export function ChatBottomBar({
         toolPart={activeDisplayTool}
         toolCallId={toolCallId}
         activeQuestions={activeQuestions}
+        questionForm={questionForm}
         onResolve={(payload) => approveGate(toolCallId, payload)}
         onSkip={skipCard}
       />
@@ -136,6 +138,7 @@ export function ChatBottomBar({
     activeCard = (
       <MultiQuestionForm
         key={lastMessageId}
+        ref={questionForm}
         questions={activeQuestions}
         blockedReason={sendBlockedReason}
         onSubmit={(text) => {
@@ -159,6 +162,9 @@ export function ChatBottomBar({
     files?: File[],
     options?: { pageContext?: AgentPageContext | null },
   ) => {
+    if (!files?.length && questionForm.current?.answerWith(text)) {
+      return Promise.resolve(true);
+    }
     const sent = onSend(text, files, options);
     if (skip && !skip.blocked) {
       if (activeDisplayTool || pendingActionPreview) {
@@ -218,9 +224,7 @@ export function ChatBottomBar({
         minimalUntilFocus={recede === true && !activeCard}
         onFocusChange={setComposerEngaged}
         placeholder={
-          activeCard
-            ? t('Answer above, or reply')
-            : placeholder ?? t('Reply...')
+          activeCard ? t('Or type a reply…') : placeholder ?? t('Reply...')
         }
         leftActions={modelPicker}
         sendBlockedReason={sendBlockedReason}
@@ -239,12 +243,14 @@ function BlockingDisplayCard({
   toolPart,
   toolCallId,
   activeQuestions,
+  questionForm,
   onResolve,
   onSkip,
 }: {
   toolPart: AnyToolPart;
   toolCallId: string;
   activeQuestions: MultiQuestion[];
+  questionForm: React.Ref<QuestionFormHandle>;
   onResolve: (payload?: Record<string, unknown>) => void;
   onSkip: () => void;
 }) {
@@ -260,6 +266,7 @@ function BlockingDisplayCard({
       return (
         <MultiQuestionForm
           key={toolCallId}
+          ref={questionForm}
           questions={activeQuestions}
           onSubmit={(text) => onResolve({ answers: text })}
           onDismiss={onSkip}
