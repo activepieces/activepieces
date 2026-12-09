@@ -11,10 +11,12 @@ import { pieceToolRunner } from '.././tools/piece-tool-runner'
 import { aiModelCandidates } from '../../../ai/ai-model-candidates'
 import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
-import { knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
+import { rejectedPromiseHandler } from '../../../helper/promise-handler'
+import { knowledgeBaseReembedJob } from '../../../knowledge-base/knowledge-base-reembed.job'
+import { KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
 
-import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
+import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
 export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
     async executePieceTool(input: ExecutePieceToolRequest): Promise<ExecutePieceToolResponse> {
@@ -72,32 +74,50 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
         const { projectId, platformId } = conversation
         const file = await knowledgeBaseService(log).getFileOrThrow({ projectId, id: input.knowledgeBaseFileId })
-        const embeddingModel = () => knowledgeBaseService(log).embeddingModelFor({
+        const { data: source, error: sourceError } = await tryCatch(() => knowledgeBaseService(log).embeddingModelFor({
             platformId,
             projectId,
             billing: { source: ActivepiecesAiConsumerSource.CHAT, platformId, projectId, conversationId: input.conversationId, context: { origin: AiUsageOrigin.KNOWLEDGE_BASE, environment: AiUsageEnvironment.PRODUCTION } },
-        })
+        }))
+        if (isNil(source)) {
+            const state = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith: '' })
+            if (state === KnowledgeBaseIndexState.NOT_INDEXED) {
+                return notIndexedResult({ displayName: file.displayName })
+            }
+            if (isMissingEmbeddingSource(sourceError)) {
+                return noEmbeddingSourceResult({ displayName: file.displayName })
+            }
+            throw sourceError
+        }
+        const { embeddedWith } = source
         const { error: backfillError } = await tryCatch(() => knowledgeBaseService(log).embedMissingChunks({
             projectId,
             knowledgeBaseFileId: input.knowledgeBaseFileId,
-            resolveEmbedFn: async () => knowledgeBaseService(log).embedFnOf(await embeddingModel()),
+            embedder: { embeddedWith, embedFn: knowledgeBaseService(log).embedFnOf(source) },
+            includeStale: false,
         }))
         if (!isNil(backfillError)) {
             log.warn({ error: backfillError, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] Could not index the file before searching')
         }
-        const searchable = await knowledgeBaseService(log).isSearchable({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId })
-        if (!searchable) {
-            log.warn({ conversation: { id: input.conversationId }, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] The file has no searchable text, so the search was not run')
-            return { result: `"${file.displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+        if (await knowledgeBaseService(log).hasStaleChunks({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith })) {
+            rejectedPromiseHandler(knowledgeBaseReembedJob(log).enqueue({ platformId }), log)
         }
-        const { model, providerOptions } = await embeddingModel()
-        const { embedding } = await embed({ model, value: input.query, providerOptions })
+        const indexState = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith })
+        if (indexState === KnowledgeBaseIndexState.REINDEXING) {
+            return { result: `"${file.displayName}" is being re-indexed because the embedding model changed, so it cannot be searched yet and you have not read any of it. Tell the user exactly that, and to try again in a few minutes.` }
+        }
+        if (indexState === KnowledgeBaseIndexState.NOT_INDEXED) {
+            log.warn({ conversation: { id: input.conversationId }, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] The file has no searchable text, so the search was not run')
+            return notIndexedResult({ displayName: file.displayName })
+        }
+        const { embedding } = await embed({ model: source.model, value: input.query, providerOptions: source.providerOptions })
         const results = await knowledgeBaseService(log).search({
             projectId,
             knowledgeBaseFileIds: [input.knowledgeBaseFileId],
             queryEmbedding: aiUtils.toStorageEmbedding(embedding),
             limit: KNOWLEDGE_BASE_SEARCH_LIMIT,
             similarityThreshold: KNOWLEDGE_BASE_SIMILARITY_THRESHOLD,
+            embeddedWith,
         })
         log.info({ conversation: { id: input.conversationId }, tool: { name: input.toolName }, project: { id: projectId }, resultCount: results.length }, '[agentRpc#executeKnowledgeBaseTool] Ran a knowledge base search')
         if (results.length === 0) {
@@ -141,7 +161,7 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         return { result }
     },
 
-    async executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse> {
+    async executeAgentTool(input: ExecuteAgentToolRequest & { confineToConversationProject?: boolean }): Promise<ExecuteAgentToolResponse> {
         if (ATTENDED_STATE_TOOLS.includes(input.toolName) && input.source === AgentRunSource.FLOW_STEP) {
             log.error({ tool: { name: input.toolName }, source: input.source }, '[agentRpc#executeAgentTool] Rejected an attended-only tool for an unattended run — the worker should not have called it')
             throw new ActivepiecesError({
@@ -268,9 +288,12 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 
         log.debug({ tool: { name: input.toolName, input: input.toolInput } }, '[agentRpc#executeAgentTool] Tool invoke')
         const startedAt = Date.now()
-        const confined = input.source === AgentRunSource.CHAT
-            ? null
-            : await confinedRunFor({ conversationId: input.conversationId })
+        if (!isNil(input.conversationId) && loadsInputFiles(input)) {
+            await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
+        }
+        const confined = confinesToConversationProject({ source: input.source, conversationId: input.conversationId, confineToConversationProject: input.confineToConversationProject })
+            ? await confinedRunFor({ conversationId: input.conversationId })
+            : null
         const result = await executeCrossProjectTool({
             toolName: input.toolName,
             toolInput: input.toolInput,
@@ -319,6 +342,22 @@ const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
 const UNATTENDED_FORBIDDEN_TOOLS = ['ap_run_code', 'ap_execute_action', 'ap_explore_data', 'ap_list_across_projects', ...AGENT_SURFACE_TOOLS]
 const KNOWLEDGE_BASE_SEARCH_LIMIT = 5
 const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
+
+function notIndexedResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+}
+
+function noEmbeddingSourceResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" cannot be searched because no embedding model is set up, so you have not read any of it. Tell the user exactly that, and that a platform admin can pick an embedding model in AI Center, under Capabilities, Embeddings. Do not call it a technical error, and do not say the file does not contain what they asked for.` }
+}
+
+function isMissingEmbeddingSource(error: unknown): boolean {
+    return error instanceof ActivepiecesError && error.error.code === ErrorCode.VALIDATION && error.error.params.message === KNOWLEDGE_BASE_NEEDS_AI_PROVIDER
+}
+
+function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
+    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
+}
 
 async function pieceToolModel({ configuredRun, input, log }: { configuredRun: ConfiguredToolRun, input: ExecutePieceToolRequest, log: FastifyBaseLogger }): Promise<LanguageModel> {
     const { projectId, platformId, modelTierId } = configuredRun

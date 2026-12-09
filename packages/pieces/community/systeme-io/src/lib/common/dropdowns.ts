@@ -131,8 +131,7 @@ async function tagDropdownOptions({ apiKey, searchValue }: { apiKey: string; sea
   }
 }
 
-const CONTACT_DESCRIPTION =
-  'Pick a contact: type a name (searches the newest 100), a full email address or a contact id, or map a contact id. Agents can pass the numeric contact id directly.';
+const CONTACT_DESCRIPTION = 'Type a name, a full email address or a contact ID to search.';
 
 export function contactPicker<R extends boolean>({
   required,
@@ -162,7 +161,7 @@ export function contactPicker<R extends boolean>({
 export function tagPicker<R extends boolean>({
   required,
   displayName = 'Tag',
-  description = 'Pick a tag (type to search), or map a tag id. Agents can pass the numeric tag id directly.',
+  description = 'Type to search, or map a tag ID.',
 }: {
   required: R;
   displayName?: string;
@@ -189,7 +188,7 @@ type Course = { id: number; name: string; active?: boolean };
 export const courseDropdown = Property.Dropdown({
   auth: systemeIoAuth,
   displayName: 'Course',
-  description: 'Pick a course (type to search), or map a course id. Agents can pass the numeric course id directly.',
+  description: 'Type to search, or map a course ID.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -224,7 +223,7 @@ type Community = { id: number; name: string };
 export const communityDropdown = Property.Dropdown({
   auth: systemeIoAuth,
   displayName: 'Community',
-  description: 'Pick a community (type to search), or map a community id. Agents can pass the numeric community id directly.',
+  description: 'Type to search, or map a community ID.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -256,8 +255,7 @@ type CourseModule = { id: number; name: string; position?: number };
 export const courseModulesDropdown = Property.MultiSelectDropdown({
   auth: systemeIoAuth,
   displayName: 'Modules',
-  description:
-    'Required for "Partial access" and "Partial dripping access": the modules the contact can open. Ignored for full access and dripping content. Agents can pass module ids.',
+  description: 'Modules the contact can open. Only for Partial and Partial drip.',
   required: false,
   refreshers: ['course_id', 'access_type'],
   options: async ({ auth, course_id, access_type }) => {
@@ -298,7 +296,7 @@ type Subscription = {
 export const subscriptionDropdown = Property.Dropdown({
   auth: systemeIoAuth,
   displayName: 'Subscription',
-  description: 'Pick one of the contact\'s subscriptions, or map a subscription id. Agents can pass the numeric subscription id directly.',
+  description: "The contact's subscriptions. You can also map a subscription ID.",
   required: true,
   refreshers: ['contact_id'],
   options: async ({ auth, contact_id }) => {
@@ -332,17 +330,17 @@ export const subscriptionDropdown = Property.Dropdown({
 
 export const accessTypeDropdown = Property.StaticDropdown({
   displayName: 'Access Type',
-  description:
-    "What the contact can open. 'full_access' = the whole course; 'partial_access' = only the selected modules; 'dripping_content' = lectures unlock on the course's drip schedule; 'partial_dripping_access' = selected modules on the drip schedule.",
+  description: 'Partial and Partial drip open only the modules below.',
   required: true,
   defaultValue: 'full_access',
+  display: 'cards',
   options: {
     disabled: false,
     options: [
-      { label: 'Full access', value: 'full_access' },
-      { label: 'Partial access (selected modules)', value: 'partial_access' },
-      { label: 'Dripping content', value: 'dripping_content' },
-      { label: 'Partial dripping access (selected modules)', value: 'partial_dripping_access' },
+      { label: 'Full', value: 'full_access', icon: 'users' },
+      { label: 'Partial', value: 'partial_access', icon: 'filter' },
+      { label: 'Drip', value: 'dripping_content', icon: 'calendar' },
+      { label: 'Partial drip', value: 'partial_dripping_access', icon: 'sliders' },
     ],
   },
 });

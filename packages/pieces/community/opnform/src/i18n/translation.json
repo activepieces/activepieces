@@ -1,9 +1,10 @@
 {
   "Create beautiful online forms and surveys with unlimited fields and submissions": "Create beautiful online forms and surveys with unlimited fields and submissions",
-  "Base URL": "Base URL",
   "API Key": "API Key",
-  "Default value is 'https://api.opnform.com'.": "Default value is 'https://api.opnform.com'.",
-  "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.": "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.",
+  "Base URL": "Base URL",
+  "The access token you created in Opnform.": "The access token you created in Opnform.",
+  "Only for self-hosted Opnform. Leave empty for opnform.com.": "Only for self-hosted Opnform. Leave empty for opnform.com.",
+  "Connect with an Opnform access token (your API key).\n\n1. In Opnform, open [Settings → Access Tokens](https://opnform.com/home?user-settings=access-tokens).\n2. Create a token with the abilities your steps need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.\n3. Paste the token below.": "Connect with an Opnform access token (your API key).\n\n1. In Opnform, open [Settings → Access Tokens](https://opnform.com/home?user-settings=access-tokens).\n2. Create a token with the abilities your steps need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.\n3. Paste the token below.",
   "Get Current User": "Get Current User",
   "List Workspaces": "List Workspaces",
   "Update Workspace": "Update Workspace",
@@ -126,9 +127,11 @@
   "Request": "Request",
   "Data to send": "Data to send",
   "New Submission": "New Submission",
-  "Triggers when Opnform receives a new submission.": "Triggers when Opnform receives a new submission.",
+  "Triggers when someone submits the selected form.": "Triggers when someone submits the selected form.",
   "Workspace": "Workspace",
   "Form": "Form",
-  "Workspace Name": "Workspace Name",
-  "Form Name": "Form Name"
+  "Markdown": "Markdown",
+  "Workspace the form belongs to.": "Workspace the form belongs to.",
+  "Form whose new submissions start this flow.": "Form whose new submissions start this flow.",
+  "Testing or turning on this flow connects it to this form in Opnform. Turning the flow off removes the connection.": "Testing or turning on this flow connects it to this form in Opnform. Turning the flow off removes the connection."
 }

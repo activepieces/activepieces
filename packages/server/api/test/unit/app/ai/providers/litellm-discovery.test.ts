@@ -47,6 +47,7 @@ describe('litellmDiscovery.fromModelInfo', () => {
             { model_name: 'no-mode' },
             { model_name: 'openai/*', model_info: { mode: 'chat' } },
             { model_name: 'embed', model_info: { mode: 'embedding' } },
+            { model_name: 'speech', model_info: { mode: 'audio_speech' } },
             { model_info: { mode: 'chat' } },
         ] })
 
@@ -54,6 +55,7 @@ describe('litellmDiscovery.fromModelInfo', () => {
             ['ap-fast', AIProviderModelType.TEXT],
             ['prod-image', AIProviderModelType.IMAGE],
             ['no-mode', AIProviderModelType.TEXT],
+            ['embed', AIProviderModelType.EMBEDDING],
         ])
         expect(models[0].metadata?.realModelId).toBe('gpt-5.4-mini')
         expect(models.every((model) => model.discovered === true)).toBe(true)
@@ -167,8 +169,8 @@ describe('litellmDiscovery.syncModels', () => {
         mockRequest.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
         expect(await messageOf(sync())).toContain('ECONNREFUSED')
 
-        mockRequest.mockResolvedValueOnce({ data: { data: [{ model_name: 'embed', model_info: { mode: 'embedding' } }] } })
-        expect(await messageOf(sync())).toContain('no chat or image models')
+        mockRequest.mockResolvedValueOnce({ data: { data: [{ model_name: 'speech', model_info: { mode: 'audio_speech' } }] } })
+        expect(await messageOf(sync())).toContain('no chat, image or embedding models')
     })
 
     it('fails on refresh when discovery fails, even with typed-in models', async () => {

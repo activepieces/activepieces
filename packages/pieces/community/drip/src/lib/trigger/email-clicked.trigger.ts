@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { dripAuth } from '../auth';
 import { dripCommon } from '../common';
 import { dripSamples } from '../common/samples';
@@ -13,12 +13,13 @@ export const dripEmailClickedEvent = createTrigger({
   name: 'email_clicked',
   classification: 'READ',
   displayName: 'Email Link Clicked',
-  description: 'Triggers when a subscriber clicks a link in a Drip email. Can be high volume.',
+  description: 'Triggers when a subscriber clicks a link in a Drip email.',
   aiMetadata: {
     description: 'Fires when a subscriber clicks a link in a Drip email in the selected account (Drip event subscriber.clicked_email); data.properties has the URL, email subject and email ID. Can fire often on large lists.',
   },
   props: {
     account_id: dripCommon.account_id,
+    volumeInfo: Property.MarkDown({ value: 'Runs for every link click, so busy accounts can start this flow often.', variant: MarkdownVariant.INFO }),
   },
   sampleData: dripSamples.event({ name: EVENT, properties: { delivery_id: '99999', email_id: '88888', url: 'https://www.example.com', email_subject: 'Welcome to the course' } }),
   outputSchema: dripOutputSchemas.clickEvent,
