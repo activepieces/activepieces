@@ -164,6 +164,13 @@ describe('klaviyo New Event trigger', () => {
     expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
   });
 
+  test('an event in the same second as the enable time still fires, since Klaviyo times have whole seconds', async () => {
+    stub({ replies: [eventsPage({ ids: ['E1'], next: null, datetime: '2026-11-11T09:50:04+00:00' })] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: '2026-11-11T09:50:04.250Z', checkpoint: '2026-11-11T09:50:04.250Z', recentIds: [] } } });
+    const items = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T09:51:00Z') });
+    expect(items.map((event) => event['id'])).toEqual(['E1']);
+  });
+
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['E1'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });

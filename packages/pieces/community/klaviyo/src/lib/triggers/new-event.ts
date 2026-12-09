@@ -98,7 +98,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
     return [];
   }
   const since = textOf(state.since) ?? state.checkpoint;
-  const sinceMs = Date.parse(since);
+  const sinceMs = Math.floor(Date.parse(since) / 1000) * 1000;
   const resumeFrom = textOf(state.resumeFrom);
   const windowStart = resumeFrom ?? new Date(Date.parse(state.checkpoint) - LOOKBACK_MS).toISOString();
   const events: KlaviyoResource[] = [];
