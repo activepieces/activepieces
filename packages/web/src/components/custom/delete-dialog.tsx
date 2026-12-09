@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { FailureAlert } from '@/components/custom/failure-alert';
@@ -85,6 +85,7 @@ export const ConfirmationDeleteDialog = ({
   const [isUncontrolledOpen, setIsUncontrolledOpen] = useState(false);
   const isOpen = isControlled ? open : isUncontrolledOpen;
   const typed = useTypeToConfirm({ open: !!isOpen, text: confirmText });
+  const submitting = useRef(false);
 
   const { mutate, isPending, error, reset } = useMutation({
     mutationFn,
@@ -95,8 +96,19 @@ export const ConfirmationDeleteDialog = ({
       }
     },
     onError,
+    onSettled: () => {
+      submitting.current = false;
+    },
     meta: { inlineError: true },
   });
+
+  const submit = () => {
+    if (!isOpen || submitting.current) {
+      return;
+    }
+    submitting.current = true;
+    mutate();
+  };
 
   const handleClose = () => {
     reset();
@@ -151,8 +163,8 @@ export const ConfirmationDeleteDialog = ({
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (isOpen && typed.confirmed && !isPending) {
-                mutate();
+              if (typed.confirmed) {
+                submit();
               }
             }}
           >
@@ -183,11 +195,7 @@ export const ConfirmationDeleteDialog = ({
             variant={confirmVariant}
             disabled={confirmDisabled || !typed.confirmed}
             aria-busy={isPending}
-            onClick={() => {
-              if (isOpen && !isPending) {
-                mutate();
-              }
-            }}
+            onClick={submit}
             data-testid={confirmTestId}
             {...adminControl(controlId)}
           >

@@ -61,6 +61,11 @@ function DialogWithInnerHook({
 }
 
 function openAndConfirm(request: () => Promise<void>) {
+  open(request);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+}
+
+function open(request: () => Promise<void>) {
   render(
     <QueryClientProvider client={queryClient}>
       <DialogWithInnerHook
@@ -70,7 +75,6 @@ function openAndConfirm(request: () => Promise<void>) {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 }
 
 beforeEach(() => {
@@ -84,6 +88,18 @@ describe('ConfirmationDeleteDialog', () => {
     await screen.findByText('Piece is in use');
     expect(screen.queryAllByRole('dialog')).toHaveLength(1);
     expect(toastMock.error).not.toHaveBeenCalled();
+  });
+
+  it('sends one request when confirm is clicked twice quickly', async () => {
+    const request = vi.fn(() => new Promise<void>(() => undefined));
+    open(request);
+
+    const confirm = screen.getByRole('button', { name: 'Delete' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('cannot be closed while the request is pending', async () => {
