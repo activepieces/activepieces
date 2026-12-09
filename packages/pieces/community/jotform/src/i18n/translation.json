@@ -192,5 +192,8 @@
   "Data to send": "Data to send",
   "New Submission": "New Submission",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.",
-  "Form": "Form"
+  "Markdown": "Markdown",
+  "Form": "Form",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.",
+  "The form whose new submissions start this flow.": "The form whose new submissions start this flow."
 }
