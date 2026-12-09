@@ -40,7 +40,10 @@ function optionalText(value: unknown): string | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
-  if (Array.isArray(value) && value.length === 1 && typeof value[0] !== 'object') {
+  if (Array.isArray(value) && value.length === 0) {
+    return undefined;
+  }
+  if (Array.isArray(value) && value.length === 1 && (value[0] === null || typeof value[0] !== 'object')) {
     return optionalText(value[0]);
   }
   if (typeof value === 'object') {

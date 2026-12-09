@@ -182,6 +182,14 @@ describe('klaviyo New Event trigger', () => {
     expect(seen[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:55:00.000Z)');
   });
 
+  test('a floor in the future is ignored so the window does not jump ahead', async () => {
+    const seen = stub({ replies: [eventsPage({ ids: [], next: null })] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:58:00.000Z', floor: '2026-11-11T12:00:00+00:00', recentIds: [] } } });
+    await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(seen[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:48:00.000Z)');
+    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('floor');
+  });
+
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['E1'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });

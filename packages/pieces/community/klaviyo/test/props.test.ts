@@ -103,6 +103,8 @@ describe('klaviyo dropdowns', () => {
     expect(() => klaviyoInputs.isoDateTime({ value: { at: 'x' }, label: 'Time' })).toThrow('Time must be a single text value');
     expect(klaviyoInputs.isoDateTime({ value: ['2026-01-15T10:00:00Z'], label: 'Time' })).toBe('2026-01-15T10:00:00Z');
     expect(normalizePhone('+44 (0)20 7946 0958')).toBe('+442079460958');
+    expect(normalizePhone('0044 (0) 20 7946 0958')).toBe('+442079460958');
+    expect(klaviyoInputs.isoDateTime({ value: [], label: 'Time' })).toBeUndefined();
     expect(klaviyoInputs.profileAttributes({ latitude: ' ', longitude: 0 })).toEqual({ location: { longitude: 0 } });
   });
 
