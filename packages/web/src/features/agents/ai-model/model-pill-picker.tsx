@@ -154,7 +154,7 @@ function PillPanel<T>({
   onPick: (row: PillRow<T>) => void;
 }) {
   const reduced = useReducedMotion();
-  const rows = groups.flatMap((group) => group.rows);
+  const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
   const searchable = rows.length > SEARCH_THRESHOLD;
   const [search, setSearch] = useState('');
   const [highlighted, setHighlighted] = useState(
@@ -168,9 +168,7 @@ function PillPanel<T>({
       groups
         .map((group) => ({
           ...group,
-          rows: group.rows.filter((row) =>
-            row.searchText.toLowerCase().includes(needle),
-          ),
+          rows: group.rows.filter((row) => matchesSearch({ row, needle })),
         }))
         .filter((group) => group.rows.length > 0),
     [groups, needle],
@@ -180,40 +178,36 @@ function PillPanel<T>({
   const active = rows.find((row) => row.id === highlighted);
   const sizers = useMemo(
     () =>
-      groups
-        .flatMap((group) => group.rows)
-        .map((row) => (
-          <div
-            key={row.id}
-            aria-hidden
-            className="invisible flex min-w-0 flex-col gap-1 [grid-area:1/1]"
-          >
-            <span className="line-clamp-2 text-sm leading-5 wrap-break-word">
-              {row.footer.title}
+      rows.map((row) => (
+        <div
+          key={row.id}
+          aria-hidden
+          className="invisible flex min-w-0 flex-col gap-1 [grid-area:1/1]"
+        >
+          <span className="line-clamp-2 text-sm leading-5 wrap-break-word">
+            {row.footer.title}
+          </span>
+          {row.footer.facts !== '' && (
+            <span className="truncate text-xs leading-4.5">
+              {row.footer.facts}
             </span>
-            {row.footer.facts !== '' && (
-              <span className="truncate text-xs leading-4.5">
-                {row.footer.facts}
-              </span>
-            )}
-            {row.footer.capabilities !== '' && (
-              <span className="truncate text-xs leading-4.5">
-                {row.footer.capabilities}
-              </span>
-            )}
-          </div>
-        )),
-    [groups],
+          )}
+          {row.footer.capabilities !== '' && (
+            <span className="truncate text-xs leading-4.5">
+              {row.footer.capabilities}
+            </span>
+          )}
+        </div>
+      )),
+    [rows],
   );
 
   const pickById = useCallback(
     (id: string) => {
-      const row = groups
-        .flatMap((group) => group.rows)
-        .find((candidate) => candidate.id === id);
+      const row = rows.find((candidate) => candidate.id === id);
       if (!isNil(row)) onPick(row);
     },
-    [groups, onPick],
+    [rows, onPick],
   );
 
   const highlightRef = useRef<HTMLDivElement>(null);
@@ -256,7 +250,7 @@ function PillPanel<T>({
             slideRef.current = false;
             setSearch(value);
             const first = rows.find((row) =>
-              row.searchText.toLowerCase().includes(value.trim().toLowerCase()),
+              matchesSearch({ row, needle: value.trim().toLowerCase() }),
             );
             setHighlighted(first?.id ?? '');
           }}
@@ -452,6 +446,16 @@ function PillIconView({
   );
 }
 
+function matchesSearch({
+  row,
+  needle,
+}: {
+  row: Pick<PillRowView, 'searchText'>;
+  needle: string;
+}): boolean {
+  return row.searchText.toLowerCase().includes(needle);
+}
+
 function countRows<T>({ groups }: { groups: PillGroup<T>[] }): number {
   return groups.reduce((total, group) => total + group.rows.length, 0);
 }
@@ -478,7 +482,7 @@ export type PillIcon =
   | { kind: 'tier'; emoji: string }
   | { kind: 'key'; logoUrl: string; name: string };
 
-export type PillRow<T> = {
+type PillRow<T> = {
   id: string;
   value: T;
   name: string;
