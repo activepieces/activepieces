@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpError, HttpMethod } from '@activepieces/pieces-common';
 import { mattermostAuth } from '../auth';
 import { mattermostClient } from '../common/client';
@@ -13,15 +17,21 @@ export const sendMessageAction = createAction({
   description: 'Send a message to a Mattermost channel',
   audience: 'human',
   props: {
+    bot_membership_info: Property.MarkDown({
+      value: 'The bot must be a member of the channel to post in it.',
+      variant: MarkdownVariant.INFO,
+    }),
     channel_id: Property.ShortText({
       displayName: 'Channel ID',
       description:
-        'The channel to send the message to, get that ID by clicking on info near start call butto',
+        "In Mattermost, open the channel's View Info panel to copy its ID.",
+      placeholder: 'e.g. 4xp9fdt77pncbef59f4k1qe83o',
       required: true,
     }),
     text: Property.LongText({
-      displayName: 'Message Text',
-      description: 'The text of the message to send',
+      displayName: 'Message',
+      description: 'Supports Markdown formatting and @mentions.',
+      placeholder: 'Deploy finished for build #42',
       required: true,
     }),
   },
