@@ -6,7 +6,7 @@ export { PieceIconWithPieceName } from './components/piece-icon-from-name';
 export { PieceIconList } from './components/piece-icon-list';
 export { PiecesSearchInput } from './components/piece-selector-search';
 export { PieceSelectorTabs } from './components/piece-selector-tabs';
-export { PieceSelectorPreview } from './components/piece-selector-preview';
+export { PieceSelector } from './components/piece-selector';
 export {
   piecesHooks,
   piecesMutations,
@@ -47,8 +47,5 @@ export {
   extractPieceNamesAndCoreMetadata,
   stepUtils,
 } from './utils/step-utils';
-export {
-  pieceSelectorCustomization,
-  PIECE_SELECTOR_TAB_ICON_OPTIONS,
-} from './utils/piece-selector-customization';
+export { pieceSelectorCustomization } from './utils/piece-selector-customization';
 export type { ResolvedPieceSelectorTab } from './utils/piece-selector-customization';

@@ -132,9 +132,11 @@ const renderIcon = (iconKey: string | undefined): React.ReactNode | null => {
 const buildResolvedTabs = ({
   availableBuiltinTabs,
   config,
+  includeHidden = false,
 }: {
   availableBuiltinTabs: DefaultBuiltinTab[];
   config: PieceSelectorConfig | null | undefined;
+  includeHidden?: boolean;
 }): ResolvedPieceSelectorTab[] => {
   const builtinByKey = new Map<string, DefaultBuiltinTab>(
     availableBuiltinTabs.map((tab) => [tab.value, tab]),
@@ -159,7 +161,7 @@ const buildResolvedTabs = ({
         const builtin = tabConfig.builtinTab
           ? builtinByKey.get(tabConfig.builtinTab)
           : undefined;
-        if (tabConfig.hidden || !builtin) {
+        if ((tabConfig.hidden && !includeHidden) || !builtin) {
           return acc;
         }
         acc.push({
@@ -167,10 +169,12 @@ const buildResolvedTabs = ({
           type: builtin.value,
           name: tabConfig.title ?? builtin.name,
           icon: renderIcon(tabConfig.icon) ?? builtin.icon,
+          hidden: tabConfig.hidden,
+          config: tabConfig,
         });
         return acc;
       }
-      if (tabConfig.hidden) {
+      if (tabConfig.hidden && !includeHidden) {
         return acc;
       }
       acc.push({
@@ -179,6 +183,8 @@ const buildResolvedTabs = ({
         customTabId: tabConfig.id,
         name: tabConfig.title ?? '',
         icon: renderIcon(tabConfig.icon) ?? <PuzzleIcon className="size-5" />,
+        hidden: tabConfig.hidden,
+        config: tabConfig,
       });
       return acc;
     },
@@ -287,4 +293,6 @@ export type ResolvedPieceSelectorTab = {
   customTabId?: string;
   name: string;
   icon: React.ReactNode;
+  hidden?: boolean;
+  config?: PieceSelectorTabConfig;
 };
