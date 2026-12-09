@@ -1,13 +1,10 @@
 import {
-  isPieceVisible,
   PieceSelectorTabConfig,
   PieceSet,
   SalesLinkLocationInWebApp,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronUpIcon, EyeIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -18,14 +15,12 @@ import {
   SaveBarLock,
 } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -42,45 +37,13 @@ import {
   useLockedFeature,
   usePlanThatHasFeature,
 } from '@/features/billing';
-import { pieceSetQueries } from '@/features/piece-sets';
-import {
-  pieceSelectorCustomization,
-  PieceSelectorPreview,
-  piecesHooks,
-} from '@/features/pieces';
+import { pieceSetQueries, pieceSetUtils } from '@/features/piece-sets';
+import { pieceSelectorCustomization, PieceSelector } from '@/features/pieces';
 import { platformPiecesMutations } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-import { SelectorTabsCard } from './selector-tabs-card';
-
 export const PieceSelectorPage = () => {
-  const [draftVersion, setDraftVersion] = useState(0);
-  const [view, setView] = useState<EditorView>({
-    selectedTabId: null,
-    previewOpen: true,
-    previewSetId: null,
-  });
-  return (
-    <PieceSelectorEditor
-      key={draftVersion}
-      onDraftReset={() => setDraftVersion((prev) => prev + 1)}
-      view={view}
-      onViewChange={(patch) => setView((prev) => ({ ...prev, ...patch }))}
-    />
-  );
-};
-
-const PieceSelectorEditor = ({
-  onDraftReset,
-  view,
-  onViewChange,
-}: {
-  onDraftReset: () => void;
-  view: EditorView;
-  onViewChange: (patch: Partial<EditorView>) => void;
-}) => {
-  const { selectedTabId, previewOpen, previewSetId } = view;
   const { platform, refetch } = platformHooks.useCurrentPlatform();
   const isEnabled = platform.plan.managePiecesEnabled;
   const lockedFeature = useLockedFeature({
@@ -95,24 +58,12 @@ const PieceSelectorEditor = ({
 
   const [tabs, setTabs] = useState<PieceSelectorTabConfig[]>(savedTabs);
   const [pinnedPieces, setPinnedPieces] = useState<string[]>(savedPins);
+  const [previewSetId, setPreviewSetId] = useState<string | null>(null);
 
-  const { pieces } = piecesHooks.usePieces({
-    includeHidden: true,
-    skipProjectFilter: true,
-  });
   const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({ limit: 100 });
   const pieceSets = isEnabled ? pieceSetsPage?.data ?? [] : [];
-  const previewSet =
-    pieceSets.find((set) => set.id === previewSetId) ??
-    pieceSets.find((set) => set.isDefault) ??
-    null;
-  const selectedTab =
-    tabs.find((tab) => tab.id === selectedTabId) ??
-    tabs.find((tab) => tab.builtinTab === 'EXPLORE') ??
-    tabs[0];
-  const isPieceInPreview = (pieceName: string) =>
-    !previewSet ||
-    isPieceVisible({ pieces: previewSet.config.pieces, name: pieceName });
+  const { projects } = pieceSetQueries.usePlatformProjects();
+  const previewSet = pieceSets.find((set) => set.id === previewSetId) ?? null;
 
   const saveMutation = platformPiecesMutations.useSavePieceSelector({
     platformId: platform.id,
@@ -123,12 +74,13 @@ const PieceSelectorEditor = ({
     JSON.stringify(tabs) !== JSON.stringify(savedTabs) ||
     JSON.stringify(pinnedPieces) !== JSON.stringify(savedPins);
 
+  const discard = () => {
+    setTabs(savedTabs);
+    setPinnedPieces(savedPins);
+  };
+
   const save = () => {
     const normalizedTabs = normalizeTabs(tabs);
-    if (normalizedTabs.some((tab) => tab.kind === 'CUSTOM' && !tab.title)) {
-      toast.error(t('Custom tabs must have a name'));
-      return;
-    }
     if (
       normalizedTabs.some((tab) =>
         (tab.sections ?? []).some((section) => section.title === ''),
@@ -143,7 +95,7 @@ const PieceSelectorEditor = ({
           pieceSelectorConfig: { tabs: normalizedTabs },
           pinnedPieces,
         })
-        .then(onDraftReset),
+        .then(() => setTabs(normalizedTabs)),
     );
   };
 
@@ -209,32 +161,25 @@ const PieceSelectorEditor = ({
           pinnedPieces: [],
           successMessage: t('Piece selector reset to default'),
         });
-        onDraftReset();
+        setTabs(pieceSelectorCustomization.getDefaultTabConfigs());
+        setPinnedPieces([]);
       }}
     >
       {resetButton}
     </ConfirmationDeleteDialog>
   );
 
-  const previewAs =
-    !lockedFeature.locked && pieceSets.length > 1 && previewSet ? (
-      <PreviewAsSelect
-        pieceSets={pieceSets}
-        value={previewSet.id}
-        onChange={(id) => onViewChange({ previewSetId: id })}
-      />
-    ) : null;
-
   return (
     <AdminPage
       width="wide"
+      fill
       footer={
         dirty && (
           <SaveBar
             dirty={dirty}
             saving={saveMutation.isPending}
             onSave={save}
-            onDiscard={onDraftReset}
+            onDiscard={discard}
             discardLabel={t('Discard')}
             saveControl={AdminControl.PIECES_SELECTOR_SUBMIT}
             locked={lockedSave}
@@ -250,191 +195,98 @@ const PieceSelectorEditor = ({
             ? t(
                 'Try tabs and pins here. Only you see the preview before saving on the Enterprise plan.',
               )
-            : t(
-                "What builders see when adding a step. Each set shows only the set's pieces.",
-              )
+            : t('What builders see when adding a step.')
         }
         resources={adminPageResources.pieceSelector}
-      >
-        {resetAction}
-      </AdminPageHeader>
-      {previewOpen ? (
-        <section
-          aria-label={t('What builders see')}
-          className="flex flex-col gap-4 rounded-xl border border-accent-6 bg-accent-2 p-5"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex min-w-55 flex-1 flex-col gap-0.5">
-              <h2 className="text-base font-semibold text-gray-12">
-                {t('What builders see')}
-              </h2>
-              <p className="text-sm text-gray-11">
-                {t(
-                  'Real size. Your unsaved changes show here as you edit below.',
-                )}
-              </p>
-            </div>
-            {previewAs}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onViewChange({ previewOpen: false })}
-            >
-              <ChevronUpIcon />
-              {t('Hide preview')}
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-start gap-5">
-            <PieceSelectorPreview
-              key={getPreviewTabKey(selectedTab)}
-              initialTabKey={getPreviewTabKey(selectedTab)}
-              config={{ tabs }}
-              pinnedPieces={pinnedPieces}
-              pieceSetConfig={previewSet?.config ?? null}
-              className="w-full max-w-150 shadow-lg"
-            />
-            <PreviewNotes
-              tab={selectedTab}
-              hiddenPieceNames={pieceSelectorCustomization
-                .getTabPieceNames({ tab: selectedTab, pinnedPieces })
-                .filter((name) => !isPieceInPreview(name))
-                .map(
-                  (name) =>
-                    pieces?.find((piece) => piece.name === name)?.displayName ??
-                    name,
-                )}
-              previewSet={previewSet}
-            />
-          </div>
-        </section>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-gray-7 bg-(--admin-surface) px-3.5 py-2.5 text-sm text-gray-11">
-          <span className="min-w-50 flex-1">
-            {t(
-              'Preview is hidden. Show it to check what builders see while you edit.',
-            )}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onViewChange({ previewOpen: true })}
-          >
-            <EyeIcon />
-            {t('Show preview')}
-          </Button>
-        </div>
-      )}
-      <SelectorTabsCard
-        tabs={tabs}
-        onTabsChange={setTabs}
-        selectedTab={selectedTab}
-        onSelectTab={(id) => onViewChange({ selectedTabId: id })}
-        pinnedPieces={pinnedPieces}
-        onPinnedPiecesChange={setPinnedPieces}
-        pieces={pieces ?? []}
-        isPieceInPreview={isPieceInPreview}
-        previewSetName={previewSet?.name ?? null}
       />
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="flex h-8 items-center gap-2">
+          {pieceSets.length > 1 && (
+            <PreviewPieceSetSelect
+              pieceSets={pieceSets}
+              value={previewSet}
+              onChange={setPreviewSetId}
+              projectCount={(pieceSet) =>
+                projects.filter((project) =>
+                  pieceSetUtils.isProjectInSet({ pieceSet, project }),
+                ).length
+              }
+            />
+          )}
+          <div className="ml-auto">{resetAction}</div>
+        </div>
+        <PieceSelector
+          config={{ tabs }}
+          pinnedPieces={pinnedPieces}
+          previewPieceSet={previewSet}
+          edit={{ setTabs, setPinnedPieces }}
+          className="min-h-130 flex-1"
+        />
+      </div>
     </AdminPage>
   );
 };
 
-const PreviewNotes = ({
-  tab,
-  hiddenPieceNames,
-  previewSet,
-}: {
-  tab: PieceSelectorTabConfig;
-  hiddenPieceNames: string[];
-  previewSet: PieceSet | null;
-}) => {
-  const tabName = pieceSelectorCustomization.getTabName(tab);
-  return (
-    <div className="flex min-w-60 flex-1 flex-col gap-3 text-sm text-gray-11">
-      <div className="flex flex-col gap-1 rounded-lg border bg-(--admin-surface) p-3">
-        <span className="font-semibold text-gray-12">
-          {tab.hidden
-            ? t('{tabName} is hidden', { tabName })
-            : t('Showing: {tabName}', { tabName })}
-        </span>
-        <span>
-          {tab.hidden
-            ? t(
-                'Builders do not see this tab, so the preview shows the first tab.',
-              )
-            : t('The preview follows the tab you pick in the editor.')}
-        </span>
-      </div>
-      {previewSet && hiddenPieceNames.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-lg border bg-(--admin-surface) p-3">
-          <span className="font-semibold text-gray-12">
-            {t('{count} pieces hidden in {setName}', {
-              count: hiddenPieceNames.length,
-              setName: previewSet.name,
-            })}
-          </span>
-          <span>
-            {t('Builders in {setName} do not see {names}.', {
-              setName: previewSet.name,
-              names: hiddenPieceNames.join(', '),
-            })}
-          </span>
-          <Link
-            to={`/platform/pieces/piece-sets/${previewSet.id}`}
-            className="self-start text-accent-11 hover:underline"
-          >
-            {t('Open the {setName} piece set', { setName: previewSet.name })}
-          </Link>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const PreviewAsSelect = ({
+const PreviewPieceSetSelect = ({
   pieceSets,
   value,
   onChange,
+  projectCount,
 }: {
   pieceSets: PieceSet[];
-  value: string;
-  onChange: (id: string) => void;
+  value: PieceSet | null;
+  onChange: (id: string | null) => void;
+  projectCount: (pieceSet: PieceSet) => number;
 }) => (
   <div className="flex items-center gap-2">
-    <span className="text-sm text-gray-11">{t('Preview as')}</span>
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8 w-48" aria-label={t('Preview as')}>
-        <SelectValue />
+    <span className="text-sm text-gray-11">{t('Preview piece set')}</span>
+    <Select
+      value={value?.id ?? NO_PREVIEW_SET}
+      onValueChange={(id) => onChange(id === NO_PREVIEW_SET ? null : id)}
+    >
+      <SelectTrigger
+        className="h-8 w-auto"
+        aria-label={t('Preview piece set')}
+        data-testid="piece-selector-preview-set"
+      >
+        <SelectValue>{value?.name ?? t('None')}</SelectValue>
       </SelectTrigger>
-      <SelectContent className="max-h-72">
-        <SelectGroup>
-          <SelectLabel>{t('Preview as a builder in')}</SelectLabel>
-          {pieceSets.map((set) => (
-            <SelectItem key={set.id} value={set.id}>
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate">{set.name}</span>
-                {set.isDefault && set.name !== DEFAULT_SET_NAME && (
-                  <Badge variant="secondary">{t('Default')}</Badge>
-                )}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectGroup>
+      <SelectContent className="max-h-72 min-w-70">
+        <SelectItem value={NO_PREVIEW_SET} className={SET_ITEM_CLASS}>
+          <span>{t('None')}</span>
+          <span className="ml-auto text-xs font-normal text-gray-11">
+            {t('Show every piece')}
+          </span>
+        </SelectItem>
+        <SelectSeparator />
+        {pieceSets.map((set) => (
+          <SelectItem key={set.id} value={set.id} className={SET_ITEM_CLASS}>
+            <span className="truncate">{set.name}</span>
+            <span className="ml-auto shrink-0 text-xs font-normal text-gray-11">
+              {t('{count, plural, =1 {1 project} other {# projects}}', {
+                count: projectCount(set),
+              })}
+            </span>
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   </div>
 );
 
-function getPreviewTabKey(tab: PieceSelectorTabConfig): string {
-  return tab.kind === 'BUILTIN' && tab.builtinTab ? tab.builtinTab : tab.id;
-}
-
 function getSavedTabs(
   tabs: PieceSelectorTabConfig[] | undefined,
 ): PieceSelectorTabConfig[] {
-  return tabs?.length
-    ? tabs
-    : pieceSelectorCustomization.getDefaultTabConfigs();
+  const defaults = pieceSelectorCustomization.getDefaultTabConfigs();
+  if (!tabs?.length) {
+    return defaults;
+  }
+  return [
+    ...tabs,
+    ...defaults.filter(
+      (builtin) => !tabs.some((tab) => tab.builtinTab === builtin.builtinTab),
+    ),
+  ];
 }
 
 function normalizeTabs(
@@ -455,10 +307,6 @@ function normalizeTabs(
   });
 }
 
-const DEFAULT_SET_NAME = 'Default';
-
-type EditorView = {
-  selectedTabId: string | null;
-  previewOpen: boolean;
-  previewSetId: string | null;
-};
+const NO_PREVIEW_SET = 'none';
+const SET_ITEM_CLASS =
+  'pr-2 data-[state=checked]:bg-gray-3 data-[state=checked]:font-medium *:[span]:last:flex-1 *:data-[slot=select-item-indicator]:hidden';

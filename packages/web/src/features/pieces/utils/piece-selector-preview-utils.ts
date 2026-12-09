@@ -1,10 +1,5 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
-import {
-  FlowActionType,
-  isPieceVisible,
-  PieceSelection,
-  PieceSelectorConfig,
-} from '@activepieces/shared';
+import { FlowActionType, PieceSelectorConfig } from '@activepieces/shared';
 import { t } from 'i18next';
 
 import { PieceSelectorTabType } from '../stores/piece-selector-tabs-provider';
@@ -35,27 +30,20 @@ const HIGHLIGHTED_CORE_STEPS = [
   FlowActionType.PROCESS_IN_BATCHES,
 ];
 
-const buildStepsMetadata = ({
-  pieces,
-  pieceSelection,
-}: {
-  pieces: PieceMetadataModelSummary[];
-  pieceSelection: PieceSelection | null;
-}): StepMetadataWithSuggestions[] => {
-  const pieceSteps = pieces
-    .filter((piece) => piece.actions > 0)
-    .filter(
-      (piece) =>
-        !pieceSelection ||
-        isPieceVisible({ pieces: pieceSelection, name: piece.name }),
-    )
-    .map((piece) => ({
-      ...stepUtils.mapPieceToMetadata({ piece, type: 'action' }),
-      suggestedActions: piece.suggestedActions,
-      suggestedTriggers: piece.suggestedTriggers,
-    }));
-  return [...stepUtils.coreActionsMetadata(), ...pieceSteps];
-};
+const pieceToStep = (
+  piece: PieceMetadataModelSummary,
+): StepMetadataWithSuggestions => ({
+  ...stepUtils.mapPieceToMetadata({ piece, type: 'action' }),
+  suggestedActions: piece.suggestedActions,
+  suggestedTriggers: piece.suggestedTriggers,
+});
+
+const buildStepsMetadata = (
+  pieces: PieceMetadataModelSummary[],
+): StepMetadataWithSuggestions[] => [
+  ...stepUtils.coreActionsMetadata(),
+  ...pieces.filter((piece) => piece.actions > 0).map(pieceToStep),
+];
 
 const getCoreHighlights = (steps: StepMetadataWithSuggestions[]) =>
   HIGHLIGHTED_CORE_STEPS.map((type) =>
@@ -99,8 +87,8 @@ const buildGroups = ({
     case PieceSelectorTabType.EXPLORE:
       return nonEmpty([
         { title: t('Pinned'), metadata: pinned },
-        { title: t('Highlights'), metadata: getCoreHighlights(steps) },
         { title: t('Popular'), metadata: popular },
+        { title: t('Highlights'), metadata: getCoreHighlights(steps) },
       ]);
     case PieceSelectorTabType.AI_AND_AGENTS:
       return pieceSearchUtils.getAiAndAgentsPieces(steps);
@@ -165,4 +153,5 @@ const nonEmpty = (groups: CategorizedStepMetadataWithSuggestions[]) =>
 export const pieceSelectorPreviewUtils = {
   buildStepsMetadata,
   buildGroups,
+  pieceToStep,
 };
