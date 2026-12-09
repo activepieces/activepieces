@@ -65,6 +65,7 @@ function colorsOf(status: Status): StatusColors {
     case SecretManagerStatus.DISCONNECTED:
     case BatchChildStatus.FAILED_TO_START:
     case ChatStatus.FAILED:
+    case SaveBarStatus.FAILED:
       return DANGER;
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
@@ -102,6 +103,7 @@ function colorsOf(status: Status): StatusColors {
     case StepOutputStatus.RUNNING:
     case AgentConversationStatus.STREAMING:
     case BatchChildStatus.STILL_RUNNING:
+    case SaveBarStatus.SAVING:
       return RUNNING;
     case StepNodeBadgeStatus.NEEDS_TEST:
     case StepNodeBadgeStatus.UNTESTED:

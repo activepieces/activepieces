@@ -2938,7 +2938,6 @@
   "templates": "templates",
   "Edit template": "Edit template",
   "Update Template": "Update Template",
-  "Couldn't change role": "Couldn't change role",
   "Please select a project": "Please select a project",
   "Please select a project role": "Please select a project role",
   "Update User Role": "Update User Role",
@@ -4293,5 +4292,19 @@
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
   "<b>{name}</b> reset": "<b>{name}</b> reset",
   "templateCount": "{count, plural, =1 {1 template} other {# templates}}",
-  "variableCount": "{count, plural, =1 {1 variable} other {# variables}}"
+  "variableCount": "{count, plural, =1 {1 variable} other {# variables}}",
+  "Couldn't create API key": "Couldn't create API key",
+  "Couldn't save project": "Couldn't save project",
+  "Couldn't save connection": "Couldn't save connection",
+  "Couldn't save user": "Couldn't save user",
+  "Couldn't create role": "Couldn't create role",
+  "Leave while saving?": "Leave while saving?",
+  "Your changes are still saving. If you leave, you won't see whether they saved.": "Your changes are still saving. If you leave, you won't see whether they saved.",
+  "Your changes aren't saved. If you leave, they'll be lost.": "Your changes aren't saved. If you leave, they'll be lost.",
+  "Stay": "Stay",
+  "Couldn't save changes.": "Couldn't save changes.",
+  "Creating…": "Creating…",
+  "Inviting…": "Inviting…",
+  "Adding…": "Adding…",
+  "Leave anyway": "Leave anyway"
 }

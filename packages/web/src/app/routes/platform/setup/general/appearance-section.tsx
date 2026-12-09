@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { deepEquals, isNil } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
@@ -25,6 +25,7 @@ import {
   SaveBarLock,
   SettingsPanel,
   SettingsRow,
+  useSaveBarGuard,
 } from '@/app/components/admin';
 import { ColorPicker } from '@/components/custom/color-picker';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,10 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+  internalErrorMessage,
+  internalErrorToast,
+} from '@/components/ui/sonner';
 import {
   SelfServeTrialSalesLink,
   LockedGem,
@@ -151,6 +156,10 @@ export const AppearanceSection = ({
     mutationFn: async ({ includeBranding }: { includeBranding: boolean }) => {
       form.clearErrors('root.serverError');
       const { name, color, statusColors } = form.getValues();
+      const submitted: SubmittedAppearance = {
+        values: { name, color, statusColors: { ...statusColors } },
+        images,
+      };
 
       const formdata = new FormData();
       formdata.append('name', name);
@@ -178,19 +187,39 @@ export const AppearanceSection = ({
         queryClient.invalidateQueries({ queryKey: ['platform', platform.id] }),
         queryClient.invalidateQueries({ queryKey: flagsHooks.queryKey }),
       ]);
+      return submitted;
     },
-    onSuccess: (_data, { includeBranding }) => {
+    onSuccess: (submitted, { includeBranding }) => {
+      const latest = form.getValues();
       if (!includeBranding) {
-        form.resetField('name', { defaultValue: form.getValues('name') });
+        form.resetField('name', { defaultValue: submitted.values.name });
+        if (latest.name !== submitted.values.name) {
+          form.setValue('name', latest.name, { shouldDirty: true });
+          return;
+        }
+        leaveGuard.leaveIfWaiting();
         return;
       }
-      clearImages();
-      form.reset(form.getValues());
+      const imagesPickedSince = imagesNotIn({ images, sent: submitted.images });
+      setImages(imagesPickedSince);
+      setImageFieldsKey((key) => key + 1);
+      form.reset(submitted.values);
+      form.reset(latest, { keepDefaultValues: true });
+      const unsaved =
+        !deepEquals({ a: latest, b: submitted.values }) ||
+        Object.values(imagesPickedSince).some((file) => !isNil(file));
+      if (!unsaved) {
+        leaveGuard.leaveIfWaiting();
+      }
     },
     onError: (error) => {
+      if (leaveGuard.left()) {
+        internalErrorToast({ error, title: t("Couldn't save changes") });
+        return;
+      }
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(error, t("Couldn't save changes")),
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
       });
     },
     meta: {
@@ -199,6 +228,12 @@ export const AppearanceSection = ({
         name: t('General settings'),
       }),
     },
+  });
+
+  const saveBarDirty = previewingLockedBranding ? nameDirty : hasChanges;
+  const leaveGuard = useSaveBarGuard({
+    dirty: saveBarDirty,
+    saving: isPending,
   });
 
   const brandingIsComplete = (): boolean => {
@@ -284,17 +319,12 @@ export const AppearanceSection = ({
           footer={
             <SaveBar
               width="content"
-              dirty={previewingLockedBranding ? nameDirty : hasChanges}
+              dirty={saveBarDirty}
               canDiscard={hasChanges}
               saving={isPending}
               disabled={brandingLocked ? !!errors.name : hasFieldErrors}
-              status={
-                form.formState.errors.root?.serverError ? (
-                  <FormMessage>
-                    {form.formState.errors.root.serverError.message}
-                  </FormMessage>
-                ) : undefined
-              }
+              error={errors.root?.serverError?.message}
+              leaveGuard={leaveGuard}
               locked={lockedSave}
               saveLabel={previewingLockedBranding ? t('Save name') : undefined}
               onDiscard={() => {
@@ -511,6 +541,20 @@ function withStatusColors({
   };
 }
 
+function imagesNotIn({
+  images,
+  sent,
+}: {
+  images: BrandImages;
+  sent: BrandImages;
+}): BrandImages {
+  return {
+    logo: images.logo === sent.logo ? null : images.logo,
+    icon: images.icon === sent.icon ? null : images.icon,
+    favicon: images.favicon === sent.favicon ? null : images.favicon,
+  };
+}
+
 function rejectInvalidBranding(): never {
   throw new Error('Branding has fields to fix before it can be saved');
 }
@@ -564,6 +608,11 @@ type BrandImageSpec = {
   urlKey: 'fullLogoUrl' | 'logoIconUrl' | 'favIconUrl';
   title: () => string;
   hint: () => string;
+};
+
+type SubmittedAppearance = {
+  values: PlatformAppearanceSchema;
+  images: BrandImages;
 };
 
 type AppearanceSectionProps = {

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   invalidate: vi.fn(async (_filters: unknown) => undefined),
   saving: Promise.resolve() as Promise<unknown>,
   runOrShowLockedDialog: vi.fn(),
+  blocker: { state: 'unblocked', proceed: vi.fn() },
 }));
 
 vi.mock('i18next', () => ({
@@ -112,6 +113,11 @@ vi.mock('@/components/ui/input', () => {
   Input.displayName = 'Input';
   return { Input };
 });
+
+vi.mock('@/components/custom/leave-without-saving', () => ({
+  useWarnBeforeLosingChanges: () => state.blocker,
+  LeaveWithoutSavingDialog: () => null,
+}));
 
 vi.mock('@/components/custom/color-picker', () => ({
   ColorPicker: ({ value, onChange }: ColorPickerMockProps) => (
@@ -253,11 +259,35 @@ describe('AppearanceSection', () => {
     state.brandColor = '#6e41e2';
     state.themeColors = null;
     state.statusColors = {};
+    state.blocker = { state: 'unblocked', proceed: vi.fn() };
   });
 
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  it('keeps an edit made during a save unsaved and stays on the page', async () => {
+    let finishSave = () => undefined as void;
+    state.update.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishSave = () => resolve(undefined);
+      }),
+    );
+    await render();
+    await type({ selector: '#name', value: 'Contoso' });
+    await act(async () => {
+      submitButton().click();
+    });
+    state.blocker = { state: 'blocked', proceed: vi.fn() };
+    await type({ selector: '#name', value: 'Contoso Ltd' });
+    await act(async () => {
+      finishSave();
+      await state.saving;
+    });
+    expect(sentFields().name).toBe('Contoso');
+    expect(hasUnsavedNotice()).toBe(true);
+    expect(state.blocker.proceed).not.toHaveBeenCalled();
   });
 
   it('saves a name change on a platform with a legacy colour, without sending the colour', async () => {

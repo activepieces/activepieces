@@ -8,6 +8,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate } from 'react-router-dom';
 
@@ -19,12 +20,18 @@ import {
   SettingsPanel,
   SettingsRow,
   adminPageResources,
+  useSaveBarGuard,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  internalErrorMessage,
+  internalErrorToast,
+} from '@/components/ui/sonner';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
+import { apiErrors } from '@/lib/api-errors';
 
 import { TelemetrySection } from './telemetry-section';
 
@@ -75,26 +82,49 @@ const ConfigurationsContent = ({
     form.formState.defaultValues?.isProductTelemetryEnabled !==
     saved.isProductTelemetryEnabled;
 
+  const reloading = useRef(false);
+
   const { mutate: saveConfiguration, isPending } = useMutation({
     mutationFn: (values: PlatformConfigurationSettings) =>
       platformConfigurationApi.update(values),
     onSuccess: async (saved) => {
       const productAnalyticsChanged = willReload(saved);
+      if (productAnalyticsChanged) {
+        reloading.current = true;
+      }
       form.reset(toFormValues(saved));
       await queryClient.invalidateQueries({
         queryKey: platformConfigurationHooks.queryKey,
       });
-      if (productAnalyticsChanged) {
-        window.location.reload();
+      if (productAnalyticsChanged && !leaveGuard.left()) {
+        leaveGuard.reload();
+        return;
       }
+      leaveGuard.leaveIfWaiting();
+    },
+    onError: (error) => {
+      if (leaveGuard.left()) {
+        internalErrorToast({ error, title: t("Couldn't save changes") });
+        return;
+      }
+      form.setError('root.serverError', {
+        type: 'manual',
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
+      });
     },
     meta: {
-      errorTitle: t("Couldn't save changes"),
       success: (_: never, saved: PlatformConfiguration) => ({
         verb: 'saved',
-        name: willReload(saved) ? '' : t('Configurations'),
+        name:
+          willReload(saved) && !leaveGuard.left() ? '' : t('Configurations'),
       }),
     },
+  });
+
+  const leaveGuard = useSaveBarGuard({
+    dirty: form.formState.isDirty,
+    saving: isPending,
+    standDown: reloading,
   });
 
   return (
@@ -110,6 +140,8 @@ const ConfigurationsContent = ({
               width="content"
               dirty={form.formState.isDirty}
               saving={isPending}
+              error={form.formState.errors.root?.serverError?.message}
+              leaveGuard={leaveGuard}
               onDiscard={() => form.reset()}
             />
           }

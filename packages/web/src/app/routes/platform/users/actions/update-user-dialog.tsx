@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { platformUserApi } from '@/api/platform-user-api';
 import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,6 +28,7 @@ import {
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { RoleSelector } from '@/features/members';
 import { userInvitationApi } from '@/features/members/api/user-invitation';
 import { InvitedProjectSelect } from '@/features/members/components/invite-user/invited-project-select';
@@ -91,7 +93,7 @@ export const UpdateUserDialog = ({
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message: apiErrors.userFacingMessage(error, t("Couldn't change role")),
+        message: apiErrors.userFacingMessage(error, internalErrorMessage()),
       });
     },
   });
@@ -116,16 +118,26 @@ export const UpdateUserDialog = ({
     mutate(values);
   };
 
+  const changeOpen = (nextOpen: boolean) => {
+    if (isPending) {
+      return;
+    }
+    form.reset({
+      role,
+      externalId,
+      projectId: undefined,
+      projectRole: undefined,
+    });
+    setOpen(nextOpen);
+  };
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(open) => {
-        form.reset();
-        setOpen(open);
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className={adminLayout.dialog.sm}>
+      <DialogContent
+        className={adminLayout.dialog.sm}
+        showCloseButton={!isPending}
+      >
         <DialogHeader>
           <DialogTitle>{t('Update User Role')}</DialogTitle>
         </DialogHeader>
@@ -184,20 +196,22 @@ export const UpdateUserDialog = ({
               )}
             />
 
-            {form?.formState?.errors?.root?.serverError && (
-              <FormMessage>
-                {form.formState.errors.root.serverError.message}
-              </FormMessage>
+            {form.formState.errors.root?.serverError && (
+              <FailureAlert
+                title={t("Couldn't save user")}
+                reason={form.formState.errors.root.serverError.message}
+              />
             )}
           </form>
         </Form>
         <DialogFooter>
           <Button
             variant={'outline'}
+            disabled={isPending}
             onClick={(e) => {
               e.stopPropagation();
               e.preventDefault();
-              setOpen(false);
+              changeOpen(false);
             }}
           >
             {t('Cancel')}
@@ -205,6 +219,7 @@ export const UpdateUserDialog = ({
           <Button
             disabled={isPending}
             loading={isPending}
+            loadingText={t('Saving…')}
             {...adminControl(AdminControl.USERS_EDIT_SUBMIT)}
             onClick={(e) => {
               e.stopPropagation();
