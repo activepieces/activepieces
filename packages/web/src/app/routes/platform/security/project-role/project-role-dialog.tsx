@@ -411,48 +411,50 @@ function RoleDialogBody({
         </Tabs>
       )}
 
-      <footer className="flex min-h-15 shrink-0 flex-wrap items-center justify-end gap-x-6 gap-y-2 border-t px-6 py-3">
-        {saveError ? (
+      <footer className="flex min-h-15 shrink-0 flex-col gap-4 border-t px-6 py-3">
+        {saveError && (
           <FailureAlert
             title={
               isCreate ? t("Couldn't create role") : t("Couldn't save role")
             }
             reason={saveError}
-            className="min-w-0 basis-full sm:w-auto sm:flex-1 sm:basis-auto"
           />
-        ) : footerNote ? (
-          <p className="min-w-0 basis-full text-xs text-gray-11 sm:flex-1 sm:basis-auto">
-            {footerNote}
-          </p>
-        ) : (
-          <span className="hidden sm:block sm:flex-1" />
         )}
-        {showsActions && (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isSaving}
-              onClick={isCreate ? onClose : cancelEdit}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={!canSubmit}
-              loading={isSaving}
-              onClick={submit}
-              {...adminControl(
-                isCreate
-                  ? AdminControl.ROLES_NEW_SUBMIT
-                  : AdminControl.ROLES_EDIT_SUBMIT,
-              )}
-            >
-              {lockedFeature.locked && <LockedGem />}
-              {isCreate ? t('Create role') : t('Save changes')}
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+          {!saveError && footerNote ? (
+            <p className="min-w-0 basis-full text-xs text-gray-11 sm:flex-1 sm:basis-auto">
+              {footerNote}
+            </p>
+          ) : (
+            <span className="hidden sm:block sm:flex-1" />
+          )}
+          {showsActions && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={isCreate ? onClose : cancelEdit}
+              >
+                {t('Cancel')}
+              </Button>
+              <Button
+                type="button"
+                disabled={!canSubmit}
+                loading={isSaving}
+                onClick={submit}
+                {...adminControl(
+                  isCreate
+                    ? AdminControl.ROLES_NEW_SUBMIT
+                    : AdminControl.ROLES_EDIT_SUBMIT,
+                )}
+              >
+                {lockedFeature.locked && <LockedGem />}
+                {isCreate ? t('Create role') : t('Save changes')}
+              </Button>
+            </div>
+          )}
+        </div>
       </footer>
     </>
   );
