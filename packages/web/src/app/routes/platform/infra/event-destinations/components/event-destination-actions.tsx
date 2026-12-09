@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { internalErrorMessage } from '@/components/ui/sonner';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { eventDestinationsCollectionUtils } from '../lib/event-destinations-collection';
 import { EVENT_STREAMING_PATH } from '../lib/event-streaming-path';
@@ -63,7 +63,7 @@ const EventDestinationActions = ({
             }
             onError={(error) =>
               toast.error(t('Error'), {
-                description: api.extractServerErrorMessage(
+                description: apiErrors.userFacingMessage(
                   error,
                   internalErrorMessage(),
                 ),
