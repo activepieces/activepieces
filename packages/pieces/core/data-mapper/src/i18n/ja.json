@@ -1,10 +1,10 @@
 {
-  "Reshape data from earlier steps into a new object.": "以前のステップのデータを新しいオブジェクトに再構成します。",
+  "Reshape data from earlier steps into a new object.": "前のステップのデータを、新しいオブジェクトの形に組み替えます。",
   "Advanced Mapping": "高度なマッピング",
-  "Rename, pick or nest fields from earlier steps into one object.": "以前のステップからフィールドの名前を変更、選択、またはネストして1つのオブジェクトにします。",
+  "Rename, pick or nest fields from earlier steps into one object.": "前のステップの項目の名前を変えたり、選んだり、入れ子にしたりして、1つのオブジェクトにまとめます。",
   "Markdown": "Markdown",
   "Mapping": "マッピング",
-  "This step returns the object below, with inserted values filled in.": "このステップは、挿入された値が埋め込まれた下のオブジェクトを返します。",
-  "Keys become output fields. Put inserted text values in \"quotes\".": "キーは出力フィールドになります。挿入されたテキスト値は「引用符」で囲んでください。",
-  "Data Mapper": "Data Mapper"
+  "This step returns the object below, with inserted values filled in.": "このステップは、下のオブジェクトに挿入した値を入れて返します。",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "キーが出力の項目名になります。挿入した値がテキストのときは、\"quotes\" のようにダブルクォーテーションで囲んでください。",
+  "Data Mapper": "データの組み替え"
 }
