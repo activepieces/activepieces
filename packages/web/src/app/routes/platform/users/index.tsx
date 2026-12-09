@@ -4,6 +4,7 @@ import {
   PlatformUserListItem,
   PlatformUserListStatus,
   UserStatus,
+  UserWithMetaInformation,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
@@ -139,16 +140,21 @@ export default function UsersPage() {
       },
     });
 
-  const handleDelete = (id: string, isInvitation: boolean) =>
-    isInvitation ? deleteInvitation(id) : deleteUser(id);
+  const handleDelete = (row: UserRowData) =>
+    row.type === 'invitation'
+      ? deleteInvitation({ id: row.id, email: row.data.email })
+      : deleteUser({ id: row.data.id, email: row.data.email });
 
-  const handleToggleStatus = (userId: string, currentStatus: UserStatus) => {
+  const handleToggleStatus = ({
+    id,
+    email,
+    status,
+  }: UserWithMetaInformation) => {
     updateUserStatus({
-      userId,
+      id,
+      email,
       status:
-        currentStatus === UserStatus.ACTIVE
-          ? UserStatus.INACTIVE
-          : UserStatus.ACTIVE,
+        status === UserStatus.ACTIVE ? UserStatus.INACTIVE : UserStatus.ACTIVE,
     });
   };
 

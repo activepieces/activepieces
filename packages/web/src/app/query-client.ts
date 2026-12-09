@@ -6,6 +6,7 @@ import { internalErrorToast } from '@/components/ui/sonner';
 import { billingDialogHooks } from '@/features/billing';
 import { api } from '@/lib/api';
 import { errorReporting } from '@/lib/error-reporting';
+import { MutationSuccess, successToast } from '@/lib/success-toast';
 
 function isHandledSessionExpiry(error: unknown): boolean {
   if (!api.isError(error)) {
@@ -45,6 +46,9 @@ export const queryClient = new QueryClient({
     },
   }),
   mutationCache: new MutationCache({
+    onSuccess: (data, variables, _, mutation) => {
+      successToast.show({ success: mutation.meta?.success, variables, data });
+    },
     onError: (err: Error, _, __, mutation) => {
       if (!isNil(mutation.options.onError)) {
         return;
@@ -62,6 +66,10 @@ export const queryClient = new QueryClient({
 
 declare module '@tanstack/react-query' {
   interface Register {
-    mutationMeta: { errorTitle?: string; inlineError?: boolean };
+    mutationMeta: {
+      errorTitle?: string;
+      inlineError?: boolean;
+      success?: MutationSuccess;
+    };
   }
 }

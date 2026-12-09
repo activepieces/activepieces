@@ -73,9 +73,14 @@ function DeleteConnectionsDialog({
         ) : undefined
       }
       mutationFn={mutationFn}
-      entityName={t('connection')}
+      entityName={
+        connections.length > 1
+          ? t('Connections')
+          : connections[0]?.displayName ?? t('Connection')
+      }
       buttonText={t('Delete')}
       pendingText={t('Deleting…')}
+      successVerb="deleted"
       confirmDisabled={isLoading || isError}
       controlId={controlId}
       showToast

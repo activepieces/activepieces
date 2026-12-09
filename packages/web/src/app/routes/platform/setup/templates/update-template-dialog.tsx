@@ -94,6 +94,12 @@ export const UpdateTemplateDialog = ({
       onDone();
       setOpen(false);
     },
+    meta: {
+      success: (_: unknown, template: Template) => ({
+        verb: 'updated',
+        name: template.name,
+      }),
+    },
     onError: (error) => {
       form.setError('root.serverError', {
         message: templateErrors.reason(error),

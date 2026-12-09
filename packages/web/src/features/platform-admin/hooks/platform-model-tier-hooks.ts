@@ -25,6 +25,7 @@ import {
 } from '@/features/agents/ai-model/model-meta';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { apiErrors } from '@/lib/api-errors';
+import { successToast } from '@/lib/success-toast';
 
 import { aiProviderApi } from '../api/ai-provider-api';
 import { platformModelTierApi } from '../api/platform-model-tier-api';
@@ -92,11 +93,16 @@ export const platformModelTierMutations = {
           platformModelTierKeys.admin,
           (old) => upsertTier({ tiers: old ?? [], tier: created }),
         );
-        toast.success(t('Tier created'), { duration: TOAST_SUCCESS_MS });
       },
       onError: (error) =>
         toastError({ error, fallback: t('Could not create this tier') }),
       onSettled: () => settle({ queryClient }),
+      meta: {
+        success: (_: unknown, created: PlatformModelTier) => ({
+          verb: 'created',
+          name: created.name,
+        }),
+      },
     });
   },
   useUpdate: () => {
@@ -129,12 +135,18 @@ export const platformModelTierMutations = {
           (old) => upsertTier({ tiers: old ?? [], tier: updated }),
         );
         const before = context?.previous?.find((tier) => tier.id === id);
+        if (!mainModelChanged({ before, after: updated })) {
+          successToast.show({
+            success: { verb: 'saved', name: updated.name },
+            variables: undefined,
+            data: undefined,
+          });
+          return;
+        }
         toast.success(
-          mainModelChanged({ before, after: updated })
-            ? t('Everything using {tier} now runs on the new model.', {
-                tier: updated.name,
-              })
-            : t('Saved'),
+          t('Everything using {tier} now runs on the new model.', {
+            tier: updated.name,
+          }),
           { duration: TOAST_SUCCESS_MS },
         );
       },
@@ -171,30 +183,32 @@ export const platformModelTierMutations = {
           platformModelTierKeys.admin,
           tiers,
         );
-        toast.success(t('Saved'), { duration: TOAST_SUCCESS_MS });
       },
       onError: (error, _variables, context) => {
         restore({ queryClient, previous: context?.previous });
         toastError({ error, fallback: t('Could not reorder tiers') });
       },
       onSettled: () => settle({ queryClient }),
+      meta: { success: { verb: 'saved', name: t('Tier order') } },
     });
   },
   useDelete: () => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationKey: platformModelTierKeys.admin,
-      mutationFn: ({ id, replacedBy }: { id: string; replacedBy?: string }) =>
+      mutationFn: ({ id, replacedBy }: DeleteTierParams) =>
         platformModelTierApi.remove({ id, replacedBy }),
       onSuccess: (_result, { id, replacedBy }) => {
         queryClient.setQueryData<PlatformModelTier[]>(
           platformModelTierKeys.admin,
           (old) => old && removeTier({ tiers: old, id, replacedBy }),
         );
-        toast.success(t('Tier deleted'), { duration: TOAST_SUCCESS_MS });
       },
-      meta: { inlineError: true },
       onSettled: () => settle({ queryClient }),
+      meta: {
+        inlineError: true,
+        success: ({ name }: DeleteTierParams) => ({ verb: 'deleted', name }),
+      },
     });
   },
   useSetDefaultChatModel: () => {
@@ -418,6 +432,8 @@ const TIERS_STALE_MS = 30 * 1000;
 const TOAST_SUCCESS_MS = 3000;
 const TOAST_ERROR_MS = 5000;
 const KEY_MODELS_STALE_MS = 5 * 60 * 1000;
+
+type DeleteTierParams = { id: string; replacedBy?: string; name: string };
 
 type KeyModelsQueryResult = {
   data:

@@ -58,6 +58,12 @@ export const NewApiKeyDialog = ({
       setApiKey(apiKey);
       onCreate();
     },
+    meta: {
+      success: (_: unknown, apiKey: ApiKeyResponseWithValue) => ({
+        verb: 'created',
+        name: apiKey.displayName,
+      }),
+    },
   });
 
   return (

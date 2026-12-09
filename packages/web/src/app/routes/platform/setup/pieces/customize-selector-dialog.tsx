@@ -160,7 +160,10 @@ const SelectorTabsEditor = ({
   const resetMutation = platformPiecesMutations.useUpdatePieceSelectorConfig({
     platformId: platform.id,
     refetch,
-    meta: { inlineError: true },
+    meta: {
+      inlineError: true,
+      success: { verb: 'cleared', name: t('Piece selector') },
+    },
   });
 
   const updateTab = (id: string, patch: Partial<PieceSelectorTabConfig>) =>

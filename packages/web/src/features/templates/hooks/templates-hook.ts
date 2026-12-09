@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { useDebounce } from 'use-debounce';
 
 import { templatesApi } from '../api/templates-api';
@@ -94,49 +93,6 @@ export const templateKeys = {
 };
 
 export const templatesMutations = {
-  useCreateTemplate: ({
-    onDone,
-    onError,
-  }: {
-    onDone: () => void;
-    onError?: (error: Error) => void;
-  }) => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: (request: Parameters<typeof templatesApi.create>[0]) =>
-        templatesApi.create(request),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        toast.success(t('Template created successfully'), { duration: 3000 });
-        onDone();
-      },
-      onError,
-    });
-  },
-  useUpdateTemplate: ({
-    onDone,
-    onError,
-  }: {
-    onDone: () => void;
-    onError?: (error: Error) => void;
-  }) => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: ({
-        templateId,
-        request,
-      }: {
-        templateId: string;
-        request: Parameters<typeof templatesApi.update>[1];
-      }) => templatesApi.update(templateId, request),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        toast.success(t('Template updated successfully'), { duration: 3000 });
-        onDone();
-      },
-      onError,
-    });
-  },
   useBulkDeleteTemplates: ({ onSuccess }: { onSuccess: () => void }) => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -147,7 +103,13 @@ export const templatesMutations = {
         queryClient.invalidateQueries({ queryKey: templateKeys.custom });
         onSuccess();
       },
-      meta: { inlineError: true },
+      meta: {
+        inlineError: true,
+        success: (templateIds: string[]) => ({
+          verb: 'deleted',
+          name: t('templateCount', { count: templateIds.length }),
+        }),
+      },
     });
   },
 };

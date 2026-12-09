@@ -4,10 +4,10 @@ import { ApErrorParams } from '@activepieces/core-utils';
 import { isAxiosError, isCancel } from 'axios';
 import { t } from 'i18next';
 import {
+  CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
   Loader2Icon,
-  OctagonXIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
 import { Toaster as Sonner, toast, type ToasterProps } from 'sonner';
@@ -58,21 +58,16 @@ function Toaster({ ...props }: ToasterProps) {
       expand={true}
       toastOptions={{
         classNames: {
-          toast: `
-            items-start!
-            data-[type=error]:text-danger-11!
-            data-[type=warning]:text-warning-11!
-            data-[type=success]:text-success-11!
-          `,
+          toast: 'items-start!',
           icon: 'h-[1.5em]!',
         },
         descriptionClassName: 'text-gray-11!',
       }}
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
+        success: <CircleCheckIcon className="size-4 text-success-11" />,
         info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
+        warning: <TriangleAlertIcon className="size-4 text-warning-11" />,
+        error: <CircleAlertIcon className="size-4 text-danger-10" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       style={

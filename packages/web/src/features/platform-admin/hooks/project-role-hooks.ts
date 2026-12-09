@@ -48,7 +48,10 @@ export const projectRoleMutations = {
             permissions,
             type: type as never,
           });
-        } else if (mode === 'edit' && roleId) {
+        } else {
+          if (!roleId) {
+            throw new Error(t("Couldn't save role"));
+          }
           await projectRoleApi.update(roleId, { name, permissions });
         }
       },
@@ -62,19 +65,23 @@ export const projectRoleMutations = {
           duration: 3000,
         });
       },
+      meta: {
+        success: ({ mode, name }: UpsertProjectRoleParams) => ({
+          verb: mode === 'create' ? 'created' : 'updated',
+          name,
+        }),
+      },
     });
   },
   useDeleteProjectRole: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationKey: ['delete-project-role'],
       mutationFn: (name: string) => projectRoleApi.delete(name),
-      onSuccess: () => {
-        onSuccess();
-        toast.success(t('Project Role entry deleted successfully'), {
-          duration: 3000,
-        });
+      onSuccess,
+      meta: {
+        inlineError: true,
+        success: (name: string) => ({ verb: 'deleted', name }),
       },
-      meta: { inlineError: true },
     });
   },
 };

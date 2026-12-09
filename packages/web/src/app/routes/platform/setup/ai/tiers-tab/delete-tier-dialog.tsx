@@ -146,7 +146,11 @@ function DeleteTierConfirm({
       confirmDisabled={!isLast && replacement === undefined}
       controlId={AdminControl.AI_TIER_DELETE_CONFIRM}
       mutationFn={async () => {
-        await remove({ id: shownTier.id, replacedBy: replacement?.id });
+        await remove({
+          id: shownTier.id,
+          replacedBy: replacement?.id,
+          name: shownTier.name,
+        });
         queryClient
           .invalidateQueries({ queryKey: platformConfigurationHooks.queryKey })
           .catch(() => undefined);

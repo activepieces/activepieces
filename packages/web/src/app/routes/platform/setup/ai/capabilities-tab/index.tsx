@@ -196,6 +196,7 @@ function CapabilityCard({
                 errorTitle={t("Couldn't reset capability")}
                 buttonText={t('Reset')}
                 pendingText={t('Resetting…')}
+                successVerb="reset"
                 title={t('Reset {name}', { name: capabilityInfo.name })}
                 message={
                   chatProviderFallback

@@ -7,7 +7,6 @@ import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -64,11 +63,7 @@ const EmbedHostnameForm = () => {
 
   const handleSubmit = (values: GenerateEmbedSubdomainRequest) => {
     form.clearErrors('root.serverError');
-    mutate(values, {
-      onSuccess: () => {
-        toast.success(t('Domain saved'));
-      },
-    });
+    mutate(values);
   };
 
   return (
@@ -128,7 +123,6 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
 
   const handleConfirm = async () => {
     await mutateAsync({ hostname: hostnameValue.trim() });
-    toast.success(t('Domain updated'));
   };
 
   return (

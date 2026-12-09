@@ -53,9 +53,10 @@ const EventDestinationActions = ({
             errorTitle={t("Couldn't delete destination")}
             title={t('Delete destination')}
             message={t('Events will stop being sent to this destination.')}
-            entityName={t('destination')}
+            entityName={t('Destination')}
             buttonText={t('Delete')}
             pendingText={t('Deleting…')}
+            successVerb="deleted"
             showToast
             mutationFn={() =>
               eventDestinationsCollectionUtils.delete([destination.id])

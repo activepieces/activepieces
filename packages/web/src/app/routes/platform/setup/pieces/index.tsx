@@ -138,6 +138,7 @@ export const PiecesListTab = () => {
                 )}
                 <PieceActions
                   pieceName={row.original.name}
+                  displayName={row.original.displayName}
                   isEnabled={isEnabled}
                 />
                 {row.original.pieceType === PieceType.CUSTOM && (
@@ -145,8 +146,10 @@ export const PiecesListTab = () => {
                     errorTitle={t("Couldn't delete piece")}
                     buttonText={t('Delete')}
                     pendingText={t('Deleting…')}
+                    successVerb="deleted"
                     title={t('Delete {name}', { name: row.original.name })}
-                    entityName={t('Piece')}
+                    entityName={row.original.displayName}
+                    showToast
                     controlId={AdminControl.PIECES_DELETE_CONFIRM}
                     message={t(
                       'This will permanently delete this piece, all steps using it will fail.',

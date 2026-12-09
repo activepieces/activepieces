@@ -19,7 +19,6 @@ import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
@@ -216,9 +215,9 @@ function CapabilityForm({
   const saveCallbacks: SaveCallbacks = {
     onSuccess: () => {
       onSaved();
-      toast.success(t('Saved'));
       onClose();
     },
+    success: { verb: 'saved', name: capabilityInfo.name },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
