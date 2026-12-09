@@ -15,7 +15,7 @@ export const listSegmentMembersAi = createAction({
     description: 'Lists the profiles that belong to one Klaviyo segment, with the time each joined (joined_group_at), optionally only those with an exact email or joined after a date-time. Find the segment ID with List Segments. Pass next_cursor back as cursor for more. Read-only and idempotent.',
     idempotent: true,
   },
-  outputSchema: klaviyoOutputSchemas.aiProfilePage,
+  outputSchema: klaviyoOutputSchemas.aiMemberPage,
   props: {
     segment_id: klaviyoInputs.idProp({
       displayName: 'Segment ID',

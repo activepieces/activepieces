@@ -52,6 +52,8 @@ const rawProfile: OutputSchema = {
         { key: 'id', label: 'Profile ID' },
         { key: 'type', label: 'Type' },
         { key: 'attributes', label: 'Attributes', children: rawProfileAttributes },
+        { key: 'relationships', label: 'Relationships', description: 'Links to the profile\'s lists, segments and other related records.' },
+        { key: 'links', label: 'Links', description: 'API link to this profile.' },
       ],
     },
   ],
@@ -59,7 +61,18 @@ const rawProfile: OutputSchema = {
 
 const upsertProfile: OutputSchema = {
   fields: [
-    ...rawProfile.fields,
+    {
+      key: 'data',
+      label: 'Profile',
+      description: 'The Klaviyo profile record in its raw JSON:API form (main fields shown).',
+      children: [
+        { key: 'id', label: 'Profile ID' },
+        { key: 'type', label: 'Type' },
+        { key: 'attributes', label: 'Attributes', children: [...profileIdentityFields, { key: 'location', label: 'Location', children: locationFields }, { key: 'properties', label: 'Custom Properties' }] },
+        { key: 'relationships', label: 'Relationships', description: 'Links to the profile\'s lists, segments and other related records.' },
+        { key: 'links', label: 'Links', description: 'API link to this profile.' },
+      ],
+    },
     { key: 'created', label: 'Created New Profile', format: 'boolean', description: 'True when no matching profile existed and a new one was created.' },
   ],
 };
@@ -86,15 +99,16 @@ const pageFields: OutputSchemaField[] = [
 ];
 
 const aiProfilePage: OutputSchema = {
+  fields: [{ key: 'items', label: 'Profiles', labelKey: 'email', listItems: flatProfileFields }, ...pageFields],
+};
+
+const aiMemberPage: OutputSchema = {
   fields: [
     {
       key: 'items',
-      label: 'Profiles',
+      label: 'Members',
       labelKey: 'email',
-      listItems: [
-        ...flatProfileFields,
-        { key: 'joined_group_at', label: 'Joined At', format: 'datetime', description: 'Present only when listing list or segment members.' },
-      ],
+      listItems: [...flatProfileFields, { key: 'joined_group_at', label: 'Joined At', format: 'datetime' }],
     },
     ...pageFields,
   ],
@@ -266,6 +280,8 @@ const createList: OutputSchema = {
             { key: 'opt_in_process', label: 'Opt-in Process' },
           ],
         },
+        { key: 'relationships', label: 'Relationships', description: 'Links to the list\'s profiles, tags and flows.' },
+        { key: 'links', label: 'Links', description: 'API link to this list.' },
       ],
     },
   ],
@@ -277,6 +293,7 @@ const findListByName: OutputSchema = {
     { key: 'message', label: 'Message' },
     { key: 'lists', label: 'Lists', labelKey: 'name', listItems: listFields },
     { key: 'count', label: 'Count', format: 'number' },
+    { key: 'rawresponse', label: 'Raw Response', description: 'The matching lists, and their tags when requested, in Klaviyo\'s JSON:API form.' },
   ],
 };
 
@@ -302,6 +319,7 @@ const findProfile: OutputSchema = {
       ],
     },
     { key: 'count', label: 'Count', format: 'number' },
+    { key: 'raw_response', label: 'Raw Response', description: 'The matching profiles in Klaviyo\'s JSON:API form.' },
   ],
 };
 
@@ -350,6 +368,7 @@ export const klaviyoOutputSchemas = {
   upsertProfile,
   aiProfile,
   aiProfilePage,
+  aiMemberPage,
   aiListPage,
   aiList,
   aiSegmentPage,

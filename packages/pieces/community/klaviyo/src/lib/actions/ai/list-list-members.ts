@@ -15,7 +15,7 @@ export const listListMembersAi = createAction({
     description: 'Lists the profiles that belong to one Klaviyo list, with the time each joined (joined_group_at), optionally only those with an exact email or joined after a date-time. Find the list ID with List Lists or Find List by Name. Pass next_cursor back as cursor for more. Read-only and idempotent.',
     idempotent: true,
   },
-  outputSchema: klaviyoOutputSchemas.aiProfilePage,
+  outputSchema: klaviyoOutputSchemas.aiMemberPage,
   props: {
     list_id: klaviyoInputs.idProp({
       displayName: 'List ID',
