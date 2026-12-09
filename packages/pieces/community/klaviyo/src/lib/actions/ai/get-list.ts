@@ -8,7 +8,7 @@ import { klaviyoOutputSchemas } from '../../common/output-schemas';
 export const getListAi = createAction({
   auth: klaviyoAuth,
   name: 'get_list_ai',
-  classification: 'SEARCH',
+  classification: 'READ',
   displayName: 'Get List',
   description: 'Get one Klaviyo list with its member count.',
   audience: 'ai',

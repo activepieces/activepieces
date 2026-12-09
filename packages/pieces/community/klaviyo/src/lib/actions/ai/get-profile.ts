@@ -29,7 +29,7 @@ export const getProfileAi = createAction({
     }),
     include_memberships: klaviyoInputs.yesNoProp({
       displayName: 'Include Memberships',
-      description: '"yes" adds list_ids and segment_ids (up to 1000 each). Omit for no.',
+      description: '"yes" adds list_ids and segment_ids; the step fails if either passes 1000. Omit for no.',
     }),
   },
   async run({ auth, propsValue }) {

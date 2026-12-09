@@ -12,12 +12,12 @@ export const listListsAi = createAction({
   description: 'List Klaviyo lists, one page at a time.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Lists Klaviyo lists (up to 10 per page) with their IDs, optionally only those with a given whole name (letter case ignored). Use to discover list IDs; pass next_cursor back as cursor for more. For member counts use Get List. Read-only and idempotent.',
+    description: 'Lists Klaviyo lists (up to 10 per page) with their IDs, optionally only those with a given whole name. Use to discover list IDs; pass next_cursor back as cursor for more. For member counts use Get List. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.aiListPage,
   props: {
-    name: Property.ShortText({ displayName: 'Name', description: 'Whole list name to match; letter case is ignored.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Whole list name to match.', required: false }),
     page_size: klaviyoInputs.pageSizeProp({ max: 10, defaultValue: 10 }),
     cursor: klaviyoInputs.cursorProp(),
   },

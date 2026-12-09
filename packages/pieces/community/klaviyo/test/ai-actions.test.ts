@@ -12,6 +12,9 @@ import { getListAi } from '../src/lib/actions/ai/get-list';
 import { listListMembersAi } from '../src/lib/actions/ai/list-list-members';
 import { listEventsAi } from '../src/lib/actions/ai/list-events';
 import { listSegmentsAi } from '../src/lib/actions/ai/list-segments';
+import { listListsAi } from '../src/lib/actions/ai/list-lists';
+import { listMetricsAi } from '../src/lib/actions/ai/list-metrics';
+import { listSegmentMembersAi } from '../src/lib/actions/ai/list-segment-members';
 import { klaviyoOutputSchemas } from '../src/lib/common/output-schemas';
 
 function stub({ replies }: { replies: Reply[] }): Seen[] {
@@ -69,6 +72,7 @@ describe('klaviyo AI metadata', () => {
     expect(byName['track_event'].aiMetadata?.idempotent).toBe(false);
     expect(byName['list_events_ai'].classification).toBe('SEARCH');
     expect(byName['get_profile_ai'].classification).toBe('READ');
+    expect(byName['get_list_ai'].classification).toBe('READ');
   });
 
   test('qa: minimumSupportedRelease is at least the 0.88.2 floor for ai atomics and Custom API Call', () => {
@@ -199,6 +203,29 @@ describe('klaviyo AI actions', () => {
     stub({ replies: [{ status: 200, body: { data: [{ type: 'profile', id: 'P1', attributes: { joined_group_at: '2026-01-01T00:00:00+00:00' } }] } }] });
     const result = await listListMembersAi.run(context({ propsValue: { list_id: 'L1' } }));
     expect(result.items[0]).toMatchObject({ id: 'P1', joined_group_at: '2026-01-01T00:00:00+00:00' });
+  });
+
+  test('list lists filters by whole name, sends the page size and returns the cursor shape', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'list', id: 'L1', attributes: { name: 'VIP' } }], links: { next: 'https://a.klaviyo.com/api/lists?page%5Bcursor%5D=n2' } } }] });
+    const result = await listListsAi.run(context({ propsValue: { name: 'VIP', page_size: 5 } }));
+    expect(seen[0].url.pathname).toBe('/api/lists');
+    expect(seen[0].url.searchParams.get('filter')).toBe('equals(name,"VIP")');
+    expect(seen[0].url.searchParams.get('page[size]')).toBe('5');
+    expect(result).toMatchObject({ items: [{ id: 'L1', name: 'VIP' }], next_cursor: 'n2', has_more: true });
+  });
+
+  test('list metrics filters by integration and maps the integration fields', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'metric', id: 'M1', attributes: { name: 'Placed Order', created: 'c', updated: 'u', integration: { name: 'Shopify', category: 'eCommerce', id: 'x' } } }] } }] });
+    const result = await listMetricsAi.run(context({ propsValue: { integration_name: 'Shopify' } }));
+    expect(seen[0].url.searchParams.get('filter')).toBe('equals(integration.name,"Shopify")');
+    expect(result.items).toEqual([{ id: 'M1', name: 'Placed Order', created: 'c', updated: 'u', integration: { name: 'Shopify', category: 'eCommerce' } }]);
+  });
+
+  test('list segment members reads the encoded segment path', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'profile', id: 'P1', attributes: { email: 'a@b.com', joined_group_at: '2026-01-01T00:00:00+00:00' } }] } }] });
+    const result = await listSegmentMembersAi.run(context({ propsValue: { segment_id: 'S/1' } }));
+    expect(seen[0].url.pathname).toBe('/api/segments/S%2F1/profiles');
+    expect(result.items[0]).toMatchObject({ id: 'P1', email: 'a@b.com', joined_group_at: '2026-01-01T00:00:00+00:00' });
   });
 
   test('list events maps relationships to string ids', async () => {
