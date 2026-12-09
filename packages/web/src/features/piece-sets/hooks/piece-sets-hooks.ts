@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { runEach } from '@/lib/run-each';
 
 import { pieceSetsApi } from '../api/piece-sets-api';
 
@@ -157,29 +158,22 @@ export const pieceSetMutations = {
       },
     });
   },
-  useAssignProjects: () => {
+  useSaveProjects: () => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) =>
-        pieceSetsApi.assignProjects(id, { projectIds }),
-      onSuccess: (_, { id }) => {
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
-        queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
-        pieceCacheUtils.invalidatePieceCaches(queryClient);
-        projectCollectionUtils.refetchProjects();
-      },
-      meta: { errorTitle: t("Couldn't save changes") },
-    });
-  },
-  useBulkRemoveProjects: () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) =>
-        Promise.all(
-          projectIds.map((projectId) =>
-            pieceSetsApi.removeProject(id, projectId),
-          ),
+      mutationFn: ({ id, added, removed }: SaveProjectsParams) =>
+        runEach(
+          [
+            ...(added.length > 0 ? [{ projectIds: added, assign: true }] : []),
+            ...removed.map((projectId) => ({
+              projectIds: [projectId],
+              assign: false,
+            })),
+          ],
+          ({ projectIds, assign }) =>
+            assign
+              ? pieceSetsApi.assignProjects(id, { projectIds })
+              : pieceSetsApi.removeProject(id, projectIds[0]),
         ),
       onSettled: (_, __, { id }) => {
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
@@ -224,4 +218,10 @@ type PieceSetsPageParams = {
   cursor?: string;
   limit?: number;
   name?: string;
+};
+
+type SaveProjectsParams = {
+  id: string;
+  added: string[];
+  removed: string[];
 };

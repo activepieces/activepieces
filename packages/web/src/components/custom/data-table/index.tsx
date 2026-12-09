@@ -117,7 +117,7 @@ export type DataTableFilters<Keys extends string> = DataTableFilterProps & {
 export type BulkAction<TData extends DataWithId> = {
   render: (
     selectedRows: RowDataWithActions<TData>[],
-    resetSelection: () => void,
+    resetSelection: (keepIds?: string[]) => void,
   ) => React.ReactNode;
 };
 
@@ -329,8 +329,16 @@ export function DataTable<
     );
   }, [deletedRows]);
 
-  const resetSelection = () => {
-    table.toggleAllRowsSelected(false);
+  // keepIds only survive a refetch if the caller passes getRowId; the default apId() gives rows new ids.
+  const resetSelection = (keepIds: string[] = []) => {
+    table.setRowSelection(
+      Object.fromEntries(
+        table
+          .getCoreRowModel()
+          .rows.filter((row) => keepIds.some((id) => id === row.original.id))
+          .map((row) => [row.id, true]),
+      ),
+    );
   };
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);

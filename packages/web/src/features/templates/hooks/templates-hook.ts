@@ -10,6 +10,8 @@ import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 
+import { runEach, RunEachResult } from '@/lib/run-each';
+
 import { templatesApi } from '../api/templates-api';
 
 export const templatesHooks = {
@@ -93,21 +95,27 @@ export const templateKeys = {
 };
 
 export const templatesMutations = {
-  useBulkDeleteTemplates: ({ onSuccess }: { onSuccess: () => void }) => {
+  useBulkDeleteTemplates: ({
+    onSuccess,
+  }: {
+    onSuccess: (result: RunEachResult<Template, void>) => void;
+  }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async (templateIds: string[]) => {
-        await Promise.all(templateIds.map((id) => templatesApi.delete(id)));
-      },
-      onSuccess: () => {
+      mutationFn: (templates: Template[]) =>
+        runEach(templates, (template) => templatesApi.delete(template.id)),
+      onSuccess: (result) => {
         queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        onSuccess();
+        onSuccess(result);
       },
       meta: {
         inlineError: true,
-        success: (templateIds: string[]) => ({
+        success: (_: never, result: RunEachResult<Template, void>) => ({
           verb: 'deleted',
-          name: t('templateCount', { count: templateIds.length }),
+          name:
+            result.failed.length > 0 || result.done.length === 0
+              ? ''
+              : t('templateCount', { count: result.done.length }),
         }),
       },
     });

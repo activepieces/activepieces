@@ -4,6 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
 import { useMemo } from 'react';
+import { Trans } from 'react-i18next';
 
 import {
   AdminDataTable,
@@ -32,6 +33,10 @@ import {
 } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import {
+  bulkDeleteFailureToast,
+  sharedFailureReason,
+} from '@/lib/bulk-delete-failure-toast';
 
 import { sampleData } from '../../sample-data';
 
@@ -55,7 +60,28 @@ const PlatformTemplatesPage = () => {
   };
 
   const bulkDeleteMutation = templatesMutations.useBulkDeleteTemplates({
-    onSuccess: () => refetch(),
+    onSuccess: (result) => {
+      refetch();
+      if (result.done.length === 0) {
+        return;
+      }
+      if (result.failed.length > 0) {
+        bulkDeleteFailureToast({
+          title: (
+            <Trans
+              i18nKey="<b>{failed} of {total} templates</b> couldn't be deleted"
+              values={{
+                failed: result.failed.length,
+                total: result.done.length + result.failed.length,
+              }}
+              components={{ b: <span className="font-semibold" /> }}
+            />
+          ),
+          failed: result.failed,
+        });
+        return;
+      }
+    },
   });
 
   const columnsWithCheckbox: ColumnDef<RowDataWithActions<Template>>[] = [
@@ -132,7 +158,7 @@ const PlatformTemplatesPage = () => {
       {
         render: (
           selectedRows: RowDataWithActions<Template>[],
-          resetSelection: () => void,
+          resetSelection: (keepIds?: string[]) => void,
         ) => (
           <div onClick={(e) => e.stopPropagation()}>
             <ConfirmationDeleteDialog
@@ -146,10 +172,14 @@ const PlatformTemplatesPage = () => {
               entityName={t('Templates')}
               controlId={AdminControl.TEMPLATES_DELETE_CONFIRM}
               mutationFn={async () => {
-                await bulkDeleteMutation.mutateAsync(
-                  selectedRows.map((row) => row.id),
+                const result = await bulkDeleteMutation.mutateAsync(
+                  selectedRows,
                 );
-                resetSelection();
+                if (result.done.length === 0 && result.failed.length > 0) {
+                  const reason = sharedFailureReason(result.failed);
+                  throw reason ? new Error(reason) : result.failed[0].error;
+                }
+                resetSelection(result.failed.map(({ item }) => item.id));
               }}
             >
               {selectedRows.length > 0 && (

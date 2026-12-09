@@ -17,6 +17,8 @@ function DeleteConnectionsDialog({
   open,
   onOpenChange,
   controlId,
+  showToast = true,
+  errorTitle,
   children,
 }: DeleteConnectionsDialogProps) {
   const {
@@ -83,7 +85,8 @@ function DeleteConnectionsDialog({
       successVerb="deleted"
       confirmDisabled={isLoading || isError}
       controlId={controlId}
-      showToast
+      showToast={showToast}
+      errorTitle={errorTitle}
     >
       {children}
     </ConfirmationDeleteDialog>
@@ -100,5 +103,7 @@ type DeleteConnectionsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   controlId?: AdminControl;
+  showToast?: boolean;
+  errorTitle?: string;
   children?: React.ReactNode;
 };
