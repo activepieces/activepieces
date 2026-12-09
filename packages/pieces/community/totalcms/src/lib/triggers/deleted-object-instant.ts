@@ -9,15 +9,15 @@ export const deletedObjectInstantTrigger = createTrigger({
   name: 'deleted_object_instant',
   classification: 'READ',
   displayName: 'Deleted Object (Instant)',
-  description: 'Triggers as soon as an object is deleted from one of the collections you pick. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers as soon as an object is deleted from one of the collections you pick. Requires Total CMS Pro, 3.7.0 or later.',
   aiMetadata: {
     description:
-      'Fires once for each object deleted from a Total CMS collection, with the fields it had just before it was deleted. The site must support event webhooks and the API key must allow the Webhooks endpoint.',
+      'Fires once for each object deleted from a Total CMS collection, with the fields it had just before it was deleted. The site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
-    send_during_save: totalcmsProps.sendDuringSave(),
+    send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
   },
   sampleData: totalcmsSamples.object,
   async onEnable(context) {
@@ -28,7 +28,7 @@ export const deletedObjectInstantTrigger = createTrigger({
       name: 'Deleted Object',
       events: [totalcmsWebhooks.DELETED],
       collections: context.propsValue.collections ?? [],
-      instant: context.propsValue.send_during_save === true,
+      instant: context.propsValue.send_through_job_queue !== true,
     });
   },
   async onDisable(context) {

@@ -10,15 +10,15 @@ export const publishedBlogPostInstantTrigger = createTrigger({
   name: 'published_blog_post_instant',
   classification: 'READ',
   displayName: 'Blog Post Published (Instant)',
-  description: 'Triggers as soon as a blog post goes live: created as published, or changed from draft to published. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers as soon as a blog post goes live: created as published, or changed from draft to published. Requires Total CMS Pro, 3.7.0 or later.',
   aiMetadata: {
     description:
-      'Fires once when a post in a Total CMS blog collection becomes public: either it is created with Draft off, or an existing draft is saved with Draft off. Gives the full post (content included). Later edits to a published post do not fire. The site must support event webhooks and the API key must allow the Webhooks endpoint.',
+      'Fires once when a post in a Total CMS blog collection becomes public: either it is created with Draft off, or an existing draft is saved with Draft off. Gives the full post (content included). Later edits to a published post do not fire. The site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     collections: totalcmsProps.collections({ displayName: 'Blogs', description: 'The blog collections to watch.', required: true, schemas: ['blog'] }),
-    send_during_save: totalcmsProps.sendDuringSave(),
+    send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
   },
   sampleData: totalcmsSamples.blogPost,
   outputSchema: totalcmsOutputSchemas.blogPost,
@@ -34,7 +34,7 @@ export const publishedBlogPostInstantTrigger = createTrigger({
       name: 'Blog Post Published',
       events: [totalcmsWebhooks.CREATED, totalcmsWebhooks.UPDATED],
       collections: blogs,
-      instant: context.propsValue.send_during_save === true,
+      instant: context.propsValue.send_through_job_queue !== true,
     });
   },
   async onDisable(context) {

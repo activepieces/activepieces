@@ -17,14 +17,14 @@ export const totalcmsProps = {
   schemaField,
   automation,
   automationIdText,
-  sendDuringSave,
+  sendThroughJobQueue,
 };
 
-function sendDuringSave() {
+function sendThroughJobQueue() {
   return Property.Checkbox({
-    displayName: 'Send Without Waiting',
+    displayName: 'Send Through Job Queue',
     description:
-      'Off: Total CMS sends the event when its job queue next runs, usually within a minute. On: Total CMS sends it at once, as part of the request that caused it, and does not need the job queue; that request then waits up to 2 seconds for this flow to answer.',
+      'Off: Total CMS sends the event at once, as part of the request that caused it; that request waits up to 2 seconds for this flow to answer. On: Total CMS sends it when its job queue next runs, so a save never waits. The job queue must then run on a schedule, and the event arrives later.',
     required: false,
     defaultValue: false,
   });
@@ -289,8 +289,11 @@ function objectLabel(item: Record<string, unknown>): string {
 
 function errorPlaceholder({ error, what }: { error: unknown; what: string }): string {
   const status = totalcmsHelpers.statusOf(error);
-  if (status === 401 || status === 403) {
-    return `Total CMS refused to list ${what}. Check the API key and its allowed endpoints.`;
+  if (status === 401) {
+    return `Total CMS does not know the API key. Check the key of the connection.`;
+  }
+  if (status === 403) {
+    return `Total CMS refused to list ${what}. Check the methods and endpoints the API key allows.`;
   }
   if (status === 404) {
     return `Could not find ${what}. Check the collection still exists.`;

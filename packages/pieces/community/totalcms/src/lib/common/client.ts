@@ -518,14 +518,25 @@ async function createWebhook({
     return { id: webhook['id'], secret: webhook['secret'] };
   } catch (error) {
     const status = statusOf(error);
+    const detail = error instanceof TotalCmsApiError ? vendorMessage(error.responseBody) : '';
     if (status === 404 || status === 405) {
       throw new Error(
-        'This Total CMS site does not support event webhooks. Update Total CMS to a version that has them, or use the trigger without "(Instant)" in its name.',
+        'This Total CMS site does not support event webhooks. They require Total CMS Pro, 3.7.0 or later. Update Total CMS; until then, the New Object, Updated Object and New Blog Post triggers check on a schedule and work without them.',
       );
     }
     if (status === 401) {
       throw new Error(
-        'Total CMS refused the API key. Check that the key is valid and allows the Webhooks endpoint with the GET, POST and DELETE methods (Utilities > API Keys).',
+        'Total CMS does not know this API key. Check that the key of the connection was copied in full and has not been deleted (Utilities > API Keys).',
+      );
+    }
+    if (status === 403) {
+      throw new Error(
+        `Total CMS refused to register the webhook: ${detail} The API key must allow the Webhooks endpoint with the GET, POST and DELETE methods and GET on each collection it watches (Utilities > API Keys), and the site needs the Pro edition.`,
+      );
+    }
+    if (status === 400 && /public internet|cannot be reached/.test(detail)) {
+      throw new Error(
+        `Total CMS cannot send events to this Activepieces address: ${detail}. Total CMS only calls addresses on the public internet. When Activepieces runs on your own network, the site owner can allow its host with webhooks.allowHosts in the Total CMS configuration file.`,
       );
     }
     throw error;

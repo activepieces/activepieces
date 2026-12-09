@@ -63,10 +63,16 @@ API keys need the Pro edition of Total CMS (local development domains such as lo
       return { valid: true };
     } catch (e) {
       const status = errorStatus(e);
-      if (status === 401 || status === 403) {
+      if (status === 401) {
         return {
           valid: false,
-          error: 'Total CMS rejected the API key. Check the key and that it allows GET requests.',
+          error: `Total CMS did not accept the API key${errorDetail(e)}. Check that it was copied in full and has not been deleted (Utilities > API Keys).`,
+        };
+      }
+      if (status === 403) {
+        return {
+          valid: false,
+          error: `Total CMS knows the API key but refused the request${errorDetail(e)}. Check that the key allows GET on Collections (Utilities > API Keys).`,
         };
       }
       if (status === 404) {
@@ -94,6 +100,17 @@ function errorStatus(error: unknown): number | undefined {
   }
   const status: unknown = Reflect.get(response, 'status');
   return typeof status === 'number' ? status : undefined;
+}
+
+function errorDetail(error: unknown): string {
+  if (error === null || typeof error !== 'object') {
+    return '';
+  }
+  const response: unknown = Reflect.get(error, 'response');
+  const body: unknown = response === null || typeof response !== 'object' ? undefined : Reflect.get(response, 'body');
+  const failure: unknown = body === null || typeof body !== 'object' ? undefined : Reflect.get(body, 'error');
+  const message: unknown = failure === null || typeof failure !== 'object' ? undefined : Reflect.get(failure, 'message');
+  return typeof message === 'string' && message.trim() !== '' ? `: ${message.trim().replace(/\.$/, '')}` : '';
 }
 
 function hasDataList(body: unknown): boolean {

@@ -9,15 +9,15 @@ export const updatedObjectInstantTrigger = createTrigger({
   name: 'updated_object_instant',
   classification: 'READ',
   displayName: 'Updated Object (Instant)',
-  description: 'Triggers as soon as an object in one of the collections you pick is changed. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers as soon as an object in one of the collections you pick is changed. Requires Total CMS Pro, 3.7.0 or later.',
   aiMetadata: {
     description:
-      'Fires each time an object in a Total CMS collection is saved with changes, with its current fields. Every save gives its own event; new and deleted objects do not. Works for any collection, but the site must support event webhooks and the API key must allow the Webhooks endpoint.',
+      'Fires each time an object in a Total CMS collection is saved with changes, with its current fields. Every save gives its own event; new and deleted objects do not. Works for any collection, but the site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
-    send_during_save: totalcmsProps.sendDuringSave(),
+    send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
   },
   sampleData: totalcmsSamples.object,
   async onEnable(context) {
@@ -28,7 +28,7 @@ export const updatedObjectInstantTrigger = createTrigger({
       name: 'Updated Object',
       events: [totalcmsWebhooks.UPDATED],
       collections: context.propsValue.collections ?? [],
-      instant: context.propsValue.send_during_save === true,
+      instant: context.propsValue.send_through_job_queue !== true,
     });
   },
   async onDisable(context) {

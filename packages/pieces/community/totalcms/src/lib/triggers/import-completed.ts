@@ -11,15 +11,15 @@ export const importCompletedTrigger = createTrigger({
   name: 'import_completed',
   classification: 'READ',
   displayName: 'Import Completed',
-  description: 'Triggers when an import into one of the collections you pick finishes. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers when an import into one of the collections you pick finishes. Requires Total CMS Pro, 3.7.0 or later.',
   aiMetadata: {
     description:
-      'Fires once when an import into a Total CMS collection finishes, with how many objects it wrote and the IDs it created and updated. An import does not fire the New Object or Updated Object triggers. The site must support event webhooks and the API key must allow the Webhooks endpoint.',
+      'Fires once when an import into a Total CMS collection finishes, with how many objects it wrote and the IDs it created and updated. An import does not fire the New Object or Updated Object triggers. The site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
-    send_during_save: totalcmsProps.sendDuringSave(),
+    send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
   },
   sampleData: totalcmsSamples.importCompleted,
   async onEnable(context) {
@@ -30,7 +30,7 @@ export const importCompletedTrigger = createTrigger({
       name: 'Import Completed',
       events: [EVENT],
       collections: context.propsValue.collections ?? [],
-      instant: context.propsValue.send_during_save === true,
+      instant: context.propsValue.send_through_job_queue !== true,
     });
   },
   async onDisable(context) {

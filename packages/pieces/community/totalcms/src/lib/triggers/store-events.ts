@@ -12,13 +12,13 @@ function storeTrigger({ name, displayName, event, when, records, sampleData }: S
     name,
     classification: 'READ',
     displayName,
-    description: `Triggers when ${when}. Needs Total CMS Pro with Commerce and event webhooks.`,
+    description: `Triggers when ${when}. Requires Total CMS Pro, 3.7.0 or later, with Commerce.`,
     aiMetadata: {
-      description: `Fires once when ${when}, in a Total CMS Commerce store. Amounts are in minor units (cents). The site must support event webhooks and the API key must allow the Webhooks endpoint and reading the store's ${records} collection.`,
+      description: `Fires once when ${when}, in a Total CMS Commerce store. Amounts are in minor units (cents). The site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint and reading the store's ${records} collection.`,
     },
     type: TriggerStrategy.WEBHOOK,
     props: {
-      send_during_save: totalcmsProps.sendDuringSave(),
+      send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
     },
     sampleData,
     async onEnable(context) {
@@ -29,7 +29,7 @@ function storeTrigger({ name, displayName, event, when, records, sampleData }: S
         name: displayName,
         events: [event],
         collections: [],
-        instant: context.propsValue.send_during_save === true,
+        instant: context.propsValue.send_through_job_queue !== true,
       });
     },
     async onDisable(context) {

@@ -9,15 +9,15 @@ export const newObjectInstantTrigger = createTrigger({
   name: 'new_object_instant',
   classification: 'READ',
   displayName: 'New Object (Instant)',
-  description: 'Triggers as soon as an object is added to one of the collections you pick. Needs Total CMS Pro with event webhooks.',
+  description: 'Triggers as soon as an object is added to one of the collections you pick. Requires Total CMS Pro, 3.7.0 or later.',
   aiMetadata: {
     description:
-      'Fires once for each new object added to a Total CMS collection, with all its fields. Works for any collection, but the site must support event webhooks and the API key must allow the Webhooks endpoint. Objects added by an import are not reported.',
+      'Fires once for each new object added to a Total CMS collection, with all its fields. Works for any collection, but the site must run Total CMS Pro 3.7.0 or later and the API key must allow the Webhooks endpoint. Objects added by an import are not reported.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     collections: totalcmsProps.collections({ description: 'The collections to watch. Leave empty to watch every collection; the API key must then allow GET on All Collections.', required: false }),
-    send_during_save: totalcmsProps.sendDuringSave(),
+    send_through_job_queue: totalcmsProps.sendThroughJobQueue(),
   },
   sampleData: totalcmsSamples.object,
   async onEnable(context) {
@@ -28,7 +28,7 @@ export const newObjectInstantTrigger = createTrigger({
       name: 'New Object',
       events: [totalcmsWebhooks.CREATED],
       collections: context.propsValue.collections ?? [],
-      instant: context.propsValue.send_during_save === true,
+      instant: context.propsValue.send_through_job_queue !== true,
     });
   },
   async onDisable(context) {

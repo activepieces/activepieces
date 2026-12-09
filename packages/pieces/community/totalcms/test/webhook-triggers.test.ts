@@ -51,9 +51,9 @@ describe('instant triggers', () => {
     await newObjectInstantTrigger.onEnable(hookContext({ store }));
     expect(seen[0]).toMatchObject({ method: 'POST', url: `${SITE}/api/webhooks` });
     expect(seen[0].headers.get('x-api-key')).toBe(API_KEY);
-    expect(seen[0].json).toEqual({ name: 'New Object', url: WEBHOOK_URL, events: ['object.created'], collections: ['blog'], instant: false });
-    await newObjectInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: { collections: ['blog', 'news'], send_during_save: true } });
-    expect(seen[1].json).toMatchObject({ collections: ['blog', 'news'], instant: true });
+    expect(seen[0].json).toEqual({ name: 'New Object', url: WEBHOOK_URL, events: ['object.created'], collections: ['blog'], instant: true });
+    await newObjectInstantTrigger.onEnable({ ...hookContext({ store: memoryStore() }), propsValue: { collections: ['blog', 'news'], send_through_job_queue: true } });
+    expect(seen[1].json).toMatchObject({ collections: ['blog', 'news'], instant: false });
     await newObjectInstantTrigger.onDisable(hookContext({ store }));
     expect(seen[2]).toMatchObject({ method: 'DELETE', path: '/api/webhooks/wh_1' });
     await newObjectInstantTrigger.onDisable(hookContext({ store }));
@@ -62,7 +62,32 @@ describe('instant triggers', () => {
 
   test('a site without event webhooks gets an error that says so', async () => {
     stubFetch(() => ({ status: 404, body: {} }));
-    await expect(newObjectInstantTrigger.onEnable(hookContext({ store: memoryStore() }))).rejects.toThrow('does not support event webhooks');
+    await expect(newObjectInstantTrigger.onEnable(hookContext({ store: memoryStore() }))).rejects.toThrow(
+      'They require Total CMS Pro, 3.7.0 or later',
+    );
+  });
+
+  test.each([
+    [401, 'Invalid API key', 'Total CMS does not know this API key'],
+    [
+      403,
+      'This API key does not allow POST on this endpoint. Check its methods and endpoints in Utilities → API Keys.',
+      'Total CMS refused to register the webhook: This API key does not allow POST on this endpoint.',
+    ],
+    [
+      400,
+      "url must be reachable from the public internet: 'ap.lan' has no public address",
+      "Total CMS cannot send events to this Activepieces address: url must be reachable from the public internet: 'ap.lan' has no public address. Total CMS only calls addresses on the public internet. When Activepieces runs on your own network, the site owner can allow its host with webhooks.allowHosts",
+    ],
+    [400, "url cannot be reached: 'ap.lan' does not resolve", 'webhooks.allowHosts'],
+  ])('a %i "%s" at registration is explained', async (status, message, expected) => {
+    stubFetch(() => ({ status, body: { error: { message } } }));
+    await expect(newObjectInstantTrigger.onEnable(hookContext({ store: memoryStore() }))).rejects.toThrow(expected);
+  });
+
+  test('another 400 keeps the reason Total CMS gave', async () => {
+    stubFetch(() => ({ status: 400, body: { error: { message: 'unknown event: object.exploded' } } }));
+    await expect(newObjectInstantTrigger.onEnable(hookContext({ store: memoryStore() }))).rejects.toThrow('unknown event: object.exploded');
   });
 
   test('emits the object of a signed event and drops one signed with another secret', async () => {
@@ -106,7 +131,7 @@ describe('instant triggers', () => {
       throw new Error('order_paid is missing');
     }
     await orderPaid.onEnable(hookContext({ store }));
-    expect(seen[0].json).toEqual({ name: 'Order Paid', url: WEBHOOK_URL, events: ['order.paid'], collections: [], instant: false });
+    expect(seen[0].json).toEqual({ name: 'Order Paid', url: WEBHOOK_URL, events: ['order.paid'], collections: [], instant: true });
     const event = { event: 'order.paid', collection: 'orders', data: { orderId: 'o1', grandTotal: 4900, lines: { 'line-1': { sku: 'MUG-1', qty: 2 } } } };
     expect(await orderPaid.run(hookContext({ store, event }))).toEqual([
       { collection: 'orders', orderId: 'o1', grandTotal: 4900, lines: [{ id: 'line-1', sku: 'MUG-1', qty: 2 }] },
