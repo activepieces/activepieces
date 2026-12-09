@@ -1,11 +1,19 @@
 /**
  * @vitest-environment jsdom
  */
-import { FlowActionType, PackageType, PieceType } from '@activepieces/shared';
+import {
+  ApEnvironment,
+  FlowActionType,
+  PackageType,
+  PieceType,
+} from '@activepieces/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PieceSelectorTabType } from '@/features/pieces/stores/piece-selector-tabs-provider';
-import { PieceStepMetadataWithSuggestions } from '@/features/pieces/types';
+import {
+  PieceStepMetadataWithSuggestions,
+  StepMetadataWithSuggestions,
+} from '@/features/pieces/types';
 import { pieceSelectorPreviewUtils } from '@/features/pieces/utils/piece-selector-preview-utils';
 import { stepUtils } from '@/features/pieces/utils/step-utils';
 
@@ -29,6 +37,12 @@ const pieceStep = (pieceName: string): PieceStepMetadataWithSuggestions => ({
   suggestedTriggers: [],
 });
 
+function names(steps: StepMetadataWithSuggestions[]): string[] {
+  return steps.map((step) =>
+    step.type === FlowActionType.PIECE ? step.pieceName : step.type,
+  );
+}
+
 const SLACK = '@activepieces/piece-slack';
 const GMAIL = '@activepieces/piece-gmail';
 const NOTION = '@activepieces/piece-notion';
@@ -40,7 +54,7 @@ describe('pieceSelectorPreviewUtils.buildGroups', () => {
     pieceStep(GMAIL),
   ];
 
-  it('shows draft pins first in Explore and keeps them out of Popular', () => {
+  it('groups Explore like the builder: draft pins lead Highlights and stay out of Popular', () => {
     const groups = pieceSelectorPreviewUtils.buildGroups({
       tabType: PieceSelectorTabType.EXPLORE,
       customTabId: null,
@@ -48,16 +62,43 @@ describe('pieceSelectorPreviewUtils.buildGroups', () => {
       steps,
       pinnedPieces: [GMAIL, NOTION],
       searchQuery: '',
+      environment: ApEnvironment.PRODUCTION,
     });
-    const titles = groups.map((group) => group.title);
-    expect(titles).toEqual(['Pinned', 'Popular', 'Highlights']);
-    const names = (index: number) =>
-      groups[index].metadata.map((step) =>
-        step.type === FlowActionType.PIECE ? step.pieceName : step.type,
-      );
-    expect(names(0)).toEqual([GMAIL]);
-    expect(names(1)).toEqual([SLACK]);
-    expect(names(2)[0]).toBe(FlowActionType.ROUTER);
+    expect(groups.map((group) => group.title)).toEqual([
+      'Popular',
+      'Highlights',
+    ]);
+    expect(names(groups[0].metadata)).toEqual([SLACK]);
+    expect(names(groups[1].metadata)[0]).toBe(GMAIL);
+    expect(names(groups[1].metadata)).toContain(FlowActionType.ROUTER);
+  });
+
+  it('lists the approval pieces on the Approvals tab', () => {
+    const groups = pieceSelectorPreviewUtils.buildGroups({
+      tabType: PieceSelectorTabType.APPROVALS,
+      customTabId: null,
+      config: null,
+      steps,
+      pinnedPieces: [],
+      searchQuery: '',
+      environment: ApEnvironment.PRODUCTION,
+    });
+    expect(groups.map((group) => group.title)).toEqual(['Approvals']);
+    expect(names(groups[0].metadata)).toEqual([SLACK, GMAIL]);
+  });
+
+  it('searches every piece in one group, whatever the tab', () => {
+    const groups = pieceSelectorPreviewUtils.buildGroups({
+      tabType: PieceSelectorTabType.APPROVALS,
+      customTabId: null,
+      config: null,
+      steps,
+      pinnedPieces: [],
+      searchQuery: ' GMAIL ',
+      environment: ApEnvironment.PRODUCTION,
+    });
+    expect(groups.map((group) => group.title)).toEqual(['All']);
+    expect(names(groups[0].metadata)).toEqual([GMAIL]);
   });
 
   it('renders a draft custom tab with its sections', () => {
@@ -82,6 +123,7 @@ describe('pieceSelectorPreviewUtils.buildGroups', () => {
       steps,
       pinnedPieces: [],
       searchQuery: '',
+      environment: ApEnvironment.PRODUCTION,
     });
     expect(groups.map((group) => group.title)).toEqual(['Finance', 'Mail']);
   });
