@@ -236,6 +236,7 @@ describe('tracking', () => {
       ]),
       _id: visitorId,
       new_visit: '1',
+      ua: 'Activepieces',
     });
     expect(result).toEqual({ site_id: '3', visitor_id: visitorId, order_id: 'A-1001', revenue: 59.5 });
   });
@@ -351,6 +352,14 @@ describe('tracking', () => {
     expect(seen[0].body.get('_rcn')).toBe('spring');
   });
 
+  test('a request without a User Agent still names one, because Matomo drops the default of Node', async () => {
+    const seen = tracker();
+    await runAction(trackEventAction, { category: 'Checkout', action: 'Started' });
+    await runAction(trackEventAction, { category: 'Checkout', action: 'Started', user_agent: '  ' });
+    await runAction(trackEventAction, { category: 'Checkout', action: 'Started', user_agent: 'Mozilla/5.0 (Macintosh)' });
+    expect(seen.map((request) => request.body.get('ua'))).toEqual(['Activepieces', 'Activepieces', 'Mozilla/5.0 (Macintosh)']);
+  });
+
   test('a cart update is an order with no order id', async () => {
     const seen = tracker();
     const result = await runAction(trackCartUpdateAction, { revenue: 99, items: [{ sku: 'T3-PRO', price: 99 }], visitor_id: 'abcdef0123456789' });
@@ -363,6 +372,7 @@ describe('tracking', () => {
       revenue: '99',
       ec_items: JSON.stringify([['T3-PRO', '', '', 99, 1]]),
       _id: 'abcdef0123456789',
+      ua: 'Activepieces',
     });
     expect(result).toEqual({ site_id: '3', visitor_id: 'abcdef0123456789', cart_total: 99 });
   });

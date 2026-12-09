@@ -11,6 +11,7 @@ const CONNECTION_CHECK_LOGIN = 'activepieces-connection-check';
 const VISITOR_ID = /^[0-9a-f]{16}$/i;
 const DIMENSION = /^dimension\d+$/;
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
+const DEFAULT_USER_AGENT = 'Activepieces';
 
 export const matomoApi = {
   checkConnection,
@@ -211,7 +212,7 @@ async function track({
           _id: visitorId,
           new_visit: isNewVisitor ? '1' : undefined,
           uid: userId,
-          ua: clean(visit.user_agent),
+          ua: clean(visit.user_agent) ?? DEFAULT_USER_AGENT,
           urlref: referrer,
           _ref: referrer,
           _rcn: clean(visit.campaign_name),

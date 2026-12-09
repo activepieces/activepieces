@@ -101,7 +101,6 @@
   "Who did this, as you know them: an email address or a customer number. Matomo joins everything with the same User ID into one visitor.": "Who did this, as you know them: an email address or a customer number. Matomo joins everything with the same User ID into one visitor.",
   "The Matomo visitor ID from the website (16 characters, the first part of the _pk_id cookie). Send it to attach this to the visit of that person, with its referrer and campaign. With no User ID, Visitor ID or Customer IP, Matomo records a new visitor.": "The Matomo visitor ID from the website (16 characters, the first part of the _pk_id cookie). Send it to attach this to the visit of that person, with its referrer and campaign. With no User ID, Visitor ID or Customer IP, Matomo records a new visitor.",
   "The IP address of the person. Matomo uses it for the location and to find their visit. Needs a token with write access to the site.": "The IP address of the person. Matomo uses it for the location and to find their visit. Needs a token with write access to the site.",
-  "The browser user agent of the person, for the device and browser reports.": "The browser user agent of the person, for the device and browser reports.",
   "The two letter country code of the person, such as us or de. Use it when you know the billing country but not the IP address. Needs a token with write access to the site.": "The two letter country code of the person, such as us or de. Use it when you know the billing country but not the IP address. Needs a token with write access to the site.",
   "The region code, such as CA for California. Needs a token with write access to the site.": "The region code, such as CA for California. Needs a token with write access to the site.",
   "The name of the city. Needs a token with write access to the site.": "The name of the city. Needs a token with write access to the site.",
@@ -142,5 +141,6 @@
   "Week": "Week",
   "Month": "Month",
   "Year": "Year",
-  "Date range": "Date range"
+  "Date range": "Date range",
+  "The browser user agent of the person, for the device and browser reports. Leave empty and Matomo records an unknown browser.": "The browser user agent of the person, for the device and browser reports. Leave empty and Matomo records an unknown browser."
 }

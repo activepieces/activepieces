@@ -118,7 +118,8 @@ function visitProps() {
     }),
     user_agent: Property.ShortText({
       displayName: 'User Agent',
-      description: 'The browser user agent of the person, for the device and browser reports.',
+      description:
+        'The browser user agent of the person, for the device and browser reports. Leave empty and Matomo records an unknown browser.',
       required: false,
       advanced: true,
     }),
