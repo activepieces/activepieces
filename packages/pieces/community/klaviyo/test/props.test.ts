@@ -75,8 +75,8 @@ describe('klaviyo dropdowns', () => {
   });
 
   test('exactly 1000 metrics lists them all with no more-exist placeholder', async () => {
-    const page = (offset: number, last: boolean): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: `Metric ${offset + index}` } })), links: { next: last ? null : `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
-    stub({ replies: Array.from({ length: 5 }, (_, index) => page(index * 200, index === 4)) });
+    const page = ({ offset, last }: { offset: number; last: boolean }): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: `Metric ${offset + index}` } })), links: { next: last ? null : `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
+    stub({ replies: Array.from({ length: 5 }, (_, index) => page({ offset: index * 200, last: index === 4 })) });
     const all = await metricOptions({ auth: AUTH });
     expect(all.options).toHaveLength(1000);
     expect(all.placeholder).toBeUndefined();
