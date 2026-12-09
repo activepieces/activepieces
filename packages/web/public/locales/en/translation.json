@@ -4303,9 +4303,9 @@
   "Your changes are still saving. If you leave, you won't see whether they saved.": "Your changes are still saving. If you leave, you won't see whether they saved.",
   "Your changes aren't saved. If you leave, they'll be lost.": "Your changes aren't saved. If you leave, they'll be lost.",
   "Stay": "Stay",
-  "Leave": "Leave",
   "Couldn't save changes.": "Couldn't save changes.",
   "Creating…": "Creating…",
   "Inviting…": "Inviting…",
-  "Adding…": "Adding…"
+  "Adding…": "Adding…",
+  "Leave anyway": "Leave anyway"
 }

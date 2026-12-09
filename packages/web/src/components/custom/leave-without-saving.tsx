@@ -80,14 +80,15 @@ export function LeaveWithoutSavingDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={onKeepEditing}>
-            {saving ? t('Stay') : t('Keep editing')}
-          </Button>
           <Button
-            variant={saving ? 'default' : 'destructive'}
+            variant="outline"
+            className={saving ? undefined : 'text-danger-11'}
             onClick={onDiscard}
           >
-            {saving ? t('Leave') : t('Discard changes')}
+            {saving ? t('Leave anyway') : t('Discard changes')}
+          </Button>
+          <Button onClick={onKeepEditing}>
+            {saving ? t('Stay') : t('Keep editing')}
           </Button>
         </DialogFooter>
       </DialogContent>
