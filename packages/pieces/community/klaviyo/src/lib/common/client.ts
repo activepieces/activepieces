@@ -292,7 +292,7 @@ export const CUSTOM_API_CALL_REVISION = '2025-04-15';
 
 export const klaviyoTransport = { getDispatcher: verifiedTlsDispatcher, sleep };
 
-export const klaviyoApi = { request, send, listPage, listAll, pollAfter };
+export const klaviyoApi = { request, send, listPage, listAll, pollAfter, clearPollCursor };
 
 let verifiedTlsAgent: Promise<unknown> | undefined;
 
@@ -537,6 +537,10 @@ async function listAll({ auth, path, query, maxItems, what }: KlaviyoListAllRequ
     }
     cursor = page.next_cursor;
   }
+}
+
+async function clearPollCursor(store: Store): Promise<void> {
+  await store.delete(POLL_CURSOR_KEY);
 }
 
 async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRequest): Promise<KlaviyoPollResult> {

@@ -82,6 +82,21 @@ describe('klaviyo New Profile trigger', () => {
     expect(store.data.get('lastPoll')).toBe(Date.parse(same));
   });
 
+  test('turning the flow on again or off drops a saved page cursor, a same-input republish keeps it', async () => {
+    const cursor = { path: '/profiles', cursor: 'c9', boundary: '2026-11-11T09:00:00+00:00', since: SINCE };
+    for (const trigger of [newProfileTrigger, profileAddedToListOrSegmentTrigger]) {
+      const store = memoryStore({ initial: { klaviyo_poll_cursor: cursor } });
+      const base = { ...createMockPollingTriggerContext({ propsValue: { targetType: 'list', listId: 'L1', segmentId: undefined } }), auth: AUTH, store };
+      await trigger.onEnable({ ...base, isRepublish: true });
+      expect(store.data.get('klaviyo_poll_cursor')).toEqual(cursor);
+      await trigger.onEnable({ ...base, isRepublish: false });
+      expect(store.data.has('klaviyo_poll_cursor')).toBe(false);
+      store.data.set('klaviyo_poll_cursor', cursor);
+      await trigger.onDisable(base);
+      expect(store.data.has('klaviyo_poll_cursor')).toBe(false);
+    }
+  });
+
   test('a poll that runs out of time saves the page cursor with its own filter and the next poll resumes it', async () => {
     const seen = stub({
       replies: [

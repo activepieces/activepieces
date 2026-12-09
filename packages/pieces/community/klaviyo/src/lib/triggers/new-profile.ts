@@ -55,9 +55,13 @@ export const newProfileTrigger = createTrigger({
     return await pollingHelper.test(polling, context);
   },
   async onEnable(context) {
+    if (!context.isRepublish) {
+      await klaviyoApi.clearPollCursor(context.store);
+    }
     await pollingHelper.onEnable(polling, context);
   },
   async onDisable(context) {
+    await klaviyoApi.clearPollCursor(context.store);
     await pollingHelper.onDisable(polling, context);
   },
   async run(context) {
