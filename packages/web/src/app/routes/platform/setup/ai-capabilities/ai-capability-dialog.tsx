@@ -19,10 +19,10 @@ import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -54,6 +54,7 @@ import {
   aiToolConfigMutations,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiCapabilitySources, AiToolCapabilityInfo } from './catalog';
 
@@ -193,7 +194,11 @@ function CapabilityForm({
   const source = form.watch('source');
   const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
@@ -215,16 +220,16 @@ function CapabilityForm({
   const saveCallbacks: SaveCallbacks = {
     onSuccess: () => {
       onSaved();
-      toast.success(t('Saved'));
       onClose();
     },
+    success: { verb: 'saved', name: capabilityInfo.name },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message:
-          error.response?.data?.params?.message ??
-          error.response?.data?.message ??
+        message: apiErrors.userFacingMessage(
+          error,
           t('Failed to save. Please check the API key and try again.'),
+        ),
       });
     },
   };
@@ -366,6 +371,14 @@ function CapabilityForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
                       {modelOptions.map((model) => (
                         <SelectItem key={model.id} value={model.id}>
                           <span className="flex flex-col">
@@ -496,7 +509,10 @@ function CapabilityForm({
             </Button>
             <Button
               type="submit"
-              disabled={sourceCount === 0}
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
               loading={saving}
               {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
               data-testid="ai-capability-submit"

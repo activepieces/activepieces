@@ -9,7 +9,6 @@ import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import { Item, ItemContent, ItemTitle } from '@/components/ui/item';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { LockedGem, useLockedFeature } from '@/features/billing';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -157,6 +156,7 @@ function RemoveDefaultProjectButton({
 }: RemoveDefaultProjectButtonProps) {
   return (
     <ConfirmationDeleteDialog
+      errorTitle={t("Couldn't remove default project")}
       title={t('Remove {project} from default projects?', {
         project: projectName,
       })}
@@ -166,8 +166,8 @@ function RemoveDefaultProjectButton({
       )}
       entityName={projectName}
       buttonText={t('Remove')}
+      pendingText={t('Removing…')}
       mutationFn={onRemove}
-      onError={() => internalErrorToast()}
     >
       {removeIconButton({ projectName })}
     </ConfirmationDeleteDialog>

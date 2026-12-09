@@ -168,7 +168,7 @@ export function SpecificModelsSection({
             hasTextModels={(group.state?.models?.length ?? 0) > 0}
             isLoading={group.state?.isLoading === true}
             isFetching={group.state?.isFetching === true}
-            isError={group.state?.isError === true}
+            isError={group.state?.isLoadingError === true}
             onRetry={() => group.state?.refetch()}
             forceOpen={needle !== ''}
             defaultOpen={ownKeys.length === 1}

@@ -21,17 +21,18 @@ import {
   AdminPageHeader,
   SettingsPanel,
   SettingsRow,
+  adminLayout,
   adminPageResources,
 } from '@/app/components/admin';
 import { DomainVerification } from '@/app/routes/platform/security/sso/domain-verification';
 import { FormActions } from '@/app/routes/platform/security/sso/form-actions';
-import { MethodConfirmDialog } from '@/app/routes/platform/security/sso/method-confirm-dialog';
 import { SamlDeletionWarning } from '@/app/routes/platform/security/sso/saml-deletion-warning';
 import { signInPeopleCopy } from '@/app/routes/platform/security/sso/sign-in-people-copy';
 import { ssoPaths } from '@/app/routes/platform/security/sso/sso-paths';
 import { useSignInMethods } from '@/app/routes/platform/security/sso/use-sign-in-methods';
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -154,25 +155,12 @@ const RemoveSamlSetupRow = ({
   refetch: () => Promise<void>;
   onRemoved: () => void;
 }) => {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const samlIsOnlyMethod =
     useSignInMethods(platform).isOnlyWorkingMethod('saml');
-  const { mutate: removeSetup, isPending } =
-    ssoProviderMutations.useRemoveSamlSetup({
-      refetchPlatform: refetch,
-      onSuccess: () => {
-        toast.success(t('SAML setup deleted'), { duration: 3000 });
-        onRemoved();
-      },
-      onError: (error) => {
-        toast.error(
-          api.extractServerErrorMessage(
-            error,
-            t("Couldn't delete the SAML setup"),
-          ),
-        );
-      },
-    });
+  const { mutateAsync: removeSetup } = ssoProviderMutations.useRemoveSamlSetup({
+    refetchPlatform: refetch,
+    onSuccess: onRemoved,
+  });
 
   return (
     <SettingsPanel flush>
@@ -182,36 +170,39 @@ const RemoveSamlSetupRow = ({
           'Deletes the SAML setup. Your verified domain stays, so you can set it up again later. To pause single sign-on instead, turn it off on the Authentication page.',
         )}
       >
-        <Button
-          {...adminControl(AdminControl.SSO_SAML_DISABLE_RUN)}
-          type="button"
-          variant="destructive"
-          size="sm"
-          onClick={() => setConfirmOpen(true)}
+        <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't delete the SAML setup")}
+          title={t('Delete SAML setup?')}
+          message={
+            provider.status === SsoProviderStatus.ENABLED
+              ? signInPeopleCopy.whoLosesSso({ emailDomains })
+              : t(
+                  'Single sign-on is already off, so no one has to change how they sign in.',
+                )
+          }
+          warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
+          confirmDisabled={samlIsOnlyMethod}
+          buttonText={t('Delete')}
+          pendingText={t('Deleting…')}
+          showToast
+          entityName={t('SAML setup')}
+          successVerb="deleted"
+          controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
+          confirmText="delete"
+          contentClassName={adminLayout.dialog.md}
+          keepOpenOnOutsideClick
+          mutationFn={() => removeSetup(provider.id)}
         >
-          {t('Delete')}
-        </Button>
+          <Button
+            {...adminControl(AdminControl.SSO_SAML_DISABLE_RUN)}
+            type="button"
+            variant="destructive"
+            size="sm"
+          >
+            {t('Delete')}
+          </Button>
+        </ConfirmationDeleteDialog>
       </SettingsRow>
-      <MethodConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('Delete SAML setup?')}
-        description={
-          provider.status === SsoProviderStatus.ENABLED
-            ? signInPeopleCopy.whoLosesSso({ emailDomains })
-            : t(
-                'Single sign-on is already off, so no one has to change how they sign in.',
-              )
-        }
-        warning={<SamlDeletionWarning blocked={samlIsOnlyMethod} />}
-        confirmDisabled={samlIsOnlyMethod}
-        confirmLabel={t('Delete')}
-        destructive
-        isPending={isPending}
-        controlId={AdminControl.SSO_SAML_DISABLE_CONFIRM}
-        confirmText="delete"
-        onConfirm={() => removeSetup(provider.id)}
-      />
     </SettingsPanel>
   );
 };

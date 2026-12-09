@@ -13,7 +13,10 @@ export const workersQueries = {
       queryKey: workersKeys.all,
       staleTime: 0,
       gcTime: 0,
-      refetchInterval: 5000,
+      refetchInterval: (query) =>
+        query.state.status === 'error' && query.state.data === undefined
+          ? false
+          : 5000,
       queryFn: () => workersApi.list(),
     }),
 };

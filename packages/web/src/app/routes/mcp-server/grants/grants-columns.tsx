@@ -141,6 +141,7 @@ export function buildGrantsColumns({
         return (
           <div className="flex justify-end">
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't revoke access")}
               title={t('Revoke access')}
               message={t(
                 'Revoking {entityName}. Access ends immediately. The client will ask to sign in again.',
