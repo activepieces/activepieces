@@ -119,7 +119,10 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         return summary({ risk: 'setting', page: '/platform/ai', verb: text(k.verbCheck), headline: text(k.recheckKey, names), done: text(k.recheckedKey, names) })
     },
     'POST /api/v1/ai-providers/:id/refresh-models': async (input) => {
-        const { names } = await keyOf(input)
+        const { key, names } = await keyOf(input)
+        if (isNil(aiProviders[key.provider].syncModels)) {
+            kit.refuse(`${names.provider} keys have no model list to reload. Do not offer this change.`)
+        }
         return summary({ risk: 'setting', page: '/platform/ai', verb: text(k.verbReload), headline: text(k.reloadKey, names), done: text(k.reloadedKey, names), consequences: [text(k.modelsMayChange)] })
     },
     'DELETE /api/v1/ai-providers/:id': async (input) => {
@@ -199,6 +202,9 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
         const tiers = await platformModelTierService.list({ platformId })
         const tier = await tierOf({ tiers, id: params.id })
         const replacedBy = typeof query.replacedBy === 'string' ? query.replacedBy : undefined
+        if (replacedBy === tier.id) {
+            kit.refuse('A tier cannot replace itself: send replacedBy with another tier id.')
+        }
         if (isNil(replacedBy) && tiers.length > 1) {
             kit.refuse('Pick a tier to move this tier\'s users to: send replacedBy with another tier id.')
         }

@@ -906,6 +906,29 @@ describe('platform write refusals', () => {
     expect(outcomes([refusal, write(200)] as Part[])).toEqual(['done']);
   });
 
+  it('keeps a refusal whose fields a later write on that page did not send', () => {
+    const credentialRefusal = {
+      ...refusal,
+      input: {
+        method: 'POST',
+        path: '/api/v1/ai-tools/t1',
+        body: { credential: 'x', enabled: true },
+      },
+    };
+    const toggle = {
+      ...write(200),
+      input: {
+        method: 'POST',
+        path: '/api/v1/ai-tools/t1',
+        body: { enabled: false },
+      },
+    };
+    expect(outcomes([credentialRefusal, toggle] as Part[])).toEqual([
+      'refused',
+      'done',
+    ]);
+  });
+
   it('keeps the refusal when the later write on that page fails', () => {
     expect(outcomes([refusal, write(500)] as Part[])).toEqual([
       'refused',

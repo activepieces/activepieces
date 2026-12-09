@@ -87,6 +87,17 @@ describe('buildMeta', () => {
     );
   });
 
+  it('counts saved solutions whose rows keep the flow id only in the row id', () => {
+    const legacy = planOf(
+      'done',
+      ['aaaaaaaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaaaaaaa2'],
+      ['done', 'failed'],
+    );
+    expect(buildMeta({ build: legacy, interrupted: false })).toBe(
+      '{count, plural, =1 {1 new flow} other {# new flows}}|{"count":2} · {count} failed|{"count":1}',
+    );
+  });
+
   it('says flow N of M while building a solution', () => {
     const multi = planOf('building', FLOW_IDS, [
       'done',

@@ -130,6 +130,7 @@ export function ChatInput({
     [ownerDropZone],
   );
   const caretToEndRef = useRef(false);
+  const failedDraftRef = useRef<Draft | null>(null);
   const activeQueued = queued?.chatSession === chatSession ? queued : null;
 
   const reportHasInput = useCallback(
@@ -164,8 +165,17 @@ export function ChatInput({
         setNotice(null);
         handleValueChange(text);
       },
+      dropFailedDraft: () => {
+        const draft = failedDraftRef.current;
+        failedDraftRef.current = null;
+        if (isNil(draft)) return;
+        const rest = withoutDraft({ value, files: attachedFiles, draft });
+        if (isNil(rest)) return;
+        handleValueChange(rest.text);
+        setAttachedFiles(rest.files);
+      },
     }),
-    [handleValueChange],
+    [handleValueChange, value, attachedFiles],
   );
 
   useEffect(() => {
@@ -257,6 +267,14 @@ export function ChatInput({
     [putBack],
   );
 
+  const restoreFailed = useCallback(
+    (draft: Draft) => {
+      failedDraftRef.current = draft;
+      putBack(draft);
+    },
+    [putBack],
+  );
+
   const sendRef = useRef(onSend);
   sendRef.current = onSend;
   const send = useCallback(
@@ -268,11 +286,11 @@ export function ChatInput({
           options,
         )
         .then((sent) => {
-          if (!sent) putBack(draft);
+          if (!sent) restoreFailed(draft);
         })
-        .catch(() => putBack(draft));
+        .catch(() => restoreFailed(draft));
     },
-    [putBack],
+    [restoreFailed],
   );
   useEffect(() => {
     if (isNil(activeQueued)) return;
@@ -318,6 +336,7 @@ export function ChatInput({
       return;
     }
     setNotice(null);
+    failedDraftRef.current = null;
     if (isStreaming) {
       setQueued({
         text,
@@ -668,6 +687,21 @@ function queuedLabelOf({ queued }: { queued: QueuedMessage }): string {
     : t('{count} files', { count: queued.files.length });
 }
 
+function withoutDraft({
+  value,
+  files,
+  draft,
+}: {
+  value: string;
+  files: File[];
+  draft: Draft;
+}): Draft | null {
+  const keptFiles = files.filter((f) => !draft.files.includes(f));
+  if (draft.text.length === 0) return { text: value, files: keptFiles };
+  if (value !== draft.text && !value.startsWith(`${draft.text}\n`)) return null;
+  return { text: value.slice(draft.text.length + 1), files: keptFiles };
+}
+
 type QueuedMessage = {
   text: string;
   files: File[];
@@ -688,4 +722,7 @@ export type ComposerNote = {
 
 type ComposerNotice = 'alreadyQueued' | 'heldForCard';
 
-export type ComposerHandle = { fill: (text: string) => void };
+export type ComposerHandle = {
+  fill: (text: string) => void;
+  dropFailedDraft: () => void;
+};

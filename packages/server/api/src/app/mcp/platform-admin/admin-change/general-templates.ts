@@ -1,5 +1,5 @@
 import { AdminChangeGroup, AdminChangeRow, AdminChangeText, AdminChangeValue, isNil } from '@activepieces/core-utils'
-import { PieceSelectorConfig, PieceSelectorTabConfig, PlatformThemeColors, UpdatePlatformRequestBody } from '@activepieces/shared'
+import { PieceSelectorConfig, PieceSelectorTabConfig, PieceSelectorTabSection, PlatformThemeColors, UpdatePlatformRequestBody } from '@activepieces/shared'
 import { assertPersonalProjectsCanBeTurnedOff, platformService } from '../../../platform/platform.service'
 import { AdminChangeTemplate, kit, SETTING_KEYS } from './admin-change-kit'
 
@@ -38,7 +38,7 @@ function pickerRows({ before, after, nameOf }: { before: PieceSelectorConfig | n
     if (after === null) {
         return [isNil(before) ? null : row(text(k.pickerLayout), undefined, value.label(k.valueDefaultLayout))]
     }
-    const piecesOf = (tab: PieceSelectorTabConfig) => kit.list([...tab.pieceNames ?? [], ...(tab.sections ?? []).flatMap((section) => section.pieceNames)].map(nameOf))
+    const piecesOf = (tab: PieceSelectorTabConfig) => kit.list([...(tab.pieceNames ?? []).map(nameOf), ...(tab.sections ?? []).map((section) => sectionLine({ section, nameOf }))])
     const beforeTabs = new Map((before?.tabs ?? []).map((tab) => [tab.id, tab]))
     const afterIds = new Set(after.tabs.map((tab) => tab.id))
     const removed = [...beforeTabs.values()].filter((tab) => !afterIds.has(tab.id)).map((tab) => row(text(k.tabNamed, tabName(tab)), undefined, value.label(k.valueRemoved)))
@@ -55,6 +55,10 @@ function pickerRows({ before, after, nameOf }: { before: PieceSelectorConfig | n
             row(text(k.tabIcon, tabName(old)), iconOf(old.icon), iconOf(tab.icon)),
         ]
     }), ...removed, tabOrderRow({ before: before?.tabs ?? [], after: after.tabs })]
+}
+
+function sectionLine({ section, nameOf }: { section: PieceSelectorTabSection, nameOf: (name: string) => string }): string {
+    return section.pieceNames.length === 0 ? section.title : `${section.title}: ${section.pieceNames.map(nameOf).join(', ')}`
 }
 
 function assertOnlyStatusColors({ before, after }: { before: object | null | undefined, after: object | null | undefined }): void {

@@ -189,6 +189,16 @@ export const workerGroupAssignmentService = (log: FastifyBaseLogger) => ({
         })
     },
 
+    async assertProjectsCanMove({ platformId, projectIds, workerGroupId }: AssignProjectsParams): Promise<void> {
+        await assertProjectsAssignable({ workerGroupId, log })
+        await findProjectsOrThrow({ platformId, projectIds })
+    },
+
+    async assertFlowsCanMove({ platformId, flowIds, workerGroupId }: AssignFlowsParams): Promise<void> {
+        await assertFlowsAssignable({ workerGroupId, log })
+        await findFlowsOrThrow({ platformId, flowIds })
+    },
+
     async moveAll({ platformId, from, to, scope }: MoveAllParams): Promise<WorkerGroupMoveResult> {
         if (from === to) {
             return { movedWaitingRuns: 0, projects: [], flows: [] }
@@ -227,17 +237,7 @@ async function withAssignLock<T>({ platformId, log, fn }: { platformId: string, 
 
 async function applyProjectAssignment({ platformId, projectIds, workerGroupId, log }: AssignProjectsParams & { log: FastifyBaseLogger }): Promise<WorkerGroupMoveResult> {
     await assertProjectsAssignable({ workerGroupId, log })
-    const uniqueProjectIds = [...new Set(projectIds)]
-    const projects = (await Promise.all(chunk(uniqueProjectIds, MAX_IDS_PER_QUERY).map((ids) => projectRepo().find({
-        select: ['id', 'workerGroupId'],
-        where: { id: In(ids), platformId, deleted: IsNull() },
-    })))).flat()
-    if (projects.length !== uniqueProjectIds.length) {
-        throw new ActivepiecesError({
-            code: ErrorCode.ENTITY_NOT_FOUND,
-            params: { message: 'Some projects were not found on this platform' },
-        })
-    }
+    const projects = await findProjectsOrThrow({ platformId, projectIds })
 
     await transaction(async (manager) => {
         for (const ids of chunk(projects.map((p) => p.id), MAX_IDS_PER_QUERY)) {
@@ -261,19 +261,7 @@ async function applyProjectAssignment({ platformId, projectIds, workerGroupId, l
 
 async function applyFlowAssignment({ platformId, flowIds, workerGroupId, log }: AssignFlowsParams & { log: FastifyBaseLogger }): Promise<WorkerGroupMoveResult> {
     await assertFlowsAssignable({ workerGroupId, log })
-    const uniqueFlowIds = [...new Set(flowIds)]
-    const flows = (await Promise.all(chunk(uniqueFlowIds, MAX_IDS_PER_QUERY).map((ids) => platformFlows({ platformId })
-        .andWhere('flow.id IN (:...flowIds)', { flowIds: ids })
-        .select('flow.id', 'id')
-        .addSelect('flow."projectId"', 'projectId')
-        .addSelect('flow."workerGroupId"', 'workerGroupId')
-        .getRawMany<{ id: string, projectId: string, workerGroupId: string | null }>()))).flat()
-    if (flows.length !== uniqueFlowIds.length) {
-        throw new ActivepiecesError({
-            code: ErrorCode.ENTITY_NOT_FOUND,
-            params: { message: 'Some flows were not found on this platform' },
-        })
-    }
+    const flows = await findFlowsOrThrow({ platformId, flowIds })
 
     await transaction(async (manager) => {
         for (const ids of chunk(flows.map((f) => f.id), MAX_IDS_PER_QUERY)) {
@@ -293,6 +281,38 @@ async function applyFlowAssignment({ platformId, flowIds, workerGroupId, log }: 
         projects: [],
         flows: flows.map((f) => f.id),
     }
+}
+
+async function findProjectsOrThrow({ platformId, projectIds }: { platformId: string, projectIds: string[] }) {
+    const uniqueProjectIds = [...new Set(projectIds)]
+    const projects = (await Promise.all(chunk(uniqueProjectIds, MAX_IDS_PER_QUERY).map((ids) => projectRepo().find({
+        select: ['id', 'workerGroupId'],
+        where: { id: In(ids), platformId, deleted: IsNull() },
+    })))).flat()
+    if (projects.length !== uniqueProjectIds.length) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { message: 'Some projects were not found on this platform' },
+        })
+    }
+    return projects
+}
+
+async function findFlowsOrThrow({ platformId, flowIds }: { platformId: string, flowIds: string[] }): Promise<{ id: string, projectId: string, workerGroupId: string | null }[]> {
+    const uniqueFlowIds = [...new Set(flowIds)]
+    const flows = (await Promise.all(chunk(uniqueFlowIds, MAX_IDS_PER_QUERY).map((ids) => platformFlows({ platformId })
+        .andWhere('flow.id IN (:...flowIds)', { flowIds: ids })
+        .select('flow.id', 'id')
+        .addSelect('flow."projectId"', 'projectId')
+        .addSelect('flow."workerGroupId"', 'workerGroupId')
+        .getRawMany<{ id: string, projectId: string, workerGroupId: string | null }>()))).flat()
+    if (flows.length !== uniqueFlowIds.length) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { message: 'Some flows were not found on this platform' },
+        })
+    }
+    return flows
 }
 
 async function assertProjectsAssignable({ workerGroupId, log }: AssertAssignableParams): Promise<void> {
