@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { deno, DenoPermission, DenoSession, isNil, tryCatch } from '@activepieces/core-utils'
+import { codeStepSyntax, deno, DenoPermission, DenoSession, isNil, tryCatch } from '@activepieces/core-utils'
 import { ExecutionMode } from '@activepieces/shared'
 import { CodeSandbox } from './code-sandbox-common'
 
@@ -23,44 +23,7 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
                 : entryUrl
 
             return deno.run({
-                body: `
-    const { createRequire } = await import('node:module');
-    const { readFileSync } = await import('node:fs');
-    globalThis.require = createRequire(${JSON.stringify(entryUrl)});
-    const source = readFileSync(${JSON.stringify(realCodePath)}, 'utf8');
-    const stepModuleUrl = ${JSON.stringify(entryUrl)};
-    const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
-    const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
-    const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
-    let mod;
-    if (!hasEsmSyntax && hasCjsExports) {
-        try {
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
-        }
-        catch (error) {
-            if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
-                throw error;
-            }
-            mod = await import(asyncModuleRetryUrl);
-        }
-    }
-    else {
-        try {
-            mod = await import(stepModuleUrl);
-        }
-        catch (error) {
-            const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
-            if (!isCommonJsSignature) {
-                throw error;
-            }
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
-        }
-    }
-    if (typeof mod.code !== 'function') {
-        throw new Error('Code step must export a "code" function');
-    }
-    const result = await mod.code(data);
-`,
+                body: buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }),
                 data: inputs,
                 permissions,
                 cwd: stepDir,
@@ -177,6 +140,62 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
     return sandbox
 }
 
+// The program deno runs to load a code step and call its code() function.
+// It loads whatever the builder produced: index.cjs (a step with imports or CommonJS
+// syntax, transpiled) goes through node require, the raw index.ts is imported as a
+// native ES module. Importing node:module starts Deno's Node compatibility layer, which
+// costs about 130 ms per step on a 0.5 CPU worker, so the ES module path loads it only
+// when the source needs it or when the import fails because the step expected `exports`.
+function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: StepLoaderBodyParams): string {
+    return `
+    const stepPath = ${JSON.stringify(realCodePath)};
+    const stepModuleUrl = ${JSON.stringify(entryUrl)};
+    const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
+    const isTranspiledCommonJs = ${JSON.stringify(realCodePath.endsWith('.cjs'))};
+    const loadNodeRequire = async () => {
+        if (typeof globalThis.require !== 'function') {
+            const { createRequire } = await import('node:module');
+            globalThis.require = createRequire(stepModuleUrl);
+        }
+        return globalThis.require;
+    };
+    let mod;
+    if (isTranspiledCommonJs) {
+        const nodeRequire = await loadNodeRequire();
+        try {
+            mod = nodeRequire(stepPath);
+        }
+        catch (error) {
+            if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
+                throw error;
+            }
+            mod = await import(asyncModuleRetryUrl);
+        }
+    }
+    else {
+        const source = Deno.readTextFileSync(stepPath);
+        const needsNode = new RegExp(${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.source)}, ${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.flags)}).test(source);
+        if (needsNode) {
+            await loadNodeRequire();
+        }
+        try {
+            mod = await import(stepModuleUrl);
+        }
+        catch (error) {
+            const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
+            if (!isCommonJsSignature) {
+                throw error;
+            }
+            mod = (await loadNodeRequire())(stepPath);
+        }
+    }
+    if (typeof mod.code !== 'function') {
+        throw new Error('Code step must export a "code" function');
+    }
+    const result = await mod.code(data);
+`
+}
+
 function resolveWarmDenoDir(flowVersionDir: string): string | undefined {
     const mode = process.env['AP_EXECUTION_MODE']
     const stepDirIsWritable = mode === ExecutionMode.SANDBOX_CODE_ONLY || mode === ExecutionMode.UNSANDBOXED
@@ -215,6 +234,12 @@ type SentGlobal = {
 type LiveScriptSession = {
     session: DenoSession
     sentGlobals: Map<string, SentGlobal>
+}
+
+type StepLoaderBodyParams = {
+    realCodePath: string
+    entryUrl: string
+    asyncModuleRetryUrl: string
 }
 
 type DenoCodeSandboxParams = {

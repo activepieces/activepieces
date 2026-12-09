@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Code steps: assigning to an undeclared variable now fails
+
+A code step that imports nothing and uses no CommonJS syntax (`require`, `exports`, `module.exports`, `__filename`, `__dirname`) now runs as a native ES module, which starts faster. ES modules run in strict mode, so assigning to a variable that was never declared throws `ReferenceError: <name> is not defined` instead of silently creating a global variable. Steps that import a package or use CommonJS syntax run as before.
+
+Strict mode also means that writing to a frozen object or a read-only property throws `TypeError` instead of being ignored.
+
+#### What you need to do
+
+- In each affected code step, declare the variable where it is first assigned: change `total = 0` to `let total = 0`, and `for (item of items)` to `for (const item of items)`.
+- Publish the flow again.
+
 #### Brave Search 0.3.0: Web Search is no longer an AI agent tool
 
 **Web Search** is now shown only in the flow builder. AI agents and MCP clients get **Search the Web** instead, which returns a compact result list (title, URL, description, age, extra snippets) rather than Brave's full raw response.
