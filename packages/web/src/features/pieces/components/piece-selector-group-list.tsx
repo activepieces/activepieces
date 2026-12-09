@@ -27,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import { cn } from '@/lib/utils';
 
 import { PieceSelectorTabType } from '../stores/piece-selector-tabs-provider';
@@ -56,19 +57,25 @@ export const PieceSelectorGroupList = ({
   }
   if (edit && tab?.config?.kind === 'CUSTOM') {
     return (
-      <CustomTabEditList
-        key={tab.key}
-        tab={tab.config}
-        tabName={tab.name}
-        edit={edit}
-        {...rowProps}
-      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+        <CustomTabEditList
+          key={tab.key}
+          tab={tab.config}
+          tabName={tab.name}
+          edit={edit}
+          {...rowProps}
+        />
+      </div>
     );
   }
   return (
-    <AutomaticGroups
-      groups={groups}
-      showAutomatic={!!edit && !!tab}
+    <GroupRows
+      key={tab?.key ?? 'search'}
+      rows={automaticRows({
+        groups,
+        showAutomatic: !!edit && !!tab,
+        startsList: true,
+      })}
       {...rowProps}
     />
   );
@@ -112,29 +119,88 @@ export const PieceSelectorEmptyTab = ({
   </div>
 );
 
-const AutomaticGroups = ({
-  groups,
-  showAutomatic,
+const GroupRows = ({
+  rows,
+  edit,
   ...rowProps
 }: RowProps & {
-  groups: CategorizedStepMetadataWithSuggestions[];
-  showAutomatic: boolean;
+  rows: ListRow[];
+  edit?: PieceSelectorListEdit;
 }) => (
-  <>
-    {groups.map((group) => (
-      <div key={group.title} className="flex flex-col not-first:mt-2">
-        <GroupHeading title={group.title}>
-          {showAutomatic && (
-            <span className="font-normal">{t('Automatic')}</span>
-          )}
-        </GroupHeading>
-        {group.metadata.map((step) => (
-          <PieceRow key={stepKey(step)} step={step} {...rowProps} />
-        ))}
-      </div>
-    ))}
-  </>
+  <VirtualizedScrollArea
+    className="min-h-0 flex-1 p-2"
+    items={rows}
+    estimateSize={(index) => rowHeight(rows[index])}
+    getItemKey={(index) => rows[index].id}
+    renderItem={(row) => <ListRowView row={row} edit={edit} {...rowProps} />}
+  />
 );
+
+const ListRowView = ({
+  row,
+  edit,
+  ...rowProps
+}: RowProps & {
+  row: ListRow;
+  edit?: PieceSelectorListEdit;
+}) => {
+  switch (row.kind) {
+    case 'heading':
+      return (
+        <div className={cn(!row.first && 'pt-2')}>
+          <GroupHeading title={row.title}>
+            {row.automatic && (
+              <span className="font-normal">{t('Automatic')}</span>
+            )}
+          </GroupHeading>
+        </div>
+      );
+    case 'piece':
+      return <PieceRow step={row.step} {...rowProps} />;
+    case 'pinned':
+      if (!edit) {
+        return null;
+      }
+      return (
+        <SortableItem value={row.pieceName}>
+          <PieceRow
+            step={row.step}
+            {...rowProps}
+            trailing={
+              <EditControls
+                removeLabel={t('Unpin')}
+                onRemove={() =>
+                  edit.setPinnedPieces((prev) =>
+                    prev.filter((item) => item !== row.pieceName),
+                  )
+                }
+              />
+            }
+          />
+        </SortableItem>
+      );
+    case 'pin-a-piece':
+      if (!edit) {
+        return null;
+      }
+      return (
+        <PiecePicker
+          pieces={edit.pieces}
+          placeholder={t('Pin a piece')}
+          getStatus={(name) =>
+            edit.pinnedPieces.includes(name)
+              ? { label: t('Added'), disabled: true }
+              : null
+          }
+          onSelect={(name) => edit.setPinnedPieces((prev) => [...prev, name])}
+        >
+          <AddRowButton data-testid="piece-selector-pin-piece">
+            {t('Pin a piece')}
+          </AddRowButton>
+        </PiecePicker>
+      );
+  }
+};
 
 const ExploreEditList = ({
   groups,
@@ -144,65 +210,36 @@ const ExploreEditList = ({
   groups: CategorizedStepMetadataWithSuggestions[];
   edit: PieceSelectorListEdit;
 }) => (
-  <>
-    <div className="flex flex-col">
-      <GroupHeading title={t('Pinned')} />
-      <Sortable
-        value={edit.pinnedPieces.map((name) => ({ id: name }))}
-        onValueChange={(items) =>
-          edit.setPinnedPieces(items.map((item) => item.id))
-        }
-      >
-        <div className="flex flex-col">
-          {edit.pinnedPieces.map((name) => {
-            const step = edit.stepsByName.get(name);
-            return (
-              step && (
-                <SortableItem key={name} value={name}>
-                  <PieceRow
-                    step={step}
-                    {...rowProps}
-                    trailing={
-                      <EditControls
-                        removeLabel={t('Unpin')}
-                        onRemove={() =>
-                          edit.setPinnedPieces((prev) =>
-                            prev.filter((item) => item !== name),
-                          )
-                        }
-                      />
-                    }
-                  />
-                </SortableItem>
-              )
-            );
-          })}
-        </div>
-      </Sortable>
-      <PiecePicker
-        pieces={edit.pieces}
-        placeholder={t('Pin a piece')}
-        getStatus={(name) =>
-          edit.pinnedPieces.includes(name)
-            ? { label: t('Added'), disabled: true }
-            : null
-        }
-        onSelect={(name) => edit.setPinnedPieces((prev) => [...prev, name])}
-      >
-        <AddRowButton data-testid="piece-selector-pin-piece">
-          {t('Pin a piece')}
-        </AddRowButton>
-      </PiecePicker>
-    </div>
-    <AutomaticGroups
-      groups={withoutPinnedPieces({
-        groups,
-        pinnedPieces: edit.pinnedPieces,
-      })}
-      showAutomatic
+  <Sortable
+    value={edit.pinnedPieces.map((name) => ({ id: name }))}
+    onValueChange={(items) =>
+      edit.setPinnedPieces(items.map((item) => item.id))
+    }
+  >
+    <GroupRows
+      rows={[
+        {
+          kind: 'heading',
+          id: 'heading:pinned',
+          title: t('Pinned'),
+          automatic: false,
+          first: true,
+        },
+        ...pinnedRows(edit),
+        { kind: 'pin-a-piece', id: 'pin-a-piece' },
+        ...automaticRows({
+          groups: withoutPinnedPieces({
+            groups,
+            pinnedPieces: edit.pinnedPieces,
+          }),
+          showAutomatic: true,
+          startsList: false,
+        }),
+      ]}
+      edit={edit}
       {...rowProps}
     />
-  </>
+  </Sortable>
 );
 
 const CustomTabEditList = ({
@@ -571,6 +608,49 @@ function addSection({
   return id;
 }
 
+function automaticRows({
+  groups,
+  showAutomatic,
+  startsList,
+}: {
+  groups: CategorizedStepMetadataWithSuggestions[];
+  showAutomatic: boolean;
+  startsList: boolean;
+}): ListRow[] {
+  return groups.flatMap((group, index): ListRow[] => [
+    {
+      kind: 'heading',
+      id: `heading:${group.title}`,
+      title: group.title,
+      automatic: showAutomatic,
+      first: startsList && index === 0,
+    },
+    ...group.metadata.map(
+      (step): ListRow => ({
+        kind: 'piece',
+        id: `${group.title}:${stepKey(step)}`,
+        step,
+      }),
+    ),
+  ]);
+}
+
+function pinnedRows(edit: PieceSelectorListEdit): ListRow[] {
+  return edit.pinnedPieces.flatMap((pieceName): ListRow[] => {
+    const step = edit.stepsByName.get(pieceName);
+    return step
+      ? [{ kind: 'pinned', id: `pinned:${pieceName}`, pieceName, step }]
+      : [];
+  });
+}
+
+function rowHeight(row: ListRow): number {
+  if (row.kind === 'heading') {
+    return row.first ? HEADING_HEIGHT : HEADING_HEIGHT + GROUP_GAP;
+  }
+  return ROW_HEIGHT;
+}
+
 function withoutPinnedPieces({
   groups,
   pinnedPieces,
@@ -591,6 +671,27 @@ function withoutPinnedPieces({
 function stepKey(step: StepMetadataWithSuggestions): string {
   return 'pieceName' in step ? step.pieceName : step.type;
 }
+
+const HEADING_HEIGHT = 32;
+const GROUP_GAP = 8;
+const ROW_HEIGHT = 36;
+
+type ListRow =
+  | {
+      kind: 'heading';
+      id: string;
+      title: string;
+      automatic: boolean;
+      first: boolean;
+    }
+  | { kind: 'piece'; id: string; step: StepMetadataWithSuggestions }
+  | {
+      kind: 'pinned';
+      id: string;
+      pieceName: string;
+      step: StepMetadataWithSuggestions;
+    }
+  | { kind: 'pin-a-piece'; id: string };
 
 type RowProps = {
   selectedKey: string | null;
