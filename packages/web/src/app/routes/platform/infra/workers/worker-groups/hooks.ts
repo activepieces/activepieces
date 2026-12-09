@@ -30,7 +30,10 @@ export const workerGroupsQueries = {
     return useQuery({
       queryKey: [...KEYS.root, 'overview'],
       queryFn: () => workerGroupsApi.overview(),
-      refetchInterval: 15000,
+      refetchInterval: (query) =>
+        query.state.status === 'error' && query.state.data === undefined
+          ? false
+          : 15000,
       enabled: platform.plan.workerGroupsEnabled,
     });
   },
