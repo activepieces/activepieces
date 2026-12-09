@@ -11,7 +11,7 @@ export const listAccountEmailsAiAction = createAction({
   name: 'list_account_emails_ai',
   classification: 'SEARCH',
   displayName: 'List Sender Email Addresses',
-  description: 'Lists the email addresses of the account that can send campaigns.',
+  description: 'Lists the email addresses on the account. Set Confirm Status to CONFIRMED to get only the addresses that can send campaigns.',
   audience: 'ai',
   aiMetadata: {
     description:
