@@ -11,11 +11,11 @@ export const createOrUpdateContact = createAction({
   classification: 'WRITE',
   displayName: 'Create or Update Contact',
   description:
-    'Adds a contact, or updates the contact with the same email, and adds it to the selected lists. This works like a sign-up form: it gives the contact email permission (explicit, or pending confirmation when Confirmed Opt-in is on) and re-subscribes a contact who had unsubscribed. It also restores a deleted contact with the same email, including its old lists. Only use it for people who agreed to receive your emails.',
+    'Adds a contact, or updates the contact with the same email, and adds it to the selected lists. This works like a sign-up form: a new contact gets email permission (explicit, or pending confirmation when Confirmed Opt-in is on), and an existing contact, including one who had unsubscribed, is set to explicit with no confirmation email. It also restores a deleted contact with the same email, including its old lists. Only use it for people who agreed to receive your emails.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Creates a Constant Contact contact, or updates the one with the same email, and adds it to 1-50 lists. It acts as a sign-up form: it sets email permission to explicit (or pending_confirmation) and RE-SUBSCRIBES a contact who unsubscribed (and restores a deleted contact with that email, with its old lists), so only use it when the person has consented to receive email. To edit an existing contact without touching consent, use the Update Contact action (update_contact_ai), which keeps the email permission. Repeating it with the same email updates the same contact.',
+      'Creates a Constant Contact contact, or updates the one with the same email, and adds it to 1-50 lists. It acts as a sign-up form: a new contact gets explicit (or pending_confirmation with Confirmed Opt-in) permission, while an existing contact is set to explicit with no confirmation, so it RE-SUBSCRIBES a contact who unsubscribed (and restores a deleted contact with that email, with its old lists), so only use it when the person has consented to receive email. To edit an existing contact without touching consent, use the Update Contact action (update_contact_ai), which keeps the email permission. Repeating it with the same email updates the same contact.',
     idempotent: true,
   },
   outputSchema: upsertContactOutputSchema,

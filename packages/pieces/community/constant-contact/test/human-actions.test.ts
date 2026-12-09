@@ -47,7 +47,7 @@ describe('create_or_update_contact', () => {
   });
 
   test('warns about consent in both descriptions', () => {
-    expect(createOrUpdateContact.description).toContain('re-subscribes a contact who had unsubscribed');
+    expect(createOrUpdateContact.description).toContain('including one who had unsubscribed, is set to explicit');
     expect(createOrUpdateContact.aiMetadata?.description).toContain('RE-SUBSCRIBES');
   });
 

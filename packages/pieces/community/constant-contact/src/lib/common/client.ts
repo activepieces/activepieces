@@ -295,7 +295,7 @@ function buildPutBody({ current, changes, unsubscribe }: { current: UnknownRecor
 	}
 	const pick = (key: keyof ContactChanges): unknown => changes[key] ?? current[key];
 	const emailAddress = unsubscribe === undefined
-		? pickDefined({ address, permission_to_send: ccData.textAt({ value: email, key: 'permission_to_send' }) })
+		? pickDefined({ address, permission_to_send: ccData.textAt({ value: email, key: 'permission_to_send' }), opt_out_reason: ccData.textAt({ value: email, key: 'opt_out_reason' }) })
 		: pickDefined({ address, permission_to_send: 'unsubscribed', opt_out_reason: unsubscribe.reason });
 	const phones = changes.phone === undefined
 		? undefined

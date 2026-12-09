@@ -257,6 +257,11 @@ describe('contact PUT body', () => {
     expect(() => ccContacts.buildPutBody({ current: { ...current, deleted_at: '2026-01-01T00:00:00Z' }, changes: { first_name: 'x' } })).toThrow('deleted');
   });
 
+  test('an update of an unsubscribed contact sends its saved opt-out reason back so the PUT does not clear it', () => {
+    const body = ccContacts.buildPutBody({ current: { ...current, email_address: { address: 'jane@example.com', permission_to_send: 'unsubscribed', opt_out_reason: 'moved away' } }, changes: { first_name: 'x' } });
+    expect(body['email_address']).toEqual({ address: 'jane@example.com', permission_to_send: 'unsubscribed', opt_out_reason: 'moved away' });
+  });
+
   test('unsubscribe sets only the permission and reason', () => {
     const body = ccContacts.buildPutBody({ current: { ...current, email_address: { address: 'jane@example.com', permission_to_send: 'explicit' } }, changes: {}, unsubscribe: { reason: 'asked' } });
     expect(body['email_address']).toEqual({ address: 'jane@example.com', permission_to_send: 'unsubscribed', opt_out_reason: 'asked' });
