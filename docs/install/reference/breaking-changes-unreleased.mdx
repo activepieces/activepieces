@@ -8,6 +8,19 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Brave Search 0.3.0: Web Search is no longer an AI agent tool
+
+**Web Search** is now shown only in the flow builder. AI agents and MCP clients get **Search the Web** instead, which returns a compact result list (title, URL, description, age, extra snippets) rather than Brave's full raw response.
+
+After you upgrade:
+
+- Existing flows that use Web Search keep working unchanged.
+- Web Search still clamps **Number of Results** to 1–20 as before. It now checks the query length (400 characters, 50 words) before calling Brave, so a query that is too long fails with a clear message instead of Brave's 422 error.
+
+#### What you need to do
+
+- Agents that used Web Search as a tool: switch to Search the Web.
+
 #### AltTextify 0.3.0: Generate Image Alt Text returns a new output
 
 **Generate Image Alt Text** used to return AltTextify's raw response. From AltTextify 0.3.0 it returns `asset_id` (the stored image's ID, which Get Alt Text and Delete Image accept; when the step cannot find the stored record it is the job ID and `note` says so), `job_id`, `alt_text` as one string (several alt texts are joined with a new line), `created_at` and `note`. Other fields of the raw response are no longer returned.

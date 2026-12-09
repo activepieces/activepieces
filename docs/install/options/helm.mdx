@@ -131,6 +131,8 @@ kubectl rollout status statefulset/activepieces
 kubectl wait --for=jsonpath='{.status.phase}'=Healthy rollout/activepieces --timeout=10m
 ```
 
+After the rollout, open `GET /api/v1/health/system` as a platform admin and check `backgroundMigrations.pendingCount`. During a rolling upgrade from a release before 0.95.0, an old pod can take the background-migrations job and drop it. If `pendingCount` is not 0 and nothing is running, restart one app pod: it queues the job again.
+
 With Helm 4 and `workloadType: rollout`, add `--force-conflicts` to `helm upgrade`. Argo Rollouts owns the Service selectors, and Helm 4's server-side apply stops on that conflict otherwise.
 
 The bundled secret generator creates cluster-wide RBAC named after the release, so give each release in a cluster its own name. A second release can also set `kubernetes-secret-generator.enabled: false`, because the first release's generator already serves every namespace.
