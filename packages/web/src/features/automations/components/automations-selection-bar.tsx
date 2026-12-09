@@ -47,70 +47,72 @@ export const AutomationsSelectionBar = ({
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
         >
           <div
-            className="flex items-center gap-3 bg-gray-1 border rounded-xl shadow-lg p-2"
+            className="flex items-center bg-gray-1 border rounded-xl shadow-lg py-2 pl-1 pr-1.5"
             data-testid="automations-selection-bar"
           >
-            {!embedState.hideFolders && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onMoveClick}
-                disabled={isMoving || !hasMovableItems}
-              >
-                <FolderInput className="h-4 w-4 mr-1" />
-                {t('Move to')}
-              </Button>
-            )}
-            {!embedState.hideExportAndImportFlow && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onExportClick}
-                disabled={isExporting || !hasExportableItems}
-              >
-                {isExporting ? (
-                  <LoadingSpinner className="size-4 mr-2" />
-                ) : (
-                  <Download className="size-4 mr-2" />
-                )}
-                {isExporting ? t('Exporting') : t('Export')}
-              </Button>
-            )}
-            <ConfirmationDeleteDialog
-              title={t('Delete Selected Items')}
-              message={t(
-                'This will permanently delete {count} selected items. This action cannot be undone.',
-                { count: selectedCount },
-              )}
-              mutationFn={async () => onDeleteClick()}
-              onError={(error) =>
-                toast.error(
-                  api.extractServerErrorMessage(
-                    error,
-                    t('Failed to delete items'),
-                  ),
-                )
-              }
-              entityName={t('items')}
-              buttonText={t('Delete')}
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-danger-11 hover:text-danger-11"
-                disabled={isDeleting}
-              >
-                <Trash2 className="h-4 w-4 mr-1" />
-                {t('Delete')}
-              </Button>
-            </ConfirmationDeleteDialog>
-            <div className="border-l h-6 mx-1" />
-            <span className="text-sm text-gray-11">
+            <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12">
               {t('{count} selected', { count: selectedCount })}
             </span>
             <Button variant="ghost" size="icon-sm" onClick={onClearSelection}>
               <X className="h-4 w-4" />
             </Button>
+            <div className="border-l h-6 mx-2" />
+            <div className="flex items-center gap-1.5">
+              {!embedState.hideFolders && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onMoveClick}
+                  disabled={isMoving || !hasMovableItems}
+                >
+                  <FolderInput className="h-4 w-4 mr-1" />
+                  {t('Move to')}
+                </Button>
+              )}
+              {!embedState.hideExportAndImportFlow && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onExportClick}
+                  disabled={isExporting || !hasExportableItems}
+                >
+                  {isExporting ? (
+                    <LoadingSpinner className="size-4 mr-2" />
+                  ) : (
+                    <Download className="size-4 mr-2" />
+                  )}
+                  {isExporting ? t('Exporting') : t('Export')}
+                </Button>
+              )}
+              <ConfirmationDeleteDialog
+                title={t('Delete Selected Items')}
+                message={t(
+                  'This will permanently delete {count} selected items. This action cannot be undone.',
+                  { count: selectedCount },
+                )}
+                mutationFn={async () => onDeleteClick()}
+                onError={(error) =>
+                  toast.error(
+                    api.extractServerErrorMessage(
+                      error,
+                      t('Failed to delete items'),
+                    ),
+                  )
+                }
+                entityName={t('items')}
+                buttonText={t('Delete')}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger-11 hover:text-danger-11"
+                  disabled={isDeleting}
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  {t('Delete')}
+                </Button>
+              </ConfirmationDeleteDialog>
+            </div>
           </div>
         </motion.div>
       )}

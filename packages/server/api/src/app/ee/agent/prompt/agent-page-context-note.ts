@@ -1,14 +1,19 @@
 import { ApResourceKind, isNil, isObject, Permission, tryCatch } from '@activepieces/core-utils'
-import { AgentPageContext, flowStructureUtil } from '@activepieces/shared'
+import { AgentPageContext, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, ResourcePageContext } from '@activepieces/shared'
 import { ModelMessage, TextPart } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { flowService } from '../../../flows/flow/flow.service'
 import { resolvePermissionChecker } from '../../../mcp/mcp-permissions'
+import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { tableService } from '../../../tables/table/table.service'
+import { userService } from '../../../user/user-service'
 
 async function build({ pageContext, userId, log }: BuildParams): Promise<TextPart | null> {
     if (isNil(pageContext)) {
         return null
+    }
+    if (pageContext.kind === PLATFORM_ADMIN_PAGE_KIND) {
+        return buildAdminNote({ doc: pageContext.doc, userId, log })
     }
     const page = PAGES[pageContext.kind]
     const checker = await resolvePermissionChecker({ userId, projectId: pageContext.projectId, log })
@@ -17,6 +22,16 @@ async function build({ pageContext, userId, log }: BuildParams): Promise<TextPar
     }
     const description = await page.describe({ pageContext, log })
     return { type: 'text', text: format({ pageContext, description }), providerOptions: NOTE_MARKER }
+}
+
+async function buildAdminNote({ doc, userId, log }: { doc: string | undefined, userId: string, log: FastifyBaseLogger }): Promise<TextPart | null> {
+    const { data: user } = await tryCatch(() => userService(log).getOneOrFail({ id: userId }))
+    if (user?.platformRole !== PlatformRole.ADMIN) {
+        return null
+    }
+    const knownDoc = !isNil(doc) && platformAdminApi.docs().includes(doc) ? doc : null
+    const page = isNil(knownDoc) ? 'a Platform Admin page' : `the Platform Admin page with guide ${quote(knownDoc)}`
+    return { type: 'text', text: `${NOTE_PREFIX} When the user sent this message, they were looking at ${page}. They may be on another page now.`, providerOptions: NOTE_MARKER }
 }
 
 function isNote(part: unknown): boolean {
@@ -52,7 +67,7 @@ function notesIn(messages: ModelMessage[]): string[] {
     })
 }
 
-function format({ pageContext, description }: { pageContext: AgentPageContext, description: PageDescription }): string {
+function format({ pageContext, description }: { pageContext: ResourcePageContext, description: PageDescription }): string {
     const name = isNil(description.name) ? '' : ` ${quote(description.name)}`
     const step = isNil(description.step) ? '' : `, with step ${quote(description.step.displayName)} (${description.step.name}) selected`
     return `${NOTE_PREFIX} When the user sent this message, they were looking at ${pageContext.kind}${name} (id ${pageContext.id}) in project ${pageContext.projectId}${step}. They may be on another page now.`
@@ -100,7 +115,7 @@ type BuildParams = {
 }
 
 type DescribeParams = {
-    pageContext: AgentPageContext
+    pageContext: ResourcePageContext
     log: FastifyBaseLogger
 }
 

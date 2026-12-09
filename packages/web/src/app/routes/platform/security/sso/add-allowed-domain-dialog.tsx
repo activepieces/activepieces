@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { platformApi } from '@/api/platforms-api';
@@ -57,15 +56,18 @@ export const AddAllowedDomainDialog = ({
       );
       await refetch();
     },
-    onSuccess: () => {
-      toast.success(t('Allowed domain added'));
-      setOpen(false);
-    },
+    onSuccess: () => setOpen(false),
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
         message: api.extractServerErrorMessage(error, t("Couldn't add domain")),
       });
+    },
+    meta: {
+      success: ({ domain }: AllowedDomainFormValues) => ({
+        verb: 'added',
+        name: domain,
+      }),
     },
   });
 

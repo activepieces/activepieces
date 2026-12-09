@@ -3,8 +3,8 @@
   "App ID": "App-ID",
   "API Token": "API Token",
   "Your Base44 application ID": "Ihre Base44 Applikations-ID",
-  "Your Base44 service token. Leave empty to access only public app data.": "Your Base44 service token. Leave empty to access only public app data.",
-  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.",
+  "Your Base44 service token. Leave empty to access only public app data.": "Ihr Base44-Diensttoken. Leer lassen, um nur auf öffentliche App-Daten zuzugreifen.",
+  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "Authentifizieren Sie sich mit Ihrer Base44-App mithilfe Ihrer App-ID und Ihres API-Tokens.\n\n**App ID**: Ihre Base44-Anwendungs-ID (erforderlich)\n**Token**: Ihr Base44-Diensttoken (optional). Wenn gesetzt, werden Anfragen mit der Dienstrolle ausgeführt (Admin-Zugriff auf alle App-Daten); andernfalls sind nur öffentlich lesbare Daten verfügbar.\n\nDiese finden Sie in den Einstellungen oder im Dashboard Ihrer Base44-App.",
   "Create Entity": "Entität erstellen",
   "Find Entity Record": "Entitäts-Eintrag finden",
   "Find or Create Entity": "Entität suchen oder erstellen",
@@ -42,7 +42,7 @@
   "Entity Event": "Entitäts-Ereignis",
   "Triggers when an entity is created or updated": "Löst aus, wenn eine Entität erstellt oder aktualisiert wird",
   "Event Type": "Ereignistyp",
-  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "When to trigger. \"Updated\" ignores newly created records that were never edited.",
+  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "Wann auslösen. „Updated\" ignoriert neu erstellte Datensätze, die nie bearbeitet wurden.",
   "Created": "Erstellt",
   "Updated": "Updated"
 }
