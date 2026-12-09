@@ -1,7 +1,6 @@
 import { PlatformWithoutSensitiveData } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Globe, MoreHorizontal, Plus, Trash } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { platformApi } from '@/api/platforms-api';
 import {
@@ -22,7 +21,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { emailDomainQueries } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 
 export const AllowedDomainsSection = ({
   platform,
@@ -111,6 +109,7 @@ export const AllowedDomainsSection = ({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <ConfirmationDeleteDialog
+                      errorTitle={t("Couldn't remove domain")}
                       title={t('Remove {domain}?', { domain })}
                       message={describeRemovingDomain({
                         domain,
@@ -119,6 +118,7 @@ export const AllowedDomainsSection = ({
                       })}
                       entityName={domain}
                       buttonText={t('Remove domain')}
+                      pendingText={t('Removing…')}
                       controlId={AdminControl.SSO_ALLOWED_DOMAIN_REMOVE_CONFIRM}
                       contentClassName={adminLayout.dialog.md}
                       keepOpenOnOutsideClick
@@ -131,14 +131,6 @@ export const AllowedDomainsSection = ({
                         });
                         await refetch();
                       }}
-                      onError={(error) =>
-                        toast.error(
-                          api.extractServerErrorMessage(
-                            error,
-                            t("Couldn't remove domain"),
-                          ),
-                        )
-                      }
                     >
                       <DropdownMenuItem
                         {...adminControl(
