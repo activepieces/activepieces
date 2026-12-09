@@ -1,3 +1,4 @@
+import { ApResourceKind } from '@activepieces/core-utils';
 import {
   FlowActionType,
   FlowOperationType,
@@ -13,6 +14,8 @@ import { useBuilderStateContext } from '@/app/builder/builder-hooks';
 import { PieceSelector } from '@/app/builder/pieces-selector';
 import { LoopIterationInput } from '@/app/builder/run-details/loop-iteration-input';
 import { RightSideBarType } from '@/app/builder/types';
+import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
+import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { stepsHooks } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +29,7 @@ import { StepNodeLogo } from './step-node-logo';
 import { ApStepNodeSkippedStatus } from './step-node-skipped-status';
 import { ApStepNodeStatusInDraft } from './step-node-status-in-draft';
 import { ApStepNodeStatusInRun } from './step-node-status-in-run';
+import { StepNodeVersionDot } from './step-node-version-dot';
 import { TriggerWidget } from './trigger-widget';
 
 const ApStepCanvasNode = React.memo(
@@ -54,6 +58,10 @@ const ApStepCanvasNode = React.memo(
       state.canvasOrientation,
     ]);
     const isHorizontal = canvasOrientation === 'horizontal';
+    useAiHighlight({
+      resource: { kind: ApResourceKind.FLOW, id: flowVersion.flowId },
+      key: aiHighlightKey.step(step.name),
+    });
     const { stepMetadata } = stepsHooks.useStepMetadata({
       step,
     });
@@ -131,6 +139,8 @@ const ApStepCanvasNode = React.memo(
         {...{
           [`data-${flowCanvasConsts.STEP_CONTEXT_MENU_ATTRIBUTE}`]: step.name,
         }}
+        data-ai-field={aiHighlightKey.step(step.name)}
+        data-ai-scroll="canvas"
         style={{
           height: `${flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation].height}px`,
           width: `${flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation].width}px`,
@@ -186,7 +196,12 @@ const ApStepCanvasNode = React.memo(
                     isSkipped={isSkipped}
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
-                  />
+                  >
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
+                  </StepNodeLogo>
                 </div>
               ) : (
                 <div
@@ -197,7 +212,12 @@ const ApStepCanvasNode = React.memo(
                     isSkipped={isSkipped}
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
-                  />
+                  >
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
+                  </StepNodeLogo>
                   <StepNodeDisplayName
                     stepDisplayName={stepDisplayName}
                     stepIndex={stepIndex}

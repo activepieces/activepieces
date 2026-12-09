@@ -24,13 +24,36 @@ export const copyItemWithinSiteAction = createAction({
   name: 'microsoft_sharepoint_copy_item_within_site',
   outputSchema: microsoftSharepointCopyItemOutputSchema,
   classification: 'WRITE',
-  displayName: 'Copy File or Folder (Within Site)',
+  displayName: 'Copy File or Folder Within Site',
   description: 'Copy a file or folder to another folder within the same site.',
   audience: 'both',
   aiMetadata: {
     description: 'Copies a file or folder to another folder within the same SharePoint site and drive, optionally renaming the copy; select the root to copy to the drive top level. Use for same-site duplication; for cross-site copies use the across-sites variant. The conflict behavior (fail, replace, or rename) controls name clashes. Not idempotent: each run produces another copy (rename mode) or overwrites the target (replace mode).',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['siteId', 'driveId', 'itemId'],
+    },
+    {
+      key: 'destination',
+      display: 'section',
+      label: 'Destination',
+      icon: 'send',
+      props: ['destinationFolderId'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['newName', 'conflictBehavior'],
+    },
+  ],
   props: {
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
@@ -38,14 +61,14 @@ export const copyItemWithinSiteAction = createAction({
     destinationFolderId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'Destination Folder',
-      description: 'The folder to copy the item into. Select "Root" to copy to the top level of the drive.',
+      description: 'Pick "Root" for the top level of the library.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }
@@ -86,19 +109,21 @@ export const copyItemWithinSiteAction = createAction({
       },
     }),
     newName: Property.ShortText({
-      displayName: 'New Name (Optional)',
-      description: 'A new name for the copied item. If not provided, the original name is used.',
+      displayName: 'New Name',
+      description: 'Leave empty to keep the original name.',
+      placeholder: 'report-copy.docx',
       required: false,
     }),
     conflictBehavior: Property.StaticDropdown({
-      displayName: 'Conflict Behavior',
-      description: 'Action to take if a file with the same name already exists in the destination.',
+      displayName: 'If the Name Is Taken',
+      description: 'What to do if the destination has an item with this name.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Fail on conflict', value: 'fail' },
-          { label: 'Overwrite existing file', value: 'replace' },
-          { label: 'Rename with a number', value: 'rename' },
+          { label: 'Fail', value: 'fail', description: 'Stop', icon: 'blank' },
+          { label: 'Overwrite', value: 'replace', description: 'Replace it', icon: 'file' },
+          { label: 'Rename', value: 'rename', description: 'Add a number', icon: 'tag' },
         ],
       },
       defaultValue: 'fail',

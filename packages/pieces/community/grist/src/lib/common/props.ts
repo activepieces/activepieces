@@ -36,7 +36,7 @@ export const commonProps = {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account first.',
+          placeholder: 'Connect your Grist account first.',
           options: [],
         };
       }
@@ -67,10 +67,17 @@ export const commonProps = {
     required: true,
     auth: gristAuth,
     options: async ({ auth, workspace_id }) => {
-      if (!auth || !workspace_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select workspace.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!workspace_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a workspace first.',
           options: [],
         };
       }
@@ -103,10 +110,17 @@ export const commonProps = {
     required: true,
     auth: gristAuth,
     options: async ({ auth, document_id }) => {
-      if (!auth || !document_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select document.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!document_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a document first.',
           options: [],
         };
       }
@@ -169,7 +183,7 @@ export const commonProps = {
             case 'Attachments':
               fields[column.id] = Property.Array({
                 displayName: column.fields.label || column.id,
-                description: `Use the **Upload Attachments to Document** action and provide the attachment ID from the response.`,
+                description: 'Attachment IDs returned by the Upload Attachment to Document step.',
                 required: false,
               });
               break;
@@ -239,7 +253,7 @@ export const commonProps = {
                 fields[column.id] = Property.Array({
                   displayName: column.fields.label || column.id,
                   description: refTable
-                    ? `Please provide the row ID from the reference table ${refTable}.`
+                    ? `Row IDs of the linked records in the ${refTable} table.`
                     : '',
                   required: false,
                 });
@@ -248,7 +262,7 @@ export const commonProps = {
                 fields[column.id] = Property.Number({
                   displayName: column.fields.label || column.id,
                   description: refTable
-                    ? `Please provide the row ID from the reference table ${refTable}.`
+                    ? `Row ID of the linked record in the ${refTable} table.`
                     : '',
                   required: false,
                 });
@@ -263,15 +277,21 @@ export const commonProps = {
   }),
   readiness_column: Property.Dropdown({
     displayName: 'Readiness Column',
-    description: `A toggle (boolean) column which is True when the record is ready. The trigger will only be activated when that record becomes ready.Please follow [guideline](https://support.getgrist.com/integrators/#readiness-column) to create readiness column in table.`,
     refreshers: ['document_id', 'table_id'],
     required: false,
     auth: gristAuth,
     options: async ({ auth, document_id, table_id }) => {
-      if (!auth || !document_id || !table_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select document.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!document_id || !table_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a table first.',
           options: [],
         };
       }
@@ -291,7 +311,7 @@ export const commonProps = {
       const options: DropdownOption<string>[] = [];
       for (const column of response.columns) {
         if (column.fields.type === 'Bool') {
-          options.push({ value: column.id, label: column.fields.label });
+          options.push({ value: column.id, label: column.fields.label || column.id });
         }
       }
       return {

@@ -35,6 +35,7 @@ import {
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
+    UserEmailChangedEvent,
     UserInvitationEvent,
     UserSignedInEvent,
     VariableEvent,
@@ -306,6 +307,14 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             }
             return mock
         }
+        case ApplicationEventName.USER_EMAIL_CHANGED: {
+            const mock: UserEmailChangedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.USER_EMAIL_CHANGED,
+                data: { user, previousEmail: 'old@example.com', newEmail: 'new@example.com' },
+            }
+            return mock
+        }
         case ApplicationEventName.USER_SIGNED_UP: {
             const mock: SignUpEvent = {
                 ...baseEnvelope,
@@ -349,7 +358,9 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
         case ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_DISABLED:
         case ApplicationEventName.SAML_CONNECTED:
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
-        case ApplicationEventName.SSO_DISABLED: {
+        case ApplicationEventName.SSO_DISABLED:
+        case ApplicationEventName.SAML_ENABLED:
+        case ApplicationEventName.SAML_SETUP_REMOVED: {
             const mock: AuthenticationSettingEvent = {
                 ...baseEnvelope,
                 action: event,
