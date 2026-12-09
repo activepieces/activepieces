@@ -17,7 +17,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
 import {
   PiecesSearchInput,
   PieceSelectorTabs,
@@ -35,9 +34,6 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 
-import { AITabContent } from './ai-tab-content';
-import { ApprovalsTabContent } from './approvals-tab-content';
-import { ExploreTabContent } from './explore-tab-content';
 import { PiecesCardList } from './pieces-card-list';
 
 const getTabsList = (
@@ -142,10 +138,19 @@ const PieceSelectorContent = ({
     }
   }, [isOpen]);
   const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
-  const { pieceModel: aiPieceModel } = piecesHooks.useAvailablePiece({
+  const {
+    pieceModel: aiPieceModel,
+    isError: isAiPieceError,
+    refetch: refetchAiPiece,
+  } = piecesHooks.useAvailablePiece({
     name: '@activepieces/piece-ai',
     projectId: authenticationSession.getProjectId() ?? undefined,
   });
+  useEffect(() => {
+    if (isOpen && isAiPieceError) {
+      refetchAiPiece().catch(() => undefined);
+    }
+  }, [isOpen, isAiPieceError, refetchAiPiece]);
   const isAiPieceAvailable =
     Object.keys(aiPieceModel?.actions ?? {}).length > 0;
   const clearSearch = () => {
@@ -220,7 +225,7 @@ const PieceSelectorContent = ({
           }}
         >
           <>
-            <div>
+            <div className="flex flex-col gap-2 border-b pb-2">
               <PiecesSearchInput
                 searchInputRef={searchInputRef}
                 onSearchChange={(e) => {
@@ -231,18 +236,13 @@ const PieceSelectorContent = ({
                 }}
               />
               {!isMobile && <PieceSelectorTabs tabs={tabsList} />}
-              <Separator orientation="horizontal" className="mt-1" />
             </div>
             <div
-              className=" flex flex-row max-h-[300px]"
+              className="flex max-h-[300px] flex-row"
               style={{
                 height: listHeight + 'px',
               }}
             >
-              <ExploreTabContent operation={operation} />
-              <AITabContent operation={operation} />
-              <ApprovalsTabContent operation={operation} />
-
               <PiecesCardList
                 //this is done to avoid debounced results when user clears search
                 searchQuery={searchQuery === '' ? '' : debouncedQuery}

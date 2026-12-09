@@ -12,7 +12,6 @@ import { Separator } from '@/components/ui/separator';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import {
   piecesHooks,
-  PieceSelectorTabType,
   usePieceSelectorTabs,
   PieceSelectorOperation,
   StepMetadataWithSuggestions,
@@ -82,21 +81,13 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   const showActionsOrTriggersList =
     searchQuery.length === 0 && !isMobile && !noResultsFound && !isLoading;
   const showPiecesList = !noResultsFound && !isLoading;
-  if (
-    [
-      PieceSelectorTabType.EXPLORE,
-      PieceSelectorTabType.AI_AND_AGENTS,
-      PieceSelectorTabType.APPROVALS,
-    ].includes(selectedTab)
-  ) {
-    return null;
-  }
   if (isError) {
     return <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />;
   }
   return (
     <>
       <div
+        data-testid="pieces-selector-list"
         onMouseMove={() => {
           setMouseMoved(!isLoadingPieces);
         }}
@@ -113,6 +104,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
         {showPiecesList && (
           <VirtualizedScrollArea
             key={`${selectedTab}-${searchQuery}`}
+            className="p-2"
             initialScroll={{
               index: initialIndexToScrollToInPiecesList,
               clickAfterScroll: true,
@@ -124,7 +116,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
               if (item.isCategory) {
                 return (
                   <div
-                    className={cn('p-2 pb-0 text-sm text-gray-11')}
+                    className="flex h-8 items-center px-2 text-xs font-medium text-gray-11"
                     id={item.displayName}
                   >
                     {item.displayName}
@@ -151,7 +143,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
           <Separator orientation="vertical" className="h-full" />
           <PieceActionsOrTriggersList
             stepMetadataWithSuggestions={selectedPieceMetadataInPieceSelector}
-            hidePieceIconAndDescription={false}
+            nested={false}
             operation={operation}
           />
         </>
@@ -177,29 +169,32 @@ const transformPiecesMetadataToVirtualizedItems = (
   searchResult: CategorizedStepMetadataWithSuggestions[],
   showActionsOrTriggersInsidePiecesList: boolean,
 ) => {
-  return searchResult.reduce<VirtualizedItem[]>((result, category) => {
-    if (!showActionsOrTriggersInsidePiecesList) {
-      result.push({
-        id: category.title,
-        displayName: category.title,
-        height: PIECE_SELECTOR_ELEMENTS_HEIGHTS.CATEGORY_ITEM_HEIGHT,
-        isCategory: true,
-      });
-    }
-    category.metadata.forEach((pieceMetadata, index) => {
-      result.push({
-        id: `${pieceMetadata.displayName}-${index}`,
-        height: getItemHeight(
+  return searchResult.reduce<VirtualizedItem[]>(
+    (result, category, categoryIndex) => {
+      if (!showActionsOrTriggersInsidePiecesList) {
+        result.push({
+          id: `${categoryIndex}-${category.title}`,
+          displayName: category.title,
+          height: PIECE_SELECTOR_ELEMENTS_HEIGHTS.CATEGORY_ITEM_HEIGHT,
+          isCategory: true,
+        });
+      }
+      category.metadata.forEach((pieceMetadata, index) => {
+        result.push({
+          id: `${categoryIndex}-${index}-${pieceMetadata.displayName}`,
+          height: getItemHeight(
+            pieceMetadata,
+            showActionsOrTriggersInsidePiecesList,
+          ),
+          isCategory: false,
           pieceMetadata,
-          showActionsOrTriggersInsidePiecesList,
-        ),
-        isCategory: false,
-        pieceMetadata,
-        displayName: pieceMetadata.displayName,
+          displayName: pieceMetadata.displayName,
+        });
       });
-    });
-    return result;
-  }, []);
+      return result;
+    },
+    [],
+  );
 };
 
 const getItemHeight = (
