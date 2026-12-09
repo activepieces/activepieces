@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Front 0.3.0: message, comment and tag triggers deliver every event, including replies
+
+**New Inbound Message**, **New Outbound Message**, **New Comment** and **New Tag Added to Message** read only the newest page of Front events on each check, so when more events arrived between two checks than fit on that page, the older ones never started a flow. From 0.3.0 the triggers page back to the last event they delivered and start one run per event, oldest first. A very large burst is spread over the next checks instead of being dropped: when one check cannot page through all events of the last two hours, the next checks page back through the older ones before the trigger moves on. If more than about 15,000 events are waiting while older ones are still being paged, the oldest are skipped and a warning is logged. **New Outbound Message** now also fires for replies sent from Front (`out_reply` events), as its description says. Events are tracked in the order Front records them, so mail that arrives late still fires once (usually within about 15 minutes; on very busy accounts it can take longer), and history that Front imports from a connected mailbox (older than about two hours) does not fire.
+
+#### What you need to do
+
+- Front 0.3.0 needs Activepieces 0.93.0 or later, so that republishing a flow keeps the trigger position and does not skip events that arrived in between.
+- Flows on these triggers can start more runs after the upgrade: a burst of more events than one page between two checks now starts one run per event instead of only the newest ones. Events skipped before the upgrade do not fire. Flows on **New Outbound Message** also start for replies; add a filter on `type` if you only want new outbound messages.
+
 #### Hootsuite 0.2.0: New Scheduled Post and New Published Post fire for every post
 
 **New Scheduled Post** and **New Published Post** read Hootsuite messages without the time window the Hootsuite API requires, and New Published Post filtered on a field the API does not return, so the triggers missed posts or never fired. From 0.2.0 both triggers read the documented time window and every page of results. **New Scheduled Post** fires once for each newly scheduled post, including a post scheduled earlier than ones already seen; rescheduling a post within the next four weeks does not fire it again (a post moved further out can fire again when it comes back within four weeks), and posts scheduled more than four weeks ahead fire once they come within four weeks of sending. **New Published Post** fires once for each sent post. The `social_profile_ids` output now holds the post's social profile.
