@@ -3,6 +3,7 @@ import {
   AgentMessageSource,
   AgentPageContext,
   ChatPersonalizationStatus,
+  ModelChoice,
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
@@ -16,7 +17,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottomContext } from 'use-stick-to-bottom';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   ChatContainerContent,
   ChatContainerRoot,
@@ -196,11 +196,21 @@ function ChatBoxContent({
     tierId: modelPick?.modelTierId ?? undefined,
     enabled: showsPicker,
   });
-  const shownChoice = isNil(modelOptions)
-    ? null
-    : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
-      modelOptions.defaultChoice ??
-      null;
+  const shownChoice = useMemo(
+    () =>
+      isNil(modelOptions)
+        ? null
+        : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
+          modelOptions.defaultChoice ??
+          null,
+    [modelOptions, modelPick],
+  );
+  const pickModel = useCallback(
+    (choice: ModelChoice) => {
+      setModelPick(chatUtils.pickOf({ choice })).catch(() => undefined);
+    },
+    [setModelPick],
+  );
   const awaitingSavedPick =
     !isNil(initialConversationId) &&
     (isLoadingHistory ||
@@ -212,7 +222,7 @@ function ChatBoxContent({
   const pickUnavailable =
     showsPicker &&
     !isNil(modelOptions) &&
-    modelPickerUtils.isUnavailable({
+    modelPickerUtils.blocksSend({
       options: modelOptions,
       value: shownChoice,
     });
@@ -229,15 +239,15 @@ function ChatBoxContent({
         messageSource?: AgentMessageSource;
         pageContext?: AgentPageContext | null;
       },
-    ) => {
-      if (!text.trim() && (!files || files.length === 0)) return;
-      if (pickUnavailable || historyFailed || historyLoading) return;
+    ): Promise<boolean> => {
+      if (!text.trim() && (!files || files.length === 0)) return false;
+      if (pickUnavailable || historyFailed || historyLoading) return false;
       if (isNil(conversationId) && isNil(modelPick) && !isNil(shownChoice)) {
         await setModelPick(chatUtils.pickOf({ choice: shownChoice }));
       }
       setHasSentMessage(true);
       scrollToBottomRef.current?.();
-      await sendMessage(text.trim(), files, options);
+      return sendMessage(text.trim(), files, options);
     },
     [
       sendMessage,
@@ -280,7 +290,11 @@ function ChatBoxContent({
   const handleRetry = useCallback(() => {
     const lastUser = messages.findLast((m) => m.role === 'user');
     if (lastUser && !pickUnavailable)
-      retryLastMessage(getTextFromParts(lastUser.parts)).catch(() => undefined);
+      retryLastMessage(getTextFromParts(lastUser.parts))
+        .then((result) => {
+          if (result === 'sent') composerRef.current?.dropFailedDraft();
+        })
+        .catch(() => undefined);
   }, [messages, retryLastMessage, pickUnavailable]);
 
   const lastMessage = messages[messages.length - 1];
@@ -395,6 +409,27 @@ function ChatBoxContent({
 
   const hasConversations = useHasConversations();
 
+  const loadingReason = historyLoading ? t('Loading…') : undefined;
+  const reloadText = t('Load this chat again before you reply.');
+  const sendBlock = historyFailed
+    ? {
+        note: {
+          text: reloadText,
+          action: { label: t('Reload'), onClick: reloadHistory },
+        },
+        reason: reloadText,
+      }
+    : pickUnavailable
+    ? {
+        note: {
+          text: t(
+            'Your model is no longer offered. Pick another model to send.',
+          ),
+        },
+        reason: loadingReason ?? t('Pick another model to continue'),
+      }
+    : { note: null, reason: loadingReason };
+
   if (gate === 'loading') {
     return <MessageSkeletons />;
   }
@@ -450,13 +485,6 @@ function ChatBoxContent({
                 className="max-w-3xl mx-auto pt-8 pb-4 gap-0 min-h-full"
               >
                 {showHistorySkeleton && <MessageSkeletons />}
-
-                {historyFailed && (
-                  <DataFetchErrorState
-                    entity={t('this chat')}
-                    onRetry={reloadHistory}
-                  />
-                )}
 
                 {messages.map((msg, idx) => {
                   if (msg.role === 'user') {
@@ -577,28 +605,19 @@ function ChatBoxContent({
             recede={showOnboardingCard}
             modelPicker={
               showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
                 <ModelPicker
                   variant="pill"
                   surface="chat"
                   projectId={chatProjectId}
                   value={shownChoice}
-                  onChange={(choice) =>
-                    void setModelPick(chatUtils.pickOf({ choice }))
-                  }
+                  onChange={pickModel}
                 />
               ) : null
             }
-            sendBlockedReason={
-              historyFailed
-                ? t('Load this chat again before you reply.')
-                : historyLoading
-                ? t('Loading…')
-                : pickUnavailable
-                ? t('Pick another model to continue')
-                : undefined
-            }
+            blockedNote={sendBlock.note}
+            sendBlockedReason={sendBlock.reason}
             lastAssistantMessage={lastAssistantMessage}
             lastMessageId={lastMessage?.id}
             placeholder={
@@ -612,6 +631,7 @@ function ChatBoxContent({
             banner={
               showBanner && !hasBlockingCard ? (
                 <ChatCreditsAlert
+                  key="credits"
                   creditsExhausted={credits.creditsExhausted}
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}
