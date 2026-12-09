@@ -10,7 +10,7 @@ export const xeroSearchInvoices = createAction({
   name: 'xero_search_invoices',
   classification: 'SEARCH',
   displayName: 'Search Invoices',
-  description: 'Searches sales invoices and bills by type, status, contact, date range or text, one page at a time.',
+  description: 'Searches sales invoices and bills, one page at a time.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,24 +18,55 @@ export const xeroSearchInvoices = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.invoicesPage,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['tenant_id', 'type', 'statuses', 'contact_id', 'search_term', 'summary_only'],
+    },
+    {
+      key: 'dates',
+      display: 'section',
+      label: 'Dates',
+      icon: 'calendar',
+      props: ['date_from', 'date_to'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page', 'page_size'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     type: Property.StaticDropdown({
       displayName: 'Type',
-      description: 'Leave empty to include both sales invoices and bills.',
+      description: 'Empty: both.',
       required: false,
       options: {
         options: [
-          { label: 'Sales invoice (ACCREC)', value: 'ACCREC' },
-          { label: 'Bill (ACCPAY)', value: 'ACCPAY' },
+          { label: 'Sales Invoice', value: 'ACCREC' },
+          { label: 'Bill', value: 'ACCPAY' },
         ],
       },
     }),
     statuses: Property.StaticMultiSelectDropdown({
       displayName: 'Statuses',
+      description: 'Only these statuses. Empty: all.',
       required: false,
       options: {
-        options: ['DRAFT', 'SUBMITTED', 'AUTHORISED', 'PAID', 'VOIDED', 'DELETED'].map((status) => ({ label: status, value: status })),
+        options: [
+          { label: 'Draft', value: 'DRAFT' },
+          { label: 'Submitted', value: 'SUBMITTED' },
+          { label: 'Authorised', value: 'AUTHORISED' },
+          { label: 'Paid', value: 'PAID' },
+          { label: 'Voided', value: 'VOIDED' },
+          { label: 'Deleted', value: 'DELETED' },
+        ],
       },
     }),
     contact_id: Property.ShortText({
@@ -43,27 +74,28 @@ export const xeroSearchInvoices = createAction({
       description: 'Only invoices for this Xero ContactID. Use Find Contact to get it.',
       required: false,
     }),
-    date_from: Property.ShortText({ displayName: 'Invoice Date From (YYYY-MM-DD)', required: false }),
-    date_to: Property.ShortText({ displayName: 'Invoice Date To (YYYY-MM-DD)', required: false }),
+    date_from: Property.ShortText({ displayName: 'Date From', description: 'Invoice date, YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
+    date_to: Property.ShortText({ displayName: 'Date To', description: 'Invoice date, YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
     search_term: Property.ShortText({
       displayName: 'Search Term',
-      description: 'Matches invoice number and reference (case-insensitive, partial).',
+      description: 'Partial match on number or reference.',
+      placeholder: 'INV-0042',
       required: false,
     }),
     summary_only: Property.Checkbox({
       displayName: 'Summary Only',
-      description: 'Leave on for faster results without line items; use Get Invoice for the full invoice.',
+      description: 'On: faster, without line items.',
       required: false,
       defaultValue: true,
     }),
-    page: Property.Number({ displayName: 'Page', description: 'Page number, starting at 1.', required: false, defaultValue: 1 }),
-    page_size: Property.Number({ displayName: 'Page Size', description: 'Invoices per page, 1 to 100.', required: false, defaultValue: 100 }),
+    page: Property.Number({ displayName: 'Page', description: 'Page number, starting at 1.', required: false, defaultValue: 1, width: 'half' }),
+    page_size: Property.Number({ displayName: 'Page Size', description: 'Results per page, 1 to 100.', required: false, defaultValue: 100, width: 'half' }),
   },
   async run(context) {
     const { tenant_id, type, statuses, contact_id, date_from, date_to, search_term, summary_only, page, page_size } = context.propsValue;
     const paging = xeroInput.pageParams({ page, pageSize: page_size, maxPageSize: 100 });
-    const from = xeroInput.parseDateInput({ value: date_from, field: 'Invoice Date From' });
-    const to = xeroInput.parseDateInput({ value: date_to, field: 'Invoice Date To' });
+    const from = xeroInput.parseDateInput({ value: date_from, field: 'Date From' });
+    const to = xeroInput.parseDateInput({ value: date_to, field: 'Date To' });
     const contactId = xeroInput.trimmedOrUndefined({ value: contact_id });
     const term = xeroInput.trimmedOrUndefined({ value: search_term });
     const where = [

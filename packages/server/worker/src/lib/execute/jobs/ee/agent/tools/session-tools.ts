@@ -1,5 +1,5 @@
-import { isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
-import { toolResultView } from '@activepieces/server-utils'
+import { isNil, isObject, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { READ_RESULT_TOOL_NAME, toolResultView } from '@activepieces/server-utils'
 import { AgentOutputField, AgentOutputFieldType, apId, BuildPlanEvent, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
@@ -132,27 +132,43 @@ export function createResultTools({ readFile, taintState }: {
     readFile: (fileId: string) => Promise<Buffer>
     taintState: TaintState
 }): ToolSet {
+    const loaded = new Map<string, unknown>()
+    const previous = { args: '' }
     return {
-        ap_read_result: tool({
-            description: 'Read part of a large tool result or a run step output that was saved as a file (the preview or ap_get_run names its fileId). Pick a JSON path and fields, page with offset/limit, or search. Use this instead of calling the tool again or writing code to look at the result.',
+        [READ_RESULT_TOOL_NAME]: tool({
+            description: 'Read part of a tool result that was cut and saved as a file (its "Output cut" notice names the fileId). Use this instead of calling the tool again.\nCount or find items with where, e.g. {"fileId":"…","path":"content","where":{"albumId":37},"limit":1}: the header says how many match.\nText match (e.g. emails ending ".biz"): use search.\nTo page, follow the offset in the [More: …] footer; repeating the same offset returns the same items.',
             inputSchema: z.object({
-                fileId: z.string().describe('The fileId from the large-result preview'),
+                fileId: z.string().describe('The fileId from the "Output cut" notice'),
                 path: z.string().optional().describe('Where to read in a JSON result, e.g. "records", "messages[3].payload.headers". Omit for the root.'),
-                fields: z.array(z.string()).optional().describe('Keys to keep from each item or the object, e.g. ["id", "name", "properties.email"]'),
+                fields: z.array(z.string()).optional().describe('Keys to keep from each item or the object, dotted for nested ones, e.g. ["id", "name", "properties.email"]'),
+                where: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('At least one field and value; keeps list items whose fields equal them, dotted keys allowed, e.g. {"status": "open", "owner.id": 7}. Leave it out to keep all items.'),
+                search: z.string().optional().describe('Only items or lines containing this text, case-insensitive'),
                 offset: z.number().int().min(0).optional().describe('First item (JSON list) or line (text) to return, 0-based'),
                 limit: z.number().int().min(1).max(500).optional().describe('How many items or lines (default 20 items / 200 lines)'),
-                search: z.string().optional().describe('Only items or lines containing this text'),
             }),
-            execute: async ({ fileId, path, fields, offset, limit, search }) => {
+            execute: async ({ fileId, path, fields, where, search, offset, limit }) => {
                 taintState.tainted = true
-                const { data: stored, error } = await tryCatch(() => loadResultFile({ readFile, fileId }))
-                if (error || isNil(stored)) {
-                    return { error: `Could not read file ${fileId}. Use a fileId from a large-result preview or a run step output in this conversation.` }
+                const knownIds = [...loaded.keys()]
+                if (isPlaceholderFileId(fileId) && knownIds.length === 1) {
+                    return { error: `fileId "${fileId}" is not a saved file. Use fileId "${knownIds[0]}".` }
                 }
-                return toolResultView.read({ stored, fileId, ...spreadIfDefined('path', path), ...spreadIfDefined('fields', fields), ...spreadIfDefined('offset', offset), ...spreadIfDefined('limit', limit), ...spreadIfDefined('search', search) })
+                const { data: stored, error } = await tryCatch(() => cachedResultFile({ loaded, readFile, fileId }))
+                if (error || isNil(stored)) {
+                    return { error: `Could not read file ${fileId}. Use the fileId from an "Output cut" notice in this conversation.` }
+                }
+                const args = JSON.stringify({ fileId, path, fields, where, search, offset, limit })
+                const repeated = args === previous.args
+                previous.args = args
+                const output = toolResultView.read({ stored, fileId, ...spreadIfDefined('path', path), ...spreadIfDefined('fields', fields), ...spreadIfDefined('where', where), ...spreadIfDefined('search', search), ...spreadIfDefined('offset', offset), ...spreadIfDefined('limit', limit) })
+                return repeated ? `${REPEATED_CALL_NOTE}\n${output}` : output
             },
         }),
     }
+}
+
+export async function loadResultFile({ readFile, fileId }: { readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
+    const text = (await readFile(fileId)).toString('utf8')
+    return parseToJsonIfPossible(text) ?? text
 }
 
 export function createThinkingTools(): ToolSet {
@@ -261,10 +277,17 @@ export function createStructuredOutputTool({ fields, capture }: {
     }
 }
 
-async function loadResultFile({ readFile, fileId }: { readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
-    const text = (await readFile(fileId)).toString('utf8')
-    const { data: parsed } = tryCatchSync((): unknown => JSON.parse(text))
-    return parsed ?? text
+function isPlaceholderFileId(fileId: string): boolean {
+    return fileId.trim().length === 0 || fileId.trim().startsWith('<')
+}
+
+async function cachedResultFile({ loaded, readFile, fileId }: { loaded: Map<string, unknown>, readFile: (fileId: string) => Promise<Buffer>, fileId: string }): Promise<unknown> {
+    if (loaded.has(fileId)) {
+        return loaded.get(fileId)
+    }
+    const stored = await loadResultFile({ readFile, fileId })
+    loaded.set(fileId, stored)
+    return stored
 }
 
 function schemaForOutputField(field: AgentOutputField): z.ZodType {
@@ -353,6 +376,7 @@ function readableLabel(name: string): string {
     return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
 }
 
+const REPEATED_CALL_NOTE = 'Same call as before, same answer. Change where, search or offset.'
 const FIRST_CARD_FIELDS_NOTE = 'No build card is showing yet, so this first call needs flowName, tagline, iconName and steps. Send them all once; later calls only need what changed.'
 const MISSING_CARD_NOTE = 'No build card is showing. Call ap_set_build_plan now with phase "building", a short flowName, tagline and iconName; its rows fill in from what you build.'
 

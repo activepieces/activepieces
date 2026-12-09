@@ -19,6 +19,7 @@ export type SubmitPayloadsRequest = {
     streamStepProgress: StreamStepProgress
     parentRunId?: string
     failParentOnFailure?: boolean
+    reservedRunId?: string
 }
 
 export type SavePayloadRequest = {
@@ -152,7 +153,7 @@ export type GetAgentConfigRequest = {
 
 export type ResolvedAiToolConfig = {
     provider: string
-    apiKey: string
+    apiKey?: string
     config?: Record<string, unknown>
 }
 

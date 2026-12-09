@@ -36,7 +36,7 @@ import { rateLimitModule } from './core/security/rate-limit'
 import { authenticationMiddleware } from './core/security/v2/authn/authentication-middleware'
 import { authorizationMiddleware } from './core/security/v2/authz/authorization-middleware'
 import { backgroundMigrationRunner } from './database/background-migration-runner'
-import { distributedLock, redisConnections } from './database/redis-connections'
+import { distributedLock, redisConnections, redisHelper } from './database/redis-connections'
 import { agentConversationCreditsHooks } from './ee/agent/agent-conversation-credits'
 import { agentEvalModule } from './ee/agent/agent-eval-controller'
 import { agentHelpers } from './ee/agent/agent-helpers'
@@ -92,6 +92,7 @@ import { scimModule } from './ee/scim/scim-module'
 import { secretManagersModule } from './ee/secret-managers/secret-managers.module'
 import { signingKeyModule } from './ee/signing-key/signing-key-module'
 import { userEnterpriseHooks } from './ee/users/ee-user-hooks'
+import { emailChangeModule } from './ee/users/email-change/email-change.module'
 import { userModule } from './ee/users/user.module'
 import { eventDestinationHooks } from './event-destinations/event-destinations-hooks'
 import { fileModule } from './file/file.module'
@@ -117,6 +118,7 @@ import { SystemJobBackoff, systemJobsSchedule } from './helper/system-jobs/syste
 import { systemSnapshot } from './helper/system-snapshot'
 import { validateEnvPropsOnStartup } from './helper/system-validator'
 import { shutdownTelemetry } from './helper/telemetry.utils'
+import { knowledgeBaseReembedJob } from './knowledge-base/knowledge-base-reembed.job'
 import { knowledgeBaseModule } from './knowledge-base/knowledge-base.module'
 import { mcpActivityController } from './mcp/activity/mcp-activity-controller'
 import { mcpServerModule } from './mcp/mcp-module'
@@ -260,6 +262,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     // unembedded). Fire-and-forget — a no-op once fully built, and must never block or fail boot.
     rejectedPromiseHandler(toolSearchReindexJob(app.log).backfillIfNeeded(), app.log)
     await toolSearchReindexJob(app.log).scheduleRecurringReconcile()
+    knowledgeBaseReembedJob(app.log).register()
+    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).adoptUnstampedChunks(), app.log)
     await pieceMetadataService(app.log).setup()
     await app.register(pieceModule)
     await app.register(collaborativeModule)
@@ -386,6 +390,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(platformPieceModule)
             await app.register(pieceSetModule)
             await app.register(otpModule)
+            await app.register(emailChangeModule)
             await app.register(enterpriseLocalAuthnModule)
             await app.register(passwordlessAuthModule)
             await app.register(federatedAuthModule)
@@ -514,6 +519,8 @@ export async function getAdapter() {
     const redisConnectionInstance = await redisConnections.useExisting()
     const sub = redisConnectionInstance.duplicate()
     const pub = redisConnectionInstance.duplicate()
+    redisHelper.logErrors({ emitter: sub, source: 'socket-adapter-sub' })
+    redisHelper.logErrors({ emitter: pub, source: 'socket-adapter-pub' })
     return createAdapter(pub, sub, {
         requestsTimeout: 30000,
     })

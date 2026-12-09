@@ -1,9 +1,8 @@
-import { createAction, OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
+import { createAction, OAuth2PropertyValue } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 import { objectToArray } from '../common/common';
 import { commonProps } from '../common/props';
-import { createMSGraphClient, getLastUsedRow, numberToColumnName } from '../common/helpers';
-import { WorkbookRange } from '@microsoft/microsoft-graph-types';
+import { appendRowsBelowUsedRange, createMSGraphClient, getHeaders, numberToColumnName } from '../common/helpers';
 
 export const appendRowAction = createAction({
 	auth: excelAuth,
@@ -43,6 +42,14 @@ export const appendRowAction = createAction({
 		const values = propsValue.isFirstRowHeaders
 			? objectToArray(propsValue['values'])
 			: Object.values(propsValue['values'])[0];
+
+		if (!values?.length) {
+			throw new Error(
+				propsValue.isFirstRowHeaders
+					? 'No values to write. Fill in at least one value. If row 1 of the worksheet is blank, turn off First Row Contains Headers.'
+					: 'No values to write. Fill in at least one value.'
+			);
+		}
 		const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
 		if (storageSource === 'sharepoint' && (!siteId || !documentId)) {
@@ -52,32 +59,31 @@ export const appendRowAction = createAction({
 		const drivePath =
 			storageSource === 'onedrive' ? '/me/drive' : `/sites/${siteId}/drives/${documentId}`;
 
-		const lastUsedRow = await getLastUsedRow(
-			auth.access_token,
-			drivePath,
-			workbookId,
-			worksheetId,
-			cloud
-		);
-
-		const lastUsedColumn = numberToColumnName(Object.values(values).length);
-
-		const rangeFrom = `A${lastUsedRow + 1}`;
-		const rangeTo = `${lastUsedColumn}${lastUsedRow + 1}`;
-		const insertedRowNumber = lastUsedRow + 1;
+		const startColumnIndex = propsValue.isFirstRowHeaders
+			? (
+					await getHeaders({
+						accessToken: auth.access_token,
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex
+			: 0;
+		const firstColumn = numberToColumnName(startColumnIndex + 1);
+		const lastUsedColumn = numberToColumnName(startColumnIndex + Object.values(values).length);
 
 		const client = createMSGraphClient(auth.access_token, cloud);
-
-		const response: WorkbookRange = await client
-			.api(
-				`${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/range(address='${rangeFrom}:${rangeTo}')`
-			)
-			.patch({
-				values: [values],
-			});
+		const response = await appendRowsBelowUsedRange({
+			client,
+			worksheetPath: `${drivePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}`,
+			firstColumn,
+			lastColumn: lastUsedColumn,
+			values: [values],
+		});
 
 		return {
-			row: insertedRowNumber,
+			row: (response.rowIndex ?? 0) + 1,
 			...response,
 		};
 	},

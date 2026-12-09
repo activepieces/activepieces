@@ -20,6 +20,285 @@ If a flow reads the answer of a field whose label is shared with another field, 
 
 Steps keep running on the version they were built with until you upgrade them.
 
+#### Front 0.3.0: message, comment and tag triggers deliver every event, including replies
+
+**New Inbound Message**, **New Outbound Message**, **New Comment** and **New Tag Added to Message** read only the newest page of Front events on each check, so when more events arrived between two checks than fit on that page, the older ones never started a flow. From 0.3.0 the triggers page back to the last event they delivered and start one run per event, oldest first. A very large burst is spread over the next checks instead of being dropped: when one check cannot page through all events of the last two hours, the next checks page back through the older ones before the trigger moves on. If more than about 15,000 events are waiting while older ones are still being paged, the oldest are skipped and a warning is logged. **New Outbound Message** now also fires for replies sent from Front (`out_reply` events), as its description says. Events are tracked in the order Front records them, so mail that arrives late still fires once (usually within about 15 minutes; on very busy accounts it can take longer), and history that Front imports from a connected mailbox (older than about two hours) does not fire.
+
+#### What you need to do
+
+- Front 0.3.0 needs Activepieces 0.93.0 or later, so that republishing a flow keeps the trigger position and does not skip events that arrived in between.
+- Flows on these triggers can start more runs after the upgrade: a burst of more events than one page between two checks now starts one run per event instead of only the newest ones. Events skipped before the upgrade do not fire. Flows on **New Outbound Message** also start for replies; add a filter on `type` if you only want new outbound messages.
+
+#### Hootsuite 0.2.0: New Scheduled Post and New Published Post fire for every post
+
+**New Scheduled Post** and **New Published Post** read Hootsuite messages without the time window the Hootsuite API requires, and New Published Post filtered on a field the API does not return, so the triggers missed posts or never fired. From 0.2.0 both triggers read the documented time window and every page of results. **New Scheduled Post** fires once for each newly scheduled post, including a post scheduled earlier than ones already seen; rescheduling a post within the next four weeks does not fire it again (a post moved further out can fire again when it comes back within four weeks), and posts scheduled more than four weeks ahead fire once they come within four weeks of sending. **New Published Post** fires once for each sent post. The `social_profile_ids` output now holds the post's social profile.
+
+#### What you need to do
+
+- Flows on these triggers can start runs they did not start before. Check any later steps that relied on the old, incomplete output.
+- The Hootsuite connection now sends the app's client credentials in the Authorization header and asks only for the `offline` scope. Reconnect any Hootsuite connection made before 0.2.0 so its token refresh uses the new settings.
+
+#### Airtable 0.10.0: steps on a deleted table now fail with "table not found"
+
+When the selected table no longer exists in the base (deleted, or moved to another base), **Find Table by ID** used to succeed with an empty output, and **Create Record**, **Update Record** and **Clean Record** failed with a code error. From 0.10.0 these steps fail with a clear error: `Table <table id> not found in base <base id>. It may have been deleted.` A token without access to the base now gets an "access denied" error that names the `schema.bases:read` scope. Dropdowns show "Table not found", "Access denied" or "Could not load" instead of always blaming the token's scopes. **Get Record by ID**, **Delete Record**, **Add Comment to Record** and the **New Record** trigger make the same requests as before; when Airtable rejects them with 401, 403 or 404 they now show a Piece error message that includes Airtable's reason ("table not found" when the table was deleted; "reconnect" for an expired or revoked token). Other errors (such as 422, 429 or 5xx) are shown as before. The same applies to the Agent versions of these steps. No new token scopes are needed.
+
+#### What you need to do
+
+- Flows that relied on Find Table by ID succeeding with an empty output for a missing table: turn on **Continue on Failure** for that step, or pick an existing table.
+
+#### Webling 0.2.0: triggers fire only for real changes
+
+**On Changed Data** used to start a run on every check, even when nothing in Webling had changed. It now starts a run only when the check finds added, updated or deleted records, changed field definitions or changed settings.
+
+**New or Updated Event** used to ask Webling for changes since 1970 and then pick events by their last-modified time. It now follows Webling's change revisions, so it starts one run per event changed in the selected calendar since the previous check. Deleted events still don't start a run.
+
+When you upgrade the step and publish the flow while it is on, both triggers pick up the changes made since the old version's last check (at most the last 7 days) once. If the flow was off, or the trigger settings changed, they start from the current state of your Webling data instead.
+
+#### What you need to do
+
+- Flows that relied on On Changed Data running on every check (for example as a timer): use the **Schedule** trigger instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Pdfcrowd 0.4.0: Custom API Call only sends requests to the Pdfcrowd API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.pdfcrowd.com`, so the connection's username and API key are never sent elsewhere. Paths such as `/info/` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Zendesk 0.6.0: Update actions keep tags and lists you leave empty
+
+**Update Ticket**, **Update User** and **Update Organization** no longer send an empty list (Tags, Domain Names, or a multi-select custom field). Before, an empty list was sent and cleared the existing values on every update. Update Ticket also no longer clears collaborators or followers when none of the given emails belong to a Zendesk user.
+
+#### What you need to do
+
+If a flow relied on an empty list to clear tags or other list values, remove them with **Remove Tag from Ticket** or a **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Microsoft SharePoint 0.6.0: Update List Item no longer clears empty fields
+
+From Microsoft SharePoint 0.6.0, Update List Item leaves a column unchanged when its field is empty, instead of clearing it, and yes/no columns are a Yes/No dropdown that starts empty on new steps. Get Folder Contents with Root Folder now lists the document library you picked; before, it always listed the site's default library. Create Folder now adds a `/` between the parent folder and the folder name when the parent path does not end with one.
+
+#### What you need to do
+
+- If a flow relied on Update List Item clearing a column by leaving it empty, clear that column with the Custom API Call action (PATCH `/sites/{site-id}/lists/{list-id}/items/{item-id}/fields`).
+- Update List Item steps saved before 0.6.0 stored No for every yes/no column and keep sending it. Open those steps and empty the yes/no columns you do not want to change.
+- Check Get Folder Contents steps that use Root Folder with a library other than the site's default: they now return that library's items.
+
+#### Mailjet 0.3.0: Send Email now sends the HTML Body
+
+**Send Email** ignored the **HTML part** field (now **HTML Body**): Mailjet received only the text part, and a step that filled only the HTML part failed. From Mailjet 0.3.0 the HTML Body is sent, so inboxes that show HTML display it.
+
+#### What you need to do
+
+- Check steps that fill both the text and the HTML field: recipients now see the HTML version, so make sure it says what the text version says.
+- Steps keep running on the version they were built with until you upgrade them.
+
+#### Xero 0.9.0: Update steps no longer mark documents as not sent
+
+**Update Purchase Order** and **Update Sales Invoice** used to send `SentToContact: false` on every run, so updating a purchase order or invoice that was already sent marked it as not sent in Xero. They now send `SentToContact` only when **Mark as Sent to Contact** is on; otherwise Xero keeps its current value.
+
+#### What you need to do
+
+- If a flow relied on an update step to clear the sent flag, clear it in Xero or with a **Custom API Call** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Microsoft Outlook Calendar 0.5.0: List Events returns every event
+
+**List Events** returned only the first page of events (10 by default) together with Microsoft Graph's `@odata.context` and `@odata.nextLink` fields. From 0.5.0 it follows every page and returns `{ value: [...] }` with all matching events. Large calendars take one request per 100 events.
+
+#### What you need to do
+
+- Flows that read `@odata.nextLink` or `@odata.context` from the step output: remove those references.
+- Flows that relied on getting only 10 events: add a **Filter** or limit the list in a later step.
+
+#### Attio 0.4.0: update and find steps no longer send untouched yes/no fields
+
+**Update Record** and **Update List Entry** no longer set yes/no (checkbox) attributes you leave untouched to "off", and **Find Record** and **Find List Entry** no longer filter on them. New steps show these attributes as a Checked / Unchecked dropdown that starts empty. **Find Record** and **Find List Entry** now page through results past 500 instead of repeating the first page, **List Tasks** returns every matching task instead of the first 500, and the **Record Created**, **List Entry Created**, **List Entry Updated** and **Call Recording Created** triggers run once per record or entry when Attio sends several events in one delivery.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored "off" value. Open each Update Record, Update List Entry, Find Record and Find List Entry step and clear any yes/no attribute you did not mean to set.
+
+#### Activepieces Platform 0.5.6: List Projects returns every project
+
+**List Projects** now pages through all projects and returns them in one list. Before, it returned only the first 50 projects and a `next` cursor; now `next` is always empty.
+
+#### What you need to do
+
+- Nothing, unless a flow relied on getting at most 50 projects or read `next`: filter or slice the list in a later step instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Grist 0.4.0: Create Record and Update Record skip empty values
+
+Fields that resolve to an empty value (null) are no longer sent to Grist. Before, an untouched Choice field cleared that cell on **Update Record**, and a cleared number was saved as 0.
+
+#### What you need to do
+
+Nothing for most flows. If a flow relied on an empty mapped value to clear a cell, clear it with **Custom API Call** instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Airparser 0.2.0: Upload Document and Get Data from Document are no longer AI agent tools
+
+**Upload Document** and **Get Data from Document** are now shown only in the flow builder. AI agents and MCP clients get **Parse Document**, **Get Document**, **List Documents**, **List Inboxes** and **Get Inbox** instead. Existing flow steps keep working.
+
+After you upgrade, **Get Data from Document** no longer returns the document `secret` or `owner_id`, and **Upload Document** returns `{ docId }` as a string.
+
+#### What you need to do
+
+- Agents that used Upload Document or Get Data from Document as tools: switch to Parse Document or Get Document.
+- Steps that read `secret` or `owner_id` from Get Data from Document: those fields are gone; use the Airparser dashboard.
+
+#### Invalid environment variables now stop the app from starting
+
+Before, a variable with an invalid value was only reported as a warning in the logs and the app started with it. Now the app and the workers refuse to start and print every invalid variable with the value they expect.
+
+The checks are also stricter:
+
+- Numbers must be whole numbers in range. Ports accept 1 to 65535; timeouts, limits, pool sizes and retention days accept 1 or more. `0`, `-1`, `10.5` and `30s` are refused.
+- Booleans must be exactly `true` or `false`. `TRUE`, `1` and `yes` are refused.
+- Lists are checked entry by entry: `AP_ALLOWED_EMBED_ORIGINS` (exact origins, no trailing slash) and `AP_REDIS_SENTINEL_HOSTS` (`host:port`).
+- `AP_POSTGRES_URL` must start with `postgres://` or `postgresql://`; `AP_INTERNAL_URL` and `AP_S3_ENDPOINT` must be http or https URLs; `AP_APP_WEBHOOK_SECRETS` must be a JSON object; `AP_REDIS_SENTINEL_ROLE` must be `master` or `slave`.
+- Values are checked exactly as set: a trailing space or newline makes a boolean, number or enum invalid. An empty value (`AP_X=`) is not checked and behaves as before.
+- On workers, an invalid `AP_WORKER_CONCURRENCY` no longer falls back to 1.
+
+#### What you need to do
+
+- If you set `AP_REDIS_TYPE=DEFAULT` (an older Helm values comment suggested it), nothing breaks: it is read as `STANDALONE`.
+- Before upgrading, search your current logs for `[validateEnvPropsOnStartup]`. Every variable listed there will stop the new version from starting; fix or remove it first.
+- Check the variables above against the stricter rules, in particular booleans written in upper case and numbers with units.
+
+#### Stripe 0.10.0: agent updates no longer archive products and prices or undo scheduled cancellations
+
+When an AI agent used one of Stripe's agent actions, the agent path filled every toggle the agent left out with `false` and sent it. Renaming a product with **Update Product (Agent)** archived it, changing a nickname with **Update Price (Agent)** archived the price, any change made with **Update Subscription (Agent)** removed a scheduled cancellation so the customer was billed again, and **Finalize Invoice (Agent)** turned off automatic collection. From Stripe 0.10.0 **Active**, **Cancel at Period End** and **Auto Advance** on these four actions are dropdowns with **Yes**, **No** and **Leave unchanged**. A field the agent leaves out, or sets to Leave unchanged, is not sent, so Stripe keeps its current value. **Create Product (Agent)** and **Create Promotion Code (Agent)** now create active records unless the agent asks for an inactive one, and **Capture Payment Intent (Agent)** sends **Final Capture** only when the agent turns it off.
+
+#### What you need to do
+
+Nothing to configure. A Run Agent tool with one of these fields set to true or false in its settings keeps working, because Yes and No are still `true` and `false`. From this release, a tool's model is shown the options and picks **Yes**, **No** or **Leave unchanged**. On 0.94.0 the model is not shown the options and sets the field by sending the text `"true"` or `"false"`. Servers before 0.94.0 refuse that text, so on them a tool's model can leave these fields out but cannot set them. A flow step that shows **No** in one of these fields after the upgrade keeps sending it: pick **Leave unchanged** there if nobody chose No on purpose. If an agent ran these actions on an earlier Stripe version, check for products and prices it archived, subscriptions whose scheduled cancellation it removed, invoices it finalized with automatic collection off, and products or promotion codes it created inactive.
+
+#### Microsoft OneDrive 0.7.0: Custom API Call only sends requests to Microsoft Graph
+
+**Custom API Call** now refuses a full URL on any host other than the Microsoft Graph host of the connection's cloud (`https://graph.microsoft.com`, or `https://graph.microsoft.us` for US Government), so your Microsoft token is never sent elsewhere. Paths such as `/root/children` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Emailit 0.3.0: Custom API Call only sends requests to the Emailit API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.emailit.com`, so the connection's API key is never sent elsewhere. Paths such as `/emails` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+
+#### ConvertKit 0.5.0: Link Clicked and Product Purchased run the flow once per event
+
+From ConvertKit 0.5.0, **Link Clicked** and **Product Purchased** run the flow once per event, with the subscriber as the trigger output. Before, each event also started a second run whose trigger output was only the watched link URL or the product ID.
+
+#### What you need to do
+
+If a flow on Link Clicked or Product Purchased handled that second run on purpose, read the link URL or product ID from the trigger's settings instead.
+
+#### Teable 0.4.0: Update Record no longer empties fields you leave blank
+
+Before 0.4.0, every **Update Record** step sent the form's blank defaults for the record's fields: untouched Multiple select, Link and User fields were emptied, and untouched Checkbox fields were unchecked. From 0.4.0 an empty list is skipped, so those fields keep their current value. On new steps a Checkbox field is a Checked / Unchecked dropdown that starts empty and is skipped when left empty.
+
+Steps saved before 0.4.0 keep the `false` value the old checkbox stored, so they still uncheck that checkbox (it now shows as Unchecked).
+
+#### What you need to do
+
+- To empty a Multiple select, Link or User field with Update Record, pick it in **Fields to Clear** instead of deselecting every option.
+- In an existing step that should not touch a checkbox, open the step and clear that checkbox's value.
+
+#### Acuity Scheduling 0.3.0: trigger filters now match, and Reschedule keeps the calendar when none is picked
+
+From Acuity Scheduling 0.3.0:
+
+- **New Appointment** and **Appointment Canceled** with a **Calendar** or **Appointment Type** filter now run the flow for matching appointments. Before, a set filter never matched, so these flows never ran.
+- **Reschedule Appointment** with an empty **New Calendar** keeps the appointment on its current calendar. Before, a cleared calendar was sent as empty and Acuity could move the appointment to another available calendar.
+- **Create Appointment** now applies the chosen **Label**. Before, the label was sent under a field name Acuity ignores.
+
+#### What you need to do
+
+If a flow uses one of the two triggers with a filter and was left on, expect it to start running for matching appointments; turn it off if you do not want those runs. No change is needed for Reschedule Appointment or Create Appointment.
+
+#### Workers run one flow at a time by default
+
+`AP_WORKER_CONCURRENCY` now defaults to `1` instead of `5`, matching the recommended production setup. A worker that does not set the variable runs one flow at a time, so the same number of workers handles a fifth of the concurrent flows.
+
+#### What you need to do
+
+If you do not set `AP_WORKER_CONCURRENCY`, choose one before you upgrade:
+
+- Keep today's behaviour: set `AP_WORKER_CONCURRENCY=5` on every worker.
+- Move to the recommended setup: leave it unset and run five times as many workers, each sized for one flow (about 0.5 vCPU and 1 GB).
+
+#### Browserless 0.3.0: Generate PDF now uses Custom Width and Custom Height
+
+**Generate PDF** always sent a paper size (A4 when Paper Size was empty), and Browserless gives the paper size priority, so **Custom Width** and **Custom Height** were ignored. From 0.3.0 the paper size is sent only when both custom fields are empty.
+
+After you upgrade, steps that fill in Custom Width or Custom Height produce PDFs of that size instead of the Paper Size (or A4). The step output's `metadata.format` still shows the Paper Size value.
+
+#### What you need to do
+
+- Generate PDF steps that set Custom Width or Custom Height but expect A4 or another paper size: clear both custom fields.
+
+#### Google Search Console 0.5.0: Custom API Call only sends requests to Google's Search Console API
+
+**Custom API Call** now refuses a full URL on any host other than `https://www.googleapis.com` or `https://searchconsole.googleapis.com`, so your Google token is never sent elsewhere. Paths such as `/sites` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### PDFMonkey 0.4.0: Custom API Call only sends requests to the PDFMonkey API
+
+**Custom API Call** now refuses a full URL on any host other than `https://api.pdfmonkey.io`, so the connection's API key is never sent elsewhere. Paths such as `/documents` work as before.
+
+#### What you need to do
+
+- If a step calls another host through Custom API Call, move that request to an **HTTP** step.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### Drupal 1.2.0: List Entities now returns at most Limit entities
+
+**List Entities** used to ignore **Limit** and return every matching entity, because it kept following Drupal's next-page links. It now stops once it has **Limit** entities, so a step saved with the default of 50 returns at most 50. To keep getting every entity, set **Limit** to 0.
+
+#### Acumbamail 0.3.0: Double Opt-In on Add or Update Subscriber now sends the confirmation email
+
+The **Double Opt-In** toggle (shown before as **Double Option**) never reached Acumbamail, so subscribers were always added without a confirmation email. It now works: when the toggle is on, Acumbamail emails the subscriber, and they join the list only after they confirm.
+
+#### What you need to do
+
+- If a flow has the toggle on but expects the subscriber to be active straight away, turn the toggle off.
+
+Steps keep running on the version they were built with until you upgrade them.
+
+#### TimelinesAI 0.3.0: Find Chat without filters returns every chat
+
+**Find Chat** now sends only the filters you add. Before, an unset Closed, Read, Group Chat or ChatGPT Auto-Reply switch was sent as "off", so a step with no filters returned only open, unread, one-to-one chats without ChatGPT auto-reply.
+
+#### What you need to do
+
+- Find Chat steps that relied on that narrower result: add the filters you need. Each of the four flags now narrows to chats where it is on (for example, only closed chats).
+
 #### Prewarm is one variable and no longer compiles code steps
 
 `AP_PREWARM_CACHE_ON_STARTUP` (workers) and `AP_SKIP_PREWARM_CODES` (app) are removed. `AP_ENABLE_PREWARM_PIECES` replaces them: set on a worker, it installs the pieces used by every enabled flow at startup. Code steps are never prewarmed; they compile on a flow's first run.
