@@ -42,13 +42,13 @@ function constantContactUrlOf(url: string): string {
     throw new Error('The URL is not valid.');
   }
   const allowed = new URL(CONSTANT_CONTACT_API_URL);
-  const onHunter =
+  const onConstantContactApi =
     parsed.protocol === allowed.protocol &&
     parsed.host === allowed.host &&
     parsed.username === '' &&
     parsed.password === '' &&
     (parsed.pathname === allowed.pathname || parsed.pathname.startsWith(`${allowed.pathname}/`));
-  if (!onHunter) {
+  if (!onConstantContactApi) {
     throw new Error(`The URL must start with ${CONSTANT_CONTACT_API_URL}/ or be a path relative to it.`);
   }
   return parsed.toString();
@@ -140,7 +140,7 @@ export const constantContactCustomApiCallAction = createAction({
   name: 'custom_api_call',
   displayName: base.displayName,
   description: base.description,
-  props: base.props,
+  props: Object.fromEntries(Object.entries(base.props).filter(([key]) => key !== 'followRedirects')),
   propertyGroups: base.propertyGroups,
   classification: 'WRITE',
   audience: 'human',

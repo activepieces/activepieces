@@ -175,6 +175,26 @@ describe('contact polling', () => {
     expect(Date.parse(contactPolling.readState(data.get('k'))?.scanned_through ?? '')).toBeGreaterThan(Date.parse('2026-11-10T09:00:00.000Z'));
   });
 
+  test('a catch-up poll with a stored window still reads the 5-minute overlap before the checkpoint', async () => {
+    const { store } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 60_000 } } });
+    const seen = windowedContacts({ contacts: [{ contact_id: 'late', created_at: '2026-11-10T08:58:00.000Z' }] });
+    const items = await contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now: () => Date.parse('2026-11-10T10:00:00Z'), maxItems: 4 });
+    expect(seen[0].get('created_after')).toBe('2026-11-10T08:55:00.000Z');
+    expect(items.map((item) => item['contact_id'])).toEqual(['late']);
+  });
+
+  test('a one-second window that runs out of time on two polls in a row fails with the disable and re-enable message', async () => {
+    const { store, data } = memoryStore({ initial: { k: { scanned_through: '2026-11-10T09:00:00.000Z', recent: [], window_ms: 1000 } } });
+    windowedContacts({ contacts: Array.from({ length: 6 }, (_, index) => ({ contact_id: `c${index}`, created_at: '2026-11-10T09:00:00.500Z' })) });
+    let clock = Date.parse('2026-11-10T10:00:00Z');
+    const now = () => {
+      clock += 15_000;
+      return clock;
+    };
+    await expect(contactPolling.poll({ accessToken: 't', store, config: NEW_CONFIG, now, maxItems: 4 })).rejects.toThrow('Disable and re-enable the trigger');
+    expect(contactPolling.readState(data.get('k'))?.scanned_through).toBe('2026-11-10T09:00:00.000Z');
+  });
+
   test('test() returns the newest five contacts, newest first, whatever order the page comes in', async () => {
     const { store } = memoryStore({});
     const contacts = Array.from({ length: 8 }, (_, index) => ({ contact_id: `c${index}`, created_at: `2026-11-10T09:0${index}:00Z` }));

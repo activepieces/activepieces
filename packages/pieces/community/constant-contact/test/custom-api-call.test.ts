@@ -9,6 +9,10 @@ afterEach(() => {
 });
 
 describe('custom api call', () => {
+  test('has no Follow redirects option, because redirects are never followed with the token', () => {
+    expect(Object.keys(constantContactCustomApiCallAction.props)).not.toContain('followRedirects');
+  });
+
   test('sends the token only to api.cc.email/v3 through the verified TLS dispatcher with redacted bodies', async () => {
     const dispatcher = { name: 'verified-tls-agent' };
     vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(dispatcher);

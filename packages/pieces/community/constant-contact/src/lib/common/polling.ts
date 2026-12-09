@@ -104,7 +104,7 @@ async function fetchWindow({
 	now: () => number;
 	maxItems: number;
 }): Promise<{ contacts: UnknownRecord[]; end: number; windowMs: number | undefined } | { contacts: undefined; windowMs: number }> {
-	let start = windowMs === undefined ? scannedThrough - OVERLAP_MS : scannedThrough;
+	let start = scannedThrough - OVERLAP_MS;
 	let end = Math.max(Math.min(pollStart, windowMs === undefined ? pollStart : scannedThrough + windowMs), scannedThrough + 1);
 	let narrowed = windowMs !== undefined;
 	let cap = maxItems;
@@ -131,6 +131,11 @@ async function fetchWindow({
 				throw error;
 			}
 			if (error instanceof ConstantContactListDeadlineError || now() - pollStart > POLL_BUDGET_MS) {
+				if (windowMs === MIN_WINDOW_MS && end - scannedThrough <= MIN_WINDOW_MS) {
+					throw new Error(
+						`Constant Contact ${config.operation}: the contacts in the second after ${new Date(scannedThrough).toISOString()} could not be read within one poll, twice in a row, so the trigger cannot move past them. Disable and re-enable the trigger to skip this batch.`,
+					);
+				}
 				return { contacts: undefined, windowMs: Math.max(Math.floor((end - scannedThrough) / 2), MIN_WINDOW_MS) };
 			}
 			if (start < scannedThrough) {
