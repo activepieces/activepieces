@@ -68,11 +68,15 @@ export const submitMetering = createAction({
     }),
   },
   async run({ auth, propsValue: p }) {
-    if (p.units < 0) throw new Error('Units must be 0 or more.');
-    if (p.marketplace === 'aws' && !Number.isInteger(p.units)) {
+    const marketplace = p.marketplace ?? 'aws';
+    if (typeof p.units !== 'number' || !Number.isFinite(p.units) || p.units < 0) {
+      throw new Error('Units must be a number of 0 or more.');
+    }
+    if (marketplace === 'aws' && !Number.isInteger(p.units)) {
       throw new Error('AWS Marketplace needs a whole number of units.');
     }
-    if (p.marketplace === 'azure' && !p.planId) {
+    const planId = p.planId?.trim();
+    if (marketplace === 'azure' && !planId) {
       throw new Error('Azure Marketplace needs the Azure Plan ID.');
     }
     // The API keys usage by UTC hour, so a retry with the same key must keep the same time.
@@ -81,14 +85,14 @@ export const submitMetering = createAction({
     }
     const reportingDate = p.reportingDate ? new Date(p.reportingDate).toISOString() : new Date().toISOString();
     return automatumRequest(auth.props, HttpMethod.POST, PATHS.metering, {
-      vendor: p.marketplace,
+      vendor: marketplace,
       ...(p.listingId ? { listingId: p.listingId } : {}),
       ...(p.incrementId ? { incrementId: p.incrementId } : {}),
       details: {
         customer: { id: p.customerId },
         reportingDate,
-        usages: [{ apiKey: p.dimension, units: p.units, ...(p.marketplace === 'azure' ? { planId: p.planId } : {}) }],
-        ...(p.licenseArn ? { licenseArn: p.licenseArn } : {}),
+        usages: [{ apiKey: p.dimension, units: p.units, ...(marketplace === 'azure' ? { planId } : {}) }],
+        ...(marketplace === 'aws' && p.licenseArn ? { licenseArn: p.licenseArn } : {}),
       },
     });
   },

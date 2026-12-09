@@ -86,6 +86,7 @@ describe('actions', () => {
         units: 42.5,
         incrementId: 'use_1',
         reportingDate: '2026-12-09T10:00:00.000Z',
+        licenseArn: 'arn:aws:left-over',
       }),
     );
     expect(sendRequest.mock.calls[1][0].body).toEqual({
@@ -113,6 +114,16 @@ describe('actions', () => {
     await expect(
       submitMetering.run(ctx({ customerId: 'c', marketplace: 'aws', dimension: 'd', units: 1, incrementId: 'k' })),
     ).rejects.toThrow('Usage Time');
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('Submit Metering rejects invalid units and a blank Azure plan ID', async () => {
+    await expect(
+      submitMetering.run(ctx({ customerId: 'c', marketplace: 'azure', planId: 'p', dimension: 'd', units: -1 })),
+    ).rejects.toThrow('0 or more');
+    await expect(
+      submitMetering.run(ctx({ customerId: 'c', marketplace: 'azure', planId: '  ', dimension: 'd', units: 1 })),
+    ).rejects.toThrow('Plan ID');
     expect(sendRequest).not.toHaveBeenCalled();
   });
 
