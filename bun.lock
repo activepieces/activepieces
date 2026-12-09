@@ -2799,6 +2799,18 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/dmarc-report": {
+      "name": "@activepieces/piece-dmarc-report",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/docsbot": {
       "name": "@activepieces/piece-docsbot",
       "version": "0.2.4",
@@ -12027,6 +12039,8 @@
     "@activepieces/piece-discourse": ["@activepieces/piece-discourse@workspace:packages/pieces/community/discourse"],
 
     "@activepieces/piece-dittofeed": ["@activepieces/piece-dittofeed@workspace:packages/pieces/community/dittofeed"],
+
+    "@activepieces/piece-dmarc-report": ["@activepieces/piece-dmarc-report@workspace:packages/pieces/community/dmarc-report"],
 
     "@activepieces/piece-docsbot": ["@activepieces/piece-docsbot@workspace:packages/pieces/community/docsbot"],
 
