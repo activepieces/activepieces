@@ -11,54 +11,6 @@ const base = createCustomApiCallAction({
   authMapping: async (auth) => ({ 'X-API-Key': auth.secret_text.trim() }),
 });
 
-export const customApiCallAction = createAction({
-  auth: alttextifyAuth,
-  name: base.name,
-  displayName: base.displayName,
-  description: base.description,
-  audience: 'human',
-  classification: 'WRITE',
-  props: base.props,
-  propertyGroups: base.propertyGroups,
-  outputSchema: alttextifySchemas.customApiCall,
-  async run({ auth, propsValue, files }) {
-    const binary = propsValue['response_is_binary'] === true;
-    const timeout = propsValue['timeout'];
-    const body = bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] });
-    const userHeaders = stringMap(propsValue['headers']);
-    const headers = body instanceof FormData
-      ? Object.fromEntries(Object.entries(userHeaders).filter(([key]) => key.toLowerCase() !== 'content-type'))
-      : userHeaders;
-    const request: HttpRequest = {
-      method: methodOf(propsValue['method']),
-      url: urlOf(propsValue['url']),
-      headers: { ...headers, 'X-API-Key': auth.secret_text.trim() },
-      queryParams: stringMap(propsValue['queryParams']),
-      timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
-      followRedirects: typeof propsValue['followRedirects'] === 'boolean' ? propsValue['followRedirects'] : undefined,
-      body,
-      redactBodyInErrors: true,
-    };
-    if (binary) {
-      request.responseType = 'arraybuffer';
-    }
-    try {
-      const response = await httpClient.sendRequest(request, { dispatcher: await verifiedTlsDispatcher() });
-      const data: unknown = response.body;
-      if (binary && (data instanceof ArrayBuffer || Buffer.isBuffer(data))) {
-        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName: `output.${extensionOf(response.headers)}`, data: buffer }) };
-      }
-      return { status: response.status, headers: response.headers, body: data };
-    } catch (error) {
-      if (propsValue['failsafe'] === true) {
-        return toFailsafeOutput({ error, requestBody: '[redacted]' });
-      }
-      throw error;
-    }
-  },
-});
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -146,3 +98,51 @@ function extensionOf(headers: unknown): string {
   const extension = typeof value === 'string' ? mime.extension(value.split(';')[0].trim()) : false;
   return typeof extension === 'string' ? extension : 'bin';
 }
+
+export const customApiCallAction = createAction({
+  auth: alttextifyAuth,
+  name: base.name,
+  displayName: base.displayName,
+  description: base.description,
+  audience: 'human',
+  classification: 'WRITE',
+  props: base.props,
+  propertyGroups: base.propertyGroups,
+  outputSchema: alttextifySchemas.customApiCall,
+  async run({ auth, propsValue, files }) {
+    const binary = propsValue['response_is_binary'] === true;
+    const timeout = propsValue['timeout'];
+    const body = bodyOf({ body: propsValue['body'], bodyType: propsValue['body_type'] });
+    const userHeaders = stringMap(propsValue['headers']);
+    const headers = body instanceof FormData
+      ? Object.fromEntries(Object.entries(userHeaders).filter(([key]) => key.toLowerCase() !== 'content-type'))
+      : userHeaders;
+    const request: HttpRequest = {
+      method: methodOf(propsValue['method']),
+      url: urlOf(propsValue['url']),
+      headers: { ...headers, 'X-API-Key': auth.secret_text.trim() },
+      queryParams: stringMap(propsValue['queryParams']),
+      timeout: typeof timeout === 'number' && timeout > 0 ? timeout * 1000 : 0,
+      followRedirects: typeof propsValue['followRedirects'] === 'boolean' ? propsValue['followRedirects'] : undefined,
+      body,
+      redactBodyInErrors: true,
+    };
+    if (binary) {
+      request.responseType = 'arraybuffer';
+    }
+    try {
+      const response = await httpClient.sendRequest(request, { dispatcher: await verifiedTlsDispatcher() });
+      const data: unknown = response.body;
+      if (binary && (data instanceof ArrayBuffer || Buffer.isBuffer(data))) {
+        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
+        return { status: response.status, headers: response.headers, body: await files.write({ fileName: `output.${extensionOf(response.headers)}`, data: buffer }) };
+      }
+      return { status: response.status, headers: response.headers, body: data };
+    } catch (error) {
+      if (propsValue['failsafe'] === true) {
+        return toFailsafeOutput({ error, requestBody: '[redacted]' });
+      }
+      throw error;
+    }
+  },
+});

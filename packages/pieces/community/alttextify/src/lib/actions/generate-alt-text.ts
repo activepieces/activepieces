@@ -8,6 +8,105 @@ const MATCH_WINDOW_MS = 2000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|gif|bmp|webp|avif|svg)$/i;
 
+async function findStoredImage({
+  apiKey,
+  altText,
+  createdAt,
+}: {
+  apiKey: string;
+  altText: string;
+  createdAt: string | null;
+}): Promise<{ image: AlttextifyImage; exact: boolean } | undefined> {
+  let images: AlttextifyImage[];
+  try {
+    const result = await alttextifyApi.request<AlttextifyImage[]>({
+      apiKey,
+      method: HttpMethod.GET,
+      path: '/image',
+      query: { page: '1', limit: '10' },
+      operation: 'list images',
+    });
+    images = Array.isArray(result) ? result : [];
+  } catch {
+    return undefined;
+  }
+  const targetMs = createdAt ? Date.parse(createdAt) : Number.NaN;
+  const withDistance = images
+    .map((image) => {
+      const ms = typeof image.created_at === 'string' ? Date.parse(image.created_at) : Number.NaN;
+      return { image, distance: Number.isNaN(ms) || Number.isNaN(targetMs) ? Number.POSITIVE_INFINITY : Math.abs(ms - targetMs) };
+    })
+    .sort((a, b) => a.distance - b.distance);
+  const matches = withDistance.filter(
+    (entry) => entry.distance <= MATCH_WINDOW_MS && storedAltText(entry.image) === altText,
+  );
+  return matches.length === 1 ? { image: matches[0].image, exact: true } : undefined;
+}
+
+function storedAltText(image: AlttextifyImage): string {
+  return normalizeImage(image).alt_text;
+}
+
+function approximateBytes(dataUri: string): number {
+  const base64 = dataUri.slice(dataUri.indexOf(',') + 1);
+  return Math.floor((base64.length * 3) / 4);
+}
+
+function trimmed(value: string | null | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const result = value.trim();
+  return result.length > 0 ? result : undefined;
+}
+
+function hasImageExtension(url: string): boolean {
+  let pathname = url;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    pathname = url.split(/[?#]/)[0];
+  }
+  return IMAGE_EXTENSION_PATTERN.test(pathname);
+}
+
+function cleanList(values: unknown[] | null | undefined): string[] {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((value) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : ''))
+    .filter((value) => value.length > 0);
+}
+
+function buildEcommerce({
+  runOcr,
+  name,
+  brand,
+  color,
+  size,
+}: {
+  runOcr: string | null | undefined;
+  name: string | undefined;
+  brand: string | undefined;
+  color: string | undefined;
+  size: string | undefined;
+}): Record<string, unknown> | undefined {
+  const product: Record<string, string> = {};
+  if (name) product['name'] = name;
+  if (brand) product['brand'] = brand;
+  if (color) product['color'] = color;
+  if (size) product['size'] = size;
+  const ecommerce: Record<string, unknown> = {};
+  if (runOcr === 'yes') ecommerce['run_ocr'] = true;
+  if (runOcr === 'no') ecommerce['run_ocr'] = false;
+  if (Object.keys(product).length > 0) ecommerce['product'] = product;
+  return Object.keys(ecommerce).length > 0 ? ecommerce : undefined;
+}
+
+type GenerateResponse = {
+  asset_id: string;
+  alt_text?: string | string[];
+  created_at?: string;
+  [key: string]: unknown;
+};
+
 export const generateAltTextAction = createAction({
   name: 'generate-alt-text',
   classification: 'WRITE',
@@ -200,102 +299,3 @@ export const generateAltTextAction = createAction({
     };
   },
 });
-
-async function findStoredImage({
-  apiKey,
-  altText,
-  createdAt,
-}: {
-  apiKey: string;
-  altText: string;
-  createdAt: string | null;
-}): Promise<{ image: AlttextifyImage; exact: boolean } | undefined> {
-  let images: AlttextifyImage[];
-  try {
-    const result = await alttextifyApi.request<AlttextifyImage[]>({
-      apiKey,
-      method: HttpMethod.GET,
-      path: '/image',
-      query: { page: '1', limit: '10' },
-      operation: 'list images',
-    });
-    images = Array.isArray(result) ? result : [];
-  } catch {
-    return undefined;
-  }
-  const targetMs = createdAt ? Date.parse(createdAt) : Number.NaN;
-  const withDistance = images
-    .map((image) => {
-      const ms = typeof image.created_at === 'string' ? Date.parse(image.created_at) : Number.NaN;
-      return { image, distance: Number.isNaN(ms) || Number.isNaN(targetMs) ? Number.POSITIVE_INFINITY : Math.abs(ms - targetMs) };
-    })
-    .sort((a, b) => a.distance - b.distance);
-  const matches = withDistance.filter(
-    (entry) => entry.distance <= MATCH_WINDOW_MS && storedAltText(entry.image) === altText,
-  );
-  return matches.length === 1 ? { image: matches[0].image, exact: true } : undefined;
-}
-
-function storedAltText(image: AlttextifyImage): string {
-  return normalizeImage(image).alt_text;
-}
-
-function approximateBytes(dataUri: string): number {
-  const base64 = dataUri.slice(dataUri.indexOf(',') + 1);
-  return Math.floor((base64.length * 3) / 4);
-}
-
-function trimmed(value: string | null | undefined): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const result = value.trim();
-  return result.length > 0 ? result : undefined;
-}
-
-function hasImageExtension(url: string): boolean {
-  let pathname = url;
-  try {
-    pathname = new URL(url).pathname;
-  } catch {
-    pathname = url.split(/[?#]/)[0];
-  }
-  return IMAGE_EXTENSION_PATTERN.test(pathname);
-}
-
-function cleanList(values: unknown[] | null | undefined): string[] {
-  if (!Array.isArray(values)) return [];
-  return values
-    .map((value) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : ''))
-    .filter((value) => value.length > 0);
-}
-
-function buildEcommerce({
-  runOcr,
-  name,
-  brand,
-  color,
-  size,
-}: {
-  runOcr: string | null | undefined;
-  name: string | undefined;
-  brand: string | undefined;
-  color: string | undefined;
-  size: string | undefined;
-}): Record<string, unknown> | undefined {
-  const product: Record<string, string> = {};
-  if (name) product['name'] = name;
-  if (brand) product['brand'] = brand;
-  if (color) product['color'] = color;
-  if (size) product['size'] = size;
-  const ecommerce: Record<string, unknown> = {};
-  if (runOcr === 'yes') ecommerce['run_ocr'] = true;
-  if (runOcr === 'no') ecommerce['run_ocr'] = false;
-  if (Object.keys(product).length > 0) ecommerce['product'] = product;
-  return Object.keys(ecommerce).length > 0 ? ecommerce : undefined;
-}
-
-type GenerateResponse = {
-  asset_id: string;
-  alt_text?: string | string[];
-  created_at?: string;
-  [key: string]: unknown;
-};
