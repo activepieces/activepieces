@@ -135,31 +135,25 @@ function _getImportOperationsForNotes(flowVersion: FlowVersion, request: ImportF
     return operations
 }
 function removeAnySubsequentAction(action: FlowAction): FlowAction {
-    const clonedAction: FlowAction = JSON.parse(JSON.stringify(action))
-    switch (clonedAction.type) {
+    return JSON.parse(JSON.stringify(withoutSubsequentActions(action)))
+}
+
+function withoutSubsequentActions(action: FlowAction): FlowAction {
+    switch (action.type) {
         case FlowActionType.ROUTER:
-        case FlowActionType.AI_ROUTER: {
-            clonedAction.children = clonedAction.children.map((child: FlowAction | null) => {
-                if (isNil(child)) {
-                    return null
-                }
-                return removeAnySubsequentAction(child)
-            })
-            break
-        }
+        case FlowActionType.AI_ROUTER:
+            return {
+                ...action,
+                nextAction: undefined,
+                children: action.children.map((child) => isNil(child) ? null : withoutSubsequentActions(child)),
+            }
         case FlowActionType.LOOP_ON_ITEMS:
-        case FlowActionType.PROCESS_IN_BATCHES: {
-            delete clonedAction.firstLoopAction
-            break
-        }
+        case FlowActionType.PROCESS_IN_BATCHES:
+            return { ...action, nextAction: undefined, firstLoopAction: undefined }
         case FlowActionType.PIECE:
-        case FlowActionType.CODE: {
-            delete clonedAction.continueOnFailureBranches
-            break
-        }
+        case FlowActionType.CODE:
+            return { ...action, nextAction: undefined, continueOnFailureBranches: undefined }
     }
-    delete clonedAction.nextAction
-    return clonedAction
 }
 
 function _importFlow(flowVersion: FlowVersion, request: ImportFlowRequest): FlowOperationRequest[] {

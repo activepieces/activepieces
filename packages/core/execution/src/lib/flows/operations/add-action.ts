@@ -175,7 +175,7 @@ function handleContinueOnFailureBranches(parentStep: Step, request: AddActionReq
 }
 
 function _addAction(flowVersion: FlowVersion, request: AddActionRequest): FlowVersion {
-    return flowStructureUtil.transferFlow(flowVersion, (parentStep: Step) => {
+    return flowStructureUtil.transferFlowInPlace(flowVersion, (parentStep: Step) => {
         if (parentStep.name !== request.parentStep) {
             return parentStep
         }

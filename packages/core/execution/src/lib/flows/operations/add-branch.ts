@@ -6,7 +6,7 @@ import { AddBranchRequest } from '.'
 
 
 function _addBranch(flowVersion: FlowVersion, request: AddBranchRequest): FlowVersion {
-    return flowStructureUtil.transferFlow(flowVersion, (parentStep) => {
+    return flowStructureUtil.transferFlowInPlace(flowVersion, (parentStep) => {
         if (parentStep.name !== request.stepName || !flowStructureUtil.isBranchedAction(parentStep)) {
             return parentStep
         }
