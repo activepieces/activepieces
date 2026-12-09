@@ -8,7 +8,7 @@ import { GmailLabel } from '../common/models';
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient, GmailAuthValue } from '../auth';
 import {
-  parseStream,
+  parseRawMessage,
   convertAttachment,
   getFirstFiveOrAll,
 } from '../common/data';
@@ -113,7 +113,6 @@ async function pollRecentMessages({
   if (props.from) query.push(`from:(${props.from})`);
   if (props.to) query.push(`to:(${props.to})`);
   if (props.subject) query.push(`subject:(${props.subject})`);
-  if (props.label) query.push(`label:${props.label.name}`);
   if (props.category) query.push(`category:${props.category}`);
   if (afterUnixSeconds != null && afterUnixSeconds > 0)
     query.push(`after:${afterUnixSeconds}`);
@@ -123,6 +122,7 @@ async function pollRecentMessages({
     userId: 'me',
     q: query.join(' '),
     maxResults,
+    ...(props.label ? { labelIds: [props.label.id] } : {}),
   });
 
   // Reverse to process oldest-first so partial progress doesn't skip messages
@@ -141,10 +141,8 @@ async function pollRecentMessages({
         id: message.threadId!,
       });
 
-      const parsedMailResponse = await parseStream(
-        Buffer.from(rawMailResponse.data.raw as string, 'base64').toString(
-          'utf-8'
-        )
+      const parsedMailResponse = await parseRawMessage(
+        rawMailResponse.data.raw as string
       );
 
       pollingResponse.push({

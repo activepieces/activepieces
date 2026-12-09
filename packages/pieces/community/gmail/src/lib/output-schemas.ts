@@ -18,6 +18,7 @@ const attachmentFields: OutputSchema['fields'] = [
   { key: 'mimeType', label: 'MIME Type' },
   { key: 'size', label: 'Size', format: 'filesize' },
   { key: 'data', label: 'Download URL', format: 'url' },
+  { key: 'error', label: 'Error' },
 ];
 
 const parsedMessageFields: OutputSchema['fields'] = [
@@ -28,6 +29,7 @@ const parsedMessageFields: OutputSchema['fields'] = [
   { key: 'cc', label: 'Cc', children: addressObjectFields },
   { key: 'date', label: 'Date', format: 'datetime' },
   { key: 'messageId', label: 'RFC Message-ID' },
+  { key: 'headers', label: 'Headers', dynamicKey: true },
   { key: 'text', label: 'Text Body' },
   { key: 'html', label: 'HTML Body', format: 'html' },
   {
@@ -302,6 +304,12 @@ export const gmailSearchMailActionOutputSchema: OutputSchema = {
           value: 'messageId',
         },
         {
+          key: 'headers',
+          label: 'Headers',
+          value: 'headers',
+          dynamicKey: true,
+        },
+        {
           key: 'replyToAddress',
           label: 'Reply-To Address',
           value: 'replyTo.value[0].address',
@@ -334,6 +342,11 @@ export const gmailSearchMailActionOutputSchema: OutputSchema = {
               label: 'Download URL',
               value: 'data',
               format: 'url',
+            },
+            {
+              key: 'error',
+              label: 'Error',
+              value: 'error',
             },
           ],
         },
@@ -390,6 +403,12 @@ export const gmailGetMailActionOutputSchema: OutputSchema = {
     {
       key: 'messageId',
       label: 'Message ID',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      value: 'headers',
+      dynamicKey: true,
     },
     {
       key: 'fromValue',
@@ -462,6 +481,11 @@ export const newAttachmentTriggerOutputSchema: OutputSchema = {
           value: 'data',
           format: 'url',
         },
+        {
+          key: 'error',
+          label: 'Error',
+          value: 'error',
+        },
       ],
     },
     {
@@ -494,6 +518,12 @@ export const newAttachmentTriggerOutputSchema: OutputSchema = {
       key: 'messageId',
       label: 'RFC Message-ID',
       value: 'message.messageId',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      value: 'message.headers',
+      dynamicKey: true,
     },
     {
       key: 'fromDetails',
@@ -610,6 +640,12 @@ export const gmailNewEmailReceivedTriggerOutputSchema: OutputSchema = {
       key: 'messageId',
       label: 'RFC Message-ID',
       value: 'message.messageId',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      value: 'message.headers',
+      dynamicKey: true,
     },
     {
       key: 'from',
@@ -735,6 +771,12 @@ export const newLabeledEmailTriggerOutputSchema: OutputSchema = {
       key: 'messageId',
       label: 'Internet Message ID',
       value: 'data.message.messageId',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      value: 'data.message.headers',
+      dynamicKey: true,
     },
     {
       key: 'addedAt',

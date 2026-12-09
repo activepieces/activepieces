@@ -19,10 +19,11 @@ export const checkJobStatus = createAction({
 		idempotent: true,
 	},
 	outputSchema: pdfCoOutputSchemas.jobStatus,
+	propertyGroups: [{ key: 'job', display: 'section', label: 'Job', icon: 'inbox', props: ['jobId'] }],
 	props: {
 		jobId: Property.ShortText({
 			displayName: 'Job ID',
-			description: 'The Job ID returned by an earlier PDF.co step that ran in the background.',
+			description: 'The Job ID an earlier PDF.co step returned.',
 			required: true,
 		}),
 		saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: false }),

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pdfCoAuth } from '../auth';
 import { pdfCoClient } from '../common/client';
 import { pdfCoFiles } from '../common/files';
@@ -19,19 +19,26 @@ export const mergePdfs = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'pdfs', display: 'section', label: 'PDFs', icon: 'file', props: ['sourceUrls', 'sourceFiles', 'mergeInfo'] },
+	],
 	props: {
 		sourceUrls: Property.Array({
 			displayName: 'PDF URLs',
-			description: 'Public links to the PDFs, in merge order. These come before any files below.',
+			description: 'Public links to the PDFs, in merge order.',
 			required: false,
 		}),
 		sourceFiles: Property.Array({
 			displayName: 'PDF Files',
-			description: 'PDFs from earlier steps, merged after the URLs. Each file is uploaded to PDF.co first (7 credits each).',
+			description: 'PDFs from earlier steps. Each upload costs 7 credits.',
 			required: false,
 			properties: {
 				file: Property.File({ displayName: 'PDF File', required: true }),
 			},
+		}),
+		mergeInfo: Property.MarkDown({
+			value: 'Add at least two PDFs in total. Links are merged first, then files.',
+			variant: MarkdownVariant.INFO,
 		}),
 		...pdfCoProps.httpAuth(),
 		...pdfCoProps.output(),

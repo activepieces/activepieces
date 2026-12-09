@@ -1,6 +1,7 @@
 import { aiProviderCredentials, AIProviderName } from '@activepieces/core-utils'
 import { describe, expect, it } from 'vitest'
-import { createImageModel, createLanguageModel } from './create-language-model'
+import { embed } from 'ai'
+import { createImageModel, createLanguageModel, createTypedEmbeddingModel } from './create-language-model'
 import { litellmAuth } from './litellm'
 
 const BASE_URL = 'https://litellm.example.test/v1'
@@ -83,6 +84,31 @@ describe('LiteLLM image model', () => {
         expect(new URL(sent[0].url).pathname).toBe('/v1/images/edits')
         expect(sent[0].headers.get('x-litellm-api-key')).toBe('sk-1')
         expect(sent[0].headers.has('authorization')).toBe(false)
+    })
+})
+
+describe('typed embedding model', () => {
+    it.each([
+        { provider: AIProviderName.LITELLM, apiKeyHeader: 'x-litellm-api-key' },
+        { provider: AIProviderName.CUSTOM, apiKeyHeader: 'x-litellm-api-key' },
+    ])('embeds through $provider at {baseUrl}/embeddings with the key header and no dimensions', async ({ provider, apiKeyHeader }) => {
+        const model = createTypedEmbeddingModel({
+            credentials: aiProviderCredentials({ provider, auth: { apiKey: 'sk-1' }, config: { apiKeyHeader, baseUrl: BASE_URL, models: [] } }),
+            modelId: 'nomic-embed',
+        })
+        const sent = await captureRequests({
+            reply: JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }),
+            send: async () => model && embed({ model, value: 'hello' }),
+        })
+
+        expect(new URL(sent[0].url).pathname).toBe('/v1/embeddings')
+        expect(sent[0].headers.get('x-litellm-api-key')).toBe('sk-1')
+        expect(sent[0].body).toMatchObject({ model: 'nomic-embed', input: ['hello'] })
+        expect(sent[0].body).not.toHaveProperty('dimensions')
+    })
+
+    it('has no typed embedding model for a provider with its own SDK', () => {
+        expect(createTypedEmbeddingModel({ credentials: aiProviderCredentials({ provider: AIProviderName.OPENAI, auth: { apiKey: 'sk-1' }, config: {} }), modelId: 'text-embedding-3-small' })).toBeUndefined()
     })
 })
 
