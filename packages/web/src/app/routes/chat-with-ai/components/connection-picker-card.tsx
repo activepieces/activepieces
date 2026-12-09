@@ -336,10 +336,12 @@ export function ConnectionPickerCard({
   };
 
   const handleSaved = (created: AppConnectionWithoutSensitiveData) => {
-    void queryClient.invalidateQueries({ queryKey: ['app-connections'] });
-    void queryClient.invalidateQueries({
-      queryKey: ['chat-picker-connections'],
-    });
+    queryClient
+      .invalidateQueries({ queryKey: ['app-connections'] })
+      .catch(() => undefined);
+    queryClient
+      .invalidateQueries({ queryKey: ['chat-picker-connections'] })
+      .catch(() => undefined);
     setRefreshKey((key) => key + 1);
     const conn = filteredPicker.connections.find(
       (c) => c.externalId === created.externalId,
@@ -417,7 +419,9 @@ export function ConnectionPickerCard({
         label: t('Try again'),
         quiet: true,
         disabled: isRefetchingConnections,
-        onClick: () => void refetchConnections(),
+        onClick: () => {
+          refetchConnections().catch(() => undefined);
+        },
       }}
       onSkip={onDismiss}
     />

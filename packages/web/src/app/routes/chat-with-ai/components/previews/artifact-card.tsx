@@ -217,7 +217,9 @@ export const artifactActions = {
   copy: (value: LazyText): ArtifactAction => ({
     icon: Copy,
     label: t('Copy'),
-    onSelect: () => void clipboardUtils.copy({ value: resolveText(value) }),
+    onSelect: () => {
+      clipboardUtils.copy({ value: resolveText(value) }).catch(() => undefined);
+    },
   }),
   download: (params: LazyDownloadParams): ArtifactAction => ({
     icon: Download,
