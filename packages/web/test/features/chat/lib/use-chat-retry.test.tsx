@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { ChatStoreProvider } from '@/features/chat/lib/chat-store-context';
-import { useAgentChat } from '@/features/chat/lib/use-chat';
+import { SendResult, useAgentChat } from '@/features/chat/lib/use-chat';
 
 vi.mock('@/components/providers/socket-provider', () => ({
   useSocket: () => ({ on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
@@ -56,6 +56,24 @@ describe('useAgentChat retryLastMessage', () => {
     await waitFor(() => expect(sentContents()).toHaveLength(2));
     expect(sentContents()[1]).toBe('New question');
     expect(sentFileNames()[1]).toEqual(['notes.txt']);
+  });
+
+  it('reports a retry that failed, and one that was sent', async () => {
+    const { result } = renderHook(() => useAgentChat(), { wrapper });
+
+    await act(() => result.current.sendMessage('New question'));
+    const results: SendResult[] = [];
+    await act(async () => {
+      results.push(await result.current.retryLastMessage('New question'));
+    });
+    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce({
+      conversationId: 'conv-1',
+    });
+    await act(async () => {
+      results.push(await result.current.retryLastMessage('New question'));
+    });
+
+    expect(results).toEqual(['failed', 'sent']);
   });
 
   it('retries a message that only had a file', async () => {
@@ -119,7 +137,9 @@ describe('useAgentChat send', () => {
     const { result } = renderHook(() => useAgentChat(), { wrapper });
 
     const failed = await act(() => result.current.sendMessage('Hello'));
-    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce({ conversationId: 'conv-1' });
+    vi.mocked(chatApi.sendMessage).mockResolvedValueOnce({
+      conversationId: 'conv-1',
+    });
     const sent = await act(() => result.current.sendMessage('Hello again'));
 
     expect(failed).toBe(false);
