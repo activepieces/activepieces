@@ -56,7 +56,11 @@ export function vendorMessage(responseBody: unknown): string {
       return [detail, code === undefined ? undefined : `(${code})`, field === undefined ? undefined : `at ${field}`].filter((part) => part !== undefined).join(' ');
     })
     .filter((text) => text !== '');
-  return parts.length > 0 ? parts.join('; ').slice(0, MAX_ERROR_TEXT) : 'no details returned';
+  if (parts.length > 0) {
+    return parts.join('; ').slice(0, MAX_ERROR_TEXT);
+  }
+  const plain = isRecord(responseBody) ? textOf(responseBody['detail']) ?? textOf(responseBody['message']) : undefined;
+  return plain === undefined ? 'no details returned' : plain.slice(0, MAX_ERROR_TEXT);
 }
 
 export function duplicateProfileId(responseBody: unknown): string | undefined {
