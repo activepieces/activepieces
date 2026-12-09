@@ -860,7 +860,7 @@ export function useAgentChat({
     [agentId, builder],
   );
 
-  const sendMessage = useCallback(
+  const deliverMessage = useCallback(
     async (
       content: string,
       files?: File[],
@@ -868,7 +868,7 @@ export function useAgentChat({
         messageSource?: AgentMessageSource;
         pageContext?: AgentPageContext | null;
       },
-    ): Promise<boolean> => {
+    ): Promise<SendResult> => {
       const pageContext =
         options?.pageContext !== undefined
           ? options.pageContext
@@ -882,14 +882,14 @@ export function useAgentChat({
           type: 'error',
           message: `File "${refused.name}" can't be sent`,
         });
-        return false;
+        return 'failed';
       }
       const gen = sessionGenRef.current;
       const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
       await pickSaveQueueRef.current;
       if (isStale() || isSendCancelled({ statusRef: sendStatusRef })) {
-        return true;
+        return 'skipped';
       }
 
       const fileParts = filesToFileParts(files ?? []);
@@ -926,14 +926,14 @@ export function useAgentChat({
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
-        if (isStale()) return true;
+        if (isStale()) return 'skipped';
         if (fileError) {
           dropOptimisticSend();
           updateSendStatus({
             type: 'error',
             message: fileError.message ?? 'Failed to read attached files',
           });
-          return false;
+          return 'failed';
         }
         pendingFilesRef.current = encodedFiles;
       } else {
@@ -948,7 +948,7 @@ export function useAgentChat({
             gen,
           }),
         );
-        if (isStale()) return true;
+        if (isStale()) return 'skipped';
         if (convError) {
           dropOptimisticSend();
           updateSendStatus({
@@ -958,12 +958,12 @@ export function useAgentChat({
               'Failed to start conversation',
             ),
           });
-          return false;
+          return 'failed';
         }
         onConversationCreatedRef.current?.(conv.id);
         if (isSendCancelled({ statusRef: sendStatusRef })) {
           dropOptimisticSend();
-          return true;
+          return 'skipped';
         }
       }
 
@@ -974,7 +974,7 @@ export function useAgentChat({
           type: 'error',
           message: 'No conversation ID',
         });
-        return false;
+        return 'failed';
       }
 
       const runId = apId();
@@ -1026,9 +1026,9 @@ export function useAgentChat({
             ),
           });
         }
-        return false;
+        return 'failed';
       }
-      return true;
+      return sendError ? 'skipped' : 'sent';
     },
     [
       createConversation,
@@ -1043,16 +1043,29 @@ export function useAgentChat({
     ],
   );
 
+  const sendMessage = useCallback(
+    async (
+      content: string,
+      files?: File[],
+      options?: {
+        messageSource?: AgentMessageSource;
+        pageContext?: AgentPageContext | null;
+      },
+    ): Promise<boolean> =>
+      (await deliverMessage(content, files, options)) !== 'failed',
+    [deliverMessage],
+  );
+
   const retryLastMessage = useCallback(
     (fallbackContent: string) => {
       const lastSent = lastSentRef.current;
       return isNil(lastSent)
-        ? sendMessage(fallbackContent)
-        : sendMessage(lastSent.content, lastSent.files, {
+        ? deliverMessage(fallbackContent)
+        : deliverMessage(lastSent.content, lastSent.files, {
             pageContext: lastSent.pageContext,
           });
     },
-    [sendMessage],
+    [deliverMessage],
   );
 
   const resetSession = useCallback(
@@ -1257,3 +1270,5 @@ export function useAgentChat({
     setModelPick,
   };
 }
+
+export type SendResult = 'sent' | 'failed' | 'skipped';

@@ -303,8 +303,8 @@ function ChatBoxContent({
     const lastUser = messages.findLast((m) => m.role === 'user');
     if (lastUser && !pickUnavailable)
       retryLastMessage(getTextFromParts(lastUser.parts))
-        .then((sent) => {
-          if (sent) composerRef.current?.dropFailedDraft();
+        .then((result) => {
+          if (result === 'sent') composerRef.current?.dropFailedDraft();
         })
         .catch(() => undefined);
   }, [messages, retryLastMessage, pickUnavailable]);

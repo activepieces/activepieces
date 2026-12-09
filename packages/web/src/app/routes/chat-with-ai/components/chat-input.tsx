@@ -170,7 +170,6 @@ export function ChatInput({
         failedDraftRef.current = null;
         if (isNil(draft)) return;
         const rest = withoutDraft({ value, files: attachedFiles, draft });
-        if (isNil(rest)) return;
         handleValueChange(rest.text);
         setAttachedFiles(rest.files);
       },
@@ -695,10 +694,12 @@ function withoutDraft({
   value: string;
   files: File[];
   draft: Draft;
-}): Draft | null {
+}): Draft {
   const keptFiles = files.filter((f) => !draft.files.includes(f));
   if (draft.text.length === 0) return { text: value, files: keptFiles };
-  if (value !== draft.text && !value.startsWith(`${draft.text}\n`)) return null;
+  if (value !== draft.text && !value.startsWith(`${draft.text}\n`)) {
+    return { text: value, files: keptFiles };
+  }
   return { text: value.slice(draft.text.length + 1), files: keptFiles };
 }
 
