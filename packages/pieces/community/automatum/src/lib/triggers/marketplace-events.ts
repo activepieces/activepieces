@@ -1,13 +1,23 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, DEDUPE_KEY_PROPERTY, Store, TriggerStrategy } from '@activepieces/pieces-framework';
 import { automatumAuth } from '../auth';
-import { automatumRequest, listAll, PATHS } from '../common';
+import { AutomatumApiError, automatumRequest, listAll, PATHS } from '../common';
 
 const STORE_KEY = 'automatum_webhook';
-const SEEN_KEY = 'automatum_seen_event_ids';
-// Automatum retries a delivery a few times; remembering the last 200 event IDs covers that window.
-const SEEN_LIMIT = 200;
+// Late retries (after the platform's 30-second dedupe window) are caught by a fixed set of
+// slots, one event ID per slot, so the store stays small and events never overwrite a shared list.
+const SEEN_SLOTS = 256;
+const seenSlotKey = (eventId: string) =>
+  `automatum_seen_${parseInt(createHash('sha256').update(eventId).digest('hex').slice(0, 8), 16) % SEEN_SLOTS}`;
+
+/** True the first time this event ID is seen in its slot. */
+async function claimEvent(store: Store, eventId: string): Promise<boolean> {
+  const key = seenSlotKey(eventId);
+  if ((await store.get<string>(key)) === eventId) return false;
+  await store.put(key, eventId);
+  return true;
+}
 
 type StoredWebhook = { id: string; secret: string };
 
@@ -56,7 +66,7 @@ function marketplaceTrigger(config: EventConfig) {
     type: TriggerStrategy.WEBHOOK,
     async onEnable(context) {
       const secret = randomBytes(32).toString('hex');
-      const webhook = await automatumRequest<{ id: string }>(context.auth.props, HttpMethod.POST, PATHS.webhooks, {
+      const webhook = await automatumRequest<{ id: string }>(context.auth, HttpMethod.POST, PATHS.webhooks, {
         name: `Workflow trigger: ${config.eventType}`,
         url: context.webhookUrl,
         events: [config.eventType],
@@ -66,7 +76,7 @@ function marketplaceTrigger(config: EventConfig) {
         await context.store.put<StoredWebhook>(STORE_KEY, { id: webhook.id, secret });
       } catch (error) {
         // Without the saved ID the webhook could never be removed, so remove it now.
-        await automatumRequest(context.auth.props, HttpMethod.DELETE, `${PATHS.webhooks}/${webhook.id}`).catch(
+        await automatumRequest(context.auth, HttpMethod.DELETE, `${PATHS.webhooks}/${webhook.id}`).catch(
           () => undefined,
         );
         throw error;
@@ -75,9 +85,13 @@ function marketplaceTrigger(config: EventConfig) {
     async onDisable(context) {
       const stored = await context.store.get<StoredWebhook>(STORE_KEY);
       if (!stored) return;
-      await automatumRequest(context.auth.props, HttpMethod.DELETE, `${PATHS.webhooks}/${stored.id}`);
+      try {
+        await automatumRequest(context.auth, HttpMethod.DELETE, `${PATHS.webhooks}/${stored.id}`);
+      } catch (error) {
+        // Already deleted in Automatum: nothing left to remove there.
+        if (!(error instanceof AutomatumApiError && error.status === 404)) throw error;
+      }
       await context.store.delete(STORE_KEY);
-      await context.store.delete(SEEN_KEY);
     },
     async run(context) {
       const stored = await context.store.get<StoredWebhook>(STORE_KEY);
@@ -88,16 +102,14 @@ function marketplaceTrigger(config: EventConfig) {
       }
       const body = context.payload.body as { id?: string; type?: string };
       if (body?.type && body.type !== config.eventType) return [];
-      if (body?.id) {
-        const seen = (await context.store.get<string[]>(SEEN_KEY)) ?? [];
-        if (seen.includes(body.id)) return [];
-        await context.store.put(SEEN_KEY, [...seen, body.id].slice(-SEEN_LIMIT));
-      }
-      return [body];
+      if (!body?.id) return [body];
+      if (!(await claimEvent(context.store, body.id))) return [];
+      // The platform drops a second delivery of the same key within 30 seconds, atomically.
+      return [{ ...body, [DEDUPE_KEY_PROPERTY]: `automatum:${body.id}` }];
     },
     async test(context) {
       if (!config.samplePath) return [sample];
-      const records = await listAll(context.auth.props, config.samplePath, 3);
+      const records = await listAll(context.auth, config.samplePath, 3);
       return records.map((record) => ({
         id: record['id'],
         type: config.eventType,

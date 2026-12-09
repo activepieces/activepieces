@@ -24,6 +24,6 @@ flow is turned off.
 - Get / List Subscriptions
 - Get / List Private Offers
 - Submit Usage (Metering) Event
-- Custom API Call
+
 
 API documentation: https://docs.automatum.io/api/overview

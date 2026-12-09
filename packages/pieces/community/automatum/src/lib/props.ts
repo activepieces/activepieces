@@ -13,7 +13,7 @@ export const customerDropdown = Property.Dropdown({
       return { disabled: true, placeholder: 'Connect your Automatum account first', options: [] };
     }
     try {
-      const customers = await listAll(auth.props, PATHS.customers);
+      const customers = await listAll(auth, PATHS.customers);
       return {
         disabled: false,
         options: customers.map((c) => ({ label: customerLabel(c), value: String(c['id']) })),

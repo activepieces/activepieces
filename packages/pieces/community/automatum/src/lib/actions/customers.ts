@@ -33,7 +33,7 @@ export const createCustomer = createAction({
     }),
   },
   async run({ auth, propsValue: p }) {
-    return automatumRequest(auth.props, HttpMethod.POST, PATHS.customers, {
+    return automatumRequest(auth, HttpMethod.POST, PATHS.customers, {
       ...(p.cloudIdentifier ? { cloudIdentifier: p.cloudIdentifier } : {}),
       details: {
         company: { name: p.companyName, website: p.website, countryCode: p.countryCode },
@@ -60,7 +60,7 @@ export const getCustomer = createAction({
   },
   async run({ auth, propsValue }) {
     return automatumRequest(
-      auth.props,
+      auth,
       HttpMethod.GET,
       `${PATHS.customers}/${encodeURIComponent(propsValue.customerId)}`,
     );
@@ -81,7 +81,7 @@ export const listCustomers = createAction({
   },
   props: { limit: limitProp },
   async run({ auth, propsValue }) {
-    return listAll(auth.props, PATHS.customers, propsValue.limit ?? undefined);
+    return listAll(auth, PATHS.customers, propsValue.limit ?? undefined);
   },
 });
 
@@ -107,7 +107,7 @@ export const findCustomer = createAction({
   async run({ auth, propsValue }) {
     const term = propsValue.term.toLowerCase();
     // The API has no search filter, so this filters the full list.
-    const customers = await listAll(auth.props, PATHS.customers);
+    const customers = await listAll(auth, PATHS.customers);
     return customers.filter((c) => {
       const details = (c['details'] ?? {}) as {
         company?: { name?: string };

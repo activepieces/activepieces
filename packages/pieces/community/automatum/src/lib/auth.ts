@@ -1,5 +1,5 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
-import { getAccessToken } from './common';
+import { requestToken } from './common';
 
 const authGuide = `
 To connect Automatum:
@@ -7,7 +7,7 @@ To connect Automatum:
 1. In Automatum, go to **Settings > Integrations > API Access**.
 2. Create an OAuth application and copy its **Client ID** and **Client Secret**.
 
-The connection exchanges them for a short-lived access token on each run.
+The connection exchanges them for a one-hour access token and renews it automatically.
 `;
 
 export const automatumAuth = PieceAuth.CustomAuth({
@@ -29,9 +29,14 @@ export const automatumAuth = PieceAuth.CustomAuth({
       defaultValue: 'https://api.automatum.io',
     }),
   },
+  // The platform caches this token across workers and passes it to steps as `access_token`.
+  refresh: {
+    generate: async ({ auth }) => requestToken(auth),
+    defaultExpiresIn: 3600,
+  },
   validate: async ({ auth }) => {
     try {
-      await getAccessToken(auth, true);
+      await requestToken(auth);
       return { valid: true };
     } catch (error) {
       return {

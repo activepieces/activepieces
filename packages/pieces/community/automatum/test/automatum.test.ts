@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listSubscriptions } from '../src/lib/actions/records';
 import { findCustomer } from '../src/lib/actions/customers';
 import { submitMetering } from '../src/lib/actions/submit-metering';
-import { clearTokenCache, getAccessToken } from '../src/lib/common';
+import { getAccessToken } from '../src/lib/common';
 import { isValidSignature, newSubscription } from '../src/lib/triggers/marketplace-events';
+import { DEDUPE_KEY_PROPERTY } from '@activepieces/pieces-framework';
 
 const sendRequest = vi.fn();
 
@@ -26,15 +27,12 @@ const tokenResponse = ok({ access_token: 'at_1', expires_in: 3600 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ctx = (propsValue: Record<string, unknown>) => ({ auth: { props }, propsValue }) as any;
 
-beforeEach(() => {
-  sendRequest.mockReset();
-  clearTokenCache();
-});
+beforeEach(() => sendRequest.mockReset());
 
 describe('auth', () => {
   it('asks for every scope and unwraps the token', async () => {
     sendRequest.mockResolvedValueOnce(tokenResponse);
-    expect(await getAccessToken(props)).toBe('at_1');
+    expect(await getAccessToken({ props })).toBe('at_1');
     const request = sendRequest.mock.calls[0][0];
     expect(request.url).toBe('https://api.test/oauth/token');
     expect(request.body.grant_type).toBe('client_credentials');
@@ -42,23 +40,22 @@ describe('auth', () => {
   });
 });
 
-describe('token cache', () => {
-  it('reuses a token across calls and gets a new one after a 401', async () => {
+describe('platform token', () => {
+  it('uses the token the platform passes, and gets a new one after a 401', async () => {
     const { HttpError } = await import('@activepieces/pieces-common');
     const unauthorized = new HttpError({}, { status: 401, responseBody: { success: false } } as never);
     sendRequest
-      .mockResolvedValueOnce(tokenResponse)
-      .mockResolvedValueOnce(ok([]))
       .mockResolvedValueOnce(ok([]))
       .mockRejectedValueOnce(unauthorized)
       .mockResolvedValueOnce(ok({ access_token: 'at_2', expires_in: 3600 }))
       .mockResolvedValueOnce(ok([]));
-    await findCustomer.run(ctx({ term: 'x' }));
-    await findCustomer.run(ctx({ term: 'x' }));
-    await findCustomer.run(ctx({ term: 'x' }));
-    const tokenCalls = sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'));
-    expect(tokenCalls).toHaveLength(2);
-    expect(sendRequest.mock.calls[5][0].headers.Authorization).toBe('Bearer at_2');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const withToken = (term: string): any => ({ auth: { props, access_token: 'platform_tok' }, propsValue: { term } });
+    await findCustomer.run(withToken('x'));
+    expect(sendRequest.mock.calls[0][0].headers.Authorization).toBe('Bearer platform_tok');
+    await findCustomer.run(withToken('x'));
+    expect(sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'))).toHaveLength(1);
+    expect(sendRequest.mock.calls[3][0].headers.Authorization).toBe('Bearer at_2');
   });
 });
 
@@ -67,12 +64,11 @@ describe('actions', () => {
     sendRequest
       .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'a' }, { id: 'b' }], nextCursor: 'c2' }))
+      .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ items: [{ id: 'c' }, { id: 'd' }], nextCursor: 'c3' }));
     const result = (await listSubscriptions.run(ctx({ limit: 3 }))) as { id: string }[];
     expect(result.map((r) => r.id)).toEqual(['a', 'b', 'c']);
-    expect(sendRequest.mock.calls[2][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
-    // One token for all pages.
-    expect(sendRequest.mock.calls.filter(([r]) => r.url.endsWith('/oauth/token'))).toHaveLength(1);
+    expect(sendRequest.mock.calls[3][0].queryParams).toEqual({ limit: '1', cursor: 'c2' });
   });
 
   it('Submit Metering sends the vendor, the units and the idempotency key', async () => {
@@ -183,7 +179,7 @@ describe('trigger', () => {
   });
 
   it('a signed event starts the flow', async () => {
-    expect(await newSubscription.run(runCtx(sign('shh')))).toEqual([body]);
+    expect(await newSubscription.run(runCtx(sign('shh')))).toEqual([{ ...body, [DEDUPE_KEY_PROPERTY]: 'automatum:evt_1' }]);
   });
 
   it('an unsigned call is ignored', async () => {
@@ -196,7 +192,7 @@ describe('trigger', () => {
 
   it('a retried delivery of the same event starts only one run', async () => {
     const store = makeStore();
-    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toEqual([body]);
+    expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toHaveLength(1);
     expect(await newSubscription.run(runCtx(sign('shh'), body, store))).toEqual([]);
   });
 
@@ -206,15 +202,27 @@ describe('trigger', () => {
     expect(await newSubscription.run(runCtx(signature, other))).toEqual([]);
   });
 
+  it('onDisable succeeds when the webhook is already gone (404)', async () => {
+    const { HttpError } = await import('@activepieces/pieces-common');
+    sendRequest
+      .mockResolvedValueOnce(tokenResponse)
+      .mockRejectedValueOnce(new HttpError({}, { status: 404, responseBody: { success: false, message: 'Not found' } } as never));
+    const store = makeStore();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await newSubscription.onDisable({ auth: { props }, store } as any);
+    expect(await store.get('automatum_webhook')).toBeNull();
+  });
+
   it('onEnable deletes the new webhook when saving its state fails', async () => {
     sendRequest
       .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok({ id: 'wh_9' }))
+      .mockResolvedValueOnce(tokenResponse)
       .mockResolvedValueOnce(ok(null));
     const failingStore = { ...makeStore(false), put: async () => Promise.reject(new Error('store down')) };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const enableCtx: any = { auth: { props }, webhookUrl: 'https://example.com/hook', store: failingStore };
     await expect(newSubscription.onEnable(enableCtx)).rejects.toThrow('store down');
-    expect(sendRequest.mock.calls[2][0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/webhooks/wh_9' });
+    expect(sendRequest.mock.calls[3][0]).toMatchObject({ method: 'DELETE', url: 'https://api.test/webhooks/wh_9' });
   });
 });

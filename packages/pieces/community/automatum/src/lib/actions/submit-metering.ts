@@ -84,7 +84,7 @@ export const submitMetering = createAction({
       throw new Error('Set Usage Time when you use an Idempotency Key, so retries land in the same hour.');
     }
     const reportingDate = p.reportingDate ? new Date(p.reportingDate).toISOString() : new Date().toISOString();
-    return automatumRequest(auth.props, HttpMethod.POST, PATHS.metering, {
+    return automatumRequest(auth, HttpMethod.POST, PATHS.metering, {
       vendor: marketplace,
       ...(p.listingId ? { listingId: p.listingId } : {}),
       ...(p.incrementId ? { incrementId: p.incrementId } : {}),

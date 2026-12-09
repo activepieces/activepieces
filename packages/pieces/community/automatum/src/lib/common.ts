@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import { HttpError, HttpMethod, httpClient, QueryParams } from '@activepieces/pieces-common';
 import { Property } from '@activepieces/pieces-framework';
 
@@ -19,10 +18,25 @@ const SCOPES = [
   'write:private-offers',
 ].join(' ');
 
+/** The connection Activepieces passes to actions and triggers. `access_token` comes from `refresh.generate`. */
+export type AutomatumConnection = { props: AutomatumAuthValue; access_token?: string };
+
+/** An Automatum API error that keeps the HTTP status. */
+export class AutomatumApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'AutomatumApiError';
+  }
+}
+
 type Envelope<T> = { code?: number; success?: boolean; message?: string; data?: T };
 
 export function baseUrl(auth: AutomatumAuthValue): string {
   return (auth.apiUrl || 'https://api.automatum.io').replace(/\/$/, '');
+}
+
+function statusOf(error: unknown): number | undefined {
+  return error instanceof HttpError ? error.response.status : undefined;
 }
 
 function apiMessage(error: unknown): string {
@@ -33,27 +47,8 @@ function apiMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// Each token the API issues is a stored record, so reuse a token until shortly before it expires.
-const tokenCache = new Map<string, { token: string; expiresAt: number }>();
-const REFRESH_MARGIN_MS = 5 * 60 * 1000;
-
-/** Forgets cached tokens. Used by tests. */
-export function clearTokenCache(): void {
-  tokenCache.clear();
-}
-
-function cacheKey(auth: AutomatumAuthValue): string {
-  const secretHash = createHash('sha256').update(auth.clientSecret).digest('hex');
-  return `${baseUrl(auth)}|${auth.clientId}|${secretHash}`;
-}
-
-/** Returns an access token for the client ID and secret. Reuses a cached token unless `fresh` is set. */
-export async function getAccessToken(auth: AutomatumAuthValue, fresh = false): Promise<string> {
-  const key = cacheKey(auth);
-  const cached = tokenCache.get(key);
-  if (!fresh && cached && cached.expiresAt - REFRESH_MARGIN_MS > Date.now()) {
-    return cached.token;
-  }
+/** Exchanges the client ID and secret for an access token. */
+export async function requestToken(auth: AutomatumAuthValue): Promise<{ access_token: string; expires_in: number }> {
   try {
     const response = await httpClient.sendRequest<Envelope<{ access_token?: string; expires_in?: number }>>({
       method: HttpMethod.POST,
@@ -68,22 +63,30 @@ export async function getAccessToken(auth: AutomatumAuthValue, fresh = false): P
       },
     });
     const token = response.body.data?.access_token;
-    if (!token) throw new Error('Automatum did not return an access token.');
-    const expiresIn = response.body.data?.expires_in ?? 3600;
-    tokenCache.set(key, { token, expiresAt: Date.now() + expiresIn * 1000 });
-    return token;
+    if (!token) throw new AutomatumApiError('Automatum did not return an access token.');
+    return { access_token: token, expires_in: response.body.data?.expires_in ?? 3600 };
   } catch (error) {
-    tokenCache.delete(key);
-    if (error instanceof HttpError && (error.response.status === 401 || error.response.status === 400)) {
-      throw new Error('The Client ID or Client Secret is not valid.');
+    if (error instanceof AutomatumApiError) throw error;
+    const status = statusOf(error);
+    if (status === 401 || status === 400) {
+      throw new AutomatumApiError('The Client ID or Client Secret is not valid.', status);
     }
-    throw new Error(apiMessage(error));
+    throw new AutomatumApiError(apiMessage(error), status);
   }
+}
+
+/**
+ * Returns a token for the connection. Activepieces caches the token from `refresh.generate`
+ * across workers and passes it as `access_token`; without it (or when `fresh`), get a new one.
+ */
+export async function getAccessToken(connection: AutomatumConnection, fresh = false): Promise<string> {
+  if (!fresh && connection.access_token) return connection.access_token;
+  return (await requestToken(connection.props)).access_token;
 }
 
 /** Calls the Automatum API and returns the `data` field of its {code, success, message, data} envelope. */
 export async function automatumRequest<T>(
-  auth: AutomatumAuthValue,
+  connection: AutomatumConnection,
   method: HttpMethod,
   path: string,
   body?: Record<string, unknown>,
@@ -92,7 +95,7 @@ export async function automatumRequest<T>(
   const send = async (token: string) =>
     httpClient.sendRequest<Envelope<T>>({
       method,
-      url: `${baseUrl(auth)}${path}`,
+      url: `${baseUrl(connection.props)}${path}`,
       headers: { Authorization: `Bearer ${token}` },
       // Bodies can hold customer data and webhook secrets.
       redactBodyInErrors: true,
@@ -102,18 +105,19 @@ export async function automatumRequest<T>(
   try {
     let response;
     try {
-      response = await send(await getAccessToken(auth));
+      response = await send(await getAccessToken(connection));
     } catch (error) {
-      // A cached token can be revoked early; get a new one once and retry.
-      if (!(error instanceof HttpError && error.response.status === 401)) throw error;
-      response = await send(await getAccessToken(auth, true));
+      // A cached token can expire or be revoked early; get a new one once and retry.
+      if (statusOf(error) !== 401) throw error;
+      response = await send(await getAccessToken(connection, true));
     }
     if (response.body?.success === false) {
-      throw new Error(response.body.message ?? 'Automatum API error');
+      throw new AutomatumApiError(response.body.message ?? 'Automatum API error', response.body.code);
     }
     return response.body?.data as T;
   } catch (error) {
-    throw new Error(apiMessage(error));
+    if (error instanceof AutomatumApiError) throw error;
+    throw new AutomatumApiError(apiMessage(error), statusOf(error));
   }
 }
 
@@ -126,7 +130,7 @@ export function asList(data: unknown): Record<string, unknown>[] {
 
 /** Reads a list endpoint, following `nextCursor` until `limit` items or the end. */
 export async function listAll(
-  auth: AutomatumAuthValue,
+  connection: AutomatumConnection,
   path: string,
   limit?: number,
 ): Promise<Record<string, unknown>[]> {
@@ -136,7 +140,7 @@ export async function listAll(
     const pageSize = limit === undefined ? 100 : Math.min(100, limit - results.length);
     const query: QueryParams = { limit: String(pageSize) };
     if (cursor) query['cursor'] = cursor;
-    const data = await automatumRequest<unknown>(auth, HttpMethod.GET, path, undefined, query);
+    const data = await automatumRequest<unknown>(connection, HttpMethod.GET, path, undefined, query);
     results.push(...asList(data));
     cursor = (data as { nextCursor?: string } | undefined)?.nextCursor ?? undefined;
   } while (cursor && (limit === undefined || results.length < limit));

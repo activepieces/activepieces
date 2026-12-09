@@ -19,7 +19,7 @@ function getAction(name: string, noun: string, path: string) {
       id: Property.ShortText({ displayName: `${noun} ID`, required: true }),
     },
     async run({ auth, propsValue }) {
-      return automatumRequest(auth.props, HttpMethod.GET, `${path}/${encodeURIComponent(propsValue.id)}`);
+      return automatumRequest(auth, HttpMethod.GET, `${path}/${encodeURIComponent(propsValue.id)}`);
     },
   });
 }
@@ -38,7 +38,7 @@ function listAction(name: string, nounPlural: string, path: string) {
     },
     props: { limit: limitProp },
     async run({ auth, propsValue }) {
-      return listAll(auth.props, path, propsValue.limit ?? undefined);
+      return listAll(auth, path, propsValue.limit ?? undefined);
     },
   });
 }
