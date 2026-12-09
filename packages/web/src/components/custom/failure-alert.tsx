@@ -3,7 +3,12 @@ import { CircleAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 
-export function FailureAlert({ title, reason, className }: FailureAlertProps) {
+export function FailureAlert({
+  title,
+  reason,
+  action,
+  className,
+}: FailureAlertProps) {
   return (
     <Alert
       variant="destructive"
@@ -21,6 +26,7 @@ export function FailureAlert({ title, reason, className }: FailureAlertProps) {
       <AlertDescription className="break-words text-danger-11">
         {reason}
       </AlertDescription>
+      {action && <div className="col-start-2 mt-2">{action}</div>}
     </Alert>
   );
 }
@@ -28,5 +34,6 @@ export function FailureAlert({ title, reason, className }: FailureAlertProps) {
 type FailureAlertProps = {
   title?: React.ReactNode;
   reason: React.ReactNode;
+  action?: React.ReactNode;
   className?: string;
 };

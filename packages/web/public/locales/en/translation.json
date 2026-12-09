@@ -4302,5 +4302,6 @@
   "Couldn't delete connections": "Couldn't delete connections",
   "Couldn't update {project}": "Couldn't update {project}",
   "Couldn't update projects": "Couldn't update projects",
-  "Couldn't update {failed} of {total} projects": "Couldn't update {failed} of {total} projects"
+  "Couldn't update {failed} of {total} projects": "Couldn't update {failed} of {total} projects",
+  "Couldn't invite {email}": "Couldn't invite {email}"
 }

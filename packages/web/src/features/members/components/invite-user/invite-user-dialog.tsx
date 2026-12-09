@@ -19,6 +19,7 @@ import { z } from 'zod';
 
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -303,6 +304,8 @@ const InviteUserDialogInternal = ({
   const visibleFailures = failedInvitations.filter((failure) =>
     enteredEmails.includes(failure.email),
   );
+  const sameReason =
+    new Set(visibleFailures.map(({ reason }) => reason)).size === 1;
   const failedEmails = new Set(
     visibleFailures.map((failure) => failure.email.trim().toLowerCase()),
   );
@@ -587,18 +590,39 @@ const InviteUserDialogInternal = ({
             ) : (
               <div className="flex flex-col gap-3">
                 {visibleFailures.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    <FailedInvitationsList failed={visibleFailures} />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      loading={isPending}
-                      onClick={form.handleSubmit(onSubmit)}
-                      {...adminControl(AdminControl.USERS_INVITE_SUBMIT)}
-                    >
-                      {t('Try again')}
-                    </Button>
-                  </div>
+                  <FailureAlert
+                    title={
+                      sameReason
+                        ? t("Couldn't invite {email}", {
+                            email: visibleFailures
+                              .map(({ email }) => email)
+                              .join(', '),
+                          })
+                        : t('couldntSendInvites', {
+                            count: visibleFailures.length,
+                          })
+                    }
+                    reason={
+                      sameReason ? (
+                        visibleFailures[0].reason
+                      ) : (
+                        <FailedInvitationsList failed={visibleFailures} />
+                      )
+                    }
+                    action={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="border-danger-6 text-danger-12"
+                        loading={isPending}
+                        onClick={form.handleSubmit(onSubmit)}
+                        {...adminControl(AdminControl.USERS_INVITE_SUBMIT)}
+                      >
+                        {t('Try again')}
+                      </Button>
+                    }
+                  />
                 )}
                 <ScrollArea className="max-h-[300px]">
                   <div className="flex flex-col gap-3">
