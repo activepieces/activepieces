@@ -13,7 +13,6 @@ import {
   freshserviceListPages,
   REQUESTER_FILTER_MAX_PAGES,
   REQUESTER_FILTER_PAGE_SIZE,
-  pollSince,
   withBoundary,
 } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
