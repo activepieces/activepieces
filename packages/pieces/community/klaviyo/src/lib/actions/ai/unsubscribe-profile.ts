@@ -54,8 +54,8 @@ export const unsubscribeProfileAi = createAction({
     }
     const email = klaviyoInputs.optionalText(propsValue.email);
     const phoneText = klaviyoInputs.optionalText(propsValue.phone_number);
-    const phone = phoneText === undefined ? undefined : internationalPhone(phoneText);
-    const channels = channelsFor({ channel, hasEmail: email !== undefined, hasPhone: phone !== undefined });
+    const channels = channelsFor({ channel, hasEmail: email !== undefined, hasPhone: phoneText !== undefined });
+    const phone = phoneText === undefined || channels.every((item) => item === 'email') ? undefined : internationalPhone(phoneText);
     if (channels.length === 0) {
       throw new Error('Provide an Email or Phone Number.');
     }

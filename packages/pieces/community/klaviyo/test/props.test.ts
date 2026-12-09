@@ -64,14 +64,14 @@ describe('klaviyo dropdowns', () => {
     expect(state.placeholder).toContain('Missing scope lists:read');
   });
 
-  test('qa: more than 100 lists (10 pages) leaves a searchable empty dropdown that says to type the exact name', async () => {
+  test('qa: more than 500 lists (50 pages) leaves a searchable empty dropdown that says to type the exact name', async () => {
     const ids = Array.from({ length: 10 }, (_, index) => `L${index}`);
     const seen = stub({ replies: [listPage({ ids, next: 'https://a.klaviyo.com/api/lists?page%5Bcursor%5D=more' })] });
     const state = await listIdDropdown.options({ auth: AUTH }, { searchValue: undefined, server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
-    expect(seen).toHaveLength(10);
+    expect(seen).toHaveLength(50);
     expect(state.disabled).toBe(false);
     expect(state.options).toEqual([]);
-    expect(state.placeholder).toContain('More than 100 lists');
+    expect(state.placeholder).toContain('More than 500 lists');
   });
 
   test('exactly 1000 metrics lists them all with no more-exist placeholder', async () => {
@@ -100,7 +100,8 @@ describe('klaviyo dropdowns', () => {
     expect(() => klaviyoInputs.isoDateTime({ value: '2026-02-30T10:00:00Z', label: 'Time' })).toThrow('ISO 8601');
     expect(klaviyoInputs.isoDateTime({ value: '2028-02-29T10:00:00Z', label: 'Time' })).toBe('2028-02-29T10:00:00Z');
     expect(() => klaviyoInputs.isoDateTime({ value: '2026-01-15T24:00:00Z', label: 'Time' })).toThrow('ISO 8601');
-    expect(() => klaviyoInputs.isoDateTime({ value: { at: 'x' }, label: 'Time' })).toThrow('single text value');
+    expect(() => klaviyoInputs.isoDateTime({ value: { at: 'x' }, label: 'Time' })).toThrow('Time must be a single text value');
+    expect(klaviyoInputs.isoDateTime({ value: ['2026-01-15T10:00:00Z'], label: 'Time' })).toBe('2026-01-15T10:00:00Z');
     expect(normalizePhone('+44 (0)20 7946 0958')).toBe('+442079460958');
     expect(klaviyoInputs.profileAttributes({ latitude: ' ', longitude: 0 })).toEqual({ location: { longitude: 0 } });
   });

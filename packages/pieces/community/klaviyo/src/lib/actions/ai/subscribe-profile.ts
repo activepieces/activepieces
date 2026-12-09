@@ -68,7 +68,7 @@ export const subscribeProfileAi = createAction({
     const channels: ConsentChannel[] = channel === 'both' ? ['email', 'sms'] : channel === 'sms' ? ['sms'] : ['email'];
     const email = klaviyoInputs.optionalText(propsValue.email);
     const phoneText = klaviyoInputs.optionalText(propsValue.phone_number);
-    const phone = phoneText === undefined ? undefined : internationalPhone(phoneText);
+    const phone = phoneText === undefined || !channels.includes('sms') ? undefined : internationalPhone(phoneText);
     if (channels.includes('email') && email === undefined) {
       throw new Error('Email is required for the email channel.');
     }

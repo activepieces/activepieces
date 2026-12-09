@@ -141,7 +141,7 @@ export const countryCode = Property.ShortText({
 });
 
 const MAX_DROPDOWN_ITEMS = 1000;
-const MAX_GROUP_OPTIONS = 100;
+const MAX_GROUP_OPTIONS = 500;
 
 const MAX_METRICS_SCANNED = 5000;
 

@@ -40,6 +40,9 @@ function optionalText(value: unknown): string | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
+  if (Array.isArray(value) && value.length === 1 && typeof value[0] !== 'object') {
+    return optionalText(value[0]);
+  }
   if (typeof value === 'object') {
     throw new Error('Expected a single text value, but got a list or an object.');
   }
@@ -47,8 +50,16 @@ function optionalText(value: unknown): string | undefined {
   return text === '' ? undefined : text;
 }
 
+function labelledText({ value, label }: { value: unknown; label: string }): string | undefined {
+  try {
+    return optionalText(value);
+  } catch {
+    throw new Error(`${label} must be a single text value, not a list or an object.`);
+  }
+}
+
 function requireText({ value, label }: { value: unknown; label: string }): string {
-  const text = optionalText(value);
+  const text = labelledText({ value, label });
   if (text === undefined) {
     throw new Error(`${label} is required.`);
   }
@@ -56,7 +67,7 @@ function requireText({ value, label }: { value: unknown; label: string }): strin
 }
 
 function yesNo({ value, label }: { value: unknown; label: string }): boolean | undefined {
-  const text = optionalText(value)?.toLowerCase();
+  const text = labelledText({ value, label })?.toLowerCase();
   if (text === undefined) {
     return undefined;
   }
@@ -70,7 +81,7 @@ function yesNo({ value, label }: { value: unknown; label: string }): boolean | u
 }
 
 function pageSize({ value, max, defaultValue }: { value: unknown; max: number; defaultValue: number }): number {
-  const text = optionalText(value);
+  const text = labelledText({ value, label: 'Page Size' });
   if (text === undefined) {
     return defaultValue;
   }
@@ -82,7 +93,7 @@ function pageSize({ value, max, defaultValue }: { value: unknown; max: number; d
 }
 
 function isoDateTime({ value, label }: { value: unknown; label: string }): string | undefined {
-  const text = optionalText(value);
+  const text = labelledText({ value, label });
   if (text === undefined) {
     return undefined;
   }
@@ -93,7 +104,7 @@ function isoDateTime({ value, label }: { value: unknown; label: string }): strin
 }
 
 function oneOf({ value, label, allowed }: { value: unknown; label: string; allowed: string[] }): string | undefined {
-  const text = optionalText(value);
+  const text = labelledText({ value, label });
   if (text === undefined) {
     return undefined;
   }
@@ -207,7 +218,7 @@ function profileAttributes(input: ProfileInput): Record<string, unknown> {
   const attributes: Record<string, unknown> = {};
   const textFields: (keyof ProfileInput)[] = ['email', 'phone_number', 'external_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image'];
   for (const field of textFields) {
-    const text = optionalText(input[field]);
+    const text = labelledText({ value: input[field], label: field });
     if (text !== undefined) {
       attributes[field] = text;
     }
@@ -215,14 +226,14 @@ function profileAttributes(input: ProfileInput): Record<string, unknown> {
   const location: Record<string, unknown> = {};
   const locationText: (keyof ProfileInput)[] = ['address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip'];
   for (const field of locationText) {
-    const text = optionalText(input[field]);
+    const text = labelledText({ value: input[field], label: field });
     if (text !== undefined) {
       location[field] = text;
     }
   }
   const coordinates: ('latitude' | 'longitude')[] = ['latitude', 'longitude'];
   for (const field of coordinates) {
-    const raw = optionalText(input[field]);
+    const raw = labelledText({ value: input[field], label: field });
     if (raw !== undefined) {
       const number = Number(raw);
       if (!Number.isFinite(number)) {
