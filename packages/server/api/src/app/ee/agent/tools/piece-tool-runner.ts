@@ -43,7 +43,9 @@ async function runResolved({ piece, resolvedInput, projectId, connectionExternal
         pieceName: piece.pieceName,
         actionName: piece.actionName,
         input: resolvedInput,
+        fullOutput: true,
         log,
+        ...spreadIfDefined('pieceVersion', patchRangeOf(piece.pieceVersion)),
         ...(isNil(connectionExternalId) ? {} : { connectionExternalId }),
     })
 
@@ -54,7 +56,7 @@ async function resolveAction({ piece, platformId, log }: { piece: PieceActionRef
     const metadata = await pieceMetadataService(log).getOrThrow({
         platformId,
         name: piece.pieceName,
-        version: piece.pieceVersion,
+        version: patchRangeOf(piece.pieceVersion),
     })
     const action = metadata.actions[piece.actionName]
     if (isNil(action)) {
@@ -64,6 +66,13 @@ async function resolveAction({ piece, platformId, log }: { piece: PieceActionRef
         })
     }
     return { properties: action.props, pieceVersion: metadata.version, actionDisplayName: action.displayName, pieceDisplayName: metadata.displayName, classification: action.classification }
+}
+
+function patchRangeOf(pieceVersion: string | undefined): string | undefined {
+    if (isNil(pieceVersion) || pieceVersion.startsWith('~') || pieceVersion.startsWith('^')) {
+        return pieceVersion
+    }
+    return `~${pieceVersion}`
 }
 
 function propertyResolverFor({ piece, pieceVersion, projectId, platformId, log }: {

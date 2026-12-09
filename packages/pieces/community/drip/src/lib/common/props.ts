@@ -1,16 +1,19 @@
 import { Property } from '@activepieces/pieces-framework';
 
 export const dripProps = {
-  accountId: () =>
+  accountId: ({ advanced = true }: { advanced?: boolean } = {}) =>
     Property.ShortText({
       displayName: 'Account ID',
-      description: 'Drip account ID (digits, from List Accounts or the Drip URL). Leave empty when the API token has only one account.',
+      description: 'Only needed when your token has several accounts. See List Accounts.',
+      placeholder: '9999999',
       required: false,
+      advanced,
     }),
   subscriber: ({ description }: { description?: string } = {}) =>
     Property.ShortText({
       displayName: 'Subscriber Email or ID',
       description: description ?? 'The subscriber email address or Drip subscriber ID.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   email: ({ required = true, description }: { required?: boolean; description?: string } = {}) =>
@@ -22,16 +25,18 @@ export const dripProps = {
   page: () =>
     Property.Number({
       displayName: 'Page',
-      description: 'Page number, starting at 1. Pass the next page while Has More is true.',
+      description: 'Starts at 1. Raise it while Has More is true.',
       required: false,
       defaultValue: 1,
+      width: 'half',
     }),
   perPage: ({ max }: { max: number }) =>
     Property.Number({
       displayName: 'Results per Page',
-      description: `How many results per page (1-${max}).`,
+      description: `Up to ${max}.`,
       required: false,
       defaultValue: 100,
+      width: 'half',
     }),
   tags: ({ displayName = 'Tags', description }: { displayName?: string; description?: string } = {}) =>
     Property.Array({

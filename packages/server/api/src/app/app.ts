@@ -24,8 +24,10 @@ import { setPlatformOAuthService } from './app-connection/app-connection-service
 import { appConnectionModule } from './app-connection/app-connection.module'
 import { platformAppConnectionModule } from './app-connection/platform-app-connection.module'
 import { authenticationModule } from './authentication/authentication.module'
+import { emailDomainHooks } from './authentication/email-domain-hooks'
 import { otpModule } from './authentication/otp/otp-module'
 import { passwordlessAuthModule } from './authentication/passwordless-auth.module'
+import { ssoProviderHooks } from './authentication/sso-provider-hooks'
 import { verifiedDomainHooks } from './authentication/verified-domain-hooks'
 import { canaryRoutingMiddleware } from './core/canary/canary-routing.middleware'
 import { collaborativeModule } from './core/collaborative/collaborative.module'
@@ -34,7 +36,7 @@ import { rateLimitModule } from './core/security/rate-limit'
 import { authenticationMiddleware } from './core/security/v2/authn/authentication-middleware'
 import { authorizationMiddleware } from './core/security/v2/authz/authorization-middleware'
 import { backgroundMigrationRunner } from './database/background-migration-runner'
-import { distributedLock, redisConnections } from './database/redis-connections'
+import { distributedLock, redisConnections, redisHelper } from './database/redis-connections'
 import { agentConversationCreditsHooks } from './ee/agent/agent-conversation-credits'
 import { agentEvalModule } from './ee/agent/agent-eval-controller'
 import { agentHelpers } from './ee/agent/agent-helpers'
@@ -45,11 +47,15 @@ import { apiKeyModule } from './ee/api-keys/api-key-module'
 import { platformOAuth2Service } from './ee/app-connections/platform-oauth2-service'
 import { appSumoModule } from './ee/appsumo/appsumo.module'
 import { auditEventModule } from './ee/audit-logs/audit-event-module'
+import { emailDomainModule } from './ee/authentication/email-domain/email-domain.module'
+import { emailDomainService } from './ee/authentication/email-domain/email-domain.service'
 import { enterpriseLocalAuthnModule } from './ee/authentication/enterprise-local-authn/enterprise-local-authn-module'
 import { federatedAuthModule } from './ee/authentication/federated-authn/federated-authn-module'
 import { rbacMiddleware } from './ee/authentication/project-role/rbac-middleware'
 import { authnSsoSamlModule } from './ee/authentication/saml-authn/authn-sso-saml-module'
 import { authnSsoSamlService } from './ee/authentication/saml-authn/authn-sso-saml-service'
+import { ssoProviderModule } from './ee/authentication/sso-provider/sso-provider.module'
+import { ssoProviderService } from './ee/authentication/sso-provider/sso-provider.service'
 import { embedSubdomainModule } from './ee/embed-subdomain/embed-subdomain.module'
 import { embedSubdomainService } from './ee/embed-subdomain/embed-subdomain.service'
 import { enterpriseFlagsHooks } from './ee/flags/enterprise-flags.hooks'
@@ -86,6 +92,7 @@ import { scimModule } from './ee/scim/scim-module'
 import { secretManagersModule } from './ee/secret-managers/secret-managers.module'
 import { signingKeyModule } from './ee/signing-key/signing-key-module'
 import { userEnterpriseHooks } from './ee/users/ee-user-hooks'
+import { emailChangeModule } from './ee/users/email-change/email-change.module'
 import { userModule } from './ee/users/user.module'
 import { eventDestinationHooks } from './event-destinations/event-destinations-hooks'
 import { fileModule } from './file/file.module'
@@ -111,11 +118,13 @@ import { SystemJobBackoff, systemJobsSchedule } from './helper/system-jobs/syste
 import { systemSnapshot } from './helper/system-snapshot'
 import { validateEnvPropsOnStartup } from './helper/system-validator'
 import { shutdownTelemetry } from './helper/telemetry.utils'
+import { knowledgeBaseReembedJob } from './knowledge-base/knowledge-base-reembed.job'
 import { knowledgeBaseModule } from './knowledge-base/knowledge-base.module'
 import { mcpActivityController } from './mcp/activity/mcp-activity-controller'
 import { mcpServerModule } from './mcp/mcp-module'
 import { mcpOAuthApproveController } from './mcp/oauth/code/mcp-oauth-approve.controller'
 import { mcpOAuthGrantsController } from './mcp/oauth/token/mcp-oauth-grants.controller'
+import { platformAdminApi } from './mcp/platform-admin/platform-admin-api'
 import { communityPiecesModule } from './pieces/community-piece-module'
 import { startDevPieceWatcher } from './pieces/dev-piece-watcher'
 import { pieceModule } from './pieces/metadata/piece-metadata-controller'
@@ -234,6 +243,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
 
     app.addHook('preHandler', authorizationMiddleware)
     app.addHook('preHandler', rbacMiddleware)
+    platformAdminApi.guardMcpCalls(app)
 
     const canaryAppUrl = system.get(AppSystemProp.CANARY_APP_URL)
     if (!isNil(canaryAppUrl)) {
@@ -252,6 +262,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     // unembedded). Fire-and-forget — a no-op once fully built, and must never block or fail boot.
     rejectedPromiseHandler(toolSearchReindexJob(app.log).backfillIfNeeded(), app.log)
     await toolSearchReindexJob(app.log).scheduleRecurringReconcile()
+    knowledgeBaseReembedJob(app.log).register()
+    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).adoptUnstampedChunks(), app.log)
     await pieceMetadataService(app.log).setup()
     await app.register(pieceModule)
     await app.register(collaborativeModule)
@@ -371,11 +383,14 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(appSumoModule)
             await app.register(signingKeyModule)
             await app.register(authnSsoSamlModule)
+            await app.register(emailDomainModule)
+            await app.register(ssoProviderModule)
             await app.register(managedAuthnModule)
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
             await app.register(pieceSetModule)
             await app.register(otpModule)
+            await app.register(emailChangeModule)
             await app.register(enterpriseLocalAuthnModule)
             await app.register(passwordlessAuthModule)
             await app.register(federatedAuthModule)
@@ -408,6 +423,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
                 getPublicApiBaseUrl: (params) => embedSubdomainService(log).getPublicApiBaseUrl(params),
             }))
             verifiedDomainHooks.set(authnSsoSamlService)
+            emailDomainHooks.set(emailDomainService)
+            ssoProviderHooks.set(ssoProviderService)
             flowPublishHooks.set((log) => ({ assertReferencesResolve: assertAgentsResolveInProject, findMissingRequiredActions: (params) => pieceSetRequiredActions(log).findMissing(params) }))
             aiUsageHooks.set(agentConversationCreditsHooks)
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
@@ -423,6 +440,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(projectMemberModule)
             await app.register(signingKeyModule)
             await app.register(authnSsoSamlModule)
+            await app.register(emailDomainModule)
+            await app.register(ssoProviderModule)
             await app.register(managedAuthnModule)
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
@@ -461,6 +480,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             flowPublishHooks.set((log) => ({ assertReferencesResolve: assertAgentsResolveInProject, findMissingRequiredActions: (params) => pieceSetRequiredActions(log).findMissing(params) }))
             aiUsageHooks.set(agentConversationCreditsHooks)
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
+            emailDomainHooks.set(emailDomainService)
+            ssoProviderHooks.set(ssoProviderService)
             break
         case ApEdition.COMMUNITY:
             await app.register(denoMigrationModule)
@@ -498,6 +519,8 @@ export async function getAdapter() {
     const redisConnectionInstance = await redisConnections.useExisting()
     const sub = redisConnectionInstance.duplicate()
     const pub = redisConnectionInstance.duplicate()
+    redisHelper.logErrors({ emitter: sub, source: 'socket-adapter-sub' })
+    redisHelper.logErrors({ emitter: pub, source: 'socket-adapter-pub' })
     return createAdapter(pub, sub, {
         requestsTimeout: 30000,
     })

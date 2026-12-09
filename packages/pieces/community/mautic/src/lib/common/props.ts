@@ -1,4 +1,4 @@
-import { DynamicPropsValue, Property } from '@activepieces/pieces-framework';
+import { DynamicPropsValue, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 
 import { mauticAuth } from '../auth';
 import { mauticApi } from './api';
@@ -15,33 +15,48 @@ function companyFields<R extends boolean>(params: PropParams<R>) {
 
 function entityId<R extends boolean>({
 	required,
-	displayName = 'Id of the entity',
+	displayName = 'ID',
 	description,
+	placeholder,
 }: PropParams<R>) {
-	return Property.ShortText({ displayName, description, required });
+	return Property.ShortText({ displayName, description, required, placeholder });
 }
 
 function webhookName<R extends boolean>({
 	required,
 	displayName = 'Webhook Name',
-	description = 'The name the webhook will be searchable by in mautic the webhooks page.',
+	description = 'Shown on the Webhooks page in Mautic.',
+	placeholder,
 }: PropParams<R>) {
-	return Property.ShortText({ displayName, description, required });
+	return Property.ShortText({ displayName, description, required, placeholder });
 }
 
 function webhookDescription<R extends boolean>({
 	required,
-	displayName = 'Description',
-	description = 'A short description of the webhook',
+	displayName = 'Webhook Description',
+	description = 'Shown under the name on the Webhooks page in Mautic.',
 }: PropParams<R>) {
-	return Property.LongText({ displayName, description, required });
+	return Property.LongText({
+		displayName,
+		description,
+		required,
+		placeholder: 'Sends Mautic events to a flow',
+	});
+}
+
+function webhookInfo() {
+	return Property.MarkDown({
+		value:
+			'A webhook is created in Mautic when you turn this flow on, and deleted when you turn it off.',
+		variant: MarkdownVariant.INFO,
+	});
 }
 
 function entityFields<R extends boolean>({
 	required,
 	type,
-	displayName = 'All Fields',
-	description = 'List of all possible fields present',
+	displayName = 'Fields',
+	description = 'Values for your Mautic fields.',
 }: PropParams<R> & { type: MauticEntityFieldType }) {
 	return Property.DynamicProperties({
 		auth: mauticAuth,
@@ -129,10 +144,12 @@ export const mauticProps = {
 	entityId,
 	webhookName,
 	webhookDescription,
+	webhookInfo,
 };
 
 export type PropParams<R extends boolean> = {
 	required: R;
 	displayName?: string;
 	description?: string;
+	placeholder?: string;
 };
