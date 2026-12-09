@@ -223,11 +223,17 @@ export const createPostAction = createAction({
     content: Property.LongText({ displayName: 'Content', description: 'The post body. HTML is supported.', required: true }),
     tag_names: Property.Array({ displayName: 'Tags', description: 'Tag names to add. New names create tags.', required: false }),
     locked: Property.Checkbox({ displayName: 'Locked', description: 'Lock the post so nobody can reply.', required: false }),
+    attachment_ids: Property.Array({
+      displayName: 'Attachment File IDs',
+      description: 'File IDs from Upload File, shown as attachments of the post.',
+      required: false,
+    }),
   },
   outputSchema: bettermodeSchemas.post,
   async run({ auth, propsValue, store }) {
     bindTokenStore({ credentials: auth.props, store });
     return bettermodeOps.createPost({
+      attachmentIds: bettermodeInput.stringList({ value: propsValue.attachment_ids, label: 'Attachment File IDs' }),
       auth: auth.props,
       spaceId: bettermodeInput.requireText({ value: propsValue.space_id, label: 'Space ID' }),
       postTypeId: bettermodeInput.requireText({ value: propsValue.post_type_id, label: 'Post Type ID' }),
@@ -403,15 +409,19 @@ export const createReplyAction = createAction({
   classification: 'WRITE',
   displayName: 'Create Reply',
   description: 'Reply to a post.',
-  audience: 'ai',
+  audience: 'both',
   aiMetadata: {
     description:
       'Posts a reply (comment or answer) with HTML content under a post or reply. The reply type defaults to the first reply type the parent allows. Each call adds a new reply, so retries duplicate.',
     idempotent: false,
   },
   props: {
-    post_id: bettermodeAiProps.id({ displayName: 'Post ID', description: 'The post or reply to answer.' }),
-    content: Property.LongText({ displayName: 'Content', description: 'The reply body. HTML is supported.', required: true }),
+    post_id: bettermodeAiProps.id({ displayName: 'Post ID', description: 'The post or reply to answer, for example the ID a New Post trigger gives.' }),
+    content: Property.LongText({
+      displayName: 'Content',
+      description: 'The reply body. HTML is supported. To show an image, add the Image HTML of an Upload Image step.',
+      required: true,
+    }),
     reply_post_type_id: bettermodeAiProps.optionalId({
       displayName: 'Reply Post Type ID',
       description: 'Optional reply type ID (List Post Types with Context reply). Defaults to the type the parent allows.',

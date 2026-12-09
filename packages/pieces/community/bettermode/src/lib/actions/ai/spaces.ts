@@ -160,23 +160,10 @@ export const addMemberToSpaceAction = createAction({
     const spaceId = bettermodeInput.requireText({ value: propsValue.space_id, label: 'Space ID' });
     const memberIds = requireMemberIds(propsValue.member_ids);
     const roleId = bettermodeInput.optionalText(propsValue.role_id);
-    const data = await bettermodeQuery({
-      auth: auth.props,
-      query: `mutation AddSpaceMembers($spaceId: ID!, $input: [AddSpaceMemberInput!]!) {
-  addSpaceMembers(spaceId: $spaceId, input: $input) {
-    member { id name email username }
-    role { id name }
-  }
-}`,
-      variables: {
-        spaceId,
-        input: memberIds.map((memberId) => (roleId === undefined ? { memberId } : { memberId, roleId })),
-      },
-    });
     return {
       space_id: spaceId,
       member_ids: memberIds.join(', '),
-      items: bettermodeMap.records(data['addSpaceMembers']).map(bettermodeMap.spaceMember),
+      items: await bettermodeOps.addSpaceMembers({ auth: auth.props, spaceId, memberIds, roleId }),
     };
   },
 });
@@ -206,23 +193,8 @@ export const removeMemberFromSpaceAction = createAction({
     bindTokenStore({ credentials: auth.props, store });
     const spaceId = bettermodeInput.requireText({ value: propsValue.space_id, label: 'Space ID' });
     const memberIds = requireMemberIds(propsValue.member_ids);
-    const data = await bettermodeQuery({
-      auth: auth.props,
-      query: `mutation RemoveSpaceMembers($spaceId: ID!, $memberIds: [ID!]!) {
-  removeSpaceMembers(spaceId: $spaceId, memberIds: $memberIds) {
-    status
-  }
-}`,
-      variables: { spaceId, memberIds },
-    });
-    const statuses = bettermodeMap.records(data['removeSpaceMembers']).map((item) => bettermodeMap.actionStatus(item));
-    const failed = statuses.length === 0 || statuses.some((status) => status !== 'succeeded');
-    if (failed) {
-      throw new Error(
-        `Bettermode did not remove every member from the space (statuses: ${statuses.join(', ') || 'none'}). Removing a member who is not in the space fails.`
-      );
-    }
-    return { success: true, status: 'succeeded', space_id: spaceId, member_ids: memberIds.join(', ') };
+    const result = await bettermodeOps.removeSpaceMembers({ auth: auth.props, spaceId, memberIds });
+    return { ...result, member_ids: memberIds.join(', ') };
   },
 });
 

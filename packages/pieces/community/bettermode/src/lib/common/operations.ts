@@ -1,4 +1,4 @@
-import { bettermodeQuery, BettermodeCredentials, readPath } from './client';
+import { bettermodeQuery, BettermodeCredentials, readPath, uploadToSignedUrl } from './client';
 import { BADGE_FIELDS, MEMBER_FIELDS, PAGE_INFO, POST_FIELDS, POST_TYPE_FIELDS, SPACE_FIELDS } from './fields';
 import { bettermodeInput } from './input';
 import { bettermodeMap } from './mappers';
@@ -11,6 +11,9 @@ async function createPost({
   content,
   tagNames,
   locked,
+  attachmentIds,
+  imageField,
+  scheduledFor,
 }: {
   auth: BettermodeCredentials;
   spaceId: string;
@@ -19,12 +22,16 @@ async function createPost({
   content: string;
   tagNames: string[];
   locked: boolean | undefined;
+  attachmentIds?: string[];
+  imageField?: { key: string; mediaId: string };
+  scheduledFor?: string;
 }) {
   const input: Record<string, unknown> = {
     postTypeId,
     mappingFields: [
       { key: 'title', type: 'text', value: JSON.stringify(title) },
       { key: 'content', type: 'html', value: JSON.stringify(content) },
+      ...(imageField === undefined ? [] : [{ key: imageField.key, type: 'image', value: JSON.stringify(imageField.mediaId) }]),
     ],
   };
   if (tagNames.length > 0) {
@@ -32,6 +39,21 @@ async function createPost({
   }
   if (locked !== undefined) {
     input['locked'] = locked;
+  }
+  if (attachmentIds !== undefined && attachmentIds.length > 0) {
+    input['attachmentIds'] = attachmentIds;
+  }
+  if (scheduledFor !== undefined) {
+    const draft = await bettermodeQuery({
+      auth,
+      query: `mutation CreateDraftPost($spaceId: ID!, $input: CreateDraftPostInput!) {
+  createDraftPost(spaceId: $spaceId, input: $input) {
+${POST_FIELDS}
+  }
+}`,
+      variables: { spaceId, input: { ...input, publish: false, scheduledFor } },
+    });
+    return bettermodeMap.post(draft['createDraftPost']);
   }
   const data = await bettermodeQuery({
     auth,
@@ -277,6 +299,272 @@ ${SPACE_FIELDS}
   return bettermodeMap.page({ value: data['spaces'], map: bettermodeMap.space });
 }
 
+async function addSpaceMembers({
+  auth,
+  spaceId,
+  memberIds,
+  roleId,
+}: {
+  auth: BettermodeCredentials;
+  spaceId: string;
+  memberIds: string[];
+  roleId: string | undefined;
+}) {
+  const data = await bettermodeQuery({
+    auth,
+    query: `mutation AddSpaceMembers($spaceId: ID!, $input: [AddSpaceMemberInput!]!) {
+  addSpaceMembers(spaceId: $spaceId, input: $input) {
+    member { id name email username }
+    role { id name }
+  }
+}`,
+    variables: {
+      spaceId,
+      input: memberIds.map((memberId) => (roleId === undefined ? { memberId } : { memberId, roleId })),
+    },
+  });
+  return bettermodeMap.records(data['addSpaceMembers']).map(bettermodeMap.spaceMember);
+}
+
+async function removeSpaceMembers({
+  auth,
+  spaceId,
+  memberIds,
+}: {
+  auth: BettermodeCredentials;
+  spaceId: string;
+  memberIds: string[];
+}) {
+  const data = await bettermodeQuery({
+    auth,
+    query: `mutation RemoveSpaceMembers($spaceId: ID!, $memberIds: [ID!]!) {
+  removeSpaceMembers(spaceId: $spaceId, memberIds: $memberIds) {
+    status
+  }
+}`,
+    variables: { spaceId, memberIds },
+  });
+  const statuses = bettermodeMap.records(data['removeSpaceMembers']).map((item) => bettermodeMap.actionStatus(item));
+  const failed = statuses.length === 0 || statuses.some((status) => status !== 'succeeded');
+  if (failed) {
+    throw new Error(
+      `Bettermode did not remove every member from the space (statuses: ${statuses.join(', ') || 'none'}). Removing a member who is not in the space fails.`
+    );
+  }
+  return { success: true, status: 'succeeded', space_id: spaceId };
+}
+
+async function sendDirectMessage({
+  auth,
+  recipientId,
+  content,
+}: {
+  auth: BettermodeCredentials;
+  recipientId: string;
+  content: string;
+}) {
+  const data = await bettermodeQuery({
+    auth,
+    query: `mutation SendMessage($input: SendMessageToMemberInput!) {
+  sendMessageToMember(input: $input) {
+    chatId
+    message {
+      _id
+      content
+      sentAt
+    }
+  }
+}`,
+    variables: { input: { recipientId, message: { content } } },
+  });
+  const sent = data['sendMessageToMember'];
+  return {
+    message_id: bettermodeMap.text(readPath({ value: sent, path: ['message', '_id'] })),
+    chat_id: bettermodeMap.text(readPath({ value: sent, path: ['chatId'] })),
+    recipient_id: recipientId,
+    content: bettermodeMap.text(readPath({ value: sent, path: ['message', 'content'] })),
+    sent_at: bettermodeMap.text(readPath({ value: sent, path: ['message', 'sentAt'] })),
+  };
+}
+
+async function inviteMembers({
+  auth,
+  invitees,
+  message,
+  roleId,
+  spaceIds,
+}: {
+  auth: BettermodeCredentials;
+  invitees: { email: string; name?: string }[];
+  message: string | undefined;
+  roleId: string | undefined;
+  spaceIds: string[];
+}) {
+  const input: Record<string, unknown> = { invitees };
+  if (message !== undefined) {
+    input['invitationMessage'] = message;
+  }
+  if (roleId !== undefined) {
+    input['roleId'] = roleId;
+  }
+  if (spaceIds.length > 0) {
+    input['defaultSpacesIds'] = spaceIds;
+  }
+  const data = await bettermodeQuery({
+    auth,
+    query: `mutation InviteMembers($input: InviteMembersInput!) {
+  inviteMembers(input: $input) {
+    id
+    inviteeEmail
+    inviteeName
+    status
+    expiresAt
+    createdAt
+  }
+}`,
+    variables: { input },
+  });
+  return bettermodeMap.records(data['inviteMembers']).map(bettermodeMap.invitation);
+}
+
+async function postTypeImageField({ auth, postTypeId }: { auth: BettermodeCredentials; postTypeId: string }) {
+  const data = await bettermodeQuery({
+    auth,
+    query: `query GetPostTypeFields($id: ID!) {
+  postType(id: $id) {
+    name
+    postFields {
+      fields {
+        key
+        type
+        archived
+        typeOptions { relationType }
+      }
+    }
+  }
+}`,
+    variables: { id: postTypeId },
+  });
+  const match = bettermodeMap
+    .records(readPath({ value: data, path: ['postType', 'postFields', 'fields'] }))
+    .find(
+      (field) =>
+        field['type'] === 'relation' &&
+        field['archived'] !== true &&
+        readPath({ value: field, path: ['typeOptions', 'relationType'] }) === 'Media'
+    );
+  const key = match?.['key'];
+  if (typeof key !== 'string') {
+    const name = bettermodeMap.text(readPath({ value: data, path: ['postType', 'name'] })) ?? 'this';
+    throw new Error(
+      `The ${name} post type has no image field, so it cannot take a cover image. Add an image field to the post type in Bettermode, or put the image in the content with an Upload Image step.`
+    );
+  }
+  return { key };
+}
+
+async function uploadImage({
+  auth,
+  file,
+}: {
+  auth: BettermodeCredentials;
+  file: { filename: string; data: Buffer };
+}) {
+  const contentType = imageContentType(file);
+  const media = await uploadMedia({
+    auth,
+    kind: 'image',
+    input: { contentType, name: file.filename, size: file.data.length },
+    file,
+  });
+  return {
+    media_id: media.id,
+    url: media.url,
+    download_url: media.downloadUrl,
+    file_name: file.filename,
+    content_type: contentType,
+    size: file.data.length,
+    html: `<figure data-type="image"><img src="${htmlAttribute(media.url)}" data-id="${htmlAttribute(media.id)}"></figure>`,
+  };
+}
+
+async function uploadFile({
+  auth,
+  file,
+}: {
+  auth: BettermodeCredentials;
+  file: { filename: string; data: Buffer };
+}) {
+  const extension = /\.([a-z0-9]+)$/i.exec(file.filename.trim())?.[1]?.toLowerCase();
+  if (extension === undefined) {
+    throw new Error(`"${file.filename}" has no extension. Set File Name to a name that ends in one, such as report.pdf.`);
+  }
+  if (file.data.length === 0) {
+    throw new Error(`"${file.filename}" is empty, so it was not uploaded.`);
+  }
+  const contentType = FILE_CONTENT_TYPES[extension] ?? 'application/octet-stream';
+  const media = await uploadMedia({
+    auth,
+    kind: 'file',
+    input: { contentType, extension, name: file.filename, size: file.data.length },
+    file,
+  });
+  return {
+    file_id: media.id,
+    url: media.url,
+    download_url: media.downloadUrl,
+    file_name: file.filename,
+    content_type: contentType,
+    size: file.data.length,
+  };
+}
+
+async function uploadMedia({
+  auth,
+  kind,
+  input,
+  file,
+}: {
+  auth: BettermodeCredentials;
+  kind: 'image' | 'file';
+  input: { contentType: string; name: string; size: number; extension?: string };
+  file: { filename: string; data: Buffer };
+}) {
+  const { query, field } = MEDIA_MUTATIONS[kind];
+  const data = await bettermodeQuery({ auth, query, variables: { input: [input] } });
+  const [signed] = bettermodeMap.records(data[field]);
+  const mediaId = readPath({ value: signed, path: ['mediaId'] });
+  const mediaUrl = readPath({ value: signed, path: ['mediaUrl'] });
+  const signedUrl = readPath({ value: signed, path: ['signedUrl'] });
+  const fields = readPath({ value: signed, path: ['fields'] });
+  if (typeof mediaId !== 'string' || typeof mediaUrl !== 'string' || typeof signedUrl !== 'string' || typeof fields !== 'string') {
+    throw new Error(`Bettermode did not return an upload address for "${file.filename}".`);
+  }
+  await uploadToSignedUrl({ signedUrl, fields, contentType: input.contentType, fileName: file.filename, data: file.data });
+  return { id: mediaId, url: mediaUrl, downloadUrl: bettermodeMap.text(readPath({ value: signed, path: ['mediaDownloadUrl'] })) };
+}
+
+function imageContentType({ filename, data }: { filename: string; data: Buffer }): string {
+  const head = data.subarray(0, 12).toString('latin1');
+  if (head.startsWith('\x89PNG')) {
+    return 'image/png';
+  }
+  if (head.startsWith('\xff\xd8\xff')) {
+    return 'image/jpeg';
+  }
+  if (head.startsWith('GIF8')) {
+    return 'image/gif';
+  }
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') {
+    return 'image/webp';
+  }
+  throw new Error(`"${filename}" is not a JPG, PNG, GIF or WebP image, so it was not uploaded.`);
+}
+
+function htmlAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
 function tagNames(value: unknown): string[] {
   return bettermodeInput.stringList({ value, label: 'Tags' });
 }
@@ -294,6 +582,56 @@ const BADGE_MUTATIONS = {
 }`,
 };
 
+const SIGNED_URL_FIELDS = `fields
+    mediaId
+    mediaUrl
+    mediaDownloadUrl
+    signedUrl`;
+
+const MEDIA_MUTATIONS = {
+  image: {
+    field: 'createImages',
+    query: `mutation CreateImages($input: [CreateImageInput!]!) {
+  createImages(input: $input) {
+    ${SIGNED_URL_FIELDS}
+  }
+}`,
+  },
+  file: {
+    field: 'createFiles',
+    query: `mutation CreateFiles($input: [CreateFileInput!]!) {
+  createFiles(input: $input) {
+    ${SIGNED_URL_FIELDS}
+  }
+}`,
+  },
+};
+
+const FILE_CONTENT_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  json: 'application/json',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+};
+
 const PAGE_SIZE = 50;
 const MAX_PAGES = 10;
 const MAX_EMAIL_PAGES = 5;
@@ -309,6 +647,14 @@ export const bettermodeOps = {
   runActionMutation,
   listBadges,
   listSpacesPage,
+  addSpaceMembers,
+  removeSpaceMembers,
+  sendDirectMessage,
+  inviteMembers,
+  listSpacePostTypes,
+  postTypeImageField,
+  uploadImage,
+  uploadFile,
   tagNames,
   MAX_PAGES,
 };

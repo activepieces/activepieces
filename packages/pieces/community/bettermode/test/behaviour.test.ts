@@ -46,9 +46,9 @@ describe('metadata', () => {
 
   it('has the expected audience split', () => {
     const count = (audience: string) => actions.filter((action) => action.audience === audience).length;
-    expect(count('ai')).toBe(39);
-    expect(count('human')).toBe(5);
-    expect(count('both')).toBe(0);
+    expect(count('ai')).toBe(37);
+    expect(count('human')).toBe(10);
+    expect(count('both')).toBe(4);
     expect(triggers.map((trigger) => trigger.name).sort()).toEqual(['new_member', 'new_post', 'new_reply']);
   });
 
@@ -68,7 +68,7 @@ describe('metadata', () => {
 
   it('marks deletes and suspensions as destructive and not idempotent', () => {
     const destructive = actions.filter((action) => action.classification === 'DESTRUCTIVE').map((action) => action.name).sort();
-    expect(destructive).toEqual(['delete_member', 'delete_post', 'remove_member_from_space', 'suspend_member']);
+    expect(destructive).toEqual(['delete_member', 'delete_post', 'remove_member_from_space', 'remove_space_member', 'suspend_member']);
     for (const action of actions.filter((item) => item.classification === 'DESTRUCTIVE')) {
       expect(action.aiMetadata?.idempotent).toBe(false);
     }

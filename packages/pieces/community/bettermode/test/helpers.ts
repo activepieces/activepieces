@@ -26,6 +26,25 @@ export function stubGraphql(handlers: Record<string, Handler | FakeReply | FakeR
     new Headers(init?.headers).forEach((value, key) => {
       headers[key] = value;
     });
+    if (init?.body instanceof FormData) {
+      const upload: GraphqlCall = {
+        url: String(input),
+        headers,
+        operation: 'Upload',
+        query: '',
+        variables: {
+          parts: [...init.body.entries()].map(([key, value]) => [
+            key,
+            typeof value === 'string' ? value : { name: value.name, type: value.type, size: value.size },
+          ]),
+        },
+        redirect: init.redirect,
+      };
+      calls.push(upload);
+      const answer = 'Upload' in handlers ? resolve({ call: upload, handlers, queues }) : { status: 204, body: null };
+      const status = answer.status ?? 204;
+      return new Response(status === 204 ? null : String(answer.body), { status, headers: { 'content-type': 'application/xml' } });
+    }
     const parsed = JSON.parse(String(init?.body ?? '{}'));
     const call: GraphqlCall = {
       url: String(input),
