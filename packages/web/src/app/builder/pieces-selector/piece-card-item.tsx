@@ -1,11 +1,9 @@
 import { useRef } from 'react';
 
-import { CardListItem } from '@/components/custom/card-list';
 import {
   PieceIcon,
   PieceSelectorOperation,
   StepMetadataWithSuggestions,
-  PIECE_SELECTOR_ELEMENTS_HEIGHTS,
 } from '@/features/pieces';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { wait } from '@/lib/dom-utils';
@@ -48,19 +46,21 @@ const PieceCardListItem = ({
     state.selectedPieceMetadataInPieceSelector,
     state.setSelectedPieceMetadataInPieceSelector,
   ]);
-  const itemHeight = PIECE_SELECTOR_ELEMENTS_HEIGHTS.PIECE_ITEM_HEIGHT;
+  const selected =
+    selectedPieceMetadataInPieceSelector?.displayName ===
+      pieceMetadata.displayName && searchQuery.length === 0;
   return (
     <>
-      <CardListItem
-        className={cn('flex-col p-3 gap-1 items-start truncate', {
-          'hover:bg-transparent!': isTemporaryDisabledUntilNextCursorMove,
-        })}
-        style={{ height: `${itemHeight}px`, maxHeight: `${itemHeight}px` }}
-        selected={
-          selectedPieceMetadataInPieceSelector?.displayName ===
-            pieceMetadata.displayName && searchQuery.length === 0
-        }
-        interactive={!showSuggestions}
+      <div
+        className={cn(
+          'flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm text-gray-12 transition-colors duration-(--dur-micro) ease-(--ease-ap-out)',
+          {
+            'bg-gray-3': selected,
+            'cursor-pointer hover:bg-gray-3':
+              !showSuggestions && !isTemporaryDisabledUntilNextCursorMove,
+            'font-medium': showSuggestions,
+          },
+        )}
         onMouseEnter={selectPieceMetatdata}
         onMouseMove={selectPieceMetatdata}
         onClick={() => {
@@ -74,27 +74,21 @@ const PieceCardListItem = ({
         id={pieceMetadata.displayName}
         data-testid={pieceMetadata.displayName}
       >
-        <div className="flex gap-2 items-center h-full">
-          <PieceIcon
-            logoUrl={pieceMetadata.logoUrl}
-            displayName={pieceMetadata.displayName}
-            showTooltip={false}
-            size={'sm'}
-          />
-          <div className="grow h-full flex items-center text-sm">
-            {pieceMetadata.displayName}
-          </div>
-        </div>
-      </CardListItem>
+        <PieceIcon
+          logoUrl={pieceMetadata.logoUrl}
+          displayName={pieceMetadata.displayName}
+          showTooltip={false}
+          size="xs"
+        />
+        <span className="min-w-0 truncate">{pieceMetadata.displayName}</span>
+      </div>
 
       {showSuggestions && (
-        <div>
-          <PieceActionsOrTriggersList
-            stepMetadataWithSuggestions={pieceMetadata}
-            hidePieceIconAndDescription={true}
-            operation={operation}
-          />
-        </div>
+        <PieceActionsOrTriggersList
+          stepMetadataWithSuggestions={pieceMetadata}
+          nested={true}
+          operation={operation}
+        />
       )}
     </>
   );

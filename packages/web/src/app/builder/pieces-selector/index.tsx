@@ -17,7 +17,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
 import {
   PiecesSearchInput,
   PieceSelectorTabs,
@@ -220,7 +219,7 @@ const PieceSelectorContent = ({
           }}
         >
           <>
-            <div>
+            <div className="flex flex-col gap-2 border-b pb-2">
               <PiecesSearchInput
                 searchInputRef={searchInputRef}
                 onSearchChange={(e) => {
@@ -231,10 +230,9 @@ const PieceSelectorContent = ({
                 }}
               />
               {!isMobile && <PieceSelectorTabs tabs={tabsList} />}
-              <Separator orientation="horizontal" className="mt-1" />
             </div>
             <div
-              className=" flex flex-row max-h-[300px]"
+              className="flex max-h-[300px] flex-row"
               style={{
                 height: listHeight + 'px',
               }}
