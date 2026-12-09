@@ -9,7 +9,7 @@ import {
   pollingHelper,
 } from '@activepieces/pieces-common';
 import { freshserviceAuth } from '../../';
-import { freshserviceListPages } from '../common/client';
+import { freshserviceListPages, pollSince, withBoundary } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 import { freshserviceCommon, FreshserviceChangeTask } from '../common/props';
 
@@ -18,7 +18,7 @@ const polling: Polling<
   Props
 > = {
   strategy: DedupeStrategy.TIMEBASED,
-  async items({ auth, lastFetchEpochMS, propsValue }) {
+  async items({ auth, store, lastFetchEpochMS, propsValue }) {
     if (propsValue.change_id === undefined || propsValue.change_id === null) {
       throw new Error('Select a change to watch for tasks.');
     }
@@ -39,10 +39,7 @@ const polling: Polling<
             key: 'tasks',
             queryParams: {},
           });
-    return records.map((record) => ({
-      epochMilliSeconds: new Date(record.updated_at).getTime(),
-      data: record,
-    }));
+    return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at });
   },
 };
 

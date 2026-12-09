@@ -9,7 +9,7 @@ import {
   pollingHelper,
 } from '@activepieces/pieces-common';
 import { freshserviceAuth } from '../../';
-import { freshserviceListPages, reachedCreatedBefore } from '../common/client';
+import { freshserviceListPages, reachedCreatedBefore, pollSince, withBoundary } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 
 const polling: Polling<
@@ -17,7 +17,7 @@ const polling: Polling<
   Record<string, never>
 > = {
   strategy: DedupeStrategy.TIMEBASED,
-  async items({ auth, lastFetchEpochMS }) {
+  async items({ auth, store, lastFetchEpochMS }) {
     const records =
       lastFetchEpochMS === 0
         ? await freshserviceListPages<FreshserviceTicket>({
@@ -33,13 +33,10 @@ const polling: Polling<
             auth,
             endpoint: 'tickets',
             key: 'tickets',
-            queryParams: { updated_since: new Date(lastFetchEpochMS).toISOString(), order_type: 'desc' },
+            queryParams: { updated_since: pollSince(lastFetchEpochMS), order_type: 'desc' },
             stopWhen: (pageItems) => reachedCreatedBefore({ pageItems, epochMs: lastFetchEpochMS }),
           });
-    return records.map((record) => ({
-      epochMilliSeconds: new Date(record.created_at).getTime(),
-      data: record,
-    }));
+    return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.created_at });
   },
 };
 

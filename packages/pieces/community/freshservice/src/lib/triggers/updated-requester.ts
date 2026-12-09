@@ -13,6 +13,8 @@ import {
   freshserviceListPages,
   REQUESTER_FILTER_MAX_PAGES,
   REQUESTER_FILTER_PAGE_SIZE,
+  pollSince,
+  withBoundary,
 } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 
@@ -25,7 +27,7 @@ const polling: Polling<
   Record<string, never>
 > = {
   strategy: DedupeStrategy.TIMEBASED,
-  async items({ auth, lastFetchEpochMS }) {
+  async items({ auth, store, lastFetchEpochMS }) {
     const records =
       lastFetchEpochMS === 0
         ? await freshserviceListPages<FreshserviceRequester>({
@@ -45,10 +47,7 @@ const polling: Polling<
             maxPages: REQUESTER_FILTER_MAX_PAGES,
             queryParams: { query: `"updated_at:>'${utcDate(lastFetchEpochMS)}'"` },
           });
-    return records.map((record) => ({
-      epochMilliSeconds: new Date(record.updated_at).getTime(),
-      data: record,
-    }));
+    return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at });
   },
 };
 

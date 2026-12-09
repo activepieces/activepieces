@@ -7,7 +7,7 @@ import {
   HttpMessageBody,
   QueryParams,
 } from '@activepieces/pieces-common';
-import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
+import { AppConnectionValueForAuthProperty, Store } from '@activepieces/pieces-framework';
 import { freshserviceAuth } from '../../';
 
 function normalizeDomain(domain: string): string {
@@ -349,12 +349,54 @@ let verifiedTlsAgent: Promise<unknown> | undefined;
 
 const freshserviceTransport = { getDispatcher: verifiedTlsDispatcher };
 
+function pollSince(lastFetchEpochMS: number): string {
+  return new Date(Math.floor(lastFetchEpochMS / 1000) * 1000).toISOString();
+}
+
+async function withBoundary<T extends { id: number }>({
+  store,
+  lastFetchEpochMS,
+  records,
+  timeOf,
+}: {
+  store: Store;
+  lastFetchEpochMS: number;
+  records: T[];
+  timeOf: (record: T) => string;
+}): Promise<{ epochMilliSeconds: number; data: T }[]> {
+  const boundary = Math.floor(lastFetchEpochMS / 1000) * 1000;
+  const saved = await store.get<unknown>(BOUNDARY_KEY);
+  const tracked = isRecord(saved) && saved['second'] === boundary && Array.isArray(saved['keys']);
+  const seen = new Set(tracked && Array.isArray(saved['keys']) ? saved['keys'].map(String) : []);
+  const keyOf = (record: T): string => `${record.id}@${timeOf(record)}`;
+  const items = records.map((record) => {
+    const time = new Date(timeOf(record)).getTime();
+    const lateInBoundary = tracked && time >= boundary && time <= lastFetchEpochMS && !seen.has(keyOf(record));
+    return { epochMilliSeconds: lateInBoundary ? lastFetchEpochMS + 1 : time, data: record };
+  });
+  const newest = items.reduce((max, item) => Math.max(max, item.epochMilliSeconds), lastFetchEpochMS);
+  const nextBoundary = Math.floor(newest / 1000) * 1000;
+  const keys = new Set(nextBoundary === boundary ? seen : []);
+  for (const record of records) {
+    const time = new Date(timeOf(record)).getTime();
+    if (time >= nextBoundary) {
+      keys.add(keyOf(record));
+    }
+  }
+  await store.put(BOUNDARY_KEY, { second: nextBoundary, keys: [...keys] });
+  return items;
+}
+
+const BOUNDARY_KEY = 'freshservice_poll_boundary';
+
 const MAX_POLL_PAGES = 200;
 const REQUESTER_FILTER_PAGE_SIZE = 30;
 const REQUESTER_FILTER_MAX_PAGES = 40;
 
 export {
   buildBaseUrl,
+  pollSince,
+  withBoundary,
   freshserviceTransport,
   normalizeDomain,
   freshserviceApiCall,

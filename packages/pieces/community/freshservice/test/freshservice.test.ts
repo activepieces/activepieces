@@ -207,6 +207,24 @@ describe('triggers', () => {
     expect(await store.get('lastPoll')).toBe(lastPoll);
   });
 
+  it('a ticket updated later in the same second as the last poll fires once, and nothing fires twice', async () => {
+    const lastPoll = Date.parse('2026-10-01T00:00:00Z');
+    const store = makeStore({ lastPoll });
+    const at = (second: number) => new Date(lastPoll + second * 1000).toISOString();
+    const spy = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at(5) }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at(5) }, { id: 2, updated_at: at(5) }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at(5) }, { id: 2, updated_at: at(5) }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 2, updated_at: at(9) }] }));
+    const ids = async () => (await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).map((item) => (item as { id: number }).id);
+    expect(await ids()).toEqual([1]);
+    expect(await ids()).toEqual([2]);
+    expect(await ids()).toEqual([]);
+    expect(await ids()).toEqual([2]);
+    expect(spy.mock.calls[1][0].queryParams).toMatchObject({ updated_since: at(5) });
+  });
+
   it('rethrows API errors instead of returning nothing', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 429, responseBody: { message: 'Rate limit' } }));
     await expect(
