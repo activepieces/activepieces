@@ -125,33 +125,42 @@ describe('klaviyo New Event trigger', () => {
     expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
   });
 
-  test('a window of more than 2000 events fires the first 2000 and resumes after them on the next poll', async () => {
-    const pages = Array.from({ length: 11 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}`, datetime: `2026-11-11T09:${String(41 + page).padStart(2, '0')}:00+00:00` }));
+  test('a window of more than 2000 events fires them, reads to the end of the last second and resumes there', async () => {
+    const pages = Array.from({ length: 12 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}`, datetime: `2026-11-11T09:${String(41 + page).padStart(2, '0')}:00+00:00` }));
     const seen = stub({ replies: pages });
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['OLD'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });
     const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
-    expect(first).toHaveLength(2000);
-    expect(seen).toHaveLength(10);
+    expect(first).toHaveLength(2200);
+    expect(seen).toHaveLength(11);
     const state = store.data.get('klaviyo_new_event_state') as Record<string, unknown>;
     expect(state['checkpoint']).toBe('2026-11-11T09:50:00.000Z');
-    expect(state['resumeFrom']).toBe('2026-11-11T09:50:00+00:00');
+    expect(state['resumeFrom']).toBe('2026-11-11T09:51:00+00:00');
+    expect(state['recentIds']).toHaveLength(200);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    const next = stub({ replies: [eventsPage({ ids: ['E1999', 'E2000', 'E2001'], next: null, datetime: '2026-11-11T09:50:00+00:00' })] });
+    const next = stub({ replies: [eventsPage({ ids: ['E2199', 'E2200', 'E2201'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
     const second = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:01:00Z') });
-    expect(second.map((event) => event['id'])).toEqual(['E2000', 'E2001']);
-    expect(next[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:50:00+00:00)');
-    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:01:00.000Z', recentIds: ['E1999', 'E2000', 'E2001'] });
+    expect(second.map((event) => event['id'])).toEqual(['E2200', 'E2201']);
+    expect(next[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00+00:00)');
+    expect(store.data.get('klaviyo_new_event_state')).toEqual({ since: SINCE, checkpoint: '2026-11-11T10:01:00.000Z', recentIds: ['E2199', 'E2200', 'E2201'] });
   });
 
-  test('more than 2000 already-seen events with one time throws and keeps the state', async () => {
-    const ids = Array.from({ length: 2000 }, (_, index) => `E${index}`);
-    const pages = Array.from({ length: 11 }, (_, page) => eventsPage({ ids: ids.slice(page * 200, page * 200 + 200).concat(page === 10 ? ['E9999'] : []), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}` }));
+  test('2001 events in one second are all fired across two polls', async () => {
+    const ids = Array.from({ length: 2001 }, (_, index) => `E${index}`);
+    const pages = Array.from({ length: 11 }, (_, page) => eventsPage({ ids: ids.slice(page * 200, page * 200 + 200), next: page === 10 ? null : `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}` }));
     stub({ replies: pages });
-    const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:00:00+00:00', recentIds: ids };
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] } } });
+    const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(first).toHaveLength(2001);
+  });
+
+  test('more than 20000 events with one time throws and keeps the state', async () => {
+    const pages = Array.from({ length: 101 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}` }));
+    stub({ replies: pages });
+    const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });
-    await expect(pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') })).rejects.toThrow('more than 2000 events with the same time');
+    await expect(pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') })).rejects.toThrow('more than 20000 events with the same time');
     expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
   });
 
