@@ -45,6 +45,23 @@ describe('klaviyo custom api call', () => {
     expect(sendRequest).not.toHaveBeenCalled();
   });
 
+  test('a path copied with its /api prefix still goes to a.klaviyo.com/api once', async () => {
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined);
+    const sendRequest = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { data: [] } });
+    await run({ url: '/api/profiles' });
+    await run({ url: 'apiary' });
+    expect(sendRequest.mock.calls.map(([request]) => request.url)).toEqual(['https://a.klaviyo.com/api/profiles', 'https://a.klaviyo.com/api/apiary']);
+  });
+
+  test('refuses protocol-relative, userinfo and encoded dot-segment URLs', async () => {
+    vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined);
+    const sendRequest = vi.spyOn(httpClient, 'sendRequest');
+    await expect(run({ url: '//evil.example.com/api/lists' })).rejects.toThrow();
+    await expect(run({ url: 'https://user@a.klaviyo.com/api/lists' })).rejects.toThrow();
+    await expect(run({ url: '/lists/%2e%2e/accounts' })).rejects.toThrow('"." or ".."');
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
   test('with failsafe on, a failing request returns an output', async () => {
     vi.spyOn(klaviyoTransport, 'getDispatcher').mockResolvedValue(undefined);
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new Error('socket hang up'));

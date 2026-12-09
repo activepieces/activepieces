@@ -15,6 +15,7 @@ import { trackEvent } from '../src/lib/actions/track-event';
 import { addTagToGroup } from '../src/lib/actions/add-tag-to-group';
 import { deleteList } from '../src/lib/actions/delete-list';
 import { findTagByName } from '../src/lib/actions/find-tag-by-name';
+import { createList } from '../src/lib/actions/create-list';
 
 function stub({ replies }: { replies: Reply[] }): Seen[] {
   const seen: Seen[] = [];
@@ -67,6 +68,16 @@ describe('klaviyo human actions', () => {
     expect(seen[0].body).toEqual({ data: { type: 'profile', attributes: { email: 'a@b.com' } } });
     expect(first).toMatchObject({ created: true });
     expect(second).toMatchObject({ created: false });
+  });
+
+  test('create list trims the name, posts JSON:API and returns the created list', async () => {
+    const seen = stub({ replies: [{ status: 201, body: { data: { type: 'list', id: 'L1', attributes: { name: 'VIP' } } } }] });
+    const output = await createList.run(context({ propsValue: { name: '  VIP  ' } }));
+    expect(seen[0].method).toBe('POST');
+    expect(seen[0].url.pathname).toBe('/api/lists');
+    expect(seen[0].body).toEqual({ data: { type: 'list', attributes: { name: 'VIP' } } });
+    expect(output).toMatchObject({ list: { id: 'L1' } });
+    await expect(createList.run(context({ propsValue: { name: '   ' } }))).rejects.toThrow();
   });
 
   test('upsert requires an identifier', async () => {

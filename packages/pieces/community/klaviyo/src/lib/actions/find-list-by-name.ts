@@ -11,13 +11,13 @@ export const findListByName = createAction({
   description: 'Find lists by exact name, optionally with their tags.',
   audience: 'both',
   aiMetadata: {
-    description: 'Looks up Klaviyo lists by an exact name match and returns the matching lists with their IDs. Use to resolve a list name into a list ID before actions that require one; to browse all lists use List Lists. Matching is on the whole name and ignores letter case, not partial. Read-only and idempotent.',
+    description: 'Looks up Klaviyo lists by an exact name match and returns the matching lists with their IDs. Use to resolve a list name into a list ID before actions that require one; to browse all lists use List Lists. Matching is on the whole name, not partial. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.findListByName,
   props: {
     search_query: Property.LongText({
-      displayName: 'List Name(s)',
+      displayName: 'List Name',
       description:
         'Enter the exact list name',
       required: true,
@@ -50,7 +50,7 @@ export const findListByName = createAction({
     if (items.length === 0) {
       return {
         success: false,
-        message: `No lists found with ${trimmedQuery}`,
+        message: `No list named "${trimmedQuery}" found`,
         lists: [],
         count: 0,
       };

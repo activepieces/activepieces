@@ -32,7 +32,7 @@ function klaviyoUrlOf(url: string): string {
   }
   const isAbsolute = /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//') || url.startsWith('\\');
   if (!isAbsolute) {
-    return `${BASE_URL}/${url.replace(/^\/+/, '')}`;
+    return `${BASE_URL}/${url.replace(/^\/+/, '').replace(/^api(\/|$)/i, '')}`;
   }
   let parsed: URL;
   try {
