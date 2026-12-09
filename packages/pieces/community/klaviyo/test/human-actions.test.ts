@@ -146,8 +146,9 @@ describe('klaviyo human actions', () => {
 
   test('find list by name escapes the value', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [], links: { next: null } } }] });
-    await findListByName.run(context({ propsValue: { search_query: 'a"b' } }));
+    const result = await findListByName.run(context({ propsValue: { search_query: 'a"b' } }));
     expect(seen[0].url.searchParams.get('filter')).toBe('equals(name,"a\\"b")');
+    expect(result).toMatchObject({ success: false, count: 0, rawresponse: { data: [], included: [] } });
   });
 
   test('track event requires an identifier and a strict ISO time, maps backfill yes', async () => {

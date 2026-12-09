@@ -53,6 +53,7 @@ export const findListByName = createAction({
         message: `No list named "${trimmedQuery}" found`,
         lists: [],
         count: 0,
+        rawresponse: { data: [], included: [] },
       };
     }
     return {
