@@ -1,6 +1,6 @@
 import { isNil, spreadIfDefined } from '@activepieces/core-utils'
 import { PieceMetadata } from '@activepieces/pieces-framework'
-import { aiCostReporter, aiObservability, apDayjs, apVersionUtil, onCallService, posthogConfig, UNKNOWN_VERSION, wideEvent } from '@activepieces/server-utils'
+import { aiCostReporter, aiObservability, apDayjs, apVersionUtil, cryptoUtils, onCallService, posthogConfig, UNKNOWN_VERSION, wideEvent } from '@activepieces/server-utils'
 import { AddAllowedEmbedOriginsRequestBody, ApEdition, ApEnvironment, AppConnectionWithoutSensitiveData, ApplicationEventName, AuditLogRetentionUpdatedEvent, ConnectionDeletedEvent, ConnectionUpsertedEvent, Flow, FlowActivatedEvent, FlowCreatedEvent, FlowDeactivatedEvent, FlowDeletedEvent, FlowPiecesRevertedEvent, FlowPiecesUpgradedEvent, FlowPublishedEvent, FlowRun, FlowRunFinishedEvent, FlowRunRetriedEvent, FlowRunStartedEvent, FlowUpdatedEvent, Folder, FolderCreatedEvent, FolderDeletedEvent, FolderUpdatedEvent, GitRepoWithoutSensitiveData, OfficialPieceAddedEvent, OfficialPieceMinorVersionAddedEvent, OfficialPiecePatchVersionAddedEvent, ProjectMember, ProjectRelease, ProjectReleaseEvent, ProjectRoleEvent, ProjectWithLimits, SigningKeyEvent, SignUpEvent, Template, UserEmailVerifiedEvent, UserInvitation, UserInvitationEvent, UserPasswordResetEvent, UserSignedInEvent, UserWithMetaInformation, VariableWithoutSensitiveData } from '@activepieces/shared'
 import replyFrom from '@fastify/reply-from'
 import swagger from '@fastify/swagger'
@@ -568,11 +568,13 @@ The application started on ${await domainHelper.getPublicApiUrl({ path: '' })}, 
 }
 
 async function dispatchBackgroundMigrations(log: FastifyBaseLogger): Promise<void> {
+    const expectedMigrations = backgroundMigrationRunner.listNames()
+    const migrationListHash = cryptoUtils.hashSHA256([...expectedMigrations].sort().join(',')).slice(0, 16)
     await systemJobsSchedule(log).upsertJob({
         job: {
             name: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
-            data: { expectedMigrations: backgroundMigrationRunner.listNames() },
-            jobId: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
+            data: { expectedMigrations },
+            jobId: `${SystemJobName.RUN_BACKGROUND_MIGRATIONS}-${migrationListHash}`,
         },
         schedule: {
             type: 'one-time',
