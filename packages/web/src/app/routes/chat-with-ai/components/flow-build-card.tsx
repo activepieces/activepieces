@@ -1,4 +1,3 @@
-import { ApId } from '@activepieces/core-utils';
 import {
   BuildPlanEvent,
   BuildPlanStep,
@@ -41,6 +40,7 @@ import { buildStartedAt } from '../lib/build-started-at';
 import { lockUntilDropped } from '../lib/lock-until-dropped';
 import { getLastThinkingSegment, MessageBlock } from '../lib/message-blocks';
 import { rowsAreFlows } from '../lib/rows-are-flows';
+import { stepFlowId } from '../lib/step-flow-id';
 import { turnOnState } from '../lib/turn-on-state';
 
 import { ChatStatusIcon, ChatStatusText } from './chat-ui/chat-status';
@@ -320,7 +320,7 @@ function FlowRow({
     buildDone: boolean;
     buildStopped: boolean;
   }) {
-  const flowId = step.flowId ?? legacyFlowId(step);
+  const flowId = stepFlowId({ step });
   const notBuilt = buildStopped && !!step.flowName && !flowId;
   const query = useChatCardFlow({ flowId });
   const flow = query.data?.flow ?? null;
@@ -628,9 +628,3 @@ type LiveSource = {
   thought: string;
   reasoning: string;
 };
-
-function legacyFlowId(step: BuildPlanStep): string | undefined {
-  return !step.flowName && ApId.safeParse(step.id).success
-    ? step.id
-    : undefined;
-}
