@@ -7,7 +7,7 @@ import { klaviyoInputs } from '../../common/ai-props';
 import { klaviyoOutputSchemas } from '../../common/output-schemas';
 
 function internationalPhone(value: string): string {
-  if (!value.trim().startsWith('+')) {
+  if (!/^(\+|00)/.test(value.trim())) {
     throw new Error('Phone Number must start with + and the country code, for example +15005550006.');
   }
   return normalizePhone(value);

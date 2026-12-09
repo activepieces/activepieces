@@ -248,6 +248,14 @@ describe('klaviyo human actions', () => {
     expect(seen[0].url.searchParams.get('filter')).toBe('contains(name,"a\\"b\\\\c")');
   });
 
+  test('find tag by name with exactly 500 matches on the last page reports them all as found', async () => {
+    const page = ({ n, last }: { n: number; last: boolean }) => ({ status: 200, body: { data: Array.from({ length: 50 }, (_, i) => ({ type: 'tag', id: `T${n * 50 + i}`, attributes: { name: `VIP ${n * 50 + i}` } })), links: { next: last ? null : `https://a.klaviyo.com/api/tags?page%5Bcursor%5D=c${n + 1}` } } });
+    stub({ replies: Array.from({ length: 10 }, (_, n) => page({ n, last: n === 9 })) });
+    const result = await findTagByName.run(context({ propsValue: { search_query: 'VIP' } }));
+    expect(result).toMatchObject({ success: true, count: 500 });
+    expect(result.message).not.toContain('more exist');
+  });
+
   test('find tag by name returns the first 500 matches and says more exist, instead of failing', async () => {
     const page = (n: number) => ({ status: 200, body: { data: Array.from({ length: 50 }, (_, i) => ({ type: 'tag', id: `T${n * 50 + i}`, attributes: { name: `VIP ${n * 50 + i}` } })), links: { next: `https://a.klaviyo.com/api/tags?page%5Bcursor%5D=c${n + 1}` } } });
     const seen = stub({ replies: Array.from({ length: 10 }, (_, n) => page(n)) });
