@@ -66,8 +66,6 @@ describe('successToast.show', () => {
   it.each<SuccessMessage | undefined>([
     { verb: 'deleted', name: '' },
     { verb: 'deleted', name: '   ' },
-    { verb: 'deleted', name: undefined as unknown as string },
-    { verb: 'deleted', name: 42 as unknown as string },
     undefined,
   ])('shows no toast for %j', (success) => {
     successToast.show({ success, variables: undefined, data: undefined });
@@ -75,4 +73,18 @@ describe('successToast.show', () => {
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(reportMock).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, 42])(
+    'reports a name that is not a string (%s)',
+    (name) => {
+      successToast.show({
+        success: { verb: 'deleted', name: name as unknown as string },
+        variables: undefined,
+        data: undefined,
+      });
+
+      expect(toastMock.success).not.toHaveBeenCalled();
+      expect(reportMock).toHaveBeenCalledTimes(1);
+    },
+  );
 });

@@ -13,6 +13,9 @@ function show({ success, variables, data }: ShowParams): void {
       typeof success === 'function'
         ? (success as SuccessResolver)(variables, data)
         : success;
+    if (typeof name !== 'string') {
+      throw new Error(`Success toast "${verb}" got no name`);
+    }
     const shortName = shorten(name);
     if (isNil(shortName)) {
       return;
@@ -23,8 +26,8 @@ function show({ success, variables, data }: ShowParams): void {
   }
 }
 
-function shorten(name: unknown): string | null {
-  if (typeof name !== 'string' || name.trim().length === 0) {
+function shorten(name: string): string | null {
+  if (name.trim().length === 0) {
     return null;
   }
   const characters = Array.from(name.trim());
