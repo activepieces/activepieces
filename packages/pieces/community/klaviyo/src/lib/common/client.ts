@@ -150,7 +150,7 @@ export function normalizeProfileIds(value: unknown): string[] {
         return normalizeProfileIds(parsed);
       }
     }
-    return trimmed === '' ? [] : [trimmed];
+    return normalizeProfileIds(trimmed.split(','));
   }
   return [];
 }
