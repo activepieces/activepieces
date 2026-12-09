@@ -1266,6 +1266,9 @@
       "@activepieces/piece-serpstat": [
         "packages/pieces/community/serpstat/src/index.ts"
       ],
+      "@activepieces/piece-serveravatar": [
+        "packages/pieces/community/serveravatar/src/index.ts"
+      ],
       "@activepieces/piece-sessions-us": [
         "packages/pieces/community/sessions-us/src/index.ts"
       ],

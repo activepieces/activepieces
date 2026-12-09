@@ -8570,6 +8570,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/serveravatar": {
+      "name": "@activepieces/piece-serveravatar",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/service-now": {
       "name": "@activepieces/piece-service-now",
       "version": "0.3.4",
@@ -12880,6 +12892,8 @@
     "@activepieces/piece-serp-api": ["@activepieces/piece-serp-api@workspace:packages/pieces/community/serp-api"],
 
     "@activepieces/piece-serpstat": ["@activepieces/piece-serpstat@workspace:packages/pieces/community/serpstat"],
+
+    "@activepieces/piece-serveravatar": ["@activepieces/piece-serveravatar@workspace:packages/pieces/community/serveravatar"],
 
     "@activepieces/piece-service-now": ["@activepieces/piece-service-now@workspace:packages/pieces/community/service-now"],
 
