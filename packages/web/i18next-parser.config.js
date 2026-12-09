@@ -6,10 +6,10 @@ module.exports = {
   createOldCatalogs: false, // Don’t maintain the existing structure with old keys
   defaultValue: (locale, namespace, key) => (locale === 'en' ? key : ''), // en is the Crowdin source: value must equal the key, other locales stay empty until translated
   lexers: {
-    js: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
-    jsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey'] }],
-    ts: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey'] }],
-    tsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey'] }],
+    js: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey', 'bold'] }],
+    jsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey', 'bold'] }],
+    ts: [{ lexer: 'JavascriptLexer', functions: ['t', 'translationKey', 'bold'] }],
+    tsx: [{ lexer: 'JsxLexer', functions: ['t', 'translationKey', 'bold'] }],
   },
   keepRemoved: false,
   keySeparator: false, // Disable key separator

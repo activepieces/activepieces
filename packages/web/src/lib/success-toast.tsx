@@ -38,106 +38,31 @@ function shorten(name: string): string | null {
 
 const BOLD = { b: <span className="font-semibold" /> };
 
+// i18n:extract (packages/web/i18next-parser.config.js) treats bold('...') like t('...').
+function bold(key: string) {
+  return function message(name: string) {
+    return <Trans i18nKey={key} values={{ name }} components={BOLD} />;
+  };
+}
+
 const MESSAGES = {
-  created: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> created"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  updated: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> updated"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  saved: (name: string) => (
-    <Trans i18nKey="<b>{name}</b> saved" values={{ name }} components={BOLD} />
-  ),
-  deleted: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> deleted"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  added: (name: string) => (
-    <Trans i18nKey="<b>{name}</b> added" values={{ name }} components={BOLD} />
-  ),
-  removed: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> removed"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  enabled: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> enabled"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  disabled: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> disabled"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  activated: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> activated"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  deactivated: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> deactivated"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  pinned: (name: string) => (
-    <Trans i18nKey="<b>{name}</b> pinned" values={{ name }} components={BOLD} />
-  ),
-  unpinned: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> unpinned"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  synced: (name: string) => (
-    <Trans i18nKey="<b>{name}</b> synced" values={{ name }} components={BOLD} />
-  ),
-  refreshed: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> refreshed"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  cleared: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> cleared"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  revoked: (name: string) => (
-    <Trans
-      i18nKey="<b>{name}</b> revoked"
-      values={{ name }}
-      components={BOLD}
-    />
-  ),
-  reset: (name: string) => (
-    <Trans i18nKey="<b>{name}</b> reset" values={{ name }} components={BOLD} />
-  ),
+  created: bold('<b>{name}</b> created'),
+  updated: bold('<b>{name}</b> updated'),
+  saved: bold('<b>{name}</b> saved'),
+  deleted: bold('<b>{name}</b> deleted'),
+  added: bold('<b>{name}</b> added'),
+  removed: bold('<b>{name}</b> removed'),
+  enabled: bold('<b>{name}</b> enabled'),
+  disabled: bold('<b>{name}</b> disabled'),
+  activated: bold('<b>{name}</b> activated'),
+  deactivated: bold('<b>{name}</b> deactivated'),
+  pinned: bold('<b>{name}</b> pinned'),
+  unpinned: bold('<b>{name}</b> unpinned'),
+  synced: bold('<b>{name}</b> synced'),
+  refreshed: bold('<b>{name}</b> refreshed'),
+  cleared: bold('<b>{name}</b> cleared'),
+  revoked: bold('<b>{name}</b> revoked'),
+  reset: bold('<b>{name}</b> reset'),
 };
 
 const MAX_NAME_LENGTH = 60;
