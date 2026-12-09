@@ -51,6 +51,7 @@ export const CreateTemplateDialog = ({
   onDone: () => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const { data: currentUser } = userHooks.useCurrentUser();
   const form = useForm<CreateFlowTemplateSchema>({
     defaultValues: {
@@ -203,15 +204,22 @@ export const CreateTemplateDialog = ({
                     {t('Template')}
                   </Label>
                   <Input
+                    key={fileInputKey}
                     type="file"
                     accept=".json"
-                    onChange={(e) =>
-                      readTemplateFile(e.target.files, {
-                        onTemplate: field.onChange,
-                        onError: (message) =>
-                          form.setError('template', { message }),
-                      })
-                    }
+                    onChange={(e) => {
+                      readTemplateFile(e.currentTarget.files, {
+                        onTemplate: (template) => {
+                          form.clearErrors('template');
+                          field.onChange(template);
+                        },
+                        onError: (message) => {
+                          setFileInputKey((key) => key + 1);
+                          form.resetField('template');
+                          form.setError('template', { message });
+                        },
+                      });
+                    }}
                     required
                     id="template"
                     data-testid="create-template-file-input"

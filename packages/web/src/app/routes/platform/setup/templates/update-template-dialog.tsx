@@ -51,6 +51,7 @@ export const UpdateTemplateDialog = ({
   template: Template;
 }) => {
   const [open, setOpen] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const form = useForm<UpdateFlowTemplateSchema>({
     defaultValues: {
       displayName: template.name,
@@ -192,15 +193,22 @@ export const UpdateTemplateDialog = ({
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="template">{t('Template')}</Label>
                   <Input
+                    key={fileInputKey}
                     type="file"
                     accept=".json"
-                    onChange={(e) =>
-                      readTemplateFile(e.target.files, {
-                        onTemplate: field.onChange,
-                        onError: (message) =>
-                          form.setError('template', { message }),
-                      })
-                    }
+                    onChange={(e) => {
+                      readTemplateFile(e.currentTarget.files, {
+                        onTemplate: (template) => {
+                          form.clearErrors('template');
+                          field.onChange(template);
+                        },
+                        onError: (message) => {
+                          setFileInputKey((key) => key + 1);
+                          form.resetField('template');
+                          form.setError('template', { message });
+                        },
+                      });
+                    }}
                     id="template"
                     placeholder={t('Template')}
                   />
