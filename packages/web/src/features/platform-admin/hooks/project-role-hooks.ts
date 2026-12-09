@@ -48,7 +48,10 @@ export const projectRoleMutations = {
             permissions,
             type: type as never,
           });
-        } else if (mode === 'edit' && roleId) {
+        } else {
+          if (!roleId) {
+            throw new Error(t("Couldn't save role"));
+          }
           await projectRoleApi.update(roleId, { name, permissions });
         }
       },
