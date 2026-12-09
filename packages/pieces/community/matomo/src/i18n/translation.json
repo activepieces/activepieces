@@ -4,10 +4,7 @@
   "Matomo Domain": "Matomo Domain",
   "Token Auth": "Token Auth",
   "Site ID": "Site ID",
-  "The domain of your Matomo account: https://matomo.example.com": "The domain of your Matomo account: https://matomo.example.com",
   "The Token Auth key from your Matomo account": "The Token Auth key from your Matomo account",
-  "The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.": "The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.",
-  "\nAuthenticate with Matomo.\n\nYour Matomo domain is the URL of your Matomo account, e.g. https://matomo.example.com\n\nYour Token Auth key can be found in your Matomo account under Settings > API.\n\nYour Site ID can be found in your Matomo account under Administration > Websites.\n": "\nAuthenticate with Matomo.\n\nYour Matomo domain is the URL of your Matomo account, e.g. https://matomo.example.com\n\nYour Token Auth key can be found in your Matomo account under Settings > API.\n\nYour Site ID can be found in your Matomo account under Administration > Websites.\n",
   "Add Annotation": "Add Annotation",
   "Custom API Call": "Custom API Call",
   "Add an annotation to a Matomo site": "Add an annotation to a Matomo site",
@@ -25,7 +22,6 @@
   "Timeout": "Timeout",
   "Follow redirects": "Follow redirects",
   "The note to add": "The note to add",
-  "The date to add the note to. Format: YYYY-MM-DD": "The date to add the note to. Format: YYYY-MM-DD",
   "Whether or not the note should be starred": "Whether or not the note should be starred",
   "Authorization headers are injected automatically from your connection.": "Authorization headers are injected automatically from your connection.",
   "Appended to the URL as ?key=value.": "Appended to the URL as ?key=value.",
@@ -40,5 +36,11 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Request",
-  "Data to send": "Data to send"
+  "Data to send": "Data to send",
+  "The address you open Matomo at: https://matomo.example.com": "The address you open Matomo at: https://matomo.example.com",
+  "The site this connection uses unless an action picks another one. Site IDs are on the Websites > Manage page.": "The site this connection uses unless an action picks another one. Site IDs are on the Websites > Manage page.",
+  "\nAuthenticate with Matomo.\n\nYour Matomo domain is the address you open Matomo at, e.g. https://matomo.example.com\n\nCreate a Token Auth in Matomo under Administration > Personal > Security > Auth tokens. Its user needs at least view access to the site.\n\nYour Site ID can be found in Matomo under Administration > Websites > Manage.\n": "\nAuthenticate with Matomo.\n\nYour Matomo domain is the address you open Matomo at, e.g. https://matomo.example.com\n\nCreate a Token Auth in Matomo under Administration > Personal > Security > Auth tokens. Its user needs at least view access to the site.\n\nYour Site ID can be found in Matomo under Administration > Websites > Manage.\n",
+  "Site": "Site",
+  "The day to add the note to, as YYYY-MM-DD. Leave empty for today. A date with a time and a timezone is placed on the day it falls on in the timezone of the site.": "The day to add the note to, as YYYY-MM-DD. Leave empty for today. A date with a time and a timezone is placed on the day it falls on in the timezone of the site.",
+  "The site to add the note to. Leave empty to use the site of the connection.": "The site to add the note to. Leave empty to use the site of the connection."
 }
