@@ -92,7 +92,7 @@ const ConfigurationsContent = ({
       await queryClient.invalidateQueries({
         queryKey: platformConfigurationHooks.queryKey,
       });
-      if (productAnalyticsChanged) {
+      if (productAnalyticsChanged && !leaveGuard.left()) {
         leaveGuard.reload();
         return;
       }

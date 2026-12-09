@@ -67,4 +67,29 @@ describe('useSaveBarGuard reload', () => {
     expect(assign).toHaveBeenCalledWith('/platform/users?page=2');
     expect(reload).not.toHaveBeenCalled();
   });
+
+  it('does nothing once the page was left during the save', async () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/platform/infra/configurations', element: <Harness /> },
+        { path: '/platform/users', element: null },
+      ],
+      { initialEntries: ['/platform/infra/configurations'] },
+    );
+    await act(async () => {
+      root.render(<RouterProvider router={router} />);
+    });
+    await act(async () => {
+      await router.navigate('/platform/users');
+    });
+    const left = guard;
+    await act(async () => {
+      left.blocker.proceed?.();
+    });
+
+    act(() => left.reload());
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
 });

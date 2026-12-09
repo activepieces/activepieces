@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { ReactNode, RefObject, useRef } from 'react';
+import { ReactNode, RefObject, useEffect, useRef } from 'react';
 import { createPath } from 'react-router-dom';
 
 import {
@@ -107,15 +107,30 @@ export function useSaveBarGuard({
   });
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const left = () => !mounted.current;
   return {
     blocker,
+    left,
     leaveIfWaiting: () => {
+      if (left()) {
+        return;
+      }
       const latest = blockerRef.current;
       if (latest.state === 'blocked') {
         latest.proceed();
       }
     },
     reload: () => {
+      if (left()) {
+        return;
+      }
       const latest = blockerRef.current;
       if (latest.state === 'blocked') {
         window.location.assign(createPath(latest.location));
