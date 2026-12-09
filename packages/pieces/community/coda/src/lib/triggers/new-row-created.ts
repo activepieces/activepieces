@@ -1,5 +1,7 @@
 import {
 	AppConnectionValueForAuthProperty,
+	MarkdownVariant,
+	Property,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
@@ -70,6 +72,10 @@ export const newRowCreatedTrigger = createTrigger({
 		description: 'Fires when a new row is created in the selected Coda table, emitting that row. Polls and dedupes by row creation time, so it captures rows added since the last check.',
 	},
 	props: {
+		info: Property.MarkDown({
+			value: 'Checks for new rows every few minutes. Rows added before the trigger is turned on are not sent.',
+			variant: MarkdownVariant.INFO,
+		}),
 		docId: docIdDropdown,
 		tableId: tableIdDropdown,
 	},
@@ -96,7 +102,7 @@ export const newRowCreatedTrigger = createTrigger({
 		browserLink: 'https://coda.io/d/docId/tableId#_rui-xxxxxxx',
 		createdAt: '2023-01-01T12:00:00.000Z',
 		updatedAt: '2023-01-01T12:00:00.000Z',
-		values: { 'c-columnId1': 'Sample Value', 'Column Name 2': 123 },
+		values: { 'Column Name 1': 'Sample Value', 'Column Name 2': 123 },
 		parentTable: {
 			id: 'grid-parentTableId123',
 			type: 'table',

@@ -23,18 +23,20 @@ export const getPageContentAction = createAction({
 			displayName: 'Format',
 			required: true,
 			defaultValue: 'markdown',
+			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Markdown', value: 'markdown' },
-					{ label: 'HTML', value: 'html' },
+					{ label: 'Markdown', value: 'markdown', description: 'Simple', icon: 'markdown' },
+					{ label: 'HTML', value: 'html', description: 'Styled', icon: 'code' },
 				],
 			},
 		}),
 		exportId: Property.ShortText({
 			displayName: 'Export ID',
-			description: 'Leave empty. Only fill it to resume an export that returned Completed = false earlier.',
+			description: 'Only to resume an earlier export that did not finish in time.',
 			required: false,
+			advanced: true,
 		}),
 	},
 	outputSchema: getPageContentActionOutputSchema,

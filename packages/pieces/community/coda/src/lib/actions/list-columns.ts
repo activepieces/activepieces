@@ -10,7 +10,7 @@ export const listColumnsAction = createAction({
 	name: 'list_columns',
 	classification: 'SEARCH',
 	displayName: 'List Columns',
-	description: 'Lists a table\'s columns with their IDs, names and types, one page at a time.',
+	description: 'Lists a table\'s columns with their IDs, names and types.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Lists the columns of a Coda table with ID, name, type (text, number, date, checkbox, select, button…), whether it is calculated (read-only) and whether it is the display column. Use before writing rows to learn the column names and which ones accept values. Read-only and idempotent.',
@@ -21,6 +21,7 @@ export const listColumnsAction = createAction({
 		tableIdOrName: codaProps.tableIdOrName(),
 		visibleOnly: Property.Checkbox({
 			displayName: 'Visible Columns Only',
+			description: 'Leave out hidden columns.',
 			required: false,
 			defaultValue: false,
 		}),

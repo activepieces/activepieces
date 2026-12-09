@@ -14,7 +14,7 @@ export const addPermissionAction = createAction({
 	name: 'add_permission',
 	classification: 'WRITE',
 	displayName: 'Share Doc',
-	description: 'Shares a doc with a person (by email) or with everyone at an email domain.',
+	description: 'Shares a doc with a person by email, or with everyone at a domain.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Shares a Coda doc with one email address or one email domain at readonly, comment or write access, optionally without the notification email. Use only when the user asks to share the doc with that person or domain; public or workspace-wide sharing is not offered. Sharing again with the same person updates the same entry, so it is idempotent.',
@@ -25,24 +25,28 @@ export const addPermissionAction = createAction({
 		principalType: Property.StaticDropdown({
 			displayName: 'Share With',
 			required: true,
+			description: 'Who gets access.',
 			defaultValue: 'email',
+			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'A person (email)', value: 'email' },
-					{ label: 'Everyone at a domain', value: 'domain' },
+					{ label: 'Person', value: 'email', description: 'One email', icon: 'user' },
+					{ label: 'Domain', value: 'domain', description: 'Whole domain', icon: 'users' },
 				],
 			},
 		}),
 		principal: Property.ShortText({
 			displayName: 'Email or Domain',
-			description: 'For a person: their email, for example ada@example.com. For a domain: example.com.',
+			description: 'A person\'s email, or a domain such as example.com.',
+			placeholder: 'ada@example.com',
 			required: true,
 		}),
 		access: Property.StaticDropdown({
 			displayName: 'Access',
 			required: true,
 			defaultValue: 'readonly',
+			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
@@ -53,11 +57,16 @@ export const addPermissionAction = createAction({
 			},
 		}),
 		suppressEmail: Property.Checkbox({
-			displayName: 'Do Not Send Notification Email',
+			displayName: 'Skip Notification Email',
+			description: 'When on, Coda sends no email about the share.',
 			required: false,
 			defaultValue: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'who', display: 'section', label: 'Recipient', icon: 'users', props: ['docId', 'principalType', 'principal'] },
+		{ key: 'access', display: 'section', label: 'Permissions', icon: 'sliders', props: ['access', 'suppressEmail'] },
+	],
 	outputSchema: addPermissionActionOutputSchema,
 	async run(context) {
 		const { docId, principalType, principal, access, suppressEmail } = context.propsValue;
