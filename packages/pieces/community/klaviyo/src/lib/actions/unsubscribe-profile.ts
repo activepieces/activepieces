@@ -32,7 +32,6 @@ export const unsubscribeProfile = createAction({
       displayName: 'Unsubscribe from Email',
       description: 'Unsubscribe selected profiles from email marketing.',
       required: false,
-      defaultValue: true,
     }),
     unsubscribe_sms: Property.Checkbox({
       displayName: 'Unsubscribe from SMS',

@@ -32,7 +32,6 @@ export const subscribeProfile = createAction({
       displayName: 'Subscribe to Email',
       description: 'Subscribe selected profiles to email marketing.',
       required: false,
-      defaultValue: true,
     }),
     subscribe_sms: Property.Checkbox({
       displayName: 'Subscribe to SMS',
