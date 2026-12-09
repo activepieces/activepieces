@@ -7,7 +7,7 @@
   "actions.EventsById.props.eventIds.displayName": "Event ID list",
   "auth.props.apikey.displayName": "API Key",
   "auth.props.baseUrl.displayName": "Base URL",
-  "triggers.onChangedData.description": "Triggers when anything was added, updated or deleted since last request.",
+  "triggers.onChangedData.description": "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.",
   "triggers.onChangedData.displayName": "On Changed Data",
   "triggers.onEventChanged.description": "Triggers when an event is added or updated.",
   "triggers.onEventChanged.displayName": "New or Updated Event",

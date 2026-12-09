@@ -46,6 +46,6 @@
   "description": "Social media management — schedule posts and manage multiple networks from one dashboard.",
   "triggers.new_published_post.description": "Triggers when a post is published (sent) in Hootsuite.",
   "triggers.new_published_post.displayName": "New Published Post",
-  "triggers.new_scheduled_post.description": "Triggers when a new post is scheduled in Hootsuite.",
+  "triggers.new_scheduled_post.description": "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.",
   "triggers.new_scheduled_post.displayName": "New Scheduled Post"
 }

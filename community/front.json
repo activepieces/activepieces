@@ -298,7 +298,7 @@
   "triggers.newInboundMessage.props.inbox_id.displayName": "Inbox ID",
   "triggers.newOutboundMessage.description": "Fires when a message is sent or replied to in Front.",
   "triggers.newOutboundMessage.displayName": "New Outbound Message",
-  "triggers.newOutboundMessage.props.inbox_id.description": "The ID of the inbox to monitor for new inbound messages.",
+  "triggers.newOutboundMessage.props.inbox_id.description": "The ID of the inbox to monitor for new outbound messages.",
   "triggers.newOutboundMessage.props.inbox_id.displayName": "Inbox ID",
   "triggers.newTagAddedToMessage.description": "Fires when a tag is applied to a conversation.",
   "triggers.newTagAddedToMessage.displayName": "New Tag Added to Message",

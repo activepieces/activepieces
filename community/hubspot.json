@@ -434,7 +434,7 @@
   "actions.list_pipelines.props.objectType.options.options[value=tickets].label": "Tickets",
   "actions.list_static_lists.description": "Lists the contact lists in the account.",
   "actions.list_static_lists.displayName": "List Lists",
-  "actions.list_static_lists.props.count.description": "Maximum number of lists to return (HubSpot defaults to 20).",
+  "actions.list_static_lists.props.count.description": "Maximum number of lists HubSpot scans for this page (HubSpot defaults to 20). Only contact lists are returned, so a page can hold fewer lists than this.",
   "actions.list_static_lists.props.count.displayName": "Limit",
   "actions.list_static_lists.props.offset.description": "Offset returned by a previous call; omit for the first page.",
   "actions.list_static_lists.props.offset.displayName": "Offset",
