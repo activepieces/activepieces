@@ -8110,6 +8110,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/robinreach": {
+      "name": "@activepieces/piece-robinreach",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/robolly": {
       "name": "@activepieces/piece-robolly",
       "version": "0.4.0",
@@ -12801,6 +12813,8 @@
     "@activepieces/piece-returning-ai": ["@activepieces/piece-returning-ai@workspace:packages/pieces/community/returning-ai"],
 
     "@activepieces/piece-ringcentral": ["@activepieces/piece-ringcentral@workspace:packages/pieces/community/ringcentral"],
+
+    "@activepieces/piece-robinreach": ["@activepieces/piece-robinreach@workspace:packages/pieces/community/robinreach"],
 
     "@activepieces/piece-robolly": ["@activepieces/piece-robolly@workspace:packages/pieces/community/robolly"],
 

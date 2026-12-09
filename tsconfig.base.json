@@ -1190,6 +1190,9 @@
       "@activepieces/piece-recurly": [
         "packages/pieces/community/recurly/src/index.ts"
       ],
+      "@activepieces/piece-robinreach": [
+        "packages/pieces/community/robinreach/src/index.ts"
+      ],
       "@activepieces/piece-robolly": [
         "packages/pieces/community/robolly/src/index.ts"
       ],
