@@ -3,6 +3,7 @@ import {
   FlowTriggerType,
   isComponentVisible,
   PieceSelectorConfig,
+  PieceSet,
   PieceSetConfig,
   SuggestionType,
 } from '@activepieces/shared';
@@ -23,39 +24,57 @@ import { pieceSelectorCustomization } from '../utils/piece-selector-customizatio
 import { pieceSelectorPreviewUtils } from '../utils/piece-selector-preview-utils';
 
 import { PieceIcon } from './piece-icon';
+import {
+  PieceSelectorEmptyTab,
+  PieceSelectorGroupList,
+} from './piece-selector-group-list';
+import { PieceSelectorTabStrip } from './piece-selector-tab-strip';
+import { PieceSelectorEdit } from './piece-selector-types';
 
-export const PieceSelectorPreview = ({
+export const PieceSelector = ({
   config,
   pinnedPieces,
-  pieceSetConfig,
-  initialTabKey,
+  previewPieceSet,
+  edit,
   className,
-}: PieceSelectorPreviewProps) => {
+}: PieceSelectorProps) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTabKey, setSelectedTabKey] = useState<string | null>(
-    initialTabKey ?? null,
-  );
+  const [selectedTabKey, setSelectedTabKey] = useState<string | null>(null);
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
+  const [newSectionId, setNewSectionId] = useState<string | null>(null);
   const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
     includeHidden: false,
     skipProjectFilter: true,
     suggestionType: SuggestionType.ACTION,
   });
+  const { pieces: allPieces } = piecesHooks.usePieces({
+    includeHidden: true,
+    skipProjectFilter: true,
+    enabled: !!edit,
+  });
 
   const tabs = pieceSelectorCustomization.buildResolvedTabs({
     availableBuiltinTabs: getBuiltinTabs(),
     config,
+    includeHidden: !!edit,
   });
   const activeTab =
     tabs.find((tab) => tab.key === selectedTabKey) ?? tabs[0] ?? null;
+  const searching = searchQuery.trim().length > 0;
 
   const steps = useMemo(
+    () => pieceSelectorPreviewUtils.buildStepsMetadata(pieces ?? []),
+    [pieces],
+  );
+  const stepsByName = useMemo(
     () =>
-      pieceSelectorPreviewUtils.buildStepsMetadata({
-        pieces: pieces ?? [],
-        pieceSelection: pieceSetConfig?.pieces ?? null,
-      }),
-    [pieces, pieceSetConfig],
+      new Map(
+        (allPieces ?? []).map((piece) => [
+          piece.name,
+          pieceSelectorPreviewUtils.pieceToStep(piece),
+        ]),
+      ),
+    [allPieces],
   );
 
   const groups = activeTab
@@ -70,50 +89,54 @@ export const PieceSelectorPreview = ({
     : [];
   const visibleSteps = groups.flatMap((group) => group.metadata);
   const selectedStep =
-    visibleSteps.find((step) => stepKey(step) === selectedStepKey) ??
-    visibleSteps[0] ??
+    (selectedStepKey &&
+      (visibleSteps.find((step) => stepKey(step) === selectedStepKey) ??
+        stepsByName.get(selectedStepKey))) ||
+    visibleSteps[0] ||
     null;
+  const listEdit = edit && {
+    ...edit,
+    pinnedPieces,
+    pieces: allPieces ?? [],
+    stepsByName,
+    newSectionId,
+    onSectionAdded: setNewSectionId,
+  };
+  const emptyCustomTab =
+    listEdit &&
+    !searching &&
+    activeTab?.config?.kind === 'CUSTOM' &&
+    (activeTab.config.pieceNames ?? []).length === 0 &&
+    (activeTab.config.sections ?? []).length === 0
+      ? activeTab.config
+      : null;
 
   return (
     <section
       className={cn(
-        'flex min-w-0 flex-col rounded-xl border border-(--admin-card-border) bg-(--admin-surface)',
+        'flex min-w-0 flex-col rounded-xl border bg-(--admin-surface)',
         className,
       )}
     >
-      <div className="flex flex-col gap-3 border-b px-5 py-4">
+      <div className="flex flex-col gap-3 border-b p-4 pb-3">
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
           placeholder={t('Search')}
         />
-        <div role="tablist" className="flex items-center gap-1 overflow-x-auto">
-          {tabs.map((tab) => {
-            const active = !searchQuery && tab.key === activeTab?.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedTabKey(tab.key);
-                  setSelectedStepKey(null);
-                }}
-                className={cn(
-                  'flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-gray-11 hover:bg-gray-3 [&_svg]:size-4',
-                  active && 'bg-gray-3 font-medium text-gray-12',
-                )}
-              >
-                {tab.icon}
-                <span className="max-w-40 truncate">{tab.name}</span>
-              </button>
-            );
-          })}
-        </div>
+        <PieceSelectorTabStrip
+          tabs={tabs}
+          activeKey={searching ? null : activeTab?.key ?? null}
+          onSelect={(key) => {
+            setSearchQuery('');
+            setSelectedTabKey(key);
+            setSelectedStepKey(null);
+            setNewSectionId(null);
+          }}
+          edit={edit}
+        />
       </div>
-      <div className="flex h-110 min-h-0">
+      <div className="flex min-h-0 flex-1">
         {isError ? (
           <DataFetchErrorState
             entity={t('pieces')}
@@ -123,53 +146,33 @@ export const PieceSelectorPreview = ({
             className="flex-1"
           />
         ) : isLoading ? (
-          <PreviewSkeleton />
-        ) : groups.length === 0 ? (
+          <SelectorSkeleton />
+        ) : emptyCustomTab && listEdit ? (
+          <PieceSelectorEmptyTab tab={emptyCustomTab} edit={listEdit} />
+        ) : groups.length === 0 && !listEdit ? (
           <div className="flex flex-1 items-center justify-center p-6 text-sm text-gray-11">
-            {searchQuery
+            {searching
               ? t('No pieces match your search')
               : t('No pieces in this tab')}
           </div>
         ) : (
           <>
-            <div className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r p-2">
-              {groups.map((group) => (
-                <div key={group.title} className="flex flex-col gap-0.5">
-                  <span className="px-2 py-1 text-xs text-gray-11">
-                    {group.title}
-                  </span>
-                  {group.metadata.map((step) => (
-                    <button
-                      key={stepKey(step)}
-                      type="button"
-                      onClick={() => setSelectedStepKey(stepKey(step))}
-                      className={cn(
-                        'flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm text-gray-12 hover:bg-gray-3',
-                        selectedStep &&
-                          stepKey(selectedStep) === stepKey(step) &&
-                          'bg-gray-3',
-                      )}
-                    >
-                      <PieceIcon
-                        logoUrl={step.logoUrl}
-                        displayName={step.displayName}
-                        showTooltip={false}
-                        size="xs"
-                      />
-                      <span className="min-w-0 truncate">
-                        {step.displayName}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ))}
+            <div className="flex w-75 shrink-0 flex-col overflow-y-auto border-r p-2">
+              <PieceSelectorGroupList
+                tab={searching ? null : activeTab}
+                groups={groups}
+                edit={searching ? undefined : listEdit}
+                selectedKey={selectedStep ? stepKey(selectedStep) : null}
+                onSelectStep={setSelectedStepKey}
+                previewPieceSet={previewPieceSet}
+              />
             </div>
-            <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-5">
+            <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-7 py-6">
               {selectedStep && (
                 <StepDetails
                   key={stepKey(selectedStep)}
                   step={selectedStep}
-                  pieceSetConfig={pieceSetConfig}
+                  pieceSetConfig={previewPieceSet?.config ?? null}
                 />
               )}
             </div>
@@ -210,11 +213,11 @@ const StepDetails = ({
           logoUrl={step.logoUrl}
           displayName={step.displayName}
           showTooltip={false}
-          size="md"
+          size="lg"
           border
         />
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-gray-12">
+          <span className="truncate text-base font-medium text-gray-12">
             {step.displayName}
           </span>
           {isPiece && pieceModel && (
@@ -252,14 +255,14 @@ const StepDetails = ({
   );
 };
 
-const PreviewSkeleton = () => (
+const SelectorSkeleton = () => (
   <div className="flex flex-1">
-    <div className="flex w-56 shrink-0 flex-col gap-2 border-r p-3">
+    <div className="flex w-75 shrink-0 flex-col gap-2 border-r p-3">
       {Array.from({ length: 8 }).map((_, index) => (
         <Skeleton key={index} className="h-7 w-full" />
       ))}
     </div>
-    <div className="flex flex-1 flex-col gap-3 p-5">
+    <div className="flex flex-1 flex-col gap-3 px-7 py-6">
       {Array.from({ length: 5 }).map((_, index) => (
         <Skeleton key={index} className="h-10 w-full" />
       ))}
@@ -268,10 +271,7 @@ const PreviewSkeleton = () => (
 );
 
 function stepKey(step: StepMetadataWithSuggestions): string {
-  return step.type === FlowActionType.PIECE ||
-    step.type === FlowTriggerType.PIECE
-    ? step.pieceName
-    : step.type;
+  return 'pieceName' in step ? step.pieceName : step.type;
 }
 
 function getBuiltinTabs() {
@@ -304,10 +304,10 @@ function getBuiltinTabs() {
   ];
 }
 
-type PieceSelectorPreviewProps = {
+type PieceSelectorProps = {
   config: PieceSelectorConfig | null;
   pinnedPieces: string[];
-  pieceSetConfig: PieceSetConfig | null;
-  initialTabKey?: string;
+  previewPieceSet: PieceSet | null;
+  edit?: PieceSelectorEdit;
   className?: string;
 };

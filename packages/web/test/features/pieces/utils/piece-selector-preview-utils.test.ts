@@ -50,14 +50,14 @@ describe('pieceSelectorPreviewUtils.buildGroups', () => {
       searchQuery: '',
     });
     const titles = groups.map((group) => group.title);
-    expect(titles).toEqual(['Pinned', 'Highlights', 'Popular']);
+    expect(titles).toEqual(['Pinned', 'Popular', 'Highlights']);
     const names = (index: number) =>
       groups[index].metadata.map((step) =>
         step.type === FlowActionType.PIECE ? step.pieceName : step.type,
       );
     expect(names(0)).toEqual([GMAIL]);
-    expect(names(1)[0]).toBe(FlowActionType.ROUTER);
-    expect(names(2)).toEqual([SLACK]);
+    expect(names(1)).toEqual([SLACK]);
+    expect(names(2)[0]).toBe(FlowActionType.ROUTER);
   });
 
   it('renders a draft custom tab with its sections', () => {
