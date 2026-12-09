@@ -57,6 +57,7 @@ const rawProfile: OutputSchema = {
         { key: 'links', label: 'Links', description: 'API link to this profile.' },
       ],
     },
+    { key: 'links', label: 'Response Links', description: 'API link to this response.' },
   ],
 };
 
@@ -75,6 +76,7 @@ const upsertProfile: OutputSchema = {
       ],
     },
     { key: 'created', label: 'Created New Profile', format: 'boolean', description: 'True when no matching profile existed and a new one was created.' },
+    { key: 'links', label: 'Response Links', description: 'API link to this response.' },
   ],
 };
 
@@ -281,6 +283,7 @@ const createList: OutputSchema = {
             { key: 'opt_in_process', label: 'Opt-in Process' },
           ],
         },
+        { key: 'relationships', label: 'Relationships', description: 'Links to the list\'s profiles, tags and flows.' },
         { key: 'links', label: 'Links', description: 'API link to this list.' },
       ],
     },
