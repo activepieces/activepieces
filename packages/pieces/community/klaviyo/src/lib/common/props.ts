@@ -27,7 +27,8 @@ export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthVa
   try {
     const options: { label: string; value: string }[] = [];
     let cursor: string | null = null;
-    for (let scanned = 0; scanned < MAX_METRICS_SCANNED; ) {
+    const deadlineAt = Date.now() + OPTIONS_TIME_BUDGET_MS;
+    for (let scanned = 0; scanned < MAX_METRICS_SCANNED && Date.now() < deadlineAt; ) {
       const page: KlaviyoPage = await klaviyoApi.listPage({ auth, path: '/metrics', cursor });
       scanned += page.items.length;
       for (const metric of page.items) {
@@ -44,7 +45,7 @@ export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthVa
       }
       cursor = page.next_cursor;
     }
-    return { disabled: false, placeholder: `Searched the first ${MAX_METRICS_SCANNED} metrics. Type a more exact name if yours is missing.`, options };
+    return { disabled: false, placeholder: 'Searched part of your metrics. Type a more exact name if yours is missing.', options };
   } catch (error) {
     return errorState(error);
   }
@@ -144,6 +145,7 @@ const MAX_DROPDOWN_ITEMS = 1000;
 const MAX_GROUP_OPTIONS = 500;
 
 const MAX_METRICS_SCANNED = 5000;
+const OPTIONS_TIME_BUDGET_MS = 40_000;
 
 async function profileOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | undefined; searchValue: string | undefined }): Promise<DropdownResult> {
   if (!auth) {
@@ -180,6 +182,7 @@ async function groupOptions({ auth, searchValue, path, what }: { auth: KlaviyoAu
       query: search === undefined ? undefined : { filter: equalsFilter({ field: 'name', value: search }) },
       maxItems: MAX_GROUP_OPTIONS,
       what,
+      deadlineAt: Date.now() + OPTIONS_TIME_BUDGET_MS,
     });
     return {
       disabled: false,
@@ -189,7 +192,7 @@ async function groupOptions({ auth, searchValue, path, what }: { auth: KlaviyoAu
     if (error instanceof KlaviyoCapError) {
       return {
         disabled: false,
-        placeholder: `More than ${MAX_GROUP_OPTIONS} ${what}: type the exact name to find one.`,
+        placeholder: `More than ${error.maxItems} ${what}: type the exact name to find one.`,
         options: [],
       };
     }

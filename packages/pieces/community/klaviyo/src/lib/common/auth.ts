@@ -32,6 +32,7 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
   - tags:read
   - tags:write
   - segments:read
+  - segments:write
   - events:read
   - events:write
   - metrics:read
@@ -49,6 +50,7 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
       'tags:read',
       'tags:write',
       'segments:read',
+      'segments:write',
       'events:read',
       'events:write',
       'metrics:read',

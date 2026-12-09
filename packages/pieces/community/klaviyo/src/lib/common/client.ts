@@ -521,7 +521,7 @@ async function listPage({ auth, path, query, cursor }: KlaviyoPageRequest): Prom
   return { items: resourcesOf(response.body), included, next_cursor: nextCursor, has_more: nextCursor !== null };
 }
 
-async function listAll({ auth, path, query, maxItems, what }: KlaviyoListAllRequest): Promise<KlaviyoListAll> {
+async function listAll({ auth, path, query, maxItems, what, deadlineAt }: KlaviyoListAllRequest): Promise<KlaviyoListAll> {
   const items: KlaviyoResource[] = [];
   const included: KlaviyoResource[] = [];
   let cursor: string | null = null;
@@ -534,6 +534,9 @@ async function listAll({ auth, path, query, maxItems, what }: KlaviyoListAllRequ
     }
     if (items.length >= maxItems) {
       throw new KlaviyoCapError({ what, maxItems });
+    }
+    if (deadlineAt !== undefined && Date.now() >= deadlineAt) {
+      throw new KlaviyoCapError({ what, maxItems: items.length });
     }
     cursor = page.next_cursor;
   }
@@ -644,6 +647,7 @@ export type KlaviyoListAllRequest = {
   query?: KlaviyoQuery;
   maxItems: number;
   what: string;
+  deadlineAt?: number;
 };
 
 export type ConsentChannel = 'email' | 'sms' | 'sms_transactional';

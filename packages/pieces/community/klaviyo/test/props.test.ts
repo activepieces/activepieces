@@ -74,6 +74,27 @@ describe('klaviyo dropdowns', () => {
     expect(state.placeholder).toContain('More than 500 lists');
   });
 
+  test('a list dropdown that runs out of time stops paging and says to type the exact name', async () => {
+    const ids = Array.from({ length: 10 }, (_, index) => `L${index}`);
+    const seen = stub({ replies: [listPage({ ids, next: 'https://a.klaviyo.com/api/lists?page%5Bcursor%5D=more' })] });
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValueOnce(realNow).mockReturnValue(realNow + 41_000);
+    const state = await listIdDropdown.options({ auth: AUTH }, { searchValue: undefined, server: SERVER, project: PROJECT, flows: FLOWS, step: STEP });
+    expect(seen).toHaveLength(1);
+    expect(state.options).toEqual([]);
+    expect(state.placeholder).toContain('More than 10 lists');
+  });
+
+  test('a metric dropdown that runs out of time returns what it found and says the search was partial', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'metric', id: 'M1', attributes: { name: 'Placed Order' } }], links: { next: 'https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c2' } } }] });
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValueOnce(realNow).mockReturnValueOnce(realNow).mockReturnValue(realNow + 41_000);
+    const state = await metricOptions({ auth: AUTH });
+    expect(seen).toHaveLength(1);
+    expect(state.options).toEqual([{ label: 'Placed Order', value: 'M1' }]);
+    expect(state.placeholder).toContain('Searched part of your metrics');
+  });
+
   test('exactly 1000 metrics lists them all with no more-exist placeholder', async () => {
     const page = ({ offset, last }: { offset: number; last: boolean }): Reply => ({ status: 200, body: { data: Array.from({ length: 200 }, (_, index) => ({ type: 'metric', id: `M${offset + index}`, attributes: { name: `Metric ${offset + index}` } })), links: { next: last ? null : `https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c${offset + 200}` } } });
     stub({ replies: Array.from({ length: 5 }, (_, index) => page({ offset: index * 200, last: index === 4 })) });
