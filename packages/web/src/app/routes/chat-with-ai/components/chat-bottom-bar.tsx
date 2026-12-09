@@ -94,7 +94,7 @@ export function ChatBottomBar({
       label: t('Skipped running {name}', {
         name: pendingActionPreview.actionDisplayName,
       }),
-      run: () => rejectGate(toolCallId),
+      run: () => rejectGate(toolCallId, { restoreOnFailure: false }),
       blocked: false,
     };
     activeCard = (
@@ -103,7 +103,6 @@ export function ChatBottomBar({
         preview={pendingActionPreview}
         onRun={() => approveGate(toolCallId)}
         onCancel={() => rejectGate(toolCallId)}
-        onDismiss={skipCard}
       />
     );
   } else if (activeDisplayTool) {

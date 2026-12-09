@@ -1,6 +1,12 @@
-import { AIProviderName, isNil, isObject } from '@activepieces/core-utils';
+import {
+  AIProviderName,
+  isNil,
+  isObject,
+  spreadIfDefined,
+} from '@activepieces/core-utils';
 import {
   ActionReceiptEvent,
+  BatchProgressData,
   BuildPlanEvent,
   BuildPlanStep,
   AgentHistoryMessage,
@@ -416,6 +422,25 @@ function extractReceiptsFromHistory(
   return receipts;
 }
 
+function extractBatchProgressFromHistory(
+  data: PersistedAgentMessage[] | AgentHistoryMessage[],
+): Record<string, BatchProgressData> {
+  const batches: Record<string, BatchProgressData> = {};
+  if (data.length === 0 || !isPersistedFormat(data)) return batches;
+  for (const msg of data) {
+    for (const part of msg.parts) {
+      if (
+        part.type === PersistedAgentPartType.BATCH_PROGRESS &&
+        part.toolCallId &&
+        part.data['done'] !== true
+      ) {
+        batches[part.toolCallId] = part.data as BatchProgressData;
+      }
+    }
+  }
+  return batches;
+}
+
 function extractImagesFromHistory(
   data: PersistedAgentMessage[] | AgentHistoryMessage[],
 ): Record<string, ImageGeneratedEvent> {
@@ -563,12 +588,26 @@ function parseSteps(value: unknown): BuildPlanStep[] | null {
   const steps: BuildPlanStep[] = [];
   for (const item of value) {
     if (!isObject(item)) return null;
-    const { id, label, status } = item;
+    const { id, label, status, error, flowName, flowId } = item;
     const validStatus = BUILD_PLAN_STEP_STATUSES.find((s) => s === status);
     if (typeof id !== 'string' || typeof label !== 'string' || !validStatus) {
       return null;
     }
-    steps.push({ id, label, status: validStatus });
+    const trimmedError = typeof error === 'string' ? error.trim() : '';
+    steps.push({
+      id,
+      label,
+      status: validStatus,
+      ...spreadIfDefined('error', trimmedError || undefined),
+      ...spreadIfDefined(
+        'flowName',
+        typeof flowName === 'string' ? flowName : undefined,
+      ),
+      ...spreadIfDefined(
+        'flowId',
+        typeof flowId === 'string' ? flowId : undefined,
+      ),
+    });
   }
   return steps;
 }
@@ -590,8 +629,6 @@ function toBuildPlanEvent({
     flowName:
       typeof data['flowName'] === 'string' ? data['flowName'] : undefined,
     tagline: typeof data['tagline'] === 'string' ? data['tagline'] : undefined,
-    iconName:
-      typeof data['iconName'] === 'string' ? data['iconName'] : undefined,
     flowId: typeof data['flowId'] === 'string' ? data['flowId'] : undefined,
     projectId:
       typeof data['projectId'] === 'string' ? data['projectId'] : undefined,
@@ -703,6 +740,7 @@ export const chatUtils = {
   mapHistoryToUIMessages,
   extractQuickRepliesFromHistory,
   extractReceiptsFromHistory,
+  extractBatchProgressFromHistory,
   extractImagesFromHistory,
   extractFilesFromHistory,
   unusedObjectUrls,

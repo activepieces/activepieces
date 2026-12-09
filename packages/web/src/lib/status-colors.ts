@@ -29,6 +29,7 @@ import {
 function colorsOf(status: Status): StatusColors {
   switch (status) {
     case FlowRunStatus.SUCCEEDED:
+    case ChatStatus.DONE:
     case StepOutputStatus.SUCCEEDED:
     case StepOutputStatus.STOPPED:
     case AgentConversationStatus.IDLE:
@@ -99,6 +100,7 @@ function colorsOf(status: Status): StatusColors {
     case BatchChildStatus.DID_NOT_RUN:
     case BatchChildStatus.LOGS_UNAVAILABLE:
     case ChatStatus.INTERRUPTED:
+    case ChatStatus.STOPPED:
     case ChatStatus.UNREAD:
       return NEUTRAL;
     case FlowRunStatus.RUNNING:

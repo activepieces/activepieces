@@ -7,6 +7,7 @@ import {
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   AnimatePresence,
@@ -114,6 +115,7 @@ function ChatBoxContent({
     projectId: sessionProjectId,
   });
 
+  const queryClient = useQueryClient();
   const {
     session,
     conversationId,
@@ -140,7 +142,12 @@ function ChatBoxContent({
     projectId: sessionProjectId,
     onTitleUpdate,
     onConversationCreated,
-    onTurnEnd,
+    onTurnEnd: () => {
+      queryClient
+        .invalidateQueries({ queryKey: ['chat-card-flow'] })
+        .catch(() => undefined);
+      onTurnEnd?.();
+    },
     onConversationMissing,
     onCreditsExhausted: () => credits.setCreditsExhausted(true),
   });
@@ -263,8 +270,8 @@ function ChatBoxContent({
 
   const handleSendRef = useRef(handleSend);
   handleSendRef.current = handleSend;
-  const sendPrompt = useCallback((text: string) => {
-    handleSendRef.current(text).catch(() => undefined);
+  const sendPrompt = useCallback((text: string): Promise<boolean> => {
+    return handleSendRef.current(text).catch(() => false);
   }, []);
 
   const [hasInput, setHasInput] = useState(false);
@@ -501,6 +508,8 @@ function ChatBoxContent({
                     isStreaming && idx === messages.length - 1;
 
                   const isLastAssistant = idx === messages.length - 1;
+                  const claimedBuilds = claimedBuildIdsByMessage.get(msg.id);
+                  const hasBuild = !!claimedBuilds && claimedBuilds.size > 0;
 
                   return (
                     <AssistantMessage
@@ -510,7 +519,9 @@ function ChatBoxContent({
                       isResumed={isLastStreamingAssistant && isResumedStream}
                       isLastMessage={isLastAssistant}
                       onSendPrompt={sendPrompt}
-                      claimedBuildIds={claimedBuildIdsByMessage.get(msg.id)}
+                      chatBusy={hasBuild ? isStreaming : undefined}
+                      chatFailed={hasBuild ? failed || wasCancelled : undefined}
+                      claimedBuildIds={claimedBuilds}
                       conversationId={conversationId}
                       messageIndex={idx}
                     />
