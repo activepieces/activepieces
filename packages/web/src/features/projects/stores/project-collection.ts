@@ -174,6 +174,7 @@ export const projectCollectionUtils = {
     const failures: ProjectDeleteFailure[] = [];
     const deletedIds: string[] = [];
     for (const project of projects) {
+      if (!projectCollection.has(project.id)) continue;
       try {
         await projectCollection.delete(project.id, { optimistic: false })
           .isPersisted.promise;

@@ -32,7 +32,7 @@ function httpError(status: number): AxiosError {
 }
 
 describe('projectCollectionUtils.delete', () => {
-  it('reports failed and missing projects, treats 404 as deleted, and refetches', async () => {
+  it('reports failed projects, skips ones already gone, treats 404 as deleted, and refetches', async () => {
     const [kept, failing, gone] = ['p1', 'p2', 'p3'].map(makeProject);
     const missing = makeProject('p4');
     vi.mocked(api.get).mockResolvedValue({
@@ -61,7 +61,7 @@ describe('projectCollectionUtils.delete', () => {
       missing,
     ]);
 
-    expect(failures.map(({ project }) => project.id)).toEqual(['p2', 'p4']);
+    expect(failures.map(({ project }) => project.id)).toEqual(['p2']);
     expect(vi.mocked(api.get).mock.calls.length).toBe(getCallsBefore + 1);
     expect(projectCollection.has('p1')).toBe(false);
     expect(projectCollection.has('p2')).toBe(true);
