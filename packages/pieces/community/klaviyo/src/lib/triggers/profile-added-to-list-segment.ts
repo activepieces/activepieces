@@ -117,7 +117,7 @@ const POLL_CAP = 1000;
 
 const polling: Polling<KlaviyoAuthValue, StaticPropsValue<typeof props>> = {
   strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
+  items: async ({ auth, store, propsValue, lastFetchEpochMS }) => {
     const { targetType, listId, segmentId } = propsValue;
     if (targetType === 'list' && !listId) {
       throw new Error('Please select a list to monitor.');
@@ -132,17 +132,18 @@ const polling: Polling<KlaviyoAuthValue, StaticPropsValue<typeof props>> = {
     const since = lastFetchEpochMS
       ? new Date(lastFetchEpochMS).toISOString()
       : dayjs().subtract(24, 'hours').toISOString();
-    const profiles = await klaviyoApi.pollAfter({
+    const { items: profiles, resumed } = await klaviyoApi.pollAfter({
       auth,
       path: `${pathFor([targetType === 'list' ? 'lists' : 'segments', String(targetId)])}/profiles`,
       field: 'joined_group_at',
       since,
       cap: POLL_CAP,
+      store,
     });
     return profiles.map((profile) => {
       const joinedAt = profile.attributes['joined_group_at'];
       return {
-        epochMilliSeconds: dayjs(String(joinedAt ?? profile.attributes['created'])).valueOf(),
+        epochMilliSeconds: resumed ? lastFetchEpochMS + 1 : dayjs(String(joinedAt ?? profile.attributes['created'])).valueOf(),
         data: {
           ...klaviyoInputs.triggerProfile(profile),
           joined_group_at: joinedAt ?? null,

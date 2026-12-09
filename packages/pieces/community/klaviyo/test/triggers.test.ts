@@ -77,6 +77,28 @@ describe('klaviyo New Profile trigger', () => {
     expect(seen[1].searchParams.get('page[cursor]')).toBe('c1');
     expect(store.data.get('lastPoll')).toBe(Date.parse(same));
   });
+
+  test('a same-second batch over ten times the cap fires across polls, each profile once, instead of failing', async () => {
+    const same = '2026-11-11T09:00:00+00:00';
+    const seen = stub({
+      replies: [
+        ...Array.from({ length: 51 }, (_, page) => profilesPage({ count: 100, created: same, next: `https://a.klaviyo.com/api/profiles?page%5Bcursor%5D=c${page + 1}`, offset: page * 100 })),
+        { status: 200, body: { data: [{ type: 'profile', id: 'LAST_TIE', attributes: { created: same } }, { type: 'profile', id: 'LATER', attributes: { created: '2026-11-11T09:00:01+00:00' } }], links: { next: null } } },
+        { status: 200, body: { data: [{ type: 'profile', id: 'LATER', attributes: { created: '2026-11-11T09:00:01+00:00' } }], links: { next: null } } },
+      ],
+    });
+    const store = memoryStore({ initial: { lastPoll: Date.parse('2026-11-11T08:00:00Z') } });
+    const context = { ...createMockPollingTriggerContext({ propsValue: {} }), auth: AUTH, store };
+    const first = await newProfileTrigger.run(context);
+    expect(first).toHaveLength(5000);
+    const second = await newProfileTrigger.run(context);
+    expect(seen[50].searchParams.get('page[cursor]')).toBe('c50');
+    expect(second.map((item) => (item as { id: string }).id)).toEqual([...Array.from({ length: 100 }, (_, index) => `P${5000 + index}`), 'LAST_TIE']);
+    const third = await newProfileTrigger.run(context);
+    expect(third.map((item) => (item as { id: string }).id)).toEqual(['LATER']);
+    const ids = [...first, ...second, ...third].map((item) => (item as { id: string }).id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
 
 describe('klaviyo Profile Added to List/Segment trigger', () => {

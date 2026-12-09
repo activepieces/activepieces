@@ -69,13 +69,13 @@ const POLL_CAP = 500;
 
 const polling: Polling<KlaviyoAuthValue, Record<string, unknown>> = {
   strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, lastFetchEpochMS }) => {
+  items: async ({ auth, store, lastFetchEpochMS }) => {
     const since = lastFetchEpochMS
       ? new Date(lastFetchEpochMS).toISOString()
       : dayjs().subtract(24, 'hours').toISOString();
-    const profiles = await klaviyoApi.pollAfter({ auth, path: '/profiles', field: 'created', since, cap: POLL_CAP });
+    const { items: profiles, resumed } = await klaviyoApi.pollAfter({ auth, path: '/profiles', field: 'created', since, cap: POLL_CAP, store });
     return profiles.map((profile) => ({
-      epochMilliSeconds: dayjs(String(profile.attributes['created'])).valueOf(),
+      epochMilliSeconds: resumed ? lastFetchEpochMS + 1 : dayjs(String(profile.attributes['created'])).valueOf(),
       data: klaviyoInputs.triggerProfile(profile),
     }));
   },

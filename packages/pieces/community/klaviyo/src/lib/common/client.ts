@@ -1,5 +1,5 @@
 import { HttpError, HttpMethod, HttpRequest, httpClient } from '@activepieces/pieces-common';
-import { AppConnectionType } from '@activepieces/pieces-framework';
+import { AppConnectionType, Store } from '@activepieces/pieces-framework';
 import type { KlaviyoAuthValue } from './auth';
 
 export class KlaviyoApiError extends Error {
@@ -310,6 +310,8 @@ const PROFILE_CHUNK_SIZE = 100;
 
 const POLL_HARD_CAP_FACTOR = 10;
 
+const POLL_CURSOR_KEY = 'klaviyo_poll_cursor';
+
 const JSON_API = 'application/vnd.api+json';
 
 function verifiedTlsDispatcher(): Promise<unknown> {
@@ -536,10 +538,12 @@ async function listAll({ auth, path, query, maxItems, what }: KlaviyoListAllRequ
   }
 }
 
-async function pollAfter({ auth, path, field, since, cap }: KlaviyoPollRequest): Promise<KlaviyoResource[]> {
+async function pollAfter({ auth, path, field, since, cap, store }: KlaviyoPollRequest): Promise<KlaviyoPollResult> {
+  const saved = await store.get<unknown>(POLL_CURSOR_KEY);
+  const resume = isRecord(saved) && saved['path'] === path && typeof saved['cursor'] === 'string' && typeof saved['boundary'] === 'string' ? { cursor: saved['cursor'], boundary: saved['boundary'] } : undefined;
   const items: KlaviyoResource[] = [];
-  let cursor: string | null = null;
-  let boundary: string | undefined;
+  let cursor: string | null = resume?.cursor ?? null;
+  let boundary: string | undefined = resume?.boundary;
   for (;;) {
     const page: KlaviyoPage = await listPage({
       auth,
@@ -550,20 +554,23 @@ async function pollAfter({ auth, path, field, since, cap }: KlaviyoPollRequest):
     for (const item of page.items) {
       const value = textOf(item.attributes[field]) ?? '';
       if (boundary !== undefined && value !== boundary) {
-        return items;
+        await store.delete(POLL_CURSOR_KEY);
+        return { items, resumed: resume !== undefined };
       }
       items.push(item);
       if (boundary === undefined && items.length >= cap) {
         boundary = value;
       }
     }
-    if (!page.has_more || page.items.length === 0) {
-      return items;
-    }
-    if (items.length >= cap * POLL_HARD_CAP_FACTOR) {
-      throw new Error(`Klaviyo returned more than ${items.length} items sharing the same ${field} time; stopped instead of skipping some.`);
+    if (!page.has_more || page.items.length === 0 || page.next_cursor === null) {
+      await store.delete(POLL_CURSOR_KEY);
+      return { items, resumed: resume !== undefined };
     }
     cursor = page.next_cursor;
+    if (boundary !== undefined && items.length >= cap * POLL_HARD_CAP_FACTOR) {
+      await store.put(POLL_CURSOR_KEY, { path, cursor, boundary });
+      return { items, resumed: resume !== undefined };
+    }
   }
 }
 
@@ -660,6 +667,12 @@ export type KlaviyoPollRequest = {
   field: string;
   since: string;
   cap: number;
+  store: Store;
+};
+
+export type KlaviyoPollResult = {
+  items: KlaviyoResource[];
+  resumed: boolean;
 };
 
 type RawResponse = {
