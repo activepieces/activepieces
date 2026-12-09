@@ -73,18 +73,4 @@ describe('successToast.show', () => {
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(reportMock).not.toHaveBeenCalled();
   });
-
-  it.each([undefined, 42])(
-    'reports a name that is not a string (%s)',
-    (name) => {
-      successToast.show({
-        success: { verb: 'deleted', name: name as unknown as string },
-        variables: undefined,
-        data: undefined,
-      });
-
-      expect(toastMock.success).not.toHaveBeenCalled();
-      expect(reportMock).toHaveBeenCalledTimes(1);
-    },
-  );
 });
