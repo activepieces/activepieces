@@ -102,7 +102,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const checkpointMs = Date.parse(state.checkpoint);
   const resumeFrom = textOf(state.resumeFrom);
   const floorMs = Date.parse(textOf(state.floor) ?? '');
-  const lookbackStart = Math.max(checkpointMs - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
+  const lookbackStart = wholeSecond(Math.max(checkpointMs - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs));
   const resumeMs = Date.parse(resumeFrom ?? '');
   const baseMs = resumeFrom === undefined || Number.isNaN(resumeMs) ? lookbackStart : resumeMs;
   const floorWins = !Number.isNaN(floorMs) && floorMs > baseMs;
@@ -152,7 +152,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
     }
   }
   const nextCheckpoint = resumeAt === undefined ? pollStartedAt : state.checkpoint;
-  const nextLookback = Math.max(Date.parse(nextCheckpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
+  const nextLookback = wholeSecond(Math.max(Date.parse(nextCheckpoint) - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs));
   const kept = boundedSeen({ seen, nextLookback, floorMs });
   await store.put<NewEventState>(STORE_KEY, {
     since,
@@ -191,6 +191,10 @@ function boundedSeen({ seen, nextLookback, floorMs }: { seen: Record<string, num
     floor = Math.max(floor ?? cutoff, cutoff);
   }
   return { seen: Object.fromEntries(floor === undefined ? entries : entries.filter(([, value]) => value >= floor)), floorMs: floor };
+}
+
+function wholeSecond(ms: number): number {
+  return Math.floor(ms / 1000) * 1000;
 }
 
 function eventMs(event: KlaviyoResource): number | undefined {
