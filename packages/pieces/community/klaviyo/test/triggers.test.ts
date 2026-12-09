@@ -133,10 +133,8 @@ describe('klaviyo New Event trigger', () => {
     const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
     expect(first).toHaveLength(2200);
     expect(seen).toHaveLength(11);
-    const state = store.data.get('klaviyo_new_event_state') as Record<string, unknown>;
-    expect(state['checkpoint']).toBe('2026-11-11T09:50:00.000Z');
-    expect(state['resumeFrom']).toBe('2026-11-11T09:51:00+00:00');
-    expect(state['recentIds']).toHaveLength(200);
+    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:51:00+00:00', recentIds: expect.arrayContaining(['E2000', 'E2199']) });
+    expect(await store.get<{ recentIds: string[] }>('klaviyo_new_event_state')).toHaveProperty('recentIds.length', 200);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     const next = stub({ replies: [eventsPage({ ids: ['E2199', 'E2200', 'E2201'], next: null, datetime: '2026-11-11T09:51:00+00:00' })] });
@@ -181,7 +179,7 @@ describe('klaviyo New Event trigger', () => {
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['E1'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });
-    await newEventTrigger.onDisable({ store } as unknown as Parameters<typeof newEventTrigger.onDisable>[0]);
+    await newEventTrigger.onDisable({ ...createMockPollingTriggerContext({ propsValue: { metric_id: 'M1' } }), auth: AUTH, store });
     expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
   });
 
