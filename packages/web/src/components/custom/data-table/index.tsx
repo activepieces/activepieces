@@ -329,6 +329,7 @@ export function DataTable<
     );
   }, [deletedRows]);
 
+  // keepIds only survive a refetch if the caller passes getRowId; the default apId() gives rows new ids.
   const resetSelection = (keepIds: string[] = []) => {
     table.setRowSelection(
       Object.fromEntries(
