@@ -144,8 +144,8 @@ export class BuilderPage extends BasePage {
     await this.replaceText({ field: this.sidebar().getByRole('textbox', { name, exact: true }), text: value });
   }
 
-  async expectTextInputValue({ name, value }: { name: string; value: string }) {
-    await expect(this.sidebar().getByRole('textbox', { name, exact: true })).toHaveValue(value, { timeout: 60000 });
+  async expectTextInputText({ name, text }: { name: string; text: string }) {
+    await expect(this.sidebar().getByRole('textbox', { name, exact: true })).toHaveText(text, { timeout: 60000 });
   }
 
   async expectStepPanelText(text: string) {

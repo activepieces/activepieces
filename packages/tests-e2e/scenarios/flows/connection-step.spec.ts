@@ -30,7 +30,7 @@ test.describe('Connection step', { tag: '@feature:connections' }, () => {
         fields: { 'Base URL': echo.webhookUrl, 'API Key': apiKey },
       });
       cleanup.track({ resource: 'app-connections', id: connectionId });
-      await builderPage.expectTextInputValue({ name: 'URL', value: echo.webhookUrl });
+      await builderPage.expectTextInputText({ name: 'URL', text: echo.webhookUrl });
       await builderPage.setTextInput({ name: 'URL', value: '/' });
       await builderPage.testStep();
     });

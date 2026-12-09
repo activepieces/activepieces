@@ -38,7 +38,7 @@ test.describe('Platform connections', { tag: ['@feature:pconn', '@surface'] }, (
       await builderPage.selectTrigger({ piece: 'Webhook', trigger: 'Catch Webhook' });
       await builderPage.addStep({ after: 'trigger', piece: 'Activepieces Platform', action: 'Custom API Call' });
       await connectionsPage.pickConnectionInStep(connectionName);
-      await builderPage.expectTextInputValue({ name: 'URL', value: echo.webhookUrl });
+      await builderPage.expectTextInputText({ name: 'URL', text: echo.webhookUrl });
       await builderPage.setTextInput({ name: 'URL', value: '/' });
       await builderPage.testStep();
     });
