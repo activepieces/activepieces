@@ -192,5 +192,8 @@
   "Data to send": "Gegevens om te verzenden",
   "New Submission": "Nieuwe inzending",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "Triggert wanneer iemand een antwoord op uw formulier indient. Elk formulier veld wordt geretourneerd als een apart veld met behulp van het label van de vraag als sleutel.",
-  "Form": "Vorm"
+  "Markdown": "Markdown",
+  "Form": "Vorm",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform stuurt elke nieuwe inzending naar deze flow zodra die binnenkomt. Antwoorden komen binnen als velden met de naam van hun vraag (bijvoorbeeld `your_message`), en `pretty` bevat elk antwoord als tekst.",
+  "The form whose new submissions start this flow.": "Het formulier waarvan nieuwe inzendingen deze flow starten."
 }
