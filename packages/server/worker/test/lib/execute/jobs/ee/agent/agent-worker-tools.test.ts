@@ -974,6 +974,7 @@ const PLAN: BuildPlanEvent = {
     phase: 'detecting',
     flowName: 'Email triage',
     tagline: 'Never sort email again',
+    iconName: 'mail',
     updatedAt: '2026-10-28T00:00:00.000Z',
     steps: [
         { id: 'classify', label: 'AI classifies urgency', status: 'pending' },
@@ -1008,7 +1009,7 @@ describe('buildPlanSync', () => {
             const plans: BuildPlanEvent[] = []
             const { eventEmitter } = makeMockEventEmitter()
             const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
-            await tools['ap_set_build_plan'].execute?.({ phase, flowName: PLAN.flowName, tagline: PLAN.tagline, steps: PLAN.steps }, CALL)
+            await tools['ap_set_build_plan'].execute?.({ phase, flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }, CALL)
             return { plans, onFlowToolResult }
         }
 
@@ -1259,13 +1260,13 @@ describe('ap_set_build_plan', () => {
         const { eventEmitter } = makeMockEventEmitter()
         const { tools } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
         const setPlan = tools['ap_set_build_plan']
-        const first = { phase: 'detecting', flowName: PLAN.flowName, tagline: PLAN.tagline, steps: PLAN.steps }
+        const first = { phase: 'detecting', flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }
         await setPlan.execute?.(first, CALL)
         const update = await asSchema(setPlan.inputSchema).validate?.({ phase: 'testing' })
         expect(update?.success).toBe(true)
         await setPlan.execute?.({ phase: 'testing' }, CALL)
 
-        expect(plans.at(-1)).toMatchObject({ phase: 'testing', flowName: 'Email triage', tagline: 'Never sort email again', steps: PLAN.steps })
+        expect(plans.at(-1)).toMatchObject({ phase: 'testing', flowName: 'Email triage', tagline: 'Never sort email again', iconName: 'mail', steps: PLAN.steps })
     })
 
     it('starts the card at detecting when the first call leaves the phase out, then keeps the phase it has', async () => {
@@ -1273,7 +1274,7 @@ describe('ap_set_build_plan', () => {
         const { eventEmitter } = makeMockEventEmitter()
         const { tools } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
         const setPlan = tools['ap_set_build_plan']
-        const first = { flowName: PLAN.flowName, tagline: PLAN.tagline, steps: PLAN.steps }
+        const first = { flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }
         expect((await asSchema(setPlan.inputSchema).validate?.(first))?.success).toBe(true)
         await setPlan.execute?.(first, CALL)
         await setPlan.execute?.({ phase: 'testing' }, CALL)
@@ -1288,7 +1289,7 @@ describe('ap_set_build_plan', () => {
         const plans: BuildPlanEvent[] = []
         const { eventEmitter } = makeMockEventEmitter()
         const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
-        await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, steps: PLAN.steps }, CALL)
+        await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }, CALL)
         const emitted = plans.length
 
         onFlowToolResult({ toolName: 'ap_update_step', result: result({ flowId: 'other', name: 'Other', steps: [['Step', 'ok']] }) })
@@ -1305,7 +1306,7 @@ describe('ap_set_build_plan', () => {
         const plans: BuildPlanEvent[] = []
         const { eventEmitter } = makeMockEventEmitter()
         const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
-        await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, steps: PLAN.steps }, CALL)
+        await tools['ap_set_build_plan'].execute?.({ phase: 'building', flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }, CALL)
         const emitted = plans.length
 
         onFlowToolResult({ toolName: 'ap_create_flow', result: { structuredContent: { flowId: 'granular', displayName: 'Granular' } } })

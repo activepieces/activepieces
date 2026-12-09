@@ -379,6 +379,16 @@ export function isLiveThinking({
   return isStreaming && !isOpen && blockIndex === blockCount - 1;
 }
 
+export function isCardGroupOpenByDefault({
+  cards,
+  toolCallMeta,
+}: {
+  cards: OutcomeCardBlock[];
+  toolCallMeta: Record<string, ToolCallMeta>;
+}): boolean {
+  return countFailedReceipts({ cards, toolCallMeta }) > 0;
+}
+
 function pickBatchProgress({
   part,
   isStreaming,
