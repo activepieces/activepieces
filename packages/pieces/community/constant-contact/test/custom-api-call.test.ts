@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { constantContactCustomApiCallAction } from '../src/lib/actions/custom-api-call';
+import { ccTransport } from '../src/lib/common/client';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('custom api call', () => {
+  test('sends the token only to api.cc.email/v3 through the verified TLS dispatcher with redacted bodies', async () => {
+    const dispatcher = { name: 'verified-tls-agent' };
+    vi.spyOn(ccTransport, 'getDispatcher').mockResolvedValue(dispatcher);
+    const sendRequest = vi.spyOn(httpClient, 'sendRequest');
+    const seen: { url: string; authorization: string | null }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        seen.push({ url: String(input), authorization: new Headers(init?.headers).get('authorization') });
+        return new Response(JSON.stringify({ lists: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }),
+    );
+    const output = await constantContactCustomApiCallAction.run(
+      Object.assign(Object.create(null), {
+        auth: { access_token: 'test-token' },
+        propsValue: { method: HttpMethod.GET, url: { url: '/contact_lists' }, headers: { Authorization: 'Bearer other' }, queryParams: {}, failsafe: false },
+        files: {},
+      }),
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe('https://api.cc.email/v3/contact_lists');
+    expect(seen[0].authorization).toBe('Bearer test-token');
+    expect(sendRequest).toHaveBeenCalledWith(expect.objectContaining({ followRedirects: false, redactBodyInErrors: true }), { dispatcher });
+    expect(output).toMatchObject({ status: 200 });
+  });
+
+  test.each(['https://evil.example.com/v3/contacts', 'https://api.cc.email.evil.io/v3/contacts', '//evil.example.com/v3/contacts', 'http://api.cc.email/v3/contacts', 'https://api.cc.email/v2/contacts', '/../contacts'])(
+    'refuses %s without sending a request',
+    async (url) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(
+        constantContactCustomApiCallAction.run(
+          Object.assign(Object.create(null), {
+            auth: { access_token: 'test-token' },
+            propsValue: { method: HttpMethod.GET, url: { url }, headers: {}, queryParams: {} },
+            files: {},
+          }),
+        ),
+      ).rejects.toThrow();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+});
