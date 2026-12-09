@@ -2050,7 +2050,6 @@
   "{names} and {last}": "{names} and {last}",
   "{names} are default projects. Remove them in Roles & Access first.": "{names} are default projects. Remove them in Roles & Access first.",
   "Couldn't delete projects": "Couldn't delete projects",
-  "couldntDeleteProjects": "{total, plural, =1 {Couldn't delete the project} other {Couldn't delete {failed} of {total} projects}}",
   "Edit project": "Edit project",
   "Manage your automation projects": "Manage your automation projects",
   "team projects": "team projects",
@@ -4263,5 +4262,7 @@
   "Names can't contain a dot or slash": "Names can't contain a dot or slash",
   "Couldn't read file. Choose it again.": "Couldn't read file. Choose it again.",
   "You can't deactivate or delete your own account": "You can't deactivate or delete your own account",
-  "deletingProjectsCount": "{count, plural, =1 {Deleting 1 project…} other {Deleting # projects…}}"
+  "deletingProjectsCount": "{count, plural, =1 {Deleting 1 project…} other {Deleting # projects…}}",
+  "Couldn't delete the project": "Couldn't delete the project",
+  "<b>{failed} of {total} projects</b> couldn't be deleted": "<b>{failed} of {total} projects</b> couldn't be deleted"
 }

@@ -47,7 +47,7 @@ describe('projectDeleteUtils.describeFailures', () => {
     {
       name: 'ignores the message of a server 5xx error',
       failures: [failure('Alpha', httpError(500, 'database exploded'))],
-      expected: "Alpha couldn't be deleted.",
+      expected: 'Alpha',
     },
     {
       name: 'names default projects with their shared reason once',
@@ -62,7 +62,7 @@ describe('projectDeleteUtils.describeFailures', () => {
       failures: ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'].map((name) =>
         failure(name),
       ),
-      expected: "Alpha, Beta, Gamma and 2 more couldn't be deleted.",
+      expected: 'Alpha, Beta, Gamma and 2 more',
     },
     {
       name: 'gives each project its own reason when reasons differ',

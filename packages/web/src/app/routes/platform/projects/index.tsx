@@ -4,6 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -327,10 +328,20 @@ export default function ProjectsPage() {
                           ),
                         );
                         toast.error(
-                          t('couldntDeleteProjects', {
-                            failed: failures.length,
-                            total: deletableProjects.length,
-                          }),
+                          deletableProjects.length === 1 ? (
+                            t("Couldn't delete the project")
+                          ) : (
+                            <Trans
+                              i18nKey="<b>{failed} of {total} projects</b> couldn't be deleted"
+                              values={{
+                                failed: failures.length,
+                                total: deletableProjects.length,
+                              }}
+                              components={{
+                                b: <span className="font-semibold" />,
+                              }}
+                            />
+                          ),
                           {
                             description:
                               projectDeleteUtils.describeFailures(failures),

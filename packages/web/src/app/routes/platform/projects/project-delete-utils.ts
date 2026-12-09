@@ -27,6 +27,11 @@ export const projectDeleteUtils = {
         );
       }
       const names = named.map(({ name }) => name).join(', ');
+      if (!sharedReason) {
+        return moreCount > 0
+          ? t('{names} and {count} more', { names, count: moreCount })
+          : names;
+      }
       const sentence =
         moreCount > 0
           ? t("{names} and {count} more couldn't be deleted.", {
@@ -34,7 +39,7 @@ export const projectDeleteUtils = {
               count: moreCount,
             })
           : t("{names} couldn't be deleted.", { names });
-      return sharedReason ? `${sentence} ${sharedReason}` : sentence;
+      return `${sentence} ${sharedReason}`;
     }
     const sentences = named.map(({ name, reason }) => {
       if (reason === DEFAULT_PROJECT_SERVER_MESSAGE) {
