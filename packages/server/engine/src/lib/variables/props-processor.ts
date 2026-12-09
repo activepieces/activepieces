@@ -49,7 +49,7 @@ export const propsProcessor = {
             if (property.type === PropertyType.DYNAMIC) {
                 const valueWithOriginalKeys = dynamicPropKeys.unescapeInputKeys(value)
                 processedInput[key] = valueWithOriginalKeys
-                if (!isNil(dynamaicPropertiesSchema?.[key])) {
+                if (!isNil(dynamaicPropertiesSchema?.[key]) && !isNil(valueWithOriginalKeys)) {
                     const { processedInput: itemProcessedInput, errors: itemErrors } = await propsProcessor.applyProcessorsAndValidators(
                         valueWithOriginalKeys,
                         dynamicPropKeys.unescapePropsKeys(dynamaicPropertiesSchema[key]),
