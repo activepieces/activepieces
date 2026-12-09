@@ -78,7 +78,7 @@ export const braveWebSearchAction = createAction({
     }),
     count: Property.Number({
       displayName: 'Number of Results',
-      description: 'How many results to return (1-20). Brave may return fewer.',
+      description: 'How many results to return (1-20). Values outside the range are rounded to the nearest allowed number. Brave may return fewer.',
       required: false,
       defaultValue: 10,
       display: 'stepper',
