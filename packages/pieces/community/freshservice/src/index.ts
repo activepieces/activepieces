@@ -1,7 +1,5 @@
 import { createPiece, PieceAuth, Property } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { Buffer } from 'buffer';
 import { createTicket } from './lib/actions/create-ticket';
 import { addNoteToTicket } from './lib/actions/add-note-to-ticket';
 import { createRequester } from './lib/actions/create-requester';
@@ -34,6 +32,7 @@ import { aiDeleteChange } from './lib/actions/ai/ai-delete-change';
 import { aiCreateChangeTask } from './lib/actions/ai/ai-create-change-task';
 import { aiUpdateChangeTask } from './lib/actions/ai/ai-update-change-task';
 import { aiDeleteChangeTask } from './lib/actions/ai/ai-delete-change-task';
+import { freshserviceCustomApiCallAction } from './lib/actions/custom-api-call';
 import { newTicket } from './lib/triggers/new-ticket';
 import { updatedTicket } from './lib/triggers/updated-ticket';
 import { newRequester } from './lib/triggers/new-requester';
@@ -43,7 +42,7 @@ import { updatedChange } from './lib/triggers/updated-change';
 import { newChangeTask } from './lib/triggers/new-change-task';
 import { updatedChangeTask } from './lib/triggers/updated-change-task';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { buildBaseUrl, freshserviceRequest, isFreshserviceApiError, normalizeDomain, readErrorMessage } from './lib/common/client';
+import { freshserviceRequest, isFreshserviceApiError, normalizeDomain, readErrorMessage } from './lib/common/client';
 
 function describeValidationError({ error, domain }: { error: unknown; domain: string }): string {
   if (isFreshserviceApiError(error)) {
@@ -143,19 +142,7 @@ export const freshservice = createPiece({
     aiCreateChangeTask,
     aiUpdateChangeTask,
     aiDeleteChangeTask,
-    createCustomApiCallAction({
-      baseUrl: (auth) =>
-        buildBaseUrl(auth?.props.domain ?? ''),
-      auth: freshserviceAuth,
-      authMapping: async (auth) => {
-        const encoded = Buffer.from(`${auth.props.api_key}:X`).toString(
-          'base64'
-        );
-        return {
-          Authorization: `Basic ${encoded}`,
-        };
-      },
-    }),
+    freshserviceCustomApiCallAction,
   ],
   triggers: [newTicket, updatedTicket, newRequester, updatedRequester, newChange, updatedChange, newChangeTask, updatedChangeTask],
 });

@@ -21,7 +21,16 @@ function normalizeDomain(domain: string): string {
 }
 
 function buildBaseUrl(domain: string): string {
-  return `https://${normalizeDomain(domain)}.freshservice.com/api/v2`;
+  const subdomain = normalizeDomain(domain);
+  if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(subdomain)) {
+    throw new Error('Enter your Freshservice subdomain, for example "acme" from acme.freshservice.com.');
+  }
+  return `https://${subdomain}.freshservice.com/api/v2`;
+}
+
+function verifiedTlsDispatcher(): Promise<unknown> {
+  verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
+  return verifiedTlsAgent;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -170,9 +179,11 @@ async function freshserviceRequest<T extends HttpMessageBody>({
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
+    followRedirects: false,
+    redactBodyInErrors: true,
   };
   try {
-    return await httpClient.sendRequest<T>(request);
+    return await httpClient.sendRequest<T>(request, { dispatcher: await freshserviceTransport.getDispatcher() });
   } catch (error) {
     throw toFreshserviceError(error);
   }
@@ -334,12 +345,17 @@ function reachedCreatedBefore<T extends { created_at: string }>({
   return newestFirst && times.length > 0 && times[times.length - 1] <= epochMs;
 }
 
+let verifiedTlsAgent: Promise<unknown> | undefined;
+
+const freshserviceTransport = { getDispatcher: verifiedTlsDispatcher };
+
 const MAX_POLL_PAGES = 200;
 const REQUESTER_FILTER_PAGE_SIZE = 30;
 const REQUESTER_FILTER_MAX_PAGES = 40;
 
 export {
   buildBaseUrl,
+  freshserviceTransport,
   normalizeDomain,
   freshserviceApiCall,
   freshserviceRequest,
