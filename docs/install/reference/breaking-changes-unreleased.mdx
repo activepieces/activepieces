@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Captain Data 0.3.0: the v3 actions are retired, and the piece now uses Captain Data's v1 API
+
+Captain Data shut down its v3 API on January 9, 2026. **Launch a workflow** and **Get job results** are now marked (Deprecated), are shown only in the flow builder, and fail with a message that explains the shutdown. Their Workflow and Job dropdowns are now plain text fields. AI agents and MCP clients get the new people and company tools instead (Find Person, Search People, Enrich Person, Find Company, Search Companies, Enrich Company, Find Company Employees and others).
+
+The connection's **Project ID** is no longer required or used. **Custom API Call** now goes to `https://api.captaindata.com/v1` with the `X-API-Key` header.
+
+#### What you need to do
+
+- Replace steps that use Launch a workflow or Get job results with the new people and company actions.
+- Custom API Call steps that called v3 paths: update them to the v1 endpoints.
+
 #### HubSpot 0.15.0: New Form Submission keys answers of fields that share a label separately, and List Lists returns only contact lists
 
 This only affects forms where two fields share a label. Before, those flows lost an answer or failed on every poll. In **New Form Submission**, when two or more fields on a form share a label, the first field in form order keeps the label as its key and each later field gets the key `Label (internal_name)`. Before, the last answer overwrote the earlier ones, or the trigger failed on every poll when a checkbox shared its label with another field. Labels such as `constructor` or `toString` no longer make the trigger fail. Forms without shared labels give the same output as before.
