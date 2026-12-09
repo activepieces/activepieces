@@ -239,6 +239,22 @@ describe('klaviyo New Event trigger', () => {
     expect(again[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:51:00.000Z)');
   });
 
+  test('more than 5000 events in one second keep the seen set under the store limit and never fire twice', async () => {
+    const ids = Array.from({ length: 6000 }, (_, index) => `E${index}`);
+    const tied = eventsPage({ ids, next: null, datetime: '2026-11-11T09:59:00+00:00' });
+    stub({ replies: [tied] });
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:58:00.000Z', recentIds: [] } } });
+    expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T09:59:30Z') })).toHaveLength(6000);
+    const state = store.data.get('klaviyo_new_event_state');
+    expect(Buffer.byteLength(JSON.stringify(state))).toBeLessThan(512 * 1024);
+    expect(state).toMatchObject({ floor: '2026-11-11T09:59:00.001Z' });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    const again = stub({ replies: [eventsPage({ ids: [], next: null })] });
+    expect(await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') })).toEqual([]);
+    expect(again[0].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:59:00.001Z)');
+  });
+
   test('onDisable keeps the checkpoint so a republish does not skip events', async () => {
     const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: ['E1'] };
     const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });

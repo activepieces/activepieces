@@ -103,7 +103,10 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const resumeFrom = textOf(state.resumeFrom);
   const floorMs = Date.parse(textOf(state.floor) ?? '');
   const lookbackStart = Math.max(checkpointMs - LOOKBACK_MS, Number.isNaN(sinceMs) ? 0 : sinceMs);
-  const windowStart = resumeFrom ?? new Date(!Number.isNaN(floorMs) && floorMs > lookbackStart ? floorMs : lookbackStart).toISOString();
+  const resumeMs = Date.parse(resumeFrom ?? '');
+  const baseMs = resumeFrom === undefined || Number.isNaN(resumeMs) ? lookbackStart : resumeMs;
+  const floorWins = !Number.isNaN(floorMs) && floorMs > baseMs;
+  const windowStart = floorWins ? new Date(floorMs).toISOString() : resumeFrom ?? new Date(lookbackStart).toISOString();
   const events: KlaviyoResource[] = [];
   let cursor: string | null = null;
   let boundary: string | undefined;
@@ -182,7 +185,8 @@ function boundedSeen({ seen, nextLookback, floorMs }: { seen: Record<string, num
   const entries = Object.entries(seen).filter(([, value]) => value >= nextLookback);
   let floor = !Number.isNaN(floorMs) && floorMs > nextLookback ? floorMs : undefined;
   if (entries.length > MAX_SEEN_IDS) {
-    const cutoff = entries.map(([, value]) => value).sort((left, right) => right - left)[MAX_SEEN_IDS - 1];
+    const times = entries.map(([, value]) => value).sort((left, right) => right - left);
+    const cutoff = times[MAX_SEEN_IDS] === times[MAX_SEEN_IDS - 1] ? times[MAX_SEEN_IDS - 1] + 1 : times[MAX_SEEN_IDS - 1];
     floor = Math.max(floor ?? cutoff, cutoff);
   }
   return { seen: Object.fromEntries(floor === undefined ? entries : entries.filter(([, value]) => value >= floor)), floorMs: floor };
