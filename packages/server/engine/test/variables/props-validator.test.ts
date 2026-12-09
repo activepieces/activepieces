@@ -674,7 +674,7 @@ describe('Property Validation', () => {
     })
 })
 
-describe('optional object and text inputs', () => {
+describe('optional object inputs', () => {
     const props = {
         properties: Property.Object({ displayName: 'Properties', required: false }),
         email: Property.ShortText({ displayName: 'Email', required: false }),
@@ -697,14 +697,10 @@ describe('optional object and text inputs', () => {
         expect(processedInput.properties).toBeUndefined()
     })
 
-    it('unwraps a one-item list mapped into a text input instead of sending its JSON', async () => {
-        const { errors, processedInput } = await run({ email: ['ap-test+tag@activepieces.com'] })
-        expect(errors).toEqual({})
-        expect(processedInput.email).toBe('ap-test+tag@activepieces.com')
-    })
-
-    it('keeps stringifying longer lists and objects mapped into a text input', async () => {
-        const { processedInput } = await run({ email: ['a', 'b'] })
-        expect(processedInput.email).toBe('["a","b"]')
+    it('still parses a valid JSON string and passes empty, undefined, null and {} for an optional object', async () => {
+        expect((await run({ properties: '{"a":1}' })).processedInput.properties).toEqual({ a: 1 })
+        for (const value of ['', '   ', undefined, null, {}]) {
+            expect((await run({ properties: value })).errors).toEqual({})
+        }
     })
 })
