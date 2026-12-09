@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import {
   HttpMethod,
   httpClient,
@@ -14,37 +14,125 @@ export const findTicketsAction = createAction({
   name: 'find-tickets',
   outputSchema: findTicketsOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Find Ticket(s)',
+  displayName: 'Find Tickets',
   description: 'Search tickets by ID, field, or content.',
   audience: 'human',
   aiMetadata: { description: 'Searches Zendesk tickets and returns matching records. A required search-type selector chooses the mode: match by ticket ID, status, priority, type, tag, requester or assignee email, subject/content text, or pass a raw Zendesk search-syntax string via the Custom Query mode. Optional date-time filters narrow by created/updated/solved/due date with comparison operators. Use to locate tickets or a ticket ID before commenting or updating; results can be sorted. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['search_type', 'search_info', 'ticket_id', 'status', 'priority', 'ticket_type', 'tag', 'requester_email', 'assignee_email', 'content', 'custom_query'],
+    },
+  ],
   props: {
     search_type: Property.StaticDropdown({
       displayName: 'Search Type',
-      description: 'Choose how to search for tickets',
       required: true,
       options: {
         disabled: false,
         options: [
-          { label: 'Search by Ticket ID', value: 'id' },
-          { label: 'Search by Status', value: 'status' },
-          { label: 'Search by Priority', value: 'priority' },
-          { label: 'Search by Type', value: 'type' },
-          { label: 'Search by Tag', value: 'tag' },
-          { label: 'Search by Requester Email', value: 'requester' },
-          { label: 'Search by Assignee Email', value: 'assignee' },
-          { label: 'Search by Subject/Content', value: 'content' },
+          { label: 'Ticket ID', value: 'id' },
+          { label: 'Status', value: 'status' },
+          { label: 'Priority', value: 'priority' },
+          { label: 'Type', value: 'type' },
+          { label: 'Tag', value: 'tag' },
+          { label: 'Requester Email', value: 'requester' },
+          { label: 'Assignee Email', value: 'assignee' },
+          { label: 'Subject or Content', value: 'content' },
           { label: 'Custom Query', value: 'custom' },
         ],
       },
     }),
+    search_info: Property.MarkDown({
+      value: 'Fill only the field that matches Search Type.',
+      variant: MarkdownVariant.INFO,
+    }),
+    ticket_id: Property.ShortText({
+      displayName: 'Ticket ID',
+      placeholder: '12345',
+      required: false,
+    }),
+    status: Property.StaticDropdown({
+      displayName: 'Status',
+      required: false,
+      width: 'half',
+      options: {
+        disabled: false,
+        options: [
+          { label: 'New', value: 'new' },
+          { label: 'Open', value: 'open' },
+          { label: 'Pending', value: 'pending' },
+          { label: 'Hold', value: 'hold' },
+          { label: 'Solved', value: 'solved' },
+          { label: 'Closed', value: 'closed' },
+        ],
+      },
+    }),
+    priority: Property.StaticDropdown({
+      displayName: 'Priority',
+      required: false,
+      width: 'half',
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Low', value: 'low' },
+          { label: 'Normal', value: 'normal' },
+          { label: 'High', value: 'high' },
+          { label: 'Urgent', value: 'urgent' },
+        ],
+      },
+    }),
+    ticket_type: Property.StaticDropdown({
+      displayName: 'Type',
+      required: false,
+      width: 'half',
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Problem', value: 'problem' },
+          { label: 'Incident', value: 'incident' },
+          { label: 'Question', value: 'question' },
+          { label: 'Task', value: 'task' },
+        ],
+      },
+    }),
+    tag: Property.ShortText({
+      displayName: 'Tag',
+      placeholder: 'vip',
+      width: 'half',
+      required: false,
+    }),
+    requester_email: Property.ShortText({
+      displayName: 'Requester Email',
+      placeholder: 'name@example.com',
+      required: false,
+    }),
+    assignee_email: Property.ShortText({
+      displayName: 'Assignee Email',
+      placeholder: 'name@example.com',
+      required: false,
+    }),
+    content: Property.ShortText({
+      displayName: 'Content',
+      description: "Words in the subject or comments.",
+      required: false,
+    }),
+    custom_query: Property.LongText({
+      displayName: 'Custom Query',
+      description: 'Zendesk search syntax. Used instead of the search fields above.',
+      placeholder: 'type:ticket status:open priority:high',
+      required: false,
+    }),
     timeFilter: Property.Array({
-      displayName: 'Date Time Filter',
+      displayName: 'Date Filters',
+      description: 'Optional rows that narrow results by date.',
       required: false,
       properties: {
         field: Property.StaticDropdown({
           displayName: 'Date Field',
-          description: 'Date field to apply filter on',
           required: true,
           options: {
             disabled: false,
@@ -65,103 +153,28 @@ export const findTicketsAction = createAction({
           options: {
             disabled: false,
             options: [
-              { label: 'Equals', value: ':' },
-              { label: 'Greater Than', value: '>' },
-              { label: 'Less Than', value: '<' },
-              { label: 'Greater Than Equals To', value: '>=' },
-              { label: 'Less Than Equals To', value: '<=' },
+              { label: 'On', value: ':' },
+              { label: 'After', value: '>' },
+              { label: 'Before', value: '<' },
+              { label: 'On or After', value: '>=' },
+              { label: 'On or Before', value: '<=' },
             ],
           },
         }),
         fieldValue: Property.DateTime({
-          displayName: 'Date Field Value',
+          displayName: 'Date',
           required: true,
         }),
       },
     }),
-    ticket_id: Property.ShortText({
-      displayName: 'Ticket ID',
-      description: 'The ID of the ticket to find',
-      required: false,
-    }),
-    status: Property.StaticDropdown({
-      displayName: 'Status',
-      description: 'Search tickets by status',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'New', value: 'new' },
-          { label: 'Open', value: 'open' },
-          { label: 'Pending', value: 'pending' },
-          { label: 'Hold', value: 'hold' },
-          { label: 'Solved', value: 'solved' },
-          { label: 'Closed', value: 'closed' },
-        ],
-      },
-    }),
-    priority: Property.StaticDropdown({
-      displayName: 'Priority',
-      description: 'Search tickets by priority',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Low', value: 'low' },
-          { label: 'Normal', value: 'normal' },
-          { label: 'High', value: 'high' },
-          { label: 'Urgent', value: 'urgent' },
-        ],
-      },
-    }),
-    ticket_type: Property.StaticDropdown({
-      displayName: 'Type',
-      description: 'Search tickets by type',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Problem', value: 'problem' },
-          { label: 'Incident', value: 'incident' },
-          { label: 'Question', value: 'question' },
-          { label: 'Task', value: 'task' },
-        ],
-      },
-    }),
-    tag: Property.ShortText({
-      displayName: 'Tag',
-      description: 'Search tickets containing this tag',
-      required: false,
-    }),
-    requester_email: Property.ShortText({
-      displayName: 'Requester Email',
-      description: 'Search tickets by requester email address',
-      required: false,
-    }),
-    assignee_email: Property.ShortText({
-      displayName: 'Assignee Email',
-      description: 'Search tickets by assignee email address',
-      required: false,
-    }),
-    content: Property.ShortText({
-      displayName: 'Content',
-      description: 'Search in ticket subject and content',
-      required: false,
-    }),
-    custom_query: Property.LongText({
-      displayName: 'Custom Query',
-      description:
-        'Custom search query using Zendesk search syntax (e.g., "type:ticket status:open priority:high")',
-      required: false,
-    }),
     sort_by: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'How to sort the results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Relevance',
         options: [
-          { label: 'Relevance (Default)', value: 'relevance' },
+          { label: 'Relevance', value: 'relevance' },
           { label: 'Created Date', value: 'created_at' },
           { label: 'Updated Date', value: 'updated_at' },
           { label: 'Priority', value: 'priority' },
@@ -172,12 +185,12 @@ export const findTicketsAction = createAction({
     }),
     sort_order: Property.StaticDropdown({
       displayName: 'Sort Order',
-      description: 'Sort order for results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Descending',
         options: [
-          { label: 'Descending (Default)', value: 'desc' },
+          { label: 'Descending', value: 'desc' },
           { label: 'Ascending', value: 'asc' },
         ],
       },

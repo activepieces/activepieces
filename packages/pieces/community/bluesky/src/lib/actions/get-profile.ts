@@ -20,7 +20,7 @@ export const getProfile = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.optionalActorProperty({ description: 'Handle (alice.bsky.social), DID or profile link. Leave empty for your own profile.' }),
+    actor: blueskyProps.optionalActorProperty({ description: 'Handle, DID or profile link. Empty: your own account.' }),
   },
   async run({ auth, propsValue }) {
     if (propsValue.actor && propsValue.actor.trim() !== '') {

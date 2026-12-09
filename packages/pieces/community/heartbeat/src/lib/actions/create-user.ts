@@ -12,77 +12,90 @@ export const heartBeatCreateUser = createAction({
   name: 'heartbeat_create_user',
   classification: 'WRITE',
   displayName: 'Create User',
-  description: 'Create a new user in a Heartbeat community',
+  description: 'Creates a member in your Heartbeat community.',
   audience: 'human',
   aiMetadata: {
     description: 'Creates a member in a Heartbeat community, assigning a role and optionally groups and profile fields (bio, social links, status). Use to onboard a new person; the email must be unique to the community. Not idempotent: a second call with the same email is rejected, and with the introduction-thread option on and a bio set it also posts an introduction thread.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'account', display: 'section', label: 'Account', icon: 'user', props: ['name', 'email', 'role_id', 'group_ids'] },
+    { key: 'profile', display: 'section', label: 'Profile', icon: 'text', props: ['bio', 'status', 'profile_picture', 'create_introduction_thread'] },
+    { key: 'links', display: 'section', label: 'Links', icon: 'paperclip', props: ['linkedin', 'twitter', 'instagram', 'website'] },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: "The user's full name",
+      description: "The member's full name.",
       required: true,
+      width: 'half',
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: "The user's email. Must be unique to the community",
+      description: 'Must be unique in the community.',
       required: true,
+      width: 'half',
     }),
     role_id: heartbeatProps.roleDropdown,
     group_ids: heartbeatProps.groupsDropdown,
-    profile_picture: Property.ShortText({
-      displayName: 'Profile Picture',
-      description:
-        'A Data URI scheme in the JPG, GIF, or PNG format. Ensure you use the proper content type (image/jpeg, image/png, image/gif) that matches the image data being provided',
-      required: false,
-    }),
     bio: Property.ShortText({
       displayName: 'Bio',
-      description: "The user's bio",
+      description: "The member's bio.",
       required: false,
     }),
     status: Property.ShortText({
       displayName: 'Status',
-      description: "The user's status",
+      description: "The member's status line.",
+      required: false,
+    }),
+    profile_picture: Property.ShortText({
+      displayName: 'Profile Picture',
+      description: 'A JPG, PNG or GIF image as a data URI.',
+      placeholder: 'data:image/png;base64,...',
+      required: false,
+    }),
+    create_introduction_thread: Property.Checkbox({
+      displayName: 'Create Introduction Thread',
+      description: 'Posts the bio in your introductions channel. Needs a bio.',
       required: false,
     }),
     linkedin: Property.LongText({
       displayName: 'LinkedIn',
-      description: "A link to the user's LinkedIn profile (full URL including https://)",
+      description: 'Full URL with https://.',
+      placeholder: 'https://linkedin.com/in/jane',
       required: false,
     }),
     twitter: Property.LongText({
       displayName: 'Twitter',
-      description: "A link to the user's Twitter profile (full URL including https://)",
+      description: 'Full URL with https://.',
+      placeholder: 'https://twitter.com/jane',
       required: false,
     }),
     instagram: Property.LongText({
       displayName: 'Instagram',
-      description: "A link to the user's Instagram profile (full URL including https://)",
+      description: 'Full URL with https://.',
+      placeholder: 'https://instagram.com/jane',
       required: false,
     }),
     website: Property.ShortText({
       displayName: 'Website',
-      description: "A link to the user's website (full URL including https://)",
-      required: false,
-    }),
-    create_introduction_thread: Property.Checkbox({
-      displayName: 'Create introduction thread',
-      description:
-        'If true and a value for bio is provided, an introduction thread for the user will be created in the channel designated for introductions in your community settings.',
+      description: 'Full URL with https://.',
+      placeholder: 'https://example.com',
       required: false,
     }),
   },
   outputSchema: heartbeatOutputSchemas.createdUser,
   async run({ auth, propsValue }) {
-    await propsValidation.validateZod(propsValue, {
-      email: z.string().check(z.email()),
-      linkedin: z.optional(z.string().check(z.url())),
-      twitter: z.optional(z.string().check(z.url())),
-      instagram: z.optional(z.string().check(z.url())),
-      website: z.optional(z.string().check(z.url())),
-    });
+    await propsValidation.validateZod(
+      { ...propsValue, email: propsValue.email.trim() },
+      {
+        email: z.string().check(z.email()),
+        linkedin: z.optional(z.string().check(z.url())),
+        twitter: z.optional(z.string().check(z.url())),
+        instagram: z.optional(z.string().check(z.url())),
+        website: z.optional(z.string().check(z.url())),
+      },
+    );
     return heartbeatUsers.createUser({
       token: auth.secret_text,
       body: {

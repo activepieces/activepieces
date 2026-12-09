@@ -16,13 +16,15 @@ export const findResourceByPublicId = createAction({
     resource_type: resourceTypeDropdown,
     public_id_dropdown: publicIdDropdown,
     public_id_manual: Property.ShortText({
-      displayName: 'Manual Public ID',
-      description: 'Or enter the public ID manually if not found in dropdown (e.g., "sample", "folder/image-name")',
+      displayName: 'Typed Public ID',
+      description: 'Used when nothing is picked above.',
+      placeholder: 'folder/image-name',
       required: false,
     }),
     delivery_type: Property.StaticDropdown({
       displayName: 'Delivery Type',
-      description: 'The delivery type of the asset',
+      description: 'Leave as Upload unless the asset is private or authenticated.',
+      advanced: true,
       required: false,
       options: {
         options: [
@@ -58,7 +60,7 @@ export const findResourceByPublicId = createAction({
         delivery_type: type,
       };
     } catch (error: any) {
-      if (error.response?.status === 404 || error.message?.includes('not found')) {
+      if (error.response?.status === 404 || error.message?.startsWith('Not found:')) {
         return {
           found: false,
           message: `Resource with public ID "${trimmedPublicId}" not found in ${resource_type}/${type}`,
