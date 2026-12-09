@@ -11,7 +11,22 @@ function optionalText(value: unknown): string | undefined {
 		throw new Error(`Expected a text value but got ${Array.isArray(value) ? 'a list' : 'an object'}. Map a single value, not a list or object.`);
 	}
 	const text = String(value).trim();
+	if (jsonContainer(text) !== undefined) {
+		throw new Error(`Expected a text value but got a mapped ${text.startsWith('[') ? 'list' : 'object'} (${text.slice(0, 40)}). Map a single value, not a list or object.`);
+	}
 	return text === '' ? undefined : text;
+}
+
+function jsonContainer(text: string): unknown[] | UnknownRecord | undefined {
+	if (!(text.startsWith('[') && text.endsWith(']')) && !(text.startsWith('{') && text.endsWith('}'))) {
+		return undefined;
+	}
+	try {
+		const parsed: unknown = JSON.parse(text);
+		return Array.isArray(parsed) || ccData.isRecord(parsed) ? parsed : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 function textWithin({ value, label, max }: { value: unknown; label: string; max: number }): string | undefined {
@@ -106,7 +121,7 @@ function customFieldValue({ fieldId, raw, label }: { fieldId: string; raw: unkno
 	if (!ccClient.isUuid(fieldId)) {
 		throw new Error(`${label}: "${fieldId.slice(0, 60)}" is not a custom field ID. Use the custom_field_id values from List Custom Fields.`);
 	}
-	if (raw === undefined || raw === null || raw === '') {
+	if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
 		return undefined;
 	}
 	if (typeof raw !== 'string' && typeof raw !== 'number' && typeof raw !== 'boolean') {
@@ -159,7 +174,9 @@ function textList(value: unknown): string[] {
 	if (value === undefined || value === null || value === '') {
 		return [];
 	}
-	const raw: unknown[] = (Array.isArray(value) ? value : [value]).flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
+	const mapped = typeof value === 'string' ? jsonContainer(value.trim()) : undefined;
+	const items: unknown[] = Array.isArray(value) ? value : Array.isArray(mapped) ? mapped : [value];
+	const raw: unknown[] = items.flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]));
 	return raw.map((item) => optionalText(item)).filter((item): item is string => item !== undefined);
 }
 
@@ -211,7 +228,7 @@ async function dropdownState({ auth, load, noun }: { auth: unknown; load: (acces
 	}
 	try {
 		const options = await load(accessToken);
-		return { disabled: false, options, placeholder: options.length === 0 ? `No ${noun} found in this Constant Contact account` : `Select ${noun}` };
+		return { disabled: false, options, placeholder: options.length === 0 ? 'Nothing found in this Constant Contact account' : `Select ${noun}` };
 	} catch (error) {
 		return { disabled: true, options: [], placeholder: `Could not load ${noun}: ${error instanceof Error ? error.message.slice(0, 200) : 'unknown error'}` };
 	}
@@ -297,7 +314,7 @@ export const ccProps = {
 			props: async ({ auth }) => {
 				const accessToken = accessTokenOf(auth);
 				if (accessToken === undefined) {
-					return {};
+					throw new Error('Connect Constant Contact first to load your custom fields.');
 				}
 				const fields = await ccClient.listAll({
 					accessToken,

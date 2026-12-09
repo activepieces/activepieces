@@ -74,7 +74,11 @@ async function resolveContactIds({ accessToken, value, label }: { accessToken: s
 		throw new Error(`${label}: at most ${MAX_EMAIL_LOOKUPS} entries may be email addresses (each costs one lookup); pass contact IDs for the rest.`);
 	}
 	const ids: string[] = [];
+	const startedAt = Date.now();
 	for (const ref of refs) {
+		if (Date.now() - startedAt > EMAIL_LOOKUP_BUDGET_MS) {
+			throw new Error(`${label}: looking up the email addresses took longer than ${EMAIL_LOOKUP_BUDGET_MS / 1000} seconds, so nothing was changed. Pass contact IDs instead of emails.`);
+		}
 		ids.push(await ccContacts.resolveContactId({ accessToken, value: ref, label }));
 	}
 	return [...new Set(ids)];
@@ -86,6 +90,7 @@ const CURSOR = /^[A-Za-z0-9+/=_.%-]{1,2000}$/;
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 const MAX_CONTACT_REFS = 500;
 const MAX_EMAIL_LOOKUPS = 20;
+const EMAIL_LOOKUP_BUDGET_MS = 90_000;
 
 export const aiInput = { limit, cursor, isoDateTime, yesNo, emailList, resolveContactIds };
 

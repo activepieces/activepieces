@@ -283,9 +283,15 @@ describe('read and create ai actions', () => {
 });
 
 describe('text inputs reject lists and objects', () => {
-  test('update_contact_ai fails on a first name mapped to a list instead of dropping it', async () => {
+  test('update_contact_ai fails on a first name mapped to a list (the engine passes it as JSON text) instead of writing that text', async () => {
     route({ routes: {} });
-    await expect(updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: ['Jane'], last_name: 'Doe' } }))).rejects.toThrow('Expected a text value but got a list');
+    await expect(updateContactAiAction.run(ctx({ propsValue: { contact_id_or_email: CONTACT_ID, first_name: '["Jane"]', last_name: 'Doe' } }))).rejects.toThrow('Expected a text value but got a mapped list');
+  });
+
+  test('a mapped list of ids arrives as JSON text and is read as the list it was', async () => {
+    const seen = route({ routes: { 'POST /v3/activities/add_list_memberships': { status: 201, body: { activity_id: 'x', state: 'completed', activity_errors: [] } } } });
+    await addContactsToListAiAction.run(ctx({ propsValue: { contacts: JSON.stringify([CONTACT_ID]), list_ids: JSON.stringify([LIST_A, LIST_B]) } }));
+    expect(seen[0].body).toEqual({ source: { contact_ids: [CONTACT_ID] }, list_ids: [LIST_A, LIST_B] });
   });
 });
 

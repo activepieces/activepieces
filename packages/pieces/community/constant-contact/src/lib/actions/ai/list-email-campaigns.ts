@@ -18,8 +18,8 @@ export const listEmailCampaignsAiAction = createAction({
   },
   outputSchema: campaignsOutputSchema,
   props: {
-    after_date: aiProps.text({ displayName: 'Updated After', description: 'ISO 8601 date or date-time.' }),
-    before_date: aiProps.text({ displayName: 'Updated Before', description: 'ISO 8601 date or date-time.' }),
+    after_date: aiProps.text({ displayName: 'Updated After', description: 'Date (2026-03-01) or date-time with Z or an offset (2026-03-01T09:00:00Z).' }),
+    before_date: aiProps.text({ displayName: 'Updated Before', description: 'Date (2026-03-01) or date-time with Z or an offset (2026-03-01T09:00:00Z).' }),
     limit: aiProps.limit({ max: 500, fallback: 50 }),
     cursor: aiProps.cursor(),
   },

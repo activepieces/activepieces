@@ -120,6 +120,7 @@ function activityFields(statusFields: OutputSchema['fields']): OutputSchema['fie
 const activityStatusFields: OutputSchema['fields'] = [
 	{ key: 'items_total_count', label: 'Items Total', format: 'number' },
 	{ key: 'items_completed_count', label: 'Items Completed', format: 'number' },
+	{ key: 'kind', label: 'Kind' },
 ];
 
 const campaignSummaryFields: OutputSchema['fields'] = [

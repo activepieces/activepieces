@@ -315,13 +315,13 @@ const ACTIVITY = {
   completed_at: '2026-11-01T10:00:02Z',
   percent_done: 100,
   activity_errors: [],
-  status: { items_total_count: 1, items_completed_count: 1, list_count: 1 },
+  status: { items_total_count: 1, items_completed_count: 1, list_count: 1, kind: 'action' },
   _links: { self: { href: '/v3/activities/a4d1e5a0-1234-11ea-a1cb-fa163e56c9b0' } },
 };
 
 const TAG_ACTIVITY = {
   ...ACTIVITY,
-  status: { items_total_count: 1, items_completed_count: 1 },
+  status: { items_total_count: 1, items_completed_count: 1, kind: 'action' },
 };
 
 const TAG = {
