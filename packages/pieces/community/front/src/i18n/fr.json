@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "Liste des gestionnaires de destinataires BCC.",
   "The subject of the draft.": "Le sujet du projet.",
   "The body of the draft message.": "Le corps du message brouillon.",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Fichiers à joindre. Chaque entrée prend une URL, une URI de données base64 ou un fichier d’une étape précédente. Front autorise 25 Mo au total pour toutes les pièces jointes d’un même message.",
   "Mode of the draft reply": "Mode de la réponse du brouillon",
   "The ID of the signature to use for the draft reply (if applicable).": "L'ID de la signature à utiliser pour le brouillon de réponse (le cas échéant).",
   "Whether to append the default signature to the draft reply (if applicable).": "S'il faut ajouter la signature par défaut à la réponse brouillon (le cas échéant).",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Déclenche lorsqu'une conversation passe à un état spécifié.",
   "Desired State": "État désiré",
   "The ID of the inbox to monitor for new inbound messages.": "L'ID de la boîte de réception à surveiller pour les nouveaux messages entrants.",
+  "The ID of the inbox to monitor for new outbound messages.": "L'ID de la boîte de réception à surveiller pour les nouveaux messages sortants.",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "L'état sur lequel se déclencher (par exemple, ouvert, archivé, supprimé, assigné, etc.).",
   "Assigned": "Assigné",
   "Unassigned": "Non assigné"
