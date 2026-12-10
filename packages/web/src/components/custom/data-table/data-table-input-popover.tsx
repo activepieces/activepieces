@@ -21,8 +21,8 @@ const DataTableInputPopover = ({
 
   if (filterValue !== syncedValue) {
     setSyncedValue(filterValue);
-    if (filterValue !== searchQuery) {
-      setSearchQuery(filterValue);
+    if (filterValue === '') {
+      setSearchQuery('');
     }
   }
 
