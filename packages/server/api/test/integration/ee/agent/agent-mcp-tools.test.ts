@@ -1,5 +1,7 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { AIProviderName, apId, Permission, RoleType } from '@activepieces/core-utils'
-import { AgentConversationStatus, AgentIcon, AgentVisibility, ColorName, DefaultProjectRole, ExecuteAgentRunJobData, McpToolDefinition, PersistedAgentPartType, PersistedAgentRole, WorkerJobType } from '@activepieces/shared'
+import { AgentConversationStatus, AgentIcon, AgentRunSource, AgentVisibility, ColorName, DefaultProjectRole, ExecuteAgentRunJobData, McpToolDefinition, PersistedAgentPartType, PersistedAgentRole, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { afterAll, afterEach, beforeAll, describe, expect, it, Mock, vi } from 'vitest'
@@ -98,7 +100,10 @@ describe('agent MCP tools', () => {
     })
 
     it.each([
-        ['superseded', 'a newer message took over the conversation', ({ conversationId }: ExecuteAgentRunJobData) => db.update('agent_conversation', conversationId, { activeRunId: apId() })],
+        ['superseded', 'a newer message took over the conversation', async ({ conversationId, runId }: ExecuteAgentRunJobData) => {
+            await distributedStore.put(`agent-run-started:${conversationId}:${runId}`, true, 60)
+            await db.update('agent_conversation', conversationId, { activeRunId: apId() })
+        }],
         ['ended', 'the run stopped without a reply', ({ conversationId, runId }: ExecuteAgentRunJobData) => distributedStore.put(`agent-run-started:${conversationId}:${runId}`, true, 60)],
         ['ended', 'the worker died mid-run', async ({ conversationId, runId }: ExecuteAgentRunJobData) => {
             await distributedStore.put(`agent-run-started:${conversationId}:${runId}`, true, 60)
@@ -115,6 +120,53 @@ describe('agent MCP tools', () => {
 
         expect(result.structuredContent).toEqual(expect.objectContaining({ status }))
         expect(Date.now() - startedAt).toBeLessThan(10 * 1000)
+    })
+
+    it('refuses to run or read an agent builder conversation', async () => {
+        const { ctx, tierId, add } = await setup()
+        const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const conversation = (await ctx.post('/v1/agents/conversations', { agentId: agent.id })).json()
+        await db.update('agent_conversation', conversation.id, { source: AgentRunSource.AGENT_BUILDER })
+
+        const ran = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_run_agent', args: { agentId: agent.id, conversationId: conversation.id, prompt: 'hello' } })
+        const read = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_get_agent_run', args: { conversationId: conversation.id, runId: apId(), priorMessages: 0 } })
+
+        expect([ran.isError, read.isError]).toEqual([true, true])
+        expect(queuedRuns({ add })).toEqual([])
+    })
+
+    it('reports a made-up runId as not found, not superseded', async () => {
+        const { ctx, tierId } = await setup()
+        const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const conversation = (await ctx.post('/v1/agents/conversations', { agentId: agent.id })).json()
+
+        const result = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_get_agent_run', args: { conversationId: conversation.id, runId: apId(), priorMessages: 0 } })
+
+        expect(result.structuredContent).toEqual(expect.objectContaining({ status: 'not_found' }))
+    })
+
+    it('removes the new conversation when the run cannot start', async () => {
+        const { ctx, tierId, add } = await setup()
+        const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        add.mockRejectedValue(new Error('queue down'))
+
+        const result = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_run_agent', args: { agentId: agent.id, prompt: 'hello' } })
+
+        expect(result.isError).toBe(true)
+        expect(await db.findBy('agent_conversation', { agentId: agent.id })).toEqual([])
+    })
+
+    it('offers the agent tools to external MCP clients but not to the in-app chat', async () => {
+        const { ctx } = await setup()
+
+        const external = await listServerTools({ ctx, isInAppChat: false })
+        const inAppChat = await listServerTools({ ctx, isInAppChat: true })
+
+        expect(external).toEqual(expect.arrayContaining(AGENT_TOOL_NAMES))
+        expect(inAppChat.filter((name) => AGENT_TOOL_NAMES.includes(name))).toEqual([])
     })
 
     it('denies every agent tool to a role without READ_AGENT', async () => {
@@ -171,6 +223,19 @@ async function callTool({ ctx, projectId, name, args }: { ctx: TestContext, proj
     return execute(args)
 }
 
+async function listServerTools({ ctx, isInAppChat }: { ctx: TestContext, isInAppChat: boolean }): Promise<string[]> {
+    const mcp = await mcpServerService(app.log).getPopulatedByProjectId(ctx.project.id)
+    const server = await mcpServerService(app.log).buildServer({ mcp, userId: ctx.user.id, platformId: ctx.platform.id, clientId: apId(), isInAppChat })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'agent-tools-test', version: '1.0.0' })
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+    const { tools } = await client.listTools()
+    await client.close()
+    return tools.map((tool) => tool.name)
+}
+
 function queuedRuns({ add }: { add: Mock }): ExecuteAgentRunJobData[] {
     return add.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
 }
+
+const AGENT_TOOL_NAMES = ['ap_list_agents', 'ap_run_agent', 'ap_get_agent_run']

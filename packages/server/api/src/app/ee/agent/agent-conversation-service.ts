@@ -301,7 +301,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
         log.info({ conversation: { id }, messageIndex, rating: request.rating }, '[agentConversationService] Message feedback recorded')
     },
 
-    async sendMessage({ conversation, platformId, userId, content, runId, files, messageSource, pageContext, agentVersion }: SendMessageParams): Promise<{ conversationId: string, runId: string }> {
+    async sendMessage({ conversation, platformId, userId, content, runId, files, messageSource, pageContext, agentVersion }: SendMessageParams): Promise<{ conversationId: string, runId: string, priorMessages: number }> {
         const conversationId = conversation.id
         await assertAgentMessageRateLimitNotExceeded({ platformId, userId, log })
         const runLog = log.child({ run: { id: runId } })
@@ -345,7 +345,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             ? await agentHelpers.resolveFlowTools({ projectId: runScope.projectId, tools: agentConfig.tools, log: runLog })
             : []
 
-        const { preemptedRunId, wasStreaming } = await agentHelpers.claimConversationForRun({ conversationId, runId })
+        const { preemptedRunId, wasStreaming, priorMessages } = await agentHelpers.claimConversationForRun({ conversationId, runId })
 
         if (wasStreaming) {
             log.info({ ...spreadIfDefined('preemptedRunId', preemptedRunId ?? undefined) }, '[agentConversationService] Cancelling in-flight run before new message')
@@ -384,7 +384,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
         })
         runLog.info({ job: { type: WorkerJobType.EXECUTE_AGENT_RUN } }, '[agentConversationService] Enqueued chat agent job')
 
-        return { conversationId, runId }
+        return { conversationId, runId, priorMessages }
     },
 
     async readTurn(params: ReadTurnParams): Promise<AgentTurnState> {
@@ -411,7 +411,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
 async function readTurnOnce({ conversationId, platformId, userId, runId, priorMessages, log }: ReadTurnParams & { log: FastifyBaseLogger }): Promise<AgentTurnState> {
     const conversation = await agentHelpers.getConversationOrThrow({ id: conversationId, platformId, userId, log })
     if (conversation.activeRunId !== runId) {
-        return { status: 'superseded' }
+        return await agentHelpers.hasRunStarted({ conversationId, runId }) ? { status: 'superseded' } : { status: 'not_found' }
     }
     if (conversation.status === AgentConversationStatus.STREAMING) {
         const gate = await agentApprovalGate.getActiveGate({ conversationId, activeRunId: runId })
@@ -427,9 +427,6 @@ async function readTurnOnce({ conversationId, platformId, userId, runId, priorMe
     }
     return turnMessages.length > 0 || await agentHelpers.hasRunStarted({ conversationId, runId }) ? { status: 'ended' } : { status: 'queued' }
 }
-
-const CHAT_MESSAGES_PER_WINDOW = 40
-const CHAT_MESSAGE_RATE_WINDOW_SECONDS = 10 * 60
 
 function pageContextFieldsForRun({ pageContext, runProjectId, log }: { pageContext: unknown, runProjectId: string | null, log: FastifyBaseLogger }): { pageContext?: ResourcePageContext, adminPageContext?: AdminPageContext } {
     if (isNil(pageContext)) {
@@ -570,6 +567,8 @@ type ReadTurnParams = {
     priorMessages: number
 }
 
+const CHAT_MESSAGES_PER_WINDOW = 40
+const CHAT_MESSAGE_RATE_WINDOW_SECONDS = 10 * 60
 const TURN_POLL_INTERVAL_MS = 1000
 const UNSETTLED_TURN_STATES: AgentTurnState['status'][] = ['running', 'queued']
 
@@ -577,6 +576,6 @@ export type AgentVersion = 'draft' | 'published'
 
 export type AgentTurnState =
     | { status: 'done', reply: string }
-    | { status: 'running' | 'queued' | 'ended' | 'superseded' }
+    | { status: 'running' | 'queued' | 'ended' | 'superseded' | 'not_found' }
     | { status: 'error', message: string }
     | { status: 'needs_input', gate: { toolName: string, displayName: string, toolInput: Record<string, unknown> } }

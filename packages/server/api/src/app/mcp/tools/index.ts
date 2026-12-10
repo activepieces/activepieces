@@ -125,6 +125,11 @@ export const ALL_CONTROLLABLE_TOOL_NAMES = [
 ]  as const
 
 export const activepiecesTools = (mcp: ProjectScopedMcpServer, userId: string | undefined, log: FastifyBaseLogger): McpToolDefinition[] => [
+    ...inAppChatTools(mcp, userId, log),
+    ...mcpToolHooks.get(log).editionTools({ mcp, userId }),
+]
+
+export const inAppChatTools = (mcp: ProjectScopedMcpServer, userId: string | undefined, log: FastifyBaseLogger): McpToolDefinition[] => [
     apBuildFlowTool({ mcp, userId }, log),
     apCreateFlowTool({ mcp, userId }, log),
     apCreateFolderTool(mcp, log),
@@ -173,5 +178,4 @@ export const activepiecesTools = (mcp: ProjectScopedMcpServer, userId: string | 
     apRetryRunTool(mcp, log),
     apRunActionTool(mcp, log),
     apSetupGuideTool(mcp, log),
-    ...mcpToolHooks.get(log).editionTools({ mcp, userId }),
 ]

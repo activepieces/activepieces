@@ -458,13 +458,13 @@ function jobFieldsFromConfig({ config }: { config: AgentConfig }): AgentJobConfi
     }
 }
 
-async function claimConversationForRun({ conversationId, runId }: { conversationId: string, runId: string }): Promise<{ preemptedRunId: string | null, wasStreaming: boolean }> {
+async function claimConversationForRun({ conversationId, runId }: { conversationId: string, runId: string }): Promise<{ preemptedRunId: string | null, wasStreaming: boolean, priorMessages: number }> {
     return transaction(async (entityManager) => {
         const repo = entityManager.getRepository(AgentConversationEntity)
         const current = await repo.findOne({ where: { id: conversationId }, lock: { mode: 'pessimistic_write' } })
         const wasStreaming = current?.status === AgentConversationStatus.STREAMING
         await repo.update(conversationId, { activeRunId: runId, ...(current?.status === AgentConversationStatus.ERROR ? { status: AgentConversationStatus.IDLE } : {}) })
-        return { preemptedRunId: wasStreaming ? current?.activeRunId ?? null : null, wasStreaming }
+        return { preemptedRunId: wasStreaming ? current?.activeRunId ?? null : null, wasStreaming, priorMessages: current?.uiMessages?.length ?? 0 }
     })
 }
 

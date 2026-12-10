@@ -1,5 +1,5 @@
-import { apId, isNil, Permission } from '@activepieces/core-utils'
-import { MAX_AGENT_TEXT_LENGTH, McpToolDefinition, McpToolResult, ProjectScopedMcpServer } from '@activepieces/shared'
+import { apId, isNil, Permission, tryCatch } from '@activepieces/core-utils'
+import { AgentRunSource, MAX_AGENT_TEXT_LENGTH, McpToolDefinition, McpToolResult, ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { domainHelper } from '../../../helper/domain-helper'
@@ -78,18 +78,24 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                 const conversation = isNil(conversationId)
                     ? await service.createConversation({ platformId: caller.platformId, userId: caller.userId, request: { agentId: agent.id } })
                     : await service.getConversationOrThrow({ id: conversationId, platformId: caller.platformId, userId: caller.userId })
-                if (conversation.agentId !== agent.id) {
-                    return deny(`❌ Conversation ${conversation.id} is not with ${agent.displayName}. Leave conversationId out to start a new one.`)
+                if (conversation.agentId !== agent.id || conversation.source !== AgentRunSource.AGENT) {
+                    return deny(`❌ Conversation ${conversation.id} is not a run of ${agent.displayName}. Leave conversationId out to start a new one.`)
                 }
-                const turn = { conversationId: conversation.id, runId: apId(), priorMessages: conversation.uiMessages?.length ?? 0 }
-                await service.sendMessage({
+                const { data: sent, error } = await tryCatch(() => service.sendMessage({
                     conversation,
                     platformId: caller.platformId,
                     userId: caller.userId,
                     content: prompt,
-                    runId: turn.runId,
+                    runId: apId(),
                     agentVersion: 'published',
-                })
+                }))
+                if (error) {
+                    if (isNil(conversationId)) {
+                        await service.deleteConversation({ id: conversation.id, platformId: caller.platformId, userId: caller.userId })
+                    }
+                    throw error
+                }
+                const turn = { conversationId: sent.conversationId, runId: sent.runId, priorMessages: sent.priorMessages }
                 const state = await service.waitForTurn({ ...turn, platformId: caller.platformId, userId: caller.userId, timeoutMs: RUN_WAIT_SECONDS * 1000 })
                 return await formatTurn({ state, agentId: agent.id, projectId: mcp.projectId, turn })
             }
@@ -105,7 +111,7 @@ function getAgentRunTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
     return {
         title: 'ap_get_agent_run',
         permission: Permission.READ_AGENT,
-        description: 'Check an agent run started with ap_run_agent: returns "queued", "running", "needs_input", "done" with the agent\'s reply, or a final "error", "ended" (stopped without a reply) or "superseded" (a newer message replaced the run). Pass the conversationId, runId and priorMessages that ap_run_agent returned.',
+        description: 'Check an agent run started with ap_run_agent: returns "queued", "running", "needs_input", "done" with the agent\'s reply, or a final "error", "ended" (stopped without a reply) "superseded" (a newer message replaced the run) or "not_found" (no such run in this conversation). Pass the conversationId, runId and priorMessages that ap_run_agent returned.',
         inputSchema: getAgentRunInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
@@ -118,7 +124,7 @@ function getAgentRunTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                 }
                 const service = agentConversationService(log)
                 const conversation = await service.getConversationOrThrow({ id: conversationId, platformId: caller.platformId, userId: caller.userId })
-                if (isNil(conversation.agentId) || conversation.projectId !== mcp.projectId) {
+                if (isNil(conversation.agentId) || conversation.source !== AgentRunSource.AGENT || conversation.projectId !== mcp.projectId) {
                     return deny(`❌ Conversation ${conversationId} is not an agent run in this project.`)
                 }
                 const state = await service.readTurn({ ...turn, platformId: caller.platformId, userId: caller.userId })
@@ -159,8 +165,9 @@ async function formatTurn({ state, agentId, projectId, turn }: FormatTurnParams)
             }
         case 'ended':
         case 'superseded':
+        case 'not_found':
             return {
-                content: [{ type: 'text', text: `❌ ${state.status === 'ended' ? 'The agent stopped without a reply.' : 'A newer message in this conversation replaced this run.'} Details: ${url}` }],
+                content: [{ type: 'text', text: `❌ ${FINAL_STATE_MESSAGES[state.status]} Details: ${url}` }],
                 structuredContent: { ...base, status: state.status },
                 isError: true,
             }
@@ -179,6 +186,11 @@ async function formatTurn({ state, agentId, projectId, turn }: FormatTurnParams)
 }
 
 const FETCH_LIMIT = 100
+const FINAL_STATE_MESSAGES = {
+    ended: 'The agent stopped without a reply.',
+    superseded: 'A newer message in this conversation replaced this run.',
+    not_found: 'No run with this runId was found in this conversation. Check the runId that ap_run_agent returned.',
+}
 const RUN_WAIT_SECONDS = 50
 
 const listAgentsInput = z.object({

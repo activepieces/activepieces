@@ -108,7 +108,7 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
             pageContext: request.body.pageContext,
             agentVersion: 'draft',
         })
-        return reply.status(StatusCodes.OK).send(result)
+        return reply.status(StatusCodes.OK).send({ conversationId: result.conversationId, runId: result.runId })
     })
 
     app.post('/tool-approvals/:gateId', ToolApprovalRoute, async (request, reply) => {
@@ -279,7 +279,6 @@ function connectionOffer<T extends { externalId: string, projectId: string }>({ 
 function normalizePiece(pieceName: string): string {
     return mcpUtils.normalizePieceName(pieceName) ?? pieceName
 }
-
 
 const CreateConversationRoute = {
     config: {
