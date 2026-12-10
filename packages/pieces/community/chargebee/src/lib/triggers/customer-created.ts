@@ -1,80 +1,42 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
-import {
-  fetchRecentEvents,
-  subscribeChargebeeWebhook,
-  unsubscribeChargebeeWebhook,
-} from '../common/webhook';
-
-const EVENT_TYPE = 'customer_created';
-const STORE_KEY = '_chargebee_customer_created_webhook_id';
+import { chargebeeWebhook } from '../common/webhook';
+import { customerEventSchema } from '../common/output-schemas';
 
 export const customerCreated = createTrigger({
   auth: chargebeeAuth,
   name: 'customer_created',
   classification: 'READ',
   displayName: 'Customer Created',
-  description: 'Triggers when a new customer is created in Chargebee.',
+  description:
+    'Triggers when a new customer is created in Chargebee.',
   aiMetadata: {
     description:
-      'Fires when Chargebee records a customer_created event — a new customer record has been created. The payload carries the created customer.',
+      'Fires when Chargebee records a customer_created event — a new customer record has been created. The payload carries the created customer. Only deliveries carrying the per-trigger basic-auth credentials created on enable are accepted; Chargebee allows at most 5 webhook endpoints per site, and each enabled trigger uses one.',
   },
   props: {},
   type: TriggerStrategy.WEBHOOK,
-  sampleData: {
+  outputSchema: customerEventSchema,
+  sampleData: chargebeeWebhook.buildSampleEvent({
     id: 'ev_customercwwy6nq',
-    occurred_at: 1776067864,
-    source: 'admin_console',
-    object: 'event',
-    api_version: 'v2',
-    event_type: 'customer_created',
-    webhook_status: 'not_applicable',
+    eventType: 'customer_created',
     content: {
-      customer: {
-        allow_direct_debit: false,
-        auto_collection: 'on',
-        billing_address: {
-          city: 'Walnut',
-          country: 'US',
-          first_name: 'John',
-          last_name: 'Doe',
-          line1: 'PO Box 9999',
-          '...': '...',
-        },
-        card_status: 'no_card',
-        created_at: 1517505731,
-        '...': '...',
-      },
+      customer: chargebeeWebhook.sampleCustomer,
     },
-  },
+  }),
   async onEnable(context) {
-    const webhookId = await subscribeChargebeeWebhook(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      context.webhookUrl,
-      EVENT_TYPE
-    );
-    await context.store.put<string>(STORE_KEY, webhookId);
+    await chargebeeWebhook.enableWebhook({ context, eventType: EVENT_TYPE });
   },
   async onDisable(context) {
-    const webhookId = await context.store.get<string>(STORE_KEY);
-    if (webhookId) {
-      await unsubscribeChargebeeWebhook(
-        context.auth.props.site,
-        context.auth.props.api_key,
-        webhookId
-      );
-    }
+    await chargebeeWebhook.disableWebhook({ context, eventType: EVENT_TYPE });
   },
   async test(context) {
-    return fetchRecentEvents(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      EVENT_TYPE
-    );
+    return chargebeeWebhook.testWebhook({ context, eventType: EVENT_TYPE });
   },
   async run(context) {
-    return [context.payload.body];
+    return chargebeeWebhook.runWebhook({ context, eventType: EVENT_TYPE });
   },
 });
+
+const EVENT_TYPE = 'customer_created';
