@@ -183,7 +183,13 @@ describe('buildMeta', () => {
 
     it('counts one built flow', () => {
       const build = planned([
-        { id: 'flow1', flowId: 'flow1', label: 'Digest', status: 'done' },
+        {
+          id: 'flow1',
+          flowId: 'flow1',
+          flowName: 'Digest',
+          label: 'Digest',
+          status: 'done',
+        },
       ]);
       expect(buildCreatedNothing({ build })).toBe(false);
       expect(buildMeta({ build, interrupted: false })).toBe(
@@ -193,7 +199,13 @@ describe('buildMeta', () => {
 
     it('counts N built flows', () => {
       const build = planned(
-        FLOW_IDS.map((id) => ({ id, flowId: id, label: id, status: 'done' })),
+        FLOW_IDS.map((id) => ({
+          id,
+          flowId: id,
+          flowName: id,
+          label: id,
+          status: 'done',
+        })),
       );
       expect(buildMeta({ build, interrupted: false })).toBe(
         `${NEW_FLOWS}|{"count":3}`,

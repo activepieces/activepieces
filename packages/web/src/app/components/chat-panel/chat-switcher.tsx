@@ -68,7 +68,7 @@ import {
 } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
-import { ChatRowStatus } from './chat-history-list';
+import { ChatRowStatus } from './chat-row-status';
 import { ChatTitleEditor } from './chat-title-editor';
 
 export function ChatSwitcher({

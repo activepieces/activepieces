@@ -63,7 +63,7 @@ const CONVERSATION_QUERY_PARAM = 'conversation';
 const RUNS_TAB = 'runs';
 const CHAT_TAB = 'chat';
 const WIDE_ENOUGH_QUERY = '(min-width: 1280px)';
-const NARROW_QUERY = '(max-width: 639px)';
+const ROOMY_FOR_HISTORY_PX = 640;
 const SLIDE_MS = 200;
 const SLIDING_ASIDE =
   'shrink-0 overflow-hidden border-gray-6 transition-[width] duration-200';
@@ -92,7 +92,7 @@ const AgentEditorContent = () => {
   const [backTo] = useState(() => backDestination(locationState));
   const agentsAvailable = useAgentsAvailable();
   const [conversationsOpen, setConversationsOpen] = useState(
-    () => !window.matchMedia(NARROW_QUERY).matches,
+    () => window.innerWidth >= ROOMY_FOR_HISTORY_PX,
   );
   const [expandedBesidePanel, setExpandedBesidePanel] = useState(false);
   const roomForBoth = useSyncExternalStore(

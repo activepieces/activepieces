@@ -74,7 +74,7 @@ export const AgentChatView = ({
                 selectedId={openedConversationId ?? null}
                 onSelect={(conversationId) => {
                   onSelectConversation(conversationId);
-                  if (window.matchMedia(NARROW_QUERY).matches) {
+                  if (window.innerWidth < OVERLAY_BELOW_PX) {
                     onCollapseConversations();
                   }
                 }}
@@ -151,5 +151,5 @@ function IconButton({
   );
 }
 
-const NARROW_QUERY = '(max-width: 639px)';
+const OVERLAY_BELOW_PX = 640;
 const SLIDING_ASIDE = 'shrink-0 overflow-hidden border-gray-6';
