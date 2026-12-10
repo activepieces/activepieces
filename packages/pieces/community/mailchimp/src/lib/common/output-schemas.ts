@@ -173,6 +173,14 @@ export const mailchimpOutputSchemas = {
       { key: 'data', label: 'Response' },
     ],
   },
+  tagRemoval: {
+    fields: [
+      { key: 'success', label: 'Success', format: 'boolean' },
+      { key: 'message', label: 'Message' },
+      { key: 'data', label: 'Response' },
+      linksField,
+    ],
+  },
   createCampaign: {
     fields: [
       { key: 'success', label: 'Success', format: 'boolean' },

@@ -13,7 +13,7 @@ export const removeSubscriberFromTag = createAction({
   description: 'Remove a subscriber from a specific tag in your Mailchimp audience',
   audience: 'both',
   aiMetadata: { description: 'Deactivates a tag on a subscriber, identified by email within a given audience (list). Use to un-segment or un-label a contact. Idempotent: removing a tag the member does not have leaves the state unchanged.', idempotent: true },
-  outputSchema: mailchimpOutputSchemas['tagChange'],
+  outputSchema: mailchimpOutputSchemas['tagRemoval'],
   propertyGroups: [
     {
       key: 'subscriber',
