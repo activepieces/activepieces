@@ -101,6 +101,8 @@ test.describe('Automations › flows', { tag: ['@feature:flows-list', '@surface'
   });
 
   test('the flows table pages, filters and searches by the spec prefix', async ({ page, seed, flowsList }) => {
+    // Seeds 12 flows before the page loads; on a busy CI cell that alone can take most of the 30s default.
+    test.setTimeout(90000);
     const prefix = flowsList.newPrefix();
     await flowsList.seedFlows({ prefix, count: PAGE_SIZE, publish: false });
     const [published] = await flowsList.seedFlows({ prefix, count: 1, publish: true });
