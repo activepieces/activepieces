@@ -190,15 +190,14 @@ const BuilderPage = () => {
               ></FlowCanvas>
             </CursorPositionProvider>
 
-            {middlePanelRef.current &&
-              middlePanelRef.current.clientWidth > 0 && (
-                <CanvasControls
-                  canvasHeight={middlePanelRef.current?.clientHeight ?? 0}
-                  canvasWidth={middlePanelRef.current?.clientWidth ?? 0}
-                  hasCanvasBeenInitialised={hasCanvasBeenInitialised}
-                  selectedStep={selectedStepName}
-                ></CanvasControls>
-              )}
+            {middlePanelSize.width > 0 && (
+              <CanvasControls
+                canvasHeight={middlePanelSize.height}
+                canvasWidth={middlePanelSize.width}
+                hasCanvasBeenInitialised={hasCanvasBeenInitialised}
+                selectedStep={selectedStepName}
+              ></CanvasControls>
+            )}
 
             {lockCard && !isMobile && (
               <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex justify-center px-3">
