@@ -1,4 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
+import { FieldType } from '@activepieces/shared';
 import { ChevronDown, GripVertical } from 'lucide-react';
 import { useState } from 'react';
 
@@ -43,6 +44,8 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
   );
   const canEdit = userHasTableWritePermission && !lockedByOtherUser;
   const hasActions = canEdit;
+  // Numbers and dates are right aligned in their cells; the header follows.
+  const alignEnd = END_ALIGNED_TYPES.includes(field.type);
 
   return (
     <FieldHeaderContext.Provider
@@ -58,6 +61,7 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
           onClick={() => hasActions && setIsMenuOpen(true)}
           className={cn(
             'group relative h-full w-full flex items-center justify-between gap-2 px-3 text-xs font-medium text-gray-11',
+            alignEnd && 'flex-row-reverse pr-2',
             hasActions && 'hover:bg-gray-3 cursor-pointer',
             isMenuOpen && 'bg-gray-3',
           )}
@@ -119,3 +123,9 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
     </FieldHeaderContext.Provider>
   );
 }
+
+const END_ALIGNED_TYPES: FieldType[] = [
+  FieldType.NUMBER,
+  FieldType.DATE,
+  FieldType.DATETIME,
+];

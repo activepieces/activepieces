@@ -36,7 +36,6 @@ import {
   projectReleaseQueries,
 } from '@/features/project-releases';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 import { PushEverythingDialog } from './push-everything-dialog';
 import { ReleaseSource, releaseUtils } from './release-source';
@@ -48,7 +47,6 @@ const ProjectReleasesPage = () => {
   const [searchParams] = useSearchParams();
   const { checkAccess } = useAuthorization();
   const canWrite = checkAccess(Permission.WRITE_PROJECT_RELEASE);
-  const isMobile = useIsMobile();
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limit = searchParams.get(LIMIT_QUERY_PARAM)
     ? parseInt(searchParams.get(LIMIT_QUERY_PARAM)!)
@@ -99,34 +97,32 @@ const ProjectReleasesPage = () => {
   const columns: ColumnDef<RowDataWithActions<ProjectRelease>, unknown>[] = [
     {
       accessorKey: 'name',
-      size: 420,
       header: () => <span>{t('Release')}</span>,
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col gap-0.5">
           <TextWithTooltip tooltipMessage={row.original.name}>
-            <span className="block truncate font-medium text-gray-12">
+            <span className="block font-medium text-gray-12 break-words md:truncate">
               {row.original.name || t('Untitled')}
             </span>
           </TextWithTooltip>
-          {isMobile ? (
-            <span className="truncate text-xs text-gray-11">
-              {releaseUtils.sourceLabel(row.original.type)}
-              {' · '}
-              {releaseUtils.authorName(row.original)}
-              {' · '}
-              <FormattedDate date={new Date(row.original.created)} />
-            </span>
-          ) : (
-            <TextWithTooltip tooltipMessage={row.original.description ?? ''}>
-              <span className="block truncate text-xs text-gray-11">
-                {row.original.description || t('No description')}
+          {row.original.description && (
+            <TextWithTooltip tooltipMessage={row.original.description}>
+              <span className="block truncate text-xs text-gray-11 max-md:hidden">
+                {row.original.description}
               </span>
             </TextWithTooltip>
           )}
+          <span className="truncate text-xs text-gray-11 md:hidden">
+            {releaseUtils.sourceLabel(row.original.type)}
+            {' · '}
+            {releaseUtils.authorName(row.original)}
+            {' · '}
+            <FormattedDate date={new Date(row.original.created)} />
+          </span>
         </div>
       ),
     },
-    ...(isMobile ? [] : detailColumns),
+    ...detailColumns,
     {
       accessorKey: 'actions',
       size: 64,
@@ -202,7 +198,9 @@ const ProjectReleasesPage = () => {
           </>
         }
       />
-      <DataTable
+      {/* Phones: one column. Source, author and date move under the name. */}
+      <div className="max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
+        <DataTable
         emptyStateTextTitle={t('No releases yet')}
         emptyStateTextDescription={t(
           'A release brings flows, tables and connections into this project from Git or another project. You can roll back to any release.',
@@ -215,7 +213,8 @@ const ProjectReleasesPage = () => {
         errorStateEntity={t('releases')}
         onRetry={refetch}
         onRowClick={(row) => navigate(`/releases/${row.id}`)}
-      />
+        />
+      </div>
       {dialogs}
     </div>
   );

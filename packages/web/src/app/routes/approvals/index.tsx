@@ -35,8 +35,8 @@ import {
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
+import { cn } from '@/lib/utils';
 
 export function ApprovalsPage() {
   const [searchParams] = useSearchParams();
@@ -46,7 +46,6 @@ export function ApprovalsPage() {
   const canApprove = checkAccess(Permission.PUBLISH_SENSITIVE_FLOW_ACCESS);
   const canWithdraw = checkAccess(Permission.WRITE_FLOW);
   const nameOf = useMemberNames();
-  const isMobile = useIsMobile();
 
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limit = searchParams.get(LIMIT_QUERY_PARAM)
@@ -107,14 +106,13 @@ export function ApprovalsPage() {
   >[] = [
     {
       accessorKey: 'flow',
-      size: 480,
       header: () => <span>{t('Flow')}</span>,
       cell: ({ row }) => {
         const name = row.original.flowVersion?.displayName ?? t('Untitled');
         return (
           <div className="flex min-w-0 flex-col gap-0.5">
             <TextWithTooltip tooltipMessage={name}>
-              <span className="block truncate font-medium text-gray-12">
+              <span className="block font-medium text-gray-12 break-words md:truncate">
                 {name}
               </span>
             </TextWithTooltip>
@@ -122,23 +120,20 @@ export function ApprovalsPage() {
               {row.original.requestedStatus === FlowStatus.ENABLED
                 ? t('Publish and turn on')
                 : t('Publish, stays off')}
-              {isMobile && (
-                <>
-                  {' · '}
-                  {nameOf(row.original.submitterId)}
-                  {' · '}
-                  <FormattedDate date={new Date(row.original.submittedAt)} />
-                </>
-              )}
+            </span>
+            <span className="truncate text-xs text-gray-11 md:hidden">
+              {nameOf(row.original.submitterId)}
+              {' · '}
+              <FormattedDate date={new Date(row.original.submittedAt)} />
             </span>
           </div>
         );
       },
     },
-    ...(isMobile ? [] : detailColumns),
+    ...detailColumns,
     {
       accessorKey: 'actions',
-      size: canApprove ? (isMobile ? 132 : 248) : 72,
+      size: canApprove ? 248 : 72,
       header: () => <span className="sr-only">{t('Actions')}</span>,
       cell: ({ row }) => (
         <ApprovalRowActions
@@ -146,7 +141,6 @@ export function ApprovalsPage() {
           flowName={row.original.flowVersion?.displayName ?? t('Untitled')}
           canApprove={canApprove}
           canWithdraw={canWithdraw}
-          compact={isMobile}
           onView={() => viewVersion(row.original)}
         />
       ),
@@ -161,12 +155,20 @@ export function ApprovalsPage() {
           role="status"
           className="mx-4 mb-2 rounded-lg bg-gray-2 px-3 py-2 text-sm text-gray-11"
         >
-          {t(
-            'View only · Only project admins can approve or reject. You can withdraw a request.',
-          )}
+          {canWithdraw
+            ? t(
+                'View only · Only project admins can approve or reject. You can withdraw your own requests.',
+              )
+            : t('View only · Only project admins can approve or reject.')}
         </p>
       )}
-      <DataTable
+      <div
+        className={cn(
+          PHONE_HIDE_DETAIL_COLUMNS,
+          canApprove && PHONE_NARROW_ACTIONS,
+        )}
+      >
+        <DataTable
         errorStateEntity={t('approvals')}
         isError={isError}
         onRetry={refetch}
@@ -179,7 +181,8 @@ export function ApprovalsPage() {
           'This project needs approval to publish flows. Requests show up here.',
         )}
         emptyStateIcon={<ShieldCheck className="size-5 text-gray-11" />}
-      />
+        />
+      </div>
     </div>
   );
 }
@@ -189,14 +192,12 @@ function ApprovalRowActions({
   flowName,
   canApprove,
   canWithdraw,
-  compact,
   onView,
 }: {
   request: PopulatedFlowApprovalRequest;
   flowName: string;
   canApprove: boolean;
   canWithdraw: boolean;
-  compact: boolean;
   onView: () => void;
 }) {
   const [approveOpen, setApproveOpen] = useState(false);
@@ -206,7 +207,7 @@ function ApprovalRowActions({
   const { mutateAsync: withdraw } = flowApprovalsHooks.useWithdraw();
   const isOwnRequest =
     request.submitterId === authenticationSession.getCurrentUserId();
-  const showWithdraw = canWithdraw && (!canApprove || isOwnRequest);
+  const showWithdraw = canWithdraw && isOwnRequest;
 
   return (
     <div
@@ -215,7 +216,12 @@ function ApprovalRowActions({
     >
       {canApprove && (
         <>
-          <Button variant="ghost" size="sm" onClick={() => setRejectOpen(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="max-md:hidden"
+            onClick={() => setRejectOpen(true)}
+          >
             {t('Reject')}
           </Button>
           <Button
@@ -242,8 +248,11 @@ function ApprovalRowActions({
             <Eye className="size-4" />
             {t('View version')}
           </DropdownMenuItem>
-          {canApprove && compact && (
-            <DropdownMenuItem onSelect={() => setRejectOpen(true)}>
+          {canApprove && (
+            <DropdownMenuItem
+              className="md:hidden"
+              onSelect={() => setRejectOpen(true)}
+            >
               <X className="size-4" />
               {t('Reject')}
             </DropdownMenuItem>
@@ -296,6 +305,12 @@ function ApprovalRowActions({
     </div>
   );
 }
+
+// Phones: one column. Requester and time move under the name; Reject moves into ⋯.
+const PHONE_HIDE_DETAIL_COLUMNS =
+  'max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden';
+const PHONE_NARROW_ACTIONS =
+  'max-md:[&_tr>*:last-child]:w-[120px]! max-md:[&_tr>*:last-child]:min-w-[120px]! max-md:[&_tr>*:last-child]:max-w-[120px]!';
 
 function useMemberNames() {
   const { projectMembers } = projectMembersHooks.useProjectMembers();

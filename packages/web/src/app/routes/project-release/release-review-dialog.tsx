@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { CircleAlert, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FailureAlert } from '@/components/custom/failure-alert';
@@ -46,17 +47,36 @@ export function ReleaseReviewDialog({
   onApplied,
 }: ReleaseReviewDialogProps) {
   const open = request !== null;
+  // Once the user typed or changed the selection, only the dialog's buttons close it.
+  const [dirty, setDirty] = useState(false);
+  const keepOpenIfDirty = (event: Event) => {
+    if (dirty) {
+      event.preventDefault();
+    }
+  };
+  const close = () => {
+    setDirty(false);
+    onOpenChange(false);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] max-w-[600px] flex-col gap-0 p-0">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+    >
+      <DialogContent
+        className="flex max-h-[85dvh] max-w-[600px] flex-col gap-0 p-0"
+        onEscapeKeyDown={keepOpenIfDirty}
+        onInteractOutside={keepOpenIfDirty}
+      >
         {request && (
           <ReleaseReview
             key={JSON.stringify(request)}
             request={request}
             sourceName={sourceName}
             defaultName={defaultName}
-            onClose={() => onOpenChange(false)}
+            onClose={close}
             onApplied={onApplied}
+            onEdit={() => setDirty(true)}
           />
         )}
       </DialogContent>
@@ -70,17 +90,20 @@ function ReleaseReview({
   defaultName,
   onClose,
   onApplied,
+  onEdit,
 }: {
   request: DiffReleaseRequest;
   sourceName?: string;
   defaultName?: string;
   onClose: () => void;
   onApplied: () => void;
+  onEdit: () => void;
 }) {
   const {
     data: plan,
     isLoading,
     isError,
+    error: diffError,
     refetch,
   } = useQuery({
     queryKey: ['project-release-diff', request],
@@ -105,12 +128,17 @@ function ReleaseReview({
       </DialogHeader>
       {isLoading && <ReviewSkeleton />}
       {isError && (
-        <div className="px-6 pb-6">
+        <div className="flex flex-col gap-1 px-6 pb-6">
           <DataFetchErrorState
             entity={t('changes')}
             onRetry={() => refetch()}
             variant="inline"
           />
+          {apiErrors.userFacingMessage(diffError, '') && (
+            <p className="text-sm text-gray-11 break-words">
+              {apiErrors.userFacingMessage(diffError, '')}
+            </p>
+          )}
         </div>
       )}
       {plan && !hasChanges(plan) && (
@@ -132,6 +160,7 @@ function ReleaseReview({
           defaultName={defaultName}
           onClose={onClose}
           onApplied={onApplied}
+          onEdit={onEdit}
         />
       )}
     </>
@@ -144,13 +173,16 @@ function ReleaseForm({
   defaultName,
   onClose,
   onApplied,
+  onEdit,
 }: {
   plan: ProjectSyncPlan;
   request: DiffReleaseRequest;
   defaultName?: string;
   onClose: () => void;
   onApplied: () => void;
+  onEdit: () => void;
 }) {
+  const isRollback = request.type === ProjectReleaseType.ROLLBACK;
   const [name, setName] = useState(defaultName ?? '');
   const [description, setDescription] = useState('');
   const [nameError, setNameError] = useState(false);
@@ -164,12 +196,21 @@ function ReleaseForm({
     error,
   } = projectReleaseMutations.useApplyRelease({
     onSuccess: () => {
+      toast.success(isRollback ? t('Rolled back') : t('Release applied'));
       onApplied();
       onClose();
     },
   });
-  const isRollback = request.type === ProjectReleaseType.ROLLBACK;
   const allSelected = selected.size === plan.flows.length;
+  const flows = sortDeletedFirst(plan.flows, flowChange);
+  const tables = sortDeletedFirst(plan.tables, tableChange);
+  const losses = describeLosses({
+    flows: flows.filter(
+      ({ operation, change }) =>
+        change.kind === 'deleted' && selected.has(operation.flow.id),
+    ).length,
+    tables: tables.filter(({ change }) => change.kind === 'deleted').length,
+  });
 
   const submit = () => {
     const trimmed = name.trim();
@@ -227,6 +268,7 @@ function ReleaseForm({
               aria-describedby={nameError ? 'release-name-error' : undefined}
               onChange={(e) => {
                 setName(e.target.value);
+                onEdit();
                 if (nameError) {
                   setNameError(e.target.value.trim() === '');
                 }
@@ -246,10 +288,48 @@ function ReleaseForm({
             <Textarea
               id="release-description"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                onEdit();
+              }}
             />
           </div>
         </div>
+
+        {losses && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-lg bg-danger-2 px-3 py-2 text-sm text-danger-11"
+          >
+            <Trash2 className="mt-0.5 size-4 shrink-0" />
+            {isRollback
+              ? t('Rolling back deletes {items}.', { items: losses })
+              : t('This release deletes {items}.', { items: losses })}
+          </p>
+        )}
+
+        {plan.tables.length > 0 && (
+          <ChangeSection
+            title={t('Tables')}
+            meta={t('{count, plural, =1 {1 change} other {# changes}}', {
+              count: plan.tables.length,
+            })}
+            note={t('Table changes are always included.')}
+          >
+            {tables.map(({ operation, change }) => (
+              <li
+                key={operation.tableState.externalId}
+                className={cn(
+                  'flex min-h-9 items-center px-2',
+                  change.kind === 'deleted' && 'bg-danger-2',
+                )}
+              >
+                <ChangeRow {...change} />
+              </li>
+            ))}
+          </ChangeSection>
+        )}
 
         {plan.flows.length > 0 && (
           <ChangeSection
@@ -261,9 +341,16 @@ function ReleaseForm({
             action={
               <label className="flex items-center gap-2 text-sm text-gray-11">
                 <Checkbox
-                  checked={allSelected}
+                  checked={
+                    allSelected
+                      ? true
+                      : selected.size > 0
+                      ? 'indeterminate'
+                      : false
+                  }
                   onCheckedChange={(checked) => {
                     setSelectionError(false);
+                    onEdit();
                     setSelected(
                       new Set(
                         checked ? plan.flows.map((op) => op.flow.id) : [],
@@ -275,13 +362,21 @@ function ReleaseForm({
               </label>
             }
           >
-            {plan.flows.map((operation) => (
+            {flows.map(({ operation, change }) => (
               <li key={operation.flow.id}>
-                <label className="flex min-h-9 cursor-pointer items-center gap-3 px-2 hover:bg-gray-2">
+                <label
+                  className={cn(
+                    'flex min-h-9 cursor-pointer items-center gap-3 px-2',
+                    change.kind === 'deleted'
+                      ? 'bg-danger-2 hover:bg-danger-3'
+                      : 'hover:bg-gray-2',
+                  )}
+                >
                   <Checkbox
                     checked={selected.has(operation.flow.id)}
                     onCheckedChange={(checked) => {
                       setSelectionError(false);
+                      onEdit();
                       const next = new Set(selected);
                       if (checked) {
                         next.add(operation.flow.id);
@@ -291,27 +386,8 @@ function ReleaseForm({
                       setSelected(next);
                     }}
                   />
-                  <ChangeRow {...flowChange(operation)} />
+                  <ChangeRow {...change} />
                 </label>
-              </li>
-            ))}
-          </ChangeSection>
-        )}
-
-        {plan.tables.length > 0 && (
-          <ChangeSection
-            title={t('Tables')}
-            meta={t('{count, plural, =1 {1 change} other {# changes}}', {
-              count: plan.tables.length,
-            })}
-            note={t('Table changes are always included.')}
-          >
-            {plan.tables.map((operation) => (
-              <li
-                key={operation.tableState.externalId}
-                className="flex min-h-9 items-center px-2"
-              >
-                <ChangeRow {...tableChange(operation)} />
               </li>
             ))}
           </ChangeSection>
@@ -373,8 +449,12 @@ function ReleaseForm({
           <Button type="button" variant="outline" onClick={onClose}>
             {t('Cancel')}
           </Button>
-          <Button type="submit" loading={isPending}>
-            {isRollback ? t('Roll back') : t('Apply release')}
+          <Button
+            type="submit"
+            loading={isPending}
+            variant={losses ? 'destructive' : 'default'}
+          >
+            {submitLabel({ isRollback, losses })}
           </Button>
         </DialogFooter>
       </div>
@@ -467,6 +547,57 @@ function reviewTitle({
     case ProjectReleaseType.ROLLBACK:
       return t('Roll back to "{name}"?', { name: defaultName ?? '' });
   }
+}
+
+function submitLabel({
+  isRollback,
+  losses,
+}: {
+  isRollback: boolean;
+  losses: string | null;
+}) {
+  if (!losses) {
+    return isRollback ? t('Roll back') : t('Apply release');
+  }
+  return isRollback
+    ? t('Roll back · deletes {items}', { items: losses })
+    : t('Apply release · deletes {items}', { items: losses });
+}
+
+function describeLosses({
+  flows,
+  tables,
+}: {
+  flows: number;
+  tables: number;
+}): string | null {
+  if (flows > 0 && tables > 0) {
+    return t(
+      '{flows, plural, =1 {1 flow} other {# flows}} and {tables, plural, =1 {1 table} other {# tables}}',
+      { flows, tables },
+    );
+  }
+  if (flows > 0) {
+    return t('{count, plural, =1 {1 flow} other {# flows}}', { count: flows });
+  }
+  if (tables > 0) {
+    return t('{count, plural, =1 {1 table} other {# tables}}', {
+      count: tables,
+    });
+  }
+  return null;
+}
+
+const KIND_ORDER: Record<ChangeKind, number> = {
+  deleted: 0,
+  changed: 1,
+  new: 2,
+};
+
+function sortDeletedFirst<T>(operations: T[], toChange: (op: T) => Change) {
+  return operations
+    .map((operation) => ({ operation, change: toChange(operation) }))
+    .sort((a, b) => KIND_ORDER[a.change.kind] - KIND_ORDER[b.change.kind]);
 }
 
 function hasChanges(plan: ProjectSyncPlan) {

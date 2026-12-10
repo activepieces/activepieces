@@ -244,7 +244,7 @@ const ImportTableForm = ({
                 t(
                   'Any records after the limit ({maxRecords} records) will be ignored',
                   {
-                    maxRecords,
+                    maxRecords: maxRecords.toLocaleString(),
                   },
                 ),
               ].join('\n\n');
@@ -259,7 +259,7 @@ const ImportTableForm = ({
                 t(
                   'Any records after the limit ({maxRecords} records) will be ignored',
                   {
-                    maxRecords,
+                    maxRecords: maxRecords.toLocaleString(),
                   },
                 ),
               ].join('\n\n');
@@ -276,7 +276,7 @@ const ImportTableForm = ({
                 t(
                   'Any records after the limit ({maxRecords} records) will be ignored',
                   {
-                    maxRecords,
+                    maxRecords: maxRecords.toLocaleString(),
                   },
                 ),
               ].join('\n\n');
@@ -284,12 +284,14 @@ const ImportTableForm = ({
 
             return [
               t('Import a table from JSON or add records from CSV'),
-              t('**JSON:** Creates a new table with fields and data'),
+              tableId
+                ? t("**JSON:** Replaces this table's fields and records")
+                : t('**JSON:** Creates a new table with fields and data'),
               t('**CSV:** Adds records to an existing table'),
               t(
                 'Any records after the limit ({maxRecords} records) will be ignored',
                 {
-                  maxRecords,
+                  maxRecords: maxRecords.toLocaleString(),
                 },
               ),
             ].join('\n\n');

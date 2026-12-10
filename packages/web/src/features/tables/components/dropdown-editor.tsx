@@ -42,7 +42,7 @@ const DropdownEditor = () => {
     >
       <SearchableSelect
         variant="ghost"
-        triggerClassName="rounded-none px-2 font-normal [&>svg]:opacity-0 group-hover:[&>svg]:opacity-50"
+        triggerClassName="h-full rounded-none px-2 font-normal [&>svg]:opacity-0 group-hover:[&>svg]:opacity-50"
         onClose={() => {
           setIsEditing(false);
         }}

@@ -7,15 +7,18 @@ import { cn } from '@/lib/utils';
 import { Row } from '../types/types';
 
 export function SelectHeaderCell() {
-  const { isRowSelected, onRowSelectionChange } = useHeaderRowSelection();
+  const { isRowSelected, isIndeterminate, onRowSelectionChange } =
+    useHeaderRowSelection();
 
   return (
     <div className={cn('flex items-center justify-start h-full pl-4')}>
       <Checkbox
         aria-label={t('Select all records')}
-        checked={Boolean(isRowSelected)}
+        checked={
+          isRowSelected ? true : isIndeterminate ? 'indeterminate' : false
+        }
         onCheckedChange={(checked) => {
-          onRowSelectionChange({ checked: Boolean(checked) });
+          onRowSelectionChange({ checked: checked === true });
         }}
       />
     </div>

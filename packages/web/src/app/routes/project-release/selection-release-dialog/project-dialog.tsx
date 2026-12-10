@@ -50,9 +50,7 @@ function ProjectSelectionForm({
   const options = (projects ?? [])
     .filter((project) => project.id !== projectId)
     .map((project) => ({ label: project.displayName, value: project.id }));
-  const [selected, setSelected] = useState<string | null>(
-    options[0]?.value ?? null,
-  );
+  const [selected, setSelected] = useState<string | null>(null);
   const [showError, setShowError] = useState(false);
 
   return (
@@ -82,12 +80,12 @@ function ProjectSelectionForm({
             setShowError(false);
           }}
           value={selected ?? undefined}
-          placeholder={t('Search projects...')}
+          placeholder={t('Choose a project')}
           options={options}
         />
         {showError && (
           <p className="text-sm text-danger-11">
-            {t('Please select a project')}
+            {t('Choose the project to copy from.')}
           </p>
         )}
       </div>

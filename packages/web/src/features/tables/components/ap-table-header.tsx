@@ -356,6 +356,7 @@ export function ApTableHeader({
           { count: records.length },
         )}
         buttonText={t('Delete table')}
+        confirmText={tableName}
         mutationFn={async () => {
           await tablesApi.delete(table.id);
           onBack();

@@ -4686,7 +4686,6 @@
   "Publish, stays off": "Publish, stays off",
   "Requested by": "Requested by",
   "Requested": "Requested",
-  "View only · Only project admins can approve or reject. You can withdraw a request.": "View only · Only project admins can approve or reject. You can withdraw a request.",
   "approvals": "approvals",
   "No requests waiting": "No requests waiting",
   "This project needs approval to publish flows. Requests show up here.": "This project needs approval to publish flows. Requests show up here.",
@@ -4979,5 +4978,18 @@
   "Disconnect Git repository": "Disconnect Git repository",
   "Releases in this project stop syncing with {repository}. Flows in this project are not changed.": "Releases in this project stop syncing with {repository}. Flows in this project are not changed.",
   "Back to {project}": "Back to {project}",
-  "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share."
+  "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share.",
+  "View only · Only project admins can approve or reject. You can withdraw your own requests.": "View only · Only project admins can approve or reject. You can withdraw your own requests.",
+  "View only · Only project admins can approve or reject.": "View only · Only project admins can approve or reject.",
+  "Rolling back deletes {items}.": "Rolling back deletes {items}.",
+  "This release deletes {items}.": "This release deletes {items}.",
+  "Roll back · deletes {items}": "Roll back · deletes {items}",
+  "Apply release · deletes {items}": "Apply release · deletes {items}",
+  "{flows, plural, =1 {1 flow} other {# flows}} and {tables, plural, =1 {1 table} other {# tables}}": "{flows, plural, =1 {1 flow} other {# flows}} and {tables, plural, =1 {1 table} other {# tables}}",
+  "{count, plural, =1 {1 table} other {# tables}}": "{count, plural, =1 {1 table} other {# tables}}",
+  "Rolled back": "Rolled back",
+  "Release applied": "Release applied",
+  "Choose a project": "Choose a project",
+  "Choose the project to copy from.": "Choose the project to copy from.",
+  "**JSON:** Replaces this table's fields and records": "**JSON:** Replaces this table's fields and records"
 }
