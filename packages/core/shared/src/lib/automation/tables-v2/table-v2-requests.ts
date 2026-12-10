@@ -3,11 +3,12 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_OPTION_LIMITS } from './table-v2'
+import { TABLE_V2_OPTION_LIMITS, TableV2Record } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
 const Name = z.string().trim().min(1, formErrors.required)
+const RecordFields = z.record(z.string(), z.unknown())
 const OptionValue = z.string()
     .trim()
     .min(1, formErrors.required)
@@ -86,6 +87,48 @@ export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
 ])
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
+
+export const ListTableV2RecordsRequest = TableV2ProjectQuery.extend({
+    limit: z.coerce.number().optional(),
+})
+
+export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>
+
+export const InsertTableV2RecordsRequest = z.object({
+    records: z.array(z.object({ fields: RecordFields })),
+    typecast: z.boolean().optional(),
+})
+
+export type InsertTableV2RecordsRequest = z.infer<typeof InsertTableV2RecordsRequest>
+
+export const InsertTableV2RecordsResponse = z.object({
+    records: z.array(TableV2Record),
+})
+
+export type InsertTableV2RecordsResponse = z.infer<typeof InsertTableV2RecordsResponse>
+
+export const UpdateTableV2RecordsRequest = z.object({
+    records: z.array(z.object({ id: z.string(), fields: RecordFields })),
+    typecast: z.boolean().optional(),
+})
+
+export type UpdateTableV2RecordsRequest = z.infer<typeof UpdateTableV2RecordsRequest>
+
+export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
+
+export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
+
+export const DeleteTableV2RecordsRequest = z.object({
+    ids: z.array(z.string()),
+})
+
+export type DeleteTableV2RecordsRequest = z.infer<typeof DeleteTableV2RecordsRequest>
+
+export const DeleteTableV2RecordsResponse = z.object({
+    records: z.array(z.object({ id: z.string(), deleted: z.literal(true) })),
+})
+
+export type DeleteTableV2RecordsResponse = z.infer<typeof DeleteTableV2RecordsResponse>
 
 export const CreateTableV2WebhookRequest = z.object({
     events: z.array(z.enum(TableWebhookEventType)).min(1, formErrors.atLeastOne),

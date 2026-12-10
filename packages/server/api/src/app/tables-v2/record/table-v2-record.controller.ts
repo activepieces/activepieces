@@ -1,0 +1,120 @@
+import { SeekPage } from '@activepieces/core-utils'
+import { DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
+import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
+import { StatusCodes } from 'http-status-codes'
+import { z } from 'zod'
+import { tableV2Security } from '../table-v2-security'
+import { tableV2RecordService } from './table-v2-record.service'
+
+export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
+    app.get('/', ListRequest, async (request) => {
+        return tableV2RecordService.list({ projectId: request.projectId, tableExternalId: request.params.tableExternalId, limit: request.query.limit })
+    })
+
+    app.post('/update', UpdateRequest, async (request) => {
+        const { records } = await tableV2RecordService.update({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            records: request.body.records,
+            typecast: request.body.typecast ?? false,
+            log: request.log,
+        })
+        return { records }
+    })
+
+    app.post('/', InsertRequest, async (request, reply) => {
+        const records = await tableV2RecordService.insert({
+            projectId: request.projectId,
+            platformId: request.principal.platform.id,
+            tableExternalId: request.params.tableExternalId,
+            records: request.body.records,
+            typecast: request.body.typecast ?? false,
+            log: request.log,
+        })
+        return reply.status(StatusCodes.CREATED).send({ records })
+    })
+
+    app.delete('/', DeleteRequest, async (request) => {
+        const deletedIds = await tableV2RecordService.delete({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            recordIds: request.body.ids,
+            log: request.log,
+        })
+        return { records: deletedIds.map((id) => ({ id, deleted: true as const })) }
+    })
+
+    app.get('/:recordId', GetRequest, async (request) => {
+        return tableV2RecordService.getOne({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            recordId: request.params.recordId,
+        })
+    })
+}
+
+const TableParams = z.object({ tableExternalId: z.string() })
+const RecordParams = TableParams.extend({ recordId: z.string() })
+
+const ListRequest = {
+    config: { security: tableV2Security.read() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'List the records of a v2 Table, oldest first',
+        params: TableParams,
+        querystring: ListTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: SeekPage(TableV2Record) },
+    },
+}
+
+const UpdateRequest = {
+    config: { security: tableV2Security.write() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Update the given Fields of 1 to 200 records, in one transaction. An unknown record id writes nothing and gives 404. Returns every record, in no fixed order; list the records to read them in order.',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: UpdateTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: UpdateTableV2RecordsResponse },
+    },
+}
+
+const InsertRequest = {
+    config: { security: tableV2Security.write() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Add 1 to 200 records to a v2 Table, in one transaction',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: InsertTableV2RecordsRequest,
+        response: { [StatusCodes.CREATED]: InsertTableV2RecordsResponse },
+    },
+}
+
+const GetRequest = {
+    config: { security: tableV2Security.read() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Get one record of a v2 Table',
+        params: RecordParams,
+        querystring: TableV2ProjectQuery,
+        response: { [StatusCodes.OK]: TableV2Record },
+    },
+}
+
+const DeleteRequest = {
+    config: { security: tableV2Security.write() },
+    schema: {
+        tags: ['tables-v2'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        description: 'Delete 1 to 200 records by id. Ids that do not exist are skipped.',
+        params: TableParams,
+        querystring: TableV2ProjectQuery,
+        body: DeleteTableV2RecordsRequest,
+        response: { [StatusCodes.OK]: DeleteTableV2RecordsResponse },
+    },
+}
