@@ -193,9 +193,7 @@ export default function PlatformConnectionsPage() {
           icon={Activity}
         />
       ),
-      cell: ({ row }) => (
-        <ConnectionStatus status={row.original.status} />
-      ),
+      cell: ({ row }) => <ConnectionStatus status={row.original.status} />,
     },
     {
       accessorKey: 'scope',

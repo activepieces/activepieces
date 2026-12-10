@@ -55,9 +55,9 @@ import {
 import { formUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
-import { cn } from '@/lib/utils';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
+import { cn } from '@/lib/utils';
 
 import {
   ShareConnectionConfirm,
@@ -250,152 +250,152 @@ function CreateOrEditConnectionSection({
         />
       )}
       <div className={cn('contents', confirmingShare && 'hidden')}>
-      <ConnectionDialogHeader
-        piece={piece}
-        reconnectConnection={reconnectConnection}
-      />
-      <Form {...form}>
-        <form
-          className="flex min-h-0 flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onPrimary();
-          }}
-        >
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-1 py-1">
-            {selectedAuth.authProperty.description && (
-              <div className="text-sm text-gray-11">
-                <ApMarkdown
-                  markdown={selectedAuth.authProperty.description}
-                  variables={{
-                    redirectUrl: redirectUrl ?? '',
-                    platformId: authenticationSession.getPlatformId() ?? '',
-                    projectId: authenticationSession.getProjectId() ?? '',
-                    frontendUrl: oidcIssuerUrl,
-                    frontendHost: oidcIssuerHost,
-                  }}
-                />
-              </div>
-            )}
-            {showNameField && (
-              <FormField
-                name="request.displayName"
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem className="flex flex-col gap-2">
-                    <FormLabel htmlFor="displayName" showRequiredIndicator>
-                      {t('Connection name')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input {...field} id="displayName" type="text" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-            {isGlobalConnection && isNil(reconnectConnection) && (
-              <>
-                <ProjectSelector
-                  control={form.control}
-                  name="request.projectIds"
-                />
+        <ConnectionDialogHeader
+          piece={piece}
+          reconnectConnection={reconnectConnection}
+        />
+        <Form {...form}>
+          <form
+            className="flex min-h-0 flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onPrimary();
+            }}
+          >
+            <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-1 py-1">
+              {selectedAuth.authProperty.description && (
+                <div className="text-sm text-gray-11">
+                  <ApMarkdown
+                    markdown={selectedAuth.authProperty.description}
+                    variables={{
+                      redirectUrl: redirectUrl ?? '',
+                      platformId: authenticationSession.getPlatformId() ?? '',
+                      projectId: authenticationSession.getProjectId() ?? '',
+                      frontendUrl: oidcIssuerUrl,
+                      frontendHost: oidcIssuerHost,
+                    }}
+                  />
+                </div>
+              )}
+              {showNameField && (
                 <FormField
+                  name="request.displayName"
                   control={form.control}
-                  name="request.preSelectForNewProjects"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center gap-3">
-                      <Checkbox
-                        id="preSelectForNewProjects"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                      <Label
-                        htmlFor="preSelectForNewProjects"
-                        className="cursor-pointer"
-                      >
-                        {t('Include by default in new projects')}
-                      </Label>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="request.externalId"
                   render={({ field }) => (
                     <FormItem className="flex flex-col gap-2">
-                      <FormLabel>{t('External ID')}</FormLabel>
-                      <Input {...field} />
+                      <FormLabel htmlFor="displayName" showRequiredIndicator>
+                        {t('Connection name')}
+                      </FormLabel>
+                      <FormControl>
+                        <Input {...field} id="displayName" type="text" />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              </>
-            )}
-            {hasSecretFields(selectedAuth) && (
-              <SecretManagerFormControl
-                state={secretManager}
-                onChange={setSecretManager}
-                error={managerError}
-              />
-            )}
-            <SecretManagerProvider state={secretManager}>
-              <div className="flex flex-col gap-4">
-                <ConnectionSettings
-                  selectedAuth={selectedAuth}
-                  piece={piece}
-                  signInRef={signInRef}
-                  onSignedIn={save}
+              )}
+              {isGlobalConnection && isNil(reconnectConnection) && (
+                <>
+                  <ProjectSelector
+                    control={form.control}
+                    name="request.projectIds"
+                  />
+                  <FormField
+                    control={form.control}
+                    name="request.preSelectForNewProjects"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center gap-3">
+                        <Checkbox
+                          id="preSelectForNewProjects"
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                        <Label
+                          htmlFor="preSelectForNewProjects"
+                          className="cursor-pointer"
+                        >
+                          {t('Include by default in new projects')}
+                        </Label>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="request.externalId"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col gap-2">
+                        <FormLabel>{t('External ID')}</FormLabel>
+                        <Input {...field} />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
+              {hasSecretFields(selectedAuth) && (
+                <SecretManagerFormControl
+                  state={secretManager}
+                  onChange={setSecretManager}
+                  error={managerError}
                 />
-              </div>
-            </SecretManagerProvider>
-          </div>
-          {waitingForPopup && !errorMessage && (
-            <p role="status" className="px-1 text-sm text-gray-11">
-              {t('Finish signing in the pop-up window.')}
-            </p>
-          )}
-          {errorMessage && (
-            <FormError
-              formMessageId="create-connection-server-error-message"
-              className="px-1 text-left"
-              role="alert"
-            >
-              {errorMessage}
-            </FormError>
-          )}
-          <DialogFooter className="mt-0 px-1 sm:items-center">
-            {alternatives.length > 0 && (
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto px-0 sm:mr-auto"
-                onClick={() =>
-                  alternatives.length === 1
-                    ? onSwitchAuth(alternatives[0].value)
-                    : onShowAllMethods()
-                }
-              >
-                {alternatives.length === 1
-                  ? alternatives[0].switchLabel
-                  : t('Use another sign-in method')}
-              </Button>
+              )}
+              <SecretManagerProvider state={secretManager}>
+                <div className="flex flex-col gap-4">
+                  <ConnectionSettings
+                    selectedAuth={selectedAuth}
+                    piece={piece}
+                    signInRef={signInRef}
+                    onSignedIn={save}
+                  />
+                </div>
+              </SecretManagerProvider>
+            </div>
+            {waitingForPopup && !errorMessage && (
+              <p role="status" className="px-1 text-sm text-gray-11">
+                {t('Finish signing in the pop-up window.')}
+              </p>
             )}
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                {t('Cancel')}
+            {errorMessage && (
+              <FormError
+                formMessageId="create-connection-server-error-message"
+                className="px-1 text-left"
+                role="alert"
+              >
+                {errorMessage}
+              </FormError>
+            )}
+            <DialogFooter className="mt-0 px-1 sm:items-center">
+              {alternatives.length > 0 && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto px-0 sm:mr-auto"
+                  onClick={() =>
+                    alternatives.length === 1
+                      ? onSwitchAuth(alternatives[0].value)
+                      : onShowAllMethods()
+                  }
+                >
+                  {alternatives.length === 1
+                    ? alternatives[0].switchLabel
+                    : t('Use another sign-in method')}
+                </Button>
+              )}
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  {t('Cancel')}
+                </Button>
+              </DialogClose>
+              <Button
+                type="submit"
+                loading={startingSignIn || isPending}
+                {...adminControl(AdminControl.CONNECTIONS_CONNECTION_SUBMIT)}
+              >
+                {primaryLabel}
               </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              loading={startingSignIn || isPending}
-              {...adminControl(AdminControl.CONNECTIONS_CONNECTION_SUBMIT)}
-            >
-              {primaryLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </Form>
+            </DialogFooter>
+          </form>
+        </Form>
       </div>
     </>
   );
