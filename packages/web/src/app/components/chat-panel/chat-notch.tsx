@@ -11,18 +11,22 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { cn } from '@/lib/utils';
 
 import { NOTCH, NOTCH_BOX, NOTCH_FILLET } from './chat-notch-geometry';
+import { useChatSheet } from './chat-window';
 import { useNotchShown } from './use-notch-shown';
 
 export function ChatNotch({ className }: { className?: string }) {
   const hidden = !useNotchShown();
   const needsYou = useChatPanel((s) => s.gateOpen);
+  const phone = windowSizeHooks.useIsPhone();
+  const sheet = useChatSheet();
   return (
     <div
       className={cn(
-        'pointer-events-none absolute z-10 size-25 max-md:hidden',
+        'pointer-events-none absolute z-10 size-25',
         className,
       )}
     >
@@ -52,7 +56,9 @@ export function ChatNotch({ className }: { className?: string }) {
               aria-keyshortcuts="Meta+J Control+J"
               aria-hidden={hidden || undefined}
               tabIndex={hidden ? -1 : 0}
-              onClick={() => useChatPanel.getState().setOpen(true)}
+              onClick={() =>
+                phone ? sheet.show() : useChatPanel.getState().setOpen(true)
+              }
               className={cn(
                 'group absolute bottom-0 left-0 flex size-12 items-start justify-start rounded-md pt-3.25 pl-3 text-gray-12 outline-hidden transition-[opacity,scale] ease-(--ease-ap-out) focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset motion-reduce:transition-opacity',
                 hidden

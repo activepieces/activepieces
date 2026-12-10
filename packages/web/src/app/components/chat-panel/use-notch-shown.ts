@@ -24,7 +24,9 @@ function useNotchShown(): boolean {
   const phone = windowSizeHooks.useIsPhone();
   const waiting = useChatPanel((s) => s.gateOpen);
   const noSidebar = useNoSidebar();
-  return chatOn && !phone && chatWidth === 'closed' && (waiting || noSidebar);
+  // On phones the sidebar's top bar already holds the chat button.
+  const wanted = phone ? noSidebar : waiting || noSidebar;
+  return chatOn && chatWidth === 'closed' && wanted;
 }
 
 export { useNotchShown, useNoSidebar };
