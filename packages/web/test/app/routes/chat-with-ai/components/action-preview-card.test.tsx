@@ -62,13 +62,13 @@ describe('ActionPreviewCard footer', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Delete 12' })
+        .getByRole('button', { name: 'Delete row (12)' })
         .getAttribute('data-variant'),
     ).toBe('destructive');
   });
 
   it.each([
-    [12, 'Create 12'],
+    [12, 'Create row (12)'],
     [1, 'Create row'],
   ])('labels a batch of %s as "%s"', (batchCount, label) => {
     renderCard({
@@ -78,6 +78,16 @@ describe('ActionPreviewCard footer', () => {
     });
 
     expect(screen.getByRole('button', { name: label })).toBeTruthy();
+  });
+
+  it('falls back to verb and count when the action name does not fit', () => {
+    renderCard({
+      actionDisplayName: 'Create row in the quarterly planning sheet',
+      isBatch: true,
+      batchCount: 12,
+    });
+
+    expect(screen.getByRole('button', { name: 'Create 12' })).toBeTruthy();
   });
 });
 

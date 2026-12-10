@@ -47,7 +47,9 @@ export const AgentChatView = ({
         className={cn(
           SLIDING_ASIDE,
           'border-r',
-          conversationsOpen ? 'w-[260px]' : 'w-12',
+          conversationsOpen
+            ? 'w-[260px] max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:z-10 max-sm:border-r-0 max-sm:bg-panel max-sm:shadow-over'
+            : 'w-12',
         )}
       >
         {conversationsOpen ? (
@@ -70,7 +72,12 @@ export const AgentChatView = ({
               <ChatHistoryList
                 agentId={agent.id}
                 selectedId={openedConversationId ?? null}
-                onSelect={onSelectConversation}
+                onSelect={(conversationId) => {
+                  onSelectConversation(conversationId);
+                  if (window.matchMedia(NARROW_QUERY).matches) {
+                    onCollapseConversations();
+                  }
+                }}
                 onCurrentDeleted={onNewConversation}
               />
             </div>
@@ -144,4 +151,5 @@ function IconButton({
   );
 }
 
+const NARROW_QUERY = '(max-width: 639px)';
 const SLIDING_ASIDE = 'shrink-0 overflow-hidden border-gray-6';

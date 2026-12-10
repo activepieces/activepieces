@@ -3,13 +3,15 @@ import { t } from 'i18next';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 
-import { ChatComposer } from './chat-composer';
+import { ChatComposer, ComposerHandle } from './chat-composer';
 
 export function StartChatComposer({
+  ref,
   placeholder,
   autoFocus,
   toPrompt,
 }: {
+  ref?: React.Ref<ComposerHandle>;
   placeholder?: string;
   autoFocus?: boolean;
   toPrompt?: (text: string) => string;
@@ -18,6 +20,7 @@ export function StartChatComposer({
   if (!chatOn) return null;
   return (
     <ChatComposer
+      ref={ref}
       isStreaming={false}
       autoFocus={autoFocus}
       placeholder={placeholder ?? t('Ask, build, or run a task...')}

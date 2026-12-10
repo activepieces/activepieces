@@ -159,7 +159,9 @@ function approveButton(preview: ActionPreviewEvent): {
   const fits = knownVerb && title.length <= MAX_VERB_LENGTH;
   return {
     label:
-      count > 1
+      count > 1 && fits
+        ? t('{action} ({count})', { action: title, count })
+        : count > 1
         ? t('{verb} {count}', { verb, count })
         : fits
         ? title

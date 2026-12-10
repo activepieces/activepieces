@@ -369,7 +369,7 @@ function HistoryRow({
         <span className="min-w-0 flex-1">{title}</span>
       </TextWithTooltip>
       <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums">
-        <RowStatus conversation={conversation} indicator={indicator} />
+        <ChatRowStatus conversation={conversation} indicator={indicator} />
       </span>
     </Button>
   );
@@ -428,7 +428,7 @@ function HistoryRow({
   );
 }
 
-function RowStatus({
+export function ChatRowStatus({
   conversation,
   indicator,
 }: {

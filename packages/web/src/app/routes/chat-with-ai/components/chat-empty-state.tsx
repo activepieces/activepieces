@@ -1,7 +1,8 @@
+import { Permission } from '@activepieces/core-utils';
 import { PersonalizationUseCase, TemplateType } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowUp, PenLine, Sparkles } from 'lucide-react';
 import { ReactNode } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
@@ -25,7 +26,10 @@ import {
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
-import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
+import {
+  useAuthorization,
+  useIsPlatformAdmin,
+} from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
@@ -84,33 +88,41 @@ function StartingPoints({
   const onResource = RESOURCE_PAGES.some(
     (pattern) => matchPath({ path: pattern, end: false }, pathname) !== null,
   );
+  const canBuild = useAuthorization().checkAccess(Permission.WRITE_FLOW);
   const personalization = usePersonalization({ enabled: !incognito });
-  const templates = useStarterTemplates({ enabled: !onAdminPage });
+  const templates = useStarterTemplates({ enabled: !onAdminPage && canBuild });
   const name = user?.firstName;
   const items = startingItems({
     onAdminPage,
     onResource,
+    canBuild,
     researched: personalization.useCases ?? null,
     templates: templates.data ?? [],
   });
-  const loading = !onAdminPage && templates.isLoading;
+  const loading = !onAdminPage && canBuild && templates.isLoading;
+  const iconSlot = cn(
+    ICON_SLOT,
+    items.some((item) => item.pieces.length > 1) ? 'w-14' : 'w-4',
+  );
 
   return (
     <div className="flex min-h-full flex-col justify-end px-3 pt-8 pb-4 @chat-sm/chat:px-6">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <h1 className="text-base font-semibold text-balance text-gray-12 @chat-md/chat:text-2xl @chat-md/chat:tracking-tight">
+        <h2 className="text-base font-semibold text-balance text-gray-12 @chat-md/chat:text-2xl @chat-md/chat:tracking-tight">
           {incognito
             ? t('Private Chat')
             : name
             ? t('Hi {name}, what can I help with?', { name })
             : t('What can I help with?')}
-        </h1>
+        </h2>
         {!incognito && (
           <ul aria-label={t('Starting points')} className="flex flex-col">
             {loading
               ? SKELETON_ROWS.map((width) => (
                   <li key={width} className="flex h-10 items-center gap-3 px-3">
-                    <Skeleton className="size-4 shrink-0 rounded-sm" />
+                    <span className={cn(ICON_SLOT, 'w-4')}>
+                      <Skeleton className="size-4 rounded-sm" />
+                    </span>
                     <Skeleton className={cn('h-3.5', width)} />
                   </li>
                 ))
@@ -118,6 +130,7 @@ function StartingPoints({
                   <li key={item.key}>
                     <StartingPointRow
                       item={item}
+                      iconSlot={iconSlot}
                       onClick={() =>
                         item.kind === 'build'
                           ? onFill(item.prompt)
@@ -135,9 +148,11 @@ function StartingPoints({
 
 function StartingPointRow({
   item,
+  iconSlot,
   onClick,
 }: {
   item: StartingItem;
+  iconSlot: string;
   onClick: () => void;
 }) {
   return (
@@ -146,24 +161,38 @@ function StartingPointRow({
       onClick={onClick}
       className="flex h-10 w-full items-center justify-start gap-3 px-3 text-left font-normal text-gray-12 hover:bg-gray-3"
     >
-      <StartingPointIcon pieces={item.pieces} />
+      <StartingPointIcon pieces={item.pieces} className={iconSlot} />
       <TextWithTooltip tooltipMessage={item.title}>
         <span className="min-w-0 flex-1 truncate">{item.title}</span>
       </TextWithTooltip>
-      <ArrowUpRight aria-hidden className="size-4 shrink-0 text-gray-11" />
+      {item.kind === 'build' ? (
+        <PenLine aria-hidden className="size-4 shrink-0 text-gray-11" />
+      ) : (
+        <ArrowUp aria-hidden className="size-4 shrink-0 text-gray-11" />
+      )}
     </Button>
   );
 }
 
-function StartingPointIcon({ pieces }: { pieces: string[] }) {
+function StartingPointIcon({
+  pieces,
+  className,
+}: {
+  pieces: string[];
+  className: string;
+}) {
   const { summaries } = piecesHooks.usePieceSummariesByNames({
     names: pieces,
   });
   if (summaries.length === 0) {
-    return <Sparkles aria-hidden className="size-4 shrink-0 text-gray-11" />;
+    return (
+      <span className={className}>
+        <Sparkles aria-hidden className="size-4 text-gray-11" />
+      </span>
+    );
   }
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <span className={className}>
       {summaries.slice(0, MAX_LOGOS).map((piece) => (
         <span
           key={piece.name}
@@ -200,16 +229,20 @@ function useStarterTemplates({ enabled }: { enabled: boolean }) {
 function startingItems({
   onAdminPage,
   onResource,
+  canBuild,
   researched,
   templates,
 }: {
   onAdminPage: boolean;
   onResource: boolean;
+  canBuild: boolean;
   researched: PersonalizationUseCase[] | null;
   templates: StarterTemplate[];
 }): StartingItem[] {
   const base: StartingItem[] = onAdminPage
     ? adminSuggestions()
+    : !canBuild
+    ? viewerSuggestions()
     : researched && researched.length > 0
     ? researched.map((card) => ({
         key: card.id,
@@ -251,6 +284,20 @@ function adminSuggestions(): StartingItem[] {
     t("Who hasn't signed in for 30 days?"),
     t('Rename the Marketing project'),
     t('What can an operator do?'),
+  ].map((text) => ({
+    key: text,
+    title: text,
+    prompt: text,
+    kind: 'ask',
+    pieces: [],
+  }));
+}
+
+function viewerSuggestions(): StartingItem[] {
+  return [
+    t('Why did my last run fail?'),
+    t('Which flows ran the most this week?'),
+    t('What does each flow in this project do?'),
   ].map((text) => ({
     key: text,
     title: text,
@@ -368,6 +415,7 @@ export function MessageSkeletons() {
 
 const STARTER_COUNT = 3;
 const MAX_LOGOS = 3;
+const ICON_SLOT = 'flex shrink-0 items-center gap-1';
 const SKELETON_ROWS = ['w-2/3', 'w-1/2', 'w-3/5'];
 
 const RESOURCE_PAGES = [

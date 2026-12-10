@@ -48,10 +48,11 @@ vi.mock('@/features/templates/api/templates-api', () => ({
   templatesApi: { list: templates.list },
 }));
 
-const role = vi.hoisted(() => ({ admin: true }));
+const role = vi.hoisted(() => ({ admin: true, canWriteFlows: true }));
 
 vi.mock('@/hooks/authorization-hooks', () => ({
   useIsPlatformAdmin: () => role.admin,
+  useAuthorization: () => ({ checkAccess: () => role.canWriteFlows }),
 }));
 
 vi.mock('@/app/routes/chat-with-ai/components/onboarding-welcome', () => ({
@@ -66,6 +67,7 @@ describe('ChatEmptyState', () => {
   afterEach(() => {
     cleanup();
     role.admin = true;
+    role.canWriteFlows = true;
   });
 
   it('shows onboarding on wide chats and the starting points on narrow ones', async () => {
@@ -110,6 +112,26 @@ describe('ChatEmptyState', () => {
     expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
   });
 
+  it('offers viewers questions they can ask, never a build, and sends them', async () => {
+    role.canWriteFlows = false;
+    templates.list.mockClear();
+    templates.list.mockResolvedValue({
+      data: [{ name: 'Leads to Slack', summary: 's', pieces: [] }],
+    });
+    const { onFill, onSend } = renderEmptyState({
+      onboarding: false,
+      path: '/projects/p1/flows',
+    });
+
+    fireEvent.click(await screen.findByText('Why did my last run fail?'));
+
+    expect(onSend).toHaveBeenCalledWith('Why did my last run fail?');
+    expect(onFill).not.toHaveBeenCalled();
+    expect(screen.queryByText('Leads to Slack')).toBeNull();
+    expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
+    expect(templates.list).not.toHaveBeenCalled();
+  });
+
   it('falls back to general suggestions when there are no templates', async () => {
     renderEmptyState({ onboarding: false, path: '/projects/p1/flows' });
 
@@ -128,6 +150,7 @@ function renderEmptyState({
   path?: string;
 }) {
   const onFill = vi.fn();
+  const onSend = vi.fn();
   render(
     <QueryClientProvider
       client={
@@ -138,13 +161,13 @@ function renderEmptyState({
         <ChatEmptyState
           incognito={false}
           onboarding={onboarding}
-          onSend={vi.fn()}
+          onSend={onSend}
           onFill={onFill}
         />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { onFill };
+  return { onFill, onSend };
 }
 
 describe('SetupRequiredState', () => {

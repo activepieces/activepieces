@@ -8,6 +8,9 @@ vi.mock('i18next', () => ({
 }));
 
 const { buildMeta } = await import('@/app/routes/chat-with-ai/lib/build-meta');
+const { buildCreatedNothing } = await import(
+  '@/app/routes/chat-with-ai/lib/build-meta'
+);
 const { rowsAreFlows } = await import(
   '@/app/routes/chat-with-ai/lib/rows-are-flows'
 );
@@ -144,5 +147,86 @@ describe('buildMeta', () => {
     expect(buildMeta({ build, interrupted: true })).toBe(
       'Stopped at flow {current} of {total}|{"current":1,"total":2}',
     );
+  });
+
+  describe('finished solution counts', () => {
+    const NEW_FLOWS = '{count, plural, =1 {1 new flow} other {# new flows}}';
+    const planned = (
+      steps: BuildPlanEvent['steps'],
+      flowId?: string,
+    ): BuildPlanEvent => ({
+      ...planOf('done', [], []),
+      flowId,
+      steps,
+    });
+
+    it('says no flows were created when nothing was built', () => {
+      const build = planned([
+        { id: 'a', flowName: 'Digest', label: 'Digest', status: 'pending' },
+        { id: 'b', flowName: 'Deals', label: 'Deals', status: 'pending' },
+      ]);
+      expect(buildCreatedNothing({ build })).toBe(true);
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        'No flows were created',
+      );
+    });
+
+    it('says no flow was created for a single build with no flow', () => {
+      const build = {
+        ...planOf('done', ['a', 'b'], ['done', 'done']),
+        flowId: undefined,
+      };
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        'No flow was created',
+      );
+    });
+
+    it('counts one built flow', () => {
+      const build = planned([
+        { id: 'flow1', flowId: 'flow1', label: 'Digest', status: 'done' },
+      ]);
+      expect(buildCreatedNothing({ build })).toBe(false);
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        `${NEW_FLOWS}|{"count":1}`,
+      );
+    });
+
+    it('counts N built flows', () => {
+      const build = planned(
+        FLOW_IDS.map((id) => ({ id, flowId: id, label: id, status: 'done' })),
+      );
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        `${NEW_FLOWS}|{"count":3}`,
+      );
+    });
+
+    it('never counts plain done rows as new flows', () => {
+      const build = planned(
+        [
+          { id: 'tables', label: 'Leads table', status: 'done' },
+          { id: 'digest', flowName: 'Digest', label: 'Digest', status: 'done' },
+        ],
+        undefined,
+      );
+      expect(buildCreatedNothing({ build })).toBe(true);
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        'No flows were created',
+      );
+    });
+
+    it('counts only the entry flow when rows carry no flow id', () => {
+      const build = planned(
+        [
+          { id: 'a', label: 'Digest', status: 'done' },
+          { id: 'b', label: 'Deals', status: 'done' },
+          { id: 'c', label: 'Helper', status: 'done' },
+        ],
+        'entry',
+      );
+      expect(buildCreatedNothing({ build })).toBe(false);
+      expect(buildMeta({ build, interrupted: false })).toBe(
+        `${NEW_FLOWS}|{"count":1}`,
+      );
+    });
   });
 });

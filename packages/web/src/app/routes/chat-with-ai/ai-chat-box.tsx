@@ -561,7 +561,10 @@ function ChatBoxContent({
 
                 <ChatContainerScrollAnchor />
               </ChatContainerContent>
-              <ScrollButton className="absolute bottom-4 right-1/2 translate-x-1/2" />
+              <ScrollButton
+                aria-label={t('Scroll to bottom')}
+                className="absolute bottom-4 right-1/2 translate-x-1/2"
+              />
               <ScrolledEdge />
               <MatchScrollGutter footerRef={footerRef} />
               <KeepBottomOnFooterGrowth footerRef={footerRef} />

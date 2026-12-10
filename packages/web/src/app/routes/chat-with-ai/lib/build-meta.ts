@@ -14,6 +14,9 @@ export function buildMeta({
   interrupted: boolean;
 }): string {
   const flows = rowsAreFlows({ build });
+  if (buildCreatedNothing({ build })) {
+    return flows ? t('No flows were created') : t('No flow was created');
+  }
   const flowRows = build.steps.filter((s) => !!s.flowId || !!s.flowName);
   const rows = flows && flowRows.length > 0 ? flowRows : build.steps;
   const total = rows.length;
@@ -28,19 +31,15 @@ export function buildMeta({
         ]) ?? ''
       );
     }
-    const built = rows.filter(
-      (row) =>
-        !!stepFlowId({ step: row }) || (!row.flowName && row.status === 'done'),
-    );
+    const built = rows.filter((row) => !!stepFlowId({ step: row }));
     const failed = built.filter((row) => row.status === 'failed').length;
     return (
       cardMeta.join([
-        built.length > 0 &&
-          t('{count, plural, =1 {1 new flow} other {# new flows}}', {
-            count: built.length,
-          }),
+        t('{count, plural, =1 {1 new flow} other {# new flows}}', {
+          count: Math.max(built.length, 1),
+        }),
         failed > 0 && t('{count} failed', { count: failed }),
-      ]) ?? t('Done')
+      ]) ?? ''
     );
   }
 
@@ -72,4 +71,21 @@ export function buildMeta({
   return flows
     ? t('New flows · flow {current} of {total}', { current, total })
     : t('New flow · step {current} of {total}', { current, total });
+}
+
+export function buildCreatedNothing({
+  build,
+}: {
+  build: BuildPlanEvent;
+}): boolean {
+  if (build.phase !== 'done' || build.flowId) return false;
+  return !build.steps.some((step) => !!stepFlowId({ step }));
+}
+
+export function buildFailureReason({
+  build,
+}: {
+  build: BuildPlanEvent;
+}): string | null {
+  return build.steps.find((step) => !!step.error)?.error ?? null;
 }

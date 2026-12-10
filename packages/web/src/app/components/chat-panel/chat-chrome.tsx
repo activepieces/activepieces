@@ -58,6 +58,9 @@ export function ChatChrome() {
   const [railOpen, setRailOpen] = useState(true);
   return (
     <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
+      {full && !(railed && railOpen) && (
+        <h1 className="sr-only">{t('Chat')}</h1>
+      )}
       {railed && railOpen && (
         <aside
           data-chat-rail=""

@@ -81,7 +81,7 @@ describe('flow chat page copy', () => {
         code: ErrorCode.FLOW_OPERATION_INVALID,
         params: { message: 'nope' },
       },
-      expected: '«Something went wrong. Please try again.»',
+      expected: '«Something went wrong. Try again.»',
     },
   ])('translates the $name error bubble', ({ chatUI, error, expected }) => {
     const { container } = render(

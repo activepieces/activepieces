@@ -115,7 +115,7 @@ export function FeedbackDialog({
         <DialogFooter className="items-center gap-2">
           {mutation.isError && (
             <span className="mr-auto text-sm text-danger-11">
-              {t("Couldn't submit feedback. Please try again.")}
+              {t("Couldn't submit feedback. Try again.")}
             </span>
           )}
           <Button

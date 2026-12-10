@@ -213,6 +213,9 @@ export const AssistantMessage = memo(function AssistantMessage({
                   >
                     <button
                       type="button"
+                      aria-label={
+                        isSpeaking ? t('Stop reading') : t('Read aloud')
+                      }
                       onClick={() => (isSpeaking ? stop() : speak(fullText))}
                       className={cn(
                         ACTION_BUTTON_CLASS,
