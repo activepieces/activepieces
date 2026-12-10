@@ -17,16 +17,14 @@ function useNoSidebar(): boolean {
 
 // With the sidebar, the notch only appears while chat waits for an answer.
 // Without it (builder, run view, table editor) it is the only way into chat,
-// so it stays visible.
+// so it stays visible. Phones reach chat from the page menu instead.
 function useNotchShown(): boolean {
   const chatOn = useChatOn();
   const chatWidth = useChatWidth();
   const phone = windowSizeHooks.useIsPhone();
   const waiting = useChatPanel((s) => s.gateOpen);
   const noSidebar = useNoSidebar();
-  // On phones the sidebar's top bar already holds the chat button.
-  const wanted = phone ? noSidebar : waiting || noSidebar;
-  return chatOn && chatWidth === 'closed' && wanted;
+  return chatOn && !phone && chatWidth === 'closed' && (waiting || noSidebar);
 }
 
 export { useNotchShown, useNoSidebar };
