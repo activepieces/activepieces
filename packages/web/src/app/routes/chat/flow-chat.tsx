@@ -94,7 +94,7 @@ export function FlowChat({
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   const botName =
-    chatUI?.props.botName ?? `${chatUI?.platformName ?? 'Activepieces'} Bot`;
+    chatUI?.props.botName ?? chatUI?.platformName ?? t('Assistant');
 
   const { mutate: sendMessage, isPending: isSending } = useMutation({
     mutationFn: async ({
@@ -247,7 +247,7 @@ export function FlowChat({
               ref={chatInputRef}
               onSendMessage={handleSendMessage}
               disabled={isSending}
-              placeholder={t('Type your message here...')}
+              placeholder={t('Write a message…')}
             />
           </div>
         </>
@@ -261,7 +261,7 @@ export function FlowChat({
               ref={chatInputRef}
               onSendMessage={handleSendMessage}
               disabled={isSending}
-              placeholder={t('Type your message here...')}
+              placeholder={t('Write a message…')}
             />
           </div>
         </>

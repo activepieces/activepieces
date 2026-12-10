@@ -202,8 +202,6 @@
   --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-fade: fade 0.2s ease-out;
   --animate-highlight: highlight 1s ease-out;
-  --animate-typing: typing 0.7s steps(7) alternate;
-  --animate-typing-sm: typing 0.5s steps(5) alternate;
   --animate-slide-in-from-bottom: slide-in-from-bottom 0.2s ease-out forwards;
   --animate-indeterminate-progress: indeterminate-progress 1.5s ease-in-out
     infinite;
@@ -267,16 +265,6 @@
       background-color: var(--gray-3);
     }
   }
-  @keyframes typing {
-    0% {
-      width: 0%;
-      visibility: hidden;
-    }
-    100% {
-      width: 100%;
-    }
-  }
-
   @keyframes slide-in-from-bottom {
     0% {
       transform: translateY(100%);

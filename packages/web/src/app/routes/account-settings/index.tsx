@@ -1,20 +1,15 @@
 import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useId } from 'react';
-import { Link } from 'react-router-dom';
 
-import {
-  AdminPage,
-  AdminPageHeader,
-  AdminSection,
-  SettingsPanel,
-  SettingsRow,
-} from '@/app/components/admin';
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
-import { AccountDetailsCard } from './account-details-card';
+import { AccountDetailsRows } from './account-details-rows';
+import { AccountRow, AccountSection } from './account-row';
 import { LanguageSelect } from './language-select';
-import { ProfileSummary } from './profile-summary';
+import { ProfilePhotoRow } from './profile-photo-row';
 import { ThemePicker } from './theme-picker';
 
 export function AccountSettingsPage() {
@@ -24,53 +19,43 @@ export function AccountSettingsPage() {
   );
 
   return (
-    <AdminPage width="content" fill className="gap-7">
-      <AdminPageHeader
-        title={t('Account Settings')}
-        description={t(
-          'Your profile and preferences. They follow you across every platform you belong to.',
+    <div className="flex flex-col pb-12">
+      <ProjectPageHeader title={t('Account settings')} />
+      <div
+        className={cn(
+          'flex max-w-[720px] flex-col gap-8 pt-2',
+          DASHBOARD_CONTENT_PADDING_X,
         )}
-      />
-      <ProfileSummary />
-      <AdminSection
-        title={t('Account')}
-        description={t('Your name and the email you sign in with.')}
-        className="gap-3"
       >
-        <AccountDetailsCard />
-      </AdminSection>
-      <AdminSection
-        title={t('Appearance')}
-        description={t('Only changes how the app looks for you.')}
-        className="gap-3"
-      >
-        <SettingsPanel flush>
-          <SettingsRow
+        <AccountSection title={t('Profile')} testId="account-details-card">
+          <ProfilePhotoRow />
+          <AccountDetailsRows />
+        </AccountSection>
+        <AccountSection title={t('Appearance')}>
+          <AccountRow
             className="@container"
-            title={<span id={themeTitleId}>{t('Theme')}</span>}
-            description={t('Light, dark, or match your system.')}
-          >
-            <ThemePicker labelledBy={themeTitleId} />
-          </SettingsRow>
-          <SettingsRow
-            title={t('Language')}
+            label={t('Theme')}
+            labelId={themeTitleId}
+            action={<ThemePicker labelledBy={themeTitleId} />}
+          />
+          <AccountRow
+            label={t('Language')}
             description={
               showCommunity ? (
-                <Link
-                  className="text-accent-11 hover:underline"
+                <a
+                  className="text-accent-11 underline-offset-4 hover:underline"
                   rel="noopener noreferrer"
                   target="_blank"
-                  to="https://www.activepieces.com/docs/about/i18n"
+                  href="https://www.activepieces.com/docs/about/i18n"
                 >
-                  {t('Help translate Activepieces →')}
-                </Link>
+                  {t('Help translate the app')}
+                </a>
               ) : undefined
             }
-          >
-            <LanguageSelect />
-          </SettingsRow>
-        </SettingsPanel>
-      </AdminSection>
-    </AdminPage>
+            action={<LanguageSelect />}
+          />
+        </AccountSection>
+      </div>
+    </div>
   );
 }

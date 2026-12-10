@@ -80,7 +80,7 @@ const accountRoutes = [
     path: '/account-settings',
     handle: shellHandles.project,
     element: (
-      <PageTitle title="Account Settings">
+      <PageTitle title="Account settings">
         <Suspense fallback={<RouteLoadingBar />}>
           <AccountSettingsPage />
         </Suspense>

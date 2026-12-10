@@ -11,17 +11,16 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { CircleCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { z, ZodType } from 'zod';
 
 import { ApMarkdown } from '@/components/custom/markdown';
 import { ReadMoreDescription } from '@/components/custom/read-more-description';
 import { ShowPoweredBy } from '@/components/custom/show-powered-by';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Form,
   FormControl,
@@ -29,9 +28,9 @@ import {
   FormLabel,
   FormItem,
   FormMessage,
+  FormError,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { api } from '@/lib/api';
@@ -149,6 +148,7 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
   });
 
   const [markdownResponse, setMarkdownResponse] = useState<string | null>(null);
+  const [submitResult, setSubmitResult] = useState<SubmitResult>(null);
   const { data: showPoweredBy } = flagsHooks.useFlag<boolean>(
     ApFlagId.SHOW_POWERED_BY_IN_FORM,
   );
@@ -159,6 +159,7 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
 
   const { mutate, isPending } = useMutation<HumanInputFormResult | null, Error>(
     {
+      onMutate: () => setSubmitResult(null),
       mutationFn: async () =>
         humanInputApi.submitForm(
           form,
@@ -180,43 +181,36 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
             handleDownloadFile(formResult.value as FileResponseInterface);
             break;
           default:
-            toast.success(t('Your submission was successfully received.'), {
-              duration: 3000,
-            });
+            setSubmitResult({ kind: 'received' });
             break;
         }
       },
       onError: (error) => {
-        if (api.isError(error)) {
-          const status = error.response?.status;
-          if (status === 404) {
-            toast.error(t('Flow not found'), {
-              description: t(
-                'The flow you are trying to submit to does not exist.',
-              ),
-              duration: 3000,
-            });
-          } else {
-            toast.error(t('The flow failed to execute.'), {
-              duration: 3000,
-            });
-          }
-        }
+        const notFound =
+          api.isError(error) && error.response?.status === 404;
+        setSubmitResult({
+          kind: 'error',
+          message: notFound
+            ? t("This form isn't connected to a published flow anymore. Ask the person who shared it for a new link.")
+            : t("Your response couldn't be processed. Try again in a moment."),
+        });
         console.error(error);
       },
     },
   );
   return (
-    <div className="w-full h-full flex">
-      <div className="container py-20">
+    <main className="flex min-h-dvh w-full justify-center bg-gray-2 px-4 py-12 max-sm:px-2 max-sm:py-6">
+      <div className="flex w-full max-w-[600px] flex-col gap-4">
         <Form {...reactForm}>
-          <form onSubmit={(e) => reactForm.handleSubmit(() => mutate())(e)}>
-            <Card className="w-full max-w-[500px] mx-auto">
-              <CardHeader>
-                <CardTitle className="text-center">{form?.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid w-full items-center gap-3">
+          <form
+            noValidate
+            onSubmit={(e) => reactForm.handleSubmit(() => mutate())(e)}
+            className="flex flex-col rounded-xl border border-gray-6 bg-panel p-8 max-sm:p-6"
+          >
+            <h1 className="mb-6 text-xl font-semibold tracking-tight text-gray-12 text-balance">
+              {form?.title}
+            </h1>
+                <div className="flex w-full flex-col gap-4">
                   {inputs.current.map((input) => {
                     return (
                       <FormField
@@ -226,7 +220,7 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
                         render={({ field }) => (
                           <>
                             {input.type === FormInputType.TOGGLE && (
-                              <FormItem className="flex flex-col gap-1">
+                              <FormItem className="flex flex-col gap-2 space-y-0">
                                 <div className="flex items-center gap-2">
                                   <FormControl>
                                     <Checkbox
@@ -253,7 +247,7 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
                               </FormItem>
                             )}
                             {input.type !== FormInputType.TOGGLE && (
-                              <FormItem className="flex flex-col gap-1">
+                              <FormItem className="flex flex-col gap-2 space-y-0">
                                 <FormLabel
                                   htmlFor={input.name}
                                   className="flex items-center gap-1"
@@ -315,9 +309,24 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
                     );
                   })}
                 </div>
+                {submitResult?.kind === 'error' && (
+                  <FormError role="alert" className="mt-4">
+                    {submitResult.message}
+                  </FormError>
+                )}
+                {submitResult?.kind === 'received' && (
+                  <p
+                    role="status"
+                    className="mt-4 flex items-center gap-1.5 text-sm text-success-11"
+                  >
+                    <CircleCheck className="size-4 shrink-0" aria-hidden />
+                    {t('Response sent')}
+                  </p>
+                )}
                 <Button
                   type="submit"
-                  className="w-full mt-4"
+                  size="lg"
+                  className="mt-6 w-full"
                   loading={isPending}
                   data-testid="form-submit"
                 >
@@ -325,24 +334,25 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
                 </Button>
 
                 {markdownResponse && (
-                  <>
-                    <Separator className="my-4" />
-                    <div data-testid="form-response">
-                      <ApMarkdown markdown={markdownResponse} />
-                    </div>
-                  </>
+                  <div
+                    className="mt-6 border-t border-gray-6 pt-6"
+                    data-testid="form-response"
+                  >
+                    <ApMarkdown markdown={markdownResponse} />
+                  </div>
                 )}
-              </CardContent>
-            </Card>
-            <div className="mt-2">
-              <ShowPoweredBy position="static" show={showPoweredBy ?? false} />
-            </div>
           </form>
         </Form>
+        <ShowPoweredBy position="static" show={showPoweredBy ?? false} />
       </div>
-    </div>
+    </main>
   );
 };
 
 ApForm.displayName = 'ApForm';
 export { ApForm };
+
+type SubmitResult =
+  | null
+  | { kind: 'received' }
+  | { kind: 'error'; message: string };

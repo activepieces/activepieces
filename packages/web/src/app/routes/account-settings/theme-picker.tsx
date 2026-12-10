@@ -38,7 +38,7 @@ export function ThemePicker({ labelledBy }: { labelledBy: string }) {
               <ThemePreview theme={option.value} />
             )}
           </span>
-          <span className="text-sm text-gray-11 group-data-[state=checked]:font-medium group-data-[state=checked]:text-gray-12">
+          <span className="text-sm text-gray-11 group-data-[state=checked]:text-gray-12">
             {option.label}
           </span>
         </RadioGroupPrimitive.Item>

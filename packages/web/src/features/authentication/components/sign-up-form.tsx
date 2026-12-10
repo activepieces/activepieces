@@ -300,7 +300,7 @@ function newsletterOffered({
   edition,
   websiteName,
 }: {
-  edition: ApEdition | undefined;
+  edition: ApEdition | null | undefined;
   websiteName: string | undefined;
 }): boolean {
   if (!edition || !websiteName) {
