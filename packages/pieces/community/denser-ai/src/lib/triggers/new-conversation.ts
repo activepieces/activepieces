@@ -74,6 +74,7 @@ export const newConversation = createTrigger({
     await conversationPoller.enableState({
       store: context.store,
       key: STATE_KEY,
+      scope: chatbotId,
       isState: isLegacyState,
       seed: () => initialState({ auth: { apiKey, chatbotId } }),
     });

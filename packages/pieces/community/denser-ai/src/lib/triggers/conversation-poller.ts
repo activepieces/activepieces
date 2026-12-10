@@ -62,11 +62,13 @@ async function collectNew({ config, state }: { config: PollConfig; state: PollSt
       }
     }
     if (reachedOld || !result.has_more || result.next_cursor === null) {
-      break;
+      return fresh;
     }
     cursor = result.next_cursor;
   }
-  return fresh;
+  throw new Error(
+    `More than ${MAX_SCAN_PAGES * PAGE_SIZE} Denser.ai conversations changed since the last check, so this check stopped without moving its checkpoint. Turn the flow off and on again to start from now.`,
+  );
 }
 
 function nextState({ config, state, fresh }: { config: PollConfig; state: PollState; fresh: DenserAiConversation[] }): PollState {
@@ -112,25 +114,45 @@ async function pollConversations({
 }
 
 async function baselineState({ config }: { config: PollConfig }): Promise<PollState> {
-  const result = await fetchPage({ config, cursor: undefined });
-  return nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: result.conversations });
+  const first = await fetchPage({ config, cursor: undefined });
+  const newest = first.conversations.reduce<number | undefined>((max, conversation) => {
+    const ts = timestampOf({ conversation, field: config.field });
+    return ts !== undefined && (max === undefined || ts > max) ? ts : max;
+  }, undefined);
+  const read = [...first.conversations];
+  let result = first;
+  for (let page = 1; page < MAX_SCAN_PAGES && newest !== undefined; page++) {
+    const last = result.conversations[result.conversations.length - 1];
+    const lastTs = last === undefined ? undefined : timestampOf({ conversation: last, field: config.field });
+    if (lastTs !== newest || !result.has_more || result.next_cursor === null) {
+      break;
+    }
+    result = await fetchPage({ config, cursor: result.next_cursor });
+    read.push(...result.conversations);
+  }
+  return nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: read });
 }
 
 async function enableState<T>({
   store,
   key,
+  scope,
   isState,
   seed,
 }: {
-  store: { get: (key: string) => Promise<unknown>; put: (key: string, value: T) => Promise<unknown> };
+  store: { get: (key: string) => Promise<unknown>; put: (key: string, value: T | string) => Promise<unknown> };
   key: string;
+  scope: string;
   isState: (value: unknown) => boolean;
   seed: () => Promise<T>;
 }): Promise<void> {
-  if (isState(await store.get(key))) {
-    return;
+  const scopeKey = `${key}_scope`;
+  const storedScope = await store.get(scopeKey);
+  const sameScope = storedScope === null || storedScope === undefined || storedScope === scope;
+  if (!sameScope || !isState(await store.get(key))) {
+    await store.put(key, await seed());
   }
-  await store.put(key, await seed());
+  await store.put(scopeKey, scope);
 }
 
 const conversationFields: OutputSchemaFields = [

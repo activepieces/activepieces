@@ -59,6 +59,7 @@ export const newLeadConversation = createTrigger({
     await conversationPoller.enableState({
       store: context.store,
       key: STATE_KEY,
+      scope: chatbotId,
       isState: conversationPoller.isState,
       seed: () => leadBaseline({ auth: { apiKey, chatbotId } }),
     });

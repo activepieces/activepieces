@@ -104,6 +104,7 @@ export const conversationUpdated = createTrigger({
     await conversationPoller.enableState({
       store: context.store,
       key: STATE_KEY,
+      scope: `${chatbotId}|${options.status ?? 'any'}`,
       isState: conversationPoller.isState,
       seed: () => updatedBaseline({ auth: { apiKey, chatbotId }, options }),
     });

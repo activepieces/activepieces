@@ -168,7 +168,7 @@ describe('enableState', () => {
     const saved = new Map<string, unknown>([['k', { watermark: 5, seenIds: ['a'] }]]);
     const store = { get: async (key: string) => saved.get(key), put: async (key: string, value: unknown) => saved.set(key, value) };
     const seed = vi.fn(async () => ({ watermark: 99, seenIds: [] }));
-    await conversationPoller.enableState({ store, key: 'k', isState: conversationPoller.isState, seed });
+    await conversationPoller.enableState({ store, key: 'k', scope: 'bot-1', isState: conversationPoller.isState, seed });
     expect(seed).not.toHaveBeenCalled();
     expect(saved.get('k')).toEqual({ watermark: 5, seenIds: ['a'] });
   });
@@ -176,7 +176,38 @@ describe('enableState', () => {
   it('seeds a baseline when nothing valid is stored', async () => {
     const saved = new Map<string, unknown>();
     const store = { get: async (key: string) => saved.get(key), put: async (key: string, value: unknown) => saved.set(key, value) };
-    await conversationPoller.enableState({ store, key: 'k', isState: conversationPoller.isState, seed: async () => ({ watermark: 99, seenIds: [] }) });
+    await conversationPoller.enableState({ store, key: 'k', scope: 'bot-1', isState: conversationPoller.isState, seed: async () => ({ watermark: 99, seenIds: [] }) });
     expect(saved.get('k')).toEqual({ watermark: 99, seenIds: [] });
+  });
+
+  it('seeds a fresh baseline when the chatbot changed', async () => {
+    const saved = new Map<string, unknown>([['k', { watermark: 5, seenIds: ['a'] }], ['k_scope', 'bot-1']]);
+    const store = { get: async (key: string) => saved.get(key), put: async (key: string, value: unknown) => saved.set(key, value) };
+    await conversationPoller.enableState({ store, key: 'k', scope: 'bot-2', isState: conversationPoller.isState, seed: async () => ({ watermark: 99, seenIds: [] }) });
+    expect(saved.get('k')).toEqual({ watermark: 99, seenIds: [] });
+    expect(saved.get('k_scope')).toBe('bot-2');
+  });
+});
+
+describe('scan limit and baseline ties', () => {
+  it('stops without a new checkpoint when more than 100 pages changed', async () => {
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const list = Array.from({ length: 100 }, (_, p) => ({
+      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `c${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
+      next: `p${p + 1}`,
+    }));
+    pages({ list });
+    await expect(pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } })).rejects.toThrow('stopped without moving its checkpoint');
+  });
+
+  it('baseline records every conversation at the newest timestamp across pages', async () => {
+    pages({ list: [
+      { conversations: Array.from({ length: 100 }, (_, i) => ({ id: `t${i}`, createdAt: T2 })), next: 'p2' },
+      { conversations: [{ id: 't100', createdAt: T2 }, { id: 'old', createdAt: T1 }], next: 'p3' },
+    ] });
+    const state = await initialState({ auth });
+    expect(state.lastCreatedAt).toBe(Date.parse(T2));
+    expect(state.seenIds).toHaveLength(101);
+    expect(state.seenIds).toContain('t100');
   });
 });
