@@ -1,4 +1,5 @@
-import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-framework';
+import { mailchimpOutputSchemas } from '../common/output-schemas';
+import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { mailchimpCommon } from '../common';
 import { mailchimpAuth } from '../..';
@@ -47,7 +48,7 @@ export const mailChimpSubscriberUpdatedTrigger = createTrigger({
   name: 'subscriber_updated',
   classification: 'READ',
   displayName: 'Subscriber Updated',
-  description: 'Fires when a subscriber profile is updated, including changes to merge fields, interests, or contact information. This trigger captures profile updates, new subscriptions, and subscriber modifications.',
+  description: 'Fires on profile or email changes, new sign-ups and cleaned addresses',
   aiMetadata: {
     description: 'Fires on subscriber-record changes in the selected audience (list) — covering profile/merge-field updates, new subscriptions, email-address changes, and cleaned addresses. The event carries the subscriber email, merge fields, and (for email changes) the old and new addresses.',
   },
@@ -55,6 +56,11 @@ export const mailChimpSubscriberUpdatedTrigger = createTrigger({
   props: {
     list_id: mailchimpCommon.mailChimpListIdDropdown,
   },
+  handshakeConfiguration: mailchimpCommon.handshakeConfiguration,
+  async onHandshake(context) {
+    return mailchimpCommon.respondToHandshake({ payload: context.payload });
+  },
+  outputSchema: mailchimpOutputSchemas['triggerProfile'],
   sampleData: {
     type: 'profile',
     fired_at: '2024-01-15T10:30:00Z',
@@ -101,7 +107,7 @@ export const mailChimpSubscriberUpdatedTrigger = createTrigger({
         server,
         listId: context.propsValue.list_id as string,
         token: accessToken,
-        webhookUrl: context.webhookUrl!,
+        webhookUrl: mailchimpCommon.withHandshakeMarker(context.webhookUrl),
         events: { 
           profile: true, 
           subscribe: true,

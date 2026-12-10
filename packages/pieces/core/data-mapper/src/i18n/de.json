@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "Werkzeuge zur Manipulation der Datenstruktur",
+  "Reshape data from earlier steps into a new object.": "Daten aus vorherigen Schritten in ein neues Objekt umformen.",
   "Advanced Mapping": "Erweiterte Zuordnung",
-  "Map data from one format to another": "Daten von einem Format zum anderen zuordnen",
+  "Rename, pick or nest fields from earlier steps into one object.": "Felder aus vorherigen Schritten in ein Objekt umbenennen, auswählen oder verschachteln.",
+  "Markdown": "Markdown",
   "Mapping": "Zuordnung",
-  "The mapping to use": "Die zu verwendende Zuordnung",
+  "This step returns the object below, with inserted values filled in.": "Dieser Schritt gibt das unten stehende Objekt zurück, wobei eingefügte Werte ausgefüllt werden.",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "Schlüssel werden zu Ausgabe-Feldern. Setze eingefügte Textwerte in \"Anführungszeichen\".",
   "Data Mapper": "Daten-Mapper"
 }

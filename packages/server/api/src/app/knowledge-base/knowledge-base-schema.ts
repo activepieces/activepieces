@@ -48,6 +48,7 @@ export const knowledgeBaseSchema = {
                     "content" text NOT NULL,
                     "chunkIndex" integer NOT NULL,
                     "embedding" vector(768),
+                    "embeddedWith" character varying,
                     "metadata" jsonb,
                     CONSTRAINT "pk_knowledge_base_chunk" PRIMARY KEY ("id"),
                     CONSTRAINT "fk_kb_chunk_kb_file_id" FOREIGN KEY ("knowledgeBaseFileId") REFERENCES "knowledge_base_file"("id") ON DELETE CASCADE

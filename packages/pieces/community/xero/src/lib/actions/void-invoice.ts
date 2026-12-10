@@ -18,15 +18,21 @@ export const xeroVoidInvoice = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.invoice,
+  propertyGroups: [{ key: 'invoice', display: 'section', label: 'Invoice', icon: 'trash', props: ['tenant_id', 'invoice_id'] }],
   props: {
     tenant_id: props.tenant_id,
-    invoice_id: Property.ShortText({ displayName: 'Invoice ID', description: 'The Xero InvoiceID (a GUID) or invoice number.', required: true }),
+    invoice_id: Property.ShortText({
+      displayName: 'Invoice ID or Number',
+      description: 'The Xero InvoiceID or the invoice number.',
+      placeholder: 'INV-0042',
+      required: true,
+    }),
   },
   async run(context) {
     return voidInvoice({
       accessToken: context.auth.access_token,
       tenantId: context.propsValue.tenant_id,
-      invoiceId: xeroInput.requiredText({ value: context.propsValue.invoice_id, field: 'Invoice ID' }),
+      invoiceId: xeroInput.requiredText({ value: context.propsValue.invoice_id, field: 'Invoice ID or Number' }),
     });
   },
 });

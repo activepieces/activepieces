@@ -114,7 +114,7 @@ AP_EXECUTION_MODE=SANDBOX_CODE_ONLY
 
 On [Worker Groups](./worker-groups), keep `AP_EXECUTION_MODE=SANDBOX_PROCESS`; code-only mode is rejected for grouped workers.
 
-Not ready to reshape? Leave `AP_WORKER_CONCURRENCY=5` and size each worker ~5× (≈5 GB); the split and S3 still stand on their own.
+Not ready to reshape? Set `AP_WORKER_CONCURRENCY=5` and size each worker ~5× (≈5 GB); the split and S3 still stand on their own.
 </Step>
 <Step title="Enable S3">
 Set on the **app**:

@@ -1,4 +1,4 @@
-import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
+import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, spreadIfDefined, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
 import { piecePropertiesUtils } from '@activepieces/pieces-framework'
 import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
 import { CodeAction, createKeyForFormInput, FlowActionType, FlowOperationType, FlowRun, FlowRunStatus, flowStructureUtil, FlowTriggerType, isFlowRunStateTerminal, McpToolResult, PieceAction, RunEnvironment, SampleDataFileType, Step, StepOutputStatus, UpdateActionRequest } from '@activepieces/shared'
@@ -125,7 +125,7 @@ export async function executePieceActionRun({
     actionName,
     input,
     connectionExternalId,
-    offload,
+    fullOutput,
     log,
 }: {
     projectId: string
@@ -134,7 +134,7 @@ export async function executePieceActionRun({
     actionName: string
     input?: Record<string, unknown>
     connectionExternalId?: string
-    offload?: ActionRunOffload
+    fullOutput?: boolean
     log: FastifyBaseLogger
 }): Promise<McpToolResult> {
     const inputWithoutAuth = omit(input ?? {}, ['auth'])
@@ -155,6 +155,7 @@ export async function executePieceActionRun({
         componentName: actionName,
         componentType: 'action',
         projectId,
+        ...spreadIfDefined('version', pieceVersion),
         log,
     })
     if ('error' in lookup && lookup.error) {
@@ -197,11 +198,9 @@ export async function executePieceActionRun({
         return mcpUtils.mcpToolError('Failed to load project', projectError)
     }
 
-    const resolvedPieceVersion = pieceVersion ?? piece.version
-
     const pieceSettings: Record<string, unknown> = {
         pieceName: resolvedPieceName,
-        pieceVersion: resolvedPieceVersion,
+        pieceVersion: piece.version,
         actionName: action.name,
         input: coercedInput,
         propertySettings: {},
@@ -267,14 +266,7 @@ export async function executePieceActionRun({
         }
     }
 
-    if (offload !== undefined) {
-        const offloaded = await maybeOffloadLargeResult({ outcome: actionRun, actionName: action.name, displayName: action.displayName, offload })
-        if (offloaded !== null) {
-            return offloaded
-        }
-    }
-
-    return formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name })
+    return formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name, fullOutput })
 }
 
 export async function executeCodeActionRun({
@@ -417,45 +409,12 @@ function slimCustomApiCallOutput(output: unknown): { payload: unknown, statusNot
     return { payload: output.body, statusNote: ok ? '' : ` (HTTP ${output.status})` }
 }
 
-// A large successful result (e.g. a 1.4MB Attio query) is offloaded to a file via the caller's
-// handler, which returns a compact preview + fileId in place of the blob. Returns null to fall
-// through to normal formatting (result small, empty, failed, or persistence declined/failed).
-async function maybeOffloadLargeResult({ outcome, actionName, displayName, offload }: {
-    outcome: ActionRunResult
-    actionName: string
-    displayName: string
-    offload: ActionRunOffload
-}): Promise<McpToolResult | null> {
-    if (outcome.status !== FlowRunStatus.SUCCEEDED) {
-        return null
-    }
-    const { payload, statusNote } = actionName === 'custom_api_call'
-        ? slimCustomApiCallOutput(outcome.output)
-        : { payload: outcome.output, statusNote: '' }
-    if (payload === undefined || looksEmpty(payload)) {
-        return null
-    }
-    const { data: serialized } = tryCatchSync(() => JSON.stringify(payload))
-    if (isNil(serialized)) {
-        return null
-    }
-    const byteSize = Buffer.byteLength(serialized, 'utf8')
-    if (byteSize <= offload.thresholdBytes) {
-        return null
-    }
-    const { data: text, error } = await tryCatch(() => offload.handle({ payload, byteSize, label: displayName, statusNote }))
-    if (error || isNil(text)) {
-        return null
-    }
-    return { content: [{ type: 'text', text }] }
-}
-
 // The output is stringified into the tool result here, so this is the last place it can be trimmed
 // with its shape intact. Past this point it is one long string, and a consumer that has to shorten
 // it can only cut a prefix — which is how a five-email search arrived as 2KB of DKIM headers.
 function serializeOutput({ payload, summary }: { payload: unknown, summary: string }): string {
     if (payload === undefined) return `${summary}(no output)`
-    const { data: inline } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    const inline = inlineText(payload)
     const size = isNil(inline) ? undefined : Buffer.byteLength(inline, 'utf8')
     if (!isNil(inline) && size !== undefined && size <= MAX_TOOL_RESULT_BYTES) {
         return `${summary}${inline}`
@@ -464,22 +423,33 @@ function serializeOutput({ payload, summary }: { payload: unknown, summary: stri
     const fitted = largeResultUtils.fitToBudget({
         value: payload,
         maxBytes: MAX_TOOL_RESULT_BYTES,
-        wrap: (json) => `${summary}${json}\n\n(Long values above end with "…[truncated]" — shortened, not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
+        wrap: (json) => `${summary}${json}\n\n(Long values above are shortened and marked "…[N chars omitted]", not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
     })
     return fitted ?? `${summary}The output was too large to include.${sizeNote} Retry with a narrower filter or fewer items.`
 }
 
-export function formatPieceActionRunResult({ outcome, runId, displayName, actionName }: {
+function inlineText(payload: unknown): string | null {
+    const { data } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    return data ?? null
+}
+
+export function formatPieceActionRunResult({ outcome, runId, displayName, actionName, fullOutput = false }: {
     outcome: ActionRunResult
     runId: string
     displayName: string
     actionName?: string
+    fullOutput?: boolean
 }): McpToolResult {
     if (outcome.status === FlowRunStatus.SUCCEEDED) {
         const { payload, statusNote } = actionName === 'custom_api_call'
             ? slimCustomApiCallOutput(outcome.output)
             : { payload: outcome.output, statusNote: '' }
-        const text = serializeOutput({ payload, summary: `✅ ${displayName} completed (run ${runId})${statusNote}.\n\n` })
+        const summary = `✅ ${displayName} completed (run ${runId})${statusNote}.`
+        if (fullOutput) {
+            const texts = [summary, inlineText(payload) ?? '(no output)', ...(looksEmpty(payload) ? [emptyResultNote(actionName)] : [])]
+            return { content: texts.map((text) => ({ type: 'text', text })) }
+        }
+        const text = serializeOutput({ payload, summary: `${summary}\n\n` })
         if (looksEmpty(payload)) {
             return { content: [{ type: 'text', text: `${text}\n\n${emptyResultNote(actionName)}` }] }
         }
@@ -603,9 +573,3 @@ export type CodeActionRunResult = {
     errorMessage?: string
     runId?: string
 }
-
-export type ActionRunOffload = {
-    thresholdBytes: number
-    handle: (args: { payload: unknown, byteSize: number, label: string, statusNote: string }) => Promise<string | null>
-}
-

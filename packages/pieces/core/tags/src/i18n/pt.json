@@ -1,9 +1,10 @@
 {
-  "Add custom tags to your run for filtration": "Adicionar etiquetas personalizadas para sua execução para filtração",
+  "Tag flow runs so you can filter them later": "Marque execuções do fluxo para que você possa filtrá-las depois",
   "Add Tag": "Adicionar Tag",
-  "Add a tag to the current execution": "Adicionar um tag à execução atual",
+  "Tag the current run so you can filter runs by it later.": "Marque a execução atual para que você possa filtrá-la por ela depois.",
   "Markdown": "Markdown",
   "Tag Name": "Nome do Marcador",
-  "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n": "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n",
+  "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.": "Marca esta execução para que você possa encontrá-la depois. As execuções podem ser filtradas por marca pela API; a página Execuções ainda não mostra marcas.",
+  "Type a word or map a value from an earlier step, like a customer ID.": "Digite uma palavra ou mapeie um valor de uma etapa anterior, como um ID de cliente.",
   "Tags": "Etiquetas"
 }

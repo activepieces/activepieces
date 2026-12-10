@@ -1,5 +1,6 @@
 import {
   UpdateMeResponse,
+  UpdateMyNameRequestBody,
   UserWithMetaInformation,
 } from '@activepieces/shared';
 
@@ -19,6 +20,9 @@ export const userApi = {
       method: 'POST',
       data: formData,
     });
+  },
+  updateMyName(request: UpdateMyNameRequestBody): Promise<UpdateMeResponse> {
+    return api.post<UpdateMeResponse>('/v1/users/me/name', request);
   },
   deleteProfilePicture(): Promise<{ success: boolean }> {
     return api.delete<{ success: boolean }>('/v1/users/me/profile-picture');

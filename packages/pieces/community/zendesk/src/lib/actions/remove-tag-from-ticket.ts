@@ -13,7 +13,7 @@ export const removeTagFromTicketAction = createAction({
   name: 'remove-tag-from-ticket',
   outputSchema: removeTagFromTicketOutputSchema,
   classification: 'WRITE',
-  displayName: 'Remove Tag(s) from Ticket',
+  displayName: 'Remove Tag from Ticket',
   description: 'Remove one or more tags from a ticket.',
   audience: 'human',
   aiMetadata: { description: 'Removes one or more tags from a ticket identified by ticket ID. Tags are removed from the existing tag set without disturbing other tags. If a tag does not exist on the ticket, it is silently ignored. Effectively idempotent for tags already absent.', idempotent: true },
@@ -21,7 +21,7 @@ export const removeTagFromTicketAction = createAction({
     ticket_id: ticketIdDropdown,
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags to remove from the ticket',
+      description: 'Removed from the ticket. Other tags stay.',
       required: true,
     }),
   },

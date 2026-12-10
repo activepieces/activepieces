@@ -11,7 +11,7 @@ export const replaceShapesWithImage = createAction({
   name: 'replace_shapes_with_image',
   classification: 'WRITE',
   displayName: 'Replace Shapes with Image',
-  description: 'Replace every shape that contains a text (e.g. {{logo}}) with an image from a URL.',
+  description: 'Replace shapes that contain a given text with an image from a URL.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,16 +19,36 @@ export const replaceShapesWithImage = createAction({
     idempotent: true,
   },
   outputSchema: replaceShapesWithImageOutputSchema,
+  propertyGroups: [
+    {
+      key: 'find',
+      display: 'section',
+      label: 'Shapes to Replace',
+      icon: 'filter',
+      props: ['presentation_id', 'token_info', 'find'],
+    },
+    { key: 'image', display: 'section', label: 'Image', icon: 'paperclip', props: ['image_url', 'replace_method'] },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['match_case', 'slide_object_ids'],
+    },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    token_info: slidesProps.textTokenInfo(),
     find: Property.ShortText({
-      displayName: 'Shape Text',
-      description: 'Shapes containing this text are replaced, e.g. [[logo]]. Activepieces reads {{...}} typed into a field as a reference to earlier step data, so search for [[name]]-style tokens or map the text from a previous step.',
+      displayName: 'Find',
+      description: 'Shapes containing this text are replaced.',
+      placeholder: '[[logo]]',
       required: true,
     }),
     image_url: Property.ShortText({
       displayName: 'Image URL',
-      description: 'Public link to a PNG, JPEG or GIF image (under 50 MB), e.g. https://example.com/logo.png.',
+      description: 'Public link to a PNG, JPEG or GIF under 50 MB.',
+      placeholder: 'https://example.com/logo.png',
       required: true,
     }),
     replace_method: Property.StaticDropdown({
@@ -38,8 +58,8 @@ export const replaceShapesWithImage = createAction({
       defaultValue: 'CENTER_INSIDE',
       options: {
         options: [
-          { label: 'Fit inside the shape (keep the whole image)', value: 'CENTER_INSIDE' },
-          { label: 'Fill the shape (crop the image)', value: 'CENTER_CROP' },
+          { label: 'Fit (keep the whole image)', value: 'CENTER_INSIDE' },
+          { label: 'Fill (crop to fill)', value: 'CENTER_CROP' },
         ],
       },
     }),
@@ -50,7 +70,7 @@ export const replaceShapesWithImage = createAction({
     const presentationId = slidesIds.parsePresentationId(context.propsValue.presentation_id);
     const find = context.propsValue.find;
     if (!find) {
-      throw new Error('Shape Text is required.');
+      throw new Error('Find is required.');
     }
     const imageUrl = slidesIds.validateImageUrl(context.propsValue.image_url);
     const replaceMethod = context.propsValue.replace_method ?? 'CENTER_INSIDE';

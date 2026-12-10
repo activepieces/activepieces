@@ -58,7 +58,7 @@ export const emailDomainService = (log: FastifyBaseLogger) => ({
                     platformId,
                     userId,
                     ip,
-                    removeSaml: false,
+                    turnSamlOff: false,
                     write: async (entityManager) => {
                         const updated = await emailDomainRepo(entityManager)
                             .createQueryBuilder()
@@ -135,14 +135,14 @@ async function replaceDomainUnderLock({ log, platformId, removedId, addedDomain,
     const multipleDomainsAllowed = !isNil(added) && await hasMultipleDomainsFlag({ platformId, log })
     const removedWasVerified = removed?.verificationStatus === SsoDomainVerificationStatus.VERIFIED
     const removesLastVerifiedDomain = removedWasVerified && isNil(added) && (await emailDomainService(log).listVerifiedDomains({ platformId })).length === 1
-    const removeSaml = removesLastVerifiedDomain && await platformService(log).hasSamlConfigured(platformId)
+    const turnSamlOff = removesLastVerifiedDomain && await platformService(log).hasSamlConfigured(platformId)
     const addedId = apId()
     await writeDomains({
         log,
         platformId,
         userId,
         ip,
-        removeSaml,
+        turnSamlOff,
         removedEmailDomain: removed?.domain,
         write: async (entityManager) => {
             if (!isNil(removed)) {
@@ -176,13 +176,13 @@ async function replaceDomainUnderLock({ log, platformId, removedId, addedDomain,
     return emailDomainRepo().findOneByOrFail({ id: addedId })
 }
 
-async function writeDomains({ log, platformId, userId, ip, removeSaml, removedEmailDomain, write }: WriteDomainsParams): Promise<void> {
+async function writeDomains({ log, platformId, userId, ip, turnSamlOff, removedEmailDomain, write }: WriteDomainsParams): Promise<void> {
     const { error } = await tryCatch(() => platformService(log).update({
         id: platformId,
         userId,
         ip,
         removedEmailDomain,
-        ...spreadIfDefined('federatedAuthProviders', removeSaml ? { saml: null } : undefined),
+        ...spreadIfDefined('federatedAuthProviders', turnSamlOff ? { saml: null } : undefined),
         saveInSameTransaction: async (entityManager) => {
             await write(entityManager)
             await refreshPlatformColumns({ entityManager, platformIds: [platformId] })
@@ -394,7 +394,7 @@ type WriteDomainsParams = {
     platformId: PlatformId
     userId: UserId
     ip: string
-    removeSaml: boolean
+    turnSamlOff: boolean
     removedEmailDomain?: string
     write: (entityManager: EntityManager) => Promise<void>
 }

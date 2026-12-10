@@ -1,5 +1,5 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
-import { quickbooksAuth } from '../lib/auth'; // Correct path relative to actions/find-payment.ts
+import { quickbooksAuth } from '../lib/auth';
 import { quickbooksQuery, QuickbooksEntityResponse } from '../lib/common';
 
 interface QuickbooksPayment {
@@ -51,7 +51,7 @@ export const findPaymentAction = createAction({
 	name: 'find_payment',
 	classification: 'SEARCH',
 	displayName: 'Find Payment',
-	description: 'Finds an existing payment in QuickBooks.',
+	description: 'Lists up to 100 payments recorded for a customer.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'List all QuickBooks payments belonging to a given customer, identified by the customer Id (not name). Use to retrieve a customer\'s payment history or to check whether they have any payments on record. Read-only and idempotent.',
@@ -60,7 +60,8 @@ export const findPaymentAction = createAction({
 	props: {
 		customerId: Property.ShortText({
 			displayName: 'Customer ID',
-			description: 'The ID of the customer to find payments for.',
+			description: 'Find Customer returns it as Id in its result.',
+			placeholder: '58',
 			required: true,
 		}),
 	},
@@ -72,7 +73,7 @@ export const findPaymentAction = createAction({
 			throw new Error('Realm ID not found in authentication data. Please reconnect.');
 		}
 
-		const query = `SELECT * FROM Payment WHERE CustomerRef = '${customerId}'`;
+		const query = `SELECT * FROM Payment WHERE CustomerRef = '${customerId.replace(/'/g, "\\'")}'`;
 
 		// https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/payment#query-a-payment
 		const response = await quickbooksQuery<QuickbooksEntityResponse<QuickbooksPayment>>({

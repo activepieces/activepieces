@@ -1,183 +1,238 @@
 import { BatchProgressData } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  AlertCircle,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
-  Zap,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { Progress } from '@/components/ui/progress';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
+import { statusColors } from '@/lib/status-colors';
+import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
+
+import { normalizePieceName } from '../lib/message-parsers';
+
+import { CardEnter } from './chat-ui/card-enter';
+import { cardMeta } from './chat-ui/card-meta';
+import { ChatStatusText } from './chat-ui/chat-status';
+import { rowToggle } from './chat-ui/row-toggle';
+import {
+  StatusCard,
+  StatusCardHeader,
+  StatusCardTile,
+} from './chat-ui/status-card';
 
 export function BatchProgressCard({
   progress,
+  pieceName,
+  animate,
+  stopped = false,
 }: {
   progress: BatchProgressData;
+  pieceName?: string;
+  animate: boolean;
+  stopped?: boolean;
 }) {
-  const percentage =
-    progress.total > 0
-      ? Math.round((progress.completed / progress.total) * 100)
-      : 0;
-
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(pieceName ?? ''),
+  });
   const hasFailures = progress.failed > 0;
+  const counted = stopped || (progress.done && hasFailures);
+  const failedResults = useMemo(
+    () =>
+      progress.results
+        .filter((r) => !r.success)
+        .sort((a, b) => a.index - b.index),
+    [progress.results],
+  );
 
   return (
-    <motion.div
-      className="rounded-xl border bg-gray-1 overflow-hidden my-2"
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-    >
-      <div className="px-3.5 pt-3 pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-medium text-xs flex items-center gap-1.5 text-gray-12">
-            <Zap className="h-3.5 w-3.5 text-gray-11" />
-            {progress.label}
-          </h3>
-          <BatchStatusBadge progress={progress} />
-        </div>
-      </div>
-
-      <div className="px-3.5 pb-3 space-y-2.5">
-        <div className="space-y-2">
-          <Progress
-            value={percentage}
-            className="h-2"
-            indicatorClassName={cn(
-              'transition-[translate,transform,background-color] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
-              progress.done
-                ? hasFailures
-                  ? 'bg-warning-9'
-                  : 'bg-success-9'
-                : undefined,
-            )}
-          />
-          <div className="flex items-center justify-between text-xs text-gray-11">
-            <div className="flex items-center gap-3">
-              {progress.succeeded > 0 && (
-                <span className="flex items-center gap-1 text-success-11">
-                  <Check className="h-3 w-3" />
-                  {progress.succeeded} {t('succeeded')}
-                </span>
-              )}
-              {progress.failed > 0 && (
-                <span className="flex items-center gap-1 text-warning-11">
-                  <AlertCircle className="h-3 w-3" />
-                  {progress.failed} {t('failed')}
-                </span>
-              )}
-            </div>
-            <span className="tabular-nums">
-              {progress.completed}/{progress.total}
-            </span>
-          </div>
-        </div>
-
-        {progress.done && hasFailures && (
-          <FailureDetails
-            results={progress.results.filter((r) => !r.success)}
-          />
-        )}
-      </div>
-    </motion.div>
+    <CardEnter animate={animate}>
+      <StatusCard className="motion-safe:animate-none">
+        <StatusCardHeader
+          tile={<StatusCardTile kind="app" summary={summary} />}
+          title={progress.label}
+          meta={
+            progress.done && !counted
+              ? summary?.displayName
+              : progressText({ progress })
+          }
+          trailing={
+            <BatchStatus
+              progress={progress}
+              stopped={stopped}
+              appName={summary?.displayName}
+            />
+          }
+        />
+        <SplitBar progress={progress} />
+        {progress.done && hasFailures && <FailedRows results={failedResults} />}
+      </StatusCard>
+    </CardEnter>
   );
 }
 
-function BatchStatusBadge({ progress }: { progress: BatchProgressData }) {
-  if (!progress.done) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-gray-11 tabular-nums">
-        <Loader2 className="h-3 w-3 animate-spin" />
-        {progress.completed}/{progress.total}
-      </span>
-    );
-  }
-  if (progress.failed === 0) {
-    return (
-      <span className="inline-flex items-center gap-1 text-success-11 text-xs font-medium">
-        <Check className="h-3 w-3" />
-        {t('Done')}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 text-warning-11 text-xs font-medium">
-      <AlertCircle className="h-3 w-3" />
-      {progress.failed} {t('failed')}
-    </span>
-  );
-}
-
-function FailureDetails({
-  results,
+function BatchStatus({
+  progress,
+  stopped,
+  appName,
 }: {
-  results: BatchProgressData['results'];
+  progress: BatchProgressData;
+  stopped: boolean;
+  appName?: string;
 }) {
-  const [expanded, setExpanded] = useState(results.length <= 3);
-
-  if (results.length === 0) return null;
-
-  const visible = expanded ? results : results.slice(0, 2);
-  const remaining = results.length - 2;
-
   return (
-    <div className="rounded-xl bg-warning-3 px-3 py-2 space-y-1.5">
-      <span className="text-xs font-medium text-warning-11">
-        {t('Failed items')}
+    <>
+      <span role="status" className="sr-only">
+        {announcement({ progress, stopped, appName })}
       </span>
-      <div className="space-y-1">
-        {visible.map((r) => (
-          <div
-            key={r.index}
-            className="flex items-start gap-1.5 text-xs text-warning-11"
-          >
-            <span className="shrink-0 tabular-nums text-warning-11">
-              #{r.index + 1}
-            </span>
-            <span className="break-words min-w-0">
-              {cleanErrorText(r.error ?? t('Unknown error'))}
-            </span>
-          </div>
-        ))}
-      </div>
-      <AnimatePresence>
-        {!expanded && remaining > 0 && (
-          <motion.button
-            type="button"
-            className="flex items-center gap-1 text-xs text-warning-11 hover:text-warning-12 transition-colors duration-(--dur-micro) ease-[ease]"
-            onClick={() => setExpanded(true)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <ChevronDown className="h-3 w-3" />
-            {remaining} {t('more')}
-          </motion.button>
-        )}
-        {expanded && results.length > 3 && (
-          <motion.button
-            type="button"
-            className="flex items-center gap-1 text-xs text-warning-11 hover:text-warning-12 transition-colors duration-(--dur-micro) ease-[ease]"
-            onClick={() => setExpanded(false)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <ChevronUp className="h-3 w-3" />
-            {t('Show less')}
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <span aria-hidden>
+        <VisibleStatus progress={progress} stopped={stopped} />
+      </span>
+    </>
+  );
+}
+
+function VisibleStatus({
+  progress,
+  stopped,
+}: {
+  progress: BatchProgressData;
+  stopped: boolean;
+}) {
+  if (stopped) return <ChatStatusText status={ChatStatus.STOPPED} />;
+  if (!progress.done) return <ChatStatusText status={ChatStatus.WORKING} />;
+  if (progress.failed > 0) {
+    return (
+      <ChatStatusText status={ChatStatus.FAILED}>
+        {t('{count} failed', { count: progress.failed })}
+      </ChatStatusText>
+    );
+  }
+  return <ChatStatusText status={ChatStatus.DONE} />;
+}
+
+function announcement({
+  progress,
+  stopped,
+  appName,
+}: {
+  progress: BatchProgressData;
+  stopped: boolean;
+  appName?: string;
+}): string {
+  if (stopped) return t('Stopped');
+  if (!progress.done) {
+    return appName
+      ? t('chatBatchRunningOn', {
+          count: progress.total,
+          app: appName,
+        })
+      : t('chatBatchRunning', { count: progress.total });
+  }
+  if (progress.failed > 0) {
+    return t('{count} failed', { count: progress.failed });
+  }
+  return t('Done');
+}
+
+function progressText({
+  progress,
+}: {
+  progress: BatchProgressData;
+}): string | undefined {
+  return cardMeta.join([
+    t('{done} of {total} done', {
+      done: progress.succeeded,
+      total: progress.total,
+    }),
+    !progress.done &&
+      progress.failed > 0 &&
+      t('{count} failed', { count: progress.failed }),
+  ]);
+}
+
+function SplitBar({ progress }: { progress: BatchProgressData }) {
+  const pending = Math.max(
+    progress.total - progress.succeeded - progress.failed,
+    0,
+  );
+  return (
+    <div
+      role="progressbar"
+      aria-label={progress.label}
+      aria-valuemin={0}
+      aria-valuemax={progress.total}
+      aria-valuenow={progress.completed}
+      className="flex gap-0.5 pt-1"
+    >
+      <BarSegment
+        count={progress.succeeded}
+        className={cn('bg-current', statusColors.of(ChatStatus.DONE).solid)}
+      />
+      <BarSegment
+        count={progress.failed}
+        className={cn('bg-current', statusColors.of(ChatStatus.FAILED).solid)}
+      />
+      <BarSegment count={pending} className="bg-gray-4" />
     </div>
   );
 }
 
-function cleanErrorText(text: string): string {
-  return text.replace(/^[❌⏳✅]\s*/, '');
+function BarSegment({
+  count,
+  className,
+}: {
+  count: number;
+  className: string;
+}) {
+  if (count <= 0) return null;
+  return (
+    <div
+      className={cn(
+        'h-1 min-w-0 rounded-xs transition-[flex-grow] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
+        className,
+      )}
+      style={{ flexGrow: count, flexBasis: 0 }}
+    />
+  );
+}
+
+function FailedRows({ results }: { results: BatchProgressData['results'] }) {
+  const [openRows, setOpenRows] = useState<Set<number>>(new Set());
+  return (
+    <div className="flex max-h-60 flex-col overflow-y-auto">
+      {results.map((r) => {
+        const open = openRows.has(r.index);
+        const text = cardMeta.reason(r.error) ?? t('Unknown error');
+        return (
+          <button
+            key={r.index}
+            type="button"
+            aria-expanded={open}
+            onClick={() => {
+              if (window.getSelection()?.toString()) return;
+              setOpenRows((prev) =>
+                rowToggle.toggle({ rows: prev, row: r.index }),
+              );
+            }}
+            className={cn(
+              'flex gap-3 border-b border-gray-4 py-2.5 text-start outline-none last:border-b-0 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-gray-8',
+              open ? 'items-start' : 'items-center',
+            )}
+          >
+            <span className="w-16 shrink-0 text-sm text-gray-12">
+              {t('Item {number}', { number: r.index + 1 })}
+            </span>
+            <span
+              title={open ? undefined : text}
+              className={cn(
+                'min-w-0 flex-1 text-sm text-gray-11',
+                open ? 'break-words whitespace-pre-line' : 'truncate text-end',
+              )}
+            >
+              {text}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }

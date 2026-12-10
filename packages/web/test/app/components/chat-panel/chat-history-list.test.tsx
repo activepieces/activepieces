@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   listConversations: vi.fn(),
   updateConversation: vi.fn(),
   waitingIds: new Set<string>(),
+  workingIds: new Set<string>(),
 }));
 
 vi.mock('i18next', () => ({
@@ -31,7 +32,11 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/features/chat/lib/use-conversation-indicators', () => ({
   useConversationIndicators: () => ({
     getIndicator: (conversation: { id: string }) =>
-      mocks.waitingIds.has(conversation.id) ? 'waiting' : 'unread',
+      mocks.waitingIds.has(conversation.id)
+        ? 'waiting'
+        : mocks.workingIds.has(conversation.id)
+        ? 'working'
+        : 'unread',
     markRead: vi.fn(),
   }),
 }));
@@ -72,11 +77,13 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 }));
 
 const NOW = new Date();
+const NO_MATCH = 'No chats match “{query}”';
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.waitingIds.clear();
+  mocks.workingIds.clear();
 });
 
 describe('ChatHistoryList', () => {
@@ -92,13 +99,13 @@ describe('ChatHistoryList', () => {
     await screen.findByText('Today chat');
 
     expect(
-      screen.getAllByRole('heading').map((heading) => heading.textContent),
+      screen.getAllByRole('heading').map((heading) => heading.textContent)
     ).toEqual(['Today', 'Yesterday', 'Previous 7 days', 'Older']);
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
     expect(
       within(screen.getByRole('region', { name: 'Previous 7 days' })).getByText(
-        'Week chat',
-      ),
+        'Week chat'
+      )
     ).toBeTruthy();
   });
 
@@ -133,15 +140,15 @@ describe('ChatHistoryList', () => {
     renderList();
     await screen.findByText('First');
 
-    expect(screen.getAllByRole('button', { name: 'Chat actions' })).toHaveLength(
-      2,
-    );
+    expect(
+      screen.getAllByRole('button', { name: 'Chat actions' })
+    ).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     const [menu] = screen.getAllByRole('menu');
     expect(
       within(menu)
         .getAllByRole('menuitem')
-        .map((item) => item.textContent),
+        .map((item) => item.textContent)
     ).toEqual(['Rename', 'Delete']);
   });
 
@@ -153,7 +160,7 @@ describe('ChatHistoryList', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
     expect(mocks.removeWithUndo).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'a' }),
+      expect.objectContaining({ id: 'a' })
     );
     expect(onCurrentDeleted).toHaveBeenCalled();
   });
@@ -172,7 +179,7 @@ describe('ChatHistoryList', () => {
     fireEvent.click(secondDelete);
 
     expect(mocks.removeWithUndo).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'b' }),
+      expect.objectContaining({ id: 'b' })
     );
     expect(onCurrentDeleted).not.toHaveBeenCalled();
   });
@@ -180,7 +187,7 @@ describe('ChatHistoryList', () => {
   it('renames a chat in place', async () => {
     listReturns([conversation({ id: 'a', title: 'First' })]);
     mocks.updateConversation.mockResolvedValue(
-      conversation({ id: 'a', title: 'Renamed' }),
+      conversation({ id: 'a', title: 'Renamed' })
     );
     renderList();
     await screen.findByText('First');
@@ -194,7 +201,7 @@ describe('ChatHistoryList', () => {
     await waitFor(() =>
       expect(mocks.updateConversation).toHaveBeenCalledWith('a', {
         title: 'Renamed',
-      }),
+      })
     );
     expect(await screen.findByText('Renamed')).toBeTruthy();
   });
@@ -229,7 +236,7 @@ describe('ChatHistoryList', () => {
   it('keeps renaming while an input method is still composing', async () => {
     listReturns([conversation({ id: 'a', title: 'First' })]);
     mocks.updateConversation.mockResolvedValue(
-      conversation({ id: 'a', title: '名前' }),
+      conversation({ id: 'a', title: '名前' })
     );
     renderList();
     await screen.findByText('First');
@@ -247,16 +254,47 @@ describe('ChatHistoryList', () => {
     await waitFor(() =>
       expect(mocks.updateConversation).toHaveBeenCalledWith('a', {
         title: '名前',
-      }),
+      })
     );
   });
 
-  it('says No chats yet when there are none', async () => {
+  it('says No chats yet when there are none, without a second New chat button', async () => {
     listReturns([]);
     renderList();
 
     expect(await screen.findByText('No chats yet')).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+  });
+
+  it('says it could not load chats and loads them again on Try again', async () => {
+    mocks.listConversations
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce({
+        data: [conversation({ id: 'a', title: 'First' })],
+        next: null,
+        previous: null,
+      });
+    renderList();
+
+    expect(await screen.findByText("Couldn't load chats")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('First')).toBeTruthy();
+  });
+
+  it('shows no search box while the first page loads', () => {
+    const consoleError = vi.spyOn(console, 'error');
+    mocks.listConversations.mockReturnValue(new Promise(() => undefined));
+    renderList();
+
+    expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(consoleError).not.toHaveBeenCalledWith(
+      expect.stringContaining('same key'),
+      expect.anything(),
+      expect.anything(),
+    );
+    consoleError.mockRestore();
   });
 
   it('hides search at the threshold and shows it above', async () => {
@@ -282,10 +320,10 @@ describe('ChatHistoryList', () => {
     expect(screen.queryByText('Chat 4')).toBeNull();
 
     fireEvent.change(search, { target: { value: 'nothing' } });
-    expect(screen.getByText('No chats found')).toBeTruthy();
+    expect(screen.getByText(NO_MATCH)).toBeTruthy();
   });
 
-  it('searches only the loaded chats until asked to search older ones', async () => {
+  it('searches every chat, loading older pages on its own', async () => {
     pagesReturn([
       manyConversations(9),
       [conversation({ id: 'old', title: 'Ancient report' })],
@@ -294,18 +332,17 @@ describe('ChatHistoryList', () => {
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
 
     fireEvent.change(search, { target: { value: 'Ancient' } });
-    await screen.findByText('No chats found');
-    expect(mocks.listConversations).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Search older chats' }));
 
     expect(await screen.findByText('Ancient report')).toBeTruthy();
     expect(mocks.listConversations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ cursor: 'page-2' }),
+      expect.objectContaining({ cursor: 'page-2' })
     );
+    expect(
+      screen.queryByRole('button', { name: 'Search older chats' })
+    ).toBeNull();
   });
 
-  it('shows loading, not No chats found, while older chats load', async () => {
+  it('says No chats match only once every chat is searched', async () => {
     mocks.listConversations
       .mockResolvedValueOnce({
         data: manyConversations(9),
@@ -317,16 +354,92 @@ describe('ChatHistoryList', () => {
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Search older chats' }),
+    await waitFor(() =>
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2)
+    );
+    expect(screen.queryByText(NO_MATCH)).toBeNull();
+    cleanup();
+
+    pagesReturn([
+      manyConversations(9),
+      [conversation({ id: 'old', title: 'Ancient report' })],
+    ]);
+    renderList();
+    const again = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.change(again, { target: { value: 'zzz' } });
+
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(mocks.listConversations).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps searching older chats when the search starts while a page loads', async () => {
+    let finishPage2: (page: unknown) => void = () => undefined;
+    mocks.listConversations
+      .mockResolvedValueOnce({
+        data: manyConversations(9),
+        next: 'page-2',
+        previous: null,
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishPage2 = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({
+        data: [conversation({ id: 'old', title: 'Ancient report' })],
+        next: null,
+        previous: null,
+      });
+    renderList();
+    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.scroll(
+      screen.getByRole('navigation').firstElementChild as Element,
+    );
+    await waitFor(() =>
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2),
     );
 
+    fireEvent.change(search, { target: { value: 'Ancient' } });
+    finishPage2({
+      data: [conversation({ id: 'mid', title: 'Middle chat' })],
+      next: 'page-3',
+      previous: null,
+    });
+
+    expect(await screen.findByText('Ancient report')).toBeTruthy();
+  });
+
+  it('stops loading older chats once the list closes mid-search', async () => {
+    let finishPage2: (page: unknown) => void = () => undefined;
+    mocks.listConversations
+      .mockResolvedValueOnce({
+        data: manyConversations(9),
+        next: 'page-2',
+        previous: null,
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishPage2 = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ data: [], next: null, previous: null });
+    renderList();
+    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    fireEvent.change(search, { target: { value: 'Ancient' } });
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Search older chats' }),
-      ).toBeNull(),
+      expect(mocks.listConversations).toHaveBeenCalledTimes(2),
     );
-    expect(screen.queryByText('No chats found')).toBeNull();
+
+    cleanup();
+    finishPage2({
+      data: [conversation({ id: 'mid', title: 'Middle chat' })],
+      next: 'page-3',
+      previous: null,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(mocks.listConversations).toHaveBeenCalledTimes(2);
+    mocks.listConversations.mockReset();
   });
 
   it('offers a retry when older chats fail to load', async () => {
@@ -345,12 +458,9 @@ describe('ChatHistoryList', () => {
     renderList();
     const search = await screen.findByRole('textbox', { name: 'Search chats' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Search older chats' }),
-    );
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText("Couldn't load older chats.")).toBeTruthy();
+    expect(screen.queryByText(NO_MATCH)).toBeNull();
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('Ancient report')).toBeTruthy();
@@ -365,11 +475,31 @@ describe('ChatHistoryList', () => {
     renderList();
     await screen.findByText('Second');
 
-    const marks = screen.getAllByText('Needs you');
+    const marks = screen.getAllByText('Needs your answer');
     expect(marks).toHaveLength(1);
     expect(
-      screen.getByText('Second').closest('button')?.contains(marks[0]),
+      screen.getByText('Second').closest('button')?.contains(marks[0])
     ).toBe(true);
+  });
+
+  it('shows the status in place of the time for running chats', async () => {
+    mocks.waitingIds.add('b');
+    mocks.workingIds.add('c');
+    listReturns([
+      conversation({ id: 'a', title: 'Idle' }),
+      conversation({ id: 'b', title: 'Asking' }),
+      conversation({ id: 'c', title: 'Running' }),
+    ]);
+    renderList();
+    await screen.findByText('Running');
+
+    const row = (title: string) =>
+      within(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
+    expect(row('Idle').getByText('Now')).toBeTruthy();
+    expect(row('Asking').queryByText('Now')).toBeNull();
+    expect(row('Asking').getByText('Needs your answer')).toBeTruthy();
+    expect(row('Running').queryByText('Now')).toBeNull();
+    expect(row('Running').getByText('Working')).toBeTruthy();
   });
 });
 
@@ -393,11 +523,13 @@ function pagesReturn(pages: AgentConversation[][]) {
 
 function manyConversations(count: number): AgentConversation[] {
   return Array.from({ length: count }, (_, index) =>
-    conversation({ id: `c${index + 1}`, title: `Chat ${index + 1}` }),
+    conversation({ id: `c${index + 1}`, title: `Chat ${index + 1}` })
   );
 }
 
-function renderList({ selectedId = null }: { selectedId?: string | null } = {}) {
+function renderList({
+  selectedId = null,
+}: { selectedId?: string | null } = {}) {
   const onSelect = vi.fn();
   const onCurrentDeleted = vi.fn();
   render(
@@ -411,7 +543,7 @@ function renderList({ selectedId = null }: { selectedId?: string | null } = {}) 
         onSelect={onSelect}
         onCurrentDeleted={onCurrentDeleted}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
   return { onSelect, onCurrentDeleted };
 }

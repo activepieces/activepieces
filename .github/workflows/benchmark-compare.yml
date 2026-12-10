@@ -27,12 +27,6 @@ on:
         description: 'Rounds per side'
         type: string
         default: '3'
-  pull_request:
-    paths:
-      - .github/workflows/benchmark-compare.yml
-      - benchmark/run-compare.sh
-      - benchmark/compare-results.mjs
-      - benchmark/setup.ts
 
 permissions:
   contents: read

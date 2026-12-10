@@ -22,25 +22,29 @@ export const findPresentations = createAction({
     idempotent: true,
   },
   outputSchema: findPresentationsOutputSchema,
+  propertyGroups: [{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['name_contains', 'folder_id', 'limit'] }],
   props: {
     name_contains: Property.ShortText({
       displayName: 'Name Contains',
-      description: 'Return presentations whose name contains this text (case-insensitive). Leave empty to list all.',
+      description: 'Names containing this text, any case.',
+      placeholder: 'Q3 review',
       required: false,
     }),
-    folder_id: slidesProps.folderIdProp(
-      'Only presentations directly in this Drive folder: its ID or URL (https://drive.google.com/drive/folders/<id>). Leave empty to search all of Drive.'
-    ),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: `Maximum number of presentations to return (1-${MAX_LIMIT}). Default 50.`,
-      required: false,
-      defaultValue: 50,
-    }),
+    folder_id: slidesProps.folderIdProp({ description: 'Only presentations directly in this folder.' }),
     page_token: Property.ShortText({
       displayName: 'Page Token',
-      description: 'The nextPageToken of a previous call, to get the next results. Leave empty for the first page.',
+      description: 'Continue a previous search from its nextPageToken.',
+      placeholder: 'nextPageToken from a previous run',
+      advanced: true,
       required: false,
+    }),
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'Most presentations to return, 1 to 1000.',
+      min: 1,
+      max: 1000,
+      required: false,
+      defaultValue: 50,
     }),
   },
   async run(context) {

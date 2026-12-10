@@ -1,9 +1,9 @@
-import { apId, assertNotNullOrUndefined, isNil, sanitizeObjectForPostgresql, spreadIfDefined } from '@activepieces/core-utils'
+import { apId, assertNotNullOrUndefined, friendlyPieceErrorMessage, isNil, sanitizeObjectForPostgresql, spreadIfDefined } from '@activepieces/core-utils'
 import { wideEvent } from '@activepieces/server-utils'
 import { BarrierSignalStatus, FlowRun, FlowRunStatus, isFlowRunStateTerminal, RunTimeline } from '@activepieces/shared'
 import { Job, Queue, Worker } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
-import { distributedLock, distributedStore, redisConnections } from '../../database/redis-connections'
+import { distributedLock, distributedStore, redisConnections, redisHelper } from '../../database/redis-connections'
 import { domainHelper } from '../../helper/domain-helper'
 import { exceptionHandler } from '../../helper/exception-handler'
 import { system } from '../../helper/system/system'
@@ -53,6 +53,7 @@ export const runsMetadataQueue = (log: FastifyBaseLogger) => ({
             },
         )
 
+        redisHelper.logErrors({ emitter: runsMetadataWorker, source: 'runs-metadata-worker' })
         runsMetadataWorker.on('failed', (job, err) => {
             const attemptsUsed = job?.attemptsMade ?? 0
             const maxAttempts = job?.opts?.attempts ?? 1
@@ -274,10 +275,11 @@ export async function markParentRunAsFailed({
         body: {
             status: 'error',
             data: {
-                message: childFailureMessage ?? 'Subflow execution failed',
+                message: friendlyPieceErrorMessage(childFailureMessage) ?? 'Subflow execution failed',
                 status: childStatus,
                 link: childRunUrl,
             },
+            runId: childRunId,
         },
         headers: {},
         queryParams: {},

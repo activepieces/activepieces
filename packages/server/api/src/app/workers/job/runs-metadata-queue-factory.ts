@@ -3,6 +3,7 @@ import { apDayjsDuration } from '@activepieces/server-utils'
 import { FailedStep, FlowRunStatus, RunEnvironment } from '@activepieces/shared'
 import { Queue } from 'bullmq'
 import Redis from 'ioredis'
+import { redisHelper } from '../../database/redis'
 import { DistributedStore } from '../../database/redis/distributed-store-factory'
 import { QueueName } from './index'
 
@@ -35,6 +36,7 @@ export const runsMetadataQueueFactory = ({
                     },
                 },
             })
+            redisHelper.logErrors({ emitter: queueInstance, source: 'runs-metadata-queue' })
             await queueInstance.waitUntilReady()
         },
 

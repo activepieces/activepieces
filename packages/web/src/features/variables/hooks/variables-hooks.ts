@@ -1,15 +1,12 @@
 import { ListVariablesRequestQuery } from '@activepieces/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { t } from 'i18next';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   CURSOR_QUERY_PARAM,
   LIMIT_QUERY_PARAM,
 } from '@/components/custom/data-table';
-import { internalErrorToast } from '@/components/ui/sonner';
 
 import { variablesApi } from '../api/variables';
 
@@ -62,10 +59,7 @@ export const variablesMutations = {
       },
       onSuccess: () => {
         refetch();
-        toast.success(t('Variables deleted'));
       },
-      onError: () => {
-        internalErrorToast();
-      },
+      meta: { inlineError: true },
     }),
 };

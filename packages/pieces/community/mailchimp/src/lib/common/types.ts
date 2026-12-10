@@ -118,6 +118,9 @@ export type MailChimpCampaignWebhookData = {
   campaign_subject: string;
   campaign_send_time: string;
   campaign_status: string;
+  subject?: string;
+  status?: string;
+  reason?: string;
 };
 
 export type MailChimpCampaignWebhookRequest = MailChimpWebhookRequest<
@@ -231,8 +234,8 @@ export interface CampaignGetOptions {
 }
 
 export interface CampaignReportOptions {
-  fields?: string;
-  exclude_fields?: string;
+  fields?: string[];
+  exclude_fields?: string[];
 }
 
 export interface CampaignReport {

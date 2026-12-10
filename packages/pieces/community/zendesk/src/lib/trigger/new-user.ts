@@ -64,24 +64,24 @@ export const newUser = createTrigger({
   outputSchema: newUserOutputSchema,
   classification: 'READ',
   displayName: 'New User',
-  description: 'Fires when a new user is created. Uses Zendesk event webhook (no Trigger needed).',
+  description: 'Fires when a user is created.',
   aiMetadata: {
     description: 'Fires when a new user is created in Zendesk. Represents a newly added account; can optionally be scoped to a single role (end-user, agent, or admin), otherwise fires for all roles. Uses a Zendesk event-type webhook registered automatically, so no manual Zendesk Trigger setup is needed.',
   },
   auth: zendeskAuth,
   props: {
     user_role: Property.StaticDropdown({
-      displayName: 'User Role (Optional)',
-      description: 'Filter users by role. Leave empty to trigger for all user types.',
+      displayName: 'Role',
+      display: 'cards',
+      defaultValue: 'all',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select a user role (optional)',
         options: [
-          { label: 'All Roles', value: 'all' },
-          { label: 'End User', value: 'end-user' },
-          { label: 'Agent', value: 'agent' },
-          { label: 'Admin', value: 'admin' },
+          { label: 'All Roles', value: 'all', icon: 'users', description: 'Any user' },
+          { label: 'End User', value: 'end-user', icon: 'user', description: 'Customers' },
+          { label: 'Agent', value: 'agent', icon: 'user', description: 'Support staff' },
+          { label: 'Admin', value: 'admin', icon: 'sliders', description: 'Full access' },
         ],
       },
     }),

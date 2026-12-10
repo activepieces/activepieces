@@ -13,7 +13,7 @@ vi.mock('../../../../src/app/mcp/tools/mcp-utils', () => ({
 }))
 
 import { system } from '../../../../src/app/helper/system/system'
-import { buildFlowReview } from '../../../../src/app/mcp/tools/build-flow-review'
+import { buildFlowReview, FlowProblem, FlowStepState } from '../../../../src/app/mcp/tools/build-flow-review'
 
 const log = system.globalLogger()
 
@@ -102,6 +102,59 @@ describe('buildFlowReview.findProblems', () => {
     })
 })
 
+describe('buildFlowReview.flowStepStates', () => {
+    const trigger = flowWithAction({ actionName: 'send_email', valid: false })
+    const problemRow = async (problems: FlowProblem[]): Promise<FlowStepState | undefined> => {
+        const setupTexts = await buildFlowReview.stepSetupTexts({ trigger, problems, platformId: 'platform', log })
+        return buildFlowReview.flowStepStates({ trigger, problems, setupTexts }).find((step) => step.state === 'problem')
+    }
+
+    beforeEach(mockPieces)
+
+    it('asks for a connection by the piece name when the connection is missing', async () => {
+        const row = await problemRow([buildFlowReview.reasonToProblem({ stepName: 'step_1', reason: 'connection is missing' })])
+
+        expect(row?.problem).toBe('Choose a Gmail connection for this step')
+    })
+
+    it('asks to fill in the field by its display name when a required field is missing', async () => {
+        const row = await problemRow([buildFlowReview.reasonToProblem({ stepName: 'step_1', reason: 'to is missing' })])
+
+        expect(row?.problem).toBe('Fill in Recipient')
+    })
+
+    it('keeps the text within 80 characters when the display name is long', async () => {
+        getOrThrow.mockResolvedValue({ displayName: 'Gmail', actions: { send_email: { props: { to: { type: PropertyType.SHORT_TEXT, displayName: 'R'.repeat(200), required: true } } } }, triggers: {} })
+        const row = await problemRow([buildFlowReview.reasonToProblem({ stepName: 'step_1', reason: 'to is missing' })])
+
+        expect(Array.from(row?.problem ?? '').length).toBeLessThanOrEqual(80)
+    })
+
+    it('leaves the text out when the field has no display name', async () => {
+        const row = await problemRow([buildFlowReview.reasonToProblem({ stepName: 'step_1', reason: 'unknown_field is missing' })])
+
+        expect(row).not.toHaveProperty('problem')
+    })
+
+    it.each([
+        'Send email is invalid (use ap_update_step to fix).',
+        'to has an invalid value',
+        'required',
+    ])('never shows the tool message "%s"', async (message) => {
+        const row = await problemRow([{ step: 'step_1', field: 'to', message }])
+
+        expect(row).toBeDefined()
+        expect(row).not.toHaveProperty('problem')
+    })
+
+    it('adds no text to a step that is fine', async () => {
+        const problems = [buildFlowReview.reasonToProblem({ stepName: 'other_step', reason: 'connection is missing' })]
+        const setupTexts = await buildFlowReview.stepSetupTexts({ trigger, problems, platformId: 'platform', log })
+
+        expect(buildFlowReview.flowStepStates({ trigger, problems, setupTexts }).every((step) => step.state === 'ok')).toBe(true)
+    })
+})
+
 describe('buildFlowReview.resolveDropdownLabels', () => {
     beforeEach(mockPieces)
 
@@ -118,7 +171,7 @@ function mockPieces(): void {
         if (name === MISSING_PIECE) {
             throw new Error('piece not found')
         }
-        return { actions: { send_email: { props: {} }, every_day: { props: { hour_of_the_day: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Hour', required: true, options: { options: [{ label: '1 pm', value: 13 }, { label: '2 pm', value: 14 }] } } } } }, triggers: { catch_webhook: { props: {} } } }
+        return { displayName: 'Gmail', actions: { send_email: { props: { to: { type: PropertyType.SHORT_TEXT, displayName: 'Recipient', required: true } } }, every_day: { props: { hour_of_the_day: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Hour', required: true, options: { options: [{ label: '1 pm', value: 13 }, { label: '2 pm', value: 14 }] } } } } }, triggers: { catch_webhook: { props: {} } } }
     })
 }
 

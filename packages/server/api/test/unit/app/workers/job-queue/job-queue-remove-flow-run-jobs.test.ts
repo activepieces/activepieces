@@ -57,6 +57,7 @@ vi.mock('bullmq', () => {
 
 vi.mock('../../../../../src/app/database/redis-connections', () => ({
     redisConnections: { create: vi.fn(async () => ({})) },
+    redisHelper: { logErrors: vi.fn() },
 }))
 
 vi.mock('../../../../../src/app/workers/worker-groups/worker-group-routing', () => ({

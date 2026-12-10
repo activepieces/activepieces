@@ -54,5 +54,6 @@
   "Also include forms stored in shared drives.": "Also include forms stored in shared drives.",
   "Choose whether an edited response starts the flow again.": "編集された回答でフローを再度開始するかどうかを選択します。",
   "New responses only": "新しい回答のみ",
-  "New and edited responses": "新しい回答と編集済みの回答"
+  "New and edited responses": "新しい回答と編集済みの回答",
+  "Watch": "監視"
 }

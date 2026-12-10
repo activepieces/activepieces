@@ -1,5 +1,5 @@
 import { PieceAuth } from '@activepieces/pieces-framework';
-import { enrichlayerApiCall } from './common/client';
+import { EnrichlayerApiError, enrichlayerApiCall } from './common/client';
 import { ENDPOINTS } from './common/constants';
 
 export const enrichlayerAuth = PieceAuth.SecretText({
@@ -9,14 +9,23 @@ export const enrichlayerAuth = PieceAuth.SecretText({
   required: true,
   validate: async ({ auth }) => {
     try {
-       await enrichlayerApiCall(
-            auth as string,
-            ENDPOINTS.CREDIT_BALANCE,
-            {},
-          );
+      await enrichlayerApiCall({
+        apiKey: auth,
+        path: ENDPOINTS.CREDIT_BALANCE,
+        queryParams: {},
+      });
       return { valid: true };
     } catch (e) {
-      return { valid: false, error: 'Could not validate API key' };
+      if (e instanceof EnrichlayerApiError && e.httpStatus === 401) {
+        return { valid: false, error: 'Invalid API key. Copy it again from the Enrich Layer dashboard.' };
+      }
+      if (e instanceof EnrichlayerApiError && e.httpStatus === 403) {
+        return { valid: false, error: 'The API key was rejected (403). The account may be out of credits or the key may be disabled.' };
+      }
+      return {
+        valid: false,
+        error: e instanceof Error ? e.message : 'Could not validate the API key.',
+      };
     }
   },
 });

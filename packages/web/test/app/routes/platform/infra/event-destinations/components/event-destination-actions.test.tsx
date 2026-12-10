@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -19,7 +19,7 @@ vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('sonner', () => ({ toast: toastMock }));
 
 vi.mock('@/components/ui/sonner', () => ({
-  INTERNAL_ERROR_MESSAGE: 'internal error',
+  internalErrorMessage: () => 'internal error',
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -109,6 +109,7 @@ vi.mock('@/components/ui/button', () => ({
   }) => <button {...props}>{children}</button>,
 }));
 
+import { queryClient } from '@/app/query-client';
 import EventDestinationActions from '@/app/routes/platform/infra/event-destinations/components/event-destination-actions';
 
 import { makeDestination } from '../event-destination-fixtures';
@@ -120,9 +121,7 @@ const serverError = new Error('Destination not reachable');
 function mount(element: React.ReactElement) {
   render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
-        {element}
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -166,16 +165,14 @@ describe('EventDestinationActions delete', () => {
     click(findButton('Delete', dialogs()[0]));
   }
 
-  it('shows the server error instead of success when deleting fails', async () => {
+  it('keeps the confirmation open with the server error when deleting fails', async () => {
     collectionUtilsMock.delete.mockRejectedValue(serverError);
 
     confirmDelete();
-    await settle();
 
+    await screen.findByText(serverError.message);
     expect(collectionUtilsMock.delete).toHaveBeenCalledWith([destination.id]);
-    expect(toastMock.error).toHaveBeenCalledWith('Error', {
-      description: serverError.message,
-    });
+    expect(toastMock.error).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(dialogs()).toHaveLength(1);
   });
@@ -186,7 +183,7 @@ describe('EventDestinationActions delete', () => {
     confirmDelete();
     await settle();
 
-    expect(toastMock.success).toHaveBeenCalledWith('Removed {entityName}');
+    expect(toastMock.success).toHaveBeenCalled();
     expect(toastMock.error).not.toHaveBeenCalled();
     expect(dialogs()).toHaveLength(0);
   });

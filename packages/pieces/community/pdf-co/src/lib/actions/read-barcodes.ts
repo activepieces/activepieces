@@ -30,9 +30,15 @@ export const readBarcodes = createAction({
 		idempotent: true,
 	},
 	outputSchema: pdfCoOutputSchemas.readBarcodes,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo', 'pages'] },
+		{ key: 'barcodes', display: 'section', label: 'Barcodes', icon: 'tag', props: ['types'] },
+	],
 	props: {
-		sourceUrl: pdfCoProps.sourceUrl({ description: 'Public link to the PDF or image. Fill this or pick a file below, not both.' }),
+		sourceUrl: pdfCoProps.sourceUrl({ description: 'Public link to the PDF or image.' }),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
+		pages: pdfCoProps.pages({ base: 0 }),
 		types: Property.StaticMultiSelectDropdown({
 			displayName: 'Barcode Types',
 			description: 'Which barcode types to look for. Fewer types read faster.',
@@ -40,7 +46,6 @@ export const readBarcodes = createAction({
 			defaultValue: ['QRCode', 'Code128', 'Code39', 'EAN13', 'DataMatrix'],
 			options: { disabled: false, options: BARCODE_TYPES },
 		}),
-		pages: pdfCoProps.pages({ base: 0 }),
 		...pdfCoProps.httpAuth(),
 	},
 	async run({ auth, propsValue }) {

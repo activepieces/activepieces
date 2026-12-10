@@ -4,11 +4,12 @@ import {
   PlatformUserListItem,
   PlatformUserListStatus,
   UserStatus,
+  UserWithMetaInformation,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Gem, User } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -71,7 +72,7 @@ export default function UsersPage() {
   const {
     data: usersPage,
     isLoading,
-    isError,
+    isLoadingError: isError,
     isPlaceholderData,
   } = platformUserHooks.useUsersWithInvitationsPage({
     statuses: selectedStatuses,
@@ -80,14 +81,13 @@ export default function UsersPage() {
   });
 
   const queryClient = useQueryClient();
-  const refetch = () => {
+  const refetch = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: platformUserKeys.users }),
       queryClient.invalidateQueries({
         queryKey: platformUserKeys.invitations,
       }),
     ]).catch(() => undefined);
-  };
 
   const { data: usersData } = platformUserHooks.useUsers();
   const { data: invitationsData } = platformUserHooks.usePlatformInvitations();
@@ -120,11 +120,11 @@ export default function UsersPage() {
       .catch(() => undefined);
   };
 
-  const { mutate: deleteUser } = platformUserMutations.useDeleteUser({
+  const { mutateAsync: deleteUser } = platformUserMutations.useDeleteUser({
     onSuccess: refreshUsersAndSeats,
   });
 
-  const { mutate: deleteInvitation } =
+  const { mutateAsync: deleteInvitation } =
     platformUserMutations.useDeleteInvitation({
       onSuccess: refreshUsersAndSeats,
     });
@@ -134,30 +134,30 @@ export default function UsersPage() {
       onSuccess: refreshUsersAndSeats,
       onError: (error) => {
         if (!handleSeatLimitError(error)) {
-          internalErrorToast();
+          internalErrorToast({ error });
         }
       },
     });
 
-  const handleDelete = (id: string, isInvitation: boolean) => {
-    if (isInvitation) {
-      deleteInvitation(id);
-    } else {
-      deleteUser(id);
-    }
-  };
+  const handleDelete = (row: UserRowData) =>
+    row.type === 'invitation'
+      ? deleteInvitation({ id: row.id, email: row.data.email })
+      : deleteUser({ id: row.data.id, email: row.data.email });
 
-  const handleToggleStatus = (userId: string, currentStatus: UserStatus) => {
+  const handleToggleStatus = ({
+    id,
+    email,
+    status,
+  }: UserWithMetaInformation) => {
     updateUserStatus({
-      userId,
+      id,
+      email,
       status:
-        currentStatus === UserStatus.ACTIVE
-          ? UserStatus.INACTIVE
-          : UserStatus.ACTIVE,
+        status === UserStatus.ACTIVE ? UserStatus.INACTIVE : UserStatus.ACTIVE,
     });
   };
 
-  const columns = createUsersTableColumns();
+  const columns = useMemo(() => createUsersTableColumns(), []);
 
   return (
     <AdminPage>

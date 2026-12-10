@@ -64,6 +64,7 @@ function buildEventGroups(): EventGroup[] {
       events: [
         ApplicationEventName.CONNECTION_UPSERTED,
         ApplicationEventName.CONNECTION_DELETED,
+        ApplicationEventName.CONNECTION_FAILED,
       ],
     },
     {
@@ -83,6 +84,7 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.USER_SIGNED_IN,
         ApplicationEventName.USER_PASSWORD_RESET,
         ApplicationEventName.USER_EMAIL_VERIFIED,
+        ApplicationEventName.USER_EMAIL_CHANGED,
         ApplicationEventName.USER_INVITATION_SENT,
         ApplicationEventName.USER_INVITATION_ACCEPTED,
         ApplicationEventName.USER_INVITATION_DELETED,
@@ -110,6 +112,8 @@ function buildEventGroups(): EventGroup[] {
         ApplicationEventName.SAML_CONNECTED,
         ApplicationEventName.SAML_CONNECTION_REPLACED,
         ApplicationEventName.SSO_DISABLED,
+        ApplicationEventName.SAML_ENABLED,
+        ApplicationEventName.SAML_SETUP_REMOVED,
       ],
     },
     {
