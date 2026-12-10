@@ -156,7 +156,7 @@ describe('triggers', () => {
   it.each([
     ['new requester', newRequester, 'created_at'],
     ['updated requester', updatedRequester, 'updated_at'],
-  ])('%s reads past a full filter page of 30 from the date of lastPoll', async (_name, trigger, field) => {
+  ])('%s reads past a full filter page of 30 from the day before lastPoll', async (_name, trigger, field) => {
     const lastPoll = Date.parse('2026-10-01T05:00:00Z');
     const rows = ({ count, offset }: { count: number; offset: number }) =>
       Array.from({ length: count }, (_, i) => ({
@@ -171,7 +171,7 @@ describe('triggers', () => {
     expect(spy).toHaveBeenCalledTimes(2);
     expect(result).toHaveLength(34);
     expect(spy.mock.calls[0][0].queryParams).toMatchObject({
-      query: `"${field}:>'2026-10-01'"`,
+      query: `"${field}:>'2026-09-30'"`,
       per_page: '30',
       page: '1',
     });

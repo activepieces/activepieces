@@ -17,8 +17,8 @@ import {
 } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 
-function utcDate(epochMs: number): string {
-  return new Date(epochMs).toISOString().slice(0, 10);
+function dayBeforeUtc(epochMs: number): string {
+  return new Date(epochMs - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 const polling: Polling<
@@ -45,7 +45,7 @@ const polling: Polling<
             perPage: REQUESTER_FILTER_PAGE_SIZE,
             maxPages: REQUESTER_FILTER_MAX_PAGES,
             allowTruncation: true,
-            queryParams: { query: `"updated_at:>'${utcDate(lastFetchEpochMS)}'"` },
+            queryParams: { query: `"updated_at:>'${dayBeforeUtc(lastFetchEpochMS)}'"` },
           });
     return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at });
   },
@@ -57,9 +57,9 @@ export const updatedRequester = createTrigger({
   classification: 'READ',
   outputSchema: freshserviceSchemas.requester,
   displayName: 'Updated Requester',
-  description: 'Triggers when an existing requester is updated in Freshservice. Picks up at most 1,200 requesters updated per day.',
+  description: 'Triggers when an existing requester is updated in Freshservice. Picks up at most 1,200 requesters updated per poll.',
   aiMetadata: {
-    description: 'Fires when an existing requester (end-user) record is modified in Freshservice (e.g. profile, contact, or department change), representing the latest state of that requester. Reads up to 1,200 requesters updated per day per poll; more than that in one day are skipped. Polls since the last check, by last-updated time across all requesters in the account.',
+    description: 'Fires when an existing requester (end-user) record is modified in Freshservice (e.g. profile, contact, or department change), representing the latest state of that requester. Reads up to 1,200 requesters updated since the day before the last check per poll; more than that are skipped. Polls since the last check, by last-updated time across all requesters in the account.',
   },
   props: {},
   sampleData: {

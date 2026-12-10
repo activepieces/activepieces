@@ -17,8 +17,8 @@ import {
 } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 
-function utcDate(epochMs: number): string {
-  return new Date(epochMs).toISOString().slice(0, 10);
+function dayBeforeUtc(epochMs: number): string {
+  return new Date(epochMs - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 const polling: Polling<
@@ -45,7 +45,7 @@ const polling: Polling<
             perPage: REQUESTER_FILTER_PAGE_SIZE,
             maxPages: REQUESTER_FILTER_MAX_PAGES,
             allowTruncation: true,
-            queryParams: { query: `"created_at:>'${utcDate(lastFetchEpochMS)}'"` },
+            queryParams: { query: `"created_at:>'${dayBeforeUtc(lastFetchEpochMS)}'"` },
           });
     return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.created_at });
   },
@@ -57,9 +57,9 @@ export const newRequester = createTrigger({
   classification: 'READ',
   outputSchema: freshserviceSchemas.requester,
   displayName: 'New Requester',
-  description: 'Triggers when a new requester (user) is created in Freshservice. Picks up at most 1,200 requesters created per day.',
+  description: 'Triggers when a new requester (user) is created in Freshservice. Picks up at most 1,200 requesters created per poll.',
   aiMetadata: {
-    description: 'Fires when a new requester (end-user) record is created in Freshservice, representing a person newly onboarded into the help desk. Reads up to 1,200 requesters created per day per poll; more than that in one day are skipped. Polls since the last check, by creation time across all requesters in the account.',
+    description: 'Fires when a new requester (end-user) record is created in Freshservice, representing a person newly onboarded into the help desk. Reads up to 1,200 requesters created since the day before the last check per poll; more than that are skipped. Polls since the last check, by creation time across all requesters in the account.',
   },
   props: {},
   sampleData: {
