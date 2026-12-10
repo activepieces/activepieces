@@ -3,12 +3,15 @@ import {
   FlowRun,
   FlowRunStatus,
   FlowRunWithRetryError,
+  isFailedState,
 } from '@activepieces/shared';
+import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
 import { flowRunQueries } from '@/features/flow-runs/hooks/flow-run-hooks';
+import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { runsFilters } from './runs-filters';
@@ -31,11 +34,13 @@ export function RunActionDialog({
     enabled: needsBatchCheck && rows.length > 0,
   });
 
+  const matchingCount = useMatchingCount(action);
+
   if (!action) {
     return null;
   }
 
-  const copy = actionCopy(action);
+  const copy = actionCopy(action, matchingCount);
   const warning =
     needsBatchCheck && mayProcessInBatches
       ? action.kind === 'cancel'
@@ -58,7 +63,11 @@ export function RunActionDialog({
       cancelButtonText={
         action.kind === 'cancel' ? t('Keep running') : undefined
       }
-      confirmVariant={action.kind === 'cancel' ? 'destructive' : 'default'}
+      confirmVariant={
+        action.kind === 'cancel' || action.kind === 'archive'
+          ? 'destructive'
+          : 'default'
+      }
       contentClassName="max-w-md"
       mutationFn={async () => {
         const result = await runAction(action);
@@ -69,6 +78,73 @@ export function RunActionDialog({
       }}
     />
   );
+}
+
+function allMatchingFilters(action: RunAction | null) {
+  if (
+    action?.target.type !== 'selection' ||
+    action.target.selection.mode !== 'all'
+  ) {
+    return null;
+  }
+  return runsFilters.read(action.target.searchParams);
+}
+
+function statusesInScope(kind: RunActionKind, status: FlowRunStatus[]) {
+  switch (kind) {
+    case 'retry-latest':
+      return status.length > 0 ? status : runsFilters.failedStatuses();
+    case 'retry-failed-step':
+      return (status.length > 0 ? status : runsFilters.failedStatuses()).filter(
+        isFailedState,
+      );
+    case 'cancel':
+      return status.length > 0
+        ? cancellableStatuses(status) ?? []
+        : [FlowRunStatus.PAUSED, FlowRunStatus.QUEUED];
+    case 'archive':
+      return status;
+  }
+}
+
+function useMatchingCount(action: RunAction | null): number | undefined {
+  const filters = allMatchingFilters(action);
+  const countable =
+    !!filters &&
+    filters.flowId.length === 0 &&
+    !filters.failedStepName &&
+    !filters.failedStepMessage &&
+    !filters.includeArchived;
+  const { data } = useQuery({
+    queryKey: [
+      'flow-run-action-count',
+      filters?.createdAfter,
+      filters?.createdBefore,
+    ],
+    enabled: countable,
+    queryFn: () =>
+      flowRunsApi.countByStatus({
+        projectId: authenticationSession.getProjectId()!,
+        createdAfter: filters?.createdAfter,
+        createdBefore: filters?.createdBefore,
+      }),
+  });
+  if (!countable || !data || action?.target.type !== 'selection') {
+    return undefined;
+  }
+  const statuses = statusesInScope(action.kind, filters.status);
+  const total = data.data
+    .filter(
+      (row) =>
+        (statuses.length === 0 && action.kind === 'archive') ||
+        statuses.includes(row.status),
+    )
+    .reduce((sum, row) => sum + row.count, 0);
+  const excluded =
+    action.target.selection.mode === 'all'
+      ? action.target.selection.excluded.length
+      : 0;
+  return Math.max(0, total - excluded);
 }
 
 async function runAction(
@@ -117,13 +193,26 @@ function requestScope(action: RunAction) {
         : undefined,
     excludeFlowRunIds:
       selection.mode === 'all' ? selection.excluded : undefined,
-    status: filters.status.length > 0 ? filters.status : undefined,
+    status: scopedStatus(action.kind, selection.mode, filters.status),
     flowId: filters.flowId,
     createdAfter: filters.createdAfter,
     createdBefore: filters.createdBefore,
     failedStepName: filters.failedStepName,
     failedStepMessage: filters.failedStepMessage,
   };
+}
+
+function scopedStatus(
+  kind: RunActionKind,
+  mode: RunsSelection['mode'],
+  status: FlowRunStatus[],
+) {
+  if (status.length > 0) {
+    return status;
+  }
+  const retriesFailedByDefault =
+    mode === 'all' && (kind === 'retry-latest' || kind === 'retry-failed-step');
+  return retriesFailedByDefault ? runsFilters.failedStatuses() : undefined;
 }
 
 function cancellableStatuses(statuses: FlowRunStatus[] | undefined) {
@@ -143,7 +232,7 @@ function targetRows(action: RunAction): SelectedRow[] {
   return action.target.rows;
 }
 
-function actionCopy(action: RunAction) {
+function actionCopy(action: RunAction, matchingCount: number | undefined) {
   const isAll =
     action.target.type === 'selection' &&
     action.target.selection.mode === 'all';
@@ -152,70 +241,86 @@ function actionCopy(action: RunAction) {
       ? 1
       : action.target.selection.mode === 'some'
       ? action.target.selection.rows.length
-      : 2;
-  const excluded =
-    action.target.type === 'selection' && action.target.selection.mode === 'all'
-      ? action.target.selection.excluded.length
-      : 0;
-  const excludedNote =
-    excluded > 0 ? ` ${t('runsUncheckedLeftOut', { count: excluded })}` : '';
+      : matchingCount ?? 2;
+  const hasCount = !isAll || matchingCount !== undefined;
+  const filters = allMatchingFilters(action);
+  const notes = [
+    isAll && t('This applies to every page, not only the runs shown.'),
+    isAll && scopeNote(action.kind, filters?.status ?? []),
+    action.target.type === 'selection' &&
+      action.target.selection.mode === 'all' &&
+      action.target.selection.excluded.length > 0 &&
+      t('runsUncheckedLeftOut', {
+        count: action.target.selection.excluded.length,
+      }),
+  ].filter((note): note is string => !!note);
+  const withNotes = (message: string) => [message, ...notes].join(' ');
 
   switch (action.kind) {
     case 'retry-latest':
       return {
-        title: isAll
-          ? t('Retry all matching runs on the latest version?')
-          : t('retryRunsOnLatestTitle', { count }),
-        message:
+        title: hasCount
+          ? t('retryRunsOnLatestTitle', { count })
+          : t('Retry all matching runs on the latest version?'),
+        message: withNotes(
           t(
             "Each run starts again from the trigger on the flow's latest version. Its steps run again, so anything they sent to other apps can be sent twice.",
-          ) + excludedNote,
-        button: t('retryRunsButton', {
-          count,
-        }),
+          ),
+        ),
+        button: t('retryRunsButton', { count }),
       };
     case 'retry-failed-step':
       return {
-        title: isAll
-          ? t('Retry all matching runs from the failed step?')
-          : t('retryRunsFromFailedStepTitle', { count }),
-        message:
+        title: hasCount
+          ? t('retryRunsFromFailedStepTitle', { count })
+          : t('Retry all matching runs from the failed step?'),
+        message: withNotes(
           t(
             'Each run continues from the step that failed, on the same version. The steps after it run again.',
-          ) + excludedNote,
-        button: t('retryRunsButton', {
-          count,
-        }),
+          ),
+        ),
+        button: t('retryRunsButton', { count }),
       };
     case 'cancel':
       return {
-        title: isAll
-          ? t('Cancel all matching runs?')
-          : t('cancelRunsTitle', {
-              count,
-            }),
-        message:
-          t("Paused and queued runs stop and won't continue.") + excludedNote,
-        button: t('cancelRunsButton', {
-          count,
-        }),
+        title: hasCount
+          ? t('cancelRunsTitle', { count })
+          : t('Cancel all matching runs?'),
+        message: withNotes(
+          count === 1 && !isAll
+            ? t("The run stops and won't continue.")
+            : t("Paused and queued runs stop and won't continue."),
+        ),
+        button: t('cancelRunsButton', { count }),
       };
     case 'archive':
       return {
-        title: isAll
-          ? t('Archive all matching runs?')
-          : t('archiveRunsTitle', {
-              count,
-            }),
-        message:
+        title: hasCount
+          ? t('archiveRunsTitle', { count })
+          : t('Archive all matching runs?'),
+        message: withNotes(
           t(
-            'Archived runs are hidden from this list. Turn on Show archived to see them.',
-          ) + excludedNote,
-        button: t('archiveRunsButton', {
-          count,
-        }),
+            "Archived runs leave this list. Turn on Show archived to see them. Archiving can't be undone.",
+          ),
+        ),
+        button: t('archiveRunsButton', { count }),
       };
   }
+}
+
+function scopeNote(kind: RunActionKind, status: FlowRunStatus[]) {
+  if (kind !== 'retry-latest' && kind !== 'retry-failed-step') {
+    return undefined;
+  }
+  if (status.length === 0) {
+    return t('Only runs that failed are retried.');
+  }
+  const labels = Array.from(
+    new Set(status.map((s) => flowRunUtils.getStatusLabel(s))),
+  );
+  return t('Runs with status {statuses} are retried.', {
+    statuses: labels.join(', '),
+  });
 }
 
 type RunActionDialogProps = {

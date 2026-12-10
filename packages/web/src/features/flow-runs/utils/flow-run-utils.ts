@@ -199,6 +199,9 @@ export const flowRunUtils = {
         return null;
     }
   },
+  isBadgedFailed(status: FlowRunStatus): boolean {
+    return RUN_STATUS_DISPLAY[status].label() === t('Failed');
+  },
   getRunReason(run: Pick<FlowRun, 'status' | 'failedStep'>): string | null {
     const kindReason = flowRunUtils.getFailureKindReason(run.status);
     const failedStep = run.failedStep;

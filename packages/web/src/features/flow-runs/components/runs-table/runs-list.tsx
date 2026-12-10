@@ -21,6 +21,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { RunStatus } from '@/features/flow-runs/components/run-status';
 import {
   isTimelineEmpty,
@@ -48,7 +53,6 @@ export function RunsList({
   onViewError,
   onAction,
 }: RunsListProps) {
-  const pageState = runsSelection.pageState({ selection, runs });
   const rowProps = (run: FlowRun) => ({
     run,
     selected: runsSelection.isSelected({ selection, runId: run.id }),
@@ -68,22 +72,13 @@ export function RunsList({
         <TableHeader className="border-t-0 bg-transparent">
           <TableRow className="hover:bg-transparent">
             <TableHead className={cn(CHECKBOX_CELL, 'w-12')}>
-              <Checkbox
-                aria-label={t('Select shown runs')}
-                checked={pageState}
-                disabled={runs.length === 0}
-                onCheckedChange={(checked) =>
-                  onSelectionChange(
-                    runsSelection.selectPage({
-                      selection,
-                      runs,
-                      checked: checked === true,
-                    }),
-                  )
-                }
+              <SelectPageCheckbox
+                runs={runs}
+                selection={selection}
+                onSelectionChange={onSelectionChange}
               />
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-[28%]')}>{t('Flow')}</TableHead>
+            <TableHead className={cn(HEAD, 'w-[42%]')}>{t('Flow')}</TableHead>
             <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
             <TableHead className={HEAD}>{t('Reason')}</TableHead>
             <TableHead className={cn(HEAD, 'w-32 text-right')}>
@@ -127,14 +122,47 @@ export function RunsList({
         ) : runs.length === 0 ? (
           <div className="border-t border-gray-6 px-4 py-16">{state}</div>
         ) : (
-          <ul className="border-t border-gray-6">
-            {runs.map((run) => (
-              <RunCard key={run.id} {...rowProps(run)} />
-            ))}
-          </ul>
+          <>
+            <label className="flex h-9 items-center gap-3 border-t border-gray-6 pr-2 pl-4 text-xs text-gray-11">
+              <SelectPageCheckbox
+                runs={runs}
+                selection={selection}
+                onSelectionChange={onSelectionChange}
+              />
+              {t('Select shown runs')}
+            </label>
+            <ul className="border-t border-gray-6">
+              {runs.map((run) => (
+                <RunCard key={run.id} {...rowProps(run)} />
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </>
+  );
+}
+
+function SelectPageCheckbox({
+  runs,
+  selection,
+  onSelectionChange,
+}: Pick<RunsListProps, 'runs' | 'selection' | 'onSelectionChange'>) {
+  return (
+    <Checkbox
+      aria-label={t('Select shown runs')}
+      checked={runsSelection.pageState({ selection, runs })}
+      disabled={runs.length === 0}
+      onCheckedChange={(checked) =>
+        onSelectionChange(
+          runsSelection.selectPage({
+            selection,
+            runs,
+            checked: checked === true,
+          }),
+        )
+      }
+    />
   );
 }
 
@@ -206,7 +234,7 @@ function RunCard(props: RowProps) {
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex h-7 min-w-0 items-center gap-2">
+        <div className="flex min-h-7 min-w-0 items-center gap-2">
           <div className="min-w-0 flex-1">
             <FlowName run={run} />
           </div>
@@ -242,7 +270,7 @@ function FlowName({ run }: { run: FlowRun }) {
       <TextWithTooltip tooltipMessage={name}>
         <Link
           to={authenticationSession.appendProjectRoutePrefix(`/runs/${run.id}`)}
-          className="block min-w-0 truncate text-sm font-medium text-gray-12 outline-offset-2"
+          className="block min-w-0 text-sm leading-5 font-medium break-words text-gray-12 outline-offset-2 line-clamp-2"
         >
           {name}
         </Link>
@@ -263,7 +291,7 @@ function Reason({ run, canViewInternalError, onViewError }: RowProps) {
       canViewInternalError);
   const text = (
     <TextWithTooltip tooltipMessage={reason}>
-      <span className="block min-w-0 truncate text-sm text-gray-11">
+      <span className="block min-w-0 text-sm leading-5 break-words text-gray-11 line-clamp-2">
         {reason}
       </span>
     </TextWithTooltip>
@@ -294,7 +322,12 @@ function Duration({ run }: { run: FlowRun }) {
     new Date(run.finishTime).getTime() - new Date(run.startTime).getTime();
   const label = <span>{formatUtils.formatDuration(duration, true)}</span>;
   if (isTimelineEmpty(run.timeline)) {
-    return label;
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{label}</TooltipTrigger>
+        <TooltipContent>{t('Time spent waiting to start')}</TooltipContent>
+      </Tooltip>
+    );
   }
   return (
     <HoverCard openDelay={300} closeDelay={100}>

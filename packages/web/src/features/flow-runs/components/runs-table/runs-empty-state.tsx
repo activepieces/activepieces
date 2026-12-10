@@ -8,9 +8,10 @@ import { authenticationSession } from '@/lib/authentication-session';
 export function RunsEmptyState({
   kind,
   canReadFlow,
+  activeFilters,
   onClearFilters,
 }: RunsEmptyStateProps) {
-  const content = emptyCopy(kind);
+  const content = emptyCopy(kind, activeFilters);
   const Icon = kind === 'filtered' ? SearchX : History;
   return (
     <div
@@ -38,7 +39,7 @@ export function RunsEmptyState({
   );
 }
 
-function emptyCopy(kind: RunsEmptyStateKind) {
+function emptyCopy(kind: RunsEmptyStateKind, activeFilters: string[]) {
   switch (kind) {
     case 'first-run':
       return {
@@ -53,7 +54,12 @@ function emptyCopy(kind: RunsEmptyStateKind) {
     case 'filtered':
       return {
         title: t('No runs match these filters'),
-        description: t('Change or clear the filters to see more runs.'),
+        description:
+          activeFilters.length > 0
+            ? t('Filtered by {filters}. Change or clear them to see more runs.', {
+                filters: activeFilters.join(', '),
+              })
+            : t('Change or clear the filters to see more runs.'),
       };
   }
 }
@@ -63,6 +69,7 @@ type RunsEmptyStateKind = 'first-run' | 'period' | 'filtered';
 type RunsEmptyStateProps = {
   kind: RunsEmptyStateKind;
   canReadFlow: boolean;
+  activeFilters: string[];
   onClearFilters: () => void;
 };
 

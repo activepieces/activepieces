@@ -177,17 +177,14 @@ export const RunsTable = () => {
     }
     if (failed.length > 0) {
       setFailedRetryRuns(failed);
-      toast.error(
-        t('{count} run(s) failed to retry', { count: failed.length }),
-        {
-          duration: Infinity,
-          closeButton: true,
-          action: {
-            label: t('More'),
-            onClick: () => setFailedRetryDialogOpen(true),
-          },
+      toast.error(t('runsFailedToRetry', { count: failed.length }), {
+        duration: Infinity,
+        closeButton: true,
+        action: {
+          label: t('More'),
+          onClick: () => setFailedRetryDialogOpen(true),
         },
-      );
+      });
     }
   };
 
@@ -214,6 +211,7 @@ export const RunsTable = () => {
     <RunsEmptyState
       kind={emptyKind}
       canReadFlow={canReadFlow}
+      activeFilters={runsFilters.activeFilterNames(searchParams)}
       onClearFilters={clearFilters}
     />
   );
@@ -255,6 +253,11 @@ export const RunsTable = () => {
           updatedAt={dataUpdatedAt}
           className="px-4 pb-2 md:px-6"
         />
+      )}
+      {!canWriteRun && (
+        <p className="px-4 pb-2 text-xs text-gray-11 md:px-6">
+          {t('View only. Retrying, cancelling and archiving runs need edit access.')}
+        </p>
       )}
       <RunsList
         runs={runs}

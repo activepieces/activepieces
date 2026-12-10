@@ -121,6 +121,7 @@ function RunsFilterControls({
       <DataTableSelectPopover
         title={t('Status')}
         className={COMPACT_CONTROL}
+        listClassName="max-h-[380px]"
         options={runsFilters.statusOptions()}
         selectedValues={
           new Set(

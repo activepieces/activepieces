@@ -41,6 +41,10 @@ export function RunsBulkBar({
         row.status === FlowRunStatus.QUEUED,
     );
 
+  const anyTooLarge = rows.some(
+    (row) => row.status === FlowRunStatus.LOG_SIZE_EXCEEDED,
+  );
+
   return (
     <div
       role="toolbar"
@@ -79,7 +83,13 @@ export function RunsBulkBar({
                 {t('On latest version')}
               </DropdownMenuItem>
               <MessageTooltip
-                message={t('Only failed runs can be retried from failed step')}
+                message={
+                  anyTooLarge
+                    ? t(
+                        'Runs whose data was too large can only be retried on the latest version',
+                      )
+                    : t('Only failed runs can be retried from failed step')
+                }
                 isDisabled={!allFailed}
               >
                 <DropdownMenuItem
@@ -105,7 +115,7 @@ export function RunsBulkBar({
               onClick={() => onAction('cancel')}
             >
               <CircleStop />
-              {t('Cancel')}
+              {t('Cancel runs')}
             </Button>
           </MessageTooltip>
         </PermissionNeededTooltip>
@@ -117,7 +127,7 @@ export function RunsBulkBar({
             onClick={() => onAction('archive')}
           >
             <Archive />
-            {t('Archive')}
+            {t('Archive runs')}
           </Button>
         </PermissionNeededTooltip>
       </div>

@@ -99,6 +99,22 @@ function statusOptions() {
   ];
 }
 
+function activeFilterNames(searchParams: URLSearchParams): string[] {
+  const has = (key: string) =>
+    searchParams.getAll(key).some((value) => value !== '');
+  return [
+    has(PARAM.flowId) && t('Flow'),
+    has(PARAM.status) && t('Status'),
+    has(PARAM.failedStepMessage) && t('Search errors'),
+    !isDefaultDateRange(searchParams) && t('Date range'),
+    has(PARAM.archivedAt) && t('Show archived'),
+  ].filter((name): name is string => !!name);
+}
+
+function failedStatuses(): FlowRunStatus[] {
+  return Object.values(FlowRunStatus).filter(flowRunUtils.isBadgedFailed);
+}
+
 function isFlowRunStatus(value: string): value is FlowRunStatus {
   return Object.values<string>(FlowRunStatus).includes(value);
 }
@@ -132,4 +148,6 @@ export const runsFilters = {
   cleared,
   statusOptions,
   isFlowRunStatus,
+  failedStatuses,
+  activeFilterNames,
 };

@@ -1,10 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
-import {
-  FlowRun,
-  FlowRunStatus,
-  isFailedState,
-  isFlowRunStateTerminal,
-} from '@activepieces/shared';
+import { FlowRun, FlowRunStatus, isFailedState } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   Archive,
@@ -17,6 +12,7 @@ import {
 import { Link } from 'react-router-dom';
 
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
+import { MessageTooltip } from '@/components/custom/message-tooltip';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -28,6 +24,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { RunActionKind } from './run-action-dialog';
@@ -38,10 +35,8 @@ export function RunRowMenu({
   canReadFlow,
   onAction,
 }: RunRowMenuProps) {
-  const canRetry = isFlowRunStateTerminal({
-    status: run.status,
-    ignoreInternalError: false,
-  });
+  const canRetry = flowRunUtils.isBadgedFailed(run.status);
+  const canRetryFromFailedStep = isFailedState(run.status);
   const canCancel =
     run.status === FlowRunStatus.PAUSED || run.status === FlowRunStatus.QUEUED;
   const canArchive = isNil(run.archivedAt);
@@ -65,36 +60,54 @@ export function RunRowMenu({
       >
         {canRetry && (
           <PermissionNeededTooltip hasPermission={canWriteRun}>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger
-                disabled={!canWriteRun}
-                className="data-[disabled]:opacity-50"
-              >
+            {canWriteRun ? (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <RotateCw />
+                  {t('Retry')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuItem onSelect={() => onAction('retry-latest')}>
+                    <RotateCw />
+                    {t('On latest version')}
+                  </DropdownMenuItem>
+                  <MessageTooltip
+                    message={t(
+                      'Run data was too large, so this run can only be retried on the latest version',
+                    )}
+                    isDisabled={!canRetryFromFailedStep}
+                  >
+                    <DropdownMenuItem
+                      aria-disabled={!canRetryFromFailedStep || undefined}
+                      className={DISABLED_ITEM}
+                      onSelect={(e) =>
+                        canRetryFromFailedStep
+                          ? onAction('retry-failed-step')
+                          : e.preventDefault()
+                      }
+                    >
+                      <Redo />
+                      {t('From failed step')}
+                    </DropdownMenuItem>
+                  </MessageTooltip>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : (
+              <DropdownMenuItem aria-disabled className={DISABLED_ITEM}>
                 <RotateCw />
                 {t('Retry')}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuItem onSelect={() => onAction('retry-latest')}>
-                  <RotateCw />
-                  {t('On latest version')}
-                </DropdownMenuItem>
-                {isFailedState(run.status) && (
-                  <DropdownMenuItem
-                    onSelect={() => onAction('retry-failed-step')}
-                  >
-                    <Redo />
-                    {t('From failed step')}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+              </DropdownMenuItem>
+            )}
           </PermissionNeededTooltip>
         )}
         {canCancel && (
           <PermissionNeededTooltip hasPermission={canWriteRun}>
             <DropdownMenuItem
-              disabled={!canWriteRun}
-              onSelect={() => onAction('cancel')}
+              aria-disabled={!canWriteRun || undefined}
+              className={DISABLED_ITEM}
+              onSelect={(e) =>
+                canWriteRun ? onAction('cancel') : e.preventDefault()
+              }
             >
               <CircleStop />
               {t('Cancel run')}
@@ -102,24 +115,34 @@ export function RunRowMenu({
           </PermissionNeededTooltip>
         )}
         <PermissionNeededTooltip hasPermission={canReadFlow}>
-          <DropdownMenuItem disabled={!canReadFlow} asChild>
-            <Link
-              to={authenticationSession.appendProjectRoutePrefix(
-                `/flows/${run.flowId}`,
-              )}
-            >
+          {canReadFlow ? (
+            <DropdownMenuItem asChild>
+              <Link
+                to={authenticationSession.appendProjectRoutePrefix(
+                  `/flows/${run.flowId}`,
+                )}
+              >
+                <Workflow />
+                {t('Open flow')}
+              </Link>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem aria-disabled className={DISABLED_ITEM}>
               <Workflow />
               {t('Open flow')}
-            </Link>
-          </DropdownMenuItem>
+            </DropdownMenuItem>
+          )}
         </PermissionNeededTooltip>
         {canArchive && (
           <>
             <DropdownMenuSeparator />
             <PermissionNeededTooltip hasPermission={canWriteRun}>
               <DropdownMenuItem
-                disabled={!canWriteRun}
-                onSelect={() => onAction('archive')}
+                aria-disabled={!canWriteRun || undefined}
+                className={DISABLED_ITEM}
+                onSelect={(e) =>
+                  canWriteRun ? onAction('archive') : e.preventDefault()
+                }
               >
                 <Archive />
                 {t('Archive run')}
@@ -131,6 +154,9 @@ export function RunRowMenu({
     </DropdownMenu>
   );
 }
+
+const DISABLED_ITEM =
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 type RunRowMenuProps = {
   run: FlowRun;
