@@ -4905,5 +4905,6 @@
   "Share \"{name}\"?": "Share \"{name}\"?",
   "{count, plural, =1 {Members of 1 project ({names}) will be able to use \"{name}\".} other {Members of # projects ({names}) will be able to use \"{name}\".}}": "{count, plural, =1 {Members of 1 project ({names}) will be able to use \"{name}\".} other {Members of # projects ({names}) will be able to use \"{name}\".}}",
   "Every new project will also get \"{name}\", and its members will be able to use it.": "Every new project will also get \"{name}\", and its members will be able to use it.",
-  "Share connection": "Share connection"
+  "Share connection": "Share connection",
+  "Needs reconnecting": "Needs reconnecting"
 }

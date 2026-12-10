@@ -61,7 +61,6 @@ import {
   bulkDeleteFailureToast,
   sharedFailureReason,
 } from '@/lib/bulk-delete-failure-toast';
-import { formatUtils } from '@/lib/format-utils';
 import { successToast } from '@/lib/success-toast';
 import { cn } from '@/lib/utils';
 
@@ -105,7 +104,7 @@ export default function PlatformConnectionsPage() {
       accessorKey: 'status',
       icon: CheckIcon,
       options: Object.values(AppConnectionStatus).map((status) => ({
-        label: formatUtils.convertEnumToHumanReadable(status),
+        label: connectionStatusLabel(status),
         value: status,
       })),
     },
@@ -174,7 +173,7 @@ export default function PlatformConnectionsPage() {
               </TextWithTooltip>
               <span className="flex flex-wrap items-center gap-x-3 text-xs text-gray-11 md:hidden">
                 <StatusDot status={row.original.status}>
-                  {formatUtils.convertEnumToHumanReadable(row.original.status)}
+                  {connectionStatusLabel(row.original.status)}
                 </StatusDot>
                 <ScopeCell connection={row.original} projects={liveProjects} />
               </span>
@@ -195,7 +194,7 @@ export default function PlatformConnectionsPage() {
       ),
       cell: ({ row }) => (
         <StatusDot status={row.original.status}>
-          {formatUtils.convertEnumToHumanReadable(row.original.status)}
+          {connectionStatusLabel(row.original.status)}
         </StatusDot>
       ),
     },
@@ -403,6 +402,17 @@ export default function PlatformConnectionsPage() {
   );
 }
 
+function connectionStatusLabel(status: AppConnectionStatus): string {
+  switch (status) {
+    case AppConnectionStatus.ACTIVE:
+      return t('Connected');
+    case AppConnectionStatus.ERROR:
+      return t('Needs reconnecting');
+    case AppConnectionStatus.MISSING:
+      return t('Not connected');
+  }
+}
+
 function ScopeCell({
   connection,
   projects,
@@ -503,7 +513,7 @@ function RowActions({
     <div className="flex justify-end">
       <Button variant="ghost" size="sm" asChild>
         <Link to={`/projects/${project.id}/connections`}>
-          {t('Open in project')}
+          <span className="max-md:sr-only">{t('Open in project')}</span>
           <ArrowUpRight className="size-3.5" />
         </Link>
       </Button>
