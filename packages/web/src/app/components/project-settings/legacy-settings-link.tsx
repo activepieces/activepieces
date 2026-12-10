@@ -14,7 +14,9 @@ export function LegacySettingsLinkRedirect() {
   const section = settingsSections.resolve(requested);
   return (
     <Navigate
-      to={`/projects/${projectId}/settings${isNil(section) ? '' : `/${section}`}`}
+      to={`/projects/${projectId}/settings${
+        isNil(section) ? '' : `/${section}`
+      }`}
       replace
     />
   );

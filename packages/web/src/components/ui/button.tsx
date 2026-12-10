@@ -6,8 +6,7 @@ import { Shortcut } from '@/components/custom/shortcut';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { cn } from '@/lib/utils';
 
-const PRESS =
-  'motion-safe:not-aria-disabled:active:scale-[0.97]';
+const PRESS = 'motion-safe:not-aria-disabled:active:scale-[0.97]';
 
 const OUTLINE = cn(
   'border border-gray-7 bg-transparent text-gray-12 enabled:hover:bg-gray-3 enabled:hover:text-gray-12',

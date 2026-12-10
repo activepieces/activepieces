@@ -39,11 +39,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'displayName',
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Name')}
-        icon={Tag}
-      />
+      <DataTableColumnHeader column={column} title={t('Name')} icon={Tag} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.displayName}</div>;
@@ -52,11 +48,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'packageName',
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Package')}
-        icon={Hash}
-      />
+      <DataTableColumnHeader column={column} title={t('Package')} icon={Hash} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.name}</div>;

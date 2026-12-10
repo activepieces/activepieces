@@ -328,9 +328,7 @@ const AutomationsPageContent = ({
   };
 
   const hasAnyItems =
-    rootFlows.length > 0 ||
-    rootTables.length > 0 ||
-    folders.length > 0;
+    rootFlows.length > 0 || rootTables.length > 0 || folders.length > 0;
   const isSortTruncated =
     sort !== 'default' &&
     (rootFlows.length >= ROOT_ITEMS_LIMIT ||
@@ -389,89 +387,89 @@ const AutomationsPageContent = ({
         <AutomationsEmptyState kind={kind} onRefresh={() => invalidateAll()} />
       ) : (
         <>
-      <AutomationsFiltersComponent
-        kind={kind}
-        searchTerm={searchInput}
-        onSearchChange={handleSearchChange}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        connectionFilter={connectionFilter}
-        onConnectionFilterChange={setConnectionFilter}
-        ownerFilter={ownerFilter}
-        onOwnerFilterChange={setOwnerFilter}
-        folderFilter={folderFilter}
-        onFolderFilterChange={setFolderFilter}
-        onFilterChange={handleFiltersChange}
-        folders={folders}
-        connections={connections?.data}
-        pieces={pieces}
-        onClearAllFilters={clearAllFilters}
-        hasActiveFilters={filtersActive}
-      />
-
-      {isErrorState ? (
-        <DataFetchErrorState
-          entity={kind === 'flow' ? t('flows') : t('tables')}
-          onRetry={invalidateAll}
-          className="py-16"
-        />
-      ) : isNoResultsState ? (
-        <AutomationsNoResultsState onClearFilters={clearAllFilters} />
-      ) : (
-        <>
-          <AutomationsTable
-            items={treeItems}
-            isLoading={isLoading}
-            selectedItems={selectedItems}
-            expandedFolders={expandedFolders}
-            projectMembers={projectMembers}
-            folders={folders}
-            selectableCount={selectableItems.length}
-            isPinned={isPinned}
-            onTogglePin={togglePin}
-            onToggleAllSelection={toggleAllSelection}
-            onToggleItemSelection={toggleItemSelection}
-            onRowClick={handleRowClick}
-            onRenameItem={dialogs.openRenameDialog}
-            onDeleteItem={mutations.handleDeleteItem}
-            onDuplicateFlow={mutations.handleDuplicateFlow}
-            onMoveItem={mutations.handleMoveItem}
-            onExportFlow={mutations.handleExportFlow}
-            onExportTable={mutations.handleExportTable}
-            onCreateInFolder={handleCreateInFolder}
-            userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
-            userHasPermissionToWriteTable={userHasPermissionToWriteTable}
-            userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
+          <AutomationsFiltersComponent
             kind={kind}
-            isCreatingFlow={mutations.isCreateFlowPending}
-            isCreatingTable={mutations.isCreatingTable}
-            isMoving={mutations.isMoving}
-            isDuplicating={mutations.isDuplicating}
-            onLoadMoreInFolder={loadMoreInFolder}
-            isItemSelected={isItemSelected}
-            sort={sort}
-            onSortChange={handleSortChange}
+            searchTerm={searchInput}
+            onSearchChange={handleSearchChange}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            connectionFilter={connectionFilter}
+            onConnectionFilterChange={setConnectionFilter}
+            ownerFilter={ownerFilter}
+            onOwnerFilterChange={setOwnerFilter}
+            folderFilter={folderFilter}
+            onFolderFilterChange={setFolderFilter}
+            onFilterChange={handleFiltersChange}
+            folders={folders}
+            connections={connections?.data}
+            pieces={pieces}
+            onClearAllFilters={clearAllFilters}
+            hasActiveFilters={filtersActive}
           />
 
-          <div className="flex items-center justify-end gap-4">
-            {isSortTruncated && (
-              <span className="text-xs text-gray-11">
-                {t('Showing the first {count}', {
-                  count: rootFlows.length + rootTables.length,
-                })}
-              </span>
-            )}
-            <AutomationsPagination
-              currentPage={rootPage}
-              totalPages={totalPages}
-              pageSize={pageSize}
-              onPageSizeChange={handlePageSizeChange}
-              onPrevPage={handlePrevPage}
-              onNextPage={handleNextPage}
+          {isErrorState ? (
+            <DataFetchErrorState
+              entity={kind === 'flow' ? t('flows') : t('tables')}
+              onRetry={invalidateAll}
+              className="py-16"
             />
-          </div>
-        </>
-      )}
+          ) : isNoResultsState ? (
+            <AutomationsNoResultsState onClearFilters={clearAllFilters} />
+          ) : (
+            <>
+              <AutomationsTable
+                items={treeItems}
+                isLoading={isLoading}
+                selectedItems={selectedItems}
+                expandedFolders={expandedFolders}
+                projectMembers={projectMembers}
+                folders={folders}
+                selectableCount={selectableItems.length}
+                isPinned={isPinned}
+                onTogglePin={togglePin}
+                onToggleAllSelection={toggleAllSelection}
+                onToggleItemSelection={toggleItemSelection}
+                onRowClick={handleRowClick}
+                onRenameItem={dialogs.openRenameDialog}
+                onDeleteItem={mutations.handleDeleteItem}
+                onDuplicateFlow={mutations.handleDuplicateFlow}
+                onMoveItem={mutations.handleMoveItem}
+                onExportFlow={mutations.handleExportFlow}
+                onExportTable={mutations.handleExportTable}
+                onCreateInFolder={handleCreateInFolder}
+                userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
+                userHasPermissionToWriteTable={userHasPermissionToWriteTable}
+                userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
+                kind={kind}
+                isCreatingFlow={mutations.isCreateFlowPending}
+                isCreatingTable={mutations.isCreatingTable}
+                isMoving={mutations.isMoving}
+                isDuplicating={mutations.isDuplicating}
+                onLoadMoreInFolder={loadMoreInFolder}
+                isItemSelected={isItemSelected}
+                sort={sort}
+                onSortChange={handleSortChange}
+              />
+
+              <div className="flex items-center justify-end gap-4">
+                {isSortTruncated && (
+                  <span className="text-xs text-gray-11">
+                    {t('Showing the first {count}', {
+                      count: rootFlows.length + rootTables.length,
+                    })}
+                  </span>
+                )}
+                <AutomationsPagination
+                  currentPage={rootPage}
+                  totalPages={totalPages}
+                  pageSize={pageSize}
+                  onPageSizeChange={handlePageSizeChange}
+                  onPrevPage={handlePrevPage}
+                  onNextPage={handleNextPage}
+                />
+              </div>
+            </>
+          )}
         </>
       )}
 

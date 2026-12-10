@@ -37,8 +37,7 @@ export function AdminChangeCard({
     <StatusCard
       className={cn(
         'motion-safe:animate-none',
-        !running &&
-          'chat-question-gradient-border border-transparent',
+        !running && 'chat-question-gradient-border border-transparent',
       )}
     >
       <AdminChangeHeader

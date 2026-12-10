@@ -15,6 +15,10 @@ import { useNavigate } from 'react-router-dom';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import {
+  ThemePreference,
+  useTheme,
+} from '@/components/providers/theme-provider';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -36,10 +40,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
-import {
-  ThemePreference,
-  useTheme,
-} from '@/components/providers/theme-provider';
 import { SidebarUsageLimits } from '@/features/billing';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';

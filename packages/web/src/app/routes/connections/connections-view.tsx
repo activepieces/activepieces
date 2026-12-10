@@ -28,7 +28,11 @@ export function ConnectionsPageTop({
         <Tabs
           value={view}
           onValueChange={(next) =>
-            navigate(next === 'variables' ? `${pathname}?${VIEW_PARAM}=variables` : pathname)
+            navigate(
+              next === 'variables'
+                ? `${pathname}?${VIEW_PARAM}=variables`
+                : pathname,
+            )
           }
           className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}
         >

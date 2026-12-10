@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
-import {
-  FolderDto,
-  PopulatedFlow,
-  Table,
-} from '@activepieces/shared';
+import { FolderDto, PopulatedFlow, Table } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
@@ -105,9 +101,12 @@ function renderAutomationsData(
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useAutomationsData({ kind, filters, sort: 'default' }), {
-    wrapper,
-  });
+  return renderHook(
+    () => useAutomationsData({ kind, filters, sort: 'default' }),
+    {
+      wrapper,
+    },
+  );
 }
 
 describe('useAutomationsData', () => {

@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 
-const css = readFileSync(resolve(__dirname, '../../../../src/styles.css'), 'utf8');
+const css = readFileSync(
+  resolve(__dirname, '../../../../src/styles.css'),
+  'utf8',
+);
 
 function token(name: string): string | undefined {
   return css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();

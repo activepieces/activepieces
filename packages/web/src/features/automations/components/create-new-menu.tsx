@@ -45,9 +45,13 @@ export const CreateNewMenu = ({
   const busy = isCreatingFlow || isCreatingTable;
   const showFolder = scope === 'root' && !embedState.hideFolders;
   const showImport =
-    kind === 'table' ? scope === 'folder' || !embedState.hideExportAndImportFlow : !embedState.hideExportAndImportFlow;
+    kind === 'table'
+      ? scope === 'folder' || !embedState.hideExportAndImportFlow
+      : !embedState.hideExportAndImportFlow;
   const canWrite =
-    kind === 'flow' ? userHasPermissionToWriteFlow : userHasPermissionToWriteTable;
+    kind === 'flow'
+      ? userHasPermissionToWriteFlow
+      : userHasPermissionToWriteTable;
 
   return (
     <DropdownMenu

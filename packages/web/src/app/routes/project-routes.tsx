@@ -1,6 +1,6 @@
 import { Permission } from '@activepieces/core-utils';
-import React, { Suspense } from 'react';
 import { t } from 'i18next';
+import React, { Suspense } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
@@ -64,8 +64,7 @@ const ConnectionsAndVariablesPage = lazyWithRetry(
   'connections',
 );
 const ProjectSettingsPage = lazyWithRetry(
-  () =>
-    import('./settings').then((m) => ({ default: m.ProjectSettingsPage })),
+  () => import('./settings').then((m) => ({ default: m.ProjectSettingsPage })),
   'project-settings',
 );
 
@@ -89,7 +88,6 @@ function HideTablesGuard({ children }: { children: React.ReactNode }) {
   }
   return <>{children}</>;
 }
-
 
 const agentEditorElement = (
   <AgentsFlagGuard>
@@ -270,19 +268,21 @@ export const projectRoutes = [
       </RoutePermissionGuard>
     ),
   }),
-  ...[routesThatRequireProjectId.settings, routesThatRequireProjectId.settingsSection].flatMap(
-    (path) =>
-      ProjectRouterWrapper({
-        path,
-        handle: shellHandles.project,
-        element: (
-          <PageTitle title="Settings">
-            <SuspenseWrapper>
-              <ProjectSettingsPage />
-            </SuspenseWrapper>
-          </PageTitle>
-        ),
-      }),
+  ...[
+    routesThatRequireProjectId.settings,
+    routesThatRequireProjectId.settingsSection,
+  ].flatMap((path) =>
+    ProjectRouterWrapper({
+      path,
+      handle: shellHandles.project,
+      element: (
+        <PageTitle title="Settings">
+          <SuspenseWrapper>
+            <ProjectSettingsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      ),
+    }),
   ),
   {
     path: '/mcp-server/pieces',
@@ -307,7 +307,8 @@ export const projectRoutes = [
 function AutomationsRedirect() {
   const { search } = useLocation();
   const types = new URLSearchParams(search).getAll('type');
-  const onlyTables = types.length > 0 && types.every((type) => type === 'table');
+  const onlyTables =
+    types.length > 0 && types.every((type) => type === 'table');
   return (
     <RedirectKeepingLocation
       to={

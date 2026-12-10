@@ -53,8 +53,10 @@ function ProjectNavStrip() {
       <ul className="flex items-center gap-1">
         {items.map((item) => {
           const active =
-            matchPath({ path: item.activeOn ?? item.to, end: false }, pathname) !==
-            null;
+            matchPath(
+              { path: item.activeOn ?? item.to, end: false },
+              pathname,
+            ) !== null;
           return (
             <li key={item.id} className="shrink-0">
               <Link

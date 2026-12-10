@@ -1,9 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DefaultRoute } from '@/app/guards/default-route';
 
@@ -37,20 +37,19 @@ vi.mock('@/app/components/no-projects-state', () => ({
 }));
 
 describe('DefaultRoute', () => {
-  afterEach(cleanup);
 
   it('opens the chat when the plan has it', () => {
     embed.isEmbedded = false;
     renderAtRoot();
 
-    expect(screen.getByText('Chat page')).toBeTruthy();
+    expect(screen.getByText('Chat page')).toBeInTheDocument();
   });
 
   it('skips the chat inside an embed, where the chat is hidden', () => {
     embed.isEmbedded = true;
     renderAtRoot();
 
-    expect(screen.getByText('Flows page')).toBeTruthy();
+    expect(screen.getByText('Flows page')).toBeInTheDocument();
   });
 });
 
@@ -60,10 +59,7 @@ function renderAtRoot() {
       <Routes>
         <Route path="/" element={<DefaultRoute />} />
         <Route path="/chat" element={<p>Chat page</p>} />
-        <Route
-          path="/projects/p1/flows"
-          element={<p>Flows page</p>}
-        />
+        <Route path="/projects/p1/flows" element={<p>Flows page</p>} />
       </Routes>
     </MemoryRouter>,
   );

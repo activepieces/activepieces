@@ -102,7 +102,10 @@ export function ProjectSwitcher({ project }: { project: ProjectWithLimits }) {
             >
               <ProjectTile project={project} />
               <span
-                className={cn('min-w-0 flex-1 truncate', sidebarStyles.labelFade)}
+                className={cn(
+                  'min-w-0 flex-1 truncate',
+                  sidebarStyles.labelFade,
+                )}
               >
                 {name}
               </span>

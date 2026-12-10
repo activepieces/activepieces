@@ -263,54 +263,54 @@ export const AutomationsEmptyState = ({
         </h2>
         <div className="flex flex-col @2xl:flex-row gap-4">
           {kind === 'flow' && (
-          <GetStartedCard
-            icon={<Workflow className="h-5 w-5 text-accent-11" />}
-            iconBgClass="bg-accent-3"
-            title={t('Create a flow')}
-            description={t('Create automated workflows')}
-          >
-            <ActionRow
-              icon={<Plus className="h-4 w-4" />}
-              label={t('Start from scratch')}
-              onClick={() => createFlow()}
-              disabled={isCreateFlowPending}
-              hasPermission={userHasPermissionToWriteFlow}
-            />
-            <PermissionNeededTooltip
-              hasPermission={userHasPermissionToWriteFlow}
+            <GetStartedCard
+              icon={<Workflow className="h-5 w-5 text-accent-11" />}
+              iconBgClass="bg-accent-3"
+              title={t('Create a flow')}
+              description={t('Create automated workflows')}
             >
-              <ImportFlowDialog
-                insideBuilder={false}
-                onRefresh={onRefresh}
-                folderId={UncategorizedFolderId}
+              <ActionRow
+                icon={<Plus className="h-4 w-4" />}
+                label={t('Start from scratch')}
+                onClick={() => createFlow()}
+                disabled={isCreateFlowPending}
+                hasPermission={userHasPermissionToWriteFlow}
+              />
+              <PermissionNeededTooltip
+                hasPermission={userHasPermissionToWriteFlow}
               >
-                <button
-                  disabled={!userHasPermissionToWriteFlow}
-                  className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t"
+                <ImportFlowDialog
+                  insideBuilder={false}
+                  onRefresh={onRefresh}
+                  folderId={UncategorizedFolderId}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-gray-11">
-                      <Upload className="h-4 w-4" />
-                    </span>
-                    <span className="text-sm font-medium">{t('Import')}</span>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-gray-11" />
-                </button>
-              </ImportFlowDialog>
-            </PermissionNeededTooltip>
-            <ActionRow
-              icon={<Sparkles className="h-4 w-4" />}
-              label={t('Start from a template')}
-              onClick={() => {
-                if (embedState.isEmbedded) {
-                  setIsTemplatesBrowseDialogOpen(true);
-                } else {
-                  navigate('/templates');
-                }
-              }}
-              hasPermission={userHasPermissionToWriteFlow}
-            />
-          </GetStartedCard>
+                  <button
+                    disabled={!userHasPermissionToWriteFlow}
+                    className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-gray-11">
+                        <Upload className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-medium">{t('Import')}</span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-gray-11" />
+                  </button>
+                </ImportFlowDialog>
+              </PermissionNeededTooltip>
+              <ActionRow
+                icon={<Sparkles className="h-4 w-4" />}
+                label={t('Start from a template')}
+                onClick={() => {
+                  if (embedState.isEmbedded) {
+                    setIsTemplatesBrowseDialogOpen(true);
+                  } else {
+                    navigate('/templates');
+                  }
+                }}
+                hasPermission={userHasPermissionToWriteFlow}
+              />
+            </GetStartedCard>
           )}
 
           {kind === 'table' && !embedState.hideTables && (
@@ -335,7 +335,6 @@ export const AutomationsEmptyState = ({
               />
             </GetStartedCard>
           )}
-
         </div>
       </div>
 

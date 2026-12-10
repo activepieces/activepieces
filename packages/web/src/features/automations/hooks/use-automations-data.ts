@@ -96,12 +96,12 @@ export function useAutomationsData({
         skipFlows
           ? Promise.resolve(emptyFlowPage())
           : flowsApi.list({
-          projectId,
-          folderIds: allFolderIds,
-          limit: FOLDER_CONTENTS_LIMIT,
-          cursor: undefined,
-          summary: true,
-        }),
+              projectId,
+              folderIds: allFolderIds,
+              limit: FOLDER_CONTENTS_LIMIT,
+              cursor: undefined,
+              summary: true,
+            }),
         hideTables
           ? Promise.resolve(emptyTablePage())
           : tablesApi.list({
@@ -387,7 +387,6 @@ function sortOrder(sort: AutomationsSort): 'ASC' | 'DESC' | undefined {
 }
 
 type FolderContentsMap = Map<string, FolderContent>;
-
 
 function buildFolderContentsMap({
   folders,

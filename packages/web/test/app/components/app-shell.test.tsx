@@ -4,14 +4,13 @@
 import { TemplateType } from '@activepieces/shared';
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
 } from '@testing-library/react';
 import * as React from 'react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShellRoute } from '@/app/components/app-shell';
 import { shellHandles } from '@/lib/shell-handle';
@@ -160,15 +159,14 @@ describe('AppShellRoute on a template link', () => {
     template.set({ data: undefined, isPending: true });
   });
 
-  afterEach(cleanup);
 
   it('waits for the template before showing anything', () => {
     renderAt('/templates/t1');
 
-    expect(screen.queryByText('Template page')).toBeNull();
+    expect(screen.queryByText('Template page')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('navigation', { name: 'App sidebar' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('shows a shared template without the app shell, mounting the page once', () => {
@@ -177,10 +175,10 @@ describe('AppShellRoute on a template link', () => {
       template.set({ data: { type: TemplateType.SHARED }, isPending: false }),
     );
 
-    expect(screen.getByText('Template page')).toBeTruthy();
+    expect(screen.getByText('Template page')).toBeInTheDocument();
     expect(
       screen.queryByRole('navigation', { name: 'App sidebar' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
     expect(pageRenders.count).toBe(1);
   });
 
@@ -190,35 +188,40 @@ describe('AppShellRoute on a template link', () => {
       template.set({ data: { type: TemplateType.CUSTOM }, isPending: false }),
     );
 
-    expect(screen.getByText('Template page')).toBeTruthy();
+    expect(screen.getByText('Template page')).toBeInTheDocument();
     expect(
       screen.getByRole('navigation', { name: 'App sidebar' }),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
     expect(pageRenders.count).toBe(1);
   });
 });
 
 describe('AppShellRoute on the chat page', () => {
-  afterEach(cleanup);
 
   it('shows the chat when it is on', () => {
     chat.on = true;
     renderAt('/chat');
 
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Chat' }),
+    ).toBeInTheDocument();
   });
 
   it('offers a retry when the chat crashes', () => {
     chat.on = true;
     chat.crash = true;
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     renderAt('/chat');
 
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
     chat.crash = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Chat' }),
+    ).toBeInTheDocument();
     quiet.mockRestore();
   });
 
@@ -226,7 +229,7 @@ describe('AppShellRoute on the chat page', () => {
     chat.on = false;
     renderAt('/chat');
 
-    expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.getByText('Home')).toBeInTheDocument();
   });
 });
 
@@ -235,14 +238,13 @@ describe('AppShellRoute on an admin page', () => {
     sidebarModes.length = 0;
   });
 
-  afterEach(cleanup);
 
   it('never shows the admin shell to a member', () => {
     admin.value = false;
     renderAt('/platform/projects');
 
-    expect(screen.getByText('Home')).toBeTruthy();
-    expect(screen.queryByText('Admin page')).toBeNull();
+    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.queryByText('Admin page')).not.toBeInTheDocument();
     expect(sidebarModes).not.toContain('platform');
   });
 
@@ -250,7 +252,7 @@ describe('AppShellRoute on an admin page', () => {
     admin.value = true;
     renderAt('/platform/projects');
 
-    expect(screen.getByText('Admin page')).toBeTruthy();
+    expect(screen.getByText('Admin page')).toBeInTheDocument();
     expect(sidebarModes).toContain('platform');
   });
 });

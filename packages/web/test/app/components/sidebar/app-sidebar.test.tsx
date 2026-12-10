@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,7 +92,6 @@ vi.mock('@/app/components/sidebar/sidebar-user', () => ({
 
 describe('AppSidebar in the admin console', () => {
   afterEach(() => {
-    cleanup();
     rail.onOpenChange.mockReset();
   });
 

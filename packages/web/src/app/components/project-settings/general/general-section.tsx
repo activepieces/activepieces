@@ -61,9 +61,7 @@ export function GeneralSettingsSection() {
             {t('Save changes')}
           </Button>
           {form.formState.isDirty && (
-            <span className="text-sm text-gray-11">
-              {t('Unsaved changes')}
-            </span>
+            <span className="text-sm text-gray-11">{t('Unsaved changes')}</span>
           )}
         </div>
       )}

@@ -117,28 +117,28 @@ export const AutomationsFilters = ({
           <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 @min-[1040px]:order-none @min-[1040px]:basis-auto">
             {kind === 'flow' && (
               <>
-            <MultiSelectFilter
-              label={t('Status')}
-              icon={<ToggleLeft className="h-4 w-4" />}
-              options={statusOptions}
-              selectedValues={statusFilter}
-              onChange={(values) => {
-                onStatusFilterChange(values);
-                onFilterChange?.();
-              }}
-            />
+                <MultiSelectFilter
+                  label={t('Status')}
+                  icon={<ToggleLeft className="h-4 w-4" />}
+                  options={statusOptions}
+                  selectedValues={statusFilter}
+                  onChange={(values) => {
+                    onStatusFilterChange(values);
+                    onFilterChange?.();
+                  }}
+                />
 
-            <MultiSelectFilter
-              label={t('Connections')}
-              icon={<Link2 className="h-4 w-4" />}
-              options={connectionOptions}
-              selectedValues={connectionFilter}
-              onChange={(values) => {
-                onConnectionFilterChange(values);
-                onFilterChange?.();
-              }}
-              searchable
-            />
+                <MultiSelectFilter
+                  label={t('Connections')}
+                  icon={<Link2 className="h-4 w-4" />}
+                  options={connectionOptions}
+                  selectedValues={connectionFilter}
+                  onChange={(values) => {
+                    onConnectionFilterChange(values);
+                    onFilterChange?.();
+                  }}
+                  searchable
+                />
               </>
             )}
 
@@ -184,7 +184,6 @@ export const AutomationsFilters = ({
               </Button>
             )}
           </div>
-
         </div>
       </div>
     </>
