@@ -151,7 +151,7 @@ export const mailchimpOutputSchemas = {
   addMemberToList: {
     fields: [
       { key: 'success', label: 'Success', format: 'boolean' },
-      ...memberFields,
+      ...memberFields.filter((field) => field.key !== 'consents_to_one_to_one_messaging' && field.key !== 'last_note'),
       { key: 'tags_applied', label: 'Tags Applied' },
     ],
   },
@@ -171,7 +171,6 @@ export const mailchimpOutputSchemas = {
       { key: 'success', label: 'Success', format: 'boolean' },
       { key: 'message', label: 'Message' },
       { key: 'data', label: 'Response' },
-      linksField,
     ],
   },
   createCampaign: {
@@ -356,6 +355,7 @@ export const mailchimpOutputSchemas = {
       { key: 'already_archived', label: 'Already Archived', format: 'boolean' },
       { key: 'archived_at', label: 'Archived At', format: 'datetime' },
       { key: 'error', label: 'Error' },
+      { key: 'detail', label: 'Detail' },
     ],
   },
   unsubscribeEmail: {
