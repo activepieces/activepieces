@@ -1,5 +1,6 @@
 import {
   FieldType,
+  isNil,
   TableV2FieldResponse,
   TableV2SortKey,
   TableV2SortOrder,
@@ -10,6 +11,7 @@ import {
   ColumnDef,
   ColumnSizingState,
   ColumnSort,
+  ColumnVisibilityState,
   functionalUpdate,
   SortingState,
   Updater,
@@ -25,6 +27,10 @@ import { tableV2FieldType } from '../lib/table-v2-field-type';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
+import {
+  TableV2AddFieldButton,
+  TableV2InsertFieldHeader,
+} from './table-v2-new-field-form';
 import { TableV2OptionBadge } from './table-v2-option-badge';
 import { TableV2OptionPicker } from './table-v2-option-picker';
 
@@ -42,27 +48,51 @@ function useColumnLayout({
     refetchOnMount: false,
     select: (fields) => fields.map(toGridField),
   });
-  const [unwrappedFieldIds, fieldWidths, changeViewSettings] =
+  const [fieldInsert, unwrappedFieldIds, fieldWidths, changeViewSettings] =
     tablesV2UiHooks.useTableViewStateContext((state) => [
+      state.fieldInsert,
       state.viewSettings.unwrappedFieldIds,
       state.viewSettings.fieldWidths,
       state.changeViewSettings,
     ]);
   const { sort } = tablesV2UiHooks.useSort();
   const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
-  const columns = useMemo(
-    () =>
-      gridFields.map((field) =>
-        toGridColumn({
-          field,
-          wrap: !unwrappedFieldIds.includes(field.externalId),
-          canEditTable,
-          queryClient,
-          tableExternalId,
-        }),
-      ),
-    [gridFields, unwrappedFieldIds, canEditTable, queryClient, tableExternalId],
+  const { hiddenFieldIds, setHiddenFieldIds } =
+    tablesV2UiHooks.useHiddenFieldIds();
+  const columnVisibility: ColumnVisibilityState = useMemo(
+    () => Object.fromEntries(hiddenFieldIds.map((fieldId) => [fieldId, false])),
+    [hiddenFieldIds],
   );
+  const columns = useMemo(() => {
+    const fieldColumns = gridFields.map((field) =>
+      toGridColumn({
+        field,
+        wrap: !unwrappedFieldIds.includes(field.externalId),
+        canEditTable,
+        queryClient,
+        tableExternalId,
+      }),
+    );
+    return [
+      ...(isNil(fieldInsert)
+        ? fieldColumns
+        : [
+            ...fieldColumns.slice(0, fieldInsert.position),
+            insertFieldColumn(),
+            ...fieldColumns.slice(fieldInsert.position),
+          ]),
+      ...(canEditTable
+        ? [addFieldColumn({ position: gridFields.length })]
+        : []),
+    ];
+  }, [
+    gridFields,
+    fieldInsert,
+    unwrappedFieldIds,
+    canEditTable,
+    queryClient,
+    tableExternalId,
+  ]);
   const [draggedColumnWidths, setDraggedColumnWidths] =
     useState<ColumnSizingState | null>(null);
   const draggedColumnWidthsRef = useRef<ColumnSizingState | null>(null);
@@ -95,11 +125,28 @@ function useColumnLayout({
     }
   }
 
+  function onColumnVisibilityChange(
+    visibilityOrUpdater: Updater<ColumnVisibilityState>,
+  ) {
+    const nextVisibility = functionalUpdate(
+      visibilityOrUpdater,
+      columnVisibility,
+    );
+    setHiddenFieldIds(
+      Object.entries(nextVisibility)
+        .filter(([, isVisible]) => !isVisible)
+        .map(([fieldId]) => fieldId),
+    );
+  }
+
   return {
+    fieldInsert,
     columns,
     sorting,
+    columnVisibility,
     columnWidths: draggedColumnWidths ?? fieldWidths,
     onColumnSizingChange,
+    onColumnVisibilityChange,
   };
 }
 
@@ -228,6 +275,41 @@ function TableV2OptionCell({
   ) : null;
 }
 
+function insertFieldColumn(): ColumnDef<DataGridFeatures, GridRow> {
+  return {
+    id: INSERT_FIELD_COLUMN_ID,
+    header: () => <TableV2InsertFieldHeader />,
+    cell: () => null,
+    size: FIELD_MIN_WIDTH,
+    enableSorting: false,
+    enableHiding: false,
+    enableResizing: false,
+    enableOrdering: false,
+    enableCellEditing: false,
+  };
+}
+
+function addFieldColumn({
+  position,
+}: {
+  position: number;
+}): ColumnDef<DataGridFeatures, GridRow> {
+  return {
+    id: ADD_FIELD_COLUMN_ID,
+    header: () => <TableV2AddFieldButton position={position} />,
+    size: ADD_FIELD_COLUMN_WIDTH,
+    meta: { hideCells: true },
+    minSize: ADD_FIELD_COLUMN_WIDTH,
+    maxSize: ADD_FIELD_COLUMN_WIDTH,
+    enableSorting: false,
+    enableHiding: false,
+    enableResizing: false,
+    enableOrdering: false,
+    enableCellEditing: false,
+    enableCellSelection: false,
+  };
+}
+
 function toColumnMeta(field: GridField): DataGridColumnMeta {
   switch (field.type) {
     case FieldType.NUMBER:
@@ -247,6 +329,9 @@ function toColumnMeta(field: GridField): DataGridColumnMeta {
   }
 }
 
+const ADD_FIELD_COLUMN_ID = '$addField';
+const ADD_FIELD_COLUMN_WIDTH = 88;
+const INSERT_FIELD_COLUMN_ID = '$insertField';
 const FIELD_MIN_WIDTH = 160;
 const NO_GRID_FIELDS: GridField[] = [];
 const DRAG_END_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const;
@@ -254,7 +339,10 @@ const DRAG_END_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const;
 export const tableV2GridColumns = {
   useColumnLayout,
   findMovedFieldId,
+  ADD_FIELD_COLUMN_ID,
   toGridColumn,
+  insertFieldColumn,
+  addFieldColumn,
 };
 
 type GridField = Pick<

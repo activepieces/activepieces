@@ -24,6 +24,7 @@ import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { HistoryEntryKind } from '../lib/table-v2-history';
 
 import { tableV2GridColumns } from './table-v2-grid-columns';
+import { TableV2NoFieldsState } from './table-v2-no-fields-state';
 import { TableV2DeleteOptionDialog } from './table-v2-option-menu';
 
 export function TableV2Grid() {
@@ -67,12 +68,19 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
       ),
     [loadedRecordPages],
   );
-  const { columns, sorting, columnWidths, onColumnSizingChange } =
-    tableV2GridColumns.useColumnLayout({
-      canEditTable,
-      getIsColumnResizing: () =>
-        table.atoms.columnResizing.get().isResizingColumn !== false,
-    });
+  const {
+    fieldInsert,
+    columns,
+    sorting,
+    columnVisibility,
+    columnWidths,
+    onColumnSizingChange,
+    onColumnVisibilityChange,
+  } = tableV2GridColumns.useColumnLayout({
+    canEditTable,
+    getIsColumnResizing: () =>
+      table.atoms.columnResizing.get().isResizingColumn !== false,
+  });
   const addHistoryEntry = tablesV2UiHooks.useTableViewStateContext(
     (state) => state.addHistoryEntry,
   );
@@ -94,8 +102,10 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
     state: {
       sorting,
       columnSizing: columnWidths,
+      columnVisibility,
     },
     onColumnSizingChange,
+    onColumnVisibilityChange,
     onDataChange,
     onColumnOrderChange,
     onRowsEndReached,
@@ -180,6 +190,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
         }
         emptyState={null}
       />
+      {fields.length === 0 && isNil(fieldInsert) && <TableV2NoFieldsState />}
       <TableV2DeleteOptionDialog />
     </div>
   );
