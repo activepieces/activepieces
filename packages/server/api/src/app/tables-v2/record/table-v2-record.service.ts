@@ -100,7 +100,7 @@ export const tableV2RecordService = {
                         params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: limit ?? undefined, message: `This Table can hold at most ${limit} records.` },
                     })
                 }
-                const rowsToInsert = castValuesPerRecordToInsert.map((values) => ({ id: apId(), values }))
+                const rowsToInsert = recordsToInsert.map((record, index) => ({ id: record.id ?? apId(), values: castValuesPerRecordToInsert[index] }))
                 const insertedRows = await dataTableDml.insertRows({
                     manager,
                     tableId: table.id,
@@ -246,7 +246,7 @@ type InsertParams = {
     projectId: string
     platformId: string
     tableExternalId: string
-    records: { fields: RecordFields }[]
+    records: { id?: string, fields: RecordFields }[]
     typecast: boolean
     log: FastifyBaseLogger
 }
