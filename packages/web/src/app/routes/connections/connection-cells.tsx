@@ -9,6 +9,7 @@ import { Workflow } from 'lucide-react';
 import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 
+import { ApAvatar } from '@/components/custom/ap-avatar';
 import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,15 @@ export function ConnectionNameCell({
         </div>
       </div>
     </div>
+  );
+}
+
+export function OwnerCell({ ownerId }: { ownerId: string | null | undefined }) {
+  if (!ownerId) {
+    return <span className="text-gray-11">—</span>;
+  }
+  return (
+    <ApAvatar id={ownerId} includeAvatar={true} includeName={true} size="small" />
   );
 }
 

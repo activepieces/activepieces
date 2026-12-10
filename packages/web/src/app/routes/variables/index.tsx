@@ -20,6 +20,7 @@ import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -36,6 +37,7 @@ import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
+import { OwnerCell } from '../connections/connection-cells';
 import { ConnectionsPageTop } from '../connections/connections-view';
 import {
   RowMenuItem,
@@ -54,6 +56,7 @@ function VariablesPage() {
   const canWrite = checkAccess(Permission.WRITE_VARIABLE);
   const navigate = useNavigate();
   const location = useLocation();
+  const { isEmbedded } = useEmbedding().embedState;
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<
@@ -125,8 +128,7 @@ function VariablesPage() {
   const columns: ColumnDef<
     RowDataWithActions<VariableWithoutSensitiveData>,
     unknown
-  >[] = ownerColumnHooks.useOwnerColumn<VariableWithoutSensitiveData>(
-    [
+  >[] = [
       {
         accessorKey: 'name',
         header: ({ column }) => (
@@ -140,6 +142,21 @@ function VariablesPage() {
           </TextWithTooltip>
         ),
       },
+      ...(isEmbedded
+        ? []
+        : [
+            {
+              accessorKey: 'ownerId',
+              size: 180,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t('Owner')} />
+              ),
+              cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
+            } satisfies ColumnDef<
+              RowDataWithActions<VariableWithoutSensitiveData>,
+              unknown
+            >,
+          ]),
       {
         accessorKey: 'updated',
         size: 120,
@@ -194,9 +211,7 @@ function VariablesPage() {
           </div>
         ),
       },
-    ],
-    1,
-  );
+  ];
 
   const bulkActions: BulkAction<VariableWithoutSensitiveData>[] = useMemo(
     () => [

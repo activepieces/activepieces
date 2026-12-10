@@ -25,6 +25,7 @@ import { DataTableColumnHeader } from '@/components/custom/data-table/data-table
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
   appConnectionsApi,
@@ -50,6 +51,7 @@ import {
   ConnectionFixButton,
   ConnectionNameCell,
   ConnectionStatus,
+  OwnerCell,
   ScopeCell,
   UsedByCell,
 } from './connection-cells';
@@ -74,6 +76,7 @@ function AppConnectionsPage() {
     isPlatformAdmin,
   };
   const showScope = platform.plan.globalConnectionsEnabled;
+  const { isEmbedded } = useEmbedding().embedState;
 
   const [selectedRows, setSelectedRows] = useState<
     AppConnectionWithoutSensitiveData[]
@@ -208,8 +211,7 @@ function AppConnectionsPage() {
   const columns: ColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
     unknown
-  >[] = ownerColumnHooks.useOwnerColumn<AppConnectionWithoutSensitiveData>(
-    [
+  >[] = [
       {
         accessorKey: 'displayName',
         header: ({ column }) => (
@@ -236,7 +238,7 @@ function AppConnectionsPage() {
       },
       {
         accessorKey: 'pieceName',
-        size: 150,
+        size: 130,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('App')} />
         ),
@@ -250,7 +252,7 @@ function AppConnectionsPage() {
         ? [
             {
               accessorKey: 'scope',
-              size: 130,
+              size: 116,
               header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('Scope')} />
               ),
@@ -268,7 +270,7 @@ function AppConnectionsPage() {
         : []),
       {
         accessorKey: 'status',
-        size: 250,
+        size: 236,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Status')} />
         ),
@@ -287,9 +289,24 @@ function AppConnectionsPage() {
         ),
         cell: ({ row }) => usedBy(row.original),
       },
+      ...(isEmbedded
+        ? []
+        : [
+            {
+              accessorKey: 'ownerId',
+              size: 150,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t('Owner')} />
+              ),
+              cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
+            } satisfies ColumnDef<
+              RowDataWithActions<AppConnectionWithoutSensitiveData>,
+              unknown
+            >,
+          ]),
       {
         accessorKey: 'updated',
-        size: 120,
+        size: 104,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Updated')} />
         ),
@@ -314,9 +331,7 @@ function AppConnectionsPage() {
           </div>
         ),
       },
-    ],
-    showScope ? 5 : 4,
-  );
+  ];
 
   const isFirstRun =
     !hasFilters && !isLoading && !isError && page?.data.length === 0 && !cursor;
