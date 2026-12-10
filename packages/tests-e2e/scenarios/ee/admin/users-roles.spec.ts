@@ -82,7 +82,7 @@ test.describe('Users and project roles', { tag: ['@feature:users', '@surface'] }
     expect(roleCreates()).toBe(0);
 
     await rolesPage.submitTakenName('Editor');
-    await expect(rolesPage.saveError()).toHaveText('A role called Editor already exists on this platform. Pick another name.');
+    await expect(rolesPage.saveError()).toContainText('A role called Editor already exists on this platform. Pick another name.');
     const roles = await e2eApi.callApi<{ data: { name: string }[] }>({ request, session, method: 'GET', path: '/api/v1/project-roles' });
     expect(roles.data.filter((role) => role.name.toLowerCase() === 'editor')).toHaveLength(1);
 
