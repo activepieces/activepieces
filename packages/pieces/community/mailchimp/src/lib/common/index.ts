@@ -113,6 +113,9 @@ export const mailchimpCommon = {
         return {
           disabled: false,
           options,
+          ...(options.length < campaignResponse.total_items
+            ? { placeholder: `Showing the newest ${options.length} of ${campaignResponse.total_items} campaigns. Map a campaign ID to use an older one.` }
+            : {}),
         };
       } catch (error) {
         return {
@@ -191,12 +194,15 @@ export const mailchimpCommon = {
         return {
           disabled: false,
           options,
+          ...(options.length < campaignResponse.total_items
+            ? { placeholder: `Showing the newest ${options.length} of ${campaignResponse.total_items} drafts. Map a campaign ID to use an older one.` }
+            : {}),
         };
-      } catch {
+      } catch (error) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Failed to load draft campaigns. Check your connection.',
+          placeholder: error instanceof Error ? error.message : 'Failed to load draft campaigns. Check your connection.',
         };
       }
     },
@@ -331,7 +337,7 @@ export const mailchimpCommon = {
     auth: mailchimpAuth,
     displayName: 'Segment or Tag',
     refreshers: ['list_id'],
-    description: 'Tag or static segment in the selected audience (saved segments cannot take members directly). Agents can pass the numeric segment ID from List Segments.',
+    description: 'Tag or static segment in the selected audience (saved segments cannot take members directly). Agents can pass the numeric ID of a static segment from List Segments.',
     required: true,
     options: async ({ auth, list_id }) => {
       if (!auth) {

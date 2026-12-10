@@ -188,7 +188,10 @@ describe('dropdowns', () => {
     const seen = route({ 'GET /campaigns': [{ status: 200, body: { campaigns: page({ start: 0, size: 1000 }), total_items: 1500 } }, { status: 200, body: { campaigns: page({ start: 1000, size: 500 }), total_items: 1500 } }] });
     const result = await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}));
     expect(result.options).toHaveLength(1500);
+    expect(result.placeholder).toBeUndefined();
     expect(seen.map((call) => call.query.get('offset'))).toEqual(['0', '1000']);
+    route({ 'GET /campaigns': Array.from({ length: 5 }, (_, i) => ({ status: 200, body: { campaigns: page({ start: i * 1000, size: 1000 }), total_items: 6200 } })) });
+    expect(await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: false, placeholder: 'Showing the newest 5000 of 6200 campaigns. Map a campaign ID to use an older one.' });
     route({ 'GET /campaigns': { status: 403, body: { title: 'Forbidden', detail: 'No access' } } });
     expect(await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: true, placeholder: expect.stringContaining('HTTP 403') });
   });
