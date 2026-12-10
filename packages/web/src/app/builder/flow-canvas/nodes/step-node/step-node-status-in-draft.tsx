@@ -6,7 +6,6 @@ import {
   flowStructureUtil,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { TriangleAlert } from 'lucide-react';
 import React, { useMemo } from 'react';
 
 import { InvalidStepIcon } from '@/components/custom/alert-icon';
@@ -20,6 +19,8 @@ import { pieceSelectorUtils } from '@/features/pieces';
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
+
+import { flowScreenshotUtils } from '../../utils/flow-screenshot-utils';
 
 import { StepNodeBadgeContainer } from './step-node-badge-container';
 
@@ -35,6 +36,7 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
     isStepValid,
     isManualTrigger,
     isSkipped,
+    readonly,
   ] = useBuilderStateContext((state) => {
     const step = flowStructureUtil.getStep(stepName, state.flowVersion.trigger);
     const isManualTrigger =
@@ -57,11 +59,12 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         stepName,
         trigger: state.flowVersion.trigger,
       }),
+      state.readonly,
     ];
   });
 
   const draftStatusConfig: Record<
-    DraftStepStatus,
+    BadgeStepStatus,
     {
       text: string;
       icon: React.ReactNode;
@@ -91,24 +94,6 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         />
       ),
     },
-    [StepNodeBadgeStatus.NEEDS_TEST]: {
-      text: t('Test me'),
-      icon: <TriangleAlert className="size-3" />,
-    },
-    [StepNodeBadgeStatus.UNTESTED]: {
-      text: t('Test me'),
-      icon: <TriangleAlert className="size-3" />,
-    },
-    [StepNodeBadgeStatus.TESTED]: {
-      text: t('Tested'),
-      icon: (
-        <StepStatusIcon
-          status={StepOutputStatus.SUCCEEDED}
-          size="3"
-          hideTooltip={true}
-        />
-      ),
-    },
   };
   const status: DraftStepStatus = useMemo(() => {
     if (!isStepValid) return StepNodeBadgeStatus.INVALID;
@@ -129,6 +114,7 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
   const shouldShowDraftStatusBadge =
     isInDraft &&
     !hasRun &&
+    !readonly &&
     stepType !== FlowTriggerType.EMPTY &&
     !isManualTrigger &&
     !isSkipped;
@@ -137,6 +123,34 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
     return null;
   }
 
+  if (
+    status === StepNodeBadgeStatus.UNTESTED ||
+    status === StepNodeBadgeStatus.NEEDS_TEST
+  ) {
+    const tooltip =
+      status === StepNodeBadgeStatus.UNTESTED
+        ? t('This step has not been tested yet')
+        : t('This step has been updated since the last test');
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            {...{
+              [flowScreenshotUtils.SCREENSHOT_EXCLUDE_ATTRIBUTE]: 'ignore-me',
+            }}
+            role="img"
+            aria-label={tooltip}
+            data-testid="step-untested-marker"
+            className="absolute right-2 top-2 z-10 size-1.5 rounded-full bg-gray-9"
+          />
+        </TooltipTrigger>
+        <TooltipContent>{tooltip}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  if (status === StepNodeBadgeStatus.TESTED) {
+    return null;
+  }
   const config = draftStatusConfig[status];
   const badgeClassName = flowRunUtils.getStatusContainerClassName({
     status:
@@ -148,24 +162,10 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
 
   return (
     <StepNodeBadgeContainer>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div className={badgeClassName}>
-            {config.icon}
-            <div>{config.text}</div>
-          </div>
-        </TooltipTrigger>
-        {status === StepNodeBadgeStatus.UNTESTED && (
-          <TooltipContent>
-            {t('This step has not been tested yet')}
-          </TooltipContent>
-        )}
-        {status === StepNodeBadgeStatus.NEEDS_TEST && (
-          <TooltipContent>
-            {t('This step has been updated since the last test')}
-          </TooltipContent>
-        )}
-      </Tooltip>
+      <div className={badgeClassName}>
+        {config.icon}
+        <div>{config.text}</div>
+      </div>
     </StepNodeBadgeContainer>
   );
 };
@@ -177,3 +177,7 @@ type DraftStepStatus = Exclude<
   StepNodeBadgeStatus,
   StepNodeBadgeStatus.SKIPPED
 >;
+type BadgeStepStatus =
+  | StepNodeBadgeStatus.INVALID
+  | StepNodeBadgeStatus.TESTING
+  | StepNodeBadgeStatus.FAILED;

@@ -4761,5 +4761,13 @@
   "Didn't run": "Didn't run",
   "Output too large": "Output too large",
   "Memory limit reached": "Memory limit reached",
-  "Failed at {step}": "Failed at {step}"
+  "Failed at {step}": "Failed at {step}",
+  "Canvas": "Canvas",
+  "Reset zoom to 100%": "Reset zoom to 100%",
+  "Fit": "Fit",
+  "Hand: drag to pan (hold Space)": "Hand: drag to pan (hold Space)",
+  "Select: drag to select steps (hold Shift)": "Select: drag to select steps (hold Shift)",
+  "Note": "Note",
+  "More canvas options": "More canvas options",
+  "Minimap": "Minimap"
 }

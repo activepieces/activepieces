@@ -184,10 +184,11 @@ const BuilderPage = () => {
                 ></CanvasControls>
               )}
 
-            <ShowPoweredBy
-              position="absolute"
-              show={platform?.plan.showPoweredBy}
-            />
+            {platform?.plan.showPoweredBy && (
+              <div className="pointer-events-none absolute right-3 top-3 z-40">
+                <ShowPoweredBy position="static" show={true} />
+              </div>
+            )}
             <DataSelector
               parentHeight={middlePanelSize.height}
               parentWidth={middlePanelSize.width}
