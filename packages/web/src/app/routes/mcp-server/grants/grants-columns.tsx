@@ -65,7 +65,7 @@ export function buildGrantsColumns({
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Project')}
+          title={t('Scope')}
           icon={FolderOpen}
         />
       ),
@@ -73,7 +73,7 @@ export function buildGrantsColumns({
         <Badge variant="outline" className="font-normal">
           {row.original.projectId === null
             ? t('All projects')
-            : row.original.projectName ?? t('Deleted project')}
+            : t('This project')}
         </Badge>
       ),
     },

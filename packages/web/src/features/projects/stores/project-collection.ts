@@ -23,6 +23,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
+import { t } from 'i18next';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -342,7 +343,7 @@ export const getProjectName = (
   project: Pick<ProjectWithLimits, 'type' | 'displayName'>,
 ): string => {
   return project.type === ProjectType.PERSONAL
-    ? 'Personal Project'
+    ? t('Personal project')
     : project.displayName;
 };
 export const projectHooks = {

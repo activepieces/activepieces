@@ -32,10 +32,10 @@ export function ProjectSettingsPage() {
   const requested = settingsSections.resolve(section ?? hash.slice(1));
   const active = sections.find((item) => item.id === requested);
 
-  if (isNil(active)) {
-    const fallback = sections[0]?.id ?? 'apps';
+  if (isNil(active) || section !== active.id) {
+    const target = active?.id ?? sections[0]?.id ?? 'apps';
     return (
-      <Navigate to={`/projects/${project.id}/settings/${fallback}`} replace />
+      <Navigate to={`/projects/${project.id}/settings/${target}`} replace />
     );
   }
 
@@ -73,6 +73,7 @@ export function ProjectSettingsPage() {
           </ul>
         </nav>
         <section
+          data-slot="settings-section"
           aria-labelledby="settings-section-title"
           className={cn(
             'flex min-w-0 flex-1 flex-col gap-4',
@@ -159,9 +160,7 @@ function useVisibleSections(): VisibleSection[] {
     {
       id: 'git-sync',
       label: t('Git sync'),
-      show:
-        checkAccess(Permission.READ_PROJECT_RELEASE) ||
-        (platform.plan.environmentsEnabled && hasGeneralSettings),
+      show: checkAccess(Permission.READ_PROJECT_RELEASE),
     },
   ];
   return candidates.flatMap(({ show, ...item }) => (show ? [item] : []));

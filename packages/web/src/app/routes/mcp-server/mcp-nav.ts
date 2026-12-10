@@ -1,14 +1,13 @@
-import { ApId } from '@activepieces/core-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { authenticationSession } from '@/lib/authentication-session';
 
 export function useMcpNav(): McpNav {
-  const { tab } = useParams();
+  const { tab, projectId: projectParam } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const clientKey = params.get('client');
-  const projectParam = toProjectId(params.get('project'));
+  const projectId = projectParam ?? authenticationSession.getProjectId() ?? '';
   const segment = toSegment(params.get('segment'));
   const isFromBrowse = params.has('browse');
 
@@ -17,22 +16,18 @@ export function useMcpNav(): McpNav {
     segment,
     tab: toTab(tab),
     view: clientKey ? 'client' : isFromBrowse ? 'browse' : 'landing',
-    projectId: projectParam ?? authenticationSession.getProjectId(),
+    projectId,
     showLanding: () => setParams({}),
     showBrowse: () => setParams({ browse: '1' }),
     showClient: (key: string) =>
       setParams(isFromBrowse ? { client: key, browse: '1' } : { client: key }),
     showPrevious: () => setParams(isFromBrowse ? { browse: '1' } : {}),
-    showTab: (value: string) => navigate(`/mcp-server/${toTab(value)}`),
+    showTab: (value: string) =>
+      navigate(`/projects/${projectId}/mcp-server/${toTab(value)}`),
     selectSegment: (value: string) =>
       setParams(
-        buildToolsParams({
-          projectId: projectParam,
-          segment: toSegment(value),
-        }),
+        buildToolsParams({ projectId: null, segment: toSegment(value) }),
       ),
-    selectProject: (projectId: string) =>
-      setParams(buildToolsParams({ projectId, segment })),
   };
 }
 
@@ -57,10 +52,6 @@ function toSegment(value: string | null): McpToolSegment {
   return value === 'pieces' ? value : DEFAULT_SEGMENT;
 }
 
-function toProjectId(value: string | null): string | null {
-  return ApId.safeParse(value).success ? value : null;
-}
-
 const DEFAULT_SEGMENT: McpToolSegment = 'built-in';
 
 export type McpTab = 'connect' | 'tools' | 'connections';
@@ -74,12 +65,11 @@ export type McpNav = {
   segment: McpToolSegment;
   view: McpView;
   clientKey: string | null;
-  projectId: string | null;
+  projectId: string;
   showLanding: () => void;
   showBrowse: () => void;
   showClient: (key: string) => void;
   showPrevious: () => void;
   showTab: (value: string) => void;
   selectSegment: (value: string) => void;
-  selectProject: (projectId: string) => void;
 };

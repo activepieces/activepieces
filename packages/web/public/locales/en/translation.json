@@ -1875,7 +1875,6 @@
   "This project's pieces are controlled by a Piece Set.": "This project's pieces are controlled by a Piece Set.",
   "Review piece set": "Review piece set",
   "You cannot see this project": "You cannot see this project",
-  "Pick another project above, or ask a platform admin for access to this one.": "Pick another project above, or ask a platform admin for access to this one.",
   "Select a project": "Select a project",
   "Everything a connected client can call in this project.": "Everything a connected client can call in this project.",
   "Built-in tools are switched on and off here. Pieces are controlled in piece sets.": "Built-in tools are switched on and off here. Pieces are controlled in piece sets.",
@@ -4758,5 +4757,17 @@
   "Templates for you": "Templates for you",
   "Unlock Git sync": "Unlock Git sync",
   "apps": "apps",
-  "tables": "tables"
+  "tables": "tables",
+  "AI clients": "AI clients",
+  "This project": "This project",
+  "Switch project in the sidebar, or ask a platform admin for access to this one.": "Switch project in the sidebar, or ask a platform admin for access to this one.",
+  "Personal project": "Personal project",
+  "Your personal project": "Your personal project",
+  "Personal project · {name}": "Personal project · {name}",
+  "Members' personal projects": "Members' personal projects",
+  "Ask a project admin for access.": "Ask a project admin for access.",
+  "Disconnect Git repository": "Disconnect Git repository",
+  "Releases in this project stop syncing with {repository}. Flows in this project are not changed.": "Releases in this project stop syncing with {repository}. Flows in this project are not changed.",
+  "Back to {project}": "Back to {project}",
+  "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share."
 }

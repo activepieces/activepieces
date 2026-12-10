@@ -100,9 +100,9 @@ describe('getProjectName', () => {
     ({ getProjectName } = await import('./project-collection'));
   });
 
-  it('returns "Personal Project" for a PERSONAL type project', () => {
+  it('returns "Personal project" for a PERSONAL type project', () => {
     const project = makeProject('p1', ProjectType.PERSONAL, CURRENT_USER_ID);
-    expect(getProjectName(project)).toBe('Personal Project');
+    expect(getProjectName(project)).toBe('Personal project');
   });
 
   it('returns the displayName for a TEAM type project', () => {
@@ -122,7 +122,7 @@ describe('getProjectName', () => {
       CURRENT_USER_ID,
       'ShouldBeIgnored',
     );
-    expect(getProjectName(project)).toBe('Personal Project');
+    expect(getProjectName(project)).toBe('Personal project');
   });
 });
 

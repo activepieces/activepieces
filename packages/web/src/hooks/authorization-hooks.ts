@@ -14,17 +14,7 @@ export const useAuthorization = (projectId?: string) => {
   const platformId = authenticationSession.getPlatformId();
   const scopedProjectId = projectId ?? authenticationSession.getProjectId();
   const { data: projectRole, isLoading } = useQuery({
-    queryKey: ['project-role', scopedProjectId],
-    queryFn: async () => {
-      const platform = await platformApi.getCurrentPlatform();
-      if (platform.plan.projectRolesEnabled) {
-        const projectRole = await authenticationApi.getCurrentProjectRole({
-          projectId: scopedProjectId ?? '',
-        });
-        return projectRole;
-      }
-      return null;
-    },
+    ...projectRoleQuery(scopedProjectId),
     retry: false,
     enabled:
       !isNil(edition) && edition !== ApEdition.COMMUNITY && !isNil(platformId),
@@ -40,6 +30,21 @@ export const useAuthorization = (projectId?: string) => {
 
   return { checkAccess, isFetchingProjectRole: isLoading };
 };
+
+export function projectRoleQuery(projectId: string | null) {
+  return {
+    queryKey: ['project-role', projectId],
+    queryFn: async () => {
+      const platform = await platformApi.getCurrentPlatform();
+      if (platform.plan.projectRolesEnabled) {
+        return authenticationApi.getCurrentProjectRole({
+          projectId: projectId ?? '',
+        });
+      }
+      return null;
+    },
+  };
+}
 
 export const useIsPlatformAdmin = () => {
   const platformRole = userHooks.getCurrentUserPlatformRole();
