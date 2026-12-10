@@ -153,11 +153,11 @@ const SelectorTabsEditor = ({
   const { pieces } = piecesHooks.usePieces({
     includeHidden: true,
   });
-  const saveMutation = platformPiecesMutations.useUpdatePieceSelectorConfig({
+  const saveMutation = platformPiecesMutations.useSavePieceSelector({
     platformId: platform.id,
     refetch,
   });
-  const resetMutation = platformPiecesMutations.useUpdatePieceSelectorConfig({
+  const resetMutation = platformPiecesMutations.useSavePieceSelector({
     platformId: platform.id,
     refetch,
     meta: {
@@ -217,7 +217,12 @@ const SelectorTabsEditor = ({
       return;
     }
     lockedFeature.runOrShowLockedDialog(() =>
-      saveMutation.mutateAsync({ tabs: normalizedTabs }).then(onClose),
+      saveMutation
+        .mutateAsync({
+          pieceSelectorConfig: { tabs: normalizedTabs },
+          pinnedPieces: platform.pinnedPieces,
+        })
+        .then(onClose),
     );
   };
 
@@ -286,7 +291,10 @@ const SelectorTabsEditor = ({
             entityName={t('customization')}
             controlId={AdminControl.PIECES_SELECTOR_RESET_CONFIRM}
             mutationFn={async () => {
-              await resetMutation.mutateAsync(null);
+              await resetMutation.mutateAsync({
+                pieceSelectorConfig: null,
+                pinnedPieces: platform.pinnedPieces,
+              });
               onClose();
             }}
           >
