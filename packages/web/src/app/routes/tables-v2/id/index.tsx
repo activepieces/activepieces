@@ -5,8 +5,14 @@ import { Navigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { LoadingSpinner } from '@/components/custom/spinner';
+import {
+  DataGridSkeleton,
+  DataGridSkeletonGrid,
+  DataGridSkeletonToolbar,
+} from '@/components/custom/data-grid/data-grid-skeleton';
+import { TableV2CountsFooter } from '@/features/tables-v2/components/table-v2-counts-footer';
 import { TableV2Grid } from '@/features/tables-v2/components/table-v2-grid';
+import { TableV2Header } from '@/features/tables-v2/components/table-v2-header';
 import { TableV2ViewBar } from '@/features/tables-v2/components/table-v2-view-bar';
 import { TableV2ViewStoreProvider } from '@/features/tables-v2/components/table-v2-view-store-provider';
 import { tablesV2Hooks } from '@/features/tables-v2/hooks/tables-v2-hooks';
@@ -27,7 +33,14 @@ export function TableV2Page() {
 function TableV2PageContent({ tableExternalId }: { tableExternalId: string }) {
   const table = tablesV2Hooks.useTable({ tableExternalId });
   const fields = tablesV2Hooks.useFields({ tableExternalId });
-  const heading = <h1 className="text-lg font-semibold">{table.data?.name}</h1>;
+  tablesV2Hooks.useWarnBeforeLeavingWhileSaving({ tableExternalId });
+  const heading = (
+    <TableV2Header
+      tableExternalId={tableExternalId}
+      tableName={table.data?.name}
+      isLoading={table.isPending}
+    />
+  );
 
   if (
     api.isApError(table.error, ErrorCode.ENTITY_NOT_FOUND) ||
@@ -39,7 +52,16 @@ function TableV2PageContent({ tableExternalId }: { tableExternalId: string }) {
   return (
     <TableV2ViewStoreProvider tableExternalId={tableExternalId}>
       <div className="flex h-full min-h-0 flex-col gap-3 p-4">
-        {fields.data ? <TableV2ViewBar heading={heading} /> : heading}
+        {fields.data ? (
+          <TableV2ViewBar heading={heading} />
+        ) : (
+          <div className="flex items-center gap-2">
+            {heading}
+            {fields.isPending && (
+              <DataGridSkeletonToolbar actionCount={3} className="ms-auto" />
+            )}
+          </div>
+        )}
         {table.isError || fields.isError ? (
           <DataFetchErrorState
             entity={t('table')}
@@ -48,13 +70,19 @@ function TableV2PageContent({ tableExternalId }: { tableExternalId: string }) {
             }}
           />
         ) : table.isPending || fields.isPending ? (
-          <div className="flex flex-1 items-center justify-center">
-            <LoadingSpinner />
-          </div>
+          <DataGridSkeleton>
+            <DataGridSkeletonGrid />
+          </DataGridSkeleton>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <TableV2Grid />
-          </div>
+          <>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <TableV2Grid />
+            </div>
+            <TableV2CountsFooter
+              recordCount={table.data.recordCount}
+              fieldCount={fields.data.length}
+            />
+          </>
         )}
       </div>
     </TableV2ViewStoreProvider>
