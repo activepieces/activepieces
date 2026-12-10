@@ -4796,5 +4796,8 @@
   "Add to advanced filter": "Add to advanced filter",
   "Filter": "Filter",
   "Add advanced filter": "Add advanced filter",
-  "{count, plural, =1 {1 rule} other {# rules}}": "{count, plural, =1 {1 rule} other {# rules}}"
+  "{count, plural, =1 {1 rule} other {# rules}}": "{count, plural, =1 {1 rule} other {# rules}}",
+  "This table cannot take more fields. Too many fields were added and deleted over time.": "This table cannot take more fields. Too many fields were added and deleted over time.",
+  "Undone": "Undone",
+  "Redone": "Redone"
 }

@@ -19,7 +19,9 @@ import { tablesV2FieldHooks } from '../hooks/tables-v2-field-hooks';
 import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
 import { tablesV2RecordHooks } from '../hooks/tables-v2-record-hooks';
 import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
+import { tablesV2UndoHooks } from '../hooks/tables-v2-undo-hooks';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
+import { HistoryEntryKind } from '../lib/table-v2-history';
 
 import { tableV2GridColumns } from './table-v2-grid-columns';
 
@@ -70,7 +72,13 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
       getIsColumnResizing: () =>
         table.atoms.columnResizing.get().isResizingColumn !== false,
     });
+  const addHistoryEntry = tablesV2UiHooks.useTableViewStateContext(
+    (state) => state.addHistoryEntry,
+  );
+  const { undo, redo } = tablesV2UndoHooks.useUndoRedo();
   const { table, ...dataGridProps } = useDataGrid({
+    onUndo: undo,
+    onRedo: redo,
     columns,
     data: rows,
     getRowId: (row) => tableV2GridRows.readRecordId(row),
@@ -94,7 +102,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
 
   function onDataChange(
     _rows: GridRow[],
-    { changes }: DataChangeDetails<GridRow>,
+    { changes, historyEntry, mergesIntoLastEntry }: DataChangeDetails<GridRow>,
   ) {
     const fieldIds = new Set(fields.map((field) => field.externalId));
     const fieldChanges = changes.filter((change) =>
@@ -102,6 +110,12 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
     );
     if (fieldChanges.length > 0) {
       saveCellChanges(fieldChanges);
+    }
+    if (!isNil(historyEntry)) {
+      addHistoryEntry({
+        entry: { kind: HistoryEntryKind.RECORDS, gridEntry: historyEntry },
+        mergesIntoLastEntry,
+      });
     }
   }
 
