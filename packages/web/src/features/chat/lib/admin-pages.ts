@@ -131,7 +131,7 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform',
-    name: () => t('Platform Admin'),
+    name: () => t('Admin'),
   },
 ];
 

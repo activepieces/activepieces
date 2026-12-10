@@ -24,7 +24,7 @@ export function AdminContextChip({
     >
       <Shield aria-hidden className="size-3 shrink-0 text-gray-11" />
       <span className="shrink-0 text-xs leading-4 text-gray-11">
-        {t('Platform Admin')}
+        {t('Admin')}
       </span>
       <span aria-hidden className="shrink-0 text-xs leading-4 text-gray-8">
         /

@@ -508,7 +508,7 @@ export function ChatComposer({
               {isRecording ? (
                 <Button
                   variant="outline"
-                  className="h-8 shrink-0 gap-1.5 rounded-full px-3"
+                  className="h-8 shrink-0 gap-1.5 rounded-md px-3"
                   aria-label={t('Stop recording')}
                   autoFocus
                   onClick={stopRecording}
@@ -551,7 +551,7 @@ export function ChatComposer({
                   }
                   aria-disabled={!showStop && !sendOn}
                   className={cn(
-                    'flex size-9 shrink-0 sm:size-8 items-center justify-center rounded-full text-on-accent transition-colors duration-(--dur-micro) ease-[ease]',
+                    'flex size-9 shrink-0 sm:size-8 items-center justify-center rounded-md text-on-accent transition-colors duration-(--dur-micro) ease-[ease]',
                     focusRing,
                     showStop || sendOn
                       ? 'cursor-pointer bg-accent-9 hover:bg-accent-10'
@@ -631,7 +631,7 @@ function ComposerTextarea({
 
 const INPUT_AREA_CLASS = 'min-h-11 px-1.75 pt-1.5 text-base leading-5.5';
 const ICON_BUTTON_CLASS = cn(
-  'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
+  'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-md text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
   focusRing,
 );
 const COMPOSER_MAX_HEIGHT_PX = 182;

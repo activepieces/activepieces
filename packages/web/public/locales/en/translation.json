@@ -4771,5 +4771,6 @@
   "Hide history": "Hide history",
   "Show history": "Show history",
   "Starting points": "Starting points",
-  "Build this flow for me: {name}. {summary}": "Build this flow for me: {name}. {summary}"
+  "Build this flow for me: {name}. {summary}": "Build this flow for me: {name}. {summary}",
+  "Change this in Admin": "Change this in Admin"
 }

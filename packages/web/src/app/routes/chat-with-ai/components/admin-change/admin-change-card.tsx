@@ -36,7 +36,7 @@ export function AdminChangeCard({
     <StatusCard className="motion-safe:animate-none">
       <AdminChangeHeader
         title={adminChangeFormat.text(summary.headline)}
-        meta={t('Platform Admin')}
+        meta={t('Admin')}
         page={summary.page}
         trailing={
           running ? <ChatStatusText status={ChatStatus.WORKING} /> : undefined
