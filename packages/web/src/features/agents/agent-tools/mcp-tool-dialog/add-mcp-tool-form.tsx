@@ -99,7 +99,7 @@ export const AddMcpToolForm = ({
       case McpAuthType.HEADERS: {
         const headersObj: Record<string, string> = {};
         data.headers?.forEach(({ key, value }) => {
-          if (key && value) headersObj[key] = value;
+          if (key) headersObj[key] = value;
         });
         auth = {
           type: McpAuthType.HEADERS,
