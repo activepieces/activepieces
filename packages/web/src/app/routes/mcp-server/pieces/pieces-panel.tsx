@@ -103,8 +103,8 @@ export function PiecesPanel({
             </EmptyMedia>
             <EmptyTitle>
               {isSearching
-                ? t('No piece or action matches your search.')
-                : t('No pieces are reachable in this project.')}
+                ? t('No app or action matches your search.')
+                : t('No apps are reachable in this project.')}
             </EmptyTitle>
             {!isSearching && (
               <EmptyDescription>
@@ -134,7 +134,7 @@ export function PiecesPanel({
               onClick={() => setShowAll(true)}
               className="w-full border-t px-4 py-3 text-sm font-medium hover:bg-gray-3/40"
             >
-              {t('Show {count} more pieces', { count: hiddenCount })}
+              {t('Show {count} more apps', { count: hiddenCount })}
             </button>
           )}
         </div>
@@ -153,7 +153,7 @@ function PiecesUnavailableAlert({
 
   return (
     <div className="rounded-xl border">
-      <DataFetchErrorState entity={t('pieces')} onRetry={onRetry} />
+      <DataFetchErrorState entity={t('apps')} onRetry={onRetry} />
     </div>
   );
 }
@@ -202,7 +202,7 @@ function PieceSetBanner({ projectId }: { projectId: string | null }) {
       <LockedFeatureRow
         unlocked={false}
         featureKey="PIECES"
-        line={t('Choosing which pieces connected clients can reach is locked.')}
+        line={t('Choosing which apps AI clients can reach is locked.')}
       />
     );
   }
@@ -234,7 +234,7 @@ function PieceSetBanner({ projectId }: { projectId: string | null }) {
                 : PIECE_SETS_LIST_ROUTE
             }
           >
-            {pieceSet?.name ?? t('Review piece set')}
+            {pieceSet?.name ?? t('Review app set')}
             <ExternalLink className="size-3.5" />
           </Link>
         </Button>

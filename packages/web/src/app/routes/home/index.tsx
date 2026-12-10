@@ -5,6 +5,7 @@ import { t } from 'i18next';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 
+import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
@@ -89,8 +90,8 @@ function HomeContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col pb-8">
-      <ProjectPageHeader title={t('Home')} />
-      <div className="flex w-full max-w-(--container-page-band) flex-col gap-8 pt-4">
+      <ProjectPageHeader title={t('Home')} width="band" />
+      <div className={cn('flex flex-col gap-8 pt-4', pageWidth.band)}>
         {showComposer && (
           <div
             className={cn(

@@ -1,3 +1,4 @@
+import { Permission } from '@activepieces/core-utils';
 import {
   Template,
   TemplateTelemetryEventType,
@@ -5,16 +6,19 @@ import {
   UncategorizedFolderId,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Plus } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
 import { flowHooks } from '@/features/flows';
 import { templatesTelemetryApi, templatesHooks } from '@/features/templates';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
@@ -27,6 +31,8 @@ const TemplatesPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { platform } = platformHooks.useCurrentPlatform();
+  const { checkAccess } = useAuthorization();
+  const canWriteFlow = checkAccess(Permission.WRITE_FLOW);
   const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
   const templateType = isShowingOfficialTemplates
     ? TemplateType.OFFICIAL
@@ -106,19 +112,29 @@ const TemplatesPage = () => {
     <div className="flex flex-col pb-12">
       <ProjectPageHeader
         title={t('Templates')}
+        width="band"
         actions={
-          <Button
-            variant="outline"
-            onClick={() => createFlow()}
-            loading={isCreateFlowPending}
-          >
-            <Plus className="size-4" />
-            {t('Start from scratch')}
-          </Button>
+          <PermissionNeededTooltip hasPermission={canWriteFlow}>
+            <Button
+              variant="outline"
+              disabled={!canWriteFlow}
+              onClick={() => createFlow()}
+              loading={isCreateFlowPending}
+            >
+              {t('Start from scratch')}
+            </Button>
+          </PermissionNeededTooltip>
         }
       />
+      {!canWriteFlow && (
+        <ViewOnlyNote className={cn('pb-2', pageWidth.band, 'px-4')} />
+      )}
       <div
-        className={cn('flex flex-col gap-6 pt-2', DASHBOARD_CONTENT_PADDING_X)}
+        className={cn(
+          'flex flex-col gap-6 pt-2',
+          pageWidth.band,
+          DASHBOARD_CONTENT_PADDING_X,
+        )}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="w-full max-w-80">

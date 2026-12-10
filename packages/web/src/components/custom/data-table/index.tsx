@@ -41,6 +41,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { DataFetchErrorState } from '../data-fetch-error-state';
+import { ListMessage } from '../list-message';
 
 import { DataTableBulkActions } from './data-table-bulk-actions';
 import { DataTableColumnHeader } from './data-table-column-header';
@@ -668,27 +669,13 @@ export function DataTable<
             ) : (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={visibleColumnCount} className="p-0!">
-                  <div
-                    className="flex flex-col items-start gap-2 px-4 py-12 text-left whitespace-normal"
-                    data-testid="data-table-empty-state"
-                  >
-                    {emptyStateIcon && (
-                      <span className="text-gray-11 [&_svg]:size-5">
-                        {emptyStateIcon}
-                      </span>
-                    )}
-                    <h2 className="text-base font-semibold text-gray-12">
-                      {emptyStateTextTitle}
-                    </h2>
-                    {emptyStateTextDescription && (
-                      <p className="text-sm text-gray-11">
-                        {emptyStateTextDescription}
-                      </p>
-                    )}
-                    {emptyStateAction && (
-                      <div className="pt-2">{emptyStateAction}</div>
-                    )}
-                  </div>
+                  <ListMessage
+                    testId="data-table-empty-state"
+                    icon={emptyStateIcon}
+                    title={emptyStateTextTitle}
+                    description={emptyStateTextDescription}
+                    action={emptyStateAction}
+                  />
                 </TableCell>
               </TableRow>
             )}

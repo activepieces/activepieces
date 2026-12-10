@@ -40,7 +40,7 @@ import {
   FolderSelect,
 } from '@/features/automations/components/folder-rail';
 import { ItemActionsMenu } from '@/features/automations/components/item-actions-menu';
-import { ListMessage } from '@/features/automations/components/list-message';
+import { ListMessage } from '@/components/custom/list-message';
 import { MoveToFolderDialog } from '@/features/automations/components/move-to-folder-dialog';
 import { RenameDialog } from '@/features/automations/components/rename-dialog';
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';

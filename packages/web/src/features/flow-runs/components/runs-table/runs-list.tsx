@@ -98,7 +98,7 @@ export function RunsList({
             : runs.map((run) => <RunRow key={run.id} {...rowProps(run)} />)}
           {!isLoading && runs.length === 0 && state && (
             <TableRow className="border-b-0 hover:bg-transparent">
-              <TableCell colSpan={7} className="h-80 first:pl-6 last:pr-6">
+              <TableCell colSpan={7} className="p-0!">
                 {state}
               </TableCell>
             </TableRow>
@@ -120,7 +120,7 @@ export function RunsList({
             ))}
           </ul>
         ) : runs.length === 0 ? (
-          <div className="border-t border-gray-6 px-4 py-16">{state}</div>
+          <div className="border-t border-gray-6">{state}</div>
         ) : (
           <>
             <label className="flex h-9 items-center gap-3 border-t border-gray-6 pr-2 pl-4 text-xs text-gray-11">

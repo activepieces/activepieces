@@ -2,6 +2,7 @@ import { McpServerType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Navigate, useParams } from 'react-router-dom';
 
+import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
@@ -27,11 +28,11 @@ export default function McpServerPage() {
 
   return (
     <div className="flex min-h-full w-full flex-col">
-      <ProjectPageHeader title={t('MCP')} />
+      <ProjectPageHeader title={t('MCP')} width="band" />
       <Tabs
         value={nav.tab}
         onValueChange={nav.showTab}
-        className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}
+        className={cn('pb-2', pageWidth.band, DASHBOARD_CONTENT_PADDING_X)}
       >
         <TabsList>
           <TabsTrigger value="connect">{t('Connect')}</TabsTrigger>

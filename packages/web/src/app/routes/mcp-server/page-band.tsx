@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 
+import { pageWidth } from '@/app/components/project-layout/page-width';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 export function PageBand({
@@ -12,7 +13,7 @@ export function PageBand({
   return (
     <div
       className={cn(
-        'w-full max-w-page-band',
+        pageWidth.band,
         DASHBOARD_CONTENT_PADDING_X,
         className,
       )}

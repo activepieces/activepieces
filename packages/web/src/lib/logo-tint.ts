@@ -7,10 +7,11 @@ const MIN_PIXEL_CHROMA = 0.04;
 const MIN_COLOURED_SHARE = 0.08;
 const TINT_LIGHTNESS = 96.5;
 const TINT_CHROMA = 0.022;
+const LIGHT_LOGO_LIGHTNESS = 0.78;
 const FAILED_LOAD_RETRY_MS = 5 * 60 * 1000;
 
-const resolved = new Map<string, string | null>();
-const pending = new Map<string, Promise<string | null>>();
+const resolved = new Map<string, LogoLook | null>();
+const pending = new Map<string, Promise<LogoLook | null>>();
 const failedAt = new Map<string, number>();
 
 function useLogoTint({
@@ -19,7 +20,7 @@ function useLogoTint({
 }: {
   src: string | undefined;
   enabled: boolean;
-}): string | null {
+}): LogoLook | null {
   const [loaded, setLoaded] = useState<LoadedTint | null>(null);
 
   useEffect(() => {
@@ -28,14 +29,14 @@ function useLogoTint({
     }
     let live = true;
     tintFor({ src })
-      .then((color) => {
+      .then((look) => {
         if (live) {
-          setLoaded({ src, color });
+          setLoaded({ src, look });
         }
       })
       .catch(() => {
         if (live) {
-          setLoaded({ src, color: null });
+          setLoaded({ src, look: null });
         }
       });
     return () => {
@@ -49,10 +50,10 @@ function useLogoTint({
   if (resolved.has(src)) {
     return resolved.get(src) ?? null;
   }
-  return loaded?.src === src ? loaded.color : null;
+  return loaded?.src === src ? loaded.look : null;
 }
 
-function tintFor({ src }: { src: string }): Promise<string | null> {
+function tintFor({ src }: { src: string }): Promise<LogoLook | null> {
   if (resolved.has(src)) {
     return Promise.resolve(resolved.get(src) ?? null);
   }
@@ -65,13 +66,17 @@ function tintFor({ src }: { src: string }): Promise<string | null> {
   }
   const promise = loadImage({ src })
     .then((image) => {
-      const { data } = tryCatchSync(() =>
-        tintFromPixels({ pixels: samplePixels({ image }) }),
-      );
-      const color = data ?? null;
+      const { data } = tryCatchSync(() => {
+        const pixels = samplePixels({ image });
+        return {
+          color: tintFromPixels({ pixels }),
+          light: isLightLogo({ pixels }),
+        };
+      });
+      const look = data ?? null;
       failedAt.delete(src);
-      resolved.set(src, color);
-      return color;
+      resolved.set(src, look);
+      return look;
     })
     .catch(() => {
       failedAt.set(src, Date.now());
@@ -154,6 +159,29 @@ function tintFromPixels({
   )})`;
 }
 
+function isLightLogo({
+  pixels,
+}: {
+  pixels: Uint8ClampedArray | null;
+}): boolean {
+  if (!pixels) {
+    return false;
+  }
+  const lightness = Array.from({ length: pixels.length / 4 }, (_, index) => ({
+    red: pixels[index * 4],
+    green: pixels[index * 4 + 1],
+    blue: pixels[index * 4 + 2],
+    alpha: pixels[index * 4 + 3],
+  }))
+    .filter(({ alpha }) => alpha >= MIN_ALPHA)
+    .map((pixel) => toOklab(pixel).l);
+  if (lightness.length === 0) {
+    return false;
+  }
+  const mean = lightness.reduce((total, l) => total + l, 0) / lightness.length;
+  return mean >= LIGHT_LOGO_LIGHTNESS;
+}
+
 function toOklab({
   red,
   green,
@@ -162,7 +190,7 @@ function toOklab({
   red: number;
   green: number;
   blue: number;
-}): { a: number; b: number } {
+}): { l: number; a: number; b: number } {
   const [r, g, b] = [red, green, blue].map((channel) => {
     const value = channel / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -171,6 +199,7 @@ function toOklab({
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return {
+    l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
     a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
     b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   };
@@ -179,9 +208,15 @@ function toOklab({
 export const logoTint = {
   useLogoTint,
   tintFromPixels,
+  isLightLogo,
+};
+
+type LogoLook = {
+  color: string | null;
+  light: boolean;
 };
 
 type LoadedTint = {
   src: string;
-  color: string | null;
+  look: LogoLook | null;
 };

@@ -115,7 +115,7 @@ function Hero({
   const apps = appsLabel(total);
   return (
     <Enter isReady={isReady} animates={animates} delay={0}>
-      <h1 className="text-balance text-2xl/10 font-medium tracking-tight @min-[800px]:text-pretty @min-[1000px]:text-3xl/11">
+      <h2 className="text-2xl/8 font-semibold tracking-tight text-balance">
         <span>
           {t('Give your AI access to {apps}', { apps })}
           <span className="ml-2 inline-flex translate-y-[-2px] align-middle">
@@ -131,9 +131,9 @@ function Hero({
         </span>
         <br className="hidden @min-[800px]:block" />{' '}
         <span className="text-gray-11">
-          {t('plus your flows and tables, with granular access control.')}
+          {t('plus your flows and tables.')}
         </span>
-      </h1>
+      </h2>
     </Enter>
   );
 }

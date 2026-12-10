@@ -235,7 +235,7 @@ function useDescribeProject() {
       return { label: project.displayName, keywords: [project.displayName] };
     }
     if (project.ownerId === currentUser?.id) {
-      const label = t('Your personal project');
+      const label = t('Personal project');
       return { label, keywords: [label], mine: true };
     }
     const owner = owners.get(project.ownerId);

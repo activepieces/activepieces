@@ -112,7 +112,7 @@ export const formatUtils = {
       if (diffInMinutes < 60) {
         return diffInMinutes === 1
           ? t('1 min ago')
-          : t('{count} mins ago', { count: diffInMinutes });
+          : t('{count} min ago', { count: diffInMinutes });
       }
       return diffInHours === 1
         ? t('1 hour ago')

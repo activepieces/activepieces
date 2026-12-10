@@ -5,14 +5,17 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
+import { PageWidth, pageWidth } from './page-width';
 import { projectNavUtils, useProjectNavItems } from './project-nav';
 
 export function ProjectPageHeader({
   title,
   actions,
+  width = 'full',
 }: {
   title: string;
   actions?: ReactNode;
+  width?: PageWidth;
 }) {
   const { embedState } = useEmbedding();
   const embedded = embedState.isEmbedded;
@@ -26,6 +29,7 @@ export function ProjectPageHeader({
     <header
       className={cn(
         'flex min-h-16 shrink-0 items-center gap-4 pt-4 pb-2',
+        pageWidth[width],
         DASHBOARD_CONTENT_PADDING_X,
       )}
     >

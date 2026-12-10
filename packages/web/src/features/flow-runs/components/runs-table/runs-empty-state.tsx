@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { History, SearchX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { ListMessage } from '@/components/custom/list-message';
 import { Button } from '@/components/ui/button';
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -14,28 +15,25 @@ export function RunsEmptyState({
   const content = emptyCopy(kind, activeFilters);
   const Icon = kind === 'filtered' ? SearchX : History;
   return (
-    <div
-      data-testid="runs-empty-state"
-      className="flex flex-col items-center justify-center gap-2 text-center"
-    >
-      <Icon aria-hidden className="size-5 text-gray-11" />
-      <p className="text-base font-semibold text-gray-12">{content.title}</p>
-      <p className="max-w-sm text-sm text-pretty text-gray-11">
-        {content.description}
-      </p>
-      {kind === 'filtered' && (
-        <Button variant="outline" className="mt-2" onClick={onClearFilters}>
-          {t('Clear filters')}
-        </Button>
-      )}
-      {kind === 'first-run' && canReadFlow && (
-        <Button asChild className="mt-2">
-          <Link to={authenticationSession.appendProjectRoutePrefix('/flows')}>
-            {t('Go to flows')}
-          </Link>
-        </Button>
-      )}
-    </div>
+    <ListMessage
+      testId="runs-empty-state"
+      icon={<Icon aria-hidden />}
+      title={content.title}
+      description={content.description}
+      action={
+        kind === 'filtered' ? (
+          <Button variant="outline" size="sm" onClick={onClearFilters}>
+            {t('Clear filters')}
+          </Button>
+        ) : kind === 'first-run' && canReadFlow ? (
+          <Button asChild size="sm">
+            <Link to={authenticationSession.appendProjectRoutePrefix('/flows')}>
+              {t('Go to flows')}
+            </Link>
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 

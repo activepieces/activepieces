@@ -3,19 +3,9 @@ import { Dot, FolderIcon, User } from 'lucide-react';
 
 import { TableIcon } from '@/components/icons/table';
 import { WorkflowIcon } from '@/components/icons/workflow';
+import { formatUtils } from '@/lib/format-utils';
 
 import { type SearchResultItem } from './use-global-search-results';
-
-function timeAgo(date: Date | string): string {
-  const ms = Date.now() - new Date(date).getTime();
-  const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 type ItemIconProps = {
   type: string;
@@ -113,9 +103,11 @@ function ItemMeta({
         <Dot className="size-3! shrink-0 text-gray-11" />
       )}
       {hasUpdated && (
-        <span className="whitespace-nowrap">{`Last Modified: ${timeAgo(
-          updated!,
-        )}`}</span>
+        <span className="whitespace-nowrap">
+          {t('Updated {time}', {
+            time: formatUtils.formatDate(new Date(updated!)),
+          })}
+        </span>
       )}
     </span>
   );
@@ -173,7 +165,7 @@ export function SearchResultRow({
       </span>
       {item.status === 'ENABLED' && (
         <span className="shrink-0 rounded-full bg-success-3 px-1.5 py-0.5 text-xs font-medium text-success-11">
-          {t('Live')}
+          {t('On')}
         </span>
       )}
       <ItemMeta

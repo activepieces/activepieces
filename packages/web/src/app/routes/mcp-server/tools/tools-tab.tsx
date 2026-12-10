@@ -76,7 +76,7 @@ export function ToolsTab({
         </h2>
         <p className="text-sm text-gray-11">
           {t(
-            'Built-in tools are switched on and off here. Pieces are controlled in piece sets.',
+            "Turn built-in tools on or off here. Apps come from the project's app set.",
           )}
         </p>
       </div>
@@ -89,7 +89,7 @@ export function ToolsTab({
               <SegmentCount count={builtInCount} />
             </TabsTrigger>
             <TabsTrigger value="pieces">
-              {t('Pieces')}
+              {t('Apps')}
               <SegmentCount count={pieceCount} />
             </TabsTrigger>
           </TabsList>
@@ -99,7 +99,7 @@ export function ToolsTab({
             <SearchInput
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder={t('Search pieces and actions...')}
+              placeholder={t('Search apps and actions…')}
             />
           </div>
         )}

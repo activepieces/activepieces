@@ -95,7 +95,7 @@ function copyOf(tier: McpToolTier): McpToolTierCopy {
     case 'read':
       return {
         label: t('View'),
-        description: t('View flows, runs, tables, connections and pieces.'),
+        description: t('View flows, runs, tables, connections and apps.'),
       };
     case 'draft':
       return {

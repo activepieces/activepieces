@@ -2,6 +2,7 @@ import { VariantProps, cva } from 'class-variance-authority';
 import React from 'react';
 
 import { ImageWithFallback } from '@/components/custom/image-with-fallback';
+import { useDocumentTheme } from '@/hooks/use-document-theme';
 import { logoTint } from '@/lib/logo-tint';
 import { cn } from '@/lib/utils';
 
@@ -55,12 +56,18 @@ export const LogoPlate = React.memo(
     fallback,
     tint,
   }: LogoPlateProps) => {
-    const tintColor = logoTint.useLogoTint({ src, enabled: tint === true });
+    const look = logoTint.useLogoTint({ src, enabled: tint === true });
+    const darkPlate = useDocumentTheme() === 'dark' && !!look?.light;
+    const tintColor = darkPlate ? null : look?.color;
     return (
       <span
-        data-theme="light"
+        data-theme={darkPlate ? undefined : 'light'}
         title={title}
-        className={cn(logoPlateVariants({ size, border, tint }), className)}
+        className={cn(
+          logoPlateVariants({ size, border, tint }),
+          darkPlate && 'bg-gray-4',
+          className,
+        )}
         style={tintColor ? { backgroundColor: tintColor } : undefined}
       >
         {src ? (

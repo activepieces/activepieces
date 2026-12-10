@@ -1,15 +1,8 @@
 import { t } from 'i18next';
 import { LayoutTemplate, SearchX } from 'lucide-react';
 
+import { ListMessage } from '@/components/custom/list-message';
 import { Button } from '@/components/ui/button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
 
 export const EmptyTemplatesView = ({
   hasFilters,
@@ -19,27 +12,22 @@ export const EmptyTemplatesView = ({
   onClearFilters: () => void;
 }) => {
   return (
-    <Empty className="min-h-[300px]">
-      <EmptyHeader className="max-w-xl">
-        <EmptyMedia variant="icon">
-          {hasFilters ? <SearchX /> : <LayoutTemplate />}
-        </EmptyMedia>
-        <EmptyTitle>
-          {hasFilters ? t('No templates found') : t('No templates yet')}
-        </EmptyTitle>
-        <EmptyDescription>
-          {hasFilters
-            ? t('No template matches this search or category.')
-            : t("Templates show up here once they're published.")}
-        </EmptyDescription>
-      </EmptyHeader>
-      {hasFilters && (
-        <EmptyContent>
-          <Button variant="outline" onClick={onClearFilters}>
+    <ListMessage
+      className="px-0"
+      icon={hasFilters ? <SearchX /> : <LayoutTemplate />}
+      title={hasFilters ? t('No templates found') : t('No templates yet')}
+      description={
+        hasFilters
+          ? t('No template matches this search or category.')
+          : t("Templates show up here once they're published.")
+      }
+      action={
+        hasFilters ? (
+          <Button variant="outline" size="sm" onClick={onClearFilters}>
             {t('Clear filters')}
           </Button>
-        </EmptyContent>
-      )}
-    </Empty>
+        ) : undefined
+      }
+    />
   );
 };
