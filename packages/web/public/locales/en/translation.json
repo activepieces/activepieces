@@ -4827,5 +4827,18 @@
   "Select type": "Select type",
   "Someone with edit access can add fields to this table.": "Someone with edit access can add fields to this table.",
   "Show or hide fields": "Show or hide fields",
-  "This table has the most fields allowed ({max}).": "This table has the most fields allowed ({max})."
+  "This table has the most fields allowed ({max}).": "This table has the most fields allowed ({max}).",
+  "Move left": "Move left",
+  "Move right": "Move right",
+  "Hide column": "Hide column",
+  "No fields found": "No fields found",
+  "Delete field": "Delete field",
+  "Edit field": "Edit field",
+  "Add a description…": "Add a description…",
+  "Insert left": "Insert left",
+  "Insert right": "Insert right",
+  "Pin to left": "Pin to left",
+  "Pin to right": "Pin to right",
+  "Wrap text": "Wrap text",
+  "Delete this field from {table}? It will be removed from all views.": "Delete this field from {table}? It will be removed from all views."
 }

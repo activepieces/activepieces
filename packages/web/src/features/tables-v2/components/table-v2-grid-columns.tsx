@@ -7,6 +7,7 @@ import {
 } from '@activepieces/shared';
 import {
   ColumnDef,
+  ColumnPinningState,
   ColumnSizingState,
   ColumnSort,
   ColumnVisibilityState,
@@ -23,6 +24,7 @@ import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
 import { tableV2FieldType } from '../lib/table-v2-field-type';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 
+import { TableV2FieldMenu } from './table-v2-field-menu';
 import {
   TableV2AddFieldButton,
   TableV2InsertFieldHeader,
@@ -38,13 +40,19 @@ function useColumnLayout({
   getIsColumnResizing: () => boolean;
 }) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const [fieldInsert, unwrappedFieldIds, fieldWidths, changeViewSettings] =
-    tablesV2UiHooks.useTableViewStateContext((state) => [
-      state.fieldInsert,
-      state.viewSettings.unwrappedFieldIds,
-      state.viewSettings.fieldWidths,
-      state.changeViewSettings,
-    ]);
+  const [
+    fieldInsert,
+    pinnedFieldIds,
+    unwrappedFieldIds,
+    fieldWidths,
+    changeViewSettings,
+  ] = tablesV2UiHooks.useTableViewStateContext((state) => [
+    state.fieldInsert,
+    state.viewSettings.pinnedFieldIds,
+    state.viewSettings.unwrappedFieldIds,
+    state.viewSettings.fieldWidths,
+    state.changeViewSettings,
+  ]);
   const { sort } = tablesV2UiHooks.useSort();
   const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
   const { hiddenFieldIds, setHiddenFieldIds } =
@@ -53,6 +61,22 @@ function useColumnLayout({
     () => Object.fromEntries(hiddenFieldIds.map((fieldId) => [fieldId, false])),
     [hiddenFieldIds],
   );
+  const columnPinning: ColumnPinningState = useMemo(() => {
+    const knownFieldIds = new Set(fields.map((field) => field.externalId));
+    const endPinnedFieldIds = pinnedFieldIds.end.filter((fieldId) =>
+      knownFieldIds.has(fieldId),
+    );
+    return {
+      start: [
+        SELECT_COLUMN_ID,
+        ...pinnedFieldIds.start.filter((fieldId) => knownFieldIds.has(fieldId)),
+      ],
+      end:
+        endPinnedFieldIds.length > 0
+          ? [...endPinnedFieldIds, ADD_FIELD_COLUMN_ID]
+          : [],
+    };
+  }, [fields, pinnedFieldIds]);
   const columns = useMemo(() => {
     const fieldColumns = fields.map((field) =>
       toColumn({
@@ -118,14 +142,32 @@ function useColumnLayout({
     );
   }
 
+  function onColumnPinningChange(
+    pinningOrUpdater: Updater<ColumnPinningState>,
+  ) {
+    const nextPinning = functionalUpdate(pinningOrUpdater, columnPinning);
+    changeViewSettings({
+      pinnedFieldIds: {
+        start: (nextPinning.start ?? []).filter(
+          (columnId) => columnId !== SELECT_COLUMN_ID,
+        ),
+        end: (nextPinning.end ?? []).filter(
+          (columnId) => columnId !== ADD_FIELD_COLUMN_ID,
+        ),
+      },
+    });
+  }
+
   return {
     fieldInsert,
     columns,
     sorting,
     columnVisibility,
+    columnPinning,
     columnWidths: draggedColumnWidths ?? fieldWidths,
     onColumnSizingChange,
     onColumnVisibilityChange,
+    onColumnPinningChange,
   };
 }
 
@@ -202,6 +244,9 @@ function toColumn({
       }),
       parseValue: (text) =>
         tableV2GridRows.parseCellValueForGrid({ field, value: text }),
+      renderMenu: ({ onClose }) => (
+        <TableV2FieldMenu field={field} onClose={onClose} />
+      ),
     },
     minSize: FIELD_MIN_WIDTH,
     enableOrdering: canEditTable,
@@ -265,6 +310,7 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
   }
 }
 
+const SELECT_COLUMN_ID = 'select';
 const ADD_FIELD_COLUMN_ID = '$addField';
 const ADD_FIELD_COLUMN_WIDTH = 88;
 const INSERT_FIELD_COLUMN_ID = '$insertField';
@@ -274,6 +320,7 @@ const DRAG_END_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const;
 export const tableV2GridColumns = {
   useColumnLayout,
   findMovedFieldId,
+  SELECT_COLUMN_ID,
   ADD_FIELD_COLUMN_ID,
   toColumn,
   insertFieldColumn,
