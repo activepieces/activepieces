@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { useHeaderRowSelection, useRowSelection } from 'react-data-grid';
 
 import { Checkbox } from '@/components/ui/checkbox';
@@ -12,12 +13,10 @@ export function SelectHeaderCell() {
     <div
       className={cn(
         'flex items-center justify-start h-full pl-4',
-        'bg-gray-3/50 hover:bg-gray-3',
-        'data-[state=open]:bg-gray-3',
       )}
     >
       <Checkbox
-        aria-label="Select all rows"
+        aria-label={t('Select all records')}
         checked={Boolean(isRowSelected)}
         onCheckedChange={(checked) => {
           onRowSelectionChange({ checked: Boolean(checked) });
@@ -46,7 +45,7 @@ export function SelectCell({
         className={cn('group-hover:block hidden', isRowSelected && '!block')}
       >
         <Checkbox
-          aria-label="Select row"
+          aria-label={t('Select record')}
           checked={Boolean(isRowSelected)}
           onCheckedChange={(checked) => {
             onRowSelectionChange({
@@ -60,7 +59,7 @@ export function SelectCell({
       </div>
       <div
         className={cn(
-          'group-hover:hidden block select-none',
+          'group-hover:hidden block select-none text-xs text-gray-11 tabular-nums',
           isRowSelected && '!hidden',
         )}
       >

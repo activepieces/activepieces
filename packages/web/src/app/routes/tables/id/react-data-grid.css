@@ -1,4 +1,14 @@
 
+.ap-table-grid {
+    --rdg-background-color: var(--panel);
+    --rdg-header-background-color: var(--panel);
+    --rdg-row-hover-background-color: var(--gray-2);
+    --rdg-border-color: var(--gray-6);
+    --rdg-summary-border-color: var(--gray-6);
+    --rdg-color: var(--gray-12);
+    --rdg-font-size: 14px;
+}
+
 * {
     content-visibility: visible !important;
     --rdg-row-selected-background-color: none !important;

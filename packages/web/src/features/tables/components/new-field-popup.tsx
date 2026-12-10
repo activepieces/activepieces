@@ -43,13 +43,6 @@ type NewFieldFormData =
       data: null;
     };
 
-const FIELD_TYPE_FRIENDLY_NAME: Record<FieldType, string> = {
-  [FieldType.TEXT]: 'Text',
-  [FieldType.NUMBER]: 'Number',
-  [FieldType.DATE]: 'Date',
-  [FieldType.DATETIME]: 'Date & Time',
-  [FieldType.STATIC_DROPDOWN]: 'Dropdown',
-};
 
 export function NewFieldPopup({ children }: NewFieldDialogProps) {
   const [open, setOpen] = useState(false);
@@ -107,7 +100,7 @@ export function NewFieldPopup({ children }: NewFieldDialogProps) {
     <Popover open={open} modal={false} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="w-[400px] py-4 px-2 drop-shadow-xl">
-        <div className="text-lg font-semibold mb-4 px-3">{t('New Field')}</div>
+        <div className="text-base font-semibold mb-4 px-3">{t('Add field')}</div>
 
         <Form {...form}>
           <form
@@ -188,9 +181,7 @@ export function NewFieldPopup({ children }: NewFieldDialogProps) {
                               )}
                             >
                               {tablesUtils.getColumnIcon(type)}
-                              {FIELD_TYPE_FRIENDLY_NAME[type]
-                                ? t(FIELD_TYPE_FRIENDLY_NAME[type])
-                                : t(type)}
+                              {tablesUtils.getFieldTypeLabel(type)}
                             </Label>
                           </div>
                         ))}
@@ -230,7 +221,7 @@ export function NewFieldPopup({ children }: NewFieldDialogProps) {
                 {t('Cancel')}
               </Button>
               <Button type="submit" size="sm">
-                {t('Create')}
+                {t('Add field')}
               </Button>
             </div>
           </form>

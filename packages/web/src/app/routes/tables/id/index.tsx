@@ -1,5 +1,7 @@
 import { Permission } from '@activepieces/core-utils';
 import { ApFlagId } from '@activepieces/shared';
+import { t } from 'i18next';
+import { Plus, Table as TableIcon } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { useRef, useEffect } from 'react';
 import DataGrid, { DataGridHandle } from 'react-data-grid';
@@ -7,9 +9,18 @@ import 'react-data-grid/lib/styles.css';
 import { useNavigate } from 'react-router-dom';
 
 import { useTheme } from '@/components/providers/theme-provider';
+import { Button } from '@/components/ui/button';
 import {
-  ApTableFooter,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import {
   ApTableHeader,
+  NewFieldPopup,
   useTableState,
   useTableLock,
   useTableColumns,
@@ -38,6 +49,7 @@ const ApTableEditorPage = () => {
     records,
     setLockedByOtherUser,
     reorderField,
+    table,
   ] = useTableState((state) => [
     state.selectedRecords,
     state.setSelectedRecords,
@@ -48,6 +60,7 @@ const ApTableEditorPage = () => {
     state.records,
     state.setLockedByOtherUser,
     state.reorderField,
+    state.table,
   ]);
 
   // the lock lives in the table state provider, above the take-over refresh
@@ -121,48 +134,81 @@ const ApTableEditorPage = () => {
     navigate(`/projects/${projectId}/tables`);
   };
 
-  return (
-    <div className="w-full flex flex-col justify-start items-start h-full">
-      <div className="flex items-center justify-between w-full pr-4 border-b">
-        <ApTableHeader
-          onBack={handleBack}
-          lockedBy={lockedBy}
-          takeOver={takeOver}
-        />
-      </div>
+  const hasFields = fields.length > 0;
 
-      <div className="flex w-full flex-col flex-1 min-h-0">
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 min-h-0">
-            <DataGrid
-              ref={gridRef}
-              columns={columns}
-              rows={rows}
-              rowKeyGetter={(row: Row) => row.id}
-              selectedRows={selectedRecords}
-              onSelectedRowsChange={setSelectedRecords}
-              onColumnsReorder={handleColumnsReorder}
-              className={cn(
-                'scroll-smooth w-full !h-full bg-gray-2 !border-0',
-                resolvedTheme === 'dark' ? 'rdg-dark' : 'rdg-light',
-              )}
-              bottomSummaryRows={canEdit ? [{ id: 'new-record' }] : []}
-              rowHeight={ROW_HEIGHT_MAP[RowHeight.DEFAULT]}
-              headerRowHeight={ROW_HEIGHT_MAP[RowHeight.DEFAULT]}
-              summaryRowHeight={
-                isAllowedToCreateRecord ? ROW_HEIGHT_MAP[RowHeight.DEFAULT] : 0
-              }
-            />
-          </div>
-          <ApTableFooter
-            fieldsCount={fields.length}
-            recordsCount={records.length}
+  return (
+    <div className="flex h-full w-full flex-col items-start justify-start">
+      <ApTableHeader
+        onBack={handleBack}
+        lockedBy={lockedBy}
+        takeOver={takeOver}
+      />
+      <div className="flex min-h-0 w-full flex-1 flex-col">
+        {hasFields ? (
+          <DataGrid
+            ref={gridRef}
+            columns={columns}
+            rows={rows}
+            rowKeyGetter={(row: Row) => row.id}
+            selectedRows={selectedRecords}
+            onSelectedRowsChange={setSelectedRecords}
+            onColumnsReorder={handleColumnsReorder}
+            aria-label={table.name}
+            className={cn(
+              'ap-table-grid w-full !h-full !border-0',
+              resolvedTheme === 'dark' ? 'rdg-dark' : 'rdg-light',
+            )}
+            bottomSummaryRows={
+              isAllowedToCreateRecord ? [{ id: 'new-record' }] : []
+            }
+            rowHeight={ROW_HEIGHT_MAP[RowHeight.DEFAULT]}
+            headerRowHeight={ROW_HEIGHT_MAP[RowHeight.COMPACT]}
+            summaryRowHeight={ROW_HEIGHT_MAP[RowHeight.DEFAULT]}
           />
-        </div>
+        ) : (
+          <TableEmptyState canEdit={canEdit} />
+        )}
+        {hasFields && records.length === 0 && (
+          <p className="px-4 py-3 text-sm text-gray-11">
+            {canEdit
+              ? t('No records yet. Add one below, or import a CSV file.')
+              : t('No records yet.')}
+          </p>
+        )}
       </div>
     </div>
   );
 };
+
+function TableEmptyState({ canEdit }: { canEdit: boolean }) {
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyMedia>
+          <TableIcon className="size-5 text-gray-11" />
+        </EmptyMedia>
+        <EmptyTitle>{t('This table has no fields yet')}</EmptyTitle>
+        <EmptyDescription>
+          {canEdit
+            ? t(
+                'Fields are the columns of your table: text, numbers, dates or a list of options. Add one to start.',
+              )
+            : t('Fields are the columns of your table. Someone with edit access can add them.')}
+        </EmptyDescription>
+      </EmptyHeader>
+      {canEdit && (
+        <EmptyContent>
+          <NewFieldPopup>
+            <Button>
+              <Plus className="size-4" />
+              {t('Add field')}
+            </Button>
+          </NewFieldPopup>
+        </EmptyContent>
+      )}
+    </Empty>
+  );
+}
 
 ApTableEditorPage.displayName = 'ApTableEditorPage';
 

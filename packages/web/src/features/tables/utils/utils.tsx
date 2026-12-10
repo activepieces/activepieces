@@ -41,6 +41,22 @@ function getColumnIcon(type: FieldType): ReactNode {
       return null;
   }
 }
+function getFieldTypeLabel(type: FieldType): string {
+  switch (type) {
+    case FieldType.TEXT:
+      return t('Text');
+    case FieldType.NUMBER:
+      return t('Number');
+    case FieldType.DATE:
+      return t('Date');
+    case FieldType.DATETIME:
+      return t('Date and time');
+    case FieldType.STATIC_DROPDOWN:
+      return t('Dropdown');
+    default:
+      return type;
+  }
+}
 const getCsvContent = (table: ExportTableResponse) => {
   const csvRows: string[][] = [];
   csvRows.push(table.fields.map((f) => f.name));
@@ -236,6 +252,7 @@ export const tablesUtils = {
   getTemplateError,
   exportTables,
   getColumnIcon,
+  getFieldTypeLabel,
   exportRecords,
 };
 
