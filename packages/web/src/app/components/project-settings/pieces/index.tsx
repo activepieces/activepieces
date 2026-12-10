@@ -133,6 +133,7 @@ const PiecesSettings = () => {
           errorStateEntity={t('apps')}
           onRetry={refetch}
           hidePagination={true}
+          toolbarClassName="px-0"
         />
       </div>
     </div>

@@ -17,6 +17,7 @@ import {
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { cn } from '@/lib/utils';
 
 import { membersTableColumns, MemberRowData } from './columns';
 
@@ -178,7 +179,7 @@ export const MembersSettings = () => {
           </AnimatedIconButton>
         </PermissionNeededTooltip>
       </div>
-      <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none!">
+      <div className={PHONE_COLUMNS}>
         <DataTable
           columns={columns}
           getRowId={(row) => `${row.type}-${row.id}`}
@@ -221,3 +222,9 @@ export const MembersSettings = () => {
     </div>
   );
 };
+
+const PHONE_COLUMNS = cn(
+  'max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none!',
+  'max-md:[&_tr>*:nth-child(2)]:w-32! max-md:[&_tr>*:nth-child(2)]:min-w-32! max-md:[&_tr>*:nth-child(2)]:max-w-32!',
+  'max-md:[&_tr>*:nth-child(3)]:w-12! max-md:[&_tr>*:nth-child(3)]:min-w-12! max-md:[&_tr>*:nth-child(3)]:max-w-12!',
+);
