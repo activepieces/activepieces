@@ -5359,7 +5359,6 @@
   "Disconnect Git repository": "Disconnect Git repository",
   "Releases in this project stop syncing with {repository}. Flows in this project are not changed.": "Releases in this project stop syncing with {repository}. Flows in this project are not changed.",
   "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share.",
-  "All flows ran without errors today": "All flows ran without errors today",
   "Describe a flow to build, or ask anything": "Describe a flow to build, or ask anything",
   "Home": "Home",
   "More than 10 flows wait for approval": "More than 10 flows wait for approval",
@@ -5371,8 +5370,6 @@
   "approvals": "approvals",
   "{count, plural, one {# flow waits for approval} other {# flows wait for approval}}": "{count, plural, one {# flow waits for approval} other {# flows wait for approval}}",
   "{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}": "{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}",
-  "{count, plural, one {Failed today at {step}} other {Failed #× today, last at {step}}}": "{count, plural, one {Failed today at {step}} other {Failed #× today, last at {step}}}",
-  "{count, plural, one {Failed today} other {Failed #× today}}": "{count, plural, one {Failed today} other {Failed #× today}}",
   "View only · Only project admins can approve or reject. You can withdraw your own requests.": "View only · Only project admins can approve or reject. You can withdraw your own requests.",
   "View only · Only project admins can approve or reject.": "View only · Only project admins can approve or reject.",
   "Rolling back deletes {items}.": "Rolling back deletes {items}.",
@@ -5384,5 +5381,8 @@
   "Release applied": "Release applied",
   "Choose a project": "Choose a project",
   "Choose the project to copy from.": "Choose the project to copy from.",
-  "**JSON:** Replaces this table's fields and records": "**JSON:** Replaces this table's fields and records"
+  "**JSON:** Replaces this table's fields and records": "**JSON:** Replaces this table's fields and records",
+  "No failed runs today": "No failed runs today",
+  "Failed · {count} today, last at {step}": "Failed · {count} today, last at {step}",
+  "{status} · Shared with {projects}": "{status} · Shared with {projects}"
 }

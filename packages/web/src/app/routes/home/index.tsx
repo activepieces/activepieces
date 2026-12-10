@@ -90,7 +90,7 @@ function HomeContent({ projectId }: { projectId: string }) {
   return (
     <div className="flex flex-col pb-8">
       <ProjectPageHeader title={t('Home')} />
-      <div className="flex flex-col gap-8 pt-4">
+      <div className="flex w-full max-w-(--container-page-band) flex-col gap-8 pt-4">
         {showComposer && (
           <div
             className={cn(

@@ -1,11 +1,12 @@
 import { Permission } from '@activepieces/core-utils';
 import {
+  AppConnectionScope,
   AppConnectionStatus,
+  AppConnectionWithoutSensitiveData,
   FlowApprovalRequestState,
   FlowRun,
   FlowRunStatus,
   PlatformRole,
-  RunEnvironment,
 } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -21,6 +22,7 @@ import {
 import { ConnectionFixButton } from '@/app/routes/connections/connection-cells';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useFailedRunsToday } from '@/features/automations/hooks/use-failed-runs-today';
 import {
   appConnectionsQueries,
@@ -83,22 +85,6 @@ export function NeedsAttention({
     : 0;
   const queuedCount = access.runs ? queued.data?.length ?? 0 : 0;
 
-  const fixedRows = (pendingApprovals > 0 ? 1 : 0) + (queuedCount > 0 ? 1 : 0);
-  const slots = Math.max(MAX_ROWS - fixedRows, 0);
-  const connectionSlots = Math.min(
-    brokenConnections.length,
-    failedFlows.length > 0 ? Math.max(slots - failedFlows.length, 1) : slots,
-  );
-  const failedSlots = Math.min(failedFlows.length, slots - connectionSlots);
-  const shownFailed = failedFlows.slice(0, failedSlots);
-  const shownConnections = brokenConnections.slice(0, connectionSlots);
-  const moreFailed = failedFlows.length > shownFailed.length;
-  const moreConnections = brokenConnections.length > shownConnections.length;
-
-  const isLoading =
-    (access.runs && (failed.isLoading || queued.isLoading)) ||
-    (access.connections && connections.isLoading) ||
-    (access.approvals && approvals.isLoading);
   const errors = [
     access.runs &&
       (failed.isLoadingError || queued.isLoadingError) && {
@@ -123,8 +109,26 @@ export function NeedsAttention({
       },
   ].filter((error) => !!error);
 
-  const rowCount =
-    shownFailed.length + shownConnections.length + fixedRows + errors.length;
+  const fixedRows =
+    (pendingApprovals > 0 ? 1 : 0) + (queuedCount > 0 ? 1 : 0) + errors.length;
+  const slots = Math.max(MAX_ROWS - fixedRows, 0);
+  const connectionSlots = Math.min(
+    brokenConnections.length,
+    slots,
+    failedFlows.length > 0 ? Math.max(slots - failedFlows.length, 1) : slots,
+  );
+  const failedSlots = Math.min(failedFlows.length, slots - connectionSlots);
+  const shownFailed = failedFlows.slice(0, failedSlots);
+  const shownConnections = brokenConnections.slice(0, connectionSlots);
+  const moreFailed = failedFlows.length > shownFailed.length;
+  const moreConnections = brokenConnections.length > shownConnections.length;
+
+  const isLoading =
+    (access.runs && (failed.isLoading || queued.isLoading)) ||
+    (access.connections && connections.isLoading) ||
+    (access.approvals && approvals.isLoading);
+
+  const rowCount = shownFailed.length + shownConnections.length + fixedRows;
   if (hideWhenHealthy && !isLoading && rowCount === 0) {
     return null;
   }
@@ -137,10 +141,16 @@ export function NeedsAttention({
   return (
     <HomeSection title={t('Needs attention')}>
       {isLoading ? (
-        <ul>
-          <AttentionRowSkeleton />
-          <AttentionRowSkeleton />
-        </ul>
+        <>
+          <ul>
+            {Array.from({ length: MAX_ROWS }).map((_, index) => (
+              <AttentionRowSkeleton key={index} />
+            ))}
+          </ul>
+          <div className="flex h-8 items-end px-4">
+            <Skeleton className="h-4 w-36" />
+          </div>
+        </>
       ) : rowCount === 0 ? (
         <p className="flex items-center gap-2 border-b border-gray-6 px-4 py-4 text-sm text-gray-11">
           <CircleCheck
@@ -150,9 +160,7 @@ export function NeedsAttention({
             )}
             aria-hidden
           />
-          {access.runs
-            ? t('All flows ran without errors today')
-            : t('Nothing needs attention')}
+          {access.runs ? t('No failed runs today') : t('Nothing needs attention')}
         </p>
       ) : (
         <ul>
@@ -182,7 +190,7 @@ export function NeedsAttention({
               icon={appConnectionUtils.getStatusIcon(connection.status)}
               iconClassName={statusColors.of(connection.status).text}
               title={connection.displayName}
-              meta={appConnectionUtils.getStatusLabel(connection.status)}
+              meta={connectionMeta(connection)}
               action={
                 <ConnectionFixButton
                   connection={connection}
@@ -232,7 +240,13 @@ export function NeedsAttention({
               )}
               action={
                 <Button asChild size="xs" variant="outline">
-                  <Link to={runsLink([['status', FlowRunStatus.QUEUED]])}>
+                  <Link
+                    to={runsLink([
+                      ['status', FlowRunStatus.QUEUED],
+                      ['createdAfter', queued.range.since],
+                      ['createdBefore', queued.range.until],
+                    ])}
+                  >
                     {t('View runs')}
                   </Link>
                 </Button>
@@ -254,7 +268,7 @@ export function NeedsAttention({
         </ul>
       )}
       {(moreFailed || moreConnections) && !isLoading && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3">
+        <div className="flex min-h-8 flex-wrap items-end gap-x-4 gap-y-1 px-4">
           {moreFailed && (
             <Link
               to={runsLink([
@@ -317,35 +331,35 @@ function useStuckQueuedRuns({
   projectId: string;
   enabled: boolean;
 }) {
-  const [before] = useState(() =>
-    dayjs().subtract(STUCK_AFTER_MINUTES, 'minute').toISOString(),
-  );
-  return useQuery({
-    queryKey: ['home-queued-runs', projectId, before],
+  // Same window as the "View runs" link, so the count matches the list.
+  const [range] = useState(() => ({
+    since: dayjs()
+      .subtract(QUEUED_LOOKBACK_DAYS, 'day')
+      .startOf('day')
+      .toISOString(),
+    until: dayjs().subtract(STUCK_AFTER_MINUTES, 'minute').toISOString(),
+  }));
+  const query = useQuery({
+    queryKey: ['home-queued-runs', projectId, range.until],
     queryFn: async () => {
       const page = await flowRunsApi.list({
         projectId,
         status: [FlowRunStatus.QUEUED],
-        createdBefore: before,
+        createdAfter: range.since,
+        createdBefore: range.until,
         limit: QUEUED_LIMIT,
       });
-      return page.data.filter(
-        (run) =>
-          run.status === FlowRunStatus.QUEUED &&
-          dayjs(run.created).isBefore(before),
-      );
+      return page.data.filter((run) => run.status === FlowRunStatus.QUEUED);
     },
     enabled,
     staleTime: 60_000,
   });
+  return { ...query, range };
 }
 
 function groupFailedRuns(runs: FlowRun[]): FailedFlow[] {
   const byFlow = new Map<string, FailedFlow>();
   for (const run of runs) {
-    if (run.environment !== RunEnvironment.PRODUCTION) {
-      continue;
-    }
     const current = byFlow.get(run.flowId);
     if (!current) {
       byFlow.set(run.flowId, { flowId: run.flowId, latest: run, count: 1 });
@@ -368,13 +382,19 @@ function groupFailedRuns(runs: FlowRun[]): FailedFlow[] {
 function failedMeta({ count, latest }: FailedFlow): string {
   const step = latest.failedStep?.displayName;
   if (step) {
-    return t(
-      '{count, plural, one {Failed today at {step}} other {Failed #× today, last at {step}}}',
-      { count, step },
-    );
+    return t('Failed · {count} today, last at {step}', { count, step });
   }
-  return t('{count, plural, one {Failed today} other {Failed #× today}}', {
-    count,
+  return t('Failed · {count} today', { count });
+}
+
+function connectionMeta(connection: AppConnectionWithoutSensitiveData) {
+  const status = appConnectionUtils.getStatusLabel(connection.status);
+  if (connection.scope !== AppConnectionScope.PLATFORM) {
+    return status;
+  }
+  return t('{status} · Shared with {projects}', {
+    status,
+    projects: t('projectCount', { count: connection.projectIds.length }),
   });
 }
 
@@ -383,6 +403,7 @@ const MAX_COUNTED_APPROVALS = 10;
 const CONNECTIONS_LIMIT = 100;
 const QUEUED_LIMIT = 100;
 const STUCK_AFTER_MINUTES = 10;
+const QUEUED_LOOKBACK_DAYS = 30;
 
 type FailedFlow = {
   flowId: string;

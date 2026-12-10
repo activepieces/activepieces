@@ -268,3 +268,15 @@ const RUN_STATUS_DISPLAY: Record<
   [FlowRunStatus.CANCELED]: { Icon: CircleStop, label: () => t('Stopped') },
   [FlowRunStatus.TIMEOUT]: { Icon: TimerOff, label: () => t('Timed out') },
 };
+
+// The one meaning of "failed" in counts and filters: the Flows marker, Home's
+// Needs attention and the Runs "Failed" filter all use this set. Timed-out runs
+// count as failed but keep their own "Timed out" label in lists.
+export const FAILED_RUN_STATUSES: FlowRunStatus[] = [
+  FlowRunStatus.FAILED,
+  FlowRunStatus.INTERNAL_ERROR,
+  FlowRunStatus.QUOTA_EXCEEDED,
+  FlowRunStatus.MEMORY_LIMIT_EXCEEDED,
+  FlowRunStatus.LOG_SIZE_EXCEEDED,
+  FlowRunStatus.TIMEOUT,
+];

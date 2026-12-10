@@ -1,3 +1,4 @@
+import { FlowStatus, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
@@ -5,16 +6,20 @@ import { Link } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { FormattedDate } from '@/components/custom/formatted-date';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  FlowOnCell,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
   NameCell,
   automationsItemHref,
 } from '@/features/automations/components/automations-table';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
 import { FlowListItem } from '@/features/automations/lib/types';
 import { authenticationSession } from '@/lib/authentication-session';
+import { formatUtils } from '@/lib/format-utils';
 
 import { HomeSection } from './home-section';
 
@@ -63,10 +68,10 @@ export function RecentFlows({
       ) : (
         <ul>
           {isLoading
-            ? Array.from({ length: 3 }).map((_, index) => (
+            ? Array.from({ length: RECENT_COUNT }).map((_, index) => (
                 <li
                   key={index}
-                  className="flex h-11 items-center border-b border-gray-6 px-4"
+                  className="flex min-h-11 items-center border-b border-gray-6 px-4 py-1.5"
                 >
                   <Skeleton className="h-4 w-1/3" />
                 </li>
@@ -85,21 +90,38 @@ export function RecentFlows({
                       onOpen={() => recordOpen(item)}
                     />
                   </div>
-                  <span className="hidden shrink-0 text-gray-11 tabular-nums sm:inline">
-                    <FormattedDate
-                      date={new Date(item.updated)}
-                      className="relative z-10"
-                    />
+                  <UpdatedAt date={new Date(item.updated)} />
+                  <span className="w-24 shrink-0 truncate text-right text-gray-11">
+                    {flowStateLabel(item)}
                   </span>
-                  <div className="flex w-28 shrink-0 justify-end">
-                    <FlowOnCell item={item} />
-                  </div>
                 </li>
               ))}
         </ul>
       )}
     </HomeSection>
   );
+}
+
+function UpdatedAt({ date }: { date: Date }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="relative z-10 hidden shrink-0 text-gray-11 tabular-nums sm:inline">
+          {t('Updated {time}', { time: formatUtils.formatDate(date) })}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{formatUtils.formatDateWithTime(date, true)}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function flowStateLabel(item: FlowListItem): string {
+  if (isNil(item.data.publishedVersionId)) {
+    return t('Not published');
+  }
+  return item.data.status === FlowStatus.ENABLED ? t('On') : t('Off');
 }
 
 function recordOpen(item: FlowListItem) {

@@ -1,9 +1,9 @@
-import { FAILED_STATES, FlowRun, isNil } from '@activepieces/shared';
+import { FlowRun, isNil, RunEnvironment } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 
-import { flowRunsApi } from '@/features/flow-runs';
+import { FAILED_RUN_STATUSES, flowRunsApi } from '@/features/flow-runs';
 
 export function useFailedRunsToday({
   projectId,
@@ -56,12 +56,17 @@ async function listFailedRunsSince({
   for (let page = 0; page < MAX_PAGES; page++) {
     const result = await flowRunsApi.list({
       projectId,
-      status: FAILED_STATES,
+      status: FAILED_RUN_STATUSES,
       createdAfter: since,
       limit: PAGE_SIZE,
       cursor,
     });
-    runs.push(...result.data);
+    // Production runs only: test runs from the builder never count as failed.
+    runs.push(
+      ...result.data.filter(
+        (run) => run.environment === RunEnvironment.PRODUCTION,
+      ),
+    );
     if (isNil(result.next)) {
       break;
     }

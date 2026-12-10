@@ -180,7 +180,6 @@ export const AutomationsTable = ({
                           item.type === 'flow' && (
                             <FailedBadge
                               flowId={item.id}
-                              published={!isNil(item.data.publishedVersionId)}
                               count={failedCounts.get(item.id)}
                               range={failedRange}
                             />
@@ -278,7 +277,6 @@ export const AutomationsTable = ({
                         <FlowOnCell item={item} />
                         <FailedBadge
                           flowId={item.id}
-                          published={!isNil(item.data.publishedVersionId)}
                           count={failedCounts.get(item.id)}
                           range={failedRange}
                         />
@@ -384,16 +382,14 @@ export function NameCell({
 
 function FailedBadge({
   flowId,
-  published,
   count,
   range,
 }: {
   flowId: string;
-  published: boolean;
   count: number | undefined;
   range: FailedRange;
 }) {
-  if (isNil(count) || count === 0 || !published) {
+  if (isNil(count) || count === 0) {
     return null;
   }
   const params = new URLSearchParams([
