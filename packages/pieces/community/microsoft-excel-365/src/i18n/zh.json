@@ -144,7 +144,7 @@
   ".xlsx is added if missing.": "如缺失则添加 .xlsx。",
   "1 is column A, 2 is column B.": "1 是 A 列，2 是 B 列。",
   "Cleared cells cannot be restored.": "已清除的单元格无法恢复。",
-  "Cells in A1 notation, in capitals.": "大写的 A1 表示法中的单元格。",
+  "Cells in A1 notation, such as A1:C10, A:C or 2:5.": "A1 表示法中的单元格，例如 A1:C10、A:C 或 2:5。",
   "Rows below move up. This cannot be undone.": "下方的行会上移。此操作无法撤销。",
   "Empty lets Excel pick a name.": "留空会让 Excel 自行选择名称。",
   "Written to row 1 and turned into a table.": "写入第 1 行并转换为表。",

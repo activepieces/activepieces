@@ -12,7 +12,7 @@ export const contactTagRemoved = createTrigger({
   name: 'contact_tag_removed',
   classification: 'READ',
   displayName: 'Tag Removed from Contact',
-  description: 'Fires when a tag is removed from a contact (optionally only a chosen tag)',
+  description: 'Fires when a tag is removed from a contact',
   aiMetadata: {
     description:
       'Fires when a tag is removed from a Systeme.io contact, once per removal, delivering the contact (with its remaining tags) and the removed tag. Fires for every tag unless the optional tag filter is set. Use to react to a contact leaving a tag-based segment.',
@@ -21,7 +21,7 @@ export const contactTagRemoved = createTrigger({
     tag: tagPicker({
       required: false,
       displayName: 'Only for Tag',
-      description: 'Optional. Pick a tag to run the flow only when that tag is removed. Leave empty to run for every tag.',
+      description: 'Leave empty to run for every tag.',
     }),
   },
   sampleData: {

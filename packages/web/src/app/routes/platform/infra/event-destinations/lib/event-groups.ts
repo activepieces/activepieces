@@ -64,6 +64,7 @@ function buildEventGroups(): EventGroup[] {
       events: [
         ApplicationEventName.CONNECTION_UPSERTED,
         ApplicationEventName.CONNECTION_DELETED,
+        ApplicationEventName.CONNECTION_FAILED,
       ],
     },
     {

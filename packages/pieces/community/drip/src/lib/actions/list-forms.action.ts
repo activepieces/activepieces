@@ -17,7 +17,7 @@ export const listFormsAction = createAction({
     idempotent: true,
   },
   props: {
-    accountId: dripProps.accountId(),
+    accountId: dripProps.accountId({ advanced: false }),
   },
   outputSchema: dripOutputSchemas.formList,
   async run({ auth, propsValue }) {

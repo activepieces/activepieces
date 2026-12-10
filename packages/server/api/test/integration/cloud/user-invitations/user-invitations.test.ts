@@ -1,13 +1,15 @@
-import { ProjectRole } from '@activepieces/core-utils'
-import { ApiKeyResponseWithValue, DefaultProjectRole, InvitationStatus, InvitationType, Platform, PlatformPlan, PlatformRole, PrincipalType, Project, ProjectType, SendUserInvitationRequest, User, UserInvitation } from '@activepieces/shared'
+import { apId, ProjectRole, RoleType } from '@activepieces/core-utils'
+import { ApiKeyResponseWithValue, DefaultProjectRole, InvitationStatus, InvitationType, Platform, PlatformPlan, PlatformRole, PrincipalType, Project, ProjectType, SendUserInvitationRequest, User, UserIdentityProvider, UserInvitation } from '@activepieces/shared'
 import { faker } from '@faker-js/faker'
-import { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { FastifyBaseLogger, FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { emailService } from '../../../../src/app/ee/helper/email/email-service'
 import { generateMockToken } from '../../../helpers/auth'
 import { db } from '../../../helpers/db'
 import {
+    createMockProject,
     createMockProjectMember,
+    createMockProjectRole,
     createMockUserInvitation,
     mockAndSaveBasicSetupWithApiKey,
     mockBasicUser,
@@ -343,9 +345,176 @@ describe('User Invitation API', () => {
                 method: 'GET',
                 url: '/api/v1/user-invitations',
                 headers: { authorization: `Bearer ${mockToken}` },
-                query: { type: InvitationType.PROJECT },
+                query: { type: InvitationType.PROJECT, projectId: mockProject.id },
             })
             expect(response?.statusCode).toBe(StatusCodes.OK)
+        })
+    })
+
+    describe('List platform invitations', () => {
+        it('lets the platform admin list platform invitations', async () => {
+            const { mockOwnerToken, mockPlatform } = await createBasicEnvironment({})
+            const email = await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: null })
+
+            const response = await listInvitations({ token: mockOwnerToken, type: InvitationType.PLATFORM })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email, platformRole: PlatformRole.ADMIN })])
+        })
+
+        it('lets an API key list platform invitations', async () => {
+            const { mockApiKey, mockPlatform } = await createBasicEnvironment({})
+            const email = await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: null })
+
+            const response = await listInvitations({ token: mockApiKey.value, type: InvitationType.PLATFORM })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email })])
+        })
+
+        it.each([PlatformRole.MEMBER, PlatformRole.OPERATOR])('refuses a %s listing platform invitations without a project', async (platformRole) => {
+            const { mockPlatform } = await createBasicEnvironment({})
+            await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: null })
+            const { mockUser } = await mockBasicUser({ user: { platformId: mockPlatform.id, platformRole } })
+            const token = await generateMockToken({ id: mockUser.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PLATFORM })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('refuses an embedded user listing platform invitations without a project', async () => {
+            const { mockPlatform } = await createBasicEnvironment({})
+            await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: null })
+            const { mockUser } = await mockBasicUser({
+                userIdentity: { provider: UserIdentityProvider.JWT },
+                user: { platformId: mockPlatform.id, platformRole: PlatformRole.MEMBER },
+            })
+            const token = await generateMockToken({ id: mockUser.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PLATFORM })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('still lets a project member list the platform invitations of their project', async () => {
+            const { mockMember, mockPlatform, mockProject } = await createBasicEnvironment({})
+            const viewerRole = await db.findOneByOrFail<ProjectRole>('project_role', { name: DefaultProjectRole.VIEWER })
+            await db.save('project_member', createMockProjectMember({
+                userId: mockMember.id,
+                platformId: mockPlatform.id,
+                projectId: mockProject.id,
+                projectRoleId: viewerRole.id,
+            }))
+            const email = await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: mockProject.id })
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PLATFORM, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email })])
+        })
+    })
+
+    describe('List project invitations', () => {
+        it('refuses a member listing project invitations across the platform', async () => {
+            const { mockMember, mockPlatform, mockProject } = await createBasicEnvironment({})
+            await saveProjectMember({ userId: mockMember.id, platformId: mockPlatform.id, projectId: mockProject.id, roleName: DefaultProjectRole.ADMIN })
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('refuses a member listing project invitations of a project they are not in', async () => {
+            const { mockOwner, mockMember, mockPlatform, mockProject } = await createBasicEnvironment({})
+            await saveProjectMember({ userId: mockMember.id, platformId: mockPlatform.id, projectId: mockProject.id, roleName: DefaultProjectRole.ADMIN })
+            const otherProject = createMockProject({ ownerId: mockOwner.id, platformId: mockPlatform.id, type: ProjectType.TEAM })
+            await db.save('project', otherProject)
+            await saveProjectInvitation({ platformId: mockPlatform.id, projectId: otherProject.id })
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT, projectId: otherProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('refuses a member listing platform invitations of a project they are not in', async () => {
+            const { mockOwner, mockMember, mockPlatform, mockProject } = await createBasicEnvironment({})
+            await saveProjectMember({ userId: mockMember.id, platformId: mockPlatform.id, projectId: mockProject.id, roleName: DefaultProjectRole.ADMIN })
+            const otherProject = createMockProject({ ownerId: mockOwner.id, platformId: mockPlatform.id, type: ProjectType.TEAM })
+            await db.save('project', otherProject)
+            await savePendingAdminInvitation({ platformId: mockPlatform.id, projectId: otherProject.id })
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PLATFORM, projectId: otherProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('refuses a project member whose role lacks the read invitation permission', async () => {
+            const { mockMember, mockPlatform, mockProject } = await createBasicEnvironment({ plan: { customRolesEnabled: true } })
+            const restrictedRole = createMockProjectRole({ name: `no-invitations-${apId()}`, platformId: mockPlatform.id, type: RoleType.CUSTOM, permissions: [] })
+            await db.save('project_role', restrictedRole)
+            await db.save('project_member', createMockProjectMember({ userId: mockMember.id, platformId: mockPlatform.id, projectId: mockProject.id, projectRoleId: restrictedRole.id }))
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('returns only the invitations of the requested project to its member', async () => {
+            const { mockOwner, mockMember, mockPlatform, mockProject } = await createBasicEnvironment({})
+            await saveProjectMember({ userId: mockMember.id, platformId: mockPlatform.id, projectId: mockProject.id, roleName: DefaultProjectRole.VIEWER })
+            const otherProject = createMockProject({ ownerId: mockOwner.id, platformId: mockPlatform.id, type: ProjectType.TEAM })
+            await db.save('project', otherProject)
+            const { email: ownEmail } = await saveProjectInvitation({ platformId: mockPlatform.id, projectId: mockProject.id })
+            await saveProjectInvitation({ platformId: mockPlatform.id, projectId: otherProject.id })
+            const token = await generateMockToken({ id: mockMember.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email: ownEmail, projectId: mockProject.id })])
+        })
+
+        it('lets a platform operator list the invitations of any team project', async () => {
+            const { mockPlatform, mockProject } = await createBasicEnvironment({})
+            const { email } = await saveProjectInvitation({ platformId: mockPlatform.id, projectId: mockProject.id })
+            const { mockUser: operator } = await mockBasicUser({ user: { platformId: mockPlatform.id, platformRole: PlatformRole.OPERATOR } })
+            const token = await generateMockToken({ id: operator.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email })])
+        })
+
+        it('lets an embedded user list the invitations of their own project', async () => {
+            const { mockPlatform, mockProject } = await createBasicEnvironment({})
+            const { mockUser: embeddedUser } = await mockBasicUser({
+                userIdentity: { provider: UserIdentityProvider.JWT },
+                user: { platformId: mockPlatform.id, platformRole: PlatformRole.MEMBER },
+            })
+            await saveProjectMember({ userId: embeddedUser.id, platformId: mockPlatform.id, projectId: mockProject.id, roleName: DefaultProjectRole.EDITOR })
+            const { email } = await saveProjectInvitation({ platformId: mockPlatform.id, projectId: mockProject.id })
+            const token = await generateMockToken({ id: embeddedUser.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await listInvitations({ token, type: InvitationType.PROJECT, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data).toEqual([expect.objectContaining({ email })])
+        })
+
+        it('refuses a user from another platform naming this platform project', async () => {
+            const { mockProject } = await createBasicEnvironment({})
+            const { mockOwnerToken: foreignOwnerToken } = await createBasicEnvironment({})
+
+            const response = await listInvitations({ token: foreignOwnerToken, type: InvitationType.PROJECT, projectId: mockProject.id })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
         })
     })
 
@@ -438,6 +607,33 @@ async function saveProjectInvitation({ platformId, projectId }: { platformId: st
     })
     await db.save('user_invitation', invitation)
     return invitation
+}
+
+async function savePendingAdminInvitation({ platformId, projectId }: { platformId: string, projectId: string | null }): Promise<string> {
+    const email = faker.internet.email().toLowerCase()
+    await db.save('user_invitation', createMockUserInvitation({
+        email,
+        platformId,
+        projectId,
+        platformRole: PlatformRole.ADMIN,
+        status: InvitationStatus.PENDING,
+        type: InvitationType.PLATFORM,
+    }))
+    return email
+}
+
+async function saveProjectMember({ userId, platformId, projectId, roleName }: { userId: string, platformId: string, projectId: string, roleName: DefaultProjectRole }): Promise<void> {
+    const role = await db.findOneByOrFail<ProjectRole>('project_role', { name: roleName })
+    await db.save('project_member', createMockProjectMember({ userId, platformId, projectId, projectRoleId: role.id }))
+}
+
+async function listInvitations({ token, type, projectId }: { token: string, type: InvitationType, projectId?: string }): Promise<LightMyRequestResponse> {
+    return app!.inject({
+        method: 'GET',
+        url: '/api/v1/user-invitations',
+        headers: { authorization: `Bearer ${token}` },
+        query: { type, ...(projectId ? { projectId } : {}) },
+    })
 }
 
 async function createBasicEnvironment({ platform, project, plan }: { platform?: Partial<Platform>, project?: Partial<Project>, plan?: Partial<PlatformPlan> }): Promise<{

@@ -33,14 +33,31 @@ const { mockAssertProjectSwitchKeepsKey, mockResolveFastModel } = vi.hoisted(() 
     mockResolveFastModel: vi.fn().mockResolvedValue({}),
 }))
 
-const { mockGetFileOrThrow, mockKbSearch, mockIsSearchable } = vi.hoisted(() => ({
+const { mockGetFileOrThrow, mockKbSearch, mockIndexStateOf, mockHasStaleChunks, mockEnqueueReembed, mockEmbeddingModelFor } = vi.hoisted(() => ({
+    mockEmbeddingModelFor: vi.fn().mockResolvedValue({ model: {}, providerOptions: {}, embeddedWith: 'key-1:model-1' }),
     mockGetFileOrThrow: vi.fn().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' }),
     mockKbSearch: vi.fn().mockResolvedValue([]),
-    mockIsSearchable: vi.fn().mockResolvedValue(true),
+    mockIndexStateOf: vi.fn().mockResolvedValue('SEARCHABLE'),
+    mockHasStaleChunks: vi.fn().mockResolvedValue(false),
+    mockEnqueueReembed: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../../../../src/app/knowledge-base/knowledge-base.service', () => ({
-    knowledgeBaseService: () => ({ getFileOrThrow: mockGetFileOrThrow, search: mockKbSearch, isSearchable: mockIsSearchable, embeddingModelFor: async () => ({ model: {}, providerOptions: {} }) }),
+    KnowledgeBaseIndexState: { SEARCHABLE: 'SEARCHABLE', REINDEXING: 'REINDEXING', NOT_INDEXED: 'NOT_INDEXED' },
+    knowledgeBaseService: () => ({
+        getFileOrThrow: mockGetFileOrThrow,
+        search: mockKbSearch,
+        indexStateOf: mockIndexStateOf,
+        hasStaleChunks: mockHasStaleChunks,
+        embedMissingChunks: async () => 0,
+        embedFnOf: () => async () => [],
+        embeddingModelFor: mockEmbeddingModelFor,
+    }),
+    KNOWLEDGE_BASE_NEEDS_AI_PROVIDER: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER',
+}))
+
+vi.mock('../../../../../src/app/knowledge-base/knowledge-base-reembed.job', () => ({
+    knowledgeBaseReembedJob: () => ({ enqueue: mockEnqueueReembed }),
 }))
 
 const { mockEmbed } = vi.hoisted(() => ({
@@ -164,6 +181,7 @@ vi.mock('../../../../../src/app/ee/agent/chat-tool-billing', () => ({
 }))
 
 const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+const { agentApprovalGate: agentApprovalGateMock } = await import('../../../../../src/app/ee/agent/agent-approval-gate')
 
 const noopLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 
@@ -790,6 +808,55 @@ describe('agentRpcHandlers.executeKnowledgeBaseTool — only a flow-step run may
     })
 })
 
+describe('agentRpcHandlers.executeKnowledgeBaseTool — the embedding model changed', () => {
+    it('searches only the current model\'s chunks and queues the re-embed when some are stale', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear().mockResolvedValue([])
+        mockHasStaleChunks.mockResolvedValueOnce(true)
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(mockEnqueueReembed).toHaveBeenCalledWith({ platformId: 'plat-1' })
+        expect(mockKbSearch).toHaveBeenCalledWith(expect.objectContaining({ embeddedWith: 'key-1:model-1' }))
+    })
+
+    it('tells the model the file is being re-indexed instead of searching old vectors', async () => {
+        mockKbSearch.mockClear()
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('re-indexed')
+        expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+})
+
+describe('agentRpcHandlers.executeKnowledgeBaseTool — no embedding model is set up', () => {
+    it('tells the model to say search is not set up instead of throwing for an indexed file', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear()
+        mockEmbeddingModelFor.mockRejectedValueOnce(new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER' } }))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('no embedding model is set up')
+        expect(JSON.stringify(response.result)).toContain('Employee Handbook')
+        expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+
+    it('still throws when the embedding model fails for another reason', async () => {
+        mockEmbeddingModelFor.mockRejectedValueOnce(new Error('provider is down'))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await expect(agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })).rejects.toThrow('provider is down')
+    })
+})
+
 describe('agentRpcHandlers.executeKnowledgeBaseTool — an oversized embedding is truncated to what the knowledge base stores', () => {
     it('searches with a vector cut to the stored size rather than the provider\'s own', async () => {
         mockEmbed.mockResolvedValueOnce({ embedding: new Array(1536).fill(0.1) })
@@ -898,5 +965,39 @@ describe('agentRpcHandlers.saveAgentMessages: a failed turn leaves a visible rep
         } as never)
 
         expect(mockAndWhere).toHaveBeenCalledWith({ streamingStatus: 'STREAMING' })
+    })
+})
+
+describe('agentRpcHandlers.executeAgentTool — an admin write the card can\'t show is declined, never left waiting', () => {
+    const approvalGate = agentApprovalGateMock as Record<string, unknown>
+    const storePendingGate = vi.fn()
+    const resolveGate = vi.fn()
+
+    beforeEach(() => {
+        storePendingGate.mockClear()
+        resolveGate.mockClear()
+        Object.assign(approvalGate, { storePendingGate, resolveGate })
+    })
+
+    async function storeGate(gate: Record<string, unknown>): Promise<unknown> {
+        return agentRpcHandlers(noopLogger as never).executeAgentTool({
+            toolName: '__store_pending_gate',
+            toolInput: { conversationId: 'conv-1', gateId: 'gate-1', displayName: 'Change settings', toolInput: { method: 'POST', path: '/v1/platforms/plat-1' }, ...gate },
+            platformId: 'plat-1',
+            userId: 'user-1',
+            source: 'CHAT' as never,
+        })
+    }
+
+    it('declines an admin write that comes without a summary (a worker older than the web)', async () => {
+        await storeGate({ toolName: 'ap_platform_write' })
+        expect(resolveGate).toHaveBeenCalledWith(expect.objectContaining({ gateId: 'gate-1', approved: false }))
+        expect(storePendingGate).not.toHaveBeenCalled()
+    })
+
+    it('stores other gates and waits for the user', async () => {
+        await storeGate({ toolName: 'ap_delete_flow' })
+        expect(storePendingGate).toHaveBeenCalled()
+        expect(resolveGate).not.toHaveBeenCalled()
     })
 })

@@ -1,7 +1,7 @@
 import { isNil, spreadIfDefined } from '@activepieces/core-utils'
 import { PieceMetadata } from '@activepieces/pieces-framework'
-import { aiCostReporter, aiObservability, apDayjs, apVersionUtil, onCallService, posthogConfig, UNKNOWN_VERSION, wideEvent } from '@activepieces/server-utils'
-import { AddAllowedEmbedOriginsRequestBody, ApEdition, ApEnvironment, AppConnectionWithoutSensitiveData, ApplicationEventName, AuditLogRetentionUpdatedEvent, ConnectionDeletedEvent, ConnectionUpsertedEvent, Flow, FlowActivatedEvent, FlowCreatedEvent, FlowDeactivatedEvent, FlowDeletedEvent, FlowPiecesRevertedEvent, FlowPiecesUpgradedEvent, FlowPublishedEvent, FlowRun, FlowRunFinishedEvent, FlowRunRetriedEvent, FlowRunStartedEvent, FlowUpdatedEvent, Folder, FolderCreatedEvent, FolderDeletedEvent, FolderUpdatedEvent, GitRepoWithoutSensitiveData, OfficialPieceAddedEvent, OfficialPieceMinorVersionAddedEvent, OfficialPiecePatchVersionAddedEvent, ProjectMember, ProjectRelease, ProjectReleaseEvent, ProjectRoleEvent, ProjectWithLimits, SigningKeyEvent, SignUpEvent, Template, UserEmailVerifiedEvent, UserInvitation, UserInvitationEvent, UserPasswordResetEvent, UserSignedInEvent, UserWithMetaInformation, VariableWithoutSensitiveData } from '@activepieces/shared'
+import { aiCostReporter, aiObservability, apDayjs, apVersionUtil, cryptoUtils, onCallService, posthogConfig, UNKNOWN_VERSION, wideEvent } from '@activepieces/server-utils'
+import { AddAllowedEmbedOriginsRequestBody, ApEdition, ApEnvironment, AppConnectionWithoutSensitiveData, ApplicationEventName, AuditLogRetentionUpdatedEvent, ConnectionDeletedEvent, ConnectionFailedEvent, ConnectionUpsertedEvent, Flow, FlowActivatedEvent, FlowCreatedEvent, FlowDeactivatedEvent, FlowDeletedEvent, FlowPiecesRevertedEvent, FlowPiecesUpgradedEvent, FlowPublishedEvent, FlowRun, FlowRunFinishedEvent, FlowRunRetriedEvent, FlowRunStartedEvent, FlowUpdatedEvent, Folder, FolderCreatedEvent, FolderDeletedEvent, FolderUpdatedEvent, GitRepoWithoutSensitiveData, OfficialPieceAddedEvent, OfficialPieceMinorVersionAddedEvent, OfficialPiecePatchVersionAddedEvent, ProjectMember, ProjectRelease, ProjectReleaseEvent, ProjectRoleEvent, ProjectWithLimits, SigningKeyEvent, SignUpEvent, Template, UserEmailVerifiedEvent, UserInvitation, UserInvitationEvent, UserPasswordResetEvent, UserSignedInEvent, UserWithMetaInformation, VariableWithoutSensitiveData } from '@activepieces/shared'
 import replyFrom from '@fastify/reply-from'
 import swagger from '@fastify/swagger'
 import { createAdapter } from '@socket.io/redis-adapter'
@@ -36,7 +36,7 @@ import { rateLimitModule } from './core/security/rate-limit'
 import { authenticationMiddleware } from './core/security/v2/authn/authentication-middleware'
 import { authorizationMiddleware } from './core/security/v2/authz/authorization-middleware'
 import { backgroundMigrationRunner } from './database/background-migration-runner'
-import { distributedLock, redisConnections } from './database/redis-connections'
+import { distributedLock, redisConnections, redisHelper } from './database/redis-connections'
 import { agentConversationCreditsHooks } from './ee/agent/agent-conversation-credits'
 import { agentEvalModule } from './ee/agent/agent-eval-controller'
 import { agentHelpers } from './ee/agent/agent-helpers'
@@ -118,6 +118,7 @@ import { SystemJobBackoff, systemJobsSchedule } from './helper/system-jobs/syste
 import { systemSnapshot } from './helper/system-snapshot'
 import { validateEnvPropsOnStartup } from './helper/system-validator'
 import { shutdownTelemetry } from './helper/telemetry.utils'
+import { knowledgeBaseReembedJob } from './knowledge-base/knowledge-base-reembed.job'
 import { knowledgeBaseModule } from './knowledge-base/knowledge-base.module'
 import { mcpActivityController } from './mcp/activity/mcp-activity-controller'
 import { mcpServerModule } from './mcp/mcp-module'
@@ -261,6 +262,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     // unembedded). Fire-and-forget — a no-op once fully built, and must never block or fail boot.
     rejectedPromiseHandler(toolSearchReindexJob(app.log).backfillIfNeeded(), app.log)
     await toolSearchReindexJob(app.log).scheduleRecurringReconcile()
+    knowledgeBaseReembedJob(app.log).register()
+    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).adoptUnstampedChunks(), app.log)
     await pieceMetadataService(app.log).setup()
     await app.register(pieceModule)
     await app.register(collaborativeModule)
@@ -340,8 +343,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
         },
     })
 
-    systemJobHandlers.registerJobHandler(SystemJobName.RUN_BACKGROUND_MIGRATIONS, async () => {
-        await backgroundMigrationRunner.run({ log: app.log })
+    systemJobHandlers.registerJobHandler(SystemJobName.RUN_BACKGROUND_MIGRATIONS, async ({ expectedMigrations }) => {
+        await backgroundMigrationRunner.run({ log: app.log, expectedMigrations })
     })
 
     app.get(
@@ -516,6 +519,8 @@ export async function getAdapter() {
     const redisConnectionInstance = await redisConnections.useExisting()
     const sub = redisConnectionInstance.duplicate()
     const pub = redisConnectionInstance.duplicate()
+    redisHelper.logErrors({ emitter: sub, source: 'socket-adapter-sub' })
+    redisHelper.logErrors({ emitter: pub, source: 'socket-adapter-pub' })
     return createAdapter(pub, sub, {
         requestsTimeout: 30000,
     })
@@ -563,11 +568,13 @@ The application started on ${await domainHelper.getPublicApiUrl({ path: '' })}, 
 }
 
 async function dispatchBackgroundMigrations(log: FastifyBaseLogger): Promise<void> {
+    const expectedMigrations = backgroundMigrationRunner.listNames()
+    const migrationListHash = cryptoUtils.hashSHA256([...expectedMigrations].sort().join(',')).slice(0, 16)
     await systemJobsSchedule(log).upsertJob({
         job: {
             name: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
-            data: {},
-            jobId: SystemJobName.RUN_BACKGROUND_MIGRATIONS,
+            data: { expectedMigrations },
+            jobId: `${SystemJobName.RUN_BACKGROUND_MIGRATIONS}-${migrationListHash}`,
         },
         schedule: {
             type: 'one-time',
@@ -620,6 +627,7 @@ function registerOpenApiSchemas() {
     globalRegistry.add(FlowDeactivatedEvent, { id: ApplicationEventName.FLOW_DEACTIVATED })
     globalRegistry.add(ConnectionUpsertedEvent, { id: ApplicationEventName.CONNECTION_UPSERTED })
     globalRegistry.add(ConnectionDeletedEvent, { id: ApplicationEventName.CONNECTION_DELETED })
+    globalRegistry.add(ConnectionFailedEvent, { id: ApplicationEventName.CONNECTION_FAILED })
     globalRegistry.add(FolderCreatedEvent, { id: ApplicationEventName.FOLDER_CREATED })
     globalRegistry.add(FolderUpdatedEvent, { id: ApplicationEventName.FOLDER_UPDATED })
     globalRegistry.add(FolderDeletedEvent, { id: ApplicationEventName.FOLDER_DELETED })

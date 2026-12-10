@@ -87,7 +87,7 @@ describe('PIE-933 HubSpot Updated Deal Stage', () => {
         expect(await dealStageUpdatedTrigger.run(ctx)).toEqual([])
     })
 
-    it('test() returns the deals that most recently entered the stage, oldest to newest', async () => {
+    it('test() returns the deals that most recently entered the stage, newest first', async () => {
         const now = Date.now()
         portal.deals = [
             { id: 'a', name: 'A', pipeline: 'default', visits: [{ stage: 'presentationscheduled', at: now - 3 * 60_000 }, { stage: 'closedwon', at: now - 60_000 }] },
@@ -96,6 +96,6 @@ describe('PIE-933 HubSpot Updated Deal Stage', () => {
         ]
         const ctx = hubspotTestKit.pollingContext({ store: hubspotTestKit.memoryStore(), propsValue: { pipelineId: 'default', stageId: 'presentationscheduled' } })
         const sample = hubspotTestKit.ids({ events: await dealStageUpdatedTrigger.test(ctx) })
-        expect(sample).toEqual(['a', 'b'])
+        expect(sample).toEqual(['b', 'a'])
     })
 })

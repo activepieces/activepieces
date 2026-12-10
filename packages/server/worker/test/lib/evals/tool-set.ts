@@ -83,12 +83,12 @@ function build({ mcp, caseReplay, auth, mode, user, resultStore, onNote = ignore
     }
     const project = projectOf({ mcp, mode })
     const buildPlanTools = agentWorkerTools.createBuildPlanTools({ eventEmitter, getProjectId: () => project.id })
-    const mcpTools = agentMcpClient.withToolTimeouts({
+    const mcpTools = buildPlanTools.withPlanStepIds(agentMcpClient.withToolTimeouts({
         mcpToolSet: replayed({ tools: mcp.toolSet, caseReplay, mode, declaredReadOnly }),
         brokenConnectors: new Set(),
         taintState,
         onToolResult: buildPlanTools.onFlowToolResult,
-    })
+    }))
     return agentToolPolicy.selectToolsForSource({
         source: AgentRunSource.CHAT,
         groups: {

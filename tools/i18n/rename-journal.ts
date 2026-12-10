@@ -122,7 +122,7 @@ export type RestoreEntry = {
 export type PreTranslationEntry = {
     kind: 'pre-translation'
     pieceName: string
-    status: 'finished' | 'error'
+    status: 'finished' | 'still-running' | 'error'
     at?: string
     fileIds: number[]
     languages: string[]

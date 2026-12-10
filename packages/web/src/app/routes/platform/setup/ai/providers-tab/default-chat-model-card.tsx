@@ -1,6 +1,6 @@
 import { AIProviderName, isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
   ModelChoice,
@@ -12,6 +12,7 @@ import { MessageSquare, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { SettingsPanel, SettingsRow } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -36,8 +37,11 @@ export function DefaultChatModelCard({
   tiers: PlatformModelTier[];
   projectIds: string[];
 }) {
-  const { data: configuration } =
-    platformConfigurationHooks.useCurrentPlatformConfiguration();
+  const {
+    data: configuration,
+    isLoadingError,
+    refetch,
+  } = platformConfigurationHooks.useCurrentPlatformConfiguration();
   const { data: options } = aiModelHooks.useModelOptions({ surface: 'chat' });
   const { data: toolConfigs } = aiToolConfigQueries.useAiToolConfigs();
   const { mutate: save, isPending } =
@@ -62,6 +66,24 @@ export function DefaultChatModelCard({
         projectIds,
         hasEmbeddingsKey,
       });
+
+  if (isLoadingError) {
+    return (
+      <SettingsPanel flush>
+        <SettingsRow
+          icon={<MessageSquare />}
+          title={t('Default chat model')}
+          description={t('New chats start on this model.')}
+        >
+          <DataFetchErrorState
+            variant="inline"
+            entity={t('default chat model')}
+            onRetry={refetch}
+          />
+        </SettingsRow>
+      </SettingsPanel>
+    );
+  }
 
   return (
     <SettingsPanel flush>
@@ -178,7 +200,7 @@ function statusOf({
       : []),
     ...(!hasEmbeddingsKey &&
     isNil(options.credits) &&
-    !canEmbed({ provider: keyProviderOf({ value, tiers, configsById }) })
+    !canEmbed({ key: keyOf({ value, tiers, configsById }) })
       ? [
           t(
             "This key can't index knowledge-base files. Set an Embeddings key in Capabilities.",
@@ -189,7 +211,7 @@ function statusOf({
   return { placeholder: undefined, warnings, unavailable: false };
 }
 
-function keyProviderOf({
+function keyOf({
   value,
   tiers,
   configsById,
@@ -197,25 +219,20 @@ function keyProviderOf({
   value: ModelChoice;
   tiers: PlatformModelTier[];
   configsById: Map<string, AIProviderWithoutSensitiveData>;
-}): AIProviderName | undefined {
-  if (value.type === 'model') {
-    return value.provider;
-  }
-  const mainConfigId = tiers.find((tier) => tier.id === value.tierId)
-    ?.entries[0]?.configId;
-  return isNil(mainConfigId)
-    ? undefined
-    : configsById.get(mainConfigId)?.provider;
+}): AIProviderWithoutSensitiveData | undefined {
+  const configId =
+    value.type === 'model'
+      ? value.providerConfigId
+      : tiers.find((tier) => tier.id === value.tierId)?.entries[0]?.configId;
+  return isNil(configId) ? undefined : configsById.get(configId);
 }
 
 function canEmbed({
-  provider,
+  key,
 }: {
-  provider: AIProviderName | undefined;
+  key: AIProviderWithoutSensitiveData | undefined;
 }): boolean {
-  return (
-    isNil(provider) || AI_PROVIDER_CAPABILITIES[provider].supportsEmbedding
-  );
+  return isNil(key) || aiProviderUtils.embeddingModelIds(key).length > 0;
 }
 
 function sameChoice({
