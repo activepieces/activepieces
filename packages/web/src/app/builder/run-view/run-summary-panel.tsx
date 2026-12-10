@@ -37,7 +37,6 @@ import { useBuilderStateContext } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { BatchChildContextStrip } from '../run-details/batch-child-context-strip';
 
-
 export const RunSummaryPanel = () => {
   const [run, flowVersion, publishedVersionId, loopsIndexes, selectStepByName] =
     useBuilderStateContext((state) => [
