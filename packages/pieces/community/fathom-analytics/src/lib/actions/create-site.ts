@@ -58,6 +58,9 @@ export const createSite = createAction({
       throw new Error('Name must be 255 characters or fewer.');
     }
     fathomInput.validateSharing({ sharing: propsValue.sharing, sharePassword: propsValue.share_password });
+    if (propsValue.share_password && propsValue.share_password.trim() === '') {
+      throw new Error('Share Password cannot be only spaces.');
+    }
     if (propsValue.share_password && propsValue.sharing !== 'private') {
       throw new Error('Share Password only applies when Sharing is "Private".');
     }

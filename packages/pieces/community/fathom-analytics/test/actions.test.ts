@@ -114,6 +114,7 @@ describe('actions', () => {
 
   it('create_site refuses a password without private sharing', async () => {
     await expect(run({ action: createSite, propsValue: { name: 'n', share_password: 'x' } })).rejects.toThrow(/only applies/);
+    await expect(run({ action: createSite, propsValue: { name: 'n', sharing: 'private', share_password: '   ' } })).rejects.toThrow(/only spaces/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
