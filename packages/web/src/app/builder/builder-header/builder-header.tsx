@@ -157,9 +157,10 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
   const showBack = !embedState.isEmbedded;
   const showLeft = !embedState.hidePageHeader;
 
-  const historyTab = isRunView && canReadRuns
-    ? RightSideBarType.RUNS
-    : RightSideBarType.VERSIONS;
+  const historyTab =
+    isRunView && canReadRuns
+      ? RightSideBarType.RUNS
+      : RightSideBarType.VERSIONS;
   const isHistoryOpen =
     rightSidebar === RightSideBarType.RUNS ||
     rightSidebar === RightSideBarType.VERSIONS;
@@ -204,7 +205,9 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
         onConnectionsClick={
           showConnections ? () => setConnectionsOpen(true) : undefined
         }
-        onDiscardChangesClick={canDiscard ? () => setDiscardOpen(true) : undefined}
+        onDiscardChangesClick={
+          canDiscard ? () => setDiscardOpen(true) : undefined
+        }
       >
         <Button
           variant="ghost"
@@ -254,10 +257,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
                   >
                     {getProjectName(project)}
                   </button>
-                  <span
-                    aria-hidden
-                    className="text-gray-11 @max-3xl:hidden"
-                  >
+                  <span aria-hidden className="text-gray-11 @max-3xl:hidden">
                     /
                   </span>
                 </>
@@ -349,7 +349,10 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
         />
       )}
       {canDiscard && (
-        <DiscardChangesDialog open={discardOpen} onOpenChange={setDiscardOpen} />
+        <DiscardChangesDialog
+          open={discardOpen}
+          onOpenChange={setDiscardOpen}
+        />
       )}
     </header>
   );

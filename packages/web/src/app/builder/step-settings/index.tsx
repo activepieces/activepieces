@@ -271,53 +271,53 @@ const StepSettingsContainer = () => {
             actions={<StepNavigationButtons />}
           >
             <div className="flex min-w-0 grow flex-col">
-            <EditableStepName
-              selectedBranchIndex={selectedBranchIndex}
-              stepIndex={flowStructureUtil.getStepNumber(
-                flowVersion.trigger,
-                selectedStep.name,
-              )}
-              setDisplayName={(value) => {
-                form.setValue('displayName', value, {
-                  shouldValidate: true,
-                });
-              }}
-              readonly={readonly}
-              displayName={modifiedStep.displayName}
-              branchName={
-                !isNil(selectedBranchIndex)
-                  ? modifiedStep.settings.branches?.[selectedBranchIndex]
-                      ?.branchName
-                  : undefined
-              }
-              setBranchName={(value) => {
-                if (!isNil(selectedBranchIndex)) {
-                  form.setValue(
-                    `settings.branches[${selectedBranchIndex}].branchName`,
-                    value,
-                    {
-                      shouldValidate: true,
-                    },
-                  );
+              <EditableStepName
+                selectedBranchIndex={selectedBranchIndex}
+                stepIndex={flowStructureUtil.getStepNumber(
+                  flowVersion.trigger,
+                  selectedStep.name,
+                )}
+                setDisplayName={(value) => {
+                  form.setValue('displayName', value, {
+                    shouldValidate: true,
+                  });
+                }}
+                readonly={readonly}
+                displayName={modifiedStep.displayName}
+                branchName={
+                  !isNil(selectedBranchIndex)
+                    ? modifiedStep.settings.branches?.[selectedBranchIndex]
+                        ?.branchName
+                    : undefined
                 }
-              }}
-              setSelectedBranchIndex={setSelectedBranchIndex}
-              isEditingStepOrBranchName={isEditingStepOrBranchName}
-              setIsEditingStepOrBranchName={setIsEditingStepOrBranchName}
-              tooltipTitle={
-                stepMetadata?.actionOrTriggerOrAgentDisplayName ||
-                stepMetadata?.displayName
-              }
-              tooltipDescription={
-                stepMetadata?.actionOrTriggerOrAgentDescription ||
-                stepMetadata?.description
-              }
-              pieceVersion={
-                isPieceMetadata(stepMetadata)
-                  ? stepMetadata.pieceVersion
-                  : undefined
-              }
-            ></EditableStepName>
+                setBranchName={(value) => {
+                  if (!isNil(selectedBranchIndex)) {
+                    form.setValue(
+                      `settings.branches[${selectedBranchIndex}].branchName`,
+                      value,
+                      {
+                        shouldValidate: true,
+                      },
+                    );
+                  }
+                }}
+                setSelectedBranchIndex={setSelectedBranchIndex}
+                isEditingStepOrBranchName={isEditingStepOrBranchName}
+                setIsEditingStepOrBranchName={setIsEditingStepOrBranchName}
+                tooltipTitle={
+                  stepMetadata?.actionOrTriggerOrAgentDisplayName ||
+                  stepMetadata?.displayName
+                }
+                tooltipDescription={
+                  stepMetadata?.actionOrTriggerOrAgentDescription ||
+                  stepMetadata?.description
+                }
+                pieceVersion={
+                  isPieceMetadata(stepMetadata)
+                    ? stepMetadata.pieceVersion
+                    : undefined
+                }
+              ></EditableStepName>
               {isPieceMetadata(stepMetadata) &&
                 stepMetadata.pieceVersion &&
                 (modifiedStep.type === FlowActionType.PIECE ||

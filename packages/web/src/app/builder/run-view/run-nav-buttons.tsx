@@ -48,7 +48,9 @@ export const RunNavButtons = ({ run }: { run: FlowRun }) => {
   }
   const go = (target: FlowRun | null | undefined) => {
     if (target) {
-      navigate(authenticationSession.appendProjectRoutePrefix(`/runs/${target.id}`));
+      navigate(
+        authenticationSession.appendProjectRoutePrefix(`/runs/${target.id}`),
+      );
     }
   };
   return (

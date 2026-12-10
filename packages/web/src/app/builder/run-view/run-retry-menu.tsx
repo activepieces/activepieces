@@ -122,5 +122,8 @@ type RunRetryMenuProps = {
   run: FlowRun;
   viewedRunId?: string;
   onRetried?: () => void;
-  children: (state: { isRetrying: boolean; isOpen: boolean }) => React.ReactNode;
+  children: (state: {
+    isRetrying: boolean;
+    isOpen: boolean;
+  }) => React.ReactNode;
 };

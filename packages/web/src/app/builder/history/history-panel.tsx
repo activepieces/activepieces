@@ -25,9 +25,7 @@ const HistoryPanel = () => {
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex min-h-12 items-center gap-2 border-b px-4 py-2">
-        <h2 className="text-base font-semibold text-gray-12">
-          {t('History')}
-        </h2>
+        <h2 className="text-base font-semibold text-gray-12">{t('History')}</h2>
         <Tabs
           value={tab}
           onValueChange={(value) =>

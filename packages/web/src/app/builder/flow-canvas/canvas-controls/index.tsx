@@ -227,7 +227,9 @@ const CanvasControls = ({
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent side="top">{t('More canvas options')}</TooltipContent>
+            <TooltipContent side="top">
+              {t('More canvas options')}
+            </TooltipContent>
           </Tooltip>
           <DropdownMenuContent side="top" align="end" className="min-w-56">
             <DropdownMenuItem onSelect={handleToggleOrientation}>

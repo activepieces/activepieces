@@ -16,12 +16,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { io } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PublishButton } from '@/app/builder/builder-header/publish-button';
 import {
   BuilderStateContext,
   BuilderStore,
   createBuilderStore,
 } from '@/app/builder/builder-hooks';
-import { PublishButton } from '@/app/builder/builder-header/publish-button';
 
 declare global {
   // eslint-disable-next-line no-var

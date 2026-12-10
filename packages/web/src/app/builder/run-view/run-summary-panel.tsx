@@ -132,9 +132,7 @@ export const RunSummaryPanel = () => {
 
           {reason && (
             <div className="flex flex-col gap-1 rounded-lg bg-gray-2 p-3 text-sm">
-              <span className="font-medium text-danger-11">
-                {reason.title}
-              </span>
+              <span className="font-medium text-danger-11">{reason.title}</span>
               {reason.detail && (
                 <span className="break-words text-gray-12">
                   {reason.detail}
@@ -325,9 +323,12 @@ function useRunFailureReason(run: FlowRun | null) {
     case FlowRunStatus.TIMEOUT:
       return {
         title: t('Timed out'),
-        detail: t('Run exceeded {timeout} seconds, try to optimize your steps.', {
-          timeout: timeoutSeconds ?? -1,
-        }),
+        detail: t(
+          'Run exceeded {timeout} seconds, try to optimize your steps.',
+          {
+            timeout: timeoutSeconds ?? -1,
+          },
+        ),
       };
     case FlowRunStatus.INTERNAL_ERROR:
       return {

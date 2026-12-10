@@ -20,7 +20,10 @@ type FlowStatusToggleProps = {
   labelled?: boolean;
 };
 
-const FlowStatusToggle = ({ flow, labelled = false }: FlowStatusToggleProps) => {
+const FlowStatusToggle = ({
+  flow,
+  labelled = false,
+}: FlowStatusToggleProps) => {
   const { t, i18n } = useTranslation();
   const [toggledFlow, setToggledFlow] = useState<PopulatedFlow | null>(null);
   const currentFlow =

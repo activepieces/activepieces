@@ -19,7 +19,6 @@ import { pieceSelectorUtils } from '@/features/pieces';
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
-
 import { flowScreenshotUtils } from '../../utils/flow-screenshot-utils';
 
 import { StepNodeBadgeContainer } from './step-node-badge-container';

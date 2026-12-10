@@ -10,8 +10,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { isEditableTarget } from '@/lib/dom-utils';
 import { authenticationSession } from '@/lib/authentication-session';
+import { isEditableTarget } from '@/lib/dom-utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
 import { flowCanvasHooks } from '../../flow-canvas/hooks';
@@ -33,7 +33,9 @@ const EditFlowOrViewDraftButton = ({
   const isRunsPage = location.pathname.includes('/runs/');
   const handleClick = () => {
     if (isRunsPage) {
-      navigate(authenticationSession.appendProjectRoutePrefix(`/flows/${flowId}`));
+      navigate(
+        authenticationSession.appendProjectRoutePrefix(`/flows/${flowId}`),
+      );
       return;
     }
     switchToDraft();
