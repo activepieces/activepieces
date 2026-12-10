@@ -75,13 +75,13 @@ export const getAggregation = createAction({
     date_from: Property.ShortText({
       displayName: 'Date From',
       description:
-        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A time with a zone (2024-01-01T00:00:00Z) is converted to it.',
+        'Start of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A time with a zone (2024-01-01T00:00:00Z) is converted to it. Leave empty to start at the site\'s first recorded data. Fathom documents its numbers as accurate from March 2021.',
       required: false,
     }),
     date_to: Property.ShortText({
       displayName: 'Date To',
       description:
-        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A date alone means the end of that day; a zoned time is converted.',
+        'End of the report as YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, in the report timezone. A date alone means the end of that day; a zoned time is converted. Leave empty to end now.',
       required: false,
     }),
     timezone: Property.ShortText({

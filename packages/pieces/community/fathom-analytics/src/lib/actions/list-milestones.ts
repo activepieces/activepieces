@@ -8,7 +8,7 @@ import { fathomSchemas } from '../common/schemas';
 export const listMilestones = createAction({
   name: 'list_milestones',
   displayName: 'List Milestones',
-  description: 'List the milestones (dated annotations) on a site.',
+  description: 'List the milestones (dated annotations) on a site, oldest first.',
   audience: 'both',
   classification: 'SEARCH',
   aiMetadata: {
