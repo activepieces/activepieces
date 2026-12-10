@@ -15,7 +15,10 @@ import { automationsUtils } from '@/features/automations/lib/utils';
 import { StartChatComposer } from '@/features/chat';
 import { flowsApi } from '@/features/flows/api/flows-api';
 import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
-import { useChatEnabled, useChatOn } from '@/features/workspace/lib/use-chat-on';
+import {
+  useChatEnabled,
+  useChatOn,
+} from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { canSeeHome, determineDefaultRoute } from '@/lib/route-utils';
@@ -87,7 +90,7 @@ function HomeContent({ projectId }: { projectId: string }) {
   return (
     <div className="flex flex-col pb-8">
       <ProjectPageHeader title={t('Home')} />
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-8 pt-4">
         {showComposer && (
           <div
             className={cn(

@@ -73,7 +73,7 @@ export function RecentFlows({
                 <li
                   key={item.id}
                   data-testid="home-recent-flow"
-                  className="relative flex h-11 items-center gap-4 border-b border-gray-6 px-4 hover:bg-gray-2"
+                  className="relative flex min-h-11 items-center gap-4 border-b border-gray-6 px-4 py-1.5 text-sm hover:bg-gray-2"
                 >
                   <div className="min-w-0 flex-1">
                     <NameCell
@@ -83,13 +83,13 @@ export function RecentFlows({
                       onOpen={() => recordOpen(item)}
                     />
                   </div>
-                  <span className="hidden shrink-0 text-sm text-gray-11 tabular-nums sm:inline">
+                  <span className="hidden shrink-0 text-gray-11 tabular-nums sm:inline">
                     <FormattedDate
                       date={new Date(item.updated)}
                       className="relative z-10"
                     />
                   </span>
-                  <div className="flex w-24 shrink-0 justify-end">
+                  <div className="flex shrink-0 justify-end">
                     <FlowOnCell item={item} />
                   </div>
                 </li>

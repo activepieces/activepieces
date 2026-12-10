@@ -9,15 +9,15 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { CircleCheck, Clock, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Clock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ConnectionFixButton } from '@/app/routes/connections/connection-cells';
 import {
   getEditReason,
   useConnectionActions,
 } from '@/app/routes/connections/connection-actions';
+import { ConnectionFixButton } from '@/app/routes/connections/connection-cells';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { useFailedRunsToday } from '@/features/automations/hooks/use-failed-runs-today';
@@ -78,9 +78,9 @@ export function NeedsAttention({
       )
     : [];
   const pendingApprovals = access.approvals
-    ? (approvals.data?.data.length ?? 0)
+    ? approvals.data?.data.length ?? 0
     : 0;
-  const queuedCount = access.runs ? (queued.data?.length ?? 0) : 0;
+  const queuedCount = access.runs ? queued.data?.length ?? 0 : 0;
 
   const fixedRows = (pendingApprovals > 0 ? 1 : 0) + (queuedCount > 0 ? 1 : 0);
   const slots = Math.max(MAX_ROWS - fixedRows, 0);
@@ -158,8 +158,8 @@ export function NeedsAttention({
           {shownFailed.map((item) => (
             <AttentionRow
               key={item.flowId}
-              icon={flowRunUtils.getStatusIcon(item.latest.status)}
-              iconClassName={statusColors.of(item.latest.status).text}
+              icon={flowRunUtils.getStatusIcon(FlowRunStatus.FAILED)}
+              iconClassName={statusColors.of(FlowRunStatus.FAILED).text}
               title={item.latest.flowVersion?.displayName || t('Untitled')}
               meta={failedMeta(item)}
               action={
