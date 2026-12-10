@@ -315,7 +315,8 @@ function isVisibleInHistory({
   }
   const page = STATIC_PAGES.find((candidate) => candidate.id === entry.id);
   return (
-    page !== undefined && isVisible({ page, isPlatformAdmin, edition, embed, checkAccess })
+    page !== undefined &&
+    isVisible({ page, isPlatformAdmin, edition, embed, checkAccess })
   );
 }
 
