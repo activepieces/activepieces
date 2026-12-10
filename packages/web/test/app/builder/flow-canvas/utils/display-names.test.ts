@@ -45,7 +45,7 @@ describe('flowCanvasUtils.getStepDisplayName', () => {
       settings: {},
     };
     expect(flowCanvasUtils.getStepDisplayName(step)).toBe(
-      'translated:Select Trigger',
+      'translated:Select trigger',
     );
   });
 

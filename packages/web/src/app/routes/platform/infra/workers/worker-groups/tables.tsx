@@ -544,11 +544,7 @@ export function FlowRow({
 }
 
 export function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      {children}
-    </div>
-  );
+  return <div className="overflow-x-auto">{children}</div>;
 }
 
 function projectSelectable(row: WorkerGroupProjectAssignment): SelectableRow {

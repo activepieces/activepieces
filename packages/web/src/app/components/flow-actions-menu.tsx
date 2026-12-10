@@ -336,44 +336,44 @@ const FlowActionMenu: React.FC<FlowActionMenuProps> = ({
             <PermissionNeededTooltip
               hasPermission={userHasPermissionToUpdateFlow}
             >
-                <DropdownMenuItem
-                  disabled={!userHasPermissionToUpdateFlow}
-                  className="text-danger-11 focus:text-danger-11"
-                  onClick={(e) => e.stopPropagation()}
-                  onSelect={() => {
-                    setOpen(false);
-                    setIsDeleteOpen(true);
-                  }}
-                >
-                  <Trash2 className="size-4 text-danger-11" />
-                  <span>{t('Delete')}</span>
-                </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!userHasPermissionToUpdateFlow}
+                className="text-danger-11 focus:text-danger-11"
+                onClick={(e) => e.stopPropagation()}
+                onSelect={() => {
+                  setOpen(false);
+                  setIsDeleteOpen(true);
+                }}
+              >
+                <Trash2 className="size-4 text-danger-11" />
+                <span>{t('Delete')}</span>
+              </DropdownMenuItem>
             </PermissionNeededTooltip>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmationDeleteDialog
-                title={t('Delete flow?')}
-                itemName={flowVersion.displayName || t('Untitled')}
-                message={
-                  <>
-                    {t('Its versions and run history will be deleted too.')}
-                    {isDevelopmentBranch && (
-                      <span className="mt-2 block font-semibold">
-                        {t(
-                          'You are on a development branch, so the flow will also be deleted from the remote repository.',
-                        )}
-                      </span>
-                    )}
-                  </>
-                }
-                mutationFn={async () => {
-                  await flowsApi.delete(flow.id);
-                  onDelete();
-                }}
-                entityName={t('flow')}
-                buttonText={t('Delete')}
-                pendingText={t('Deleting…')}
+        title={t('Delete flow?')}
+        itemName={flowVersion.displayName || t('Untitled')}
+        message={
+          <>
+            {t('Its versions and run history will be deleted too.')}
+            {isDevelopmentBranch && (
+              <span className="mt-2 block font-semibold">
+                {t(
+                  'You are on a development branch, so the flow will also be deleted from the remote repository.',
+                )}
+              </span>
+            )}
+          </>
+        }
+        mutationFn={async () => {
+          await flowsApi.delete(flow.id);
+          onDelete();
+        }}
+        entityName={t('flow')}
+        buttonText={t('Delete')}
+        pendingText={t('Deleting…')}
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
       />

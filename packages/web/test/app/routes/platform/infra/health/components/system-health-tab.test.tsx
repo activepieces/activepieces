@@ -21,6 +21,12 @@ vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 vi.mock('lucide-react', () => ({
   Boxes: () => null,
+  Circle: () => null,
+  CircleAlert: () => null,
+  CircleCheck: () => null,
+  CircleDashed: () => null,
+  Clock: () => null,
+  Loader2: () => null,
   Cpu: () => null,
   ExternalLink: () => null,
   GitCompareArrows: () => null,

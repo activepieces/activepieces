@@ -265,27 +265,27 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
             </Tooltip>
           )}
           <nav
-              aria-label={t('Breadcrumb')}
-              className="flex min-w-0 items-center gap-1 text-sm"
-            >
-              {!embedState.disableNavigationInBuilder && (
-                <>
-                  <button
-                    type="button"
-                    onClick={goToFlowsPage}
-                    className="min-w-0 max-w-48 truncate rounded-md px-1 text-gray-11 hover:text-gray-12 @max-3xl:hidden"
-                  >
-                    {getProjectName(project)}
-                  </button>
-                  {!embedState.hideFlowNameInBuilder && (
-                    <span aria-hidden className="text-gray-11 @max-3xl:hidden">
-                      /
-                    </span>
-                  )}
-                </>
-              )}
-              {flowName}
-            </nav>
+            aria-label={t('Breadcrumb')}
+            className="flex min-w-0 items-center gap-1 text-sm"
+          >
+            {!embedState.disableNavigationInBuilder && (
+              <>
+                <button
+                  type="button"
+                  onClick={goToFlowsPage}
+                  className="min-w-0 max-w-48 truncate rounded-md px-1 text-gray-11 hover:text-gray-12 @max-3xl:hidden"
+                >
+                  {getProjectName(project)}
+                </button>
+                {!embedState.hideFlowNameInBuilder && (
+                  <span aria-hidden className="text-gray-11 @max-3xl:hidden">
+                    /
+                  </span>
+                )}
+              </>
+            )}
+            {flowName}
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">

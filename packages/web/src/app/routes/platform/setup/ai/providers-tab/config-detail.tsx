@@ -500,7 +500,7 @@ export function ConfigDetail({
               onOpenChange={setDeleteOpen}
               title={t('Delete key?')}
               itemName={config.name}
-          message={t('Flows and agents that use it will fail.')}
+              message={t('Flows and agents that use it will fail.')}
               entityName={config.name}
               showToast={true}
               controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}

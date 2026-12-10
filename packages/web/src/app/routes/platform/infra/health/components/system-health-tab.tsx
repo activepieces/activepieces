@@ -14,13 +14,13 @@ import {
 import React from 'react';
 import semver from 'semver';
 
-import { StatusBadge } from '@/components/custom/status-badge';
 import {
   SettingsPanel,
   SettingsRow,
   adminSurface,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { healthQueries } from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';

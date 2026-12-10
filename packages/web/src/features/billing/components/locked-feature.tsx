@@ -141,7 +141,9 @@ export function SelfServeTrialLockedActions({
     case ActionWhenLocked.UPGRADE_AFTER_TRIAL:
     case ActionWhenLocked.UPGRADE:
       return actions(
-        plan.planThatHasFeature === PlanName.ENTERPRISE ? contactSales : upgrade,
+        plan.planThatHasFeature === PlanName.ENTERPRISE
+          ? contactSales
+          : upgrade,
         PRICING_URL,
       );
   }

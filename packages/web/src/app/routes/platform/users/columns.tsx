@@ -17,11 +17,11 @@ import {
   Hash,
 } from 'lucide-react';
 
-import { StatusBadge } from '@/components/custom/status-badge';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
+import { StatusBadge } from '@/components/custom/status-badge';
 import {
   Tooltip,
   TooltipContent,
@@ -190,11 +190,21 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
       const status = getUserRowStatus(row.original);
       if (status === INVITED_USER_STATUS) {
         return (
-          <StatusBadge status={MemberStatus.INVITED} icon="auto" text={t('Invited')} />
+          <StatusBadge
+            status={MemberStatus.INVITED}
+            icon="auto"
+            text={t('Invited')}
+          />
         );
       }
       return (
-        <StatusBadge status={status} icon="auto" text={status === UserStatus.ACTIVE ? t('Activated') : t('Deactivated')} />
+        <StatusBadge
+          status={status}
+          icon="auto"
+          text={
+            status === UserStatus.ACTIVE ? t('Activated') : t('Deactivated')
+          }
+        />
       );
     },
   },

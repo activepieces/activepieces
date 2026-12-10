@@ -39,9 +39,7 @@ import { CreateTemplateDialog } from './create-template-dialog';
 import { UpdateTemplateDialog } from './update-template-dialog';
 
 const PlatformTemplatesPage = () => {
-  const [editingTemplate, setEditingTemplate] = useState<Template | null>(
-    null,
-  );
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.manageTemplatesEnabled;
   const {

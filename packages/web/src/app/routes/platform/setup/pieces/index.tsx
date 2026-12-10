@@ -151,9 +151,7 @@ export const PiecesListTab = () => {
                     entityName={row.original.displayName}
                     showToast
                     controlId={AdminControl.PIECES_DELETE_CONFIRM}
-                    message={t(
-                      'Steps that use it will fail.',
-                    )}
+                    message={t('Steps that use it will fail.')}
                     mutationFn={async () => {
                       await piecesApi.delete(row.original.id!);
                       await refetchPieces();

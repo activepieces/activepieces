@@ -128,7 +128,7 @@ describe('platform admin telemetry', () => {
         <div />
       </FeatureSample>,
     );
-    fireEvent.click(screen.getByRole('link', { name: /talk to sales/i }));
+    fireEvent.click(screen.getByRole('link', { name: /contact sales/i }));
     expect(capturedNames()).not.toContain(
       TelemetryEventName.PLATFORM_ADMIN_SALES_CONTACTED,
     );
@@ -151,7 +151,7 @@ describe('platform admin telemetry', () => {
         <div />
       </LockedFeatureGuard>,
     );
-    fireEvent.click(screen.getByRole('link', { name: /talk to sales/i }));
+    fireEvent.click(screen.getByRole('link', { name: /contact sales/i }));
     expect(capturedNames()).not.toContain(
       TelemetryEventName.PLATFORM_ADMIN_SALES_CONTACTED,
     );
@@ -184,7 +184,7 @@ describe('platform admin telemetry', () => {
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(1)} />,
     );
-    const trigger = screen.getByRole('button', { name: /new project/i });
+    const trigger = screen.getByRole('button', { name: /create project/i });
     expect(trigger.getAttribute(ADMIN_CONTROL_ATTRIBUTE)).toBe(
       AdminControl.PROJECTS_NEW_OPEN,
     );

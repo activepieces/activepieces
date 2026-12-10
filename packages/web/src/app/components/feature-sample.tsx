@@ -71,11 +71,7 @@ function LockedPreview({
           <div
             inert={!claimed}
             aria-hidden={!claimed}
-            className={
-              claimed
-                ? 'contents'
-                : 'hidden'
-            }
+            className={claimed ? 'contents' : 'hidden'}
           >
             {children}
           </div>

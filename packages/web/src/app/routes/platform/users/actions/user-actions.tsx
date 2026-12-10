@@ -146,7 +146,9 @@ export const UserActions = ({
         message={
           isInvitation
             ? t('The invite link will stop working.')
-            : t('They lose access to every project, and all their data is deleted.')
+            : t(
+                'They lose access to every project, and all their data is deleted.',
+              )
         }
         entityName={`${isInvitation ? t('Invitation') : t('Member')} ${
           row.data.email

@@ -24,7 +24,6 @@ import {
 } from './test-runner-context';
 import { TestButtonTooltip } from './test-step-tooltip';
 
-
 const TestStepCTAButton = () => {
   const [selectedStep, flowVersion, setStepDataPanelOpen, run, saving] =
     useBuilderStateContext((state) => [

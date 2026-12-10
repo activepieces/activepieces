@@ -167,7 +167,7 @@ describe('PieceSelector AI & Agents tab', () => {
     await act(async () => retry.resolve(aiPiece()));
 
     expect(
-      await screen.findByRole('tab', { name: 'AI & Agents' }),
+      await screen.findByRole('tab', { name: 'AI & agents' }),
     ).toBeTruthy();
   });
 
@@ -192,7 +192,7 @@ describe('PieceSelector AI & Agents tab', () => {
     await act(async () => refetch.resolve(aiPiece()));
 
     expect(
-      await screen.findByRole('tab', { name: 'AI & Agents' }),
+      await screen.findByRole('tab', { name: 'AI & agents' }),
     ).toBeTruthy();
   });
 
@@ -215,7 +215,7 @@ describe('PieceSelector AI & Agents tab', () => {
 
     await openSelector();
     expect(
-      await screen.findByRole('tab', { name: 'AI & Agents' }),
+      await screen.findByRole('tab', { name: 'AI & agents' }),
     ).toBeTruthy();
 
     act(() => mocks.setOpenedSelectorId(null));
@@ -298,7 +298,7 @@ async function settle() {
 }
 
 function aiTab() {
-  return screen.queryByRole('tab', { name: 'AI & Agents' });
+  return screen.queryByRole('tab', { name: 'AI & agents' });
 }
 
 function aiPieceQueryStatus(queryClient: QueryClient) {

@@ -101,9 +101,7 @@ function lockCopy(reason: WorkerGroupsLockReason): LockCopy {
     case WorkerGroupsLockReason.NOT_IN_PLAN:
       return {
         title: t('Your plan doesn’t include worker groups'),
-        description: t(
-          'Contact sales to add them to your plan.',
-        ),
+        description: t('Contact sales to add them to your plan.'),
         guide: setupGuide,
       };
   }

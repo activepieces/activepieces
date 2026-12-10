@@ -14,7 +14,6 @@ import {
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { StatusBadge } from '@/components/custom/status-badge';
 import {
   AdminDataTable,
   AdminPage,
@@ -27,6 +26,7 @@ import {
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -105,7 +105,11 @@ export const PieceSetsTab = () => {
           const includesNewPieces =
             row.original.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
           return (
-            <StatusBadge status={row.original.config.pieces.mode} icon="auto" text={includesNewPieces ? t('Yes') : t('No')} />
+            <StatusBadge
+              status={row.original.config.pieces.mode}
+              icon="auto"
+              text={includesNewPieces ? t('Yes') : t('No')}
+            />
           );
         },
       },

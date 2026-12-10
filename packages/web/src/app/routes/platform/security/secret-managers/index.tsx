@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { StatusBadge } from '@/components/custom/status-badge';
 import {
   AdminDataTable,
   AdminPage,
@@ -26,6 +25,7 @@ import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { PlusIcon } from '@/components/icons/plus';
 import { Badge } from '@/components/ui/badge';
 import { PieceIcon } from '@/features/pieces';
@@ -131,16 +131,28 @@ const SecretManagersPage = () => {
           const { configured, connected } = row.original.connection;
           if (!configured) {
             return (
-              <StatusBadge status={SecretManagerStatus.NOT_CONFIGURED} icon="auto" text={t('Not configured')} />
+              <StatusBadge
+                status={SecretManagerStatus.NOT_CONFIGURED}
+                icon="auto"
+                text={t('Not configured')}
+              />
             );
           }
           if (connected) {
             return (
-              <StatusBadge status={SecretManagerStatus.CONNECTED} icon="auto" text={t('Connected')} />
+              <StatusBadge
+                status={SecretManagerStatus.CONNECTED}
+                icon="auto"
+                text={t('Connected')}
+              />
             );
           }
           return (
-            <StatusBadge status={SecretManagerStatus.DISCONNECTED} icon="auto" text={t('Disconnected')} />
+            <StatusBadge
+              status={SecretManagerStatus.DISCONNECTED}
+              icon="auto"
+              text={t('Disconnected')}
+            />
           );
         },
       },

@@ -538,7 +538,9 @@ const AutomationsPageContent = ({
           open={true}
           onOpenChange={(open) => !open && setItemToDelete(null)}
           title={
-            itemToDelete.type === 'flow' ? t('Delete flow?') : t('Delete table?')
+            itemToDelete.type === 'flow'
+              ? t('Delete flow?')
+              : t('Delete table?')
           }
           itemName={itemToDelete.name}
           message={
