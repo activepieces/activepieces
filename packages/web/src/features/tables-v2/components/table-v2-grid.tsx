@@ -58,6 +58,7 @@ function LoadedRecordsGrid({ fields, recordPages }: LoadedRecordsGridProps) {
     readOnly: true,
     hasMoreRows: recordPages.hasNextPage,
     onRowsEndReached,
+    insertPastedRowsPastLoadedRows: () => undefined,
   });
 
   function onRowsEndReached() {
