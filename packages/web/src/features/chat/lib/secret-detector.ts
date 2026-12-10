@@ -9,7 +9,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*["\x27]?(?=[A-Za-z_\-./+]*\d)[A-Za-z0-9_\-./+]{16,}/i,
+  /\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*["']?(?=[A-Za-z_\-./+]*\d)[A-Za-z0-9_\-./+]{16,}/i,
 ];
 
 function containsSecret(text: string): boolean {
