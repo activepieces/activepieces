@@ -97,11 +97,11 @@ export const UseTemplateDialog = ({
     onSuccess: (flows) => {
       onOpenChange(false);
       if (flows.length === 1) {
-        toast.success(t('Flow created successfully'));
+        toast.success(t('Flow created'));
         navigate(`/flows/${flows[0].id}`);
       } else {
         toast.success(
-          t('{count} flows created successfully in a new folder', {
+          t('{count} flows created in a new folder', {
             count: flows.length,
           }),
         );
@@ -109,14 +109,14 @@ export const UseTemplateDialog = ({
       }
     },
     onError: (error) => {
-      toast.error(t('Failed to create flow from template'));
+      toast.error(t("Couldn't create the flow. Try again."));
       console.error('Error creating flow:', error);
     },
   });
 
   const handleConfirmUseTemplate = () => {
     if (!selectedProjectId) {
-      toast.error(t('Please select a project'));
+      toast.error(t('Choose a project first.'));
       return;
     }
     createFlow({ projectId: selectedProjectId, folderId: selectedFolderId });
@@ -139,7 +139,7 @@ export const UseTemplateDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Use Template')}</DialogTitle>
+          <DialogTitle>{t('Use template')}</DialogTitle>
           <DialogDescription>
             {hasMultipleFlows
               ? t(

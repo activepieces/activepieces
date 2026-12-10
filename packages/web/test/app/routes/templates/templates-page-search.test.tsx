@@ -55,6 +55,9 @@ vi.mock('@/features/flows', () => ({
     useStartFromScratch: () => ({ mutate: vi.fn(), isPending: false }),
   },
 }));
+vi.mock('@/app/components/project-layout/project-page-header', () => ({
+  ProjectPageHeader: () => null,
+}));
 vi.mock('@/app/routes/templates/category-filter-carousel', () => ({
   CategoryFilterCarousel: () => null,
 }));

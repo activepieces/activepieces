@@ -7,15 +7,16 @@ import {
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-import { PageHeader } from '@/components/custom/page-header';
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
 import { flowHooks } from '@/features/flows';
 import { templatesTelemetryApi, templatesHooks } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
+import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { AllCategoriesView } from './all-categories-view';
 import { CategoryFilterCarousel } from './category-filter-carousel';
@@ -24,13 +25,25 @@ import { SelectedCategoryView } from './selected-category-view';
 
 const TemplatesPage = () => {
   const navigate = useNavigate();
-  const { data: templateCategories } = templatesHooks.useTemplateCategories();
+  const location = useLocation();
   const { platform } = platformHooks.useCurrentPlatform();
   const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
-  const { templates, isLoading, search, setSearch, category, setCategory } =
-    templatesHooks.useTemplates(
-      isShowingOfficialTemplates ? TemplateType.OFFICIAL : TemplateType.CUSTOM,
-    );
+  const templateType = isShowingOfficialTemplates
+    ? TemplateType.OFFICIAL
+    : TemplateType.CUSTOM;
+  const { data: templateCategories } =
+    templatesHooks.useTemplateCategories(templateType);
+  const {
+    templates,
+    isLoading,
+    isLoadingError,
+    refetch,
+    clearFilters,
+    search,
+    setSearch,
+    category,
+    setCategory,
+  } = templatesHooks.useTemplates(templateType);
   const selectedCategory = category as string;
   const { mutate: createFlow, isPending: isCreateFlowPending } =
     flowHooks.useStartFromScratch(UncategorizedFolderId);
@@ -41,7 +54,9 @@ const TemplatesPage = () => {
 
   const handleTemplateSelect = useCallback(
     (template: Template) => {
-      navigate(`/templates/${template.id}`);
+      navigate(`/templates/${template.id}`, {
+        state: { templatesSearch: location.search },
+      });
       if (template.type === TemplateType.OFFICIAL) {
         templatesTelemetryApi.sendEvent({
           eventType: TemplateTelemetryEventType.VIEW,
@@ -49,7 +64,7 @@ const TemplatesPage = () => {
         });
       }
     },
-    [navigate],
+    [navigate, location.search],
   );
 
   const showAllCategories =
@@ -84,41 +99,40 @@ const TemplatesPage = () => {
   const hasTemplates = showAllCategories
     ? Object.keys(templatesByCategory).length > 0
     : templates && templates.length > 0;
-  const showCategoryTitleForOfficialTemplates =
-    isShowingOfficialTemplates && selectedCategory !== 'All';
+
+  const hasFilters = search.length > 0 || selectedCategory !== 'All';
 
   return (
-    <div>
-      <div>
-        <div className="sticky top-0 z-10 bg-gray-1">
-          <PageHeader
-            className="static"
-            title={
-              <>
-                <div className="flex flex-row w-full justify-between gap-1">
-                  <SearchInput
-                    data-testid="templates-search-input"
-                    value={search}
-                    onChange={handleSearchChange}
-                    placeholder={t('Search templates by name or description')}
-                  ></SearchInput>
-                  <div className="flex flex-row justify-end w-[50%]">
-                    <Button
-                      variant="outline"
-                      className="gap-2 h-full"
-                      onClick={() => createFlow()}
-                      disabled={isCreateFlowPending}
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('Start from scratch')}
-                    </Button>
-                  </div>
-                </div>
-              </>
-            }
-          ></PageHeader>
-
-          {isShowingOfficialTemplates && categories && (
+    <div className="flex flex-col pb-12">
+      <ProjectPageHeader
+        title={t('Templates')}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => createFlow()}
+            loading={isCreateFlowPending}
+          >
+            <Plus className="size-4" />
+            {t('Start from scratch')}
+          </Button>
+        }
+      />
+      <div
+        className={cn(
+          'flex flex-col gap-6 pt-2',
+          DASHBOARD_CONTENT_PADDING_X,
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="w-full max-w-80">
+            <SearchInput
+              data-testid="templates-search-input"
+              value={search}
+              onChange={handleSearchChange}
+              placeholder={t('Search templates')}
+            />
+          </div>
+          {categories.length > 1 && (
             <CategoryFilterCarousel
               categories={categories}
               selectedCategory={selectedCategory}
@@ -126,30 +140,36 @@ const TemplatesPage = () => {
             />
           )}
         </div>
-        <div className={DASHBOARD_CONTENT_PADDING_X}>
-          {!hasTemplates && !isLoading ? (
-            <EmptyTemplatesView />
-          ) : showAllCategories ? (
-            <AllCategoriesView
-              templatesByCategory={templatesByCategory}
-              categories={categories.filter(
-                (category) => templatesByCategory[category],
-              )}
-              onCategorySelect={setCategory}
-              onTemplateSelect={handleTemplateSelect}
-              isLoading={isLoading}
-              hideHeader={!isShowingOfficialTemplates}
-            />
-          ) : (
-            <SelectedCategoryView
-              category={selectedCategory}
-              templates={templates ?? []}
-              onTemplateSelect={handleTemplateSelect}
-              isLoading={isLoading}
-              showCategoryTitle={showCategoryTitleForOfficialTemplates}
-            />
-          )}
-        </div>
+        {isLoadingError ? (
+          <DataFetchErrorState
+            entity={t('templates')}
+            onRetry={() => refetch()}
+          />
+        ) : !hasTemplates && !isLoading ? (
+          <EmptyTemplatesView
+            hasFilters={hasFilters}
+            onClearFilters={clearFilters}
+          />
+        ) : showAllCategories ? (
+          <AllCategoriesView
+            templatesByCategory={templatesByCategory}
+            categories={categories.filter(
+              (category) => templatesByCategory[category],
+            )}
+            onCategorySelect={setCategory}
+            onTemplateSelect={handleTemplateSelect}
+            isLoading={isLoading}
+            hideHeader={!isShowingOfficialTemplates}
+          />
+        ) : (
+          <SelectedCategoryView
+            category={selectedCategory}
+            templates={templates ?? []}
+            onTemplateSelect={handleTemplateSelect}
+            isLoading={isLoading}
+            showCategoryTitle={false}
+          />
+        )}
       </div>
     </div>
   );

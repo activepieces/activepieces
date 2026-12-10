@@ -1,28 +1,45 @@
 import { t } from 'i18next';
-import { SearchX } from 'lucide-react';
+import { LayoutTemplate, SearchX } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
 
-export const EmptyTemplatesView = () => {
+export const EmptyTemplatesView = ({
+  hasFilters,
+  onClearFilters,
+}: {
+  hasFilters: boolean;
+  onClearFilters: () => void;
+}) => {
   return (
     <Empty className="min-h-[300px]">
       <EmptyHeader className="max-w-xl">
         <EmptyMedia variant="icon">
-          <SearchX />
+          {hasFilters ? <SearchX /> : <LayoutTemplate />}
         </EmptyMedia>
-        <EmptyTitle>{t('No templates found')}</EmptyTitle>
+        <EmptyTitle>
+          {hasFilters ? t('No templates found') : t('No templates yet')}
+        </EmptyTitle>
         <EmptyDescription>
-          {t(
-            'No templates match your search criteria. Try adjusting your search terms.',
-          )}
+          {hasFilters
+            ? t('No template matches this search or category.')
+            : t('Templates your admin publishes show up here.')}
         </EmptyDescription>
       </EmptyHeader>
+      {hasFilters && (
+        <EmptyContent>
+          <Button variant="outline" onClick={onClearFilters}>
+            {t('Clear filters')}
+          </Button>
+        </EmptyContent>
+      )}
     </Empty>
   );
 };

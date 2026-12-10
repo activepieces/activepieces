@@ -39,8 +39,8 @@ export const CategorySection = React.memo(
           }}
           className="w-full"
         >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-medium">{category}</h2>
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <h2 className="text-base font-semibold text-gray-12">{category}</h2>
             <div className="flex items-center">
               <Button
                 variant="ghost"

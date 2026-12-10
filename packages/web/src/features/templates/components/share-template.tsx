@@ -94,7 +94,7 @@ const TemplateViewer = ({ template }: { template: Template }) => {
           </div>
           <div className="flex items-center justify-end pt-2">
             <Button loading={isPending} onClick={handleUseTemplate} size="lg">
-              {t('Use Template')}
+              {t('Use template')}
             </Button>
           </div>
         </CardContent>

@@ -9,17 +9,15 @@ import {
 } from '@activepieces/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 import { t } from 'i18next';
-import { ArrowLeft, ArrowRight, Link, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Link, ExternalLink } from 'lucide-react';
 import { useMemo, useState, useRef, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { FlowCanvas } from '@/app/builder/flow-canvas';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
-import { TagWithBright } from '@/components/custom/tag-with-bright';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
@@ -115,132 +113,120 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
       value: `${window.location.origin}/templates/${template.id}`,
     });
 
+  const backTo = `/templates${templatesSearchFrom(location.state)}`;
+  const hasManyFlows = (template.flows?.length ?? 0) > 1;
+  const tagTitles = (template.tags ?? []).map((tag) => tag.title);
+
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden absolute inset-0">
+    <div className="absolute inset-0 flex w-full flex-col overflow-hidden">
       {template.type !== TemplateType.SHARED && (
-        <div className="border-b py-4 px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/templates')}
-              className="flex items-center gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="text-sm font-medium whitespace-nowrap">
-                {t('All Templates')}
-              </span>
-            </Button>
-          </div>
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-6 px-6 py-3 max-sm:px-4">
+          <Button variant="ghost" size="sm" asChild>
+            <RouterLink to={backTo}>
+              <ArrowLeft className="size-4" />
+              {t('Templates')}
+            </RouterLink>
+          </Button>
           <Button variant="outline" size="sm" onClick={handleShare}>
-            <Link className="w-4 h-4" />
-            {t('Share')}
+            <Link className="size-4" />
+            {t('Copy link')}
           </Button>
         </div>
       )}
-      <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] h-full w-full overflow-hidden">
-          <ScrollArea className="h-full w-full">
-            <div className="flex flex-col gap-4 px-6 mt-6 min-w-0">
-              <span className="text-xl font-medium">{template.name}</span>
+      <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+        <div className="grid w-full grid-cols-1 lg:h-full lg:grid-cols-[minmax(360px,2fr)_3fr]">
+          <div className="flex min-w-0 flex-col gap-8 px-6 py-6 max-sm:px-4 lg:overflow-y-auto">
+            <div className="flex flex-col gap-2">
+              <h1 className="text-xl font-semibold tracking-tight text-gray-12 text-balance">
+                {template.name}
+              </h1>
+              {template.summary && (
+                <p className="text-sm text-gray-11 text-pretty">
+                  {template.summary}
+                </p>
+              )}
+              <p className="text-xs text-gray-11">
+                {[
+                  template.author,
+                  formatUtils.formatDate(new Date(template.created)),
+                  ...tagTitles,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
 
-              {!isNil(template.tags) && template.tags.length > 0 && (
-                <div className="flex gap-2 flex-wrap min-w-0">
-                  {template.tags.map((tag, index) => (
-                    <TagWithBright
-                      index={index}
+            <div className="flex flex-col gap-2">
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={handleUseTemplate}
+                data-testid="use-template-button"
+              >
+                {t('Use template')}
+              </Button>
+              {template.type !== TemplateType.SHARED && template.blogUrl && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleUseWithGuide}
+                >
+                  {t('Open setup guide')}
+                  <ExternalLink className="size-4" />
+                </Button>
+              )}
+            </div>
+
+            {template.description && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold text-gray-12">
+                  {t('What it does')}
+                </h2>
+                <p className="text-sm leading-relaxed text-gray-11 whitespace-pre-line text-pretty">
+                  {template.description}
+                </p>
+              </section>
+            )}
+
+            {template.pieces.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold text-gray-12">
+                  {t('Apps used')}
+                </h2>
+                <ul className="flex flex-col divide-y divide-gray-6 border-y border-gray-6">
+                  {template.pieces.map((pieceName: string) => (
+                    <PieceCard key={pieceName} pieceName={pieceName} />
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {hasManyFlows && template.flows && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold text-gray-12">
+                  {t('{count, plural, =1 {1 flow} other {# flows}} included', {
+                    count: template.flows.length,
+                  })}
+                </h2>
+                <div className="flex flex-col gap-2">
+                  {template.flows.map((flow, index) => (
+                    <FlowCard
                       key={index}
-                      prefix={t('Save')}
-                      title={tag.title}
-                      color={tag.color}
-                      size="sm"
+                      flow={flow}
+                      isSelected={selectedFlowIndex === index}
+                      onClick={() => setSelectedFlowIndex(index)}
                     />
                   ))}
                 </div>
-              )}
+              </section>
+            )}
+          </div>
 
-              <div className="flex flex-col gap-8 min-w-0">
-                <div className="flex flex-row justify-center gap-3 min-w-0">
-                  <Button onClick={handleUseTemplate} className="flex-1">
-                    {t('Use Template')}
-                    <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                  {template.type !== TemplateType.SHARED && (
-                    <Button
-                      variant="outline"
-                      onClick={handleUseWithGuide}
-                      className="flex-1"
-                    >
-                      {t('Setup guide')}
-                      <ExternalLink className="w-4 h-4 ml-2" />
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">
-                    {t('About this template')}
-                  </span>
-                  <p className="text-sm text-gray-11 leading-relaxed">
-                    {template.description}
-                  </p>
-                </div>
-
-                {template.flows && (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">
-                      {t("What's included?")}
-                    </span>
-
-                    <div className="grid grid-cols-1 gap-3">
-                      {template.flows.map((flow, index) => (
-                        <FlowCard
-                          key={index}
-                          flow={flow}
-                          isSelected={selectedFlowIndex === index}
-                          singleFlow={
-                            !(
-                              template &&
-                              template.flows &&
-                              template.flows.length > 1
-                            )
-                          }
-                          onClick={() => setSelectedFlowIndex(index)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">
-                    {t('Used Pieces')}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {template.pieces.map((pieceName: string, index: number) => (
-                      <PieceCard key={index} pieceName={pieceName} />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 text-xs">
-                  <span>{t('By')}</span>
-                  <span className="font-medium">{template.author}</span>
-                  <span>•</span>
-                  <span>
-                    {formatUtils.formatDate(new Date(template.created))}
-                  </span>
-                </div>
-
-                <div className="mb-12" />
-              </div>
-            </div>
-          </ScrollArea>
-
-          {/* The notch is not beside this pane: drop the shell clearance. */}
           <div
             ref={canvasContainerRef}
-            className="bg-gray-2 h-full w-full relative overflow-hidden border-l [--notch-clearance:initial]"
+            aria-label={t('Flow preview')}
+            className="relative h-[420px] w-full overflow-hidden border-t border-gray-6 bg-gray-2 [--notch-clearance:initial] lg:h-full lg:border-t-0 lg:border-l"
           >
             {mockFlow && renderKey > 0 ? (
               <div key={renderKey} className="h-full w-full">
@@ -268,10 +254,8 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
                   </BuilderStateProvider>
                 </ReactFlowProvider>
               </div>
-            ) : mockFlow ? (
-              <div className="text-gray-11 text-sm flex items-center justify-center h-full" />
-            ) : (
-              <div className="text-gray-11 text-sm flex items-center justify-center h-full">
+            ) : mockFlow ? null : (
+              <div className="flex h-full items-center justify-center text-sm text-gray-11">
                 {t('No flow preview available')}
               </div>
             )}
@@ -290,3 +274,15 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
 };
 
 export { TemplateDetailsPage };
+
+function templatesSearchFrom(state: unknown): string {
+  if (
+    typeof state === 'object' &&
+    state !== null &&
+    'templatesSearch' in state &&
+    typeof state.templatesSearch === 'string'
+  ) {
+    return state.templatesSearch;
+  }
+  return '';
+}

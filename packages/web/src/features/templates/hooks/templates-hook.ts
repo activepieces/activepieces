@@ -15,10 +15,16 @@ import { runEach, RunEachResult } from '@/lib/run-each';
 import { templatesApi } from '../api/templates-api';
 
 export const templatesHooks = {
-  useTemplateCategories: () => {
+  useTemplateCategories: (type: TemplateType = TemplateType.OFFICIAL) => {
     return useQuery<string[], Error>({
-      queryKey: ['template', 'categories'],
+      queryKey: ['template', 'categories', type],
       queryFn: async () => {
+        if (type !== TemplateType.OFFICIAL) {
+          const all = await templatesApi.list({ type });
+          return [
+            ...new Set(all.data.flatMap((template) => template.categories ?? [])),
+          ].sort((a, b) => a.localeCompare(b));
+        }
         const result = await templatesApi.getCategories();
         return (result?.value ?? []) as string[];
       },
@@ -41,7 +47,12 @@ export const templatesHooks = {
 
     const [debouncedSearch] = useDebounce(search, 300);
 
-    const { data: templates, isLoading } = useQuery<Template[], Error>({
+    const {
+      data: templates,
+      isLoading,
+      isLoadingError,
+      refetch,
+    } = useQuery<Template[], Error>({
       queryKey: ['templates', debouncedSearch, category],
       queryFn: async () => {
         const templates = await templatesApi.list({
@@ -78,9 +89,21 @@ export const templatesHooks = {
       });
     };
 
+    const clearFilters = () => {
+      setSearchParams((prev) => {
+        const params = new URLSearchParams(prev);
+        params.delete('search');
+        params.delete('category');
+        return params;
+      });
+    };
+
     return {
       templates,
       isLoading,
+      isLoadingError,
+      refetch,
+      clearFilters,
       search,
       setSearch,
       category: category || 'All',

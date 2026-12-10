@@ -1,73 +1,6 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { t } from 'i18next';
 
-import { Button } from '@/components/ui/button';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-  useCarousel,
-} from '@/components/ui/carousel';
-import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
-
-type CategoryFilterCarouselProps = {
-  categories: string[];
-  selectedCategory: string;
-  onCategorySelect: (category: string) => void;
-  className?: string;
-};
-
-const CarouselContentWithButtons = ({
-  className,
-  categories,
-  selectedCategory,
-  onCategorySelect,
-}: CategoryFilterCarouselProps) => {
-  const { canScrollNext, canScrollPrev } = useCarousel();
-
-  return (
-    <div
-      className={`relative my-4 transition-[padding] duration-200 py-3 border-b border-t `}
-      style={{
-        paddingLeft: canScrollPrev ? '3rem' : '0',
-        paddingRight: canScrollNext ? '3rem' : '0',
-      }}
-    >
-      <CarouselContent className={cn('gap-3', className)}>
-        {categories.map((category) => {
-          const isSelected = selectedCategory === category;
-          return (
-            <CarouselItem key={category} className="basis-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onCategorySelect(category)}
-                className={`whitespace-nowrap transition-colors ${
-                  isSelected
-                    ? 'bg-gray-12 text-gray-1 border-gray-12 hover:!bg-gray-12 hover:!text-gray-1'
-                    : 'bg-transparent hover:!bg-gray-4 hover:!text-gray-12 border-none'
-                }`}
-              >
-                {category}
-              </Button>
-            </CarouselItem>
-          );
-        })}
-      </CarouselContent>
-      {canScrollPrev && (
-        <CarouselPrevious variant="ghost" className="left-0 z-10">
-          <ChevronLeft className="h-4 w-4" />
-        </CarouselPrevious>
-      )}
-      {canScrollNext && (
-        <CarouselNext variant="ghost" className="right-0 z-10">
-          <ChevronRight className="h-4 w-4" />
-        </CarouselNext>
-      )}
-    </div>
-  );
-};
+import { cn } from '@/lib/utils';
 
 export const CategoryFilterCarousel = ({
   categories,
@@ -75,19 +8,34 @@ export const CategoryFilterCarousel = ({
   onCategorySelect,
 }: CategoryFilterCarouselProps) => {
   return (
-    <Carousel
-      opts={{
-        align: 'start',
-        loop: false,
-      }}
-      className="w-full"
+    <div
+      role="group"
+      aria-label={t('Categories')}
+      className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
     >
-      <CarouselContentWithButtons
-        className={DASHBOARD_CONTENT_PADDING_X}
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={onCategorySelect}
-      />
-    </Carousel>
+      {categories.map((category) => {
+        const isSelected = selectedCategory === category;
+        return (
+          <button
+            key={category}
+            type="button"
+            aria-pressed={isSelected}
+            onClick={() => onCategorySelect(category)}
+            className={cn(
+              'flex h-8 shrink-0 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap text-gray-11 outline-none transition-colors duration-(--dur-micro) ease-(--ease-ap-out) hover:bg-gray-3 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9',
+              isSelected && 'bg-gray-5 text-gray-12 hover:bg-gray-5',
+            )}
+          >
+            {category === 'All' ? t('All') : category}
+          </button>
+        );
+      })}
+    </div>
   );
+};
+
+type CategoryFilterCarouselProps = {
+  categories: string[];
+  selectedCategory: string;
+  onCategorySelect: (category: string) => void;
 };
