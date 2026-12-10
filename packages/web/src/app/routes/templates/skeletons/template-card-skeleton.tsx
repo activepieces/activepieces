@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export const TemplateCardSkeleton = (_props: TemplateCardSkeletonProps) => {
   return (
-    <div className="flex min-h-44 w-full flex-col gap-3 rounded-xl border border-gray-6 p-4">
+    <div className="flex w-full flex-col gap-3 rounded-xl border sm:min-h-44 border-gray-6 p-4">
       <div className="flex h-8 items-center gap-1">
         <Skeleton className="size-[25px] rounded-md" />
         <Skeleton className="size-[25px] rounded-md" />

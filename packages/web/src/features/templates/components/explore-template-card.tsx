@@ -12,7 +12,7 @@ export const ExploreTemplateCard = React.memo(
     return (
       <div
         data-testid="template-card"
-        className="relative flex h-full min-h-44 w-full flex-col gap-3 rounded-xl border border-gray-6 bg-panel p-4 transition-colors duration-(--dur-micro) ease-(--ease-ap-out) has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-gray-9 hover:bg-gray-2"
+        className="relative flex h-full w-full sm:min-h-44 flex-col gap-3 rounded-xl border border-gray-6 bg-panel p-4 transition-colors duration-(--dur-micro) ease-(--ease-ap-out) has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-gray-9 hover:bg-gray-2"
       >
         <div className="flex h-8 items-center">
           {trigger && (

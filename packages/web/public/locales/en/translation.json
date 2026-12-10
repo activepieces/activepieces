@@ -4913,7 +4913,6 @@
   "Categories": "Categories",
   "No templates yet": "No templates yet",
   "No template matches this search or category.": "No template matches this search or category.",
-  "Templates your admin publishes show up here.": "Templates your admin publishes show up here.",
   "Copy link": "Copy link",
   "Use template": "Use template",
   "Open setup guide": "Open setup guide",
@@ -4989,5 +4988,6 @@
   "Next, you sign in or create your account.": "Next, you sign in or create your account.",
   "{count} flows created in a new folder": "{count} flows created in a new folder",
   "Couldn't create the flow. Try again.": "Couldn't create the flow. Try again.",
-  "Choose a project first.": "Choose a project first."
+  "Choose a project first.": "Choose a project first.",
+  "Templates show up here once they're published.": "Templates show up here once they're published."
 }

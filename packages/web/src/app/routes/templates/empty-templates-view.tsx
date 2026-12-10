@@ -30,7 +30,7 @@ export const EmptyTemplatesView = ({
         <EmptyDescription>
           {hasFilters
             ? t('No template matches this search or category.')
-            : t('Templates your admin publishes show up here.')}
+            : t("Templates show up here once they're published.")}
         </EmptyDescription>
       </EmptyHeader>
       {hasFilters && (
