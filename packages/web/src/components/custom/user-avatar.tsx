@@ -42,7 +42,12 @@ export function UserAvatar({
       style={{ width: size, height: size }}
     />
   ) : (
-    <GeneratedAvatar email={email} size={size} className={className} />
+    <GeneratedAvatar
+      name={name}
+      email={email}
+      size={size}
+      className={className}
+    />
   );
 
   if (disableTooltip) {
@@ -67,10 +72,12 @@ export function UserAvatar({
 }
 
 function GeneratedAvatar({
+  name,
   email,
   size,
   className,
 }: {
+  name: string;
   email: string;
   size: number;
   className?: string;
@@ -82,6 +89,7 @@ function GeneratedAvatar({
       size={size}
       colors={colors}
       variant="beam"
+      aria-label={name}
       square
       className={cn('rounded-full', className)}
     />

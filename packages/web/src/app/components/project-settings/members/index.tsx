@@ -179,37 +179,39 @@ export const MembersSettings = () => {
         </PermissionNeededTooltip>
       </div>
       <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none!">
-      <DataTable
-        columns={columns}
-        getRowId={(row) => `${row.type}-${row.id}`}
-        page={{
-          data: filteredData,
-          next: null,
-          previous: null,
-        }}
-        isLoading={
-          projectMembersIsPending ||
-          invitationsIsPending ||
-          platformInvitationsIsPending ||
-          platformUsersIsPending
-        }
-        isError={
-          projectMembersFailed ||
-          invitationsFailed ||
-          platformInvitationsFailed ||
-          platformUsersFailed
-        }
-        errorStateEntity={t('members')}
-        onRetry={refetch}
-        hidePagination={true}
-        emptyStateTextTitle={
-          filterValue ? t('No members match this search') : t('No members yet')
-        }
-        emptyStateTextDescription={
-          filterValue ? '' : t('Invite members to work on this project.')
-        }
-        emptyStateIcon={<Users />}
-      />
+        <DataTable
+          columns={columns}
+          getRowId={(row) => `${row.type}-${row.id}`}
+          page={{
+            data: filteredData,
+            next: null,
+            previous: null,
+          }}
+          isLoading={
+            projectMembersIsPending ||
+            invitationsIsPending ||
+            platformInvitationsIsPending ||
+            platformUsersIsPending
+          }
+          isError={
+            projectMembersFailed ||
+            invitationsFailed ||
+            platformInvitationsFailed ||
+            platformUsersFailed
+          }
+          errorStateEntity={t('members')}
+          onRetry={refetch}
+          hidePagination={true}
+          emptyStateTextTitle={
+            filterValue
+              ? t('No members match this search')
+              : t('No members yet')
+          }
+          emptyStateTextDescription={
+            filterValue ? '' : t('Invite members to work on this project.')
+          }
+          emptyStateIcon={<Users />}
+        />
       </div>
       <InviteUserDialog
         open={inviteOpen}

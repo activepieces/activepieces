@@ -46,7 +46,7 @@ const ProjectReleasesPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const { checkAccess } = useAuthorization();
+  const { checkAccess, isFetchingProjectRole } = useAuthorization();
   const canWrite = checkAccess(Permission.WRITE_PROJECT_RELEASE);
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limit = searchParams.get(LIMIT_QUERY_PARAM)
@@ -202,6 +202,8 @@ const ProjectReleasesPage = () => {
           </>
         }
       />
+      {!isFetchingProjectRole && (
+        <>
       {!canWrite && <ViewOnlyNote className="px-4 pb-2" />}
       <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none! max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
         <DataTable
@@ -219,6 +221,8 @@ const ProjectReleasesPage = () => {
           onRowClick={(row) => navigate(`/releases/${row.id}`)}
         />
       </div>
+        </>
+      )}
       {dialogs}
     </div>
   );

@@ -259,7 +259,9 @@ describe('InviteUserDialog counts after a partial invite', () => {
 
     await submitEmails(['a@acme.com', 'b@acme.com']);
     await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(2));
-    fireEvent.click(await screen.findByRole('button', { name: 'Invite members' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Invite members' }),
+    );
     await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(3));
 
     await vi.waitFor(() =>

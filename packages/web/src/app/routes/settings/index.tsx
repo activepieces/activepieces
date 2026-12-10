@@ -49,10 +49,7 @@ export function ProjectSettingsPage() {
           DASHBOARD_CONTENT_PADDING_X,
         )}
       >
-        <nav
-          aria-label={t('Settings')}
-          className="w-48 shrink-0 max-md:w-auto"
-        >
+        <nav aria-label={t('Settings')} className="w-48 shrink-0 max-md:w-auto">
           <ul className="flex flex-col gap-0.5 max-md:flex-row max-md:flex-wrap">
             {sections.map((item) => (
               <li key={item.id} className="shrink-0">

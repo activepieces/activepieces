@@ -452,10 +452,7 @@ export const membersTableColumns = ({
     header: ({ column }) => <DataTableColumnHeader column={column} title="" />,
     cell: ({ row }) => {
       return (
-        <div
-          className="flex justify-end"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
           <ActionsCell row={row} refetch={refetch} />
         </div>
       );

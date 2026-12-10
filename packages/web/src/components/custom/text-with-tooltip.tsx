@@ -69,7 +69,10 @@ export const TextWithTooltip = ({
     <TooltipProvider>
       <Tooltip delayDuration={delayDuration}>
         <TooltipTrigger asChild>{childWithRef}</TooltipTrigger>
-        <TooltipContent className="max-w-md wrap-break-word whitespace-normal">
+        <TooltipContent
+          collisionPadding={8}
+          className="max-w-[min(28rem,calc(100vw-1rem))] wrap-break-word whitespace-normal"
+        >
           <p>{tooltipMessage}</p>
         </TooltipContent>
       </Tooltip>

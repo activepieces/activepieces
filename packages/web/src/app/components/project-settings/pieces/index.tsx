@@ -115,25 +115,25 @@ const PiecesSettings = () => {
         </Alert>
       )}
       <div className="max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
-      <DataTable
-        emptyStateTextTitle={t('No apps found')}
-        emptyStateTextDescription={t(
-          'Ask an admin to add apps to this project.',
-        )}
-        emptyStateIcon={<Package />}
-        columns={columns}
-        customFilters={customFilters}
-        page={{
-          data: pieces ?? [],
-          next: null,
-          previous: null,
-        }}
-        isLoading={isLoading}
-        isError={isError}
-        errorStateEntity={t('apps')}
-        onRetry={refetch}
-        hidePagination={true}
-      />
+        <DataTable
+          emptyStateTextTitle={t('No apps found')}
+          emptyStateTextDescription={t(
+            'Ask an admin to add apps to this project.',
+          )}
+          emptyStateIcon={<Package />}
+          columns={columns}
+          customFilters={customFilters}
+          page={{
+            data: pieces ?? [],
+            next: null,
+            previous: null,
+          }}
+          isLoading={isLoading}
+          isError={isError}
+          errorStateEntity={t('apps')}
+          onRetry={refetch}
+          hidePagination={true}
+        />
       </div>
     </div>
   );
