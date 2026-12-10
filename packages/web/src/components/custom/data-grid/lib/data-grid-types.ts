@@ -6,6 +6,7 @@ import type {
 import type * as React from 'react';
 
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import type { DataGridHistoryEntry } from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 
 export type RowHeightValue = 'short' | 'auto';
 
@@ -55,6 +56,7 @@ export interface CellEditorProps {
   value: unknown;
   pendingChar: string | null;
   onCommit: (value: unknown) => void;
+  onChange: (value: unknown) => void;
 }
 
 export interface CellPosition {
@@ -72,7 +74,6 @@ export interface StartEditingOptions {
 
 export interface StopEditingOptions {
   direction?: NavigationDirection;
-  moveToNextRow?: boolean;
 }
 
 export interface CellUpdate {
@@ -82,7 +83,7 @@ export interface CellUpdate {
 }
 
 export interface UpdateCellsOptions {
-  history?: boolean;
+  addsHistoryEntry?: boolean;
 }
 
 export interface CellChange {
@@ -106,6 +107,8 @@ export interface DataChangeDetails<TData = unknown> {
   changes: CellChange[];
   addedRows: TData[];
   removedRows: TData[];
+  historyEntry: DataGridHistoryEntry | null;
+  mergesIntoLastEntry: boolean;
 }
 
 export interface AddRowsOptions {

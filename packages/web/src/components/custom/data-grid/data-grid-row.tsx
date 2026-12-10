@@ -23,6 +23,7 @@ import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-gr
 import { dataGridSelection } from '@/components/custom/data-grid/lib/data-grid-selection';
 import type {
   OnScreenColumns,
+  PinnedLayout,
   RowHeightValue,
 } from '@/components/custom/data-grid/lib/data-grid-types';
 import { cn } from '@/lib/utils';
@@ -237,6 +238,8 @@ function DataGridRowContent<TData extends RowData>({
                   !isSelectColumn && columnIndex !== visibleCells.length - 1
                 }
                 showBottomBorder={isSelectColumn}
+                pinned={pinned}
+                pinnedOffset={pinnedOffset}
               />
             );
           }
@@ -270,7 +273,8 @@ function useDataGridRowContext() {
   return context;
 }
 
-interface DataGridNonSelectableCellProps<TData extends RowData> {
+interface DataGridNonSelectableCellProps<TData extends RowData>
+  extends PinnedLayout {
   cell: Cell<DataGridFeatures, TData>;
   columnIndex: number;
   width: string;
@@ -292,6 +296,8 @@ function DataGridNonSelectableCellImpl<TData extends RowData>({
   isRowSelected,
   showEndBorder,
   showBottomBorder,
+  pinned,
+  pinnedOffset,
 }: DataGridNonSelectableCellProps<TData>) {
   'use no memo';
   const onFocus = React.useCallback(() => {
@@ -338,8 +344,8 @@ function DataGridNonSelectableCellImpl<TData extends RowData>({
       })}
       style={dataGridColumnLayout.getCellLayoutStyle({
         width,
-        pinned: false,
-        pinnedOffset: '0px',
+        pinned,
+        pinnedOffset,
       })}
     >
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -355,8 +361,8 @@ export function DataGridPlaceholderRows<TData extends RowData>({
   count: number;
   onRowAdd: () => void;
 }) {
-  const columns = table
-    .getVisibleLeafColumns()
+  const columns = dataGridColumnLayout
+    .getColumnsInScreenOrder(table)
     .filter((column) => !column.columnDef.meta?.hideCells);
   const labelColumnId = columns.find((column) => column.id !== 'select')?.id;
   return (

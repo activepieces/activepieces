@@ -268,8 +268,15 @@ function useDataGridTable<TData extends RowData>({
       colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
     }
     return colSizes;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the table is stable, so its columns and sizing state invalidate the sizes
-  }, [columns, table.state.columnResizing, table.state.columnSizing]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the table is stable, so its columns and layout state invalidate the sizes
+  }, [
+    columns,
+    table.state.columnOrder,
+    table.state.columnPinning,
+    table.state.columnResizing,
+    table.state.columnSizing,
+    table.state.columnVisibility,
+  ]);
 
   return { table, columnSizeVars };
 }

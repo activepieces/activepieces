@@ -352,8 +352,8 @@ function DataGridLoadingRow<TData extends RowData>({
       className="absolute flex w-full"
       style={{ height: `${height}px`, transform: `translateY(${top}px)` }}
     >
-      {table
-        .getVisibleLeafColumns()
+      {dataGridColumnLayout
+        .getColumnsInScreenOrder(table)
         .filter((column) => !column.columnDef.meta?.hideCells)
         .map((column) => (
           <div

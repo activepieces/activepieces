@@ -64,6 +64,7 @@ function useDataGridFocus<TData extends RowData>({
         dataGridDom.scrollCellIntoView({
           container,
           targetCell: cellElement,
+          table: currentTable,
           viewportOffset: VIEWPORT_OFFSET,
         });
       }

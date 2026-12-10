@@ -13,7 +13,6 @@ import type {
   PasteCellsOptions,
 } from '@/components/custom/data-grid/lib/features/data-grid-feature-types';
 import { dataGridFeatureUtils } from '@/components/custom/data-grid/lib/features/data-grid-feature-utils';
-import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history';
 import { pasteCells } from '@/components/custom/data-grid/lib/features/data-grid-paste';
 
 const dataGridClipboardFeature: TableFeature = {
@@ -58,7 +57,7 @@ async function cutSelectedCells(table: DataGridInstance) {
   );
   if (cutCells.length > 0) {
     const store = dataGridCellUpdateStore.getCellUpdateStore(table);
-    dataGridHistoryEntries.endLastHistoryEntry(table);
+    dataGridCellUpdateStore.endLastHistoryEntry(table);
     dataGridCellUpdates.runWithReason(table, 'edit', () => {
       dataGridCellUpdates.updateEditableCells(
         table,
@@ -72,7 +71,7 @@ async function cutSelectedCells(table: DataGridInstance) {
       );
       dataGridCellUpdates.commitCellUpdates(table, store);
     });
-    dataGridHistoryEntries.endLastHistoryEntry(table);
+    dataGridCellUpdateStore.endLastHistoryEntry(table);
   }
 }
 
@@ -114,15 +113,17 @@ function serializeCellRange(
   bound: ReturnType<DataGridInstance['getCellSelectionBounds']>[number],
 ) {
   const columnIndexes = table.getCellSelectionColumnIndexes();
-  const columns = table.getVisibleLeafColumns().filter((column) => {
-    const columnIndex = columnIndexes[column.id];
-    return (
-      dataGridColumnLayout.getIsSelectableColumn(column) &&
-      columnIndex !== undefined &&
-      columnIndex >= bound.minColumnIndex &&
-      columnIndex <= bound.maxColumnIndex
-    );
-  });
+  const columns = dataGridColumnLayout
+    .getColumnsInScreenOrder(table)
+    .filter((column) => {
+      const columnIndex = columnIndexes[column.id];
+      return (
+        dataGridColumnLayout.getIsSelectableColumn(column) &&
+        columnIndex !== undefined &&
+        columnIndex >= bound.minColumnIndex &&
+        columnIndex <= bound.maxColumnIndex
+      );
+    });
   const rows = table
     .getRowModel()
     .rows.slice(bound.minRowIndex, bound.maxRowIndex + 1);
