@@ -58,7 +58,7 @@ export function UserAvatar({
     <Tooltip>
       <TooltipTrigger asChild>
         <div
-          className={cn('rounded-full ring-1 ring-gray-6', {
+          className={cn('shrink-0 rounded-full ring-1 ring-gray-6', {
             'ring-0': withoutBorder,
           })}
           style={{ width: size, height: size }}
