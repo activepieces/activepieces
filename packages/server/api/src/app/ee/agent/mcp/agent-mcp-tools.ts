@@ -91,7 +91,7 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                 }))
                 if (error) {
                     if (isNil(conversationId)) {
-                        await service.deleteConversation({ id: conversation.id, platformId: caller.platformId, userId: caller.userId })
+                        await tryCatch(() => service.deleteConversation({ id: conversation.id, platformId: caller.platformId, userId: caller.userId }))
                     }
                     throw error
                 }
@@ -111,7 +111,7 @@ function getAgentRunTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
     return {
         title: 'ap_get_agent_run',
         permission: Permission.READ_AGENT,
-        description: 'Check an agent run started with ap_run_agent: returns "queued", "running", "needs_input", "done" with the agent\'s reply, or a final "error", "ended" (stopped without a reply) "superseded" (a newer message replaced the run) or "not_found" (no such run in this conversation). Pass the conversationId, runId and priorMessages that ap_run_agent returned.',
+        description: 'Check an agent run started with ap_run_agent: returns "queued", "running", "needs_input", "done" with the agent\'s reply, or a final "error", "ended" (stopped without a reply), "superseded" (a newer message replaced the run) or "not_found" (no such run in this conversation). Pass the conversationId, runId and priorMessages that ap_run_agent returned.',
         inputSchema: getAgentRunInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
@@ -189,7 +189,7 @@ const FETCH_LIMIT = 100
 const FINAL_STATE_MESSAGES = {
     ended: 'The agent stopped without a reply.',
     superseded: 'A newer message in this conversation replaced this run.',
-    not_found: 'No run with this runId was found in this conversation. Check the runId that ap_run_agent returned.',
+    not_found: 'No record of this run was found. It may have been replaced before it started, or be older than 24 hours. Call ap_run_agent again or check the conversation in the app.',
 }
 const RUN_WAIT_SECONDS = 50
 
