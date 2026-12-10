@@ -133,6 +133,7 @@ function VariablesPage() {
   >[] = [
     {
       accessorKey: 'name',
+      size: 480,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Name')} />
       ),
