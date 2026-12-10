@@ -13,10 +13,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
-import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
+import { useAgentsAvailable } from '@/features/agents';
+import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
+import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { AutomationsFilters } from '@/features/automations/components/automations-filters';
 import { AutomationsPagination } from '@/features/automations/components/automations-pagination';
@@ -54,13 +57,7 @@ import {
   FolderView,
   ListItem,
 } from '@/features/automations/lib/types';
-import {
-  automationsUtils,
-  DEFAULT_PAGE_SIZE,
-} from '@/features/automations/lib/utils';
-import { useAgentsAvailable } from '@/features/agents';
-import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
-import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
+import { DEFAULT_PAGE_SIZE } from '@/features/automations/lib/utils';
 import { appConnectionsQueries } from '@/features/connections';
 import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
 import { piecesHooks } from '@/features/pieces';
@@ -109,9 +106,7 @@ const AutomationsPageContent = ({
   const foldersEnabled = !embedState.hideFolders;
 
   const { checkAccess } = useAuthorization();
-  const canWrite = checkAccess(
-    WRITE_PERMISSION[kind],
-  );
+  const canWrite = checkAccess(WRITE_PERMISSION[kind]);
   const copy = pageCopy(kind);
   const canWriteFolder = checkAccess(Permission.WRITE_FOLDER);
   const canReadRuns = checkAccess(Permission.READ_RUN);
@@ -267,8 +262,7 @@ const AutomationsPageContent = ({
   const selectedCount = selection.selectedItems.size;
   const selectedItems = [...selection.selectedItems.values()];
   const enabledSelectedCount = selectedItems.filter(
-    (item) =>
-      item.type === 'flow' && item.data.status === FlowStatus.ENABLED,
+    (item) => item.type === 'flow' && item.data.status === FlowStatus.ENABLED,
   ).length;
 
   const railProps = {
@@ -546,7 +540,9 @@ const AutomationsPageContent = ({
               ? t(
                   'The flow, its versions and its run history are deleted. This can’t be undone.',
                 )
-              : t('The table and all its rows are deleted. This can’t be undone.')
+              : t(
+                  'The table and all its rows are deleted. This can’t be undone.',
+                )
           }
           buttonText={
             itemToDelete.type === 'flow' ? t('Delete flow') : t('Delete table')
@@ -663,7 +659,9 @@ function pageCopy(kind: AutomationsKind) {
         noMatches: t('No tables match this search'),
         starHint: t('Star a table to keep it here.'),
         allInFolders: t('Every table is in a folder'),
-        bulkDeleteBody: t('All their rows are deleted too. This can’t be undone.'),
+        bulkDeleteBody: t(
+          'All their rows are deleted too. This can’t be undone.',
+        ),
       };
     case 'agent':
       return {

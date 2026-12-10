@@ -28,9 +28,9 @@ import {
 import { ChangeOwnerDialog } from '@/features/flows/components/change-owner-dialog';
 import { ShareTemplateDialog } from '@/features/flows/components/share-template-dialog';
 import { projectMembersHooks } from '@/features/members';
-import { projectCollectionUtils } from '@/features/projects';
 import { PublishedNeededTooltip } from '@/features/project-releases/components/published-tooltip';
 import { PushToGitDialog } from '@/features/project-releases/components/push-to-git-dialog';
+import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 
 import { ListItem } from '../lib/types';
@@ -72,8 +72,7 @@ export const ItemActionsMenu = ({
     item.type === 'table' ||
     (item.type === 'flow' && !embedState.hideExportAndImportFlow);
   const showFlowExtras = item.type === 'flow' && !embedState.isEmbedded;
-  const showChangeOwner =
-    showFlowExtras && (projectMembers?.length ?? 0) > 0;
+  const showChangeOwner = showFlowExtras && (projectMembers?.length ?? 0) > 0;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>

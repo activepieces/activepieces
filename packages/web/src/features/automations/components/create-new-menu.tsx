@@ -66,9 +66,7 @@ export const CreateNewMenu = ({
             <ChevronDown />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>
-          {deniedLabel(kind)}
-        </TooltipContent>
+        <TooltipContent>{deniedLabel(kind)}</TooltipContent>
       </Tooltip>
     );
   }

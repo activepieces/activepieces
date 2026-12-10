@@ -8,9 +8,7 @@ export function useAutomationsSelection(visibleItems: ListItem[]) {
   );
   const selectedItems = useMemo(() => {
     const visibleIds = new Set(visibleItems.map((item) => item.id));
-    return new Map(
-      [...rawSelection].filter(([id]) => visibleIds.has(id)),
-    );
+    return new Map([...rawSelection].filter(([id]) => visibleIds.has(id)));
   }, [rawSelection, visibleItems]);
 
   const toggleItemSelection = useCallback((item: ListItem) => {

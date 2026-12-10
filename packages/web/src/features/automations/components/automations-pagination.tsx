@@ -43,7 +43,11 @@ export const AutomationsPagination = ({
           value={String(pageSize)}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <SelectTrigger size="sm" className="w-20" aria-label={t('Rows per page')}>
+          <SelectTrigger
+            size="sm"
+            className="w-20"
+            aria-label={t('Rows per page')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

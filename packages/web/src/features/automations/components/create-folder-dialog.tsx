@@ -141,9 +141,7 @@ function CreateFolderForm({
 }
 
 const CreateFolderFormSchema = z.object({
-  displayName: z
-    .string()
-    .regex(/.*\S.*/, 'Please enter folder name'),
+  displayName: z.string().regex(/.*\S.*/, 'Please enter folder name'),
 });
 
 type CreateFolderFormSchema = z.infer<typeof CreateFolderFormSchema>;

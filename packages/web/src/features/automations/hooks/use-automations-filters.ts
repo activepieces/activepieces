@@ -2,11 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDebouncedCallback } from 'use-debounce';
 
-import {
-  AutomationsFilters,
-  AutomationsSort,
-  FolderView,
-} from '../lib/types';
+import { AutomationsFilters, AutomationsSort, FolderView } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export function useAutomationsFilters() {
@@ -19,18 +15,9 @@ export function useAutomationsFilters() {
   const statusKey = searchParams.getAll(STATUS_PARAM).join('\0');
   const connectionKey = searchParams.getAll(CONNECTION_PARAM).join('\0');
   const ownerKey = searchParams.getAll(OWNER_PARAM).join('\0');
-  const statusFilter = useMemo(
-    () => searchParams.getAll(STATUS_PARAM),
-    [statusKey],
-  );
-  const connectionFilter = useMemo(
-    () => searchParams.getAll(CONNECTION_PARAM),
-    [connectionKey],
-  );
-  const ownerFilter = useMemo(
-    () => searchParams.getAll(OWNER_PARAM),
-    [ownerKey],
-  );
+  const statusFilter = useMemo(() => splitKey(statusKey), [statusKey]);
+  const connectionFilter = useMemo(() => splitKey(connectionKey), [connectionKey]);
+  const ownerFilter = useMemo(() => splitKey(ownerKey), [ownerKey]);
   const folderParam =
     searchParams.get(FOLDER_PARAM) ?? searchParams.get(LEGACY_FOLDER_PARAM);
   const folderView = useMemo(
@@ -141,6 +128,10 @@ export function useAutomationsFilters() {
     filtersActive: automationsUtils.hasActiveFilters(filters),
     clearAllFilters,
   };
+}
+
+function splitKey(key: string): string[] {
+  return key.length > 0 ? key.split('\0') : [];
 }
 
 function parseSort(value: string | null): AutomationsSort {

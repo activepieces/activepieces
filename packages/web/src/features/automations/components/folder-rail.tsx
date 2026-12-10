@@ -79,9 +79,7 @@ export const FolderRail = ({
               label={folder.displayName}
               icon={<Folder className="size-4" />}
               count={folderCounts.get(folder.id) ?? 0}
-              selected={
-                view.type === 'folder' && view.folderId === folder.id
-              }
+              selected={view.type === 'folder' && view.folderId === folder.id}
               onSelect={() =>
                 onViewChange({ type: 'folder', folderId: folder.id })
               }
@@ -166,7 +164,9 @@ export const FolderSelect = ({
           {fixedViewOptions(kind).map((option) => (
             <SelectItem
               key={option.value}
-              value={automationsUtils.folderViewToParam(option.view) ?? ALL_VALUE}
+              value={
+                automationsUtils.folderViewToParam(option.view) ?? ALL_VALUE
+              }
             >
               {option.icon}
               {option.label}

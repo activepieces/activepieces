@@ -43,11 +43,17 @@ import { automationsUtils } from '../lib/utils';
 export function automationsItemHref(item: ListItem): string {
   switch (item.type) {
     case 'flow':
-      return authenticationSession.appendProjectRoutePrefix(`/flows/${item.id}`);
+      return authenticationSession.appendProjectRoutePrefix(
+        `/flows/${item.id}`,
+      );
     case 'table':
-      return authenticationSession.appendProjectRoutePrefix(`/tables/${item.id}`);
+      return authenticationSession.appendProjectRoutePrefix(
+        `/tables/${item.id}`,
+      );
     case 'agent':
-      return authenticationSession.appendProjectRoutePrefix(`/agents/${item.id}`);
+      return authenticationSession.appendProjectRoutePrefix(
+        `/agents/${item.id}`,
+      );
   }
 }
 
@@ -126,7 +132,10 @@ export const AutomationsTable = ({
             {kind === 'agent' && (
               <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
             )}
-            <TableHead className="w-12 pr-4 last:pr-4" aria-label={t('Actions')} />
+            <TableHead
+              className="w-12 pr-4 last:pr-4"
+              aria-label={t('Actions')}
+            />
           </TableRow>
         </TableHeader>
         <TableBody>

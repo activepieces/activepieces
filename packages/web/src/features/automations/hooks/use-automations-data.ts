@@ -10,6 +10,7 @@ import { flowsApi } from '@/features/flows/api/flows-api';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { tablesApi } from '@/features/tables/api/tables-api';
 
+import { automationsAgentsApi } from '../api/agents-list';
 import {
   AutomationsFilters,
   AutomationsKind,
@@ -17,7 +18,6 @@ import {
   FolderView,
   ListItem,
 } from '../lib/types';
-import { automationsAgentsApi } from '../api/agents-list';
 import { automationsUtils, ROOT_ITEMS_LIMIT } from '../lib/utils';
 
 export function useAutomationsData({
@@ -42,9 +42,10 @@ export function useAutomationsData({
   foldersEnabled: boolean;
 }) {
   const queryClient = useQueryClient();
-  const effectiveView: FolderView = foldersEnabled
-    ? folderView
-    : { type: 'all' };
+  const effectiveView = useMemo<FolderView>(
+    () => (foldersEnabled ? folderView : { type: 'all' }),
+    [foldersEnabled, folderView],
+  );
 
   const foldersQuery = useQuery({
     queryKey: ['folders', projectId],
@@ -67,13 +68,13 @@ export function useAutomationsData({
       kind === 'agent'
         ? [QUERY_ROOT.agent, 'automations-list', projectId]
         : [
-      QUERY_ROOT[kind],
-      projectId,
-      serverFolderId ?? 'all',
-      filters.searchTerm,
-      filters.statusFilter,
-      filters.connectionFilter,
-      sort,
+            QUERY_ROOT[kind],
+            projectId,
+            serverFolderId ?? 'all',
+            filters.searchTerm,
+            filters.statusFilter,
+            filters.connectionFilter,
+            sort,
           ],
     queryFn: async (): Promise<ListItem[]> => {
       if (kind === 'agent') {

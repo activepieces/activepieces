@@ -1,4 +1,8 @@
-import { PopulatedFlow, Table, UncategorizedFolderId } from '@activepieces/shared';
+import {
+  PopulatedFlow,
+  Table,
+  UncategorizedFolderId,
+} from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
 import { ListItem } from '@/features/automations/lib/types';
@@ -27,13 +31,29 @@ function flowItem({
 }
 
 const items: ListItem[] = [
-  flowItem({ id: 'a', name: 'Beta', folderId: 'f1', updated: '2026-01-01', ownerId: 'u1' }),
-  flowItem({ id: 'b', name: 'alpha', folderId: null, updated: '2026-03-01', ownerId: 'u2' }),
+  flowItem({
+    id: 'a',
+    name: 'Beta',
+    folderId: 'f1',
+    updated: '2026-01-01',
+    ownerId: 'u1',
+  }),
+  flowItem({
+    id: 'b',
+    name: 'alpha',
+    folderId: null,
+    updated: '2026-03-01',
+    ownerId: 'u2',
+  }),
   flowItem({ id: 'c', name: 'Gamma', folderId: 'f2', updated: '2026-02-01' }),
 ];
 
 describe('automationsUtils.filterItems', () => {
-  const run = (view: Parameters<typeof automationsUtils.filterItems>[0]['view'], ownerFilter: string[] = [], pinned: string[] = []) =>
+  const run = (
+    view: Parameters<typeof automationsUtils.filterItems>[0]['view'],
+    ownerFilter: string[] = [],
+    pinned: string[] = [],
+  ) =>
     automationsUtils
       .filterItems({ items, view, pinnedIds: new Set(pinned), ownerFilter })
       .map((item) => item.id);
@@ -112,12 +132,24 @@ describe('folder view params', () => {
 
   it('asks the server for the folder only when one is chosen', () => {
     expect(automationsUtils.serverFolderId({ type: 'all' })).toBeUndefined();
-    expect(automationsUtils.serverFolderId({ type: 'favorites' })).toBeUndefined();
-    expect(automationsUtils.serverFolderId({ type: 'none' })).toBe(UncategorizedFolderId);
-    expect(automationsUtils.serverFolderId({ type: 'folder', folderId: 'f1' })).toBe('f1');
+    expect(
+      automationsUtils.serverFolderId({ type: 'favorites' }),
+    ).toBeUndefined();
+    expect(automationsUtils.serverFolderId({ type: 'none' })).toBe(
+      UncategorizedFolderId,
+    );
+    expect(
+      automationsUtils.serverFolderId({ type: 'folder', folderId: 'f1' }),
+    ).toBe('f1');
   });
 
   it('paginates', () => {
-    expect(automationsUtils.paginate({ items: [1, 2, 3, 4, 5], page: 1, pageSize: 2 })).toEqual([3, 4]);
+    expect(
+      automationsUtils.paginate({
+        items: [1, 2, 3, 4, 5],
+        page: 1,
+        pageSize: 2,
+      }),
+    ).toEqual([3, 4]);
   });
 });

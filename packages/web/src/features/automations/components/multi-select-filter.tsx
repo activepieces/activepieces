@@ -61,11 +61,7 @@ export const MultiSelectFilter = ({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-2 whitespace-nowrap"
-        >
+        <Button variant="outline" size="sm" className="gap-2 whitespace-nowrap">
           {icon}
           <span>{label}</span>
           {selectedValues.length > 0 && (
