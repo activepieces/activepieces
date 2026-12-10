@@ -22,7 +22,7 @@ export const subscriptionCancelled = createTrigger({
     id: 'ev_subscriptiwwy3vs',
     eventType: 'subscription_cancelled',
     content: {
-      subscription: chargebeeWebhook.sampleSubscription,
+      subscription: { ...chargebeeWebhook.sampleSubscription, status: 'cancelled', cancelled_at: 1612890920, cancel_reason: 'not_paid' },
       customer: chargebeeWebhook.sampleCustomer,
       invoice: chargebeeWebhook.sampleInvoice,
     },

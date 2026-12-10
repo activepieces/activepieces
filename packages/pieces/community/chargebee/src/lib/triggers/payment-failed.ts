@@ -22,8 +22,8 @@ export const paymentFailed = createTrigger({
     id: 'ev_paymentfawwy6gd',
     eventType: 'payment_failed',
     content: {
-      transaction: chargebeeWebhook.sampleTransaction,
-      invoice: chargebeeWebhook.sampleInvoice,
+      transaction: { ...chargebeeWebhook.sampleTransaction, status: 'failure', error_code: 'card_declined', error_text: 'Your card was declined.' },
+      invoice: { ...chargebeeWebhook.sampleInvoice, status: 'payment_due', amount_paid: 0, amount_due: 1000, paid_at: null },
       customer: chargebeeWebhook.sampleCustomer,
       subscription: chargebeeWebhook.sampleSubscription,
     },

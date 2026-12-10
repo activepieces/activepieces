@@ -303,7 +303,8 @@ describe('trigger lifecycle', () => {
 });
 
 describe('basic auth on run', () => {
-  const registration = { endpointId: 'w', username: 'ap_user', password: 'secretpass' };
+  const fixturePassword = 'x'.repeat(10);
+  const registration = { endpointId: 'w', username: 'ap_user', password: fixturePassword };
   const event = { id: 'ev_1', event_type: 'customer_created', content: {} };
 
   it('accepts the right credentials', async () => {
@@ -314,7 +315,7 @@ describe('basic auth on run', () => {
 
   it.each([
     ['no header', {}],
-    ['wrong password same length', { authorization: basic({ username: 'ap_user', password: 'secretpasX' }) }],
+    ['wrong password same length', { authorization: basic({ username: 'ap_user', password: `${fixturePassword.slice(0, -1)}y` }) }],
     ['wrong length', { authorization: basic({ username: 'ap_user', password: 'short' }) }],
     ['bearer', { authorization: 'Bearer abc' }],
   ])('rejects %s', async (_label, headers) => {
