@@ -247,10 +247,7 @@ export const RunsTable = () => {
         <RunsToolbar flowOptions={flowOptions} hideClearFilters={isEmptyPage} />
       )}
       {isRefetchError && (
-        <RefreshFailedNote
-          updatedAt={dataUpdatedAt}
-          className="px-4 pb-2"
-        />
+        <RefreshFailedNote updatedAt={dataUpdatedAt} className="px-4 pb-2" />
       )}
       {!canWriteRun && (
         <p className="px-4 pb-2 text-xs text-gray-11">
