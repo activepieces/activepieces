@@ -215,10 +215,7 @@ export function ApTableHeader({
 
         <div className="flex shrink-0 items-center gap-2">
           {isSaving && (
-            <span
-              role="status"
-              className="text-xs text-gray-11 @max-xl:hidden"
-            >
+            <span role="status" className="text-xs text-gray-11 @max-xl:hidden">
               {t('Saving…')}
             </span>
           )}
@@ -344,7 +341,9 @@ export function ApTableHeader({
         onImportSuccess={({ importedRecordsCount }) => {
           refreshTableState();
           if (importedRecordsCount > 0) {
-            toast.success(t('recordsImported', { count: importedRecordsCount }));
+            toast.success(
+              t('recordsImported', { count: importedRecordsCount }),
+            );
           }
         }}
       />

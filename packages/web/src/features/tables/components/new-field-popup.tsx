@@ -43,7 +43,6 @@ type NewFieldFormData =
       data: null;
     };
 
-
 export function NewFieldPopup({ children }: NewFieldDialogProps) {
   const [open, setOpen] = useState(false);
   const fields = useTableState((state) => state.fields);
@@ -100,7 +99,9 @@ export function NewFieldPopup({ children }: NewFieldDialogProps) {
     <Popover open={open} modal={false} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="w-[400px] py-4 px-2 drop-shadow-xl">
-        <div className="text-base font-semibold mb-4 px-3">{t('Add field')}</div>
+        <div className="text-base font-semibold mb-4 px-3">
+          {t('Add field')}
+        </div>
 
         <Form {...form}>
           <form

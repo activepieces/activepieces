@@ -193,7 +193,9 @@ function TableEmptyState({ canEdit }: { canEdit: boolean }) {
             ? t(
                 'Fields are the columns of your table: text, numbers, dates or a list of options. Add one to start.',
               )
-            : t('Fields are the columns of your table. Someone with edit access can add them.')}
+            : t(
+                'Fields are the columns of your table. Someone with edit access can add them.',
+              )}
         </EmptyDescription>
       </EmptyHeader>
       {canEdit && (

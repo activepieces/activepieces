@@ -10,11 +10,7 @@ export function SelectHeaderCell() {
   const { isRowSelected, onRowSelectionChange } = useHeaderRowSelection();
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-start h-full pl-4',
-      )}
-    >
+    <div className={cn('flex items-center justify-start h-full pl-4')}>
       <Checkbox
         aria-label={t('Select all records')}
         checked={Boolean(isRowSelected)}
