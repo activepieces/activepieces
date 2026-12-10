@@ -308,6 +308,13 @@ describe('trigger lifecycle', () => {
     expect(send.mock.calls.some(([request]) => String(request.url).endsWith('/webhook_endpoints/old_w/delete'))).toBe(true);
     expect(data.has('_chargebee_customer_created_webhook_id')).toBe(false);
   });
+
+  it('keeps the 0.1.5 store key when deleting that endpoint fails', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new Error('Chargebee 500'));
+    const { store, data } = createStore({ initial: { _chargebee_customer_created_webhook_id: 'old_w' } });
+    await invoke({ method: 'onDisable', context: buildContext({ store }) });
+    expect(data.get('_chargebee_customer_created_webhook_id')).toBe('old_w');
+  });
 });
 
 describe('event dedupe', () => {

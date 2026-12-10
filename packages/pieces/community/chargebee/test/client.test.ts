@@ -292,6 +292,14 @@ describe('actions', () => {
     expect(result).toEqual({ items: [{ id: 'p1' }], next_offset: null });
   });
 
+  it('list_item_prices sends no status filter for Any Status and active when empty', async () => {
+    const spy = mockResponse({ body: { list: [] } });
+    await runAction({ name: 'list_item_prices', propsValue: { status: 'any' } });
+    await runAction({ name: 'list_item_prices', propsValue: {} });
+    expect(spy.mock.calls[0][0].url).toBe('https://acme-test.chargebee.com/api/v2/item_prices?limit=25');
+    expect(spy.mock.calls[1][0].url).toBe('https://acme-test.chargebee.com/api/v2/item_prices?limit=25&status[is]=active');
+  });
+
   it('list_invoices sorts by date desc', async () => {
     const spy = mockResponse({ body: { list: [{ invoice: { id: '9' } }] } });
     await runAction({ name: 'list_invoices', propsValue: { subscription_id: 's1' } });

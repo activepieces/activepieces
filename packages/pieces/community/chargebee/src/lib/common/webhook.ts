@@ -73,13 +73,16 @@ async function disableWebhook({
     : true;
   const legacyKey = `_chargebee_${eventType}_webhook_id`;
   const legacyId = await context.store.get<unknown>(legacyKey);
-  if (typeof legacyId === 'string' && legacyId.length > 0) {
-    await deleteEndpointOrWarn({ site, apiKey, webhookId: legacyId });
-  }
+  const legacyDeleted =
+    typeof legacyId === 'string' && legacyId.length > 0
+      ? await deleteEndpointOrWarn({ site, apiKey, webhookId: legacyId })
+      : true;
   if (deleted) {
     await context.store.delete(WEBHOOK_STORE_KEY);
   }
-  await context.store.delete(legacyKey);
+  if (legacyDeleted) {
+    await context.store.delete(legacyKey);
+  }
   await context.store.delete(LEGACY_PENDING_DELETE_STORE_KEY);
   await context.store.delete(SEEN_EVENTS_STORE_KEY);
 }
