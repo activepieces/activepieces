@@ -37,6 +37,7 @@ import {
   appConnectionsHooks,
   appConnectionsQueries,
   appConnectionUtils,
+  ConnectionStatus,
 } from '@/features/connections';
 import { piecesHooks } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -55,7 +56,6 @@ import {
 import {
   ConnectionFixButton,
   ConnectionNameCell,
-  ConnectionStatus,
   OwnerCell,
   ownerFilterLast,
   ScopeCell,
@@ -233,7 +233,7 @@ function AppConnectionsPage() {
           connection={row.original}
           meta={
             <>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <ConnectionStatus status={row.original.status} />
                 {fixButton(row.original)}
               </div>

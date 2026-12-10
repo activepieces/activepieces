@@ -28,7 +28,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  StatusDot,
 } from '@/app/components/admin';
 import { DeleteConnectionsDialog } from '@/app/connections/delete-connections-dialog';
 import { NewConnectionDialog } from '@/app/connections/new-connection-dialog';
@@ -51,7 +50,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { LockedGem, useLockedFeature } from '@/features/billing';
-import { globalConnectionsMutations } from '@/features/connections';
+import {
+  appConnectionUtils,
+  ConnectionStatus,
+  globalConnectionsMutations,
+} from '@/features/connections';
 import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
 import { platformAppConnectionsQueries } from '@/features/platform-admin/hooks/platform-app-connections-hooks';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
@@ -104,7 +107,7 @@ export default function PlatformConnectionsPage() {
       accessorKey: 'status',
       icon: CheckIcon,
       options: Object.values(AppConnectionStatus).map((status) => ({
-        label: connectionStatusLabel(status),
+        label: appConnectionUtils.getStatusLabel(status),
         value: status,
       })),
     },
@@ -172,9 +175,7 @@ export default function PlatformConnectionsPage() {
                 </span>
               </TextWithTooltip>
               <span className="flex flex-wrap items-center gap-x-3 text-xs text-gray-11 md:hidden">
-                <StatusDot status={row.original.status}>
-                  {connectionStatusLabel(row.original.status)}
-                </StatusDot>
+                <ConnectionStatus status={row.original.status} />
                 <ScopeCell connection={row.original} projects={liveProjects} />
               </span>
             </div>
@@ -193,9 +194,7 @@ export default function PlatformConnectionsPage() {
         />
       ),
       cell: ({ row }) => (
-        <StatusDot status={row.original.status}>
-          {connectionStatusLabel(row.original.status)}
-        </StatusDot>
+        <ConnectionStatus status={row.original.status} />
       ),
     },
     {
@@ -400,17 +399,6 @@ export default function PlatformConnectionsPage() {
       </div>
     </AdminPage>
   );
-}
-
-function connectionStatusLabel(status: AppConnectionStatus): string {
-  switch (status) {
-    case AppConnectionStatus.ACTIVE:
-      return t('Connected');
-    case AppConnectionStatus.ERROR:
-      return t('Needs reconnecting');
-    case AppConnectionStatus.MISSING:
-      return t('Not connected');
-  }
 }
 
 function ScopeCell({

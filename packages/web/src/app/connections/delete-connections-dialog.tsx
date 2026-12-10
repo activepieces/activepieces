@@ -36,9 +36,11 @@ function DeleteConnectionsDialog({
   const flows = usage?.flows ?? [];
   const agents = usage?.agents ?? [];
   const stillUsed = flows.length > 0 || agents.length > 0;
-  const breaksFlowsThatAreOn = flows.some(
+  const onCount = flows.filter(
     (flow) => flow.status === FlowStatus.ENABLED,
-  );
+  ).length;
+  const restCount = flows.length + agents.length - onCount;
+  const breaksFlowsThatAreOn = onCount > 0;
   const confirmText = !breaksFlowsThatAreOn
     ? undefined
     : connections.length === 1
@@ -56,9 +58,16 @@ function DeleteConnectionsDialog({
           <DeleteConnectionWarning />
         ) : stillUsed ? (
           <div className="flex w-0 min-w-full flex-col gap-2">
-            {t('usedByWillStopWorking', {
-              count: flows.length + agents.length,
-            })}
+            <span>
+              {breaksFlowsThatAreOn
+                ? [
+                    t('deleteUsageOn', { count: onCount }),
+                    restCount > 0 && t('deleteUsageMore', { count: restCount }),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : t('deleteUsageOff', { count: restCount })}
+            </span>
             <div className="max-h-[200px] min-w-0 overflow-y-auto">
               <ul className="flex flex-col gap-1">
                 {flows.map((flow) => (

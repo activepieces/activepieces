@@ -53,9 +53,16 @@ import {
   newConnectionUtils,
 } from '@/features/connections';
 import { formUtils } from '@/features/pieces';
+import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { cn } from '@/lib/utils';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
+
+import {
+  ShareConnectionConfirm,
+  connectionSharing,
+} from '../routes/platform/connections/connection-sharing';
 
 import { BasicAuthConnectionSettings } from './basic-secret-connection-settings';
 import { CustomAuthConnectionSettings } from './custom-auth-connection-settings';
@@ -142,6 +149,7 @@ function CreateOrEditConnectionSection({
   });
   const [managerError, setManagerError] = useState('');
   const [waitingForPopup, setWaitingForPopup] = useState(false);
+  const [confirmingShare, setConfirmingShare] = useState(false);
   const signInRef = useRef<OAuth2SignInHandle>(null);
 
   const { mutate: upsertConnection, isPending } =
@@ -158,13 +166,28 @@ function CreateOrEditConnectionSection({
     selectedAuth.authProperty.type === PropertyType.OAUTH2 &&
     selectedAuth.grantType !== OAuth2GrantType.CLIENT_CREDENTIALS;
 
+  const upsert = () => {
+    setConfirmingShare(false);
+    upsertConnection(undefined, {
+      onError: () => signInRef.current?.clearCode(),
+    });
+  };
+
+  const sharesOnCreate = (request: ConnectionFormValues['request']) =>
+    isGlobalConnection &&
+    isNil(reconnectConnection) &&
+    (request.projectIds.length > 0 || request.preSelectForNewProjects);
+
   const save = () => {
     setWaitingForPopup(false);
     return form.handleSubmit(
-      () =>
-        upsertConnection(undefined, {
-          onError: () => signInRef.current?.clearCode(),
-        }),
+      (values) => {
+        if (sharesOnCreate(values.request)) {
+          setConfirmingShare(true);
+          return;
+        }
+        upsert();
+      },
       () => {
         if (isSignInFlow) {
           signInRef.current?.clearCode();
@@ -215,6 +238,18 @@ function CreateOrEditConnectionSection({
 
   return (
     <>
+      {confirmingShare && (
+        <CreateShareConfirm
+          connectionName={form.getValues('request.displayName')}
+          projectIds={form.getValues('request.projectIds')}
+          preSelectForNewProjects={form.getValues(
+            'request.preSelectForNewProjects',
+          )}
+          onBack={() => setConfirmingShare(false)}
+          onConfirm={upsert}
+        />
+      )}
+      <div className={cn('contents', confirmingShare && 'hidden')}>
       <ConnectionDialogHeader
         piece={piece}
         reconnectConnection={reconnectConnection}
@@ -361,7 +396,30 @@ function CreateOrEditConnectionSection({
           </DialogFooter>
         </form>
       </Form>
+      </div>
     </>
+  );
+}
+
+function CreateShareConfirm({
+  connectionName,
+  projectIds,
+  preSelectForNewProjects,
+  onBack,
+  onConfirm,
+}: CreateShareConfirmProps) {
+  const { data: projects } = projectCollectionUtils.useAll();
+  return (
+    <ShareConnectionConfirm
+      connectionName={connectionName}
+      access={connectionSharing.addedAccess({
+        before: { projectIds: [], preSelectForNewProjects: false },
+        after: { projectIds, preSelectForNewProjects },
+        projects: projects ?? [],
+      })}
+      onBack={onBack}
+      onConfirm={onConfirm}
+    />
   );
 }
 
@@ -633,6 +691,14 @@ type CreateOrEditConnectionSectionProps =
     onSwitchAuth: (auth: AuthListItem) => void;
     onShowAllMethods: () => void;
   };
+
+type CreateShareConfirmProps = {
+  connectionName: string;
+  projectIds: string[];
+  preSelectForNewProjects: boolean;
+  onBack: () => void;
+  onConfirm: () => void;
+};
 
 type ConnectionSettingsProps = {
   piece: PieceMetadataModelSummary | PieceMetadataModel;

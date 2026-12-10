@@ -10,7 +10,6 @@ import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ApAvatar } from '@/components/custom/ap-avatar';
-import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
@@ -87,16 +86,6 @@ export function OwnerCell({ ownerId }: { ownerId: string | null | undefined }) {
       includeAvatar={true}
       includeName={true}
       size="small"
-    />
-  );
-}
-
-export function ConnectionStatus({ status }: { status: AppConnectionStatus }) {
-  return (
-    <StatusBadge
-      status={status}
-      icon={appConnectionUtils.getStatusIcon(status)}
-      text={appConnectionUtils.getStatusLabel(status)}
     />
   );
 }
