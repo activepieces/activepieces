@@ -72,7 +72,7 @@ describe('klaviyo AI metadata', () => {
     expect(byName['track_event'].aiMetadata?.idempotent).toBe(false);
     expect(byName['list_events_ai'].classification).toBe('SEARCH');
     expect(byName['get_profile_ai'].classification).toBe('READ');
-    expect(byName['get_list_ai'].classification).toBe('READ');
+    expect(byName['get_list_ai'].classification).toBe('SEARCH');
   });
 
   test('qa: minimumSupportedRelease is at least the 0.88.2 floor for ai atomics and Custom API Call', () => {
