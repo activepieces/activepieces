@@ -4,6 +4,7 @@ import { t } from 'i18next';
 import { cardMeta } from '../components/chat-ui/card-meta';
 
 import { rowsAreFlows } from './rows-are-flows';
+import { stepFlowId } from './step-flow-id';
 
 export function buildMeta({
   build,
@@ -27,13 +28,16 @@ export function buildMeta({
         ]) ?? ''
       );
     }
-    const built = rows.filter((row) => row.status === 'done').length;
-    const failed = rows.filter((row) => row.status === 'failed').length;
+    const built = rows.filter(
+      (row) =>
+        !!stepFlowId({ step: row }) || (!row.flowName && row.status === 'done'),
+    );
+    const failed = built.filter((row) => row.status === 'failed').length;
     return (
       cardMeta.join([
-        built > 0 &&
+        built.length > 0 &&
           t('{count, plural, =1 {1 new flow} other {# new flows}}', {
-            count: built,
+            count: built.length,
           }),
         failed > 0 && t('{count} failed', { count: failed }),
       ]) ?? t('Done')

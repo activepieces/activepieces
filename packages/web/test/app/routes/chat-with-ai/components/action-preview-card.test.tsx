@@ -29,9 +29,9 @@ describe('ActionPreviewCard footer', () => {
   it('sends only the first decision', () => {
     const { onRun, onCancel } = renderCard({ actionDisplayName: 'Send email' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onRun).not.toHaveBeenCalled();

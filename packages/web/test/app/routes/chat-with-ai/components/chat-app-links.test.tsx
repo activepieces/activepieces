@@ -15,9 +15,7 @@ describe('chatAppLinkUtils.label', () => {
 
   it('names list pages', () => {
     expect(chatAppLinkUtils.label('/projects/p1/runs')).toBe('Runs');
-    expect(chatAppLinkUtils.label('/projects/p1/automations')).toBe(
-      'Automations',
-    );
+    expect(chatAppLinkUtils.label('/projects/p1/automations')).toBe('Flows');
   });
 
   it('names platform pages', () => {

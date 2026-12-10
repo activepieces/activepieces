@@ -291,7 +291,7 @@ describe('ChatSwitcher', () => {
     expect(within(switcher()).queryByText('Rename')).toBeNull();
 
     typeSearch('nothing');
-    expect(screen.getByText('No chats match “nothing”')).toBeTruthy();
+    expect(screen.getByText('Nothing matches “nothing”')).toBeTruthy();
   });
 
   it('searches loaded chats only, then older ones on request, with a retry', async () => {
@@ -312,7 +312,7 @@ describe('ChatSwitcher', () => {
     await screen.findByText('Chat 6');
 
     typeSearch('Ancient');
-    await screen.findByText('No chats match “Ancient”');
+    await screen.findByText('Nothing matches “Ancient”');
     expect(mocks.listConversations).toHaveBeenCalledTimes(1);
 
     fireEvent.click(option(await screen.findByText('Search older history')));
@@ -762,7 +762,7 @@ describe('Full-page chat header', () => {
     const title = await screen.findByRole('heading', { name: 'Chat 1' });
     expect(title.closest('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
-    const column = screen.getByRole('complementary', { name: 'Chats' });
+    const column = screen.getByRole('complementary', { name: 'History' });
     expect(
       within(column)
         .getByRole('button', { name: 'Hide history' })
@@ -779,7 +779,7 @@ describe('Full-page chat header', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide history' }));
 
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
     const show = screen.getByRole('button', { name: 'Show history' });
     expect(show.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
@@ -790,12 +790,12 @@ describe('Full-page chat header', () => {
     await screen.findByRole('heading', { name: 'Chat 1' });
 
     pressSwitcherShortcut();
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 
     pressSwitcherShortcut();
     expect(
-      screen.getByRole('complementary', { name: 'Chats' }),
+      screen.getByRole('complementary', { name: 'History' }),
     ).toBeTruthy();
   });
 
