@@ -4769,5 +4769,7 @@
   "Select: drag to select steps (hold Shift)": "Select: drag to select steps (hold Shift)",
   "Note": "Note",
   "More canvas options": "More canvas options",
-  "Minimap": "Minimap"
+  "Minimap": "Minimap",
+  "Version {version}": "Version {version}",
+  "Change version": "Change version"
 }
