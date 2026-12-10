@@ -168,7 +168,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
   const flowName = (
     <div
       data-ai-field={aiHighlightKey.flowName(flow.id)}
-      className={cn('relative flex min-w-0 items-center gap-0.5 rounded-md', {
+      className={cn('relative flex min-w-16 items-center gap-0.5 rounded-md', {
         'max-w-[480px]': !isEditingFlowName || readonly,
       })}
       data-testid="builder-flow-name"
@@ -223,7 +223,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
 
   return (
     <header className="@container select-none border-b border-gray-6 bg-gray-1">
-      <div className="flex h-12 items-center gap-4 px-2">
+      <div className="flex h-12 items-center gap-4 px-2 @max-xl:gap-2">
         <div className="flex min-w-0 grow items-center gap-1">
           {embedState.isEmbedded && <HomeButton />}
           {showLeft && showBack && !embedState.disableNavigationInBuilder && (
@@ -267,7 +267,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">
           {showConnections && (
             <ReconnectNeededChip onClick={() => setConnectionsOpen(true)} />
           )}
@@ -277,12 +277,15 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
             </div>
           )}
           <div
-            className="flex min-w-0 items-center gap-2 px-1"
+            className="flex min-w-0 items-center gap-2 px-1 @max-xl:px-0"
             data-ai-field={aiHighlightKey.flowStatus(flow.id)}
           >
             {run ? (
               <>
-                <RunStatusLabel status={run.status} />
+                <RunStatusLabel
+                  status={run.status}
+                  labelClassName="@max-xl:sr-only"
+                />
                 {run.environment === RunEnvironment.TESTING && (
                   <StatusBadge
                     status={FlowRunStatus.QUEUED}
@@ -295,7 +298,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
             )}
           </div>
           {showOnSwitch && (
-            <div className="border-l border-gray-6 pl-3">
+            <div className="border-l border-gray-6 pl-3 @max-xl:border-0 @max-xl:pl-0 @max-xl:[&_label]:sr-only">
               <FlowStatusToggle flow={flow} labelled={true} />
             </div>
           )}
@@ -381,9 +384,13 @@ const HeaderActions = ({
 
   if (!isNil(run)) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 @max-xl:gap-1">
         <ResumeLiveFollowButton />
-        {isRunsPage && <RunNavButtons run={run} />}
+        {isRunsPage && (
+          <div className="@max-xl:hidden">
+            <RunNavButtons run={run} />
+          </div>
+        )}
         {run.environment === RunEnvironment.PRODUCTION && (
           <RunRetryMenu run={run} viewedRunId={run.id}>
             {({ isRetrying }) => (
@@ -394,8 +401,8 @@ const HeaderActions = ({
                 loadingText={t('Retry')}
               >
                 <Repeat className="size-4" />
-                {t('Retry')}
-                <ChevronDown className="size-4 text-gray-11" />
+                <span className="@max-xl:sr-only">{t('Retry')}</span>
+                <ChevronDown className="size-4 text-gray-11 @max-xl:hidden" />
               </Button>
             )}
           </RunRetryMenu>

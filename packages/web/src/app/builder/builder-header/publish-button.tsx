@@ -8,6 +8,7 @@ import {
 } from '@activepieces/shared';
 import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -134,10 +135,13 @@ export const PublishButton = () => {
         <Button
           variant="link"
           size="sm"
-          className="text-warning-11"
+          className="text-warning-11 @max-xl:px-1"
           onClick={focusFirstInvalidStep}
         >
-          {t('incompleteSteps', { invalidSteps: invalidSteps.length })}
+          <TriangleAlert className="size-4 @xl:hidden" />
+          <span className="@max-xl:sr-only">
+            {t('incompleteSteps', { invalidSteps: invalidSteps.length })}
+          </span>
         </Button>
       )}
       <Button

@@ -8,9 +8,11 @@ import { cn } from '@/lib/utils';
 const RunStatusLabel = ({
   status,
   className,
+  labelClassName,
 }: {
   status: FlowRunStatus;
   className?: string;
+  labelClassName?: string;
 }) => {
   const Icon = flowRunUtils.getStatusIcon(status);
   return (
@@ -22,7 +24,7 @@ const RunStatusLabel = ({
       )}
     >
       <Icon className="size-4" />
-      {runStatusWord(status)}
+      <span className={labelClassName}>{runStatusWord(status)}</span>
     </span>
   );
 };

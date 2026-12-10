@@ -53,7 +53,7 @@ export const HeaderStatus = () => {
         <TooltipTrigger asChild>
           <span className="inline-flex min-w-0 items-center gap-2 text-sm text-gray-12">
             <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
-            <span className="truncate">
+            <span className="truncate @max-xl:sr-only">
               {t('Waiting for approval')}
               <span className="text-gray-11 @max-4xl:hidden">
                 {' · '}
@@ -79,7 +79,9 @@ export const HeaderStatus = () => {
       {status !== FlowVersionStatus.OLD_VERSION && (
         <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
       )}
-      <span className="truncate">{statusText(status, versionNumber)}</span>
+      <span className="truncate @max-xl:sr-only">
+        {statusText(status, versionNumber)}
+      </span>
     </span>
   );
 };

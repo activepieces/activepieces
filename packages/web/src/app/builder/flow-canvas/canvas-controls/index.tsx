@@ -148,7 +148,7 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="pointer-events-none absolute bottom-2 left-0 z-50 flex w-full justify-center px-2"
+      className="@container pointer-events-none absolute bottom-2 left-0 z-50 flex w-full justify-center px-2"
     >
       <div
         role="toolbar"
@@ -165,7 +165,7 @@ const CanvasControls = ({
             <Button
               variant="ghost"
               size="sm"
-              className="w-14 px-0 tabular-nums text-gray-12"
+              className="w-14 px-0 tabular-nums text-gray-12 @max-md:hidden"
               aria-label={t('Reset zoom to 100%')}
               onClick={() => zoomTo(1, { duration: 0 })}
             >
@@ -185,7 +185,7 @@ const CanvasControls = ({
           label={t('Fit')}
           onClick={() => handleFitToView({ isInitialRenderCall: false })}
         />
-        <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" className="mx-1 h-5 @max-md:hidden" />
         <CanvasControlButton
           tooltip={t('Hand: drag to pan (hold Space)')}
           icon={Hand}
@@ -200,7 +200,7 @@ const CanvasControls = ({
         />
         {!readonly && (
           <>
-            <Separator orientation="vertical" className="mx-1 h-5" />
+            <Separator orientation="vertical" className="mx-1 h-5 @max-md:hidden" />
             <CanvasControlButton
               tooltip={t('Add note')}
               icon={StickyNote}
