@@ -5,6 +5,7 @@ import {
   FlowRun,
   FlowRunStatus,
   PlatformRole,
+  RunEnvironment,
 } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -342,6 +343,9 @@ function useStuckQueuedRuns({
 function groupFailedRuns(runs: FlowRun[]): FailedFlow[] {
   const byFlow = new Map<string, FailedFlow>();
   for (const run of runs) {
+    if (run.environment !== RunEnvironment.PRODUCTION) {
+      continue;
+    }
     const current = byFlow.get(run.flowId);
     if (!current) {
       byFlow.set(run.flowId, { flowId: run.flowId, latest: run, count: 1 });
