@@ -189,11 +189,6 @@ const EventDestinationsPage = () => {
   return (
     <AdminPage>
       <AdminPageHeader
-        badge={
-          <span className="text-sm tabular-nums text-gray-11">
-            {t('destinationsCount', { count: destinations.length })}
-          </span>
-        }
       >
         <AnimatedIconButton
           {...adminControl(

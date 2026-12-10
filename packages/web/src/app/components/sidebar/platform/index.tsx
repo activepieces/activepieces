@@ -14,10 +14,10 @@ export function PlatformNav() {
   return (
     <>
       {groups.map((group) => (
-        <SidebarGroup key={group.label} className="py-1">
+        <SidebarGroup key={group.label} className="py-0.5">
           <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {group.sections.map((section) => (
                 <ApSidebarItem
                   type="link"
