@@ -1,5 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils'
-import { CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, ListTableV2RecordsRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
+import { ApId, CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, isNil, ListTableV2RecordsRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -40,6 +40,11 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
     })
 
     app.post('/', InsertRequest, async (request, reply) => {
+        tableV2Security.assertOnlyUiChoosesIds({
+            callerIsUser: request.principal.type === PrincipalType.USER,
+            choosesIds: request.body.records.some((record) => !isNil(record.id)),
+            idOwner: 'a record',
+        })
         const records = await tableV2RecordService.insert({
             projectId: request.projectId,
             platformId: request.principal.platform.id,
@@ -112,6 +117,12 @@ const UpdateRequest = {
     },
 }
 
+const InsertBody = InsertTableV2RecordsRequest.extend({
+    records: z.array(InsertTableV2RecordsRequest.shape.records.element.extend({
+        id: z.optional(ApId).meta({ 'x-internal': true }),
+    })),
+})
+
 const InsertRequest = {
     config: { security: tableV2Security.write() },
     schema: {
@@ -120,7 +131,7 @@ const InsertRequest = {
         description: 'Add 1 to 200 records to a v2 Table, in one transaction',
         params: TableParams,
         querystring: TableV2ProjectQuery,
-        body: InsertTableV2RecordsRequest,
+        body: InsertBody,
         response: { [StatusCodes.CREATED]: InsertTableV2RecordsResponse },
     },
 }

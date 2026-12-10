@@ -1,5 +1,5 @@
 import { Permission } from '@activepieces/core-utils'
-import { PrincipalType } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode, PrincipalType } from '@activepieces/shared'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 
@@ -11,9 +11,30 @@ function write(): ProjectRouteSecurity {
     return securityAccess.project([PrincipalType.USER, PrincipalType.ENGINE, PrincipalType.SERVICE], Permission.WRITE_TABLE, { type: ProjectResourceType.QUERY })
 }
 
+function writeAsUser(): ProjectRouteSecurity {
+    return securityAccess.project([PrincipalType.USER], Permission.WRITE_TABLE, { type: ProjectResourceType.QUERY })
+}
+
+function assertOnlyUiChoosesIds({ callerIsUser, choosesIds, idOwner }: AssertOnlyUiChoosesIdsParams): void {
+    if (!callerIsUser && choosesIds) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: { message: `Only signed-in users can choose the id of ${idOwner}.` },
+        })
+    }
+}
+
 export const tableV2Security = {
     read,
     write,
+    writeAsUser,
+    assertOnlyUiChoosesIds,
 }
 
 type ProjectRouteSecurity = ReturnType<typeof securityAccess.project>
+
+type AssertOnlyUiChoosesIdsParams = {
+    callerIsUser: boolean
+    choosesIds: boolean
+    idOwner: 'a record' | 'an option'
+}

@@ -159,7 +159,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await app.register(swagger as any, {
         hideUntagged: true,
-        transform: jsonSchemaTransform,
+        transform: transformWithoutInternalProperties,
         transformObject: jsonSchemaTransformObject,
         openapi: {
             openapi: '3.1.0',
@@ -566,6 +566,35 @@ async function dispatchBackgroundMigrations(log: FastifyBaseLogger): Promise<voi
             backoff: { type: SystemJobBackoff.instantBurstThenExponential, delay: 0 },
         },
     })
+}
+
+const transformWithoutInternalProperties: typeof jsonSchemaTransform = (input) => {
+    const transformed = jsonSchemaTransform(input)
+    removeInternalProperties(transformed.schema)
+    return transformed
+}
+
+function removeInternalProperties(node: unknown): void {
+    if (Array.isArray(node)) {
+        node.forEach(removeInternalProperties)
+        return
+    }
+    if (!isPlainObject(node)) {
+        return
+    }
+    const { properties, required } = node
+    if (isPlainObject(properties)) {
+        const internalNames = Object.keys(properties).filter((name) => isPlainObject(properties[name]) && properties[name]['x-internal'] === true)
+        internalNames.forEach((name) => Reflect.deleteProperty(properties, name))
+        if (Array.isArray(required)) {
+            node.required = required.filter((name) => !internalNames.includes(name))
+        }
+    }
+    Object.values(node).forEach(removeInternalProperties)
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 // Front-loads the release-read failure signal to boot time. Without this the only alert is

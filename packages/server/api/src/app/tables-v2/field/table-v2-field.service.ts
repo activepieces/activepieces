@@ -1,5 +1,5 @@
-import { ActivepiecesError, apId, ColorName, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, spreadIfNotUndefined, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2FieldResponse, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
-import { EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm'
+import { ActivepiecesError, ApId, apId, ColorName, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, spreadIfNotUndefined, TABLE_V2_OPTION_LIMITS, TableV2Field, TableV2FieldOption, TableV2FieldResponse, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
+import { EntityManager, FindOptionsWhere, In, IsNull, Not } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { system } from '../../helper/system/system'
@@ -7,6 +7,7 @@ import { AppSystemProp } from '../../helper/system/system-props'
 import { dataTableDdl } from '../store/data-table-ddl'
 import { tableV2Service } from '../table/table-v2.service'
 import { tableV2Errors } from '../table-v2-errors'
+import { tableV2Security } from '../table-v2-security'
 import { TableV2FieldOptionEntity } from './table-v2-field-option.entity'
 import { TableV2FieldEntity } from './table-v2-field.entity'
 
@@ -38,12 +39,14 @@ function toFieldResponse({ options, ...field }: TableV2FieldWithOptions): TableV
     }
 }
 
-async function replaceOptions({ manager, fieldId, options }: ReplaceOptionsParams): Promise<void> {
+async function replaceOptions({ manager, fieldId, options, callerIsUser }: ReplaceOptionsParams): Promise<void> {
     const all = await optionRepo(manager).find({ where: { fieldId } })
     const storedOptionIds = new Set(all.map((option) => option.id))
     const nonSoftDeletedOptionIds = new Set(all.filter((option) => isNil(option.deleted)).map((option) => option.id))
     const keptIds = options.flatMap((option) => isNil(option.id) ? [] : [option.id])
-    const invalidId = keptIds.find((id) => !nonSoftDeletedOptionIds.has(id))
+    const chosenIds = keptIds.filter((id) => !nonSoftDeletedOptionIds.has(id))
+    tableV2Security.assertOnlyUiChoosesIds({ callerIsUser, choosesIds: chosenIds.length > 0, idOwner: 'an option' })
+    const invalidId = chosenIds.find((id) => !ApId.safeParse(id).success && !storedOptionIds.has(id))
     if (!isNil(invalidId)) {
         throw invalidOptions(`Option ${invalidId} is not an option of this Field.`)
     }
@@ -63,7 +66,7 @@ async function replaceOptions({ manager, fieldId, options }: ReplaceOptionsParam
     const kept = positioned.flatMap((option) => isStored(option) && !isNil(option.id) ? [{ ...option, id: option.id }] : [])
     if (kept.length > 0) {
         await optionRepo(manager).query(
-            'UPDATE "table_v2_field_option" SET "value" = "id" WHERE "fieldId" = $1 AND "id" = ANY($2::text[])',
+            'UPDATE "table_v2_field_option" SET "value" = "id", "deleted" = NULL WHERE "fieldId" = $1 AND "id" = ANY($2::text[])',
             [fieldId, kept.map((option) => option.id)],
         )
         await optionRepo(manager).query(
@@ -78,13 +81,16 @@ async function replaceOptions({ manager, fieldId, options }: ReplaceOptionsParam
     }
     const added = positioned.filter((option) => !isStored(option))
     if (added.length > 0) {
-        await optionRepo(manager).insert(added.map((option) => ({
-            id: apId(),
+        const { error } = await tryCatch(() => optionRepo(manager).insert(added.map((option) => ({
+            id: option.id ?? apId(),
             fieldId,
             value: option.value,
             color: option.color,
             position: option.position,
-        })))
+        }))))
+        if (error !== null) {
+            throw tableV2Errors.isUniqueViolation(error) ? invalidOptions('This option id is already used by another Field.') : error
+        }
     }
 }
 
@@ -181,7 +187,7 @@ export const tableV2FieldService = {
         return fields.map(toFieldResponse)
     },
 
-    async update({ projectId, tableExternalId, fieldExternalId, request }: UpdateParams): Promise<TableV2FieldResponse> {
+    async update({ projectId, tableExternalId, fieldExternalId, request, callerIsUser }: UpdateParams): Promise<TableV2FieldResponse> {
         const { name, description, position } = request
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
@@ -197,7 +203,7 @@ export const tableV2FieldService = {
                 })
             }
             if (request.type === FieldType.STATIC_DROPDOWN && !isNil(request.options)) {
-                await replaceOptions({ manager, fieldId: field.id, options: request.options })
+                await replaceOptions({ manager, fieldId: field.id, options: request.options, callerIsUser })
             }
             const changes = { ...spreadIfDefined('name', name), ...spreadIfNotUndefined('description', description) }
             if (Object.keys(changes).length > 0) {
@@ -275,6 +281,35 @@ export const tableV2FieldService = {
         }
     },
 
+    async restore({ projectId, tableExternalId, fieldExternalId }: DeleteParams): Promise<TableV2FieldResponse> {
+        const { data, error } = await tryCatch(() => transaction(async (manager) => {
+            const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
+            const softDeletedField = await fieldRepo(manager).findOne({
+                where: { tableId: table.id, externalId: fieldExternalId, deleted: Not(IsNull()) },
+                order: { deleted: 'DESC', id: 'ASC' },
+            })
+            if (isNil(softDeletedField)) {
+                throw fieldNotFound(fieldExternalId)
+            }
+            const nonSoftDeletedFieldsOfTable = await tableV2FieldService.getAll({ tableId: table.id, manager })
+            if (nonSoftDeletedFieldsOfTable.some((candidate) => candidate.externalId === fieldExternalId)) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.VALIDATION,
+                    params: { message: `A Field with the external id "${fieldExternalId}" already exists in this Table, so the deleted one cannot be restored.` },
+                })
+            }
+            assertFieldFits({ fieldCount: nonSoftDeletedFieldsOfTable.length })
+            await fieldRepo(manager).update({ id: softDeletedField.id, tableId: table.id }, { deleted: null })
+            const restoredFieldPosition = Math.min(softDeletedField.position, nonSoftDeletedFieldsOfTable.length)
+            const fieldsInRestoredOrder = [...nonSoftDeletedFieldsOfTable.slice(0, restoredFieldPosition), softDeletedField, ...nonSoftDeletedFieldsOfTable.slice(restoredFieldPosition)]
+            await renumberFields({ manager, tableId: table.id, orderedFieldIds: fieldsInRestoredOrder.map((candidate) => candidate.id) })
+            return softDeletedField
+        }))
+        if (error !== null) {
+            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id already exists in this Table.' })
+        }
+        return getResponse({ fieldId: data.id, tableId: data.tableId })
+    },
 }
 
 type RenumberFieldsParams = {
@@ -301,6 +336,7 @@ type UpdateParams = {
     tableExternalId: string
     fieldExternalId: string
     request: UpdateTableV2FieldRequest
+    callerIsUser: boolean
 }
 
 type ListOptionsParams = {
@@ -316,6 +352,7 @@ type ReplaceOptionsParams = {
     manager: EntityManager
     fieldId: string
     options: DropdownOptionUpdate[]
+    callerIsUser: boolean
 }
 
 type DropdownOptionUpdate = {

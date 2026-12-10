@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2FieldResponse, TableV2ProjectQuery, UpdateTableV2FieldRequest } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, TableV2FieldResponse, TableV2ProjectQuery, UpdateTableV2FieldRequest } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -25,6 +25,15 @@ export const tableV2FieldController: FastifyPluginAsyncZod = async (app) => {
             tableExternalId: request.params.tableExternalId,
             fieldExternalId: request.params.fieldExternalId,
             request: request.body,
+            callerIsUser: request.principal.type === PrincipalType.USER,
+        })
+    })
+
+    app.post('/:fieldExternalId/restore', RestoreRequest, async (request) => {
+        return tableV2FieldService.restore({
+            projectId: request.projectId,
+            tableExternalId: request.params.tableExternalId,
+            fieldExternalId: request.params.fieldExternalId,
         })
     })
 
@@ -87,5 +96,15 @@ const DeleteRequest = {
         description: 'Delete a Field and its values',
         params: FieldParams,
         querystring: TableV2ProjectQuery,
+    },
+}
+
+const RestoreRequest = {
+    config: { security: tableV2Security.writeAsUser() },
+    schema: {
+        hide: true,
+        params: FieldParams,
+        querystring: TableV2ProjectQuery,
+        response: { [StatusCodes.OK]: TableV2FieldResponse },
     },
 }
