@@ -368,12 +368,12 @@ async function withBoundary<T extends { id: number }>({
 }): Promise<{ epochMilliSeconds: number; data: T }[]> {
   const boundary = Math.floor(lastFetchEpochMS / 1000) * 1000;
   const saved = await store.get<unknown>(BOUNDARY_KEY);
-  const tracked = isRecord(saved) && saved['second'] === boundary && Array.isArray(saved['keys']);
-  const seen = new Set(tracked && Array.isArray(saved['keys']) ? saved['keys'].map(String) : []);
-  const keyOf = (record: T): string => `${record.id}@${timeOf(record)}`;
+  const sameSecond = isRecord(saved) && saved['second'] === boundary && Array.isArray(saved['keys']);
+  const seen = new Set(sameSecond && isRecord(saved) && Array.isArray(saved['keys']) ? saved['keys'].map(String) : []);
+  const keyOf = (record: T): string => `${record.id}@${timeOf(record)}@${contentHash(JSON.stringify(record))}`;
   const items = records.map((record) => {
     const time = new Date(timeOf(record)).getTime();
-    const lateInBoundary = tracked && time >= boundary && time <= lastFetchEpochMS && !seen.has(keyOf(record));
+    const lateInBoundary = sameSecond && time >= boundary && time <= lastFetchEpochMS && !seen.has(keyOf(record));
     return { epochMilliSeconds: lateInBoundary ? lastFetchEpochMS + 1 : time, data: record };
   });
   const newest = items.reduce((max, item) => Math.max(max, item.epochMilliSeconds), lastFetchEpochMS);
@@ -389,6 +389,23 @@ async function withBoundary<T extends { id: number }>({
   return items;
 }
 
+function contentHash(text: string): string {
+  let hash = 0;
+  for (let index = 0; index < text.length; index++) {
+    hash = (Math.imul(hash, 31) + text.charCodeAt(index)) | 0;
+  }
+  return (hash >>> 0).toString(36);
+}
+
+async function markPollStart({ store, epochMs }: { store: Store; epochMs: number }): Promise<void> {
+  const second = Math.floor(epochMs / 1000) * 1000;
+  const saved = await store.get<unknown>(BOUNDARY_KEY);
+  if (isRecord(saved) && saved['second'] === second) {
+    return;
+  }
+  await store.put(BOUNDARY_KEY, { second, keys: [] });
+}
+
 const BOUNDARY_KEY = 'freshservice_poll_boundary';
 
 const MAX_POLL_PAGES = 200;
@@ -399,6 +416,7 @@ export {
   buildBaseUrl,
   pollSince,
   withBoundary,
+  markPollStart,
   freshserviceTransport,
   normalizeDomain,
   freshserviceApiCall,

@@ -55,6 +55,9 @@ function describeValidationError({ error, domain }: { error: unknown; domain: st
     return error.message;
   }
   const message = readErrorMessage(error);
+  if (message.startsWith('Enter your Freshservice subdomain')) {
+    return message;
+  }
   return `Could not reach ${domain}.freshservice.com: ${message}`;
 }
 

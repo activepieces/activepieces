@@ -13,6 +13,7 @@ import {
   freshserviceListPages,
   REQUESTER_FILTER_MAX_PAGES,
   REQUESTER_FILTER_PAGE_SIZE,
+  markPollStart,
   withBoundary,
 } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
@@ -81,6 +82,7 @@ export const newRequester = createTrigger({
 
   async onEnable(context) {
     await pollingHelper.onEnable(polling, context);
+    await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
   },
 
   async onDisable(context) {

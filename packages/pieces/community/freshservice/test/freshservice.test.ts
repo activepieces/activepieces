@@ -197,6 +197,33 @@ describe('triggers', () => {
     expect(result).toHaveLength(1200);
   });
 
+  it('a ticket created in the enable second after enabling fires on the first poll, and a republish keeps the boundary', async () => {
+    const enabledAt = Date.parse('2026-10-01T00:00:00.400Z');
+    const store = makeStore({});
+    vi.spyOn(Date, 'now').mockReturnValue(enabledAt);
+    await updatedTicket.onEnable({ auth, propsValue: {}, store, files: {}, webhookUrl: '' });
+    vi.mocked(Date.now).mockRestore();
+    const spy = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 7, updated_at: '2026-10-01T00:00:00Z' }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 7, updated_at: '2026-10-01T00:00:00Z' }] }));
+    expect((await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).map(readId)).toEqual([7]);
+    await updatedTicket.onEnable({ auth, propsValue: {}, store, files: {}, webhookUrl: '', isRepublish: true });
+    expect((await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).map(readId)).toEqual([]);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('a second edit in the same second as an emitted edit still fires', async () => {
+    const lastPoll = Date.parse('2026-10-01T00:00:00Z');
+    const store = makeStore({ lastPoll });
+    const at = '2026-10-01T00:00:05Z';
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at, status: 2 }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at, status: 3 }] }));
+    expect(await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(1);
+    expect(await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(1);
+  });
+
   it('updated ticket requests oldest-first and returns every record when the last page is short', async () => {
     const lastPoll = Date.parse('2026-10-01T00:00:00Z');
     const rows = ({ count, offset }: { count: number; offset: number }) =>

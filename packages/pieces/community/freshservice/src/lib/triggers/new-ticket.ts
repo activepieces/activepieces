@@ -9,7 +9,7 @@ import {
   pollingHelper,
 } from '@activepieces/pieces-common';
 import { freshserviceAuth } from '../../';
-import { freshserviceListPages, reachedCreatedBefore, pollSince, withBoundary } from '../common/client';
+import { freshserviceListPages, reachedCreatedBefore, pollSince, markPollStart, withBoundary } from '../common/client';
 import { freshserviceSchemas } from '../common/schemas';
 
 const polling: Polling<
@@ -74,6 +74,7 @@ export const newTicket = createTrigger({
 
   async onEnable(context) {
     await pollingHelper.onEnable(polling, context);
+    await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
   },
 
   async onDisable(context) {
