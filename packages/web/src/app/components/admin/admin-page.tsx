@@ -93,8 +93,10 @@ export function AdminSectionScope({
   children: ReactNode;
 }) {
   const section = useAdminSection(id);
+  const { pathname } = useLocation();
+  const header = section ? sectionHeader({ section, pathname }) : null;
   return (
-    <AdminSectionContext.Provider value={section}>
+    <AdminSectionContext.Provider value={header}>
       {children}
     </AdminSectionContext.Provider>
   );
@@ -111,20 +113,18 @@ export function AdminPageHeader({
   const { embedState } = useEmbedding();
   const headerSlot = useContext(AdminPageHeaderSlotContext);
   const lock = useAdminPageLock();
-  const scopedSection = useContext(AdminSectionContext);
-  const section = back ? null : scopedSection;
-  const { pathname } = useLocation();
+  const scopedHeader = useContext(AdminSectionContext);
+  const fromSection = back ? null : scopedHeader;
   const locked = headerSlot !== null || lock !== null;
   const actions = locked ? null : children;
-  const fromSection = section ? sectionHeader({ section, pathname }) : null;
   const content = headerContent({
-    title: fromSection?.title ?? title,
-    description: fromSection?.description ?? description,
+    title: title ?? fromSection?.title,
+    description: description ?? fromSection?.description,
     back,
     badge,
-    resources: fromSection?.resources ?? resources,
+    resources: resources ?? fromSection?.resources,
     tabs: fromSection?.tabs,
-    tabsLabel: section?.title,
+    tabsLabel: fromSection?.title,
     actions,
     hidden: embedState.hidePageHeader,
     embedded: embedState.isEmbedded,
@@ -141,7 +141,7 @@ function sectionHeader({
 }: {
   section: AdminSection;
   pathname: string;
-}) {
+}): AdminSectionHeader {
   const tabs = (section.tabs ?? []).filter((tab) => !tab.hidden);
   const activeTab = tabs.find(
     (tab) =>
@@ -298,12 +298,19 @@ export function useAdminPageLock() {
 
 export const AdminPageLockContext = createContext<AdminPageLock | null>(null);
 
-const AdminSectionContext = createContext<AdminSection | null>(null);
+const AdminSectionContext = createContext<AdminSectionHeader | null>(null);
 
 export const AdminPageHeaderSlotContext =
   createContext<AdminPageHeaderSlot | null>(null);
 
 type AdminPageBack = { label: string; to: string };
+
+type AdminSectionHeader = {
+  title: string;
+  description: string;
+  resources: AdminResource[];
+  tabs: AdminTab[] | undefined;
+};
 
 type AdminPageWidth = 'full' | 'content';
 

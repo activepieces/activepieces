@@ -187,9 +187,11 @@ async function type({ selector, value }: { selector: string; value: string }) {
 }
 
 async function save() {
-  const button = container.querySelector<HTMLButtonElement>(
-    'button[type="submit"]',
-  );
+  const button = Array.from(
+    container.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="save-bar"] button',
+    ),
+  ).find((candidate) => candidate.textContent === 'Save');
   if (!button) throw new Error('no save button');
   expect(button.disabled).toBe(false);
   await act(async () => {
@@ -225,9 +227,11 @@ function hasText({ text }: { text: string }): boolean {
 }
 
 function submitButton(): HTMLButtonElement {
-  const button = container.querySelector<HTMLButtonElement>(
-    'button[type="submit"]',
-  );
+  const button = Array.from(
+    container.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="save-bar"] button',
+    ),
+  ).find((candidate) => candidate.textContent === 'Save');
   if (!button) throw new Error('no save button');
   return button;
 }

@@ -221,6 +221,13 @@ export function ProvidersTab() {
   const page = (
     <>
       <AdminPageHeader
+        description={
+          locked && configs.length > 0
+            ? t(
+                "Your plan doesn't include your own AI keys. You can still delete them.",
+              )
+            : undefined
+        }
         badge={
           locked && configs.length > 0 ? (
             <Badge variant="secondary" className="gap-1 rounded-full px-2">
