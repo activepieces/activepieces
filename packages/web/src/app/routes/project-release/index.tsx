@@ -117,9 +117,7 @@ const ProjectReleasesPage = () => {
               <FormattedDate date={new Date(row.original.created)} />
             </span>
           ) : (
-            <TextWithTooltip
-              tooltipMessage={row.original.description ?? ''}
-            >
+            <TextWithTooltip tooltipMessage={row.original.description ?? ''}>
               <span className="block truncate text-xs text-gray-11">
                 {row.original.description || t('No description')}
               </span>
