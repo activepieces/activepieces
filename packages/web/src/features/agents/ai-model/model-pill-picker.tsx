@@ -1,6 +1,12 @@
 import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Check, ChevronDown, LucideIcon, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  LucideIcon,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import {
   memo,
@@ -189,7 +195,24 @@ function PillPanel<T>({
   );
   const noMatch = visibleGroups.length === 0;
   const showHeadings = visibleGroups.length > 1;
-  const active = rows.find((row) => row.id === highlighted);
+  const activeRow = rows.find((row) => row.id === highlighted);
+  const activeShowAll = visibleGroups.find(
+    (group) => showAllId(group.id) === highlighted,
+  );
+  const active =
+    activeRow ??
+    (isNil(activeShowAll)
+      ? undefined
+      : {
+          id: highlighted,
+          footer: {
+            title: t('{count} more models', {
+              count: activeShowAll.hiddenCount,
+            }),
+            facts: t('Search to find one faster'),
+            capabilities: '',
+          },
+        });
   const sizers = useMemo(
     () =>
       sizerRows.map((row) => (
@@ -325,9 +348,14 @@ function PillPanel<T>({
                     onSelect={() => showAll(group)}
                     className="h-9 gap-2.5 rounded-[10px] px-2.5 text-sm leading-5 text-gray-11 data-[selected=true]:bg-transparent data-[selected=true]:text-gray-12"
                   >
-                    <span aria-hidden className="size-5.5 shrink-0" />
+                    <span
+                      aria-hidden
+                      className="flex size-5.5 shrink-0 items-center justify-center rounded-md border border-gray-6 bg-panel"
+                    >
+                      <Plus className="size-3.5 text-gray-11" />
+                    </span>
                     {t('Show all {count}', {
-                      count: group.totalCount.toLocaleString(),
+                      count: group.totalCount,
                     })}
                   </CommandItem>
                 )}

@@ -96,7 +96,7 @@ describe('ModelPillPicker with many models', () => {
   it('shows the first 30 models and a Show all row', () => {
     renderPicker({ count: 1000, selected: 0 });
     expect(modelRows()).toBe(30);
-    expect(showAllRow()?.textContent).toBe('Show all 1,000');
+    expect(showAllRow()?.textContent).toBe('Show all 1000');
   });
 
   it('keeps the current model visible when it is past the cap', () => {
