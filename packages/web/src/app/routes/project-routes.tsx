@@ -7,7 +7,9 @@ import { PageTitle } from '@/app/components/page-title';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { projectCollectionUtils } from '@/features/projects';
 import { ApTableStateProvider } from '@/features/tables';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { shellHandles } from '@/lib/shell-handle';
@@ -84,6 +86,15 @@ function SuspenseWrapper({ children }: { children: React.ReactNode }) {
 function HideTablesGuard({ children }: { children: React.ReactNode }) {
   const { embedState } = useEmbedding();
   if (embedState.hideTables) {
+    return <Navigate to={routesThatRequireProjectId.flows} replace />;
+  }
+  return <>{children}</>;
+}
+
+function ApprovalsGuard({ children }: { children: React.ReactNode }) {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { project } = projectCollectionUtils.useCurrentProject();
+  if (!platform.plan.environmentsEnabled || !project.sensitive) {
     return <Navigate to={routesThatRequireProjectId.flows} replace />;
   }
   return <>{children}</>;
@@ -259,13 +270,17 @@ export const projectRoutes = [
     path: routesThatRequireProjectId.approvals,
     handle: shellHandles.project,
     element: (
-      <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
-        <PageTitle title="Approvals">
-          <SuspenseWrapper>
-            <ApprovalsPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </RoutePermissionGuard>
+      <ApprovalsGuard>
+        <RoutePermissionGuard
+          requiredPermissions={Permission.PUBLISH_SENSITIVE_FLOW_ACCESS}
+        >
+          <PageTitle title="Approvals">
+            <SuspenseWrapper>
+              <ApprovalsPage />
+            </SuspenseWrapper>
+          </PageTitle>
+        </RoutePermissionGuard>
+      </ApprovalsGuard>
     ),
   }),
   ...[
@@ -289,19 +304,24 @@ export const projectRoutes = [
     handle: shellHandles.project,
     element: <LegacyPiecesRedirect />,
   },
-  {
-    path: '/mcp-server/:tab?',
-    handle: shellHandles.project,
-    element: (
-      <McpReachGuard>
-        <PageTitle title="MCP Server">
-          <SuspenseWrapper>
-            <McpServerPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </McpReachGuard>
-    ),
-  },
+  ...[
+    routesThatRequireProjectId.mcp,
+    routesThatRequireProjectId.mcpTab,
+  ].flatMap((path) =>
+    ProjectRouterWrapper({
+      path,
+      handle: shellHandles.project,
+      element: (
+        <McpReachGuard>
+          <PageTitle title="MCP">
+            <SuspenseWrapper>
+              <McpServerPage />
+            </SuspenseWrapper>
+          </PageTitle>
+        </McpReachGuard>
+      ),
+    }),
+  ),
 ];
 
 function AutomationsRedirect() {

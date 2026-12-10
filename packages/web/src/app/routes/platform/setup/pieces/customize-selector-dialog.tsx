@@ -116,7 +116,7 @@ export const CustomizeSelectorDialog = ({
           ) : (
             <Settings2Icon />
           )}
-          {t('Customize Selector')}
+          {t('Customize app picker')}
         </Button>
       </SheetTrigger>
       <SheetContent
@@ -144,7 +144,7 @@ const SelectorTabsEditor = ({
   const plan = usePlanThatHasFeature('PIECES');
   const saveLockedOnCommunity =
     lockedFeature.actionWhenLocked === ActionWhenLocked.SWITCH_EDITION;
-  const communityLockedReason = t('Contact sales to unlock the piece selector');
+  const communityLockedReason = t('Contact sales to unlock the app picker');
   const [tabs, setTabs] = useState<PieceSelectorTabConfig[]>(
     platform.pieceSelectorConfig?.tabs.length
       ? platform.pieceSelectorConfig.tabs
@@ -162,7 +162,7 @@ const SelectorTabsEditor = ({
     refetch,
     meta: {
       inlineError: true,
-      success: { verb: 'cleared', name: t('Piece selector') },
+      success: { verb: 'cleared', name: t('App picker') },
     },
   });
 
@@ -224,7 +224,7 @@ const SelectorTabsEditor = ({
   return (
     <>
       <SheetHeader className="px-6 pt-6 pb-4">
-        <SheetTitle>{t('Customize Piece Selector')}</SheetTitle>
+        <SheetTitle>{t('Customize app picker')}</SheetTitle>
         <SheetDescription>
           {t(
             'Reorder, rename, hide tabs, or add custom tabs to highlight specific pieces in the flow builder.',
@@ -277,7 +277,7 @@ const SelectorTabsEditor = ({
           <ConfirmationDeleteDialog
             errorTitle={t("Couldn't reset piece selector")}
             title={t('Reset to default?')}
-            message={t('The piece selector will return to its default layout.')}
+            message={t('The app picker will return to its default layout.')}
             warning={t(
               'All your custom tabs and sections will be permanently removed.',
             )}
@@ -430,7 +430,7 @@ const TabCard = ({
             size="icon-xs"
             className="text-gray-11"
             onClick={() => setExpanded((prev) => !prev)}
-            title={t('Pieces & sections')}
+            title={t('Apps and sections')}
           >
             <ChevronDownIcon
               className={cn('size-4 transition-transform', {
@@ -444,7 +444,7 @@ const TabCard = ({
       {isCustom && expanded && (
         <div className="flex flex-col divide-y border-t">
           <PiecesPickerRow
-            label={t('Pieces')}
+            label={t('Apps')}
             hint={t('Shown at the top of the tab')}
             pieces={pieces}
             selectedPieceNames={tab.pieceNames ?? []}
@@ -614,7 +614,9 @@ const PiecePickerButton = ({
           size="sm"
           className="shrink-0 whitespace-nowrap font-normal"
         >
-          {t('{count} pieces', { count: selectedPieceNames.length })}
+          {t('{count, plural, =1 {1 app} other {# apps}}', {
+            count: selectedPieceNames.length,
+          })}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
@@ -659,9 +661,9 @@ const PiecePickerButton = ({
           </div>
         )}
         <Command>
-          <CommandInput placeholder={t('Search pieces')} />
+          <CommandInput placeholder={t('Search apps')} />
           <CommandList>
-            <CommandEmpty>{t('No pieces found')}</CommandEmpty>
+            <CommandEmpty>{t('No apps found')}</CommandEmpty>
             <CommandGroup>
               {pieces.map((piece) => {
                 const isSelected = selectedPieceNames.includes(piece.name);

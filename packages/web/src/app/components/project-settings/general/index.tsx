@@ -32,6 +32,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Switch } from '@/components/ui/switch';
 import { workerGroupsLock } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -45,6 +46,7 @@ export type FormValues = {
   externalId?: string;
   maxConcurrentJobs?: number | null;
   activeFlowsLimit?: number | null;
+  sensitive?: boolean;
 };
 
 type GeneralSettingsProps = {
@@ -189,6 +191,30 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   {t('Used to identify the project based on your SaaS ID')}
                 </FormDescription>
                 <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        {platform.plan.environmentsEnabled && (
+          <FormField
+            name="sensitive"
+            render={({ field }) => (
+              <FormItem className="flex items-start justify-between gap-6">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="sensitive" className="text-sm font-medium">
+                    {t('Sensitive project')}
+                  </Label>
+                  <FormDescription className="text-sm text-gray-11">
+                    {t('Publishing a flow in this project needs approval.')}
+                  </FormDescription>
+                </div>
+                <Switch
+                  id="sensitive"
+                  data-testid="project-settings-sensitive"
+                  checked={!!field.value}
+                  onCheckedChange={field.onChange}
+                  disabled={form.formState.disabled}
+                />
               </FormItem>
             )}
           />

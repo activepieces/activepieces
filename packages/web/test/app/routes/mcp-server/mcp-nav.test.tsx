@@ -36,6 +36,10 @@ function projectIdFor(url: string): string | null {
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/mcp-server/:tab" element={<Probe />} />
+          <Route
+            path="/projects/:projectId/mcp-server/:tab"
+            element={<Probe />}
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -45,7 +49,7 @@ function projectIdFor(url: string): string | null {
 
 describe('useMcpNav project', () => {
   it('takes the project from the address', () => {
-    expect(projectIdFor(`/mcp-server/tools?project=${OTHER_PROJECT_ID}`)).toBe(
+    expect(projectIdFor(`/projects/${OTHER_PROJECT_ID}/mcp-server/tools`)).toBe(
       OTHER_PROJECT_ID,
     );
   });
@@ -54,8 +58,8 @@ describe('useMcpNav project', () => {
     expect(projectIdFor('/mcp-server/tools')).toBe(SESSION_PROJECT_ID);
   });
 
-  it('ignores a value that is not a project id, so a crafted link cannot reach another path', () => {
-    expect(projectIdFor('/mcp-server/tools?project=..')).toBe(
+  it('ignores the old ?project= parameter (the reach guard resolves it)', () => {
+    expect(projectIdFor(`/mcp-server/tools?project=${OTHER_PROJECT_ID}`)).toBe(
       SESSION_PROJECT_ID,
     );
   });

@@ -1,12 +1,18 @@
 import { Permission } from '@activepieces/core-utils';
-import { FlowVersionMetadata, FlowVersionState } from '@activepieces/shared';
+import {
+  FlowCreator,
+  FlowVersionMetadata,
+  FlowVersionState,
+} from '@activepieces/shared';
 import { t } from 'i18next';
-import { EllipsisVertical, Eye, EyeIcon, Pencil } from 'lucide-react';
+import { EllipsisVertical, Eye, Pencil } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
 import { CardListItem } from '@/components/custom/card-list';
 import { FormattedDate } from '@/components/custom/formatted-date';
+import { StatusBadge } from '@/components/custom/status-badge';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
@@ -16,13 +22,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { FlowVersionStateDot, flowHooks } from '@/features/flows';
+import { flowHooks } from '@/features/flows';
+import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { FlowVersionStatus } from '@/lib/statuses';
+import { cn } from '@/lib/utils';
 
 import { OverwriteDraftDialog } from './overwrite-draft-dialog';
 
@@ -32,6 +36,8 @@ const FlowVersionDetailsCard = React.memo(
     selected,
     publishedVersionId,
     flowVersionNumber,
+    createdBy,
+    waitingForApproval,
   }: FlowVersionDetailsCardProps) => {
     const { checkAccess } = useAuthorization();
     const userHasPermissionToWriteFlow = checkAccess(Permission.WRITE_FLOW);
@@ -50,101 +56,112 @@ const FlowVersionDetailsCard = React.memo(
       },
     });
 
-    const showAvatar = !useEmbedding().embedState.isEmbedded;
+    const showAuthor = !useEmbedding().embedState.isEmbedded;
+    const author = flowVersion.updatedByUser
+      ? `${flowVersion.updatedByUser.firstName} ${flowVersion.updatedByUser.lastName}`.trim()
+      : null;
+    const isDraft = flowVersion.state === FlowVersionState.DRAFT;
+    const isPublished = flowVersion.id === publishedVersionId;
 
     return (
       <CardListItem
         interactive={false}
-        className="px-4"
+        className={cn('px-4 gap-3', { 'bg-gray-3': selected })}
+        aria-current={selected ? 'true' : undefined}
         data-testid="flow-version-card"
       >
-        {showAvatar && flowVersion.updatedByUser && (
+        {showAuthor && flowVersion.updatedByUser && (
           <UserAvatar
-            size={45}
+            size={28}
             withoutBorder={true}
-            name={
-              flowVersion.updatedByUser.firstName +
-              ' ' +
-              flowVersion.updatedByUser.lastName
-            }
+            name={author ?? ''}
             email={flowVersion.updatedByUser.email}
           />
         )}
-        <div className="grid gap-2">
-          <FormattedDate
-            date={new Date(flowVersion.created)}
-            includeTime={true}
-            className="text-sm font-medium leading-none select-none cursor-default"
-          ></FormattedDate>
-          <p className="flex gap-1 text-xs text-gray-11">
-            {t('Version')} #{flowVersionNumber}
-          </p>
+        <div className="flex min-w-0 grow flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="whitespace-nowrap text-sm font-medium text-gray-12 tabular-nums">
+              {t('Version #{number}', { number: flowVersionNumber })}
+            </span>
+            {isDraft && (
+              <StatusBadge status={FlowVersionStatus.DRAFT} text={t('Draft')} />
+            )}
+            {waitingForApproval && (
+              <StatusBadge
+                status={FlowVersionStatus.WAITING_FOR_APPROVAL}
+                text={t('Waiting for approval')}
+              />
+            )}
+            {isPublished && (
+              <StatusBadge
+                status={FlowVersionStatus.PUBLISHED}
+                text={t('Published')}
+              />
+            )}
+            {selected && (
+              <span className="text-xs text-gray-11">{t('Viewing')}</span>
+            )}
+            {flowVersionNumber === 1 && (
+              <FlowCreatedByBadge createdBy={createdBy} />
+            )}
+          </div>
+          <div className="flex min-w-0 items-center gap-1 text-xs text-gray-11">
+            {showAuthor && author && (
+              <>
+                <TextWithTooltip tooltipMessage={author}>
+                  <span className="min-w-12 truncate">{author}</span>
+                </TextWithTooltip>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            <FormattedDate
+              date={new Date(flowVersion.created)}
+              includeTime={true}
+              className="shrink-0 tabular-nums select-none cursor-default"
+            />
+          </div>
         </div>
-        <div className="grow"></div>
-        <div className="flex font-medium gap-2 justify-center items-center">
-          {selected && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="size-10 flex justify-center items-center">
-                  <EyeIcon className="w-5 h-5 "></EyeIcon>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>{t('Viewing')}</TooltipContent>
-            </Tooltip>
-          )}
-
-          <FlowVersionStateDot
-            state={flowVersion.state}
-            versionId={flowVersion.id}
-            publishedVersionId={publishedVersionId}
-          ></FlowVersionStateDot>
-
-          <DropdownMenu
-            onOpenChange={(open) => setDropdownMenuOpen(open)}
-            open={dropdownMenuOpen}
-          >
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                disabled={isPending}
-                size={'icon'}
-                data-testid="flow-version-menu"
-                aria-label={t('Actions')}
+        <DropdownMenu
+          onOpenChange={(open) => setDropdownMenuOpen(open)}
+          open={dropdownMenuOpen}
+        >
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              disabled={isPending}
+              size="icon-sm"
+              data-testid="flow-version-menu"
+              aria-label={t('Actions')}
+            >
+              <EllipsisVertical className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-44" align="end">
+            <DropdownMenuItem onClick={() => viewVersion(flowVersion)}>
+              <Eye className="size-4" />
+              <span>{t('View')}</span>
+            </DropdownMenuItem>
+            {!isDraft && (
+              <OverwriteDraftDialog
+                versionNumber={flowVersionNumber.toString()}
+                versionId={flowVersion.id}
+                onConfirm={() => {
+                  setDropdownMenuOpen(false);
+                }}
               >
-                <EllipsisVertical />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-40">
-              <DropdownMenuItem
-                onClick={() => viewVersion(flowVersion)}
-                className="w-full"
-              >
-                <Eye className="mr-2 h-4 w-4" />
-                <span>{t('View')}</span>
-              </DropdownMenuItem>
-              {flowVersion.state !== FlowVersionState.DRAFT && (
-                <OverwriteDraftDialog
-                  versionNumber={flowVersionNumber.toString()}
-                  versionId={flowVersion.id}
-                  onConfirm={() => {
-                    setDropdownMenuOpen(false);
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault();
                   }}
+                  disabled={!userHasPermissionToWriteFlow}
                 >
-                  <DropdownMenuItem
-                    className="w-full"
-                    onSelect={(e) => {
-                      e.preventDefault();
-                    }}
-                    disabled={!userHasPermissionToWriteFlow}
-                  >
-                    <Pencil className="mr-2 h-4 w-4" />
-                    <span>{t('Use as Draft')}</span>
-                  </DropdownMenuItem>
-                </OverwriteDraftDialog>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+                  <Pencil className="size-4" />
+                  <span>{t('Use as draft')}</span>
+                </DropdownMenuItem>
+              </OverwriteDraftDialog>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </CardListItem>
     );
   },
@@ -158,4 +175,6 @@ type FlowVersionDetailsCardProps = {
   selected: boolean;
   publishedVersionId: string | undefined | null;
   flowVersionNumber: number;
+  createdBy: FlowCreator | null | undefined;
+  waitingForApproval: boolean;
 };

@@ -259,7 +259,7 @@ describe('ConfigDetail save (manual models)', () => {
   };
 
   const flipTypeBadge = (modelId: string) =>
-    clickModelButton({ modelId, selector: 'button[title="Model Type"]' });
+    clickModelButton({ modelId, selector: 'button[title="Model type"]' });
 
   const removeModel = (modelId: string) =>
     clickModelButton({ modelId, selector: 'button:not([title])' });

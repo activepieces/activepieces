@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   FlowActionType,
   FlowTriggerType,
@@ -16,6 +16,7 @@ import { DataSelector } from '@/app/builder/data-selector';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { RightSideBarType } from '@/app/builder/types';
 import { ChatDrawer } from '@/app/routes/chat/chat-drawer';
+import { ResourceLockWidget } from '@/components/custom/resource-lock-widget';
 import { ShowPoweredBy } from '@/components/custom/show-powered-by';
 import {
   ResizableHandle,
@@ -24,18 +25,19 @@ import {
 } from '@/components/ui/resizable-panel';
 import { useOpenBuilder } from '@/features/chat/lib/page-context';
 import { piecesHooks } from '@/features/pieces';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useElementSize } from '@/hooks/use-element-size';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
 import { BuilderHeader } from './builder-header/builder-header';
 import { FlowCanvas } from './flow-canvas';
 import { flowCanvasHooks } from './flow-canvas/hooks';
 import { flowCanvasConsts } from './flow-canvas/utils/consts';
-import { BuilderBanner } from './flow-canvas/widgets/builder-banner';
 import { useFlowLock } from './flow-canvas/widgets/use-flow-lock';
-import { FlowVersionsList } from './flow-versions';
-import { RunsList } from './run-list';
+import { HistoryPanel } from './history/history-panel';
+import { RunSummaryPanel } from './run-view/run-summary-panel';
 import { CursorPositionProvider } from './state/cursor-position-context';
 import { StepSettingsPanel } from './step-settings/step-settings-panel';
 const animateResizeClassName = `transition-all `;
@@ -49,6 +51,8 @@ const SPLIT_MODE_COLLAPSE_THRESHOLD_PX = 700;
 const BuilderPage = () => {
   const { lockedBy, takeOver } = useFlowLock();
   const { platform } = platformHooks.useCurrentPlatform();
+  const canEditFlow = useAuthorization().checkAccess(Permission.WRITE_FLOW);
+  const isMobile = useIsMobile();
   const [
     rightSidebar,
     selectedStepName,
@@ -60,7 +64,9 @@ const BuilderPage = () => {
     setStepDataPanelView,
     setStepDataPanelOpen,
   ] = useBuilderStateContext((state) => [
-    state.rightSidebar,
+    state.rightSidebar === RightSideBarType.NONE && !isNil(state.run)
+      ? RightSideBarType.RUN_SUMMARY
+      : state.rightSidebar,
     state.selectedStep,
     state.removeAllStepTestsListeners,
     state.abortTestRunSubscription,
@@ -112,7 +118,9 @@ const BuilderPage = () => {
       return;
     }
     const isInitialOpen = previousRightSidebar === RightSideBarType.NONE;
-    const targetSize = prefersSplitLayout
+    const targetSize = isMobile
+      ? '100%'
+      : prefersSplitLayout
       ? isInitialOpen
         ? SPLIT_MODE_INITIAL_OPEN_SIZE_PX
         : SPLIT_MODE_SIDEBAR_SIZE_PX
@@ -120,7 +128,7 @@ const BuilderPage = () => {
     handle.resize(targetSize);
     const rafId = window.requestAnimationFrame(() => handle.resize(targetSize));
     return () => window.cancelAnimationFrame(rafId);
-  }, [prefersSplitLayout, previousRightSidebar, rightSidebar]);
+  }, [isMobile, prefersSplitLayout, previousRightSidebar, rightSidebar]);
 
   useEffect(() => {
     if (!isSplitForPiece || !isDraggingHandle) return;
@@ -159,10 +167,19 @@ const BuilderPage = () => {
   const [hasCanvasBeenInitialised, setHasCanvasBeenInitialised] =
     useState(false);
 
+  const lockCard =
+    lockedBy && canEditFlow ? (
+      <ResourceLockWidget
+        lockedBy={lockedBy}
+        takeOver={takeOver}
+        className="pointer-events-auto"
+      />
+    ) : null;
+
   return (
     <div className="flex h-full w-full flex-col relative max-h-[100vh]">
       <div className="z-40">
-        <BuilderHeader isFlowLocked={!isNil(lockedBy)} />
+        <BuilderHeader lockedBy={lockedBy} />
       </div>
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize="100%" id="flow-canvas">
@@ -173,7 +190,6 @@ const BuilderPage = () => {
               ></FlowCanvas>
             </CursorPositionProvider>
 
-            <BuilderBanner lockedBy={lockedBy} takeOver={takeOver} />
             {middlePanelRef.current &&
               middlePanelRef.current.clientWidth > 0 && (
                 <CanvasControls
@@ -184,10 +200,16 @@ const BuilderPage = () => {
                 ></CanvasControls>
               )}
 
-            <ShowPoweredBy
-              position="absolute"
-              show={platform?.plan.showPoweredBy}
-            />
+            {lockCard && !isMobile && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex justify-center px-3">
+                {lockCard}
+              </div>
+            )}
+            {platform?.plan.showPoweredBy && (
+              <div className="pointer-events-none absolute right-3 top-3 z-40">
+                <ShowPoweredBy position="static" show={true} />
+              </div>
+            )}
             <DataSelector
               parentHeight={middlePanelSize.height}
               parentWidth={middlePanelSize.width}
@@ -196,8 +218,8 @@ const BuilderPage = () => {
         </ResizablePanel>
 
         <ResizableHandle
-          disabled={rightSidebar === RightSideBarType.NONE}
-          withHandle={rightSidebar !== RightSideBarType.NONE}
+          disabled={rightSidebar === RightSideBarType.NONE || isMobile}
+          withHandle={rightSidebar !== RightSideBarType.NONE && !isMobile}
           onPointerDown={() => setIsDraggingHandle(true)}
           onPointerUp={() => setIsDraggingHandle(false)}
           onPointerCancel={() => setIsDraggingHandle(false)}
@@ -212,11 +234,17 @@ const BuilderPage = () => {
           collapsedSize="0%"
           defaultSize="0%"
           minSize={
-            rightSidebar === RightSideBarType.NONE ? '0%' : DEFAULT_MIN_SIZE
+            rightSidebar === RightSideBarType.NONE
+              ? '0%'
+              : isMobile
+              ? '100%'
+              : DEFAULT_MIN_SIZE
           }
           maxSize={
             rightSidebar === RightSideBarType.NONE
               ? '0%'
+              : isMobile
+              ? '100%'
               : prefersSplitLayout
               ? '95%'
               : '60%'
@@ -236,12 +264,20 @@ const BuilderPage = () => {
               pieceModelLoading={pieceModelLoading}
               pieceModelNotFound={pieceModelNotFound}
             />
-            {rightSidebar === RightSideBarType.RUNS && <RunsList />}
-            {rightSidebar === RightSideBarType.VERSIONS && <FlowVersionsList />}
+            {(rightSidebar === RightSideBarType.RUNS ||
+              rightSidebar === RightSideBarType.VERSIONS) && <HistoryPanel />}
+            {rightSidebar === RightSideBarType.RUN_SUMMARY && (
+              <RunSummaryPanel />
+            )}
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
 
+      {lockCard && isMobile && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-50 flex justify-center px-3">
+          {lockCard}
+        </div>
+      )}
       <ChatDrawer />
     </div>
   );

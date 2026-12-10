@@ -1,14 +1,14 @@
 import { tryCatch } from '@activepieces/core-utils';
-import { useKeyPress, useReactFlow } from '@xyflow/react';
+import { useKeyPress, useReactFlow, useViewport } from '@xyflow/react';
 import { t } from 'i18next';
 import {
+  Ellipsis,
   Fullscreen,
   GalleryHorizontalEnd,
   GalleryVerticalEnd,
   Hand,
   ImageDown,
   LoaderCircle,
-  Map,
   Minus,
   MousePointer,
   Plus,
@@ -17,7 +17,20 @@ import {
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { isMac } from '@/lib/dom-utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
@@ -39,7 +52,8 @@ const CanvasControls = ({
   hasCanvasBeenInitialised: boolean;
   selectedStep: string | null;
 }) => {
-  const { zoomIn, zoomOut, getNodes } = useReactFlow();
+  const { zoomIn, zoomOut, zoomTo, getNodes } = useReactFlow();
+  const { zoom } = useViewport();
   const { handleFitToView } = useFitToView({
     canvasWidth,
     canvasHeight,
@@ -128,70 +142,127 @@ const CanvasControls = ({
     (spacePressed || panningMode === 'grab') && !shiftPressed;
   const isHorizontal = canvasOrientation === 'horizontal';
 
+  const zoomPercent = Math.round(zoom * 100);
+  const modKey = isMac() ? '⌘' : 'Ctrl+';
+
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
+      className="@container pointer-events-none absolute bottom-2 left-0 z-50 flex w-full justify-center px-2"
     >
-      <div className="flex w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
+      <div
+        role="toolbar"
+        aria-label={t('Canvas')}
+        className="pointer-events-auto flex items-center gap-1 rounded-xl bg-panel p-1 shadow-(--over)"
+      >
         <CanvasControlButton
-          tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
-          icon={Map}
-          active={showMinimap}
-          onClick={() => setShowMinimap(!showMinimap)}
+          tooltip={t('Zoom out')}
+          icon={Minus}
+          onClick={() => zoomOut({ duration: 0 })}
         />
-      </div>
-      <div className="col-start-2 bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-14 px-0 tabular-nums text-gray-12 @max-md:hidden"
+              aria-label={t('Reset zoom to 100%')}
+              onClick={() => zoomTo(1, { duration: 0 })}
+            >
+              {`${zoomPercent}%`}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top">{t('Reset zoom to 100%')}</TooltipContent>
+        </Tooltip>
         <CanvasControlButton
           tooltip={t('Zoom in')}
           icon={Plus}
           onClick={() => zoomIn({ duration: 0 })}
         />
         <CanvasControlButton
-          tooltip={t('Zoom out')}
-          icon={Minus}
-          onClick={() => zoomOut({ duration: 0 })}
-        />
-        <CanvasControlButton
           tooltip={t('Fit to view')}
           icon={Fullscreen}
+          label={t('Fit')}
           onClick={() => handleFitToView({ isInitialRenderCall: false })}
         />
+        <Separator orientation="vertical" className="mx-1 h-5 @max-md:hidden" />
         <CanvasControlButton
-          tooltip={t('Download as image')}
-          icon={isCapturingImage ? LoaderCircle : ImageDown}
-          iconClassName={isCapturingImage ? 'animate-spin' : undefined}
-          disabled={isCapturingImage}
-          onClick={handleDownloadFlowAsImage}
-        />
-        <CanvasControlButton
-          tooltip={isHorizontal ? t('Vertical layout') : t('Horizontal layout')}
-          icon={isHorizontal ? GalleryVerticalEnd : GalleryHorizontalEnd}
-          onClick={handleToggleOrientation}
-        />
-        <div>
-          <Separator orientation="vertical" className="h-5"></Separator>
-        </div>
-        <CanvasControlButton
-          tooltip={t('Grab mode')}
+          tooltip={t('Hand: drag to pan (hold Space)')}
           icon={Hand}
           active={isInGrabMode}
           onClick={() => setPanningMode('grab')}
         />
         <CanvasControlButton
-          tooltip={t('Select mode')}
+          tooltip={t('Select: drag to select steps (hold Shift)')}
           icon={MousePointer}
           active={!isInGrabMode}
           onClick={() => setPanningMode('pan')}
         />
         {!readonly && (
-          <CanvasControlButton
-            tooltip={t('Add note')}
-            icon={StickyNote}
-            active={noteDragOverlayMode === NoteDragOverlayMode.CREATE}
-            onClick={handleCreateNote}
-          />
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-1 h-5 @max-md:hidden"
+            />
+            <CanvasControlButton
+              tooltip={t('Add note')}
+              icon={StickyNote}
+              label={t('Note')}
+              active={noteDragOverlayMode === NoteDragOverlayMode.CREATE}
+              onClick={handleCreateNote}
+            />
+          </>
         )}
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('More canvas options')}
+                >
+                  {isCapturingImage ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Ellipsis className="size-4" />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {t('More canvas options')}
+            </TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="top" align="end" className="min-w-56">
+            <DropdownMenuItem onSelect={handleToggleOrientation}>
+              {isHorizontal ? (
+                <GalleryVerticalEnd className="size-4" />
+              ) : (
+                <GalleryHorizontalEnd className="size-4" />
+              )}
+              {isHorizontal ? t('Vertical layout') : t('Horizontal layout')}
+            </DropdownMenuItem>
+            <DropdownMenuCheckboxItem
+              checked={showMinimap}
+              onCheckedChange={(checked) => setShowMinimap(checked === true)}
+            >
+              {t('Minimap')}
+              <span className="ml-auto text-xs tracking-widest text-gray-11">
+                {`${modKey}M`}
+              </span>
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuItem
+              disabled={isCapturingImage}
+              onSelect={() => {
+                handleDownloadFlowAsImage().catch(() => undefined);
+              }}
+            >
+              <ImageDown className="size-4" />
+              {t('Download as image')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );

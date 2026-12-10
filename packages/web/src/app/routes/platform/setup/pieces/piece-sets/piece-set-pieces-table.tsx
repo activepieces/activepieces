@@ -135,7 +135,7 @@ export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
           header: ({ column }) => (
             <DataTableColumnHeader
               column={column}
-              title={t('Package Name')}
+              title={t('Package name')}
               icon={Hash}
             />
           ),
@@ -282,7 +282,7 @@ export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
   return (
     <>
       <AdminDataTable
-        emptyStateTextTitle={t('No pieces found')}
+        emptyStateTextTitle={t('No apps found')}
         emptyStateTextDescription={t(
           'Start by installing pieces that you want to use in your automations',
         )}
@@ -291,7 +291,7 @@ export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
         filters={[
           {
             type: 'input',
-            title: t('Piece Name'),
+            title: t('App'),
             accessorKey: 'displayName',
             icon: CheckIcon,
           },

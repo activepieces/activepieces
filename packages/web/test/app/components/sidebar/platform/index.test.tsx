@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -58,62 +58,64 @@ vi.mock('@/app/components/sidebar/sidebar-user', () => ({
 }));
 
 vi.mock('@/app/components/sidebar/ap-sidebar-item', () => ({
-  ApSidebarItem: ({
-    label,
-    subItems,
-  }: {
-    label: string;
-    subItems?: { label: string; locked?: boolean }[];
-  }) => (
-    <ul aria-label={label}>
-      {(subItems ?? []).map((subItem) => (
-        <li
-          key={subItem.label}
-          aria-label={
-            subItem.locked ? `${subItem.label} locked` : subItem.label
-          }
-        />
-      ))}
-    </ul>
+  ApSidebarItem: ({ label, locked }: { label: string; locked?: boolean }) => (
+    <li aria-label={locked ? `${label} locked` : label} />
   ),
 }));
 
 function renderSidebar() {
   render(
     <MemoryRouter>
-      <PlatformNav />
+      <ul>
+        <PlatformNav />
+      </ul>
     </MemoryRouter>,
   );
 }
 
-describe('platform sidebar AI Center', () => {
-  it('leaves Providers unlocked when aiProvidersEnabled is on', () => {
+function itemLabels() {
+  return screen
+    .getAllByRole('listitem')
+    .map((item) => item.getAttribute('aria-label'));
+}
+
+describe('platform sidebar', () => {
+  it('lists every admin page once, with no sub-items', () => {
     plan.aiProvidersEnabled = true;
+    flags.edition = 'cloud';
 
     renderSidebar();
 
-    expect(screen.queryAllByRole('listitem', { name: 'Providers' })).toEqual([
-      expect.any(HTMLLIElement),
+    expect(itemLabels().map((label) => label?.replace(' locked', ''))).toEqual([
+      'General',
+      'Billing',
+      'Members',
+      'Projects',
+      'Analytics',
+      'Apps',
+      'Templates',
+      'AI',
+      'Connections',
+      'Sign-in',
+      'API keys',
+      'Audit log',
+      'Secret managers',
+      'Embedding',
+      'MCP',
+      'Health',
+      'Worker groups',
     ]);
-    expect(
-      screen.queryAllByRole('listitem', { name: 'Providers locked' }),
-    ).toEqual([]);
   });
 
-  it.each(['cloud', 'ee'])(
-    'shows Tiers between Providers and Capabilities, then Usage, on %s',
-    (edition) => {
-      plan.aiProvidersEnabled = true;
-      flags.edition = edition;
+  it('locks AI only when aiProvidersEnabled is off', () => {
+    plan.aiProvidersEnabled = false;
+    renderSidebar();
+    expect(itemLabels()).toContain('AI locked');
+  });
 
-      renderSidebar();
-
-      const aiCenter = screen.getByRole('list', { name: 'AI Center' });
-      expect(
-        within(aiCenter)
-          .getAllByRole('listitem')
-          .map((item) => item.getAttribute('aria-label')),
-      ).toEqual(['Providers', 'Tiers', 'Capabilities', 'Usage']);
-    },
-  );
+  it('leaves AI unlocked when aiProvidersEnabled is on', () => {
+    plan.aiProvidersEnabled = true;
+    renderSidebar();
+    expect(itemLabels()).toContain('AI');
+  });
 });

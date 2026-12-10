@@ -177,7 +177,7 @@ function SingleResourceButton({
         rel="noopener noreferrer"
       >
         <BookOpen />
-        {resource.label()}
+        <span className="max-sm:sr-only">{resource.label()}</span>
       </a>
     </Button>
   );

@@ -19,7 +19,7 @@ export function RunsChart({ report }: RunsChartProps) {
   return (
     <AnalyticsAreaChart
       title={t('Flow Runs Over Time')}
-      subtitle={t('Track your automation execution trends')}
+      subtitle={t('Flow runs over time')}
       tooltipLabel={t('Runs')}
       dataKey="runs"
       color="var(--chart-1)"

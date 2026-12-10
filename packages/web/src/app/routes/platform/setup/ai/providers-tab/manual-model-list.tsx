@@ -81,7 +81,7 @@ export function ManualModelList({
         >
           <SelectTrigger
             className="w-32 shrink-0"
-            aria-label={t('Model Type')}
+            aria-label={t('Model type')}
             data-testid="ai-provider-manual-model-type"
           >
             <SelectValue />
@@ -128,7 +128,7 @@ export function ManualModelList({
               )}
               <button
                 type="button"
-                title={t('Model Type')}
+                title={t('Model type')}
                 onClick={() =>
                   onChange(
                     models.map((current) =>

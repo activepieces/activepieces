@@ -3,6 +3,7 @@ export enum RightSideBarType {
   PIECE_SETTINGS = 'piece-settings',
   VERSIONS = 'versions',
   RUNS = 'runs',
+  RUN_SUMMARY = 'run-summary',
 }
 
 export enum ChatDrawerSource {

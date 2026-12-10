@@ -9,12 +9,7 @@ import {
 import { t } from 'i18next';
 import { CalendarRange, Gauge, Hash, TrendingUp, Type } from 'lucide-react';
 
-import {
-  AdminPageHeader,
-  StatCard,
-  StatGrid,
-  adminPageResources,
-} from '@/app/components/admin';
+import { AdminPageHeader, StatCard, StatGrid } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { aiUsageHooks } from '@/features/ai-usage';
 
@@ -40,13 +35,7 @@ export function UsageTab() {
     });
   return (
     <>
-      <AdminPageHeader
-        title={t('AI usage')}
-        description={t(
-          'Where your AI spend goes across flows, agents and chat.',
-        )}
-        resources={adminPageResources.aiUsage}
-      >
+      <AdminPageHeader>
         <UsageHeaderControls view={view} />
       </AdminPageHeader>
       <UsageBody
@@ -119,9 +108,6 @@ function UsageBody({
         period={view.period}
         ranges={ranges}
         history={history}
-        note={usageAdapters.creditsNote({
-          managedCredits: totals.managedCredits,
-        })}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

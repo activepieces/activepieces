@@ -12,7 +12,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -271,7 +270,7 @@ export default function ProjectsPage() {
                     }
                   >
                     <ConfirmationDeleteDialog
-                      title={t('Delete Projects')}
+                      title={t('Delete projects')}
                       message={
                         <>
                           {t(
@@ -286,10 +285,10 @@ export default function ProjectsPage() {
                                   .join(', '),
                               })}{' '}
                               <Link
-                                to="/platform/users/roles"
+                                to="/platform/general"
                                 className="whitespace-nowrap font-medium text-accent-11 hover:underline"
                               >
-                                {t('Go to Roles & Access')}
+                                {t('Change default projects')}
                               </Link>
                             </span>
                           )}
@@ -413,11 +412,7 @@ export default function ProjectsPage() {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Projects')}
-        description={t('Manage your automation projects')}
-        resources={adminPageResources.projects}
-      >
+      <AdminPageHeader>
         <LockedFeatureUsage
           featureKey="PROJECTS"
           unlocked={

@@ -62,7 +62,7 @@ export const NewSigningKeyDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {signingKey ? t('Signing Key Created') : t('Create Signing Key')}
+            {signingKey ? t('Signing key created') : t('Create signing key')}
           </DialogTitle>
         </DialogHeader>
         {signingKey && (

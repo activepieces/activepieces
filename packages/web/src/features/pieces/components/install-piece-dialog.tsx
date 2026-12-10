@@ -148,7 +148,7 @@ const InstallPieceDialog = ({
       setIsOpen(false);
       form.reset();
       onInstallPiece();
-      toast.success(t('Piece installed'), {
+      toast.success(t('Custom app added'), {
         duration: 3000,
       });
     },
@@ -197,7 +197,7 @@ const InstallPieceDialog = ({
                 size="sm"
                 disabled
               >
-                {t('Install Piece')}
+                {t('Add custom app')}
               </AnimatedIconButton>
             </span>
           </TooltipTrigger>
@@ -211,13 +211,13 @@ const InstallPieceDialog = ({
             iconSize={16}
             size="sm"
           >
-            {t('Install Piece')}
+            {t('Add custom app')}
           </AnimatedIconButton>
         </DialogTrigger>
       )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Install a piece')}</DialogTitle>
+          <DialogTitle>{t('Add a custom app')}</DialogTitle>
           <DialogDescription>
             <ApMarkdown
               markdown={
@@ -242,7 +242,7 @@ const InstallPieceDialog = ({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel htmlFor="packageType">
-                    {t('Package Type')}
+                    {t('Package type')}
                   </FormLabel>
                   <Select
                     value={field.value}
@@ -289,7 +289,7 @@ const InstallPieceDialog = ({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel htmlFor="pieceName">
-                        {t('Piece Name')}
+                        {t('Package name')}
                       </FormLabel>
                       <Input
                         {...field}
@@ -308,7 +308,7 @@ const InstallPieceDialog = ({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel htmlFor="pieceVersion">
-                        {t('Piece Version')}
+                        {t('Package version')}
                       </FormLabel>
                       <Input
                         {...field}

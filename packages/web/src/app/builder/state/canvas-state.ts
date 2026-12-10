@@ -67,10 +67,12 @@ export const createCanvasState = (
         initialState.run.steps,
       )
     : null;
-  const initiallySelectedStep = flowCanvasUtils.determineInitiallySelectedStep(
-    failedStepNameInRun,
-    initialState.flowVersion,
-  );
+  const initiallySelectedStep = initialState.run
+    ? failedStepNameInRun
+    : flowCanvasUtils.determineInitiallySelectedStep(
+        failedStepNameInRun,
+        initialState.flowVersion,
+      );
   const isEmptyTriggerInitiallySelected =
     initiallySelectedStep === 'trigger' &&
     initialState.flowVersion.trigger.type === FlowTriggerType.EMPTY;

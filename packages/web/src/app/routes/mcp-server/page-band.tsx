@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 export function PageBand({
   className,
@@ -11,7 +11,11 @@ export function PageBand({
 }) {
   return (
     <div
-      className={cn('mx-auto w-full max-w-page-band px-6 lg:px-12', className)}
+      className={cn(
+        'w-full max-w-page-band',
+        DASHBOARD_CONTENT_PADDING_X,
+        className,
+      )}
     >
       {children}
     </div>

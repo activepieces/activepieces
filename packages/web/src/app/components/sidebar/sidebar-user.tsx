@@ -1,9 +1,10 @@
 import { isNil } from '@activepieces/core-utils';
-import { PlatformRole } from '@activepieces/shared';
+import { ApEdition, ApFlagId, PlatformRole } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   ChevronsUpDown,
+  CreditCard,
   Languages,
   LogOut,
   SunMoon,
@@ -41,6 +42,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
 import { SidebarUsageLimits } from '@/features/billing';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { localesMap } from '@/lib/locale-utils';
@@ -56,6 +58,7 @@ export function SidebarUser() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { state, isMobile, setOpenMobile } = useSidebar();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const isCollapsed = state === 'collapsed' && !isMobile;
 
   if (!user || embedState.isEmbedded) {
@@ -70,10 +73,12 @@ export function SidebarUser() {
     navigate('/sign-in');
   };
 
-  const openAccountSettings = () => {
+  const goTo = (path: string) => {
     setOpenMobile(false);
-    navigate('/account-settings');
+    navigate(path);
   };
+  const showBilling =
+    user.platformRole === PlatformRole.ADMIN && edition !== ApEdition.COMMUNITY;
 
   return (
     <SidebarMenu>
@@ -154,14 +159,20 @@ export function SidebarUser() {
               <Badge variant="secondary">
                 {platformRoleLabel(user.platformRole)}
               </Badge>
-              <SidebarUsageLimits />
+              <SidebarUsageLimits inMenu />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={openAccountSettings}>
+              <DropdownMenuItem onClick={() => goTo('/account-settings')}>
                 <UserCogIcon className="size-4" />
                 {t('Account settings')}
               </DropdownMenuItem>
+              {showBilling && (
+                <DropdownMenuItem onClick={() => goTo('/platform/billing')}>
+                  <CreditCard className="size-4" />
+                  {t('Billing')}
+                </DropdownMenuItem>
+              )}
               <ThemeMenu />
               <LanguageMenu />
               <HelpAndFeedback />

@@ -11,7 +11,6 @@ import React, { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { StatusBadge } from '@/components/custom/status-badge';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { projectCollectionUtils } from '@/features/projects';
@@ -28,7 +27,16 @@ import { CreditsActionButton } from './credits-action-button';
 import { SeatGraceLine, SelfServeTrialLine } from './self-serve-trial-sidebar';
 
 export const SidebarUsageLimits = React.memo(
-  ({ onlyWhenRelevant = false }: { onlyWhenRelevant?: boolean }) => {
+  ({
+    onlyWhenRelevant = false,
+    inMenu = false,
+  }: {
+    onlyWhenRelevant?: boolean;
+    inMenu?: boolean;
+  }) => {
+    const frame = inMenu
+      ? 'flex w-full flex-col gap-2'
+      : 'flex w-full flex-col gap-2 rounded-md border bg-gray-1 p-2.5';
     const { project } = projectCollectionUtils.useCurrentProject();
     const {
       platformId,
@@ -67,7 +75,7 @@ export const SidebarUsageLimits = React.memo(
 
     if (isNil(project) || isNil(usage)) {
       return (
-        <div className="flex flex-col w-full gap-2 p-2.5 bg-gray-1 rounded-md border">
+        <div className={frame}>
           <div className="flex items-center justify-between">
             <Skeleton className="w-24 h-4" />
             <Skeleton className="w-14 h-4" />
@@ -79,9 +87,7 @@ export const SidebarUsageLimits = React.memo(
 
     if (isNil(creditsRemaining)) {
       return isNil(noticeLine) ? null : (
-        <div className="flex w-full flex-col rounded-md border bg-gray-1 p-2.5">
-          {noticeLine}
-        </div>
+        <div className={frame}>{noticeLine}</div>
       );
     }
 
@@ -92,7 +98,7 @@ export const SidebarUsageLimits = React.memo(
       nextBillingDate: info?.nextBillingDate,
     });
     return (
-      <div className="flex flex-col w-full gap-2 p-2.5 bg-gray-1 rounded-md border">
+      <div className={frame}>
         {!isNil(noticeLine) && (
           <div className="flex border-b border-gray-5 pb-2">{noticeLine}</div>
         )}
@@ -108,18 +114,14 @@ export const SidebarUsageLimits = React.memo(
             text={t('{percent}% used', { percent: percentUsed })}
           />
         </div>
-        <div className="flex h-5 items-center gap-2">
+        <div className="flex min-h-5 flex-wrap items-center gap-x-2">
           {!isNil(resetLine) && (
-            <TextWithTooltip
-              tooltipMessage={resetLine.label + ' ' + resetLine.value}
-            >
-              <span className="min-w-0 truncate text-xs text-gray-11">
-                {resetLine.label} {resetLine.value}
-              </span>
-            </TextWithTooltip>
+            <span className="text-xs text-gray-11">
+              {resetLine.label} {resetLine.value}
+            </span>
           )}
           <span className="grow"></span>
-          {isPlatformAdmin && (
+          {isPlatformAdmin && !inMenu && (
             <Link to="/platform/billing" className="shrink-0">
               <Button variant="link" size="xs">
                 {t('Billing')} <SquareArrowOutUpRight />
@@ -127,7 +129,7 @@ export const SidebarUsageLimits = React.memo(
             </Link>
           )}
         </div>
-        {canManage && <CreditsActionButton className="w-full" />}
+        {canManage && !inMenu && <CreditsActionButton className="w-full" />}
       </div>
     );
   },

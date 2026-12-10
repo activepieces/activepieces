@@ -21,7 +21,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { CustomizeSelectorDialog } from '@/app/routes/platform/setup/pieces/customize-selector-dialog';
 import { DownloadPiecesReportButton } from '@/app/routes/platform/setup/pieces/download-pieces-report';
@@ -98,7 +97,7 @@ export const PiecesListTab = () => {
           header: ({ column }) => (
             <DataTableColumnHeader
               column={column}
-              title={t('Package Name')}
+              title={t('Package name')}
               icon={Hash}
             />
           ),
@@ -179,11 +178,7 @@ export const PiecesListTab = () => {
 
   return (
     <AdminPage fill>
-      <AdminPageHeader
-        title={t('Pieces')}
-        description={t('Manage the pieces that are available to your users')}
-        resources={adminPageResources.pieces}
-      >
+      <AdminPageHeader>
         <InstallPieceDialog
           onInstallPiece={() => refetchPieces()}
           scope={PieceScope.PLATFORM}
@@ -192,10 +187,10 @@ export const PiecesListTab = () => {
       <LockedFeatureRow
         unlocked={isEnabled}
         featureKey="PIECES"
-        line={t('Hiding pieces from your users is locked.')}
+        line={t('Hiding apps from your members is locked.')}
       />
       <AdminDataTable
-        emptyStateTextTitle={t('No pieces found')}
+        emptyStateTextTitle={t('No apps found')}
         emptyStateTextDescription={t(
           'Start by installing pieces that you want to use in your automations',
         )}
@@ -204,7 +199,7 @@ export const PiecesListTab = () => {
         filters={[
           {
             type: 'input',
-            title: t('Piece Name'),
+            title: t('App'),
             accessorKey: 'name',
             icon: CheckIcon,
           },

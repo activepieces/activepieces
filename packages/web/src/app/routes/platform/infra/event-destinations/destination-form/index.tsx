@@ -239,7 +239,7 @@ const DestinationForm = ({
       }
     >
       <AdminPageHeader
-        back={{ label: t('Event Streaming'), to: EVENT_STREAMING_PATH }}
+        back={{ label: t('Streaming'), to: EVENT_STREAMING_PATH }}
         title={isEdit ? t('Edit destination') : t('New destination')}
         resources={adminPageResources.eventStreaming}
       />

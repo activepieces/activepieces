@@ -5,7 +5,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChartColumn, ChartLine, Info } from 'lucide-react';
-import { ReactNode, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Area,
   Bar,
@@ -46,7 +46,6 @@ export function UsageHero({
   series,
   period,
   ranges,
-  note,
   history,
   height = 280,
 }: UsageHeroProps) {
@@ -95,9 +94,6 @@ export function UsageHero({
               <NoComparison />
             )}
           </div>
-          {metric === 'spend' && note && (
-            <span className="text-xs text-gray-11">{note}</span>
-          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
@@ -453,7 +449,6 @@ type UsageHeroProps = {
   ranges: AiUsageRanges;
   history?: AiUsageHistory;
   period: AiUsagePeriod;
-  note?: ReactNode;
   height?: number;
 };
 

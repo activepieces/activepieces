@@ -14,11 +14,15 @@ import { t } from 'i18next';
 import {
   CircleAlert,
   CircleCheck,
+  CirclePause,
+  CircleStop,
   CircleX,
+  Clock,
+  LoaderCircle,
   LucideIcon,
   PauseIcon,
-  Play,
   Timer,
+  TimerOff,
 } from 'lucide-react';
 
 import { Status, statusColors } from '@/lib/status-colors';
@@ -176,25 +180,50 @@ export const flowRunUtils = {
   },
 
   getStatusIcon(status: FlowRunStatus): LucideIcon {
+    return RUN_STATUS_DISPLAY[status].Icon;
+  },
+  getStatusLabel(status: FlowRunStatus): string {
+    return RUN_STATUS_DISPLAY[status].label();
+  },
+  getFailureKindReason(status: FlowRunStatus): string | null {
     switch (status) {
-      case FlowRunStatus.QUEUED:
-        return Timer;
-      case FlowRunStatus.RUNNING:
-        return Play;
-      case FlowRunStatus.PAUSED:
-        return PauseIcon;
-      case FlowRunStatus.CANCELED:
-        return CircleX;
-      case FlowRunStatus.SUCCEEDED:
-        return CircleCheck;
-      case FlowRunStatus.FAILED:
       case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
+        return t('Ran out of memory');
       case FlowRunStatus.LOG_SIZE_EXCEEDED:
+        return t('Run data too large');
       case FlowRunStatus.QUOTA_EXCEEDED:
+        return t('Out of credits');
       case FlowRunStatus.INTERNAL_ERROR:
-      case FlowRunStatus.TIMEOUT:
-        return CircleAlert;
+        return t('Internal error');
+      default:
+        return null;
     }
+  },
+  isBadgedFailed(status: FlowRunStatus): boolean {
+    return RUN_STATUS_DISPLAY[status].label() === t('Failed');
+  },
+  getRunReason(run: Pick<FlowRun, 'status' | 'failedStep'>): string | null {
+    const kindReason = flowRunUtils.getFailureKindReason(run.status);
+    const failedStep = run.failedStep;
+    if (isNil(failedStep)) {
+      return kindReason;
+    }
+    if (kindReason) {
+      return t('{reason} at {stepName}', {
+        reason: kindReason,
+        stepName: failedStep.displayName,
+      });
+    }
+    const firstLine = failedStep.message
+      ?.split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.length > 0);
+    return firstLine
+      ? t('Failed at {stepName}: {message}', {
+          stepName: failedStep.displayName,
+          message: firstLine,
+        })
+      : t('Failed at {stepName}', { stepName: failedStep.displayName });
   },
   mayProcessInBatches({
     versions,
@@ -212,10 +241,30 @@ export const flowRunUtils = {
         flowStructureUtil.getBatchSteps(version.trigger).length > 0,
     );
   },
-  getStatusLabelOverride(status: FlowRunStatus): string | null {
-    if (status === FlowRunStatus.QUOTA_EXCEEDED) {
-      return t('Out of credits');
-    }
-    return null;
+  getStatusLabelOverride(status: FlowRunStatus): string {
+    return flowRunUtils.getStatusLabel(status);
   },
+};
+
+const RUN_STATUS_DISPLAY: Record<
+  FlowRunStatus,
+  { Icon: LucideIcon; label: () => string }
+> = {
+  [FlowRunStatus.SUCCEEDED]: { Icon: CircleCheck, label: () => t('Succeeded') },
+  [FlowRunStatus.FAILED]: { Icon: CircleX, label: () => t('Failed') },
+  [FlowRunStatus.MEMORY_LIMIT_EXCEEDED]: {
+    Icon: CircleX,
+    label: () => t('Failed'),
+  },
+  [FlowRunStatus.LOG_SIZE_EXCEEDED]: {
+    Icon: CircleX,
+    label: () => t('Failed'),
+  },
+  [FlowRunStatus.QUOTA_EXCEEDED]: { Icon: CircleX, label: () => t('Failed') },
+  [FlowRunStatus.INTERNAL_ERROR]: { Icon: CircleX, label: () => t('Failed') },
+  [FlowRunStatus.RUNNING]: { Icon: LoaderCircle, label: () => t('Running') },
+  [FlowRunStatus.QUEUED]: { Icon: Clock, label: () => t('Queued') },
+  [FlowRunStatus.PAUSED]: { Icon: CirclePause, label: () => t('Paused') },
+  [FlowRunStatus.CANCELED]: { Icon: CircleStop, label: () => t('Stopped') },
+  [FlowRunStatus.TIMEOUT]: { Icon: TimerOff, label: () => t('Timed out') },
 };

@@ -135,7 +135,7 @@ const AssignProjectsForm = ({
       <DialogHeader>
         <DialogTitle>{t('Assigned projects')}</DialogTitle>
         <DialogDescription>
-          {t('Choose which projects use this piece set.')}
+          {t('Choose which projects use this app set.')}
         </DialogDescription>
       </DialogHeader>
       <Command className="rounded-md border">
