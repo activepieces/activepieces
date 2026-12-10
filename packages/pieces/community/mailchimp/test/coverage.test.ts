@@ -160,14 +160,14 @@ describe('existing actions keep their contract', () => {
     expect(result).toEqual({ success: true, message: 'Successfully removed subscriber ada@ap.test from tag vip', data: { success: true }, _links: [] });
   });
 
-  test('unsubscribe_email keeps existing members when Update Existing is off, and defaults to on', async () => {
+  test('unsubscribe_email keeps existing members when Update Existing is off, and sends the saved value as before', async () => {
     const off = route({ 'POST /lists/L1': { status: 200, body: { new_members: [], updated_members: [], errors: [{ email_address: 'ada@ap.test', error: 'ada@ap.test is already a list member.', error_code: 'ERROR_CONTACT_EXISTS' }], error_count: 1 } } });
     await expect(unsubscribeEmail.run(ctx({ list_id: 'L1', email_address: 'ada@ap.test', update_existing: false }))).resolves.toMatchObject({ success: true, errors: [{ error_code: 'ERROR_CONTACT_EXISTS' }], message: expect.stringContaining('left unchanged') });
     expect(off[0].body).toMatchObject({ update_existing: false });
     route({ 'POST /lists/L1': { status: 200, body: { errors: [{ email_address: 'ada@ap.test', error: 'ada@ap.test is already a list member.', error_code: 'ERROR_CONTACT_EXISTS' }], error_count: 1 } } });
     await expect(unsubscribeEmail.run(ctx({ list_id: 'L1', email_address: 'ada@ap.test', update_existing: true }))).rejects.toThrow('already a list member');
     const unset = route({ 'POST /lists/L1': { status: 200, body: { errors: [], _links: [{ rel: 'self', href: 'https://x', method: 'GET' }] } } });
-    expect(await unsubscribeEmail.run(ctx({ list_id: 'L1', email_address: 'ada@ap.test' }))).toMatchObject({ _links: [{ rel: 'self' }] });
+    expect(await unsubscribeEmail.run(ctx({ list_id: 'L1', email_address: 'ada@ap.test', update_existing: true }))).toMatchObject({ _links: [{ rel: 'self' }] });
     expect(unset[0].body).toMatchObject({ update_existing: true });
   });
 

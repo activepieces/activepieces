@@ -63,7 +63,7 @@ export const unsubscribeEmail = createAction({
     const listId = mailchimpApi.requireText({ value: context.propsValue.list_id, label: 'Audience' });
     const email = mailchimpApi.requireText({ value: context.propsValue.email_address, label: 'Email Address' });
     const client = mailchimpApi.createClient({ accessToken: context.auth.access_token });
-    const updateExisting = context.propsValue.update_existing !== false;
+    const updateExisting = context.propsValue.update_existing === true;
     const result = await client.request<BatchResult>({
       method: HttpMethod.POST,
       path: `/lists/${encodeURIComponent(listId)}`,
@@ -73,7 +73,7 @@ export const unsubscribeEmail = createAction({
       },
       body: {
         members: [{ email_address: email, status: 'unsubscribed' }],
-        update_existing: updateExisting,
+        update_existing: context.propsValue.update_existing,
       },
       operation: 'unsubscribe email',
     });
