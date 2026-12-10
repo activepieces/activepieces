@@ -1,11 +1,15 @@
-import { TableV2FieldResponse, TableV2SortKey } from '@activepieces/shared';
+import {
+  TableV2DropdownOption,
+  TableV2FieldResponse,
+  TableV2SortKey,
+} from '@activepieces/shared';
 import { createContext, useContext, useMemo } from 'react';
 import { createStore, StoreApi, useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import { HistoryDirection } from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 
-import { tableV2Filters } from '../lib/table-v2-filters';
+import { OptionNameChanges, tableV2Filters } from '../lib/table-v2-filters';
 import {
   tableV2History,
   HistoryEntry,
@@ -46,6 +50,25 @@ export function createTableViewStore({
       tableV2ViewSettings.saveViewSettings({ tableExternalId, viewSettings });
       set({ viewSettings });
     },
+    applyOptionNameChangesToFilters: (changes) => {
+      const { viewSettings, undoEntries, redoEntries } = get();
+      get().applyViewSettingsWithoutHistoryEntry({
+        filters: tableV2Filters.updateFiltersForOptionNameChanges({
+          filters: viewSettings.filters,
+          changes,
+        }),
+      });
+      set({
+        undoEntries: tableV2History.updateFiltersInEntries({
+          entries: undoEntries,
+          changes,
+        }),
+        redoEntries: tableV2History.updateFiltersInEntries({
+          entries: redoEntries,
+          changes,
+        }),
+      });
+    },
     undoEntries: [],
     redoEntries: [],
     addHistoryEntry: ({ entry, mergesIntoLastEntry = false }) =>
@@ -84,11 +107,20 @@ export function createTableViewStore({
     },
     openPopover: null,
     openFilterFieldId: null,
+    fieldToDelete: null,
+    optionToDelete: null,
+    fieldInsert: null,
+    openNewFieldPopover: null,
     openViewPopover: (openPopover) =>
       set({ openPopover, openFilterFieldId: null }),
     openFilter: (openFilterFieldId) =>
       set({ openPopover: ViewPopover.FILTER, openFilterFieldId }),
     closeViewPopover: () => set({ openPopover: null, openFilterFieldId: null }),
+    setFieldToDelete: (fieldToDelete) => set({ fieldToDelete }),
+    setOptionToDelete: (optionToDelete) => set({ optionToDelete }),
+    setFieldInsert: (fieldInsert) => set({ fieldInsert }),
+    setOpenNewFieldPopover: (openNewFieldPopover) =>
+      set({ openNewFieldPopover }),
   }));
 }
 
@@ -189,6 +221,7 @@ type TableViewStore = {
   applyViewSettingsWithoutHistoryEntry: (
     changes: Partial<TableV2ViewSettings>,
   ) => void;
+  applyOptionNameChangesToFilters: (changes: OptionNameChanges) => void;
   undoEntries: HistoryEntry[];
   redoEntries: HistoryEntry[];
   addHistoryEntry: (params: {
@@ -198,7 +231,33 @@ type TableViewStore = {
   takeHistoryEntry: (direction: HistoryDirection) => HistoryEntry | undefined;
   openPopover: ViewPopover | null;
   openFilterFieldId: string | null;
+  fieldToDelete: TableV2FieldResponse | null;
+  optionToDelete: OptionToDelete | null;
+  fieldInsert: FieldInsert | null;
+  openNewFieldPopover: NewFieldPopover | null;
   openViewPopover: (popover: ViewPopover) => void;
   openFilter: (fieldExternalId: string) => void;
   closeViewPopover: () => void;
+  setFieldToDelete: (field: TableV2FieldResponse | null) => void;
+  setOptionToDelete: (optionToDelete: OptionToDelete | null) => void;
+  setOpenNewFieldPopover: (popover: NewFieldPopover | null) => void;
+  setFieldInsert: (fieldInsert: FieldInsert | null) => void;
+};
+
+export enum NewFieldPopoverPlace {
+  HEADER = 'HEADER',
+  NO_FIELDS_STATE = 'NO_FIELDS_STATE',
+}
+
+type NewFieldPopover = {
+  place: NewFieldPopoverPlace;
+};
+
+type OptionToDelete = {
+  fieldExternalId: string;
+  option: TableV2DropdownOption;
+};
+
+export type FieldInsert = {
+  position: number;
 };

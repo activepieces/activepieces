@@ -4195,5 +4195,8 @@
   ", then by ": ", then by ",
   "Sorted by {sorts}": "Sorted by {sorts}",
   "Could not add the record. Try again.": "Could not add the record. Try again.",
-  "Failed to paste. Please try again.": "Failed to paste. Please try again."
+  "Failed to paste. Please try again.": "Failed to paste. Please try again.",
+  "This table cannot take more fields. Too many fields were added and deleted over time.": "This table cannot take more fields. Too many fields were added and deleted over time.",
+  "Undone": "Undone",
+  "Redone": "Redone"
 }
