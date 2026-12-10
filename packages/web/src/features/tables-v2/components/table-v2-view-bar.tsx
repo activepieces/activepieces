@@ -8,6 +8,7 @@ import {
   ListFilterIcon,
   ListFilterPlusIcon,
   PlusIcon,
+  SlidersHorizontalIcon,
 } from 'lucide-react';
 import * as React from 'react';
 
@@ -29,11 +30,13 @@ import { tablesV2UiHooks, ViewPopover } from '../hooks/tables-v2-ui-hooks';
 import { tableV2Filters } from '../lib/table-v2-filters';
 
 import { TableV2FieldPicker } from './table-v2-field-picker';
+import { TableV2FieldVisibilityPanel } from './table-v2-field-visibility-panel';
 import { TableV2FilterChips, ViewChip } from './table-v2-filter-chips';
 import { TableV2SortList } from './table-v2-sort-list';
 
 export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
+  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
   const [
     viewFilters,
     changeViewSettings,
@@ -178,6 +181,26 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
                 placeholder={t('Sort by…')}
                 onPick={addFirstSort}
               />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={hiddenFieldIds.length > 0 ? 'basic' : 'ghost'}
+                    size="icon-sm"
+                    aria-label={t('Field visibility')}
+                    data-testid="table-v2-field-visibility-button"
+                  >
+                    <SlidersHorizontalIcon />
+                  </Button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t('Show or hide fields')}</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="end" className="w-64 p-0">
+              <TableV2FieldVisibilityPanel />
             </PopoverContent>
           </Popover>
         </div>
