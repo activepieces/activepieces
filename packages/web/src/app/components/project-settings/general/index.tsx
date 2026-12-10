@@ -1,3 +1,4 @@
+import { SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
@@ -147,6 +148,12 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
               />
               <FormField
                 name="projectName"
+                rules={{
+                  pattern: {
+                    value: new RegExp(SAFE_STRING_PATTERN),
+                    message: t("Names can't contain a dot or slash"),
+                  },
+                }}
                 render={({ field }) => (
                   <FormItem className="flex-1">
                     <Input
@@ -205,6 +212,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                 </div>
                 <Switch
                   id="sensitive"
+                  data-testid="project-settings-sensitive"
                   checked={!!field.value}
                   onCheckedChange={field.onChange}
                   disabled={form.formState.disabled}

@@ -1,19 +1,27 @@
 ---
 title: "Tiers"
-description: "Group models from your keys into named choices, with fallbacks, for your builders"
+description: "Swap the model behind your flows and agents in one place, with no edits"
 icon: "layer-group"
 ---
 
 ## Overview
 
-A **tier** is a named group of models that builders pick instead of a raw model id, for example **Expert** or **Everyday**. Each tier has:
+A **tier** is a named model choice, for example **Expert** or **Everyday**. Builders pick the tier instead of a specific model. When you change the tier's model, every flow, agent and chat that uses the tier switches to the new model right away. Nobody edits or republishes anything.
+
+Use tiers to:
+
+- Move everyone to a newer or cheaper model in one step.
+- Switch away from a provider that is down or out of credits.
+- Try a model on live traffic and switch back if it does worse.
+
+Each tier has:
 
 - A **name**, an **emoji** and a short **description**. Builders see these when they pick a model.
 - A **main model**, tried first.
 - Up to **4 fallbacks**, tried in order when the main model can't serve a request. Fallbacks can come from different keys and providers.
 - A **thinking** budget: Default, Off, Low (5,000 tokens), Medium (10,000 tokens) or High (20,000 tokens). Only models that support reasoning use it.
 
-Tiers show up in the model picker for chat, agents, Run Agent steps and AI text steps. When you swap the model behind a tier, every flow and agent that uses the tier moves with it. Nothing needs to be edited.
+Tiers show up in the model picker for chat, agents, Run Agent steps and AI text steps.
 
 Go to **Platform admin** → **AI Center** → **Tiers**.
 
@@ -21,6 +29,24 @@ Go to **Platform admin** → **AI Center** → **Tiers**.
 
 <Note>
   On Cloud, **Tiers** is in the AI Center menu. On self-hosted, open it by URL: `/platform/ai/tiers`. Tiers are built from your own keys, so add a key on the [Providers](/admin-guide/guides/setup-ai-providers) page first.
+</Note>
+
+## Swap a model everywhere
+
+<Steps>
+  <Step title="Open the tier">
+    On the **Tiers** page, find the tier your flows and agents use.
+  </Step>
+  <Step title="Change the main model">
+    In the main model row's **...** menu, click **Change main model** and pick the new model. If agents or chat use this tier, pick a model that can call tools. If the main model can't, agents and chat on this tier stop working, even when a fallback can call tools.
+  </Step>
+  <Step title="Done">
+    From the next AI call on, every flow, agent and chat on this tier uses the new model.
+  </Step>
+</Steps>
+
+<Note>
+  Only steps set to a tier move. A step set to a specific model stays on that model until a builder switches it to a tier. An AI step on an older version shows "Update this step to the latest version to use your tiers" and must be updated first. To make tiers the only choice, set **Specific models** to **Hidden** (see below).
 </Note>
 
 ## Create a tier

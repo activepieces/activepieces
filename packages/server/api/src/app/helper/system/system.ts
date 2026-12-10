@@ -15,7 +15,6 @@ const systemPropDefaultValues: Partial<Record<SystemProp, string>> = {
     [AppSystemProp.API_RATE_LIMIT_AUTHN_MAX]: '50',
     [AppSystemProp.API_RATE_LIMIT_AUTHN_WINDOW]: '1 minute',
     [AppSystemProp.API_RATE_LIMIT_EMAIL_CODE_MAX]: '5',
-    [AppSystemProp.WORKERS]: '1',
     [AppSystemProp.CLIENT_REAL_IP_HEADER]: 'x-real-ip',
     [AppSystemProp.CLOUD_AUTH_ENABLED]: 'true',
     [AppSystemProp.CONFIG_PATH]: path.join(os.homedir(), '.activepieces'),
@@ -62,7 +61,6 @@ const systemPropDefaultValues: Partial<Record<SystemProp, string>> = {
     [AppSystemProp.MAX_FIELDS_PER_TABLE]: '100',
     [AppSystemProp.ENABLE_FLOW_ON_PUBLISH]: 'true',
     [AppSystemProp.ENFORCE_CONNECTION_PIECE_BINDING]: 'false',
-    [AppSystemProp.ISSUE_ARCHIVE_DAYS]: '7',
     [AppSystemProp.POSTGRES_IDLE_TIMEOUT_MS]: '300000',
     [AppSystemProp.SCIM_DEFAULT_PROJECT_ROLE]: DefaultProjectRole.EDITOR,
     [AppSystemProp.NETWORK_MODE]: NetworkMode.UNRESTRICTED,
@@ -162,7 +160,7 @@ export const system = {
         if (isNil(values)) {
             return []
         }
-        return values.split(',').map((value) => value.trim())
+        return values.split(',').map((value) => value.trim()).filter((value) => value.length > 0)
     },
     getOrThrow<T extends string>(prop: SystemProp): T {
         const value = getEnvVarOrReturnDefaultValue(prop) as T | undefined

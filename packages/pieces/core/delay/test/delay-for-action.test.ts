@@ -1,6 +1,10 @@
 /// <reference types="vitest/globals" />
 
-import { ExecutionType } from '@activepieces/pieces-framework';
+import {
+  CreateWaitpointParams,
+  createMockActionContext,
+  ExecutionType,
+} from '@activepieces/pieces-framework';
 import { delayForAction } from '../src/lib/actions/delay-for-action';
 
 const SECOND = 1000;
@@ -74,5 +78,30 @@ describe('delayFor amount validation', () => {
     await expect(
       delayForAction.test(context({ delayFor: 0, unit: 'seconds' })),
     ).resolves.toEqual({ delayForInMs: 0, success: true });
+  });
+});
+
+describe('delayFor resume time', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the milliseconds so a long wait never resumes early', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T10:00:00.900Z'));
+    const waitpoints: CreateWaitpointParams[] = [];
+    const waitedFor: string[] = [];
+    const ctx = createMockActionContext({
+      propsValue: { delayFor: 15, unit: 'seconds', markdown: undefined },
+      onCreateWaitpoint: (waitpoint) => waitpoints.push(waitpoint),
+      onWaitForWaitpoint: (id) => waitedFor.push(id),
+    });
+
+    await delayForAction.run(ctx);
+
+    expect(waitpoints).toEqual([
+      { type: 'DELAY', resumeDateTime: '2026-01-01T10:00:15.900Z' },
+    ]);
+    expect(waitedFor).toEqual(['test-waitpoint-id']);
   });
 });

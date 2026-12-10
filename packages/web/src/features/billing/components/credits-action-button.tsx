@@ -91,4 +91,4 @@ type CreditsActionButtonProps = {
   variant?: CreditsActionButtonVariant;
 };
 
-type CreditsActionButtonVariant = 'basic' | 'secondary' | 'default';
+type CreditsActionButtonVariant = 'basic' | 'secondary' | 'default' | 'outline';

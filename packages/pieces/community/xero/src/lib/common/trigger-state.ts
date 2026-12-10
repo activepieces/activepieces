@@ -246,12 +246,12 @@ This trigger needs a webhook on **your own Xero app** (the app whose Client ID a
 1. Publish this flow first, so the URL below is live.
 2. Go to Xero Developer > My Apps > [Your App] > Webhooks.
 3. Select the ${category} category.
-4. Set the Delivery URL to:
-\n\n\`\`\`text
-{{webhookUrl}}
-\`\`\`
+4. Set the Delivery URL to the address below.
+   \`\`\`text
+   {{webhookUrl}}
+   \`\`\`
 5. Copy the Webhook Key from the Webhooks page into the Webhook Key field below and publish again.
-6. Click Save, then "Send Intent to receive". This trigger answers Xero's check: 200 for a correctly signed request and 401 otherwise.
+6. Click Save, then Send Intent to Receive. Xero checks the URL and this trigger answers it.
 
 Notes:
 - Only events for the selected organisation are used.

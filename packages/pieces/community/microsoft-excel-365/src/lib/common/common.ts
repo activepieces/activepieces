@@ -170,7 +170,7 @@ export const excelCommon = {
 	tableValues: Property.DynamicProperties({
 		auth: excelAuth,
 		displayName: 'Values',
-		description: 'The values to insert',
+		description: 'One value per table column.',
 		required: true,
 		refreshers: ['storageSource','siteId','documentId','workbookId', 'worksheetId', 'tableId'],
 		props: async ({ auth, storageSource, siteId, documentId, workbookId, worksheetId, tableId }) => {
@@ -203,7 +203,6 @@ export const excelCommon = {
 			for (const key in headers) {
 				properties[key] = Property.ShortText({
 					displayName: headers[key].toString(),
-					description: headers[key].toString(),
 					required: false,
 					defaultValue: '',
 				});
@@ -347,12 +346,29 @@ export const excelCommon = {
 		drivePath?: string,
 		cloudProp?: unknown
 	): Promise<(string | number | boolean)[][]> {
+		const usedRange = await excelCommon.getUsedRange({ workbookId, worksheetId, accessToken, drivePath, cloudProp });
+		return usedRange.values ?? [];
+	},
+	getUsedRange: async function ({
+		workbookId,
+		worksheetId,
+		accessToken,
+		drivePath,
+		cloudProp,
+	}: {
+		workbookId: string;
+		worksheetId: string;
+		accessToken: string;
+		drivePath?: string;
+		cloudProp?: unknown;
+	}): Promise<{ values?: (string | number | boolean)[][]; columnIndex?: number }> {
 		const cloud = typeof cloudProp === 'string' ? cloudProp : undefined;
 		const basePath = drivePath
 			? `${getGraphBaseUrl(cloud)}/v1.0${drivePath}`
 			: excelCommon.getBaseUrl(cloud);
 		const response = await httpClient.sendRequest<{
-			values: (string | number | boolean)[][];
+			values?: (string | number | boolean)[][];
+			columnIndex?: number;
 		}>({
 			method: HttpMethod.GET,
 			url: `${basePath}/items/${workbookId}/workbook/worksheets/${encodeURIComponent(worksheetId)}/usedRange(valuesOnly=true)`,
@@ -362,7 +378,7 @@ export const excelCommon = {
 			},
 		});
 
-		return response.body['values'] ?? [];
+		return response.body;
 	},
 	numberToColumnName: function (num: number): string {
 		let columnName = '';
@@ -410,7 +426,7 @@ export const excelCommon = {
 };
 
 export function objectToArray(obj: { [x: string]: any }) {
-	const maxIndex = Math.max(...Object.keys(obj).map(Number));
+	const maxIndex = Math.max(-1, ...Object.keys(obj).map(Number));
 	const arr = new Array(maxIndex + 1).fill(null);
 	for (const key in obj) {
 		arr[Number(key)] = obj[key];

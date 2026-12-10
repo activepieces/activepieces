@@ -16,6 +16,7 @@ vi.mock('../../../../../src/app/helper/system/system', () => ({
         getEdition: vi.fn().mockReturnValue(ApEdition.COMMUNITY),
         getBoolean: vi.fn().mockReturnValue(undefined),
         get: vi.fn().mockReturnValue(undefined),
+        getList: vi.fn().mockReturnValue([]),
     },
 }))
 
@@ -50,19 +51,6 @@ const mockLog = {
     level: 'info',
 } as any
 
-const mockHealthcheck = {
-    workerId: 'test-worker-1',
-    cpuUsagePercentage: 10,
-    ramUsagePercentage: 20,
-    totalAvailableRamInBytes: 1024,
-    diskInfo: {
-        total: 1000,
-        free: 500,
-        used: 500,
-        percentage: 50,
-    },
-}
-
 describe('machineService — execution mode', () => {
     beforeEach(() => {
         vi.clearAllMocks()
@@ -73,7 +61,7 @@ describe('machineService — execution mode', () => {
         vi.mocked(system.getOrThrow).mockReturnValue(ExecutionMode.SANDBOX_PROCESS as any)
 
         const { machineService: freshMachineService } = await import('../../../../../src/app/workers/machine/machine-service')
-        const result = await freshMachineService(mockLog).onConnection(mockHealthcheck)
+        const result = await freshMachineService(mockLog).getSettings()
 
         expect(result.EXECUTION_MODE).toBe(ExecutionMode.SANDBOX_PROCESS)
     })
@@ -82,7 +70,7 @@ describe('machineService — execution mode', () => {
         vi.mocked(system.getOrThrow).mockReturnValue(ExecutionMode.SANDBOX_CODE_AND_PROCESS as any)
 
         const { machineService: freshMachineService } = await import('../../../../../src/app/workers/machine/machine-service')
-        const result = await freshMachineService(mockLog).onConnection(mockHealthcheck, 'my-worker-group')
+        const result = await freshMachineService(mockLog).getSettings()
 
         expect(result.EXECUTION_MODE).toBe(ExecutionMode.SANDBOX_CODE_AND_PROCESS)
     })

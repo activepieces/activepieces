@@ -9,8 +9,8 @@ export const findMeetingByQueryAction = createAction({
   auth: firefliesAiAuth,
   name: 'find_meeting_by_query',
   classification: 'SEARCH',
-  displayName: 'Find Meeting by Call Details',
-  description: 'Searches meetings based on provided parameters. Returns up to 1,000 meetings; narrow the filters if more match.',
+  displayName: 'Search Meetings',
+  description: 'Finds meetings by title, host, participant or date. Returns up to 1,000; narrow the filters if more match.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,23 +23,34 @@ export const findMeetingByQueryAction = createAction({
       displayName: 'Meeting Title',
       description: 'Finds meetings whose title contains this text.',
       required: false,
+      icon: 'text',
+      placeholder: 'Weekly sync',
     }),
     hostEmail: Property.ShortText({
       displayName: 'Host Email',
-      description: 'Filter meetings by host email.',
       required: false,
+      icon: 'user',
+      placeholder: 'ana@acme.com',
     }),
     participantEmail: Property.ShortText({
       displayName: 'Participant Email',
-      description: 'Filter meetings by participant email',
+      description: "Meetings with this attendee. Can't be combined with Host Email.",
       required: false,
+      icon: 'users',
+      placeholder: 'sam@acme.com',
     }),
     date: Property.DateTime({
       displayName: 'Date',
       description: 'Finds meetings in the 24 hours starting at this date and time. Pick the date in the date picker to get that day in your time zone.',
       required: false,
+      icon: 'calendar',
     }),
   },
+  propertyGroups: [
+    { key: 'meeting', display: 'builder', label: 'Meeting', icon: 'text', props: ['title'] },
+    { key: 'people', display: 'builder', label: 'People', icon: 'users', props: ['hostEmail', 'participantEmail'] },
+    { key: 'time', display: 'builder', label: 'Time', icon: 'calendar', props: ['date'] },
+  ],
   async run({ propsValue, auth }) {
     const variables = buildFilters({
       title: propsValue.title,

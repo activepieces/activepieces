@@ -11,19 +11,23 @@ export const createGroupAction = createAction({
   name: 'heartbeat_create_group',
   classification: 'WRITE',
   displayName: 'Create Group',
-  description: 'Creates a group, optionally under a parent group and with initial members.',
+  description: 'Creates a group, optionally inside a parent group.',
   audience: 'both',
   aiMetadata: {
     description: 'Creates a group with a name and optional description, parent group ID, initial member emails and isolated/joinable settings, and returns the new group. Use for cohorts, stages or access control. Not idempotent: each call creates another group even with the same name.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'group', display: 'section', label: 'Group', icon: 'users', props: ['name', 'description', 'parentGroupId', 'memberEmails'] },
+    { key: 'settings', display: 'section', label: 'Settings', icon: 'sliders', props: ['isIsolated', 'isJoinable'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    memberEmails: heartbeatProps.emails({ displayName: 'Member Emails', description: 'Emails of existing members to add (up to 100).', required: false }),
+    memberEmails: heartbeatProps.emails({ displayName: 'Member Emails', description: 'Emails of existing members to add, up to 100.', required: false }),
     parentGroupId: heartbeatProps.id({ displayName: 'Parent Group ID', description: 'Makes this a sub-group. Use List Groups to find the ID.', required: false }),
-    isIsolated: Property.Checkbox({ displayName: 'Isolated', description: 'Members of an isolated group only see content shared with the group (see Heartbeat docs).', required: false }),
-    isJoinable: Property.Checkbox({ displayName: 'Joinable', description: 'Members can join the group themselves.', required: false }),
+    isIsolated: Property.Checkbox({ displayName: 'Isolated', description: 'Members only see content shared with the group.', required: false, width: 'half' }),
+    isJoinable: Property.Checkbox({ displayName: 'Joinable', description: 'Members can join the group themselves.', required: false, width: 'half' }),
   },
   outputSchema: heartbeatOutputSchemas.createdGroup,
   async run({ auth, propsValue }) {

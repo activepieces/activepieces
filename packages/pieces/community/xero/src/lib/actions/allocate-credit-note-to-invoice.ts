@@ -22,19 +22,31 @@ export const xeroAllocateCreditNoteToInvoice = createAction({
     idempotent: false,
   },
   outputSchema: xeroOutputSchemas.allocationEnvelope,
+  propertyGroups: [
+    {
+      key: 'allocation',
+      display: 'section',
+      label: 'Allocation',
+      icon: 'file',
+      props: ['tenant_id', 'credit_note_id', 'invoice_id', 'amount', 'date'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     credit_note_id: props.credit_note_id(true),
     invoice_id: props.invoice_id(true),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'The amount of the credit to allocate.',
+      description: 'How much of the credit to apply.',
       required: true,
+      width: 'half',
     }),
     date: Property.ShortText({
       displayName: 'Allocation Date',
-      description: 'Date of allocation. Format: YYYY-MM-DD. Optional.',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
       required: false,
+      width: 'half',
     }),
   },
   async run(context) {
