@@ -4874,5 +4874,6 @@
   "Your organization’s name, branding and new member defaults.": "Your organization’s name, branding and new member defaults.",
   "Your organization’s name, branding, new member defaults and telemetry.": "Your organization’s name, branding, new member defaults and telemetry.",
   "Your plan, seats, credits and usage. Questions? Email support@activepieces.com.": "Your plan, seats, credits and usage. Questions? Email support@activepieces.com.",
-  "telemetry settings": "telemetry settings"
+  "telemetry settings": "telemetry settings",
+  "No members match this filter": "No members match this filter"
 }

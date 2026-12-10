@@ -195,7 +195,7 @@ export default function UsersPage() {
       <InviteRewardHint />
       <AdminDataTable
         emptyStateTextTitle={
-          isFiltered ? t('No users match this filter') : t('No members yet')
+          isFiltered ? t('No members match this filter') : t('No members yet')
         }
         emptyStateTextDescription={
           isFiltered
