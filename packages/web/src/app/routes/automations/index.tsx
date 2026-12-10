@@ -348,11 +348,10 @@ const AutomationsPageContent = ({
               onDuplicate={() =>
                 item.type === 'flow' && mutations.duplicateFlow(item.data)
               }
-              onExport={() =>
-                item.type === 'flow'
-                  ? mutations.exportFlow(item.data)
-                  : mutations.exportTable(item.data)
-              }
+              onExport={() => {
+                if (item.type === 'flow') mutations.exportFlow(item.data);
+                if (item.type === 'table') mutations.exportTable(item.data);
+              }}
               onDelete={() => setItemToDelete(item)}
               onOwnerChange={data.invalidateAll}
               onMoveToProject={() =>
