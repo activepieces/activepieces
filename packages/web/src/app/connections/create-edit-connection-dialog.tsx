@@ -122,7 +122,8 @@ function CreateOrEditConnectionSection({
         }),
         ...(isGlobalConnection ? { scope: AppConnectionScope.PLATFORM } : {}),
         projectIds: reconnectConnection?.projectIds ?? [],
-        preSelectForNewProjects: reconnectConnection?.preSelectForNewProjects ?? false,
+        preSelectForNewProjects:
+          reconnectConnection?.preSelectForNewProjects ?? false,
         pieceVersion: piece.version,
       },
     },

@@ -148,7 +148,9 @@ function useSharedReconnectConfirm(
   const [pending, setPending] =
     useState<AppConnectionWithoutSensitiveData | null>(null);
   const requestReconnect = (connection: AppConnectionWithoutSensitiveData) =>
-    isSharedWithOthers(connection) ? setPending(connection) : onReconnect(connection);
+    isSharedWithOthers(connection)
+      ? setPending(connection)
+      : onReconnect(connection);
   const confirmDialog = pending && (
     <ConfirmSharedReconnectDialog
       connection={pending}

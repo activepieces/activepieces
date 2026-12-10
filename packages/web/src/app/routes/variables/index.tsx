@@ -112,18 +112,20 @@ function VariablesPage() {
   }, [variables, ownerEmails]);
 
   const filters: DataTableFilters<keyof VariableWithoutSensitiveData>[] =
-    ownerColumnHooks.useOwnerColumnFilter<VariableWithoutSensitiveData>(
-      [
-        {
-          type: 'input',
-          title: t('Name'),
-          accessorKey: 'name',
-          icon: Search,
-        },
-      ],
-      1,
-      owners,
-    ).sort(ownerFilterLast);
+    ownerColumnHooks
+      .useOwnerColumnFilter<VariableWithoutSensitiveData>(
+        [
+          {
+            type: 'input',
+            title: t('Name'),
+            accessorKey: 'name',
+            icon: Search,
+          },
+        ],
+        1,
+        owners,
+      )
+      .sort(ownerFilterLast);
 
   const columns: ColumnDef<
     RowDataWithActions<VariableWithoutSensitiveData>,

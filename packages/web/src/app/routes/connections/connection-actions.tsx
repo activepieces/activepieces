@@ -23,16 +23,6 @@ import {
 } from '@/app/connections/reconnect-button-dialog';
 import { ReplaceConnectionForProjectDialog } from '@/app/connections/replace-connection-for-project-dialog';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,42 +58,42 @@ export function useConnectionActions({
       {confirmDialog}
       {action && (
         <>
-      <ReconnectConnectionDialog
-        connection={action.connection}
-        open={action.kind === 'reconnect'}
-        onOpenChange={(open) => !open && close()}
-        onReconnected={onChanged}
-      />
-      <RenameConnectionDialog
-        connection={action.connection}
-        open={action.kind === 'rename'}
-        onOpenChange={(open) => !open && close()}
-        onRenamed={onChanged}
-      />
-      {access.showReplace && (
-        <ReplaceConnectionForProjectDialog
-          projectId={projectId}
-          source={action.connection}
-          open={action.kind === 'replace'}
-          onOpenChange={(open) => !open && close()}
-          onConnectionMerged={onChanged}
-        />
-      )}
-      <DeleteConnectionsDialog
-        connections={[action.connection]}
-        projectId={projectId}
-        title={t('Delete connection "{name}"?', {
-          name: action.connection.displayName,
-        })}
-        message={t('This deletes the saved sign-in. It cannot be undone.')}
-        buttonText={t('Delete connection')}
-        open={action.kind === 'delete'}
-        onOpenChange={(open) => !open && close()}
-        mutationFn={async () => {
-          await appConnectionsApi.delete(action.connection.id);
-          onChanged();
-        }}
-      />
+          <ReconnectConnectionDialog
+            connection={action.connection}
+            open={action.kind === 'reconnect'}
+            onOpenChange={(open) => !open && close()}
+            onReconnected={onChanged}
+          />
+          <RenameConnectionDialog
+            connection={action.connection}
+            open={action.kind === 'rename'}
+            onOpenChange={(open) => !open && close()}
+            onRenamed={onChanged}
+          />
+          {access.showReplace && (
+            <ReplaceConnectionForProjectDialog
+              projectId={projectId}
+              source={action.connection}
+              open={action.kind === 'replace'}
+              onOpenChange={(open) => !open && close()}
+              onConnectionMerged={onChanged}
+            />
+          )}
+          <DeleteConnectionsDialog
+            connections={[action.connection]}
+            projectId={projectId}
+            title={t('Delete connection "{name}"?', {
+              name: action.connection.displayName,
+            })}
+            message={t('This deletes the saved sign-in. It cannot be undone.')}
+            buttonText={t('Delete connection')}
+            open={action.kind === 'delete'}
+            onOpenChange={(open) => !open && close()}
+            mutationFn={async () => {
+              await appConnectionsApi.delete(action.connection.id);
+              onChanged();
+            }}
+          />
         </>
       )}
     </>

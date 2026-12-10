@@ -166,37 +166,42 @@ function AppConnectionsPage() {
 
   const { data: owners } = appConnectionsQueries.useConnectionsOwners();
   const filters: DataTableFilters<keyof AppConnectionWithoutSensitiveData>[] =
-    ownerColumnHooks.useOwnerColumnFilter<AppConnectionWithoutSensitiveData>(
-      [
-        {
-          type: 'input',
-          title: t('Name'),
-          accessorKey: 'displayName',
-          icon: Search,
-        },
-        {
-          type: 'select',
-          title: t('Apps'),
-          accessorKey: 'pieceName',
-          icon: Puzzle,
-          options: (pieces ?? [])
-            .filter((piece) => piece.auth)
-            .map((piece) => ({ label: piece.displayName, value: piece.name })),
-        },
-        {
-          type: 'select',
-          title: t('Status'),
-          accessorKey: 'status',
-          icon: CheckIcon,
-          options: Object.values(AppConnectionStatus).map((value) => ({
-            label: appConnectionUtils.getStatusLabel(value),
-            value,
-          })),
-        },
-      ],
-      3,
-      owners,
-    ).sort(ownerFilterLast);
+    ownerColumnHooks
+      .useOwnerColumnFilter<AppConnectionWithoutSensitiveData>(
+        [
+          {
+            type: 'input',
+            title: t('Name'),
+            accessorKey: 'displayName',
+            icon: Search,
+          },
+          {
+            type: 'select',
+            title: t('Apps'),
+            accessorKey: 'pieceName',
+            icon: Puzzle,
+            options: (pieces ?? [])
+              .filter((piece) => piece.auth)
+              .map((piece) => ({
+                label: piece.displayName,
+                value: piece.name,
+              })),
+          },
+          {
+            type: 'select',
+            title: t('Status'),
+            accessorKey: 'status',
+            icon: CheckIcon,
+            options: Object.values(AppConnectionStatus).map((value) => ({
+              label: appConnectionUtils.getStatusLabel(value),
+              value,
+            })),
+          },
+        ],
+        3,
+        owners,
+      )
+      .sort(ownerFilterLast);
 
   const usedBy = (connection: AppConnectionWithoutSensitiveData) => (
     <UsedByCell
@@ -361,48 +366,52 @@ function AppConnectionsPage() {
         <Tooltip>
           <TooltipTrigger asChild disabled={!bulkDeleteReason}>
             <span className="inline-flex">
-          <DeleteConnectionsDialog
-            connections={deletableRows}
-            projectId={projectId}
-            title={t('deleteConnectionsTitle', {
-              count: deletableRows.length,
-            })}
-            message={
-              skippedCount > 0
-                ? t(
-                    isPlatformAdmin
-                      ? 'deleteConnectionsSkipped'
-                      : 'deleteConnectionsSkippedEditor',
-                    { count: skippedCount },
-                  )
-                : t('This deletes the saved sign-ins. It cannot be undone.')
-            }
-            buttonText={t('deleteConnectionsButton', {
-              count: deletableRows.length,
-            })}
-            mutationFn={async () => {
-              await Promise.all(
-                deletableRows.map((row) => appConnectionsApi.delete(row.id)),
-              );
-              refetch();
-              usage.refetch();
-              resetSelection();
-              setSelectedRows([]);
-            }}
-            open={showBulkDelete}
-            onOpenChange={setShowBulkDelete}
-          >
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger-11 hover:text-danger-11"
-              disabled={!!bulkDeleteReason}
-              onClick={() => setShowBulkDelete(true)}
-            >
-              <Trash2 className="size-4" />
-              {t('deleteConnectionsButton', { count: deletableRows.length })}
-            </Button>
-          </DeleteConnectionsDialog>
+              <DeleteConnectionsDialog
+                connections={deletableRows}
+                projectId={projectId}
+                title={t('deleteConnectionsTitle', {
+                  count: deletableRows.length,
+                })}
+                message={
+                  skippedCount > 0
+                    ? t(
+                        isPlatformAdmin
+                          ? 'deleteConnectionsSkipped'
+                          : 'deleteConnectionsSkippedEditor',
+                        { count: skippedCount },
+                      )
+                    : t('This deletes the saved sign-ins. It cannot be undone.')
+                }
+                buttonText={t('deleteConnectionsButton', {
+                  count: deletableRows.length,
+                })}
+                mutationFn={async () => {
+                  await Promise.all(
+                    deletableRows.map((row) =>
+                      appConnectionsApi.delete(row.id),
+                    ),
+                  );
+                  refetch();
+                  usage.refetch();
+                  resetSelection();
+                  setSelectedRows([]);
+                }}
+                open={showBulkDelete}
+                onOpenChange={setShowBulkDelete}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger-11 hover:text-danger-11"
+                  disabled={!!bulkDeleteReason}
+                  onClick={() => setShowBulkDelete(true)}
+                >
+                  <Trash2 className="size-4" />
+                  {t('deleteConnectionsButton', {
+                    count: deletableRows.length,
+                  })}
+                </Button>
+              </DeleteConnectionsDialog>
             </span>
           </TooltipTrigger>
           {bulkDeleteReason && (
