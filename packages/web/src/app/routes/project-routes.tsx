@@ -106,9 +106,7 @@ function ReleasesGuard({ children }: { children: React.ReactNode }) {
     return <Navigate to={routesThatRequireProjectId.flows} replace />;
   }
   return (
-    <RoutePermissionGuard
-      requiredPermissions={Permission.READ_PROJECT_RELEASE}
-    >
+    <RoutePermissionGuard requiredPermissions={Permission.READ_PROJECT_RELEASE}>
       {children}
     </RoutePermissionGuard>
   );

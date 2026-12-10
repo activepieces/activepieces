@@ -114,10 +114,7 @@ const ProjectReleasesPage = () => {
       size: 64,
       header: () => <span className="sr-only">{t('Actions')}</span>,
       cell: ({ row }) => (
-        <div
-          className="flex justify-end"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button

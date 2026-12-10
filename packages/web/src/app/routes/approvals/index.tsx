@@ -194,11 +194,7 @@ function ApprovalRowActions({
     >
       {canApprove && (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setRejectOpen(true)}
-          >
+          <Button variant="ghost" size="sm" onClick={() => setRejectOpen(true)}>
             {t('Reject')}
           </Button>
           <Button
@@ -263,9 +259,7 @@ function ApprovalRowActions({
           onOpenChange={setWithdrawOpen}
           confirmVariant="default"
           title={t('Withdraw the request for "{name}"?', { name: flowName })}
-          message={t(
-            'The version goes back to a draft. Nothing is published.',
-          )}
+          message={t('The version goes back to a draft. Nothing is published.')}
           buttonText={t('Withdraw request')}
           mutationFn={async () => {
             await withdraw(request.id);

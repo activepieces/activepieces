@@ -92,10 +92,14 @@ function ReleaseReview({
   return (
     <>
       <DialogHeader className="shrink-0 px-6 pt-6 pb-4">
-        <DialogTitle>{reviewTitle({ request, sourceName, defaultName })}</DialogTitle>
+        <DialogTitle>
+          {reviewTitle({ request, sourceName, defaultName })}
+        </DialogTitle>
         <DialogDescription>
           {request.type === ProjectReleaseType.ROLLBACK
-            ? t('This project goes back to how it was in this release. Review what changes.')
+            ? t(
+                'This project goes back to how it was in this release. Review what changes.',
+              )
             : t('Review what changes in this project before you apply it.')}
         </DialogDescription>
       </DialogHeader>
@@ -396,7 +400,9 @@ function ChangeSection({
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-sm font-medium text-gray-12">
           {title}{' '}
-          <span className="font-normal text-gray-11 tabular-nums">· {meta}</span>
+          <span className="font-normal text-gray-11 tabular-nums">
+            · {meta}
+          </span>
         </h3>
         {action}
       </div>
@@ -479,7 +485,9 @@ function flowChange(operation: FlowProjectOperation): Change {
         kind: 'changed',
         detail:
           operation.targetFlow.displayName !== operation.flow.displayName
-            ? t('Renamed from {name}', { name: operation.targetFlow.displayName })
+            ? t('Renamed from {name}', {
+                name: operation.targetFlow.displayName,
+              })
             : undefined,
       };
   }
@@ -528,7 +536,11 @@ const KIND_LOOK: Record<
 > = {
   new: () => ({ label: t('New'), Icon: Plus, tone: 'text-success-11' }),
   changed: () => ({ label: t('Changed'), Icon: Pencil, tone: 'text-gray-11' }),
-  deleted: () => ({ label: t('Deleted'), Icon: Trash2, tone: 'text-danger-11' }),
+  deleted: () => ({
+    label: t('Deleted'),
+    Icon: Trash2,
+    tone: 'text-danger-11',
+  }),
 };
 
 type ChangeKind = 'new' | 'changed' | 'deleted';

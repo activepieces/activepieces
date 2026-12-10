@@ -86,7 +86,9 @@ function ProjectSelectionForm({
           options={options}
         />
         {showError && (
-          <p className="text-sm text-danger-11">{t('Please select a project')}</p>
+          <p className="text-sm text-danger-11">
+            {t('Please select a project')}
+          </p>
         )}
       </div>
       <DialogFooter>
