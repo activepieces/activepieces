@@ -12,10 +12,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
-import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { ListMessage } from '@/components/custom/list-message';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import { useAgentsAvailable } from '@/features/agents';
@@ -40,7 +41,6 @@ import {
   FolderSelect,
 } from '@/features/automations/components/folder-rail';
 import { ItemActionsMenu } from '@/features/automations/components/item-actions-menu';
-import { ListMessage } from '@/components/custom/list-message';
 import { MoveToFolderDialog } from '@/features/automations/components/move-to-folder-dialog';
 import { RenameDialog } from '@/features/automations/components/rename-dialog';
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';

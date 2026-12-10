@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   CURSOR_QUERY_PARAM,
@@ -19,6 +18,7 @@ import {
   PAGE_SIZE_OPTIONS,
 } from '@/components/custom/data-table';
 import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { Button } from '@/components/ui/button';
 import {
   Select,

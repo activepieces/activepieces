@@ -9,12 +9,12 @@ import { t } from 'i18next';
 import { Navigate, NavLink, useLocation, useParams } from 'react-router-dom';
 
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
-import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { AlertsSettings } from '@/app/components/project-settings/alerts';
 import { GitSyncSettings } from '@/app/components/project-settings/environment';
 import { GeneralSettingsSection } from '@/app/components/project-settings/general/general-section';
 import { MembersSettings } from '@/app/components/project-settings/members';
 import { PiecesSettings } from '@/app/components/project-settings/pieces';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { projectMembersHooks } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';

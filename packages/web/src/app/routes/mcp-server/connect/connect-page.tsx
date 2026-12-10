@@ -130,9 +130,7 @@ function Hero({
           </span>
         </span>
         <br className="hidden @min-[800px]:block" />{' '}
-        <span className="text-gray-11">
-          {t('plus your flows and tables.')}
-        </span>
+        <span className="text-gray-11">{t('plus your flows and tables.')}</span>
       </h2>
     </Enter>
   );

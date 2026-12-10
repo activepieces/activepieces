@@ -398,7 +398,7 @@ function connectionMeta(connection: AppConnectionWithoutSensitiveData) {
   if (connection.scope !== AppConnectionScope.PLATFORM) {
     return status;
   }
-  return t('{status} · Shared with {projects}', {
+  return t('{status} · {projects}', {
     status,
     projects: t('projectCount', { count: connection.projectIds.length }),
   });

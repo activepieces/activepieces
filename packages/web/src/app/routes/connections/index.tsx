@@ -23,8 +23,8 @@ import {
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
-import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -347,7 +347,6 @@ function AppConnectionsPage() {
     },
   ];
 
-
   const deletableRows = selectedRows.filter(
     (row) => row.scope === AppConnectionScope.PROJECT,
   );
@@ -427,9 +426,7 @@ function AppConnectionsPage() {
           usage.refetch();
         }}
       >
-        <Button disabled={!canWrite}>
-          {t('Create connection')}
-        </Button>
+        <Button disabled={!canWrite}>{t('Create connection')}</Button>
       </NewConnectionDialog>
     </PermissionNeededTooltip>
   );

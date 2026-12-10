@@ -11,7 +11,6 @@ import { Eye, MoreHorizontal, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import {
   CURSOR_QUERY_PARAM,
@@ -22,6 +21,7 @@ import {
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

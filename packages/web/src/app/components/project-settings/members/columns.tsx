@@ -12,6 +12,7 @@ import { Info, Trash2, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { RowMenuItem, RowMenuTrigger } from '@/app/routes/connections/row-menu';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -20,22 +21,18 @@ import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { internalErrorToast } from '@/components/ui/sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { internalErrorToast } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  RowMenuItem,
-  RowMenuTrigger,
-} from '@/app/routes/connections/row-menu';
 import {
   projectMembersApi,
   userInvitationApi,
@@ -308,32 +305,32 @@ const ActionsCell = ({
         entityName={displayName}
         buttonText={actionLabel}
       />
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <RowMenuTrigger
-              aria-label={t('Actions for {name}', { name: displayName })}
-              data-testid="project-member-actions"
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <RowMenuItem
-              icon={Trash2}
-              destructive
-              disabledReason={
-                userHasPermissionToDelete ? undefined : t('Permission needed')
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <RowMenuTrigger
+            aria-label={t('Actions for {name}', { name: displayName })}
+            data-testid="project-member-actions"
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <RowMenuItem
+            icon={Trash2}
+            destructive
+            disabledReason={
+              userHasPermissionToDelete ? undefined : t('Permission needed')
+            }
+            onSelect={() => {
+              if (isLastProject) {
+                setIsLastProjectOpen(true);
+                return;
               }
-              onSelect={() => {
-                if (isLastProject) {
-                  setIsLastProjectOpen(true);
-                  return;
-                }
-                setIsConfirmOpen(true);
-              }}
-            >
-              <span data-testid="project-member-remove">{actionLabel}</span>
-            </RowMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              setIsConfirmOpen(true);
+            }}
+          >
+            <span data-testid="project-member-remove">{actionLabel}</span>
+          </RowMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <LastProjectDialog
         open={isLastProjectOpen}
         onOpenChange={setIsLastProjectOpen}

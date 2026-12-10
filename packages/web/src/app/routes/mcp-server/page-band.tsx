@@ -11,13 +11,7 @@ export function PageBand({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        pageWidth.band,
-        DASHBOARD_CONTENT_PADDING_X,
-        className,
-      )}
-    >
+    <div className={cn(pageWidth.band, DASHBOARD_CONTENT_PADDING_X, className)}>
       {children}
     </div>
   );

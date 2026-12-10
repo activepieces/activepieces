@@ -260,88 +260,93 @@ export function DateTimePickerWithRange({
           collisionPadding={8}
         >
           <div className="min-h-0 overflow-y-auto p-2">
-          <div className="flex space-x-2 mb-2">
-            <Select
-              onValueChange={handlePresetChange}
-              value={selectedPreset || undefined}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder={t('Select preset')} />
-              </SelectTrigger>
-              <SelectContent>
-                {presetType === 'past' ? (
-                  <>
-                    <SelectItem value="today">{t('Today')}</SelectItem>
-                    <SelectItem value="7days">{t('Last 7 days')}</SelectItem>
-                    <SelectItem value="14days">{t('Last 14 days')}</SelectItem>
-                    <SelectItem value="30days">{t('Last 30 days')}</SelectItem>
-                    <SelectItem value="90days">{t('Last 90 days')}</SelectItem>
-                  </>
-                ) : (
-                  <>
-                    <SelectItem value="7">{t('Next 7 days')}</SelectItem>
-                    <SelectItem value="14">{t('Next 14 days')}</SelectItem>
-                    <SelectItem value="30">{t('Next 30 days')}</SelectItem>
-                    <SelectItem value="90">{t('Next 90 days')}</SelectItem>
-                  </>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="flex space-x-2 mb-2">
+              <Select
+                onValueChange={handlePresetChange}
+                value={selectedPreset || undefined}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t('Select preset')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {presetType === 'past' ? (
+                    <>
+                      <SelectItem value="today">{t('Today')}</SelectItem>
+                      <SelectItem value="7days">{t('Last 7 days')}</SelectItem>
+                      <SelectItem value="14days">
+                        {t('Last 14 days')}
+                      </SelectItem>
+                      <SelectItem value="30days">
+                        {t('Last 30 days')}
+                      </SelectItem>
+                      <SelectItem value="90days">
+                        {t('Last 90 days')}
+                      </SelectItem>
+                    </>
+                  ) : (
+                    <>
+                      <SelectItem value="7">{t('Next 7 days')}</SelectItem>
+                      <SelectItem value="14">{t('Next 14 days')}</SelectItem>
+                      <SelectItem value="30">{t('Next 30 days')}</SelectItem>
+                      <SelectItem value="90">{t('Next 90 days')}</SelectItem>
+                    </>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <Calendar
-            initialFocus
-            mode="range"
-            defaultMonth={date?.from}
-            selected={date}
-            onSelect={handleSelect}
-            numberOfMonths={isMobile ? 1 : 2}
-            weekStartsOn={1}
-            toDate={maxDate}
-            fromDate={minDate}
-          />
-
-          <Separator className="mb-4" />
-
-          <div className="flex gap-1.5 px-2 items-center text-sm mb-3">
-            <Clock className="w-4 h-4 text-gray-11" />
-            {t('Time range')}
-          </div>
-
-          <div className="flex gap-3 items-center px-2 mb-2">
-            <TimePicker
-              date={timeDate.from}
-              name="from"
-              setDate={(fromTime) => {
-                const fromWithTime = applyTimeToDate(
-                  fromTime,
-                  date?.from ?? new Date(),
-                );
-                const updated = { from: fromWithTime, to: date?.to };
-                setDate(updated);
-                setTimeDate({ ...timeDate, from: fromTime });
-                setSelectedPreset(null);
-                onChange(updated);
-              }}
+            <Calendar
+              initialFocus
+              mode="range"
+              defaultMonth={date?.from}
+              selected={date}
+              onSelect={handleSelect}
+              numberOfMonths={isMobile ? 1 : 2}
+              weekStartsOn={1}
+              toDate={maxDate}
+              fromDate={minDate}
             />
-            {t('to')}
-            <TimePicker
-              date={timeDate.to}
-              name="to"
-              setDate={(toTime) => {
-                const toWithTime = applyTimeToDate(
-                  toTime,
-                  date?.to ?? date?.from ?? new Date(),
-                );
-                const updated = { from: date?.from, to: toWithTime };
-                setDate(updated);
-                setTimeDate({ ...timeDate, to: toTime });
-                setSelectedPreset(null);
-                onChange(updated);
-              }}
-            />
-          </div>
 
+            <Separator className="mb-4" />
+
+            <div className="flex gap-1.5 px-2 items-center text-sm mb-3">
+              <Clock className="w-4 h-4 text-gray-11" />
+              {t('Time range')}
+            </div>
+
+            <div className="flex gap-3 items-center px-2 mb-2">
+              <TimePicker
+                date={timeDate.from}
+                name="from"
+                setDate={(fromTime) => {
+                  const fromWithTime = applyTimeToDate(
+                    fromTime,
+                    date?.from ?? new Date(),
+                  );
+                  const updated = { from: fromWithTime, to: date?.to };
+                  setDate(updated);
+                  setTimeDate({ ...timeDate, from: fromTime });
+                  setSelectedPreset(null);
+                  onChange(updated);
+                }}
+              />
+              {t('to')}
+              <TimePicker
+                date={timeDate.to}
+                name="to"
+                setDate={(toTime) => {
+                  const toWithTime = applyTimeToDate(
+                    toTime,
+                    date?.to ?? date?.from ?? new Date(),
+                  );
+                  const updated = { from: date?.from, to: toWithTime };
+                  setDate(updated);
+                  setTimeDate({ ...timeDate, to: toTime });
+                  setSelectedPreset(null);
+                  onChange(updated);
+                }}
+              />
+            </div>
           </div>
           <div className="flex shrink-0 justify-center border-t border-gray-6 p-2">
             <Button

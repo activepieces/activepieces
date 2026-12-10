@@ -357,8 +357,7 @@ export function DataTable<
     filters.length > 0 ||
     (customFilters && customFilters.length > 0) ||
     (toolbarButtons && toolbarButtons.length > 0);
-  const showBulkBar =
-    bulkActions.length > 0 && selectedRowOriginals.length > 0;
+  const showBulkBar = bulkActions.length > 0 && selectedRowOriginals.length > 0;
   const hasMorePages = clientPagination
     ? table.getPageCount() > 1
     : !isNil(nextPageCursor) || !isNil(previousPageCursor);
@@ -378,33 +377,33 @@ export function DataTable<
         />
       ) : (
         hasToolbar && (
-        <DataTableToolbar
-          className={toolbarClassName ?? (bordered ? 'px-0' : undefined)}
-        >
-          <div className="w-full flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {filters &&
-                filters.map((filter) => (
-                  <DataTableFilter
-                    key={filter.accessorKey}
-                    column={table.getColumn(filter.accessorKey)}
-                    {...filter}
-                  />
-                ))}
-              {customFilters &&
-                customFilters.map((filter, idx) => (
-                  <React.Fragment key={idx}>{filter}</React.Fragment>
-                ))}
-            </div>
-            {toolbarButtons && toolbarButtons.length > 0 && (
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                {toolbarButtons.map((button, idx) => (
-                  <React.Fragment key={idx}>{button}</React.Fragment>
-                ))}
+          <DataTableToolbar
+            className={toolbarClassName ?? (bordered ? 'px-0' : undefined)}
+          >
+            <div className="w-full flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {filters &&
+                  filters.map((filter) => (
+                    <DataTableFilter
+                      key={filter.accessorKey}
+                      column={table.getColumn(filter.accessorKey)}
+                      {...filter}
+                    />
+                  ))}
+                {customFilters &&
+                  customFilters.map((filter, idx) => (
+                    <React.Fragment key={idx}>{filter}</React.Fragment>
+                  ))}
               </div>
-            )}
-          </div>
-        </DataTableToolbar>
+              {toolbarButtons && toolbarButtons.length > 0 && (
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {toolbarButtons.map((button, idx) => (
+                    <React.Fragment key={idx}>{button}</React.Fragment>
+                  ))}
+                </div>
+              )}
+            </div>
+          </DataTableToolbar>
         )
       )}
 
@@ -488,7 +487,8 @@ export function DataTable<
                         className={cn(
                           'cursor-pointer',
                           {
-                            'hover:bg-transparent cursor-default': isNil(onRowClick),
+                            'hover:bg-transparent cursor-default':
+                              isNil(onRowClick),
                           },
                           getRowClassName?.(row.original, rowIndex),
                         )}
@@ -580,7 +580,8 @@ export function DataTable<
                     className={cn(
                       'cursor-pointer',
                       {
-                        'hover:bg-transparent cursor-default': isNil(onRowClick),
+                        'hover:bg-transparent cursor-default':
+                          isNil(onRowClick),
                       },
                       getRowClassName?.(row.original, rowIndex),
                     )}

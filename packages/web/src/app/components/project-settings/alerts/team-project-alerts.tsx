@@ -2,10 +2,7 @@ import { Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Trash2 } from 'lucide-react';
 
-import {
-  RowMenuItem,
-  RowMenuTrigger,
-} from '@/app/routes/connections/row-menu';
+import { RowMenuItem, RowMenuTrigger } from '@/app/routes/connections/row-menu';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import {
