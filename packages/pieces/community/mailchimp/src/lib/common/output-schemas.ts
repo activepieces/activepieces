@@ -212,6 +212,7 @@ export const mailchimpOutputSchemas = {
       { key: 'total_created', label: 'Created', format: 'number' },
       { key: 'total_updated', label: 'Updated', format: 'number' },
       { key: 'error_count', label: 'Error Count', format: 'number' },
+      { key: '_links', label: 'Links', labelKey: 'rel', listItems: [{ key: 'rel', label: 'Relation' }, { key: 'href', label: 'URL', format: 'url' }, { key: 'method', label: 'Method' }] },
       {
         key: 'updated_members',
         label: 'Updated Members',

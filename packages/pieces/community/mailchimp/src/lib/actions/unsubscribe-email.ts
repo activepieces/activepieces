@@ -100,6 +100,7 @@ export const unsubscribeEmail = createAction({
       total_created: result.total_created ?? 0,
       total_updated: result.total_updated ?? 0,
       error_count: result.error_count ?? 0,
+      _links: result._links ?? [],
     };
   },
 });
@@ -111,4 +112,5 @@ type BatchResult = {
   total_created?: number;
   total_updated?: number;
   error_count?: number;
+  _links?: unknown[];
 };
