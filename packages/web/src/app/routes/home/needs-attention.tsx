@@ -351,7 +351,11 @@ function useStuckQueuedRuns({
         createdBefore: range.until,
         limit: QUEUED_LIMIT,
       });
-      return page.data.filter((run) => run.status === FlowRunStatus.QUEUED);
+      return page.data.filter(
+        (run) =>
+          run.status === FlowRunStatus.QUEUED &&
+          dayjs(run.created).isBefore(range.until),
+      );
     },
     enabled,
     staleTime: 60_000,
