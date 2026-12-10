@@ -419,7 +419,7 @@ export function ChatInput({
     </NoteStrip>
   ) : secretDetector.containsSecret(value) ? (
     <NoteStrip key="secret" icon={TriangleAlert} tone="warning">
-      {t("Don't share API keys in chat. It isn't safe.")}
+      {t('Avoid pasting API keys in chat.')}
     </NoteStrip>
   ) : (
     note ?? banner ?? null
