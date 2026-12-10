@@ -211,7 +211,7 @@ export const UseTemplateDialog = ({
             loading={isPending}
             disabled={!selectedProjectId}
           >
-            {t('Confirm')}
+            {t('Use template')}
           </Button>
         </DialogFooter>
       </DialogContent>

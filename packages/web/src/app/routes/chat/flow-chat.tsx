@@ -287,11 +287,7 @@ export const ChatNotFound = () => {
         'It may not be published yet, or it was removed. Ask the person who shared it for a new link.',
       )}
       actions={
-        <Button
-          size="lg"
-          variant="outline"
-          onClick={() => window.location.reload()}
-        >
+        <Button variant="outline" onClick={() => window.location.reload()}>
           {t('Try again')}
         </Button>
       }

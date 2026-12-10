@@ -75,13 +75,14 @@ export function AuthFormError({
   message: string | undefined;
   testId?: string;
 }) {
-  if (!message) {
-    return null;
-  }
   return (
-    <FormError role="alert" data-testid={testId}>
-      {message}
-    </FormError>
+    <div className="-my-2 min-h-5" aria-live="polite">
+      {message && (
+        <FormError role="alert" data-testid={testId}>
+          {message}
+        </FormError>
+      )}
+    </div>
   );
 }
 

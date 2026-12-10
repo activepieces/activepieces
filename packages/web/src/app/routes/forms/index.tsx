@@ -33,7 +33,7 @@ export const FormPage = () => {
             'It may not be published yet, or it was removed. Ask the person who shared it for a new link.',
           )}
           actions={
-            <Button size="lg" variant="outline" onClick={() => refetch()}>
+            <Button variant="outline" onClick={() => refetch()}>
               {t('Try again')}
             </Button>
           }

@@ -84,7 +84,7 @@ const ErrorFallbackContent = ({
           <Button size="lg" onClick={() => window.location.reload()}>
             {t('Reload page')}
           </Button>
-          <Button size="lg" variant="outline" asChild>
+          <Button variant="outline" asChild>
             <a href="/">{t('Go to home')}</a>
           </Button>
         </>

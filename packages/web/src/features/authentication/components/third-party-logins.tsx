@@ -89,7 +89,6 @@ const ThirdPartyLogin = React.memo(
           <Button
             type="button"
             variant="outline"
-            size="lg"
             className="w-full"
             onClick={startGoogle}
           >
@@ -101,7 +100,6 @@ const ThirdPartyLogin = React.memo(
           <Button
             type="button"
             variant="outline"
-            size="lg"
             className="w-full"
             onClick={startSaml}
           >

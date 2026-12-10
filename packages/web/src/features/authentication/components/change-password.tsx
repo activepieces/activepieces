@@ -18,7 +18,7 @@ import { authMutations } from '../hooks/auth-hooks';
 import { captchaUtils } from '../utils/captcha-utils';
 import { passwordRules } from '../utils/password-validation-utils';
 
-import { AuthFormError, AuthHeader, AuthTextButton } from './auth-card';
+import { AuthFormError, AuthHeader } from './auth-card';
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 import { PasswordInput } from './password-input';
@@ -97,25 +97,29 @@ const ChangePasswordForm = () => {
           />
           <AuthFormError message={serverError} />
           <TurnstileWidget {...captcha.widgetProps} />
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            loading={isPending}
-            disabled={captcha.blocked}
-            data-testid="reset-password-confirm"
-          >
-            {t('Change password')}
-          </Button>
+          {expired ? (
+            <Button
+              type="button"
+              size="lg"
+              className="w-full"
+              onClick={() => navigate('/forget-password')}
+            >
+              {t('Get a new reset link')}
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              loading={isPending}
+              disabled={captcha.blocked}
+              data-testid="reset-password-confirm"
+            >
+              {t('Change password')}
+            </Button>
+          )}
         </form>
       </Form>
-      {expired && (
-        <div className="mt-6 text-sm text-gray-11">
-          <AuthTextButton onClick={() => navigate('/forget-password')}>
-            {t('Get a new reset link')}
-          </AuthTextButton>
-        </div>
-      )}
     </>
   );
 };

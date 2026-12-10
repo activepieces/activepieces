@@ -24,7 +24,6 @@ export const NoProjectsState = () => {
             {t('Check again')}
           </Button>
           <Button
-            size="lg"
             variant="outline"
             onClick={() => authenticationSession.logOut()}
           >

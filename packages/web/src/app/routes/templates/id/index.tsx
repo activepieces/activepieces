@@ -167,7 +167,6 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
               </Button>
               {template.type !== TemplateType.SHARED && template.blogUrl && (
                 <Button
-                  size="lg"
                   variant="outline"
                   className="w-full"
                   onClick={handleUseWithGuide}

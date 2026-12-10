@@ -137,7 +137,9 @@ const SignInForm = ({ onForgotPassword }: SignInFormProps) => {
                     }}
                   />
                 </FormControl>
-                <FormMessage />
+                <div className="-mb-2 min-h-5">
+                  <FormMessage />
+                </div>
               </FormItem>
             )}
           />
@@ -170,7 +172,9 @@ const SignInForm = ({ onForgotPassword }: SignInFormProps) => {
                     data-testid="sign-in-password"
                   />
                 </FormControl>
-                <FormMessage />
+                <div className="-mb-2 min-h-5">
+                  <FormMessage />
+                </div>
               </FormItem>
             )}
           />

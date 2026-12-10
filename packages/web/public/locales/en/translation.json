@@ -4938,6 +4938,8 @@
   "New password": "New password",
   "Change password": "Change password",
   "Get a new reset link": "Get a new reset link",
+  "Enter your password.": "Enter your password.",
+  "Enter your name.": "Enter your name.",
   "Verification email sent": "Verification email sent",
   "Reset link sent": "Reset link sent",
   "We sent a link to {email}. Open it to finish creating your account.": "We sent a link to {email}. Open it to finish creating your account.",

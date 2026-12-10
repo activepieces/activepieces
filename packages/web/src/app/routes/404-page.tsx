@@ -30,7 +30,7 @@ const NotFoundPage: React.FC<NotFoundPageProps> = ({
               <Link to="/">{t('Go to home')}</Link>
             </Button>
             {canGoBack && (
-              <Button size="lg" variant="outline" onClick={() => navigate(-1)}>
+              <Button variant="outline" onClick={() => navigate(-1)}>
                 {t('Go back')}
               </Button>
             )}

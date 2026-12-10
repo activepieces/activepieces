@@ -26,7 +26,10 @@ export const ExploreTemplateCard = React.memo(
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="line-clamp-2 text-sm font-medium text-gray-12">
+          <h3
+            className="line-clamp-2 text-sm font-medium text-gray-12"
+            title={template.name}
+          >
             <button
               type="button"
               onClick={() => onTemplateSelect(template)}
@@ -36,7 +39,10 @@ export const ExploreTemplateCard = React.memo(
             </button>
           </h3>
           {template.summary && (
-            <p className="line-clamp-2 text-sm text-gray-11">
+            <p
+              className="line-clamp-2 text-sm text-gray-11"
+              title={template.summary}
+            >
               {template.summary}
             </p>
           )}

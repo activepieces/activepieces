@@ -118,13 +118,12 @@ const AcceptInvitation = () => {
         })}
       </h1>
       <dl className="mt-4 mb-6 flex flex-col gap-2 text-sm">
-        <div className="flex items-center gap-2 text-gray-11">
-          <Mail className="size-4 shrink-0" aria-hidden />
+        <div className="flex items-start gap-2 text-gray-11">
+          <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
           <dt className="sr-only">{t('Invited as')}</dt>
           <dd
-            className="min-w-0 truncate text-gray-12"
+            className="min-w-0 break-all text-gray-12"
             data-testid="invitation-invited-as"
-            title={invitation.email}
           >
             {t('Invited as {email}', { email: invitation.email })}
           </dd>
