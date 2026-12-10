@@ -1,4 +1,4 @@
-import { Locator, Response } from '@playwright/test';
+import { expect, Locator, Response } from '@playwright/test';
 import { BasePage } from './base';
 
 export class TablesV2Page extends BasePage {
@@ -18,6 +18,25 @@ export class TablesV2Page extends BasePage {
 
   cell({ recordId, fieldId }: CellRef): Locator {
     return this.page.getByTestId(`data-grid-cell-${recordId}-${fieldId}`);
+  }
+
+  saveStatus(): Locator {
+    return this.page.getByTestId('table-v2-save-status');
+  }
+
+  async holdRecordSaves(): Promise<() => Promise<void>> {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await this.page.route(isRecordsUpdateUrl, async (route) => {
+      await released;
+      await route.continue();
+    });
+    return async () => {
+      release();
+      await this.page.unrouteAll({ behavior: 'wait' });
+    };
   }
 
   async paste({ at, text }: { at: CellRef; text: string }): Promise<Response> {
@@ -42,14 +61,78 @@ export class TablesV2Page extends BasePage {
     await this.page.keyboard.press('ControlOrMeta+z');
     return saved;
   }
+
+  async undoUntil({ isResponse }: { isResponse: (response: Response) => boolean }): Promise<Response> {
+    const answered = this.page.waitForResponse(isResponse);
+    await this.page.keyboard.press('ControlOrMeta+z');
+    return answered;
+  }
+
+  async editCell({ at, text }: { at: CellRef; text: string }): Promise<Response> {
+    await this.cell(at).dblclick();
+    await this.page.keyboard.press('ControlOrMeta+a');
+    await this.page.keyboard.type(text);
+    const saved = this.page.waitForResponse(isRecordsUpdate);
+    await this.page.keyboard.press('Enter');
+    await this.page.keyboard.press('Escape');
+    await expect(this.page.locator('[data-slot="data-grid-cell"][data-editing]')).toHaveCount(0);
+    return saved;
+  }
+
+  async sortBy({ fieldName }: { fieldName: string }): Promise<Response> {
+    const listed = this.page.waitForResponse(isRecordsList);
+    await expect(async () => {
+      await this.page.getByTestId('table-v2-sort-button').click();
+      await this.page.getByRole('option', { name: fieldName }).click({ timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await this.page.keyboard.press('Escape');
+    return listed;
+  }
+
+  async deleteField({ fieldName }: { fieldName: string }): Promise<Response> {
+    await this.page.getByRole('columnheader', { name: fieldName }).click();
+    await this.page.getByRole('menuitem', { name: 'Delete field' }).click();
+    const deleted = this.page.waitForResponse(isFieldDelete);
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    return deleted;
+  }
+
+  async deleteRecord({ recordId }: { recordId: string }): Promise<Response> {
+    await this.page.getByRole('row').filter({ has: this.cell({ recordId, fieldId: 'name' }) }).getByTestId('table-v2-select-record').click();
+    const deleted = this.page.waitForResponse(isRecordsDelete);
+    await this.page.getByTestId('table-v2-delete-records').click();
+    return deleted;
+  }
+
+  rows(): Locator {
+    return this.page.getByRole('row');
+  }
 }
 
-function isRecordsList(response: Response): boolean {
+export function isRecordsInsert(response: Response): boolean {
+  return response.request().method() === 'POST' && /\/api\/v1\/tables-v2\/[^/]+\/records(\?|$)/.test(response.url());
+}
+
+export function isFieldRestore(response: Response): boolean {
+  return response.request().method() === 'POST' && /\/api\/v1\/tables-v2\/[^/]+\/fields\/[^/]+\/restore/.test(response.url());
+}
+
+export function isRecordsUpdate(response: Response): boolean {
+  return response.request().method() === 'POST' && isRecordsUpdateUrl.test(response.url());
+}
+
+function isFieldDelete(response: Response): boolean {
+  return response.request().method() === 'DELETE' && /\/api\/v1\/tables-v2\/[^/]+\/fields\/[^/?]+/.test(response.url());
+}
+
+function isRecordsDelete(response: Response): boolean {
+  return response.request().method() === 'DELETE' && /\/api\/v1\/tables-v2\/[^/]+\/records(\?|$)/.test(response.url());
+}
+
+export function isRecordsList(response: Response): boolean {
   return response.request().method() === 'POST' && /\/api\/v1\/tables-v2\/[^/]+\/records\/list/.test(response.url());
 }
 
-function isRecordsUpdate(response: Response): boolean {
-  return response.request().method() === 'POST' && /\/api\/v1\/tables-v2\/[^/]+\/records\/update/.test(response.url());
-}
+const isRecordsUpdateUrl = /\/api\/v1\/tables-v2\/[^/]+\/records\/update/;
 
 type CellRef = { recordId: string; fieldId: string };
