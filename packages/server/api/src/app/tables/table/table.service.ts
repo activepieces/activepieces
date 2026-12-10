@@ -49,7 +49,7 @@ export const tableService = {
         await tableSideEffects.onTableChanged({ projectId, tableId: table.id, op: ResourceChangeOp.CREATE })
         return table
     },
-    async list({ projectId, cursor, limit, name, externalIds, folderId, folderIds, includeRowCount, sortBy, order }: ListParams): Promise<SeekPage<Table & { rowCount?: number }>> {
+    async list({ projectId, projectIds, cursor, limit, name, externalIds, folderId, folderIds, includeRowCount, sortBy, order }: ListParams): Promise<SeekPage<Table & { rowCount?: number }>> {
         assertSortIsNotCombinedWithCursor({ sortBy, cursor })
         const decodedCursor = paginationHelper.decodeCursor(cursor ?? null)
 
@@ -62,7 +62,7 @@ export const tableService = {
                 beforeCursor: decodedCursor.previousCursor,
             },
         })
-        const queryWhere: Record<string, unknown> = { projectId }
+        const queryWhere: Record<string, unknown> = { projectId: isNil(projectIds) ? projectId : In(projectIds) }
         if (!isNil(name)) {
             queryWhere.name = ILike(`%${name}%`)
         }
@@ -439,8 +439,12 @@ type CreateParams = {
     request: CreateTableRequest
 }
 
-type ListParams = {
-    projectId: string
+type ListParams = ListParamsBase & (
+    | { projectId: string, projectIds?: never }
+    | { projectIds: string[], projectId?: never }
+)
+
+type ListParamsBase = {
     cursor: string | undefined
     limit: number
     name: string | undefined
