@@ -92,6 +92,6 @@ export const listItemPrices = createAction({
 });
 
 function resolveStatus(status: string | undefined): string | undefined {
-  const value = optionalTrimmed(status) ?? 'active';
+  const value = (optionalTrimmed(status) ?? 'active').toLowerCase();
   return value === 'any' ? undefined : value;
 }

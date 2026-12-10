@@ -26,14 +26,20 @@ async function enableWebhook({
     apiKey,
     webhookUrl: context.webhookUrl,
   });
+  const legacyKey = `_chargebee_${eventType}_webhook_id`;
+  const legacyId = await context.store.get<unknown>(legacyKey);
   const staleIds = [
     ...new Set([
       ...sameUrlIds,
       ...(isRegistration(previous) ? [previous.endpointId] : []),
+      ...(typeof legacyId === 'string' && legacyId.length > 0 ? [legacyId] : []),
     ]),
   ];
   for (const webhookId of staleIds) {
-    await deleteEndpointOrWarn({ site, apiKey, webhookId });
+    const deleted = await deleteEndpointOrWarn({ site, apiKey, webhookId });
+    if (deleted && webhookId === legacyId) {
+      await context.store.delete(legacyKey);
+    }
   }
   await context.store.delete(WEBHOOK_STORE_KEY);
   await context.store.delete(LEGACY_PENDING_DELETE_STORE_KEY);
@@ -84,6 +90,14 @@ async function disableWebhook({
     await context.store.delete(legacyKey);
   }
   await context.store.delete(LEGACY_PENDING_DELETE_STORE_KEY);
+  const seenOnDisable = await context.store.get<unknown>(SEEN_EVENTS_STORE_KEY);
+  if (Array.isArray(seenOnDisable)) {
+    for (const id of seenOnDisable) {
+      if (typeof id === 'string') {
+        await context.store.delete(`${SEEN_EVENT_KEY_PREFIX}${id}`);
+      }
+    }
+  }
   await context.store.delete(SEEN_EVENTS_STORE_KEY);
 }
 
@@ -208,12 +222,20 @@ async function runWebhook({
   }
   const eventId = body['id'];
   if (typeof eventId === 'string' && eventId.length > 0) {
+    const markerKey = `${SEEN_EVENT_KEY_PREFIX}${eventId}`;
     const stored = await context.store.get<unknown>(SEEN_EVENTS_STORE_KEY);
     const seen = Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
-    if (seen.includes(eventId)) {
+    const marker = await context.store.get<unknown>(markerKey);
+    if (seen.includes(eventId) || (marker !== null && marker !== undefined)) {
       return [];
     }
-    await context.store.put(SEEN_EVENTS_STORE_KEY, [...seen, eventId].slice(-MAX_SEEN_EVENTS));
+    await context.store.put(markerKey, true);
+    const next = [...seen.filter((id) => id !== eventId), eventId];
+    const evicted = next.slice(0, Math.max(0, next.length - MAX_SEEN_EVENTS));
+    await context.store.put(SEEN_EVENTS_STORE_KEY, next.slice(-MAX_SEEN_EVENTS));
+    for (const id of evicted) {
+      await context.store.delete(`${SEEN_EVENT_KEY_PREFIX}${id}`);
+    }
     return [{ ...body, [DEDUPE_KEY_PROPERTY]: `chargebee:${eventId}` }];
   }
   return [body];
@@ -394,6 +416,7 @@ const ENDPOINT_LIST_PAGE_SIZE = 99;
 const MAX_ENDPOINT_LIST_PAGES = 20;
 const SEEN_EVENTS_STORE_KEY = '_chargebee_seen_events';
 const MAX_SEEN_EVENTS = 200;
+const SEEN_EVENT_KEY_PREFIX = '_chargebee_seen_event_';
 const WEBHOOK_LIMIT_MESSAGE =
   'Chargebee allows 5 webhook endpoints per site and this site already has 5. Disable another flow that uses a Chargebee trigger, or remove an endpoint in Chargebee under Settings > Configure Chargebee > Webhooks, then try again.';
 

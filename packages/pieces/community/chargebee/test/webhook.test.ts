@@ -196,6 +196,14 @@ describe('trigger lifecycle', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('deletes the endpoint named by a kept 0.1.5 store key on the next enable', async () => {
+    const send = mockChargebee(routeChargebee({ endpoints: [[]] }));
+    const { store, data } = createStore({ initial: { _chargebee_customer_created_webhook_id: 'old_w' } });
+    await invoke({ method: 'onEnable', context: buildContext({ store }) });
+    expect(send.mock.calls.some(([request]) => String(request.url).endsWith('/webhook_endpoints/old_w/delete'))).toBe(true);
+    expect(data.has('_chargebee_customer_created_webhook_id')).toBe(false);
+  });
+
   it('still enables when listing endpoints fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const route = routeChargebee({});
@@ -329,6 +337,19 @@ describe('event dedupe', () => {
     const stored = data.get('_chargebee_seen_events');
     expect(Array.isArray(stored) && stored.length).toBe(200);
     expect(Array.isArray(stored) && stored.includes('ev_old_0')).toBe(false);
+  });
+});
+
+describe('event dedupe under concurrent deliveries', () => {
+  it('still recognises both events when two deliveries interleave', async () => {
+    const registration = { endpointId: 'w', username: 'ap_user', password: 'y'.repeat(10) };
+    const auth = { authorization: `Basic ${Buffer.from(`${registration.username}:${registration.password}`).toString('base64')}` };
+    const { store } = createStore({ initial: { [chargebeeWebhook.WEBHOOK_STORE_KEY]: registration } });
+    const run = (id: string) => invoke({ method: 'run', context: buildContext({ store, body: { id, event_type: 'customer_created', content: {} }, headers: auth }) });
+    const [first, second] = await Promise.all([run('ev_a'), run('ev_b')]);
+    expect([first, second].map((items) => items.length)).toEqual([1, 1]);
+    expect(await run('ev_a')).toHaveLength(0);
+    expect(await run('ev_b')).toHaveLength(0);
   });
 });
 
