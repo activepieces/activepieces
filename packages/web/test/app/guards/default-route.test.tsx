@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -50,7 +51,7 @@ describe('DefaultRoute', () => {
     embed.isEmbedded = true;
     renderAtRoot();
 
-    expect(screen.getByText('Automations page')).toBeTruthy();
+    expect(screen.getByText('Flows page')).toBeTruthy();
   });
 });
 
@@ -60,10 +61,7 @@ function renderAtRoot() {
       <Routes>
         <Route path="/" element={<DefaultRoute />} />
         <Route path="/chat" element={<p>Chat page</p>} />
-        <Route
-          path="/projects/p1/automations"
-          element={<p>Automations page</p>}
-        />
+        <Route path="/projects/p1/flows" element={<p>Flows page</p>} />
       </Routes>
     </MemoryRouter>,
   );

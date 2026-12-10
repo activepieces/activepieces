@@ -27,7 +27,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
-import { RunsPageHeader } from '@/features/flow-runs/components/runs-page-header';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import {
   useAuthorization,
@@ -225,7 +224,6 @@ export const RunsTable = () => {
 
   return (
     <div className="flex flex-col">
-      <RunsPageHeader />
       {!runsSelection.isEmpty(selection) ? (
         <RunsBulkBar
           selection={selection}
@@ -237,7 +235,7 @@ export const RunsTable = () => {
           onAction={startBulkAction}
         />
       ) : isViewingRetried ? (
-        <div className="flex min-h-14 items-center gap-2 px-4 py-3 md:px-6">
+        <div className="flex min-h-14 items-center gap-2 px-4 py-3">
           <Button variant="outline" size="sm" onClick={clearFilters}>
             {t('Viewing retried runs ({count})', {
               count: retriedRunIds.length,
@@ -251,11 +249,11 @@ export const RunsTable = () => {
       {isRefetchError && (
         <RefreshFailedNote
           updatedAt={dataUpdatedAt}
-          className="px-4 pb-2 md:px-6"
+          className="px-4 pb-2"
         />
       )}
       {!canWriteRun && (
-        <p className="px-4 pb-2 text-xs text-gray-11 md:px-6">
+        <p className="px-4 pb-2 text-xs text-gray-11">
           {t(
             'View only. Retrying, cancelling and archiving runs need edit access.',
           )}
@@ -332,7 +330,7 @@ export const RunsTable = () => {
 
 function RunsPager({ next, previous, limit, onChange }: RunsPagerProps) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-4 py-4 text-sm md:px-6">
+    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-4 py-4 text-sm">
       <div className="flex items-center gap-2">
         <span className="whitespace-nowrap text-gray-11">
           {t('Rows per page')}

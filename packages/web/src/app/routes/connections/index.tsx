@@ -62,6 +62,8 @@ import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
+import { ConnectionsPageTop } from './connections-view';
+
 function AppConnectionsPage() {
   const navigate = useNavigate();
   const [refresh, setRefresh] = useState(0);
@@ -149,7 +151,7 @@ function AppConnectionsPage() {
         },
         {
           type: 'select',
-          title: t('Pieces'),
+          title: t('Apps'),
           accessorKey: 'pieceName',
           icon: Puzzle,
           options: pieceOptions,
@@ -283,7 +285,7 @@ function AppConnectionsPage() {
               className="text-left underline cursor-pointer"
               onClick={() => {
                 navigate(
-                  `/automations?connection=${encodeURIComponent(
+                  `/flows?connection=${encodeURIComponent(
                     row.original.externalId,
                   )}`,
                 );
@@ -417,27 +419,6 @@ function AppConnectionsPage() {
               </ReplaceConnectionForProjectDialog>
             </PermissionNeededTooltip>,
           ]),
-      <PermissionNeededTooltip
-        key="new"
-        hasPermission={userHasPermissionToWriteAppConnection}
-      >
-        <NewConnectionDialog
-          isGlobalConnection={false}
-          onConnectionCreated={() => {
-            setRefresh(refresh + 1);
-            refetch();
-          }}
-        >
-          <AnimatedIconButton
-            icon={PlusIcon}
-            iconSize={16}
-            size="sm"
-            disabled={!userHasPermissionToWriteAppConnection}
-          >
-            {t('New Connection')}
-          </AnimatedIconButton>
-        </NewConnectionDialog>
-      </PermissionNeededTooltip>,
     ],
     [
       userHasPermissionToWriteAppConnection,
@@ -446,12 +427,35 @@ function AppConnectionsPage() {
       refresh,
     ],
   );
+  const newConnectionButton = (
+    <PermissionNeededTooltip
+      hasPermission={userHasPermissionToWriteAppConnection}
+    >
+      <NewConnectionDialog
+        isGlobalConnection={false}
+        onConnectionCreated={() => {
+          setRefresh(refresh + 1);
+          refetch();
+        }}
+      >
+        <AnimatedIconButton
+          icon={PlusIcon}
+          iconSize={16}
+          disabled={!userHasPermissionToWriteAppConnection}
+        >
+          {t('Create connection')}
+        </AnimatedIconButton>
+      </NewConnectionDialog>
+    </PermissionNeededTooltip>
+  );
+
   return (
     <div className="flex-col w-full">
+      <ConnectionsPageTop view="connections" actions={newConnectionButton} />
       <DataTable
-        emptyStateTextTitle={t('No connections found')}
+        emptyStateTextTitle={t('No connections yet')}
         emptyStateTextDescription={t(
-          'Come back later when you create a automation to manage your connections',
+          'Create a connection to use an app in your flows.',
         )}
         emptyStateIcon={<Globe className="size-14" />}
         columns={columns}

@@ -18,7 +18,7 @@ describe('determineDefaultRoute', () => {
   it('routes based on the user permissions', () => {
     expect(
       determineDefaultRoute({ checkAccess: allow([Permission.READ_FLOW]) }),
-    ).toBe('/automations');
+    ).toBe('/flows');
     expect(
       determineDefaultRoute({ checkAccess: allow([Permission.READ_RUN]) }),
     ).toBe('/runs');

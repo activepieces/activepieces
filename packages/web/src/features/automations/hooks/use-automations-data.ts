@@ -1,11 +1,9 @@
 import { SeekPage } from '@activepieces/core-utils';
 import {
-  AgentSummary,
   FlowStatus,
   FolderDto,
   PopulatedFlow,
   Table,
-  MAX_AGENT_PAGE_SIZE,
   UncategorizedFolderId,
 } from '@activepieces/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,8 +11,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
-import { useAgentsNavVisible } from '@/features/agents';
-import { agentsApi } from '@/features/agents/api/agents';
 import { flowsApi } from '@/features/flows/api/flows-api';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { tablesApi } from '@/features/tables/api/tables-api';
@@ -22,6 +18,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 
 import {
   AutomationsFilters,
+  AutomationsKind,
   AutomationsSort,
   FolderContent,
 } from '../lib/types';
@@ -35,10 +32,12 @@ import {
 } from '../lib/utils';
 
 export function useAutomationsData({
+  kind,
   filters,
   pinnedList,
   sort,
 }: {
+  kind: AutomationsKind;
   filters: AutomationsFilters;
   pinnedList?: string[];
   sort: AutomationsSort;
@@ -47,8 +46,7 @@ export function useAutomationsData({
   const projectId = projectIdFromUrl ?? authenticationSession.getProjectId()!;
   const queryClient = useQueryClient();
   const { embedState } = useEmbedding();
-  const hideTables = embedState.hideTables;
-  const agentsVisible = useAgentsNavVisible() && !embedState.isEmbedded;
+  const hideTables = embedState.hideTables || kind === 'flow';
   const isFiltered = hasNonFolderFilters(filters);
 
   const [rootPage, setRootPage] = useState(0);
@@ -70,58 +68,40 @@ export function useAutomationsData({
   const folderIds = foldersQuery.data?.map((f) => f.id).join(',') ?? '';
 
   const hasConnectionFilter = filters.connectionFilter.length > 0;
-  const skipFlows =
-    filters.typeFilter.length > 0 && !filters.typeFilter.includes('flow');
-  const skipTables =
-    (filters.typeFilter.length > 0 && !filters.typeFilter.includes('table')) ||
-    hasConnectionFilter;
-  const skipAgents =
-    !agentsVisible ||
-    (filters.typeFilter.length > 0 && !filters.typeFilter.includes('agent')) ||
-    hasConnectionFilter ||
-    filters.statusFilter.length > 0;
-
-  const agentsQuery = useQuery({
-    queryKey: ['agents', 'automations', projectId],
-    queryFn: () => listAllProjectAgents(projectId),
-    enabled: !skipAgents,
-    staleTime: STALE_TIME,
-    refetchOnMount: 'always',
-  });
-  const allAgents = useMemo(
-    () => (skipAgents ? [] : agentsQuery.data ?? []),
-    [skipAgents, agentsQuery.data],
-  );
-  const agentsByFolder = useMemo(
-    () => groupAgentsByFolder(allAgents),
-    [allAgents],
-  );
-
+  const skipFlows = kind === 'table';
+  const skipTables = kind === 'flow' || hasConnectionFilter;
   const folderCounts = useMemo(() => {
     const folders = foldersQuery.data ?? [];
     return new Map(
       folders.map((folder) => [
         folder.id,
         (skipFlows ? 0 : folder.numberOfFlows) +
-          (hideTables || skipTables ? 0 : folder.numberOfTables) +
-          (agentsByFolder.get(folder.id)?.length ?? 0),
+          (hideTables || skipTables ? 0 : folder.numberOfTables),
       ]),
     );
-  }, [foldersQuery.data, hideTables, skipFlows, skipTables, agentsByFolder]);
+  }, [foldersQuery.data, hideTables, skipFlows, skipTables]);
 
   const folderContentsQuery = useQuery<FolderContentsMap>({
-    queryKey: ['all-folder-contents', projectId, folderIds, hideTables],
+    queryKey: [
+      'all-folder-contents',
+      projectId,
+      folderIds,
+      hideTables,
+      skipFlows,
+    ],
     queryFn: async () => {
       const folders = foldersQuery.data!;
       const allFolderIds = folders.map((f) => f.id);
       const [flowsPage, tablesPage] = await Promise.all([
-        flowsApi.list({
-          projectId,
-          folderIds: allFolderIds,
-          limit: FOLDER_CONTENTS_LIMIT,
-          cursor: undefined,
-          summary: true,
-        }),
+        skipFlows
+          ? Promise.resolve(emptyFlowPage())
+          : flowsApi.list({
+              projectId,
+              folderIds: allFolderIds,
+              limit: FOLDER_CONTENTS_LIMIT,
+              cursor: undefined,
+              summary: true,
+            }),
         hideTables
           ? Promise.resolve(emptyTablePage())
           : tablesApi.list({
@@ -227,16 +207,11 @@ export function useAutomationsData({
     let folders = foldersQuery.data ?? [];
     let rootFlows = rootFlowsQuery.data?.data ?? [];
     let rootTables = rootTablesQuery.data?.data ?? [];
-    let rootAgents = matchingAgents({
-      agents: allAgents,
-      searchTerm: filters.searchTerm,
-      onlyUnfiled: !isFiltered,
-    });
     const folderContents = filterFolderContents({
       folderContents: new Map(
         [...(folderContentsQuery.data ?? [])].map(([folderId, content]) => [
           folderId,
-          { ...content, agents: agentsByFolder.get(folderId) ?? [] },
+          content,
         ]),
       ),
       skipFlows,
@@ -265,15 +240,12 @@ export function useAutomationsData({
         rootTables = rootTables.filter(
           (t) => t.folderId && folderSet.has(t.folderId),
         );
-        rootAgents = rootAgents.filter(
-          (a) => a.folderId && folderSet.has(a.folderId),
-        );
       }
 
       const { items, totalItems } = buildFilteredTreeItems({
         flows: rootFlows,
         tables: rootTables,
-        agents: rootAgents,
+        agents: [],
         folders,
         folderVisibleCounts,
         page: rootPage,
@@ -292,14 +264,13 @@ export function useAutomationsData({
       folders = folders.filter((f) => folderSet.has(f.id));
       rootFlows = [];
       rootTables = [];
-      rootAgents = [];
     }
 
     const { items, totalRootItems } = buildTreeItems({
       folders,
       rootFlows,
       rootTables,
-      rootAgents,
+      rootAgents: [],
       folderContents,
       folderCounts,
       folderVisibleCounts,
@@ -314,8 +285,6 @@ export function useAutomationsData({
     foldersQuery.data,
     rootFlowsQuery.data,
     rootTablesQuery.data,
-    allAgents,
-    agentsByFolder,
     folderContentsQuery.data,
     folderCounts,
     folderVisibleCounts,
@@ -349,14 +318,12 @@ export function useAutomationsData({
     foldersQuery.isLoading ||
     (rootFlowsQuery.isLoading && !skipFlows) ||
     (rootTablesQuery.isLoading && !skipTables && !hideTables) ||
-    (agentsQuery.isLoading && !skipAgents) ||
     folderContentsQuery.isLoading;
 
   const isError =
     foldersQuery.isError ||
     (rootFlowsQuery.isError && !skipFlows) ||
     (rootTablesQuery.isError && !skipTables && !hideTables) ||
-    (agentsQuery.isError && !skipAgents) ||
     folderContentsQuery.isError;
 
   const invalidateAll = useCallback(() => {
@@ -389,8 +356,6 @@ export function useAutomationsData({
     folders: foldersQuery.data ?? [],
     rootFlows: rootFlowsQuery.data?.data ?? [],
     rootTables: rootTablesQuery.data?.data ?? [],
-    agents: allAgents,
-    agentsVisible,
     isLoading,
     isError,
     isFiltered,
@@ -422,54 +387,6 @@ function sortOrder(sort: AutomationsSort): 'ASC' | 'DESC' | undefined {
 }
 
 type FolderContentsMap = Map<string, FolderContent>;
-
-async function listAllProjectAgents(
-  projectId: string,
-): Promise<AgentSummary[]> {
-  const agents: AgentSummary[] = [];
-  let cursor: string | undefined = undefined;
-  do {
-    const page: SeekPage<AgentSummary> = await agentsApi.list({
-      projectId,
-      limit: MAX_AGENT_PAGE_SIZE,
-      ...(cursor ? { cursor } : {}),
-    });
-    agents.push(...page.data);
-    cursor = page.next ?? undefined;
-  } while (cursor);
-  return agents;
-}
-
-function groupAgentsByFolder(
-  agents: AgentSummary[],
-): Map<string, AgentSummary[]> {
-  return agents.reduce((byFolder, agent) => {
-    if (agent.folderId) {
-      byFolder.set(agent.folderId, [
-        ...(byFolder.get(agent.folderId) ?? []),
-        agent,
-      ]);
-    }
-    return byFolder;
-  }, new Map<string, AgentSummary[]>());
-}
-
-function matchingAgents({
-  agents,
-  searchTerm,
-  onlyUnfiled,
-}: {
-  agents: AgentSummary[];
-  searchTerm: string;
-  onlyUnfiled: boolean;
-}): AgentSummary[] {
-  const term = searchTerm.trim().toLowerCase();
-  return agents.filter(
-    (agent) =>
-      (!onlyUnfiled || !agent.folderId) &&
-      (term.length === 0 || agent.displayName.toLowerCase().includes(term)),
-  );
-}
 
 function buildFolderContentsMap({
   folders,
@@ -529,6 +446,10 @@ function filterFolderContents({
 }
 
 function emptyTablePage(): SeekPage<Table> {
+  return { data: [], next: null, previous: null };
+}
+
+function emptyFlowPage(): SeekPage<PopulatedFlow> {
   return { data: [], next: null, previous: null };
 }
 

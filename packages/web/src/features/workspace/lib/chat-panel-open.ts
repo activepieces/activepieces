@@ -123,7 +123,7 @@ function backFromFullPage(current: ChatRouter): ChatNavTarget {
   return {
     to:
       useChatPanel.getState().lastPage ??
-      authenticationSession.appendProjectRoutePrefix('/automations'),
+      authenticationSession.appendProjectRoutePrefix('/flows'),
     replace: false,
   };
 }

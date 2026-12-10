@@ -1,4 +1,7 @@
-import { McpOAuthGrant } from '@activepieces/shared';
+import {
+  McpOAuthGrant,
+  PLATFORM_WIDE_PROJECT_FILTER_VALUE,
+} from '@activepieces/shared';
 import { useMemo } from 'react';
 
 import { authenticationSession } from '@/lib/authentication-session';
@@ -9,9 +12,13 @@ import { mcpGrantsQueries } from '../mcp-grants-hooks';
 export function useConnectHome({ clients }: { clients: CatalogClient[] }) {
   const ordered = useMemo(() => orderClients(clients), [clients]);
   const userId = authenticationSession.getCurrentUserId();
+  const projectId = authenticationSession.getProjectId();
   const grantsQuery = mcpGrantsQueries.useGrants({
     request: {
       limit: GRANTS_LIMIT,
+      ...(projectId === null
+        ? {}
+        : { projectIds: [projectId, PLATFORM_WIDE_PROJECT_FILTER_VALUE] }),
       ...(userId === null ? {} : { memberIds: [userId] }),
     },
   });

@@ -16,9 +16,12 @@ export const routesThatRequireProjectId = {
   tables: '/tables',
   singleTable: '/tables/:tableId',
   settings: '/settings',
+  settingsSection: '/settings/:section',
   releases: '/releases',
   singleRelease: '/releases/:releaseId',
   approvals: '/approvals',
+  mcp: '/mcp-server',
+  mcpTab: '/mcp-server/:tab',
 };
 
 export const CHAT_ROUTE = '/chat';
@@ -33,8 +36,11 @@ export const determineDefaultRoute = ({
   if (chatEnabled) {
     return CHAT_ROUTE;
   }
-  if (checkAccess(Permission.READ_FLOW) || checkAccess(Permission.READ_TABLE)) {
-    return authenticationSession.appendProjectRoutePrefix('/automations');
+  if (checkAccess(Permission.READ_FLOW)) {
+    return authenticationSession.appendProjectRoutePrefix('/flows');
+  }
+  if (checkAccess(Permission.READ_TABLE)) {
+    return authenticationSession.appendProjectRoutePrefix('/tables');
   }
   if (checkAccess(Permission.READ_RUN)) {
     return authenticationSession.appendProjectRoutePrefix('/runs');

@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -60,8 +61,16 @@ vi.mock('@/features/billing', () => ({
   EnterprisePlanIndicator: () => null,
 }));
 
+const currentProject = vi.hoisted(() => ({
+  value: null as null | { type: string; displayName: string },
+}));
+
 vi.mock('@/features/projects', () => ({
   PlatformSwitcher: () => null,
+  getProjectName: (project: { displayName: string }) => project.displayName,
+  projectCollectionUtils: {
+    useCurrentProjectOrNull: () => ({ project: currentProject.value }),
+  },
 }));
 
 vi.mock('@/lib/shell-handle', () => ({
@@ -75,7 +84,7 @@ vi.mock('@/app/components/global-search/global-search-context', () => ({
 
 vi.mock('@/app/components/sidebar/app-nav', () => ({
   AppNav: () => null,
-  PlatformAdminNavItem: () => null,
+  AppFooterNav: () => null,
 }));
 
 vi.mock('@/app/components/sidebar/mobile-sidebar-bar', () => ({
@@ -102,6 +111,16 @@ describe('AppSidebar in the admin console', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
 
     expect(rail.onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('names the project on the way back', () => {
+    currentProject.value = { type: 'TEAM', displayName: 'Sales' };
+    renderSidebar();
+
+    expect(
+      screen.getByRole('link', { name: 'Back to {project}' }),
+    ).toBeDefined();
+    currentProject.value = null;
   });
 
   it('keeps the way back to the app when collapsed', () => {

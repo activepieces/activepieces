@@ -2,16 +2,15 @@ import { McpServerType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Navigate, useParams } from 'react-router-dom';
 
-import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
-import { PageHeader } from '@/components/custom/page-header';
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
+import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { ConnectTab } from './connect/connect-tab';
 import { GrantsTab } from './grants/grants-tab';
 import { useMcpNav } from './mcp-nav';
 import { useMcpServerUrl } from './mcp-server-url';
-import { PageBand } from './page-band';
 import { ToolsTab } from './tools/tools-tab';
 
 export default function McpServerPage() {
@@ -20,44 +19,36 @@ export default function McpServerPage() {
   });
   const nav = useMcpNav();
   const { tab } = useParams();
-  const { projectIds: reachableProjectIds } = mcpHooks.useMcpReach();
   piecesHooks.usePrefetchPieces({ skipProjectFilter: true });
 
   if (tab !== undefined && tab !== nav.tab) {
-    return <Navigate to="/mcp-server" replace />;
+    return <Navigate to={`/projects/${nav.projectId}/mcp-server`} replace />;
   }
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-2">
-      <PageHeader title={t('MCP')} />
-      <div className="border-b">
-        <PageBand>
-          <Tabs value={nav.tab} onValueChange={nav.showTab}>
-            <TabsList variant="outline">
-              <TabsTrigger variant="outline" value="connect">
-                {t('Connect')}
-              </TabsTrigger>
-              <TabsTrigger variant="outline" value="tools">
-                {t('Tools')}
-              </TabsTrigger>
-              <TabsTrigger variant="outline" value="connections">
-                {t('Connections')}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </PageBand>
-      </div>
+    <div className="flex min-h-full w-full flex-col">
+      <ProjectPageHeader title={t('MCP')} />
+      <Tabs
+        value={nav.tab}
+        onValueChange={nav.showTab}
+        className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}
+      >
+        <TabsList>
+          <TabsTrigger value="connect">{t('Connect')}</TabsTrigger>
+          <TabsTrigger value="tools">{t('Tools')}</TabsTrigger>
+          <TabsTrigger value="connections">{t('AI clients')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="w-full">
         {nav.tab === 'tools' ? (
           <ToolsTab
+            key={nav.projectId}
             projectId={nav.projectId}
-            reachableProjectIds={reachableProjectIds}
             segment={nav.segment}
-            onSelectProject={nav.selectProject}
             onSelectSegment={nav.selectSegment}
           />
         ) : nav.tab === 'connections' ? (
-          <GrantsTab />
+          <GrantsTab projectId={nav.projectId} />
         ) : (
           <ConnectTab
             serverUrl={serverUrl}

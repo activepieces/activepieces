@@ -20,7 +20,7 @@ export function ProjectAccessDeniedAlert() {
       <AlertTitle>{t('You cannot see this project')}</AlertTitle>
       <AlertDescription>
         {t(
-          'Pick another project above, or ask a platform admin for access to this one.',
+          'Switch project in the sidebar, or ask a platform admin for access to this one.',
         )}
       </AlertDescription>
     </Alert>

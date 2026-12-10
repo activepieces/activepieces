@@ -55,7 +55,7 @@ export function RunsToolbar({
   );
 
   return (
-    <div className="flex min-h-14 items-center gap-2 px-4 py-3 md:px-6">
+    <div className="flex min-h-14 items-center gap-2 px-4 py-3">
       <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-2 md:flex">
         {controls}
         {hasActiveFilters && (

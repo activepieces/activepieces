@@ -38,12 +38,6 @@ vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
 vi.mock('@/app/components/chat-panel/chat-notch', () => ({
   ChatNotch: () => null,
 }));
-vi.mock(
-  '@/app/components/project-layout/project-dashboard-layout-header',
-  () => ({
-    ProjectDashboardLayoutHeader: () => null,
-  }),
-);
 vi.mock('@/components/ui/sidebar-shadcn', () => ({
   SidebarInset: passThrough,
 }));

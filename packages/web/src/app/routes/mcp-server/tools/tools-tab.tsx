@@ -25,40 +25,30 @@ import {
   isProjectAccessError,
   ProjectAccessDeniedAlert,
 } from '../project-access';
-import { ProjectPicker } from '../project-picker';
-
-import { reachableProjectUtils } from './project-selection';
 
 const RUN_ACTION_TOOL_NAME = 'ap_run_action';
 const SKELETON_ROW_COUNT = 5;
 
 export function ToolsTab({
   projectId,
-  reachableProjectIds,
   segment,
-  onSelectProject,
   onSelectSegment,
 }: ToolsTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const selectedProjectId = reachableProjectUtils.resolveSelected({
-    projectId,
-    reachableProjectIds,
-  });
   const {
     data: mcpServer,
     isLoading,
     isError,
     error,
     refetch,
-  } = mcpHooks.useMcpServer(selectedProjectId ?? '');
+  } = mcpHooks.useMcpServer(projectId);
   const { data: toolSearchEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.TOOL_SEARCH_ENABLED,
   );
   const { pieces } = piecesHooks.usePieces({
-    projectId: selectedProjectId ?? undefined,
+    projectId,
     suggestionType: SuggestionType.ACTION,
     audience: PieceAudienceFilter.AI,
-    enabled: !isNil(selectedProjectId),
   });
 
   const builtInCount = useMemo(
@@ -92,11 +82,6 @@ export function ToolsTab({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <ProjectPicker
-          projectId={selectedProjectId}
-          allowedProjectIds={reachableProjectIds}
-          onSelect={onSelectProject}
-        />
         <Tabs value={segment} onValueChange={selectSegment}>
           <TabsList>
             <TabsTrigger value="built-in">
@@ -130,7 +115,7 @@ export function ToolsTab({
         <ToolsUnavailableAlert error={error} onRetry={refetch} />
       ) : isNil(mcpServer) ? null : segment === 'pieces' ? (
         <PiecesPanel
-          projectId={selectedProjectId}
+          projectId={projectId}
           searchQuery={searchQuery}
           isRunActionDisabled={(mcpServer.disabledTools ?? []).includes(
             RUN_ACTION_TOOL_NAME,
@@ -142,8 +127,7 @@ export function ToolsTab({
         />
       ) : (
         <ProjectToolTiers
-          key={selectedProjectId}
-          projectId={selectedProjectId ?? ''}
+          projectId={projectId}
           disabledTools={mcpServer.disabledTools}
           platformDisabledTools={mcpServer.platformDisabledTools}
         />
@@ -198,9 +182,7 @@ type ProjectToolTiersProps = {
 };
 
 type ToolsTabProps = {
-  projectId: string | null;
-  reachableProjectIds: string[] | null;
+  projectId: string;
   segment: McpToolSegment;
-  onSelectProject: (projectId: string) => void;
   onSelectSegment: (segment: string) => void;
 };
