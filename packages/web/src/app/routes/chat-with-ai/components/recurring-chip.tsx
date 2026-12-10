@@ -67,9 +67,7 @@ export function RecurringChip({ onSend }: { onSend: () => void }) {
         ))}
       </svg>
       <TextWithTooltip tooltipMessage={RECURRING_AUTOMATION_REPLY}>
-        <span className="min-w-0 flex-1 recurring-chip-gradient">
-          {RECURRING_AUTOMATION_REPLY}
-        </span>
+        <span className="min-w-0 flex-1">{RECURRING_AUTOMATION_REPLY}</span>
       </TextWithTooltip>
     </button>
   );

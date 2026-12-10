@@ -1,10 +1,4 @@
-import { t } from 'i18next';
-
-import {
-  AdminPage,
-  AdminPageHeader,
-  adminPageResources,
-} from '@/app/components/admin';
+import { AdminPage, AdminPageHeader } from '@/app/components/admin';
 import { AllowedDomainsSection } from '@/app/routes/platform/security/sso/allowed-domains-section';
 import { DomainsSection } from '@/app/routes/platform/security/sso/domains-section';
 import { SignInMethodsSection } from '@/app/routes/platform/security/sso/sign-in-methods-section';
@@ -15,11 +9,7 @@ const SSOPage = () => {
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader
-        title={t('Authentication')}
-        description={t('Manage who can sign in to your platform and how.')}
-        resources={adminPageResources.sso}
-      />
+      <AdminPageHeader />
       <DomainsSection platform={platform} refetch={refetch} />
       <SignInMethodsSection platform={platform} refetch={refetch} />
       <AllowedDomainsSection platform={platform} refetch={refetch} />

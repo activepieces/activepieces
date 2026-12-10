@@ -122,12 +122,12 @@ export const CreatePieceSetDialog = ({
           disabled={!isEnabled}
         >
           <Plus />
-          {t('New Piece Set')}
+          {t('Create app set')}
         </Button>
       </DialogTrigger>
       <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
-          <DialogTitle>{t('Create Piece Set')}</DialogTitle>
+          <DialogTitle>{t('Create app set')}</DialogTitle>
         </DialogHeader>
         <CreatePieceSetForm
           key={open ? 'open' : 'closed'}

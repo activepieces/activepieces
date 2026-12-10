@@ -62,7 +62,7 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
                 <Info className="size-4 text-gray-11" />
               </TooltipTrigger>
               <TooltipContent>
-                <p>{t('Pending Invitation')}</p>
+                <p>{t('Invited')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -159,7 +159,7 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
     header: ({ column }) => (
       <DataTableColumnHeader
         column={column}
-        title={t('Last Active')}
+        title={t('Last active')}
         icon={Clock}
       />
     ),

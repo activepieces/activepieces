@@ -241,7 +241,7 @@ describe('ManualModelList', () => {
     );
     act(() => {
       Array.from(container.querySelectorAll('button'))
-        .find((button) => button.title === 'Model Type')
+        .find((button) => button.title === 'Model type')
         ?.click();
     });
 

@@ -23,7 +23,7 @@ function route(ref: ResourceRef): string {
 }
 
 function parentRoute(ref: ResourceRef): string {
-  return `/projects/${ref.projectId}${routesThatRequireProjectId.automations}`;
+  return `/projects/${ref.projectId}${KINDS[ref.kind].listPath}`;
 }
 
 function isOn({
@@ -64,6 +64,7 @@ function keyOf({ kind, id }: Pick<ResourceRef, 'kind' | 'id'>): string {
 
 const KINDS: Record<ApResourceKind, KindSpec> = {
   [ApResourceKind.FLOW]: {
+    listPath: routesThatRequireProjectId.flows,
     path: (flowId) =>
       generatePath(routesThatRequireProjectId.singleFlow, { flowId }),
     listKeys: [...flowQueryKeys.lists, folderQueryKeys.contents],
@@ -72,6 +73,7 @@ const KINDS: Record<ApResourceKind, KindSpec> = {
       flowsApi.get(flowId).then((flow) => flow.version.displayName),
   },
   [ApResourceKind.TABLE]: {
+    listPath: routesThatRequireProjectId.tables,
     path: (tableId) =>
       generatePath(routesThatRequireProjectId.singleTable, { tableId }),
     listKeys: [...tableQueryKeys.lists, folderQueryKeys.contents],
@@ -101,6 +103,7 @@ export type ResourceRef = {
 };
 
 type KindSpec = {
+  listPath: string;
   path: (id: string) => string;
   listKeys: QueryKey[];
   pageKeys: (id: string) => QueryKey[];

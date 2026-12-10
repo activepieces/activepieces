@@ -67,7 +67,7 @@ it('keeps builder links and Turn on for an older saved build that keeps the flow
     ],
   });
 
-  expect(screen.getAllByText('Open in builder')).toHaveLength(2);
+  expect(screen.getAllByText('Open flow')).toHaveLength(2);
   expect(screen.getAllByText('Turn on')).toHaveLength(2);
 });
 
@@ -89,6 +89,6 @@ it('links a stopped row to the flow it already created, without Turn on', () => 
     ],
   });
 
-  expect(screen.getAllByText('Open in builder')).toHaveLength(1);
+  expect(screen.getAllByText('Open flow')).toHaveLength(1);
   expect(screen.queryByText('Turn on')).toBeNull();
 });

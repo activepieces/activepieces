@@ -92,6 +92,7 @@ function Harness() {
         }}
         piece={PIECE}
         grantType={OAuth2GrantType.CLIENT_CREDENTIALS}
+        onSignedIn={() => undefined}
       />
     </FormProvider>
   );

@@ -1,400 +1,286 @@
-import { Permission } from '@activepieces/core-utils';
-import {
-  Template,
-  TemplateType,
-  UncategorizedFolderId,
-} from '@activepieces/shared';
+import { Template, TemplateType } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  ChevronRight,
-  Plus,
-  Sparkles,
-  Table2,
-  Upload,
-  Workflow,
-} from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRight, LayoutTemplate, Plus, Upload } from 'lucide-react';
+import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { TagWithBright } from '@/components/custom/tag-with-bright';
 import { useEmbedding } from '@/components/providers/embed-provider';
-import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
-import { flowHooks } from '@/features/flows/hooks/flow-hooks';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
-import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
-import { tableHooks } from '@/features/tables/hooks/table-hooks';
-import { TemplatesBrowseDialog } from '@/features/templates';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';
 import { templatesHooks } from '@/features/templates/hooks/templates-hook';
-import { useGradientFromPieces } from '@/features/templates/hooks/use-gradient-from-pieces';
-import { useAuthorization } from '@/hooks/authorization-hooks';
-import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { cn } from '@/lib/utils';
 
+import { useAgentChatStarters } from '../hooks/use-agent-chat-starters';
 import { AutomationsKind } from '../lib/types';
 
-type ActionRowProps = {
-  icon: React.ReactNode;
-  label: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  hasPermission?: boolean;
-};
-
-const ActionRow = ({
-  icon,
-  label,
-  onClick,
-  disabled,
-  hasPermission = true,
-}: ActionRowProps) => {
-  const content = (
-    <button
-      onClick={onClick}
-      disabled={disabled || !hasPermission}
-      className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t first:border-t-0"
-    >
-      <div className="flex items-center gap-3">
-        <span className="text-gray-11">{icon}</span>
-        <span className="text-sm font-medium">{label}</span>
-      </div>
-      <ChevronRight className="h-4 w-4 text-gray-11" />
-    </button>
-  );
-
-  if (!hasPermission) {
-    return (
-      <PermissionNeededTooltip hasPermission={hasPermission}>
-        {content}
-      </PermissionNeededTooltip>
-    );
-  }
-
-  return content;
-};
-
-type GetStartedCardProps = {
-  icon: React.ReactNode;
-  iconBgClass: string;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-};
-
-const GetStartedCard = ({
-  icon,
-  iconBgClass,
-  title,
-  description,
-  children,
-}: GetStartedCardProps) => {
-  return (
-    <Card className="flex-1 overflow-hidden">
-      <CardContent className="p-0">
-        <div className="flex items-center gap-3 px-4 py-4">
-          <div
-            className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${iconBgClass}`}
-          >
-            {icon}
-          </div>
-          <div>
-            <h3 className="font-semibold text-base">{title}</h3>
-            <p className="text-sm text-gray-11">{description}</p>
-          </div>
-        </div>
-        <div className="flex flex-col">{children}</div>
-      </CardContent>
-    </Card>
-  );
-};
-
-type SuggestedTemplateCardProps = {
-  template: Template;
-  onSelect: (template: Template) => void;
-};
-
-const SuggestedTemplateCard = ({
-  template,
-  onSelect,
-}: SuggestedTemplateCardProps) => {
-  const hasFlows = template.flows && template.flows.length > 0;
-  const { gradient } = useGradientFromPieces(
-    hasFlows ? template.flows![0]?.trigger : undefined,
-  );
-
-  const displayTags = template.tags.slice(0, 1);
-
-  return (
-    <Card
-      onClick={() => onSelect(template)}
-      variant="interactive"
-      className="h-[220px] flex flex-col"
-    >
-      <CardContent className="py-4 px-4 flex flex-col gap-1 flex-1 min-h-0">
-        <div className="h-12 flex flex-col justify-start flex-shrink-0">
-          <h3 className="font-semibold text-base leading-tight line-clamp-2">
-            {template.name}
-          </h3>
-        </div>
-
-        <p className="text-gray-11 text-sm line-clamp-2 mt-1 flex-shrink-0">
-          {template.summary || (
-            <span className="italic">{t('No summary')}</span>
-          )}
-        </p>
-
-        <div className="h-8 flex gap-2 flex-wrap overflow-hidden mt-2 flex-shrink-0">
-          {displayTags.length > 0 &&
-            displayTags.map((tag, index) => (
-              <TagWithBright
-                key={index}
-                index={index}
-                prefix={t('Save')}
-                title={tag.title}
-                color={tag.color}
-                size="sm"
-              />
-            ))}
-        </div>
-      </CardContent>
-
-      <div
-        className="h-14 flex items-center px-4 rounded-b-xl transition-all duration-300"
-        style={{
-          background: gradient || 'var(--gray-2)',
-        }}
-      >
-        {hasFlows && template.flows![0]?.trigger && (
-          <PieceIconList
-            trigger={template.flows![0]?.trigger}
-            maxNumberOfIconsToShow={4}
-            size="md"
-            className="flex gap-0.5"
-            excludeCore={true}
-          />
-        )}
-      </div>
-    </Card>
-  );
-};
-
-const TemplateCardSkeleton = () => {
-  return (
-    <Card className="h-[220px] flex flex-col">
-      <CardContent className="py-4 px-4 flex flex-col gap-2 flex-1">
-        <Skeleton className="h-6 w-3/4" />
-        <Skeleton className="h-4 w-full mt-2" />
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-6 w-24 mt-2" />
-      </CardContent>
-      <div className="h-14 bg-gray-3/30 rounded-b-xl" />
-    </Card>
-  );
-};
-
-type AutomationsEmptyStateProps = {
-  kind: AutomationsKind;
-  onRefresh: () => void;
-};
+import { deniedLabel } from './create-new-menu';
 
 export const AutomationsEmptyState = ({
   kind,
-  onRefresh,
-}: AutomationsEmptyStateProps) => {
+  canWrite,
+  isCreating,
+  onCreate,
+  onImport,
+  onBrowseTemplates,
+}: {
+  kind: AutomationsKind;
+  canWrite: boolean;
+  isCreating: boolean;
+  onCreate: () => void;
+  onImport: () => void;
+  onBrowseTemplates: () => void;
+}) => {
+  const { embedState } = useEmbedding();
+  const chat = useAgentChatStarters();
+  const showImport =
+    kind === 'table' ||
+    (kind === 'flow' && !embedState.hideExportAndImportFlow);
+  const deniedReason = deniedLabel(kind);
+  const copy = emptyCopy(kind);
+
+  const options: OptionCardProps[] = [
+    {
+      icon: <Plus />,
+      title: t('Start from scratch'),
+      description: copy.scratch,
+      onClick: onCreate,
+      busy: isCreating,
+    },
+    ...(kind === 'flow'
+      ? [
+          {
+            icon: <LayoutTemplate />,
+            title: t('Use a template'),
+            description: t('Start from a ready-made flow.'),
+            onClick: onBrowseTemplates,
+          },
+        ]
+      : []),
+    ...(showImport
+      ? [
+          {
+            icon: <Upload />,
+            title: kind === 'flow' ? t('Import a flow') : t('Import a table'),
+            description:
+              kind === 'flow'
+                ? t('Upload a flow exported as JSON.')
+                : t('Upload a CSV file.'),
+            onClick: onImport,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div
+      className="@container flex flex-col gap-8 border-t border-gray-6 px-4 py-8"
+      data-testid="automations-empty-state"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold text-gray-12">{copy.title}</h2>
+        <p className="text-sm text-gray-11">{copy.line}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+        {options.map((option) => (
+          <OptionCard
+            key={option.title}
+            {...option}
+            deniedReason={canWrite ? undefined : deniedReason}
+          />
+        ))}
+      </div>
+      {kind === 'agent' && chat.starters.length > 0 && canWrite && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium text-gray-12">
+            {t('Or ask Chat to build one')}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {chat.starters.map((starter) => (
+              <Button
+                key={starter}
+                variant="outline"
+                size="sm"
+                onClick={() => chat.askChat(starter)}
+              >
+                {starter}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+      {kind === 'flow' && (
+        <SuggestedTemplates onBrowseTemplates={onBrowseTemplates} />
+      )}
+    </div>
+  );
+};
+
+function emptyCopy(kind: AutomationsKind) {
+  switch (kind) {
+    case 'flow':
+      return {
+        title: t('No flows yet'),
+        line: t('A flow runs steps across your apps when its trigger fires.'),
+        scratch: t('Pick a trigger, then add steps.'),
+      };
+    case 'table':
+      return {
+        title: t('No tables yet'),
+        line: t('Tables store data your flows can read and write.'),
+        scratch: t('Add columns and rows yourself.'),
+      };
+    case 'agent':
+      return {
+        title: t('No agents yet'),
+        line: t(
+          'An agent follows instructions you write and does the work using the apps you have connected.',
+        ),
+        scratch: t('Write its instructions and pick its tools.'),
+      };
+  }
+}
+
+function OptionCard({
+  icon,
+  title,
+  description,
+  onClick,
+  busy = false,
+  deniedReason,
+}: OptionCardProps & { deniedReason?: string }) {
+  const disabled = deniedReason !== undefined;
+  const card = (
+    <button
+      type="button"
+      aria-disabled={disabled || busy}
+      aria-busy={busy}
+      onClick={() => !disabled && !busy && onClick()}
+      className={cn(
+        'flex w-full items-start gap-3 rounded-xl border border-gray-6 p-4 text-left outline-none transition-colors duration-(--dur-micro) ease-(--ease-ap-out) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9',
+        disabled ? 'cursor-not-allowed opacity-50' : 'hover:bg-gray-2',
+      )}
+    >
+      <span className="mt-0.5 shrink-0 text-gray-11 [&_svg]:size-5">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-sm font-medium text-gray-12">{title}</span>
+        <span className="text-sm text-gray-11">{description}</span>
+      </span>
+    </button>
+  );
+  if (!disabled) return card;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{card}</TooltipTrigger>
+      <TooltipContent>{deniedReason}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function SuggestedTemplates({
+  onBrowseTemplates,
+}: {
+  onBrowseTemplates: () => void;
+}) {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
-  const [isImportTableDialogOpen, setIsImportTableDialogOpen] = useState(false);
-  const [isTemplatesBrowseDialogOpen, setIsTemplatesBrowseDialogOpen] =
-    useState(false);
+  const { platform } = platformHooks.useCurrentPlatform();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null,
   );
-  const [useTemplateDialogOpen, setUseTemplateDialogOpen] = useState(false);
+  const { templates, isLoading } = templatesHooks.useTemplates(
+    platform.plan.manageTemplatesEnabled
+      ? TemplateType.CUSTOM
+      : TemplateType.OFFICIAL,
+  );
+  const topTemplates = templates?.slice(0, 3) ?? [];
 
-  const { checkAccess } = useAuthorization();
-  const userHasPermissionToWriteFlow = checkAccess(Permission.WRITE_FLOW);
-  const userHasPermissionToWriteTable = checkAccess(Permission.WRITE_TABLE);
-
-  const { platform } = platformHooks.useCurrentPlatform();
-  const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
-
-  const { templates, isLoading: isLoadingTemplates } =
-    templatesHooks.useTemplates(
-      isShowingOfficialTemplates ? TemplateType.OFFICIAL : TemplateType.CUSTOM,
-    );
-
-  const { mutate: createFlow, isPending: isCreateFlowPending } =
-    flowHooks.useStartFromScratch(UncategorizedFolderId);
-
-  const { mutate: createTable, isPending: isCreateTablePending } =
-    tableHooks.useCreateTable(UncategorizedFolderId);
-
-  const handleTemplateSelect = (template: Template) => {
-    if (embedState.isEmbedded) {
-      setSelectedTemplate(template);
-      setUseTemplateDialogOpen(true);
-    } else {
-      navigate(`/templates/${template.id}`);
-    }
-  };
-
-  const handleViewAllTemplates = () => {
-    if (embedState.isEmbedded) {
-      setIsTemplatesBrowseDialogOpen(true);
-    } else {
-      navigate('/templates');
-    }
-  };
-
-  const topTemplates = templates?.slice(0, 3) || [];
-  const hasTemplates = topTemplates.length > 0;
-  const branding = flagsHooks.useWebsiteBranding();
+  if (!isLoading && topTemplates.length === 0) {
+    return null;
+  }
 
   return (
-    <div className="@container flex flex-col gap-8 py-8 px-4 w-full max-w-5xl mx-auto">
-      <div>
-        <h2 className="text-sm font-medium text-gray-11 mb-4">
-          {t('Get started with {brandName}', {
-            brandName: branding.websiteName ?? platform.name,
-          })}
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-base font-semibold text-gray-12">
+          {t('Templates for you')}
         </h2>
-        <div className="flex flex-col @2xl:flex-row gap-4">
-          {kind === 'flow' && (
-            <GetStartedCard
-              icon={<Workflow className="h-5 w-5 text-accent-11" />}
-              iconBgClass="bg-accent-3"
-              title={t('Create a flow')}
-              description={t('Create automated workflows')}
-            >
-              <ActionRow
-                icon={<Plus className="h-4 w-4" />}
-                label={t('Start from scratch')}
-                onClick={() => createFlow()}
-                disabled={isCreateFlowPending}
-                hasPermission={userHasPermissionToWriteFlow}
-              />
-              <PermissionNeededTooltip
-                hasPermission={userHasPermissionToWriteFlow}
-              >
-                <ImportFlowDialog
-                  insideBuilder={false}
-                  onRefresh={onRefresh}
-                  folderId={UncategorizedFolderId}
-                >
-                  <button
-                    disabled={!userHasPermissionToWriteFlow}
-                    className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-gray-11">
-                        <Upload className="h-4 w-4" />
-                      </span>
-                      <span className="text-sm font-medium">{t('Import')}</span>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-gray-11" />
-                  </button>
-                </ImportFlowDialog>
-              </PermissionNeededTooltip>
-              <ActionRow
-                icon={<Sparkles className="h-4 w-4" />}
-                label={t('Start from a template')}
-                onClick={() => {
-                  if (embedState.isEmbedded) {
-                    setIsTemplatesBrowseDialogOpen(true);
-                  } else {
-                    navigate('/templates');
-                  }
-                }}
-                hasPermission={userHasPermissionToWriteFlow}
-              />
-            </GetStartedCard>
-          )}
-
-          {kind === 'table' && !embedState.hideTables && (
-            <GetStartedCard
-              icon={<Table2 className="h-5 w-5 text-accent-11" />}
-              iconBgClass="bg-accent-3"
-              title={t('Create a table')}
-              description={t('Organize and manage data')}
-            >
-              <ActionRow
-                icon={<Plus className="h-4 w-4" />}
-                label={t('Start from scratch')}
-                onClick={() => createTable({ name: t('New Table') })}
-                disabled={isCreateTablePending}
-                hasPermission={userHasPermissionToWriteTable}
-              />
-              <ActionRow
-                icon={<Upload className="h-4 w-4" />}
-                label={t('Import')}
-                onClick={() => setIsImportTableDialogOpen(true)}
-                hasPermission={userHasPermissionToWriteTable}
-              />
-            </GetStartedCard>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onBrowseTemplates}
+          className="flex items-center gap-1 rounded-sm text-sm font-medium text-gray-11 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
+        >
+          {t('All templates')}
+          <ChevronRight className="size-4" />
+        </button>
       </div>
-
-      {kind === 'flow' && (hasTemplates || isLoadingTemplates) && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-medium text-gray-11 flex items-center gap-2">
-              {t('Templates for you')}
-              <Sparkles className="h-4 w-4 text-swatch-6-mark" />
-            </h2>
-            <button
-              onClick={handleViewAllTemplates}
-              className="text-sm text-gray-11 hover:text-gray-12 flex items-center gap-1 transition-colors"
-            >
-              {t('All templates')}
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-1 @3xl:grid-cols-3 gap-4">
-            {isLoadingTemplates ? (
-              <>
-                <TemplateCardSkeleton />
-                <TemplateCardSkeleton />
-                <TemplateCardSkeleton />
-              </>
-            ) : (
-              topTemplates.map((template) => (
-                <SuggestedTemplateCard
-                  key={template.id}
-                  template={template}
-                  onSelect={handleTemplateSelect}
-                />
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {!embedState.hideTables && (
-        <ImportTableDialog
-          open={isImportTableDialogOpen}
-          setIsOpen={setIsImportTableDialogOpen}
-          showTrigger={false}
-        />
-      )}
-      <TemplatesBrowseDialog
-        open={isTemplatesBrowseDialogOpen}
-        onOpenChange={setIsTemplatesBrowseDialogOpen}
-      />
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+        {isLoading
+          ? Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex h-36 flex-col gap-2 rounded-xl border border-gray-6 p-4"
+              >
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))
+          : topTemplates.map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                onClick={() =>
+                  embedState.isEmbedded
+                    ? setSelectedTemplate(template)
+                    : navigate(`/templates/${template.id}`)
+                }
+                className="flex h-36 flex-col gap-1 rounded-xl border border-gray-6 p-4 text-left outline-none transition-colors duration-(--dur-micro) ease-(--ease-ap-out) hover:bg-gray-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
+              >
+                <span className="line-clamp-2 text-sm font-medium text-gray-12">
+                  {template.name}
+                </span>
+                <span className="line-clamp-2 text-sm text-gray-11">
+                  {template.summary}
+                </span>
+                {template.flows?.[0]?.trigger && (
+                  <PieceIconList
+                    trigger={template.flows[0].trigger}
+                    maxNumberOfIconsToShow={4}
+                    size="sm"
+                    className="mt-auto flex gap-1"
+                    excludeCore
+                  />
+                )}
+              </button>
+            ))}
+      </div>
       {selectedTemplate && (
         <UseTemplateDialog
           key={selectedTemplate.id}
           template={selectedTemplate}
-          open={useTemplateDialogOpen}
+          open={true}
           onOpenChange={(isOpen) => {
-            setUseTemplateDialogOpen(isOpen);
             if (!isOpen) setSelectedTemplate(null);
           }}
         />
       )}
-    </div>
+    </section>
   );
+}
+
+type OptionCardProps = {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  onClick: () => void;
+  busy?: boolean;
 };

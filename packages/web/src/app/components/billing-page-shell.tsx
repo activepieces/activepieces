@@ -7,6 +7,7 @@ import {
 import { t } from 'i18next';
 import { ReactNode } from 'react';
 
+import { AdminPage, AdminPageHeader } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { billingQueries, enterpriseDocs } from '@/features/billing';
@@ -21,23 +22,30 @@ export function BillingPageShell({
 }: BillingPageShellProps) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
 
-  return (
-    <LockedFeatureGuard
-      featureKey="BILLING"
-      locked={edition === ApEdition.COMMUNITY}
-      lockTitle={lockTitle}
-      lockDescription={t(
-        'Switch to the Enterprise edition to access billing and usage management.',
-      )}
-      guide={{
-        url: enterpriseDocs.switchToEnterpriseUrl,
-        label: t('How to switch to the Enterprise edition'),
-      }}
-      showContactSales={false}
-    >
-      <BillingPageContent>{children}</BillingPageContent>
-    </LockedFeatureGuard>
-  );
+  if (edition === ApEdition.COMMUNITY) {
+    return (
+      <AdminPage>
+        <AdminPageHeader />
+        <LockedFeatureGuard
+          featureKey="BILLING"
+          locked
+          lockTitle={lockTitle}
+          lockDescription={t(
+            'Switch to the Enterprise edition to manage billing and usage.',
+          )}
+          guide={{
+            url: enterpriseDocs.switchToEnterpriseUrl,
+            label: t('How to switch to the Enterprise edition'),
+          }}
+          showContactSales={false}
+        >
+          {null}
+        </LockedFeatureGuard>
+      </AdminPage>
+    );
+  }
+
+  return <BillingPageContent>{children}</BillingPageContent>;
 }
 
 function BillingPageContent({ children }: BillingPageContentProps) {
@@ -50,16 +58,19 @@ function BillingPageContent({ children }: BillingPageContentProps) {
 
   if (isNil(info)) {
     return (
-      <div className="h-full flex items-center justify-center w-full">
+      <AdminPage>
+        <AdminPageHeader />
         {isError ? (
           <DataFetchErrorState
             entity={t('billing information')}
             onRetry={refetch}
           />
         ) : (
-          <LoadingSpinner />
+          <div className="flex flex-1 items-center justify-center">
+            <LoadingSpinner />
+          </div>
         )}
-      </div>
+      </AdminPage>
     );
   }
 

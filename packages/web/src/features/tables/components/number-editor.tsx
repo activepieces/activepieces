@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
@@ -50,7 +51,7 @@ const NumberEditor = () => {
               }
             }}
             className={cn(
-              'flex-1 h-full min-w-0',
+              'flex-1 h-full min-w-0 text-right tabular-nums',
               'border-none text-sm px-2',
               'focus:outline-hidden',
               'placeholder:text-gray-11',
@@ -58,10 +59,23 @@ const NumberEditor = () => {
             autoComplete="off"
           />
         )}
-        {!isEditing && <div className="flex grow h-full w-full ">{value}</div>}
+        {!isEditing && (
+          <div className="flex h-full w-full items-center justify-end pr-2 tabular-nums">
+            {formatNumberValue(value)}
+          </div>
+        )}
       </div>
     </div>
   );
 };
+function formatNumberValue(value: string) {
+  if (value === '' || isNaN(Number(value))) {
+    return value;
+  }
+  return Intl.NumberFormat(i18next.language, {
+    maximumFractionDigits: 20,
+  }).format(Number(value));
+}
+
 NumberEditor.displayName = 'NumberEditor';
 export { NumberEditor };

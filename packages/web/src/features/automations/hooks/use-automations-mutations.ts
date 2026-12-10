@@ -25,190 +25,206 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { useNewWindow } from '@/lib/navigation-utils';
 import { NEW_FLOW_QUERY_PARAM, NEW_TABLE_QUERY_PARAM } from '@/lib/route-utils';
 
-import { SelectedItemsMap, TreeItem } from '../lib/types';
+import { ListItem, SelectedItemsMap } from '../lib/types';
 
 import { getSelectedIdsByType } from './use-automations-selection';
 
-type MutationDeps = {
+export function useAutomationsMutations({
+  invalidateAll,
+  clearSelection,
+  unpinItem,
+}: {
   invalidateAll: () => void;
-  invalidateRoot: () => void;
-  invalidateFolder: (folderId: string) => void;
   clearSelection: () => void;
-  treeItems: TreeItem[];
-  unpinItem?: (itemId: string) => void;
-};
-
-export function useAutomationsMutations(deps: MutationDeps) {
+  unpinItem: (itemId: string) => void;
+}) {
   const openNewWindow = useNewWindow();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
   const projectId = authenticationSession.getProjectId() ?? '';
 
-  const { mutate: startFromScratch, isPending: isCreateFlowPending } =
-    useMutation<PopulatedFlow, Error, string | undefined>({
-      mutationFn: async (folderId) => {
-        return flowsApi.create({
-          projectId,
-          displayName: t('Untitled'),
-          folderId:
-            !folderId || folderId === UncategorizedFolderId
-              ? undefined
-              : folderId,
-        });
-      },
-      onSuccess: (flow) => {
-        deps.invalidateRoot();
-        navigate(`/flows/${flow.id}?${NEW_FLOW_QUERY_PARAM}=true`);
-      },
-    });
-
-  const { mutate: createTableMutation, isPending: isCreatingTable } =
-    useMutation<Table, Error, { name: string; folderId?: string }>({
-      mutationFn: async ({ name, folderId }) => {
-        return tableHooks.createTableWithDefaults({
-          name,
-          folderId,
-          projectId,
-        });
-      },
-      onSuccess: (table) => {
-        queryClient.invalidateQueries({ queryKey: ['tables'] });
-        deps.invalidateRoot();
-        navigate(
-          `/projects/${projectId}/tables/${table.id}?${NEW_TABLE_QUERY_PARAM}=true`,
-        );
-      },
-    });
-
-  const { mutate: createAgentMutation, isPending: isCreatingAgent } =
-    useMutation<Agent, Error, string | undefined>({
-      mutationFn: async (folderId) =>
-        agentsApi.create(
-          blankAgentUtils.request({
-            projectId,
-            folderId: toFolderId(folderId),
-          }),
-        ),
-      onSuccess: (agent) => {
-        deps.invalidateRoot();
-        navigate(`/projects/${agent.projectId}/agents/${agent.id}`, {
-          state: { backTo: `${location.pathname}${location.search}` },
-        });
-      },
-      onError: () => toast.error(t('Failed to create agent')),
-    });
-
-  const { mutate: exportFlows, isPending: isExportFlowsPending } =
-    flowHooks.useExportFlows();
-
-  const { mutateAsync: deleteItem } = useMutation({
-    mutationFn: async (item: TreeItem) => {
-      switch (item.type) {
-        case 'flow':
-          await flowsApi.delete(item.id);
-          break;
-        case 'table':
-          await tablesApi.delete(item.id);
-          break;
-        case 'folder':
-          await foldersApi.delete(item.id);
-          break;
-      }
+  const { mutate: createFlow, isPending: isCreatingFlow } = useMutation<
+    PopulatedFlow,
+    Error,
+    string | undefined
+  >({
+    mutationFn: async (folderId) =>
+      flowsApi.create({
+        projectId,
+        displayName: t('Untitled'),
+        folderId: toFolderId(folderId) ?? undefined,
+      }),
+    onSuccess: (flow) => {
+      invalidateAll();
+      navigate(`/flows/${flow.id}?${NEW_FLOW_QUERY_PARAM}=true`);
     },
-    onSuccess: () => {
-      deps.invalidateAll();
-      toast.success(t('Item deleted successfully'));
-    },
-    onError: () => toast.error(t('Failed to delete item')),
+    onError: () => toast.error(t("Couldn't create the flow. Try again.")),
+    meta: { inlineError: true },
   });
 
-  const { mutateAsync: bulkDelete, isPending: isDeleting } = useMutation({
-    mutationFn: async (selectedItems: SelectedItemsMap) => {
-      const { flowIds, tableIds, agentIds, folderIds } =
+  const { mutate: createTable, isPending: isCreatingTable } = useMutation<
+    Table,
+    Error,
+    string | undefined
+  >({
+    mutationFn: async (folderId) =>
+      tableHooks.createTableWithDefaults({
+        name: t('New Table'),
+        folderId: toFolderId(folderId) ?? undefined,
+        projectId,
+      }),
+    onSuccess: (table) => {
+      queryClient.invalidateQueries({ queryKey: ['tables'] });
+      invalidateAll();
+      navigate(
+        `/projects/${projectId}/tables/${table.id}?${NEW_TABLE_QUERY_PARAM}=true`,
+      );
+    },
+    onError: () => toast.error(t("Couldn't create the table. Try again.")),
+    meta: { inlineError: true },
+  });
+
+  const { mutate: createAgent, isPending: isCreatingAgent } = useMutation<
+    Agent,
+    Error,
+    string | undefined
+  >({
+    mutationFn: async (folderId) =>
+      agentsApi.create(
+        blankAgentUtils.request({ projectId, folderId: toFolderId(folderId) }),
+      ),
+    onSuccess: (agent) => {
+      invalidateAll();
+      navigate(`/projects/${agent.projectId}/agents/${agent.id}`, {
+        state: { backTo: `${location.pathname}${location.search}` },
+      });
+    },
+    onError: () => toast.error(t("Couldn't create the agent. Try again.")),
+    meta: { inlineError: true },
+  });
+
+  const { mutate: exportFlows, isPending: isExportingFlows } =
+    flowHooks.useExportFlows();
+
+  const deleteItem = useCallback(
+    async (item: ListItem) => {
+      if (item.type === 'flow') {
+        await flowsApi.delete(item.id);
+      } else if (item.type === 'table') {
+        await tablesApi.delete(item.id);
+      }
+      unpinItem(item.id);
+      invalidateAll();
+    },
+    [invalidateAll, unpinItem],
+  );
+
+  const bulkDelete = useCallback(
+    async (selectedItems: SelectedItemsMap) => {
+      const { flowIds, tableIds, agentIds } =
         getSelectedIdsByType(selectedItems);
       await assertAgentsNotInUse(agentIds);
-      await Promise.all([
+      const results = await Promise.allSettled([
         ...flowIds.map((id) => flowsApi.delete(id)),
         ...tableIds.map((id) => tablesApi.delete(id)),
         ...agentIds.map((id) => agentsApi.delete(id)),
       ]);
-      await Promise.all(folderIds.map((id) => foldersApi.delete(id)));
+      [...flowIds, ...tableIds, ...agentIds].forEach((id) => unpinItem(id));
+      invalidateAll();
+      const rejected = results.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === 'rejected',
+      );
+      if (rejected) {
+        throw rejected.reason;
+      }
+      clearSelection();
+      toast.success(
+        t('{count, plural, =1 {1 item deleted} other {# items deleted}}', {
+          count: results.length,
+        }),
+      );
     },
-    onSuccess: () => {
-      deps.clearSelection();
-      deps.invalidateAll();
-      toast.success(t('Items deleted successfully'));
-    },
-    onError: () => deps.invalidateAll(),
-  });
+    [clearSelection, invalidateAll, unpinItem],
+  );
 
-  const { mutateAsync: bulkMoveTo, isPending: isBulkMoving } = useMutation({
+  const { mutateAsync: moveItems, isPending: isMoving } = useMutation({
     mutationFn: async ({
-      selectedItems,
+      items,
       targetFolderId,
     }: {
-      selectedItems: SelectedItemsMap;
+      items: ListItem[];
       targetFolderId: string;
     }) => {
-      const { flowIds, tableIds, agentIds } =
-        getSelectedIdsByType(selectedItems);
       const folderId = toFolderId(targetFolderId);
-      await Promise.all([
-        ...agentIds.map((id) =>
-          agentsApi.update(id, { folderId, goLive: false }),
-        ),
-        ...flowIds.map((id) =>
-          flowsApi.update(id, {
-            type: FlowOperationType.CHANGE_FOLDER,
-            request: { folderId },
-          }),
-        ),
-        ...tableIds.map((id) => tablesApi.update(id, { folderId })),
-      ]);
+      await Promise.all(
+        items.map((item) => {
+          switch (item.type) {
+            case 'flow':
+              return flowsApi.update(item.id, {
+                type: FlowOperationType.CHANGE_FOLDER,
+                request: { folderId },
+              });
+            case 'table':
+              return tablesApi.update(item.id, { folderId });
+            case 'agent':
+              return agentsApi.update(item.id, { folderId, goLive: false });
+          }
+        }),
+      );
     },
-    onSuccess: (_data, { selectedItems, targetFolderId }) => {
-      if (targetFolderId && targetFolderId !== UncategorizedFolderId) {
-        for (const [id] of selectedItems) {
-          deps.unpinItem?.(id);
-        }
-      }
-      deps.clearSelection();
-      deps.invalidateAll();
-      toast.success(t('Items moved successfully'));
+    onSuccess: (_data, { items }) => {
+      clearSelection();
+      invalidateAll();
+      toast.success(
+        t('{count, plural, =1 {1 item moved} other {# items moved}}', {
+          count: items.length,
+        }),
+      );
     },
-    onError: () => toast.error(t('Failed to move items')),
+    onError: () => toast.error(t("Couldn't move. Try again.")),
+    meta: { inlineError: true },
   });
 
-  const { mutateAsync: rename, isPending: isRenaming } = useMutation({
+  const { mutateAsync: renameItem, isPending: isRenaming } = useMutation({
     mutationFn: async ({
-      item,
+      target,
       newName,
     }: {
-      item: TreeItem;
+      target: RenameTarget;
       newName: string;
     }) => {
-      if (item.type === 'flow') {
-        await flowsApi.update(item.id, {
-          type: FlowOperationType.CHANGE_NAME,
-          request: { displayName: newName },
-        });
-      } else if (item.type === 'table') {
-        await tablesApi.update(item.id, { name: newName });
-      } else if (item.type === 'agent') {
-        await agentsApi.update(item.id, {
-          displayName: newName,
-          goLive: false,
-        });
-      } else if (item.type === 'folder') {
-        await foldersApi.renameFolder(item.id, { displayName: newName });
+      switch (target.type) {
+        case 'flow':
+          await flowsApi.update(target.id, {
+            type: FlowOperationType.CHANGE_NAME,
+            request: { displayName: newName },
+          });
+          break;
+        case 'table':
+          await tablesApi.update(target.id, { name: newName });
+          break;
+        case 'agent':
+          await agentsApi.update(target.id, {
+            displayName: newName,
+            goLive: false,
+          });
+          break;
+        case 'folder':
+          await foldersApi.renameFolder(target.id, { displayName: newName });
+          break;
       }
     },
-    onSuccess: () => {
-      deps.invalidateAll();
-      toast.success(t('Renamed successfully'));
+    onSuccess: () => invalidateAll(),
+    onError: () => toast.error(t("Couldn't rename. Try again.")),
+    meta: {
+      inlineError: true,
+      success: ({ newName }: { newName: string }) => ({
+        verb: 'updated',
+        name: newName,
+      }),
     },
-    onError: () => toast.error(t('Failed to rename item')),
   });
 
   const { mutate: duplicateFlow, isPending: isDuplicating } = useMutation({
@@ -232,122 +248,71 @@ export function useAutomationsMutations(deps: MutationDeps) {
     },
     onSuccess: (data) => {
       openNewWindow(`/flows/${data.id}`);
-      deps.invalidateAll();
-      toast.success(t('Flow duplicated successfully'));
+      invalidateAll();
+      toast.success(t('Flow duplicated'));
     },
-    onError: () => toast.error(t('Failed to duplicate flow')),
-  });
-
-  const { mutate: moveItem, isPending: isMovingItem } = useMutation({
-    mutationFn: async ({
-      item,
-      targetFolderId,
-    }: {
-      item: TreeItem;
-      targetFolderId: string;
-    }) => {
-      const folderId = toFolderId(targetFolderId);
-      if (item.type === 'flow') {
-        await flowsApi.update(item.id, {
-          type: FlowOperationType.CHANGE_FOLDER,
-          request: { folderId },
-        });
-      } else if (item.type === 'table') {
-        await tablesApi.update(item.id, { folderId });
-      } else if (item.type === 'agent') {
-        await agentsApi.update(item.id, { folderId, goLive: false });
-      }
-    },
-    onSuccess: (_data, { item, targetFolderId }) => {
-      if (targetFolderId && targetFolderId !== UncategorizedFolderId) {
-        deps.unpinItem?.(item.id);
-      }
-      deps.invalidateAll();
-      toast.success(t('Moved successfully'));
-    },
-    onError: () => toast.error(t('Failed to move item')),
   });
 
   const { mutate: exportTable, isPending: isExportingTable } = useMutation({
-    mutationFn: async (table: Table) => {
-      const exported = await tablesApi.export(table.id);
-      tablesUtils.exportTables([exported]);
+    mutationFn: async (tables: Pick<Table, 'id'>[]) => {
+      const exported = await Promise.all(
+        tables.map((table) => tablesApi.export(table.id)),
+      );
+      tablesUtils.exportTables(exported);
+      return exported.length;
     },
-    onSuccess: () => toast.success(t('Table has been exported.')),
-    onError: () => toast.error(t('Failed to export table')),
+    onSuccess: (count) =>
+      toast.success(
+        t('{count, plural, =1 {Table exported} other {# tables exported}}', {
+          count,
+        }),
+      ),
   });
 
-  const handleBulkExport = useCallback(
-    (selectedItems: SelectedItemsMap) => {
-      const { flowIds, tableIds } = getSelectedIdsByType(selectedItems);
-
-      if (flowIds.length > 0) {
-        const flowsById = new Map(
-          deps.treeItems
-            .filter(isFlowTreeItem)
-            .map((item) => [item.id, item.data]),
-        );
-        const flowsToExport = flowIds
-          .map((id) => flowsById.get(id))
-          .filter((flow): flow is PopulatedFlow => !isNil(flow));
-        if (flowsToExport.length > 0) {
-          exportFlows(flowsToExport);
-        }
-      }
-
-      if (tableIds.length > 0) {
-        const tables = tableIds.map((id) => ({ id } as Table));
-        Promise.all(tables.map((tbl) => tablesApi.export(tbl.id)))
-          .then((exported) => {
-            tablesUtils.exportTables(exported);
-            toast.success(
-              exported.length === 1
-                ? t('Table has been exported.')
-                : t('Tables have been exported.'),
-            );
-          })
-          .catch(() => toast.error(t('Failed to export tables')));
-      }
-
-      deps.clearSelection();
+  const deleteFolder = useCallback(
+    async (folderId: string) => {
+      await foldersApi.delete(folderId);
+      invalidateAll();
     },
-    [deps, exportFlows],
+    [invalidateAll],
   );
 
-  const handleExportFlow = useCallback(
-    (flow: PopulatedFlow) => {
-      exportFlows([flow]);
+  const bulkExport = useCallback(
+    (selectedItems: SelectedItemsMap) => {
+      const items = [...selectedItems.values()];
+      const flows = items
+        .filter((item) => item.type === 'flow')
+        .map((item) => item.data);
+      const tables = items
+        .filter((item) => item.type === 'table')
+        .map((item) => ({ id: item.id }));
+      if (flows.length > 0) exportFlows(flows);
+      if (tables.length > 0) exportTable(tables);
+      clearSelection();
     },
-    [exportFlows],
+    [clearSelection, exportFlows, exportTable],
   );
 
   return {
-    createFlow: (folderId?: string) => startFromScratch(folderId),
-    createTable: (name: string, folderId?: string) =>
-      createTableMutation({ name, folderId }),
-    createAgent: (folderId?: string) => createAgentMutation(folderId),
-    isCreateFlowPending,
-    isCreatingTable,
-    isCreatingAgent,
-    handleDeleteItem: deleteItem,
-    handleBulkDelete: bulkDelete,
-    handleBulkMoveTo: (
-      selectedItems: SelectedItemsMap,
-      targetFolderId: string,
-    ) => bulkMoveTo({ selectedItems, targetFolderId }),
-    handleBulkExport,
-    handleRename: (item: TreeItem, newName: string) =>
-      rename({ item, newName }),
-    handleDuplicateFlow: duplicateFlow,
-    handleMoveItem: (item: TreeItem, targetFolderId: string) =>
-      moveItem({ item, targetFolderId }),
-    handleExportFlow,
-    handleExportTable: exportTable,
-    isDeleting,
-    isMoving: isBulkMoving || isMovingItem,
+    createFlow: (folderId?: string) => createFlow(folderId),
+    createTable: (folderId?: string) => createTable(folderId),
+    createAgent: (folderId?: string) => createAgent(folderId),
+    isCreating: isCreatingFlow || isCreatingTable || isCreatingAgent,
+    deleteItem,
+    bulkDelete,
+    moveItems: (items: ListItem[], targetFolderId: string) =>
+      moveItems({ items, targetFolderId }),
+    renameItem: (target: RenameTarget, newName: string) =>
+      renameItem({ target, newName: newName.trim() }),
+    duplicateFlow,
+    exportFlow: (flow: PopulatedFlow) => exportFlows([flow]),
+    exportTable: (table: Table) => exportTable([table]),
+    bulkExport,
+    deleteFolder,
+    isMoving,
     isRenaming,
     isDuplicating,
-    isExporting: isExportFlowsPending || isExportingTable,
+    isExporting: isExportingFlows || isExportingTable,
   };
 }
 
@@ -376,8 +341,8 @@ function toFolderId(folderId: string | undefined): string | null {
     : folderId;
 }
 
-function isFlowTreeItem(
-  item: TreeItem,
-): item is TreeItem & { data: PopulatedFlow } {
-  return item.type === 'flow' && !isNil(item.data);
-}
+export type RenameTarget = {
+  type: 'flow' | 'table' | 'agent' | 'folder';
+  id: string;
+  name: string;
+};

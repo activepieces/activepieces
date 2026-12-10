@@ -53,7 +53,7 @@ function DatetimeEditor() {
         }}
       >
         <CellEditorTrigger isEditing={isEditing}>
-          <div className="flex grow h-full min-w-0 items-center">
+          <div className="flex grow h-full min-w-0 items-center justify-end tabular-nums">
             {isNil(date) ? '' : formatUtils.formatDateTime(date)}
           </div>
         </CellEditorTrigger>

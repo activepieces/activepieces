@@ -72,7 +72,7 @@ function RefusedResult({ page }: { page: string | null }) {
     <ResultRow
       title={
         name === undefined
-          ? t('Change this in Platform Admin')
+          ? t('Change this in Admin')
           : t('Change this on the {page} page', { page: name })
       }
       page={name === undefined ? undefined : page ?? undefined}

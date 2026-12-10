@@ -1,10 +1,12 @@
 import { Permission } from '@activepieces/core-utils';
+import { FieldType } from '@activepieces/shared';
 import { ChevronDown, GripVertical } from 'lucide-react';
 import { useState } from 'react';
 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -12,6 +14,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { cn } from '@/lib/utils';
 
@@ -36,10 +43,9 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
     Permission.WRITE_TABLE,
   );
   const canEdit = userHasTableWritePermission && !lockedByOtherUser;
-  const actions = canEdit
-    ? [FieldActionType.RENAME, FieldActionType.DELETE]
-    : [];
-  const hasActions = actions.length > 0;
+  const hasActions = canEdit;
+  // Numbers and dates are right aligned in their cells; the header follows.
+  const alignEnd = END_ALIGNED_TYPES.includes(field.type);
 
   return (
     <FieldHeaderContext.Provider
@@ -54,22 +60,38 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
         <div
           onClick={() => hasActions && setIsMenuOpen(true)}
           className={cn(
-            'group relative h-full w-full flex items-center justify-between gap-2 py-2.5 px-3 bg-gray-3/50  font-normal',
+            'group relative h-full w-full flex items-center justify-between gap-2 px-3 text-xs font-medium text-gray-11',
+            alignEnd && 'flex-row-reverse pr-2',
             hasActions && 'hover:bg-gray-3 cursor-pointer',
             isMenuOpen && 'bg-gray-3',
           )}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {canEdit && (
               <GripVertical
                 onClick={(e) => e.stopPropagation()}
-                className="h-4 w-4 shrink-0 text-gray-11 opacity-0 cursor-grab active:cursor-grabbing transition-opacity group-hover:opacity-100"
+                aria-hidden
+                className="size-3.5 shrink-0 cursor-grab opacity-0 group-hover:opacity-100 active:cursor-grabbing"
               />
             )}
-            {tablesUtils.getColumnIcon(field.type)}
-            <span className="text-sm">{field.name}</span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  className="flex shrink-0 [&_svg]:size-3.5"
+                  aria-label={tablesUtils.getFieldTypeLabel(field.type)}
+                >
+                  {tablesUtils.getColumnIcon(field.type)}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {tablesUtils.getFieldTypeLabel(field.type)}
+              </TooltipContent>
+            </Tooltip>
+            <span className="min-w-0 truncate text-gray-12" title={field.name}>
+              {field.name}
+            </span>
           </div>
-          {hasActions && <ChevronDown className="h-4 w-4" />}
+          {hasActions && <ChevronDown className="size-3.5 shrink-0" />}
           <DropdownMenuTrigger asChild>
             <span
               className="absolute inset-0 pointer-events-none"
@@ -84,11 +106,9 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
             align="start"
             className="w-56"
           >
-            {actions.map((action, index) => (
-              <div key={index}>
-                {<ApFieldActionMenuItemRenderer action={action} />}
-              </div>
-            ))}
+            <ApFieldActionMenuItemRenderer action={FieldActionType.RENAME} />
+            <DropdownMenuSeparator />
+            <ApFieldActionMenuItemRenderer action={FieldActionType.DELETE} />
           </DropdownMenuContent>
         )}
       </DropdownMenu>
@@ -103,3 +123,9 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
     </FieldHeaderContext.Provider>
   );
 }
+
+const END_ALIGNED_TYPES: FieldType[] = [
+  FieldType.NUMBER,
+  FieldType.DATE,
+  FieldType.DATETIME,
+];

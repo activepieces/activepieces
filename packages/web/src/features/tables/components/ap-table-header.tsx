@@ -1,15 +1,17 @@
 import { Permission } from '@activepieces/core-utils';
+import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
+  ArrowLeft,
   ChevronDown,
-  RefreshCw,
-  Trash2,
   Download,
-  UploadCloud,
-  Edit2,
-  Import,
   FileJson,
-  Lock,
+  Import,
+  Pencil,
+  Sheet,
+  Trash2,
+  UploadCloud,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -17,17 +19,8 @@ import { toast } from 'sonner';
 import { ActiveUsersWidget } from '@/components/custom/active-users-widget';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import EditableText from '@/components/custom/editable-text';
-import { PageHeader } from '@/components/custom/page-header';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { useEmbedding } from '@/components/providers/embed-provider';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -36,6 +29,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { PushToGitDialog } from '@/features/project-releases/components/push-to-git-dialog';
 import { gitSyncHooks } from '@/features/project-releases/hooks/git-sync-hooks';
 import {
@@ -43,14 +41,18 @@ import {
   projectCollectionUtils,
 } from '@/features/projects/stores/project-collection';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { downloadFile } from '@/lib/dom-utils';
+import { cn } from '@/lib/utils';
 
 import { tablesApi } from '../api/tables-api';
 import { tablesUtils } from '../utils/utils';
 
 import { useRefreshTableState, useTableState } from './ap-table-state-provider';
 import { ImportTableDialog } from './import-table-dialog';
+
+const NEAR_LIMIT_RATIO = 0.8;
 
 interface ApTableHeaderProps {
   onBack: () => void;
@@ -69,35 +71,37 @@ export function ApTableHeader({
     setSelectedRecords,
     isSaving,
     records,
+    fields,
     table,
     renameTable,
     deleteRecords,
+    lockedByOtherUser,
   ] = useTableState((state) => [
     state.selectedRecords,
     state.setSelectedRecords,
     state.isSaving,
     state.records,
+    state.fields,
     state.table,
     state.renameTable,
     state.deleteRecords,
+    state.lockedByOtherUser,
   ]);
-  const [isImportTableDialogOpen, setIsImportTableDialogOpen] = useState(false);
-  // refresh in place after an import; a full-page reload would break the
-  // embed SDK handshake inside an iframe
+  const [importOpen, setImportOpen] = useState(false);
+  const [deleteTableOpen, setDeleteTableOpen] = useState(false);
+  const [deleteRecordsOpen, setDeleteRecordsOpen] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
   const refreshTableState = useRefreshTableState();
-  const [isEditingTableName, setIsEditingTableName] = useState(false);
   const { project } = projectCollectionUtils.useCurrentProject();
-  const lockedByOtherUser = useTableState((state) => state.lockedByOtherUser);
-  const userHasTableWritePermission = useAuthorization().checkAccess(
-    Permission.WRITE_TABLE,
-  );
-  const canEdit = userHasTableWritePermission && !lockedByOtherUser;
-  const userHasPermissionToPushToGit = useAuthorization().checkAccess(
-    Permission.WRITE_PROJECT_RELEASE,
-  );
+  const { checkAccess } = useAuthorization();
+  const hasWritePermission = checkAccess(Permission.WRITE_TABLE);
+  const canEdit = hasWritePermission && !lockedByOtherUser;
+  const canPushToGit = checkAccess(Permission.WRITE_PROJECT_RELEASE);
   const showPushToGit = gitSyncHooks.useShowPushToGit();
+  const selectedCount = selectedRecords.size;
+  const tableName = table?.name || t('Untitled');
 
-  const exportTemplate = async () => {
+  const downloadTemplate = async () => {
     const tableTemplate = await tablesApi.getTemplate(table.id);
     downloadFile({
       obj: JSON.stringify(tableTemplate, null, 2),
@@ -111,203 +115,308 @@ export function ApTableHeader({
     tablesUtils.exportTables([exportedTable]);
   };
 
-  const titleContent = (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink onClick={onBack} className="cursor-pointer">
-            {getProjectName(project)}
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>
-            <div
-              className="flex items-center gap-1"
-              data-editing={isEditingTableName}
+  const deleteSelectedRecords = async () => {
+    const indices = Array.from(selectedRecords).map((row) =>
+      records.findIndex((r) => r.uuid === row),
+    );
+    deleteRecords(indices.map((index) => index.toString()));
+    setSelectedRecords(new Set());
+  };
+
+  return (
+    <header className="@container w-full shrink-0 select-none border-b border-gray-6 bg-gray-1">
+      <div className="flex h-12 items-center gap-2 px-2">
+        <div className="flex min-w-0 grow items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('Back to tables')}
+                onClick={onBack}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('Back to tables')}</TooltipContent>
+          </Tooltip>
+          <nav
+            aria-label={t('Breadcrumb')}
+            className="flex min-w-0 items-center gap-1 text-sm"
+          >
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-w-0 max-w-48 truncate rounded-md px-1 text-gray-11 hover:text-gray-12 @max-3xl:hidden"
             >
-              <EditableText
-                className="hover:cursor-text"
-                value={table?.name || t('Table Editor')}
-                readonly={!canEdit}
-                onValueChange={(newName) => {
-                  renameTable(newName);
-                }}
-                isEditing={isEditingTableName}
-                setIsEditing={setIsEditingTableName}
-                tooltipContent={canEdit ? t('Edit Table Name') : ''}
-              />
-              <DropdownMenu>
+              {getProjectName(project)}
+            </button>
+            <span aria-hidden className="text-gray-11 @max-3xl:hidden">
+              /
+            </span>
+            <EditableText
+              className="hover:cursor-text truncate text-sm font-medium text-gray-12"
+              value={tableName}
+              readonly={!canEdit}
+              onValueChange={(newName) => renameTable(newName)}
+              isEditing={isEditingName && canEdit}
+              setIsEditing={setIsEditingName}
+              tooltipContent=""
+              ariaLabel={t('Table name')}
+            />
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('Table actions')}
+                >
+                  <ChevronDown className="size-4 text-gray-11" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem
+                  disabled={!canEdit}
+                  onSelect={() => setTimeout(() => setIsEditingName(true), 0)}
+                >
+                  <Pencil className="size-4" />
+                  {t('Rename table')}
+                </DropdownMenuItem>
+                {showPushToGit && (
+                  <PermissionNeededTooltip hasPermission={canPushToGit}>
+                    <PushToGitDialog type="table" tables={[table]}>
+                      <DropdownMenuItem
+                        disabled={!canPushToGit}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        <UploadCloud className="size-4" />
+                        {t('Push to Git')}
+                      </DropdownMenuItem>
+                    </PushToGitDialog>
+                  </PermissionNeededTooltip>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={!canEdit}
+                  onSelect={() => setDeleteTableOpen(true)}
+                  className="text-danger-11 focus:text-danger-11"
+                >
+                  <Trash2 className="size-4" />
+                  {t('Delete table')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </nav>
+          <TableMeta
+            recordsCount={records.length}
+            fieldsCount={fields.length}
+          />
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {isSaving && (
+            <span role="status" className="text-xs text-gray-11 @max-xl:hidden">
+              {t('Saving…')}
+            </span>
+          )}
+          {!embedState.hideActiveUsers && (
+            <div className="@max-4xl:hidden">
+              <ActiveUsersWidget resourceId={table.id} />
+            </div>
+          )}
+          {selectedCount > 0 ? (
+            <>
+              <span className="text-sm text-gray-12 tabular-nums">
+                {selectedCount === records.length
+                  ? t('All records selected')
+                  : t('{count, plural, =1 {1 selected} other {# selected}}', {
+                      count: selectedCount,
+                    })}
+              </span>
+              <PermissionNeededTooltip hasPermission={canEdit}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!canEdit}
+                  onClick={() => setDeleteRecordsOpen(true)}
+                  className="text-danger-11"
+                >
+                  <Trash2 className="size-4" />
+                  <span className="@max-xl:hidden">{t('Delete records')}</span>
+                </Button>
+              </PermissionNeededTooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('Clear selection')}
+                    onClick={() => setSelectedRecords(new Set())}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t('Clear selection')}
+                </TooltipContent>
+              </Tooltip>
+            </>
+          ) : (
+            <>
+              <PermissionNeededTooltip hasPermission={canEdit}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!canEdit}
+                  onClick={() => setImportOpen(true)}
+                  aria-label={t('Import')}
+                >
+                  <Import className="size-4" />
+                  <span className="@max-xl:hidden">{t('Import')}</span>
+                </Button>
+              </PermissionNeededTooltip>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-xs">
-                    <ChevronDown className="h-4 w-4 text-gray-11" />
+                  <Button variant="outline" size="sm" aria-label={t('Export')}>
+                    <Download className="size-4" />
+                    <span className="@max-xl:hidden">{t('Export')}</span>
+                    <ChevronDown className="size-4 text-gray-11 @max-xl:hidden" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-48">
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setTimeout(() => setIsEditingTableName(true), 300);
-                    }}
-                    disabled={!canEdit}
-                  >
-                    <Edit2 className="mr-2 h-4 w-4" />
-                    {t('Rename')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={() => setIsImportTableDialogOpen(true)}
-                    disabled={!canEdit}
-                  >
-                    <Import className="mr-2 h-4 w-4" />
-                    {t('Import')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={exportTemplate}>
-                    <FileJson className="mr-2 h-4 w-4" />
-                    {t('Export Template')}
-                  </DropdownMenuItem>
-                  {showPushToGit && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <PermissionNeededTooltip
-                        hasPermission={userHasPermissionToPushToGit}
-                      >
-                        <PushToGitDialog type="table" tables={[table]}>
-                          <DropdownMenuItem
-                            disabled={!userHasPermissionToPushToGit}
-                            onSelect={(e) => e.preventDefault()}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <UploadCloud className="mr-2 h-4 w-4" />
-                            {t('Push to Git')}
-                          </DropdownMenuItem>
-                        </PushToGitDialog>
-                      </PermissionNeededTooltip>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
-                  {!showPushToGit && <DropdownMenuSeparator />}
+                <DropdownMenuContent align="end" className="w-64">
                   <DropdownMenuItem onSelect={downloadCsv}>
-                    <Download className="mr-2 h-4 w-4" />
-                    {t('Download Data')}
+                    <Sheet className="size-4" />
+                    {t('Download CSV')}
                   </DropdownMenuItem>
-                  <PermissionNeededTooltip hasPermission={canEdit}>
-                    <ConfirmationDeleteDialog
-                      title={t('Delete Table')}
-                      message={t(
-                        'This will permanently delete the table and all its data.',
-                      )}
-                      entityName={t('table')}
-                      buttonText={t('Delete')}
-                      mutationFn={async () => {
-                        await tablesApi.delete(table.id);
-                        onBack();
-                      }}
-                    >
-                      <DropdownMenuItem
-                        disabled={!canEdit}
-                        onSelect={(e) => e.preventDefault()}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-danger-11 focus:text-danger-11"
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t('Delete')}
-                      </DropdownMenuItem>
-                    </ConfirmationDeleteDialog>
-                  </PermissionNeededTooltip>
+                  <DropdownMenuItem onSelect={downloadTemplate}>
+                    <FileJson className="size-4" />
+                    {t('Download JSON template')}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
-          </BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-
-  const rightContent = (
-    <div className="flex items-center gap-2">
-      {isSaving && (
-        <div className="flex items-center gap-2 text-gray-11 animate-in fade-in">
-          <RefreshCw className="h-4 w-4 animate-spin" />
-          <span className="text-sm">{t('Saving...')}</span>
+            </>
+          )}
         </div>
-      )}
-      {lockedBy && (
-        <div className="flex items-center gap-1.5 border border-warning-7 rounded-md px-2.5 py-1 text-sm text-warning-11">
-          <Lock className="size-3.5 shrink-0" />
-          <span>
+      </div>
+
+      {lockedBy ? (
+        <div
+          role="status"
+          className="flex min-h-10 items-center gap-3 border-t border-gray-6 bg-gray-2 px-4 text-sm text-gray-11"
+        >
+          <span className="min-w-0 truncate">
             {lockedBy.userId === authenticationSession.getCurrentUserId()
               ? t('Open for editing in another tab or window')
               : t('{name} is editing', { name: lockedBy.userDisplayName })}
+            {' · '}
+            {t('View only')}
           </span>
-          <span className="text-warning-11/40">|</span>
-          <button className="hover:underline font-medium" onClick={takeOver}>
-            {t('Take Over')}
-          </button>
-        </div>
-      )}
-      {!embedState.hideActiveUsers && (
-        <ActiveUsersWidget resourceId={table.id} />
-      )}
-      {selectedRecords.size > 0 && (
-        <PermissionNeededTooltip hasPermission={canEdit}>
-          <ConfirmationDeleteDialog
-            title={t('Delete Records')}
-            message={t('The selected records will be permanently deleted.')}
-            entityName={selectedRecords.size === 1 ? t('record') : t('records')}
-            buttonText={t('Delete')}
-            mutationFn={async () => {
-              const indices = Array.from(selectedRecords).map((row) =>
-                records.findIndex((r) => r.uuid === row),
-              );
-              deleteRecords(indices.map((index) => index.toString()));
-              setSelectedRecords(new Set());
-            }}
-          >
+          {hasWritePermission && (
             <Button
-              variant="destructive"
-              className="flex gap-2 items-center"
-              disabled={!canEdit}
+              variant="outline"
+              size="xs"
+              className="shrink-0"
+              onClick={takeOver}
             >
-              <Trash2 className="size-4" />
-              {t('Delete Records')}{' '}
-              {selectedRecords.size > 0 ? `(${selectedRecords.size})` : ''}
+              {t('Take over')}
             </Button>
-          </ConfirmationDeleteDialog>
-        </PermissionNeededTooltip>
+          )}
+        </div>
+      ) : (
+        !hasWritePermission && (
+          <div
+            role="status"
+            className="flex min-h-10 items-center border-t border-gray-6 bg-gray-2 px-4 text-sm text-gray-11"
+          >
+            {t('View only · Ask a project admin to edit')}
+          </div>
+        )
       )}
-    </div>
-  );
 
-  return (
-    <>
-      <PageHeader
-        title={titleContent}
-        rightContent={rightContent}
-        className="gap-1 justify-between px-4"
+      <ImportTableDialog
+        open={importOpen}
+        setIsOpen={setImportOpen}
+        showTrigger={false}
+        tableId={table.id}
+        onImportSuccess={({ importedRecordsCount }) => {
+          refreshTableState();
+          if (importedRecordsCount > 0) {
+            toast.success(
+              t('recordsImported', { count: importedRecordsCount }),
+            );
+          }
+        }}
       />
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          className="flex gap-2 items-center"
-          onClick={downloadCsv}
-        >
-          <Download className="size-4" />
-          {t('Download Data')}
-        </Button>
-        <ImportTableDialog
-          open={isImportTableDialogOpen}
-          setIsOpen={setIsImportTableDialogOpen}
-          tableId={table.id}
-          onImportSuccess={({ importedRecordsCount }) => {
-            refreshTableState();
-            if (importedRecordsCount > 0) {
-              toast.success(
-                t('recordsImported', { count: importedRecordsCount }),
-              );
-            }
-          }}
-        />
-      </div>
-    </>
+      <ConfirmationDeleteDialog
+        open={deleteTableOpen}
+        onOpenChange={setDeleteTableOpen}
+        title={t('Delete table "{name}"?', { name: tableName })}
+        message={t(
+          '{count, plural, =0 {The table and its fields are deleted. Flows that use this table will fail.} =1 {The table and its 1 record are deleted. Flows that use this table will fail.} other {The table and its # records are deleted. Flows that use this table will fail.}}',
+          { count: records.length },
+        )}
+        buttonText={t('Delete table')}
+        confirmText={tableName}
+        mutationFn={async () => {
+          await tablesApi.delete(table.id);
+          onBack();
+        }}
+      />
+      <ConfirmationDeleteDialog
+        open={deleteRecordsOpen}
+        onOpenChange={setDeleteRecordsOpen}
+        title={t(
+          '{count, plural, =1 {Delete 1 record?} other {Delete # records?}}',
+          { count: selectedCount },
+        )}
+        message={t("This can't be undone.")}
+        buttonText={t('Delete records')}
+        mutationFn={deleteSelectedRecords}
+      />
+    </header>
+  );
+}
+
+function TableMeta({
+  recordsCount,
+  fieldsCount,
+}: {
+  recordsCount: number;
+  fieldsCount: number;
+}) {
+  const { data: maxRecords } = flagsHooks.useFlag<number>(
+    ApFlagId.MAX_RECORDS_PER_TABLE,
+  );
+  const { data: maxFields } = flagsHooks.useFlag<number>(
+    ApFlagId.MAX_FIELDS_PER_TABLE,
+  );
+  const recordsNearLimit =
+    !!maxRecords && recordsCount >= maxRecords * NEAR_LIMIT_RATIO;
+  const fieldsNearLimit =
+    !!maxFields && fieldsCount >= maxFields * NEAR_LIMIT_RATIO;
+  const records = recordsNearLimit
+    ? t('{current} of {limit} records', {
+        current: recordsCount.toLocaleString(),
+        limit: maxRecords?.toLocaleString(),
+      })
+    : t('{count, plural, =1 {1 record} other {# records}}', {
+        count: recordsCount,
+      });
+  const fields = fieldsNearLimit
+    ? t('{current} of {limit} fields', {
+        current: fieldsCount,
+        limit: maxFields,
+      })
+    : t('{count, plural, =1 {1 field} other {# fields}}', {
+        count: fieldsCount,
+      });
+  return (
+    <p className="ml-2 shrink-0 text-xs text-gray-11 tabular-nums @max-xl:hidden">
+      <span className={cn(recordsNearLimit && 'text-warning-11')}>
+        {records}
+      </span>
+      {' · '}
+      <span className={cn(fieldsNearLimit && 'text-warning-11')}>{fields}</span>
+    </p>
   );
 }

@@ -1,3 +1,4 @@
+import { ApResourceKind } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
@@ -34,9 +35,9 @@ export function FollowOfferRow() {
               onClick={followAlong.acceptOffer}
             >
               <span className="truncate">
-                {t('Open {name} beside the chat', {
-                  name: offer.resource.name,
-                })}
+                {offer.resource.kind === ApResourceKind.TABLE
+                  ? t('Open table {name}', { name: offer.resource.name })
+                  : t('Open flow {name}', { name: offer.resource.name })}
               </span>
             </Button>
             <Button

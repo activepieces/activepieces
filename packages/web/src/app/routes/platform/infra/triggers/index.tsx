@@ -17,7 +17,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
@@ -147,7 +146,7 @@ export default function TriggerHealthPage() {
       accessorKey: 'pieceDisplayName',
       size: 220,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Piece" icon={Puzzle} />
+        <DataTableColumnHeader column={column} title={t('App')} icon={Puzzle} />
       ),
       cell: ({ row }) => {
         const status = row.original.status;
@@ -184,7 +183,7 @@ export default function TriggerHealthPage() {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Total Runs (14D)"
+          title={t('Runs (14 days)')}
           icon={Hash}
         />
       ),
@@ -200,7 +199,7 @@ export default function TriggerHealthPage() {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Last Results"
+          title={t('Last results')}
           icon={BarChart3}
         />
       ),
@@ -210,7 +209,11 @@ export default function TriggerHealthPage() {
       accessorKey: 'last24Hours',
       size: 70,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="24H" icon={Clock} />
+        <DataTableColumnHeader
+          column={column}
+          title={t('24 hours')}
+          icon={Clock}
+        />
       ),
       cell: ({ row }) => (
         <div className="font-medium">{row.original.last24Hours}%</div>
@@ -220,7 +223,11 @@ export default function TriggerHealthPage() {
       accessorKey: 'last7Days',
       size: 65,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="7D" icon={Calendar} />
+        <DataTableColumnHeader
+          column={column}
+          title={t('7 days')}
+          icon={Calendar}
+        />
       ),
       cell: ({ row }) => (
         <div className="font-medium">{row.original.last7Days}%</div>
@@ -230,7 +237,11 @@ export default function TriggerHealthPage() {
       accessorKey: 'last14Days',
       size: 65,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="14D" icon={Calendar} />
+        <DataTableColumnHeader
+          column={column}
+          title={t('14 days')}
+          icon={Calendar}
+        />
       ),
       cell: ({ row }) => (
         <div className="font-medium">{row.original.last14Days}%</div>
@@ -240,11 +251,7 @@ export default function TriggerHealthPage() {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Trigger Health Status')}
-        description={t('Monitor the health and performance of your triggers')}
-        resources={adminPageResources.triggers}
-      />
+      <AdminPageHeader />
       <AdminDataTable
         emptyStateTextTitle={t('No trigger data available')}
         emptyStateTextDescription={t(

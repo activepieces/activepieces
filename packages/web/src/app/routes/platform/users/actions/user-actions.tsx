@@ -120,7 +120,7 @@ export const UserActions = ({
                   ? t("Couldn't delete invitation")
                   : t("Couldn't delete user")
               }
-              title={isInvitation ? t('Delete Invitation') : t('Delete User')}
+              title={isInvitation ? t('Delete invitation') : t('Delete member')}
               message={
                 isInvitation
                   ? t('This invitation will be permanently deleted.')
@@ -128,7 +128,7 @@ export const UserActions = ({
                       'This user and all their data will be permanently deleted.',
                     )
               }
-              entityName={`${isInvitation ? t('Invitation') : t('User')} ${
+              entityName={`${isInvitation ? t('Invitation') : t('Member')} ${
                 row.data.email
               }`}
               mutationFn={() => onDelete(row)}

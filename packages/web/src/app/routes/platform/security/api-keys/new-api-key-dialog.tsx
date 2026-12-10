@@ -90,12 +90,12 @@ export const NewApiKeyDialog = ({
       >
         <DialogHeader>
           <DialogTitle>
-            {apiKey ? t('API Key Created') : t('Create API Key')}
+            {apiKey ? t('API key created') : t('Create API key')}
           </DialogTitle>
           {!apiKey && (
             <DialogDescription>
               {t(
-                'Create a new API key for programmatic access to the platform.',
+                'Create an API key for programmatic access to your organization.',
               )}
             </DialogDescription>
           )}
@@ -149,7 +149,7 @@ export const NewApiKeyDialog = ({
                       <Input
                         {...field}
                         required
-                        placeholder={t('API Key Name')}
+                        placeholder={t('API key name')}
                         data-testid="api-keys-name-input"
                       />
                     </FormControl>

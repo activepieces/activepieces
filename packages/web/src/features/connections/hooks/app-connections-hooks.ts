@@ -16,6 +16,7 @@ import {
   AppConnectionWithoutSensitiveData,
   FlowVersionState,
   ListAppConnectionsRequestQuery,
+  PopulatedFlow,
   PLACEHOLDER_CONNECTION_TYPE,
   ReplaceAppConnectionsRequestBody,
   UpsertAppConnectionRequestBody,
@@ -51,7 +52,7 @@ type UseReplaceConnectionsProps = {
 };
 
 type UseRenameAppConnectionProps = {
-  currentName: string;
+  connection: AppConnectionWithoutSensitiveData;
   setIsRenameDialogOpen: (isOpen: boolean) => void;
   renameConnectionForm: UseFormReturn<{
     displayName: string;
@@ -211,11 +212,13 @@ export const appConnectionsMutations = {
             }
 
             default: {
-              setErrorMessage('Unexpected error, please contact support');
-              internalErrorToast();
+              setErrorMessage(t('Could not save the connection. Try again.'));
               console.error(err);
             }
           }
+        } else {
+          setErrorMessage(t('Could not save the connection. Try again.'));
+          console.error(err);
         }
       },
     });
@@ -234,34 +237,28 @@ export const appConnectionsMutations = {
   },
 
   useRenameAppConnection: ({
-    currentName,
+    connection,
     setIsRenameDialogOpen,
     renameConnectionForm,
     refetch,
   }: UseRenameAppConnectionProps) => {
+    const isGlobalConnection = connection.scope === AppConnectionScope.PLATFORM;
     return useMutation({
-      mutationFn: async ({
-        connectionId,
-        displayName,
-      }: {
-        connectionId: string;
-        displayName: string;
-      }) => {
-        const existingConnection = await isConnectionNameUnique({
-          isGlobalConnection: false,
+      mutationFn: async ({ displayName }: { displayName: string }) => {
+        const isUnique = await isConnectionNameUnique({
+          isGlobalConnection,
           displayName,
         });
-        if (!existingConnection && displayName !== currentName) {
+        if (!isUnique && displayName !== connection.displayName) {
           throw new ConnectionNameAlreadyExists();
         }
-        return appConnectionsApi.update(connectionId, { displayName });
+        return isGlobalConnection
+          ? globalConnectionsApi.update(connection.id, { displayName })
+          : appConnectionsApi.update(connection.id, { displayName });
       },
       onSuccess: () => {
         refetch();
-        toast.success(t('Success'), {
-          description: t('Connection has been renamed.'),
-          duration: 3000,
-        });
+        toast.success(t('Connection renamed'), { duration: 3000 });
         setIsRenameDialogOpen(false);
       },
       onError: (error) => {
@@ -408,21 +405,72 @@ export const appConnectionsQueries = {
   useFlowsAndAgentsUsingConnections: ({
     connections,
     enabled,
+    projectId,
   }: {
     connections: ConnectionToCheck[];
     enabled: boolean;
+    projectId?: string;
   }) => {
     const agentsAvailable = useAgentsAvailable();
     return useQuery({
-      queryKey: ['app-connection-usage', connections, agentsAvailable],
+      queryKey: [
+        'app-connection-usage',
+        connections,
+        agentsAvailable,
+        projectId,
+      ],
       queryFn: () =>
-        listFlowsAndAgentsUsingConnections({
-          connections,
-          agentsAvailable,
-        }),
+        isNil(projectId)
+          ? listFlowsAndAgentsUsingConnections({
+              connections,
+              agentsAvailable,
+            })
+          : listFlowsAndAgentsUsingConnectionsInProject({
+              projectId,
+              externalIds: connections.map(
+                (connection) => connection.externalId,
+              ),
+              agentsAvailable,
+            }),
       enabled,
       staleTime: 0,
       gcTime: 0,
+    });
+  },
+
+  useFlowsUsingConnectionsInProject: ({
+    projectId,
+    externalIds,
+  }: {
+    projectId: string;
+    externalIds: string[];
+  }) => {
+    return useQuery({
+      queryKey: ['app-connection-flows-in-project', projectId, externalIds],
+      queryFn: async () => {
+        const byExternalId: Record<string, PopulatedFlow[]> = {};
+        if (externalIds.length === 0) {
+          return byExternalId;
+        }
+        const { draftFlows, publishedFlows } =
+          await listFlowsAndAgentsUsingConnectionsInProject({
+            projectId,
+            externalIds,
+            agentsAvailable: false,
+          });
+        const seen = new Set<string>();
+        // A flow can use one connection in its draft and another in the published version.
+        for (const flow of [...draftFlows, ...publishedFlows]) {
+          for (const externalId of flow.version.connectionIds) {
+            const key = `${externalId}:${flow.id}`;
+            if (externalIds.includes(externalId) && !seen.has(key)) {
+              seen.add(key);
+              (byExternalId[externalId] ??= []).push(flow);
+            }
+          }
+        }
+        return byExternalId;
+      },
     });
   },
 
@@ -514,6 +562,8 @@ async function listFlowsAndAgentsUsingConnectionsInProject({
   ]);
   const draftFlowIds = new Set(draftFlowsPage.data.map((flow) => flow.id));
   return {
+    draftFlows: draftFlowsPage.data,
+    publishedFlows: publishedFlowsPage.data,
     flows: [
       ...draftFlowsPage.data,
       ...publishedFlowsPage.data.filter((flow) => !draftFlowIds.has(flow.id)),

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
@@ -18,10 +19,10 @@ const TextEditor = () => {
     }
   }, [isEditing]);
   return (
-    <div className="h-full relative w-full relative">
+    <div className="relative flex h-full w-full min-w-0 items-center">
       <div
-        className={cn({
-          'w-full absolute top-0  z-50 border-2 border-accent-9  drop-shadow-md':
+        className={cn('min-w-0', {
+          'w-full absolute top-0 z-50 border-2 border-accent-9 bg-panel shadow-(--over)':
             isEditing,
         })}
       >
@@ -59,9 +60,11 @@ const TextEditor = () => {
           />
         )}
         {!isEditing && (
-          <div className="flex grow h-full w-full ">
-            {value?.replaceAll('\n', ' ')}
-          </div>
+          <TextWithTooltip tooltipMessage={value}>
+            <div className="min-w-0 truncate pr-2">
+              {value?.replaceAll('\n', ' ')}
+            </div>
+          </TextWithTooltip>
         )}
       </div>
     </div>

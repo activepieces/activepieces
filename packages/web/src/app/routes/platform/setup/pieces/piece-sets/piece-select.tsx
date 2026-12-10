@@ -67,7 +67,7 @@ export function PieceSelect({
             </>
           ) : (
             <span className="flex-1 text-left text-gray-11">
-              {t('Select a piece')}
+              {t('Select an app')}
             </span>
           )}
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
@@ -78,13 +78,13 @@ export function PieceSelect({
           <Input
             autoFocus
             value={search}
-            placeholder={t('Search pieces')}
+            placeholder={t('Search apps')}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
         {matchingPieces.length === 0 ? (
           <div className="px-3 py-4 text-sm text-gray-11">
-            {t('No pieces found')}
+            {t('No apps found')}
           </div>
         ) : (
           <div style={{ height: listHeight }}>

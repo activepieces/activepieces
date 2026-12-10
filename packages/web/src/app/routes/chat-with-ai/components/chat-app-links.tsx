@@ -43,10 +43,7 @@ const PAGES: { pattern: string; name: () => string }[] = [
     pattern: routesThatRequireProjectId.connections,
     name: () => t('Connections'),
   },
-  {
-    pattern: routesThatRequireProjectId.automations,
-    name: () => t('Automations'),
-  },
+  { pattern: routesThatRequireProjectId.automations, name: () => t('Flows') },
   { pattern: routesThatRequireProjectId.variables, name: () => t('Variables') },
   { pattern: routesThatRequireProjectId.releases, name: () => t('Releases') },
   { pattern: routesThatRequireProjectId.approvals, name: () => t('Approvals') },

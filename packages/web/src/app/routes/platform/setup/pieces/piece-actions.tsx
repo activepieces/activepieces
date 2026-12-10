@@ -39,7 +39,7 @@ const PieceActions = ({
   const pinned = platform.pinnedPieces.includes(pieceName);
   const lockedOnCommunity =
     lockedFeature.actionWhenLocked === ActionWhenLocked.SWITCH_EDITION;
-  const label = pinned ? t('Unpin this piece') : t('Pin this piece');
+  const label = pinned ? t('Unpin this app') : t('Pin this app');
 
   return (
     <div className="flex gap-2">
@@ -75,7 +75,7 @@ const PieceActions = ({
         </TooltipTrigger>
         <TooltipContent>
           {lockedOnCommunity
-            ? t('Contact sales to unlock pinning pieces')
+            ? t('Contact sales to unlock pinning apps')
             : label}
         </TooltipContent>
       </Tooltip>

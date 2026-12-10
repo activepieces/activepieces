@@ -24,9 +24,9 @@ export const FlowRunsMetric = ({ report }: FlowRunsMetricProps) => {
   return (
     <MetricCard
       icon={Zap}
-      title={t('Automation Runs')}
+      title={t('Flow runs')}
       value={totalFlowRuns.toLocaleString()}
-      description={t('Total automation executions')}
+      description={t('Total flow runs')}
       iconColor="text-swatch-3-mark"
       iconBgColor="bg-swatch-3-surface"
     />
