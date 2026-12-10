@@ -196,8 +196,7 @@ describe('ChatSwitcher', () => {
     const rect = vi
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: Element) {
-        return this.isConnected &&
-          this.matches('[data-slot="popover-anchor"]')
+        return this.isConnected && this.matches('[data-slot="popover-anchor"]')
           ? new DOMRect(0, 0, HEADER_WIDTH_PX, HEADER_HEIGHT_PX)
           : new DOMRect();
       });
@@ -606,9 +605,7 @@ function switcher() {
 
 function option(target: string | HTMLElement): HTMLElement {
   const element =
-    typeof target === 'string'
-      ? within(switcher()).getByText(target)
-      : target;
+    typeof target === 'string' ? within(switcher()).getByText(target) : target;
   const row = element.closest<HTMLElement>('[role="option"]');
   if (!row) throw new Error('not an option');
   return row;
@@ -795,9 +792,7 @@ describe('Full-page chat header', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     pressSwitcherShortcut();
-    expect(
-      screen.getByRole('complementary', { name: 'History' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'History' })).toBeTruthy();
   });
 
   it('renames in place from the … menu', async () => {
