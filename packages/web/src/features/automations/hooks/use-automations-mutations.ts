@@ -98,10 +98,10 @@ export function useAutomationsMutations({
       invalidateAll();
       navigate(`/projects/${agent.projectId}/agents/${agent.id}`, {
         state: { backTo: `${location.pathname}${location.search}` },
-        onError: () => toast.error(t("Couldn't create the agent. Try again.")),
-    meta: { inlineError: true },
-  });
+      });
     },
+    onError: () => toast.error(t("Couldn't create the agent. Try again.")),
+    meta: { inlineError: true },
   });
 
   const { mutate: exportFlows, isPending: isExportingFlows } =
@@ -165,9 +165,7 @@ export function useAutomationsMutations({
               return flowsApi.update(item.id, {
                 type: FlowOperationType.CHANGE_FOLDER,
                 request: { folderId },
-                onError: () => toast.error(t("Couldn't move. Try again.")),
-    meta: { inlineError: true },
-  });
+              });
             case 'table':
               return tablesApi.update(item.id, { folderId });
             case 'agent':
@@ -185,6 +183,8 @@ export function useAutomationsMutations({
         }),
       );
     },
+    onError: () => toast.error(t("Couldn't move. Try again.")),
+    meta: { inlineError: true },
   });
 
   const { mutateAsync: renameItem, isPending: isRenaming } = useMutation({
