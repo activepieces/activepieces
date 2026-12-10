@@ -1434,6 +1434,7 @@
   "Cancel queued message": "",
   "One message is already waiting. Cancel it to change it.": "Un message est déjà en attente. Annulez-le pour le modifier.",
   "Moved back because the AI is waiting for your answer.": "",
+  "Avoid pasting API keys in chat.": "",
   "Stop listening to send": "",
   "Listening...": "Écoute...",
   "Attach files": "Joindre des fichiers",

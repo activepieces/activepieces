@@ -51,6 +51,7 @@ import {
 import { composerCarry } from '@/features/chat/lib/composer-carry';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { pageContextUtils } from '@/features/chat/lib/page-context';
+import { secretDetector } from '@/features/chat/lib/secret-detector';
 import { useVoiceInput } from '@/features/chat/lib/use-voice-input';
 import { cn } from '@/lib/utils';
 
@@ -415,6 +416,10 @@ export function ChatInput({
   ) : holdQueued && notice === 'heldForCard' ? (
     <NoteStrip key="held" icon={Info}>
       {t('Moved back because the AI is waiting for your answer.')}
+    </NoteStrip>
+  ) : secretDetector.containsSecret(value) ? (
+    <NoteStrip key="secret" icon={TriangleAlert} tone="warning">
+      {t('Avoid pasting API keys in chat.')}
     </NoteStrip>
   ) : (
     note ?? banner ?? null
