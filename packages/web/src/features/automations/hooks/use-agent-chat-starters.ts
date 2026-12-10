@@ -1,20 +1,14 @@
 import { t } from 'i18next';
-import { useNavigate } from 'react-router-dom';
 
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { startChat } from '@/features/chat';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { CHAT_ROUTE } from '@/lib/route-utils';
 
 export function useAgentChatStarters() {
-  const navigate = useNavigate();
   const { platform } = platformHooks.useCurrentPlatform();
   const enabled = platform.plan.chatEnabled;
 
   const askChat = (task: string) => {
-    useChatPanel
-      .getState()
-      .newChat(t('Build me an agent for this: {task}', { task }));
-    navigate(CHAT_ROUTE);
+    startChat({ prompt: t('Build me an agent for this: {task}', { task }) });
   };
 
   return {
