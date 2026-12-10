@@ -124,6 +124,7 @@ const EmbedPage = React.memo(() => {
 
               const defaultRoute = determineDefaultRoute({
                 checkAccess,
+                embedded: true,
               });
               const initialRoute =
                 configuredRoute === '/' ? defaultRoute : configuredRoute;

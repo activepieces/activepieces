@@ -1,6 +1,7 @@
 import { isNil } from '@activepieces/core-utils';
 import { Navigate, useLocation } from 'react-router-dom';
 
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -33,6 +34,7 @@ export const DefaultRoute = () => {
 const AuthenticatedDefaultRoute = () => {
   const { checkAccess } = useAuthorization();
   const chatOn = useChatEnabled();
+  const { embedState } = useEmbedding();
   const location = useLocation();
   const currentProjectId = authenticationSession.getProjectId();
   const trialKey = new URLSearchParams(location.search).get(
@@ -47,6 +49,7 @@ const AuthenticatedDefaultRoute = () => {
         pathname: determineDefaultRoute({
           checkAccess,
           chatEnabled: chatOn,
+          embedded: embedState.isEmbedded,
         }),
         search: isNil(trialKey)
           ? ''

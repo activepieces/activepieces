@@ -34,7 +34,14 @@ export function useFailedRunsToday({
     }, new Map<string, number>());
   }, [query.data]);
 
-  return { counts, range };
+  return {
+    counts,
+    range,
+    runs: query.data ?? EMPTY_RUNS,
+    isLoading: query.isLoading,
+    isLoadingError: query.isLoadingError,
+    refetch: query.refetch,
+  };
 }
 
 async function listFailedRunsSince({
@@ -63,5 +70,6 @@ async function listFailedRunsSince({
   return runs;
 }
 
+const EMPTY_RUNS: FlowRun[] = [];
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 10;

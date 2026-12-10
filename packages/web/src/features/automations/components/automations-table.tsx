@@ -294,7 +294,7 @@ export const AutomationsTable = ({
   );
 };
 
-function NameCell({
+export function NameCell({
   item,
   pinned,
   onTogglePin,
@@ -414,7 +414,7 @@ function FailedBadge({
   );
 }
 
-function FlowOnCell({ item }: { item: ListItem }) {
+export function FlowOnCell({ item }: { item: ListItem }) {
   if (item.type !== 'flow') return null;
   if (isNil(item.data.publishedVersionId)) {
     return (

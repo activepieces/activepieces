@@ -5268,5 +5268,19 @@
   "Ask a project admin for access.": "Ask a project admin for access.",
   "Disconnect Git repository": "Disconnect Git repository",
   "Releases in this project stop syncing with {repository}. Flows in this project are not changed.": "Releases in this project stop syncing with {repository}. Flows in this project are not changed.",
-  "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share."
+  "Use a connection to sign in to an app. Use a variable for a value many flows share.": "Use a connection to sign in to an app. Use a variable for a value many flows share.",
+  "All flows ran without errors today": "All flows ran without errors today",
+  "Describe a flow to build, or ask anything": "Describe a flow to build, or ask anything",
+  "Home": "Home",
+  "More than 10 flows wait for approval": "More than 10 flows wait for approval",
+  "Nothing needs attention": "Nothing needs attention",
+  "Recent flows": "Recent flows",
+  "View all connections that need attention": "View all connections that need attention",
+  "View all failed runs": "View all failed runs",
+  "View run": "View run",
+  "approvals": "approvals",
+  "{count, plural, one {# flow waits for approval} other {# flows wait for approval}}": "{count, plural, one {# flow waits for approval} other {# flows wait for approval}}",
+  "{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}": "{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}",
+  "{count, plural, one {Failed today at {step}} other {Failed #× today, last at {step}}}": "{count, plural, one {Failed today at {step}} other {Failed #× today, last at {step}}}",
+  "{count, plural, one {Failed today} other {Failed #× today}}": "{count, plural, one {Failed today} other {Failed #× today}}"
 }

@@ -332,6 +332,7 @@ function personName(user: UserWithMetaInformation): string {
 const SEARCH_THRESHOLD = 10;
 
 const SECTION_NAV_IDS: Record<string, ProjectNavId> = {
+  home: 'home',
   flows: 'flows',
   automations: 'flows',
   tables: 'tables',
@@ -344,7 +345,7 @@ const SECTION_NAV_IDS: Record<string, ProjectNavId> = {
   'mcp-server': 'mcp',
 };
 
-const FALLBACK_NAV_IDS: ProjectNavId[] = ['flows', 'tables', 'runs'];
+const FALLBACK_NAV_IDS: ProjectNavId[] = ['home', 'flows', 'tables', 'runs'];
 
 type ProjectDescription = {
   label: string;
