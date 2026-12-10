@@ -455,7 +455,7 @@ async function claimConversationForRun({ conversationId, runId }: { conversation
         const repo = entityManager.getRepository(AgentConversationEntity)
         const current = await repo.findOne({ where: { id: conversationId }, lock: { mode: 'pessimistic_write' } })
         const wasStreaming = current?.status === AgentConversationStatus.STREAMING
-        await repo.update(conversationId, { activeRunId: runId })
+        await repo.update(conversationId, { activeRunId: runId, ...(current?.status === AgentConversationStatus.ERROR ? { status: AgentConversationStatus.IDLE } : {}) })
         return { preemptedRunId: wasStreaming ? current?.activeRunId ?? null : null, wasStreaming }
     })
 }

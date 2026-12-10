@@ -76,6 +76,26 @@ describe('agent MCP tools', () => {
         expect(conversation).toEqual(expect.objectContaining({ userId: ctx.user.id, agentId: agent.id }))
     })
 
+    it('does not report a follow-up as failed because the previous turn failed', async () => {
+        const { ctx, tierId, add } = await setup()
+        const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const conversation = (await ctx.post('/v1/agents/conversations', { agentId: agent.id })).json()
+        await db.update('agent_conversation', conversation.id, { status: AgentConversationStatus.ERROR })
+        add.mockImplementation(async ({ data }: { data: ExecuteAgentRunJobData }) => {
+            setTimeout(() => {
+                db.update('agent_conversation', data.conversationId, {
+                    status: AgentConversationStatus.IDLE,
+                    uiMessages: [{ role: PersistedAgentRole.ASSISTANT, parts: [{ type: PersistedAgentPartType.TEXT, text: 'Recovered' }] }],
+                }).catch(() => undefined)
+            }, 1500)
+        })
+
+        const result = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_run_agent', args: { agentId: agent.id, conversationId: conversation.id, prompt: 'try again' } })
+
+        expect(result.structuredContent).toEqual(expect.objectContaining({ status: 'done', reply: 'Recovered' }))
+    })
+
     it('denies every agent tool to a role without READ_AGENT', async () => {
         const { ctx, tierId, add } = await setup()
         const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })

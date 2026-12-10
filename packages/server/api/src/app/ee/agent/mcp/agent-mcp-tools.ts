@@ -62,7 +62,7 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
         permission: Permission.READ_AGENT,
         description: `Send a prompt to a published saved agent and return its reply. Get agentId from ap_list_agents. Waits up to ${RUN_WAIT_SECONDS}s: if the agent is still working, it returns status "running" and a conversationId to pass to ap_get_agent_run. If the agent needs a tool approval or an answer from the user, it returns status "needs_input" with a link where the user answers in the app. Pass conversationId to send a follow-up in the same conversation.`,
         inputSchema: runAgentInput.shape,
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
         execute: async (args) => {
             try {
                 const { agentId, prompt, conversationId } = runAgentInput.parse(args)
