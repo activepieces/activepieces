@@ -10,14 +10,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Freshservice 0.3.0: the existing actions are no longer AI agent tools
 
-**Create Ticket**, **Add Note to Ticket**, **Create Requester**, **Request Ticket Approval**, **Create Change**, **Update Change**, **Delete Change**, **Add Note to Change**, **Create Change Task**, **Update Change Task** and **Delete Change Task** are now shown only in the flow builder, with their dropdowns unchanged. AI agents and MCP clients get new ID-based actions instead: Create, Update, Get and Search Tickets, Add Ticket Note, Reply to Ticket, Request Ticket Approval, Create and Find Requester, List Agents, Groups and Departments, Get, List, Create, Update and Delete Change, Add Change Note, and Create, Update and Delete Change Task.
+**Create Ticket**, **Add Note to Ticket**, **Create Requester**, **Request Ticket Approval**, **Create Change**, **Update Change**, **Delete Change**, **Add Note to Change**, **Create Change Task**, **Update Change Task** and **Delete Change Task** are now shown only in the flow builder. AI agents and MCP clients get new ID-based actions instead: Create, Update, Get and Search Tickets, Add Ticket Note, Reply to Ticket, Request Ticket Approval, Create and Find Requester, List Agents, Groups and Departments, Get, List, Create, Update and Delete Change, Add Change Note, and Create, Update and Delete Change Task.
 
 #### What you need to do
 
 - Agents that used the old Freshservice actions as tools: switch to the new agent actions.
-- Flow steps keep working unchanged.
+- Flow steps keep working. The **Source** dropdown of **Create Ticket** now uses Freshservice's own values: a saved step sends the same number as before, but its label changes (for example, a step saved as "Chat" sends 7, which Freshservice reads as AWS Cloudwatch, and now shows that label). Pick the source again if the old label was what you meant. **Request Ticket Approval** has two more approval-type options.
 - **Custom API Call** now only sends to your own `https://<domain>.freshservice.com/api/v2`: a full URL on another host or account fails, and the **Follow redirects** option is gone (redirects are never followed with your API key).
-- A connection whose domain is not a plain Freshservice subdomain (for example `acme`, or `acme.freshservice.com`) now fails with a message asking for the subdomain.
+- The connection domain accepts `acme`, `acme.freshservice.com` or the full address; any other host (for example `acme.example.com`) now fails with a message asking for the Freshservice subdomain.
 
 #### Constant Contact 0.4.0: reconnect to use campaign and sender-address actions
 
