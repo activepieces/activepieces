@@ -478,7 +478,7 @@ import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/po
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
-import { DropFlowRunLegacyListIndexes1876000000000 } from './migration/postgres/background/1876000000000-DropFlowRunLegacyListIndexes'
+import { DropFlowRunLegacyListIndexes1889000000000 } from './migration/postgres/background/1889000000000-DropFlowRunLegacyListIndexes'
 import { RefetchMissingPieceTranslations1879000000000 } from './migration/postgres/background/1879000000000-RefetchMissingPieceTranslations'
 
 const getSslConfig = (): boolean | TlsOptions => {
@@ -497,7 +497,7 @@ export const getBackgroundMigrations = (): (new () => BackgroundMigration)[] => 
         BackfillPieceTranslation1874000000000,
         RefetchMissingPieceTranslations1879000000000,
         ReshapeFlowRunListIndexesForBarrierChildren1871000000000,
-        DropFlowRunLegacyListIndexes1876000000000,
+        DropFlowRunLegacyListIndexes1889000000000,
     ]
 }
 

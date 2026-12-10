@@ -6,8 +6,8 @@ import {
     ReshapeFlowRunListIndexesForBarrierChildren1871000000000,
 } from './1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 
-export class DropFlowRunLegacyListIndexes1876000000000 implements BackgroundMigration {
-    name = 'DropFlowRunLegacyListIndexes1876000000000'
+export class DropFlowRunLegacyListIndexes1889000000000 implements BackgroundMigration {
+    name = 'DropFlowRunLegacyListIndexes1889000000000'
     release = '0.95.0'
     transaction = false as const
 
