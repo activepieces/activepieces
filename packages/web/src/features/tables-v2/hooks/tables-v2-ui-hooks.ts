@@ -1,0 +1,204 @@
+import { TableV2FieldResponse, TableV2SortKey } from '@activepieces/shared';
+import { createContext, useContext, useMemo } from 'react';
+import { createStore, StoreApi, useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+
+import { HistoryDirection } from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
+
+import { tableV2Filters } from '../lib/table-v2-filters';
+import {
+  tableV2History,
+  HistoryEntry,
+  HistoryEntryKind,
+} from '../lib/table-v2-history';
+import {
+  TableV2ViewSettings,
+  tableV2ViewSettings,
+} from '../lib/table-v2-view-settings';
+import { ViewQueryParams } from '../lib/tables-v2-query-keys';
+
+import { tablesV2Hooks } from './tables-v2-hooks';
+
+export function createTableViewStore({
+  tableExternalId,
+}: {
+  tableExternalId: string;
+}): StoreApi<TableViewStore> {
+  return createStore<TableViewStore>((set, get) => ({
+    tableExternalId,
+    viewSettings: tableV2ViewSettings.readViewSettings({ tableExternalId }),
+    changeViewSettings: (changes) => {
+      const settingsBefore = tableV2ViewSettings.pickChangedSettings({
+        viewSettings: get().viewSettings,
+        changes,
+      });
+      get().applyViewSettingsWithoutHistoryEntry(changes);
+      get().addHistoryEntry({
+        entry: {
+          kind: HistoryEntryKind.VIEW_SETTINGS,
+          settingsBefore,
+          settingsAfter: changes,
+        },
+      });
+    },
+    applyViewSettingsWithoutHistoryEntry: (changes) => {
+      const viewSettings = { ...get().viewSettings, ...changes };
+      tableV2ViewSettings.saveViewSettings({ tableExternalId, viewSettings });
+      set({ viewSettings });
+    },
+    undoEntries: [],
+    redoEntries: [],
+    addHistoryEntry: ({ entry, mergesIntoLastEntry = false }) =>
+      set({
+        undoEntries: tableV2History.addEntry({
+          undoEntries: get().undoEntries,
+          entry,
+          mergesIntoLastEntry,
+        }),
+        redoEntries: [],
+      }),
+    takeHistoryEntry: (direction) => {
+      const { undoEntries, redoEntries } = get();
+      switch (direction) {
+        case HistoryDirection.UNDO: {
+          const entry = undoEntries.at(-1);
+          if (entry !== undefined) {
+            set({
+              undoEntries: undoEntries.slice(0, -1),
+              redoEntries: [...redoEntries, entry],
+            });
+          }
+          return entry;
+        }
+        case HistoryDirection.REDO: {
+          const entry = redoEntries.at(-1);
+          if (entry !== undefined) {
+            set({
+              redoEntries: redoEntries.slice(0, -1),
+              undoEntries: [...undoEntries, entry],
+            });
+          }
+          return entry;
+        }
+      }
+    },
+    openPopover: null,
+    openFilterFieldId: null,
+    openViewPopover: (openPopover) =>
+      set({ openPopover, openFilterFieldId: null }),
+    openFilter: (openFilterFieldId) =>
+      set({ openPopover: ViewPopover.FILTER, openFilterFieldId }),
+    closeViewPopover: () => set({ openPopover: null, openFilterFieldId: null }),
+  }));
+}
+
+function useTableViewStore(): StoreApi<TableViewStore> {
+  const store = useContext(TableViewStoreContext);
+  if (!store) {
+    throw new Error('Missing the Table view store in the tree');
+  }
+  return store;
+}
+
+function useTableViewStateContext<T>(
+  selector: (state: TableViewStore) => T,
+): T {
+  return useStore(useTableViewStore(), useShallow(selector));
+}
+
+function useTableExternalId(): string {
+  return useTableViewStateContext((state) => state.tableExternalId);
+}
+
+function useLoadedFields(): TableV2FieldResponse[] {
+  const { data: fields } = tablesV2Hooks.useFields({
+    tableExternalId: useTableExternalId(),
+    refetchOnMount: false,
+  });
+  return fields ?? NO_FIELDS;
+}
+
+function useViewSortAndFilters(): ViewQueryParams {
+  const [tableExternalId, storedSort, viewFilters] = useTableViewStateContext(
+    (state) => [
+      state.tableExternalId,
+      state.viewSettings.sort,
+      state.viewSettings.filters,
+    ],
+  );
+  const fields = useLoadedFields();
+  return {
+    tableExternalId,
+    sort: tableV2ViewSettings.toValidSort({
+      sort: storedSort,
+      fieldIds: fields.map((field) => field.externalId),
+    }),
+    filters: tableV2Filters.toRequestFilters({ filters: viewFilters, fields }),
+  };
+}
+
+function useSort() {
+  const fields = useLoadedFields();
+  const [storedSort, changeViewSettings] = useTableViewStateContext((state) => [
+    state.viewSettings.sort,
+    state.changeViewSettings,
+  ]);
+  const fieldIdsKey = fields.map((field) => field.externalId).join(',');
+  const sort = useMemo(
+    () =>
+      tableV2ViewSettings.toValidSort({
+        sort: storedSort,
+        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+      }),
+    [storedSort, fieldIdsKey],
+  );
+  return {
+    sort,
+    setSort: (nextSort: TableV2SortKey[]) =>
+      changeViewSettings({ sort: nextSort }),
+  };
+}
+
+export const TableViewStoreContext =
+  createContext<StoreApi<TableViewStore> | null>(null);
+
+export const tablesV2UiHooks = {
+  useTableViewStateContext,
+  useTableViewStore,
+  useTableExternalId,
+  useLoadedFields,
+  useViewSortAndFilters,
+  useSort,
+};
+
+const NO_FIELDS: TableV2FieldResponse[] = [];
+
+export enum ViewPopover {
+  FILTER_PICKER = 'FILTER_PICKER',
+  SORT_PICKER = 'SORT_PICKER',
+  SORT_LIST = 'SORT_LIST',
+  ADD_FILTER = 'ADD_FILTER',
+  FILTER = 'FILTER',
+  ADVANCED_FILTER = 'ADVANCED_FILTER',
+}
+
+type TableViewStore = {
+  tableExternalId: string;
+  viewSettings: TableV2ViewSettings;
+  changeViewSettings: (changes: Partial<TableV2ViewSettings>) => void;
+  applyViewSettingsWithoutHistoryEntry: (
+    changes: Partial<TableV2ViewSettings>,
+  ) => void;
+  undoEntries: HistoryEntry[];
+  redoEntries: HistoryEntry[];
+  addHistoryEntry: (params: {
+    entry: HistoryEntry;
+    mergesIntoLastEntry?: boolean;
+  }) => void;
+  takeHistoryEntry: (direction: HistoryDirection) => HistoryEntry | undefined;
+  openPopover: ViewPopover | null;
+  openFilterFieldId: string | null;
+  openViewPopover: (popover: ViewPopover) => void;
+  openFilter: (fieldExternalId: string) => void;
+  closeViewPopover: () => void;
+};
