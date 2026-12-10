@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   AgentMessageSource,
   AgentPageContext,
@@ -44,6 +44,7 @@ import { useAgentChat } from '@/features/chat/lib/use-chat';
 import { useCreditsState } from '@/features/chat/lib/use-credits-state';
 import { usePersonalization } from '@/features/chat/lib/use-personalization';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { userHooks } from '@/hooks/user-hooks';
@@ -362,7 +363,9 @@ function ChatBoxContent({
     currentUser?.platformRole !== PlatformRole.ADMIN;
   const showOnboardingCard =
     isEmpty && !incognito && !compact && (isFirstRun || promptOpen);
+  const canBuildFlows = useAuthorization().checkAccess(Permission.WRITE_FLOW);
   const showPersonalizationDonut =
+    canBuildFlows &&
     isEmpty &&
     !incognito &&
     !compact &&
