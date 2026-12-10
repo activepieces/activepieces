@@ -1,6 +1,7 @@
 import { FlowVersionState, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Pause } from 'lucide-react';
+import { ReactNode } from 'react';
 
 import {
   Tooltip,
@@ -37,7 +38,7 @@ export const useFlowVersionStatus = (): FlowVersionStatus => {
   return FlowVersionStatus.OLD_VERSION;
 };
 
-export const HeaderStatus = () => {
+export const HeaderStatus = ({ isNarrow }: { isNarrow: boolean }) => {
   const status = useFlowVersionStatus();
   const [flowVersion] = useBuilderStateContext((state) => [state.flowVersion]);
   const pendingApproval = usePendingApproval();
@@ -49,12 +50,25 @@ export const HeaderStatus = () => {
 
   if (status === FlowVersionStatus.WAITING_FOR_APPROVAL && pendingApproval) {
     const submittedAt = new Date(pendingApproval.submittedAt);
+    const marker = <Pause className={cn('size-3.5 shrink-0', colors.solid)} />;
+    if (isNarrow) {
+      return (
+        <StatusMarker
+          label={t('Waiting for approval')}
+          detail={formatUtils.formatDateWithTime(submittedAt, false)}
+        >
+          {marker}
+        </StatusMarker>
+      );
+    }
     return (
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex min-w-0 items-center gap-2 text-sm text-gray-12">
-            <Pause className={cn('size-3.5 shrink-0', colors.solid)} />
-            <StatusWords full={t('Waiting for approval')} />
+            {marker}
+            <span className="whitespace-nowrap">
+              {t('Waiting for approval')}
+            </span>
             <span className="truncate text-gray-11 @max-4xl:hidden">
               {'· '}
               {t('submitted {time}', {
@@ -70,23 +84,60 @@ export const HeaderStatus = () => {
     );
   }
 
+  const full = statusText(status, versionNumber);
+  if (status === FlowVersionStatus.OLD_VERSION) {
+    return (
+      <span
+        className="shrink-0 whitespace-nowrap text-sm text-gray-12"
+        data-testid="builder-version-status"
+      >
+        {isNarrow
+          ? t('Version {number}', { number: versionNumber })
+          : full}
+      </span>
+    );
+  }
+  const dot = <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />;
+  if (isNarrow) {
+    return <StatusMarker label={full}>{dot}</StatusMarker>;
+  }
   return (
     <span
-      className="inline-flex min-w-0 items-center gap-2 text-sm text-gray-12"
+      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-gray-12"
       data-testid="builder-version-status"
     >
-      {status !== FlowVersionStatus.OLD_VERSION && (
-        <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
-      )}
-      <StatusWords full={statusText(status, versionNumber)} />
+      {dot}
+      {full}
     </span>
   );
 };
 
-const StatusWords = ({ full }: { full: string }) => (
-  <span className="truncate" title={full}>
-    {full}
-  </span>
+/** Narrow header: the status is a coloured marker; its name is the label and tooltip. */
+const StatusMarker = ({
+  label,
+  detail,
+  children,
+}: {
+  label: string;
+  detail?: string;
+  children: ReactNode;
+}) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <span
+        role="img"
+        tabIndex={0}
+        aria-label={label}
+        data-testid="builder-version-status"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
+      >
+        {children}
+      </span>
+    </TooltipTrigger>
+    <TooltipContent side="bottom">
+      {detail ? `${label} · ${detail}` : label}
+    </TooltipContent>
+  </Tooltip>
 );
 
 function statusText(status: FlowVersionStatus, versionNumber: number | string) {

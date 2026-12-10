@@ -309,7 +309,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
                 )}
               </>
             ) : (
-              <HeaderStatus />
+              <HeaderStatus isNarrow={isNarrow} />
             )}
           </div>
           {showOnSwitch && (

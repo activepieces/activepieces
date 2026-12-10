@@ -16,7 +16,7 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
  * destructive items last, after a separator. Same look as the project lists.
  * Items open their dialogs from `onSelect`, so the menu closes first.
  */
-export function AdminRowMenu({ items, label }: AdminRowMenuProps) {
+export function AdminRowMenu({ items, label, testId }: AdminRowMenuProps) {
   const shown = items.filter((item) => !item.hidden);
   const regular = shown.filter((item) => !item.destructive);
   const destructive = shown.filter((item) => item.destructive);
@@ -32,6 +32,7 @@ export function AdminRowMenu({ items, label }: AdminRowMenuProps) {
             size="icon-xs"
             className="text-gray-11"
             aria-label={label ?? t('More actions')}
+            data-testid={testId}
           >
             <MoreHorizontal />
           </Button>
@@ -80,4 +81,5 @@ type AdminRowMenuItem = {
 type AdminRowMenuProps = {
   items: AdminRowMenuItem[];
   label?: string;
+  testId?: string;
 };

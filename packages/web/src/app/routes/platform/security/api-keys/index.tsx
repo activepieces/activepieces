@@ -1,11 +1,13 @@
 import { ApiKeyResponseWithoutValue } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Key, MoreHorizontal, Trash } from 'lucide-react';
+import { Key, Trash } from 'lucide-react';
+import { useState } from 'react';
 
 import {
   AdminEmpty,
   AdminPage,
   AdminPageHeader,
+  AdminRowMenu,
   SettingsPanel,
   SettingsRow,
   adminSurface,
@@ -15,13 +17,6 @@ import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { PlusIcon } from '@/components/icons/plus';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { apiKeyApi, apiKeyQueries } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -39,6 +34,9 @@ const ApiKeysPage = () => {
     ? sampleData.apiKeysPage().data
     : data?.data ?? [];
   const showLoading = isLoading && !isSample;
+  const [revoking, setRevoking] = useState<ApiKeyResponseWithoutValue | null>(
+    null,
+  );
 
   return (
     <AdminPage width="content">
@@ -99,52 +97,43 @@ const ApiKeysPage = () => {
                 </span>
               }
             >
-              <DropdownMenu modal={true}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('Actions')}
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <ConfirmationDeleteDialog
-                    errorTitle={t("Couldn't revoke API key")}
-                    title={t('Revoke API key?')}
-                    message={t(
-                      '{name} stops working right away, and so does anything that uses it.',
-                      { name: apiKey.displayName },
-                    )}
-                    entityName={apiKey.displayName}
-                    buttonText={t('Revoke')}
-                    pendingText={t('Revoking…')}
-                    successVerb="revoked"
-                    showToast
-                    controlId={AdminControl.API_KEYS_API_KEY_REVOKE_CONFIRM}
-                    mutationFn={async () => {
-                      await apiKeyApi.delete(apiKey.id);
-                      refetch();
-                    }}
-                  >
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={(e) => e.preventDefault()}
-                      {...adminControl(
-                        AdminControl.API_KEYS_API_KEY_REVOKE_OPEN,
-                      )}
-                    >
-                      <Trash className="size-4" />
-                      {t('Revoke API key')}
-                    </DropdownMenuItem>
-                  </ConfirmationDeleteDialog>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <AdminRowMenu
+                items={[
+                  {
+                    label: t('Revoke API key'),
+                    icon: Trash,
+                    destructive: true,
+                    onSelect: () => setRevoking(apiKey),
+                    controlId: AdminControl.API_KEYS_API_KEY_REVOKE_OPEN,
+                  },
+                ]}
+              />
             </SettingsRow>
           ))}
         </SettingsPanel>
       )}
+      <ConfirmationDeleteDialog
+        open={revoking !== null}
+        onOpenChange={(open) => !open && setRevoking(null)}
+        errorTitle={t("Couldn't revoke API key")}
+        title={t('Revoke API key?')}
+        message={t(
+          '{name} stops working right away, and so does anything that uses it.',
+          { name: revoking?.displayName ?? '' },
+        )}
+        entityName={revoking?.displayName ?? ''}
+        buttonText={t('Revoke')}
+        pendingText={t('Revoking…')}
+        successVerb="revoked"
+        showToast
+        controlId={AdminControl.API_KEYS_API_KEY_REVOKE_CONFIRM}
+        mutationFn={async () => {
+          if (revoking) {
+            await apiKeyApi.delete(revoking.id);
+            refetch();
+          }
+        }}
+      />
     </AdminPage>
   );
 };
