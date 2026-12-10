@@ -4761,5 +4761,17 @@
   "Sort A → Z": "Sort A → Z",
   "Sort Z → A": "Sort Z → A",
   "Sort high → low": "Sort high → low",
-  "Sort low → high": "Sort low → high"
+  "Sort low → high": "Sort low → high",
+  "Contains": "Contains",
+  "Does not contain": "Does not contain",
+  "Ends with": "Ends with",
+  "Is": "Is",
+  "Is after": "Is after",
+  "Is before": "Is before",
+  "Is empty": "Is empty",
+  "Is not": "Is not",
+  "Is not empty": "Is not empty",
+  "Is on or after": "Is on or after",
+  "Is on or before": "Is on or before",
+  "Starts with": "Starts with"
 }
