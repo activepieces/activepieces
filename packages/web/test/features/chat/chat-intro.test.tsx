@@ -10,8 +10,8 @@ import translation from '../../../public/locales/en/translation.json';
 
 import { ChatIntro } from '@/features/chat';
 
-const FULL_GREETING = "Hi! I'm {botName} 👋 How can I help you today?";
-const SHORT_GREETING = "Hi! I'm {botName} 👋";
+const FULL_GREETING = 'How can I help you today?';
+const SHORT_GREETING = "Hi, I'm {botName}";
 
 describe('flow chat greeting', () => {
   beforeAll(async () => {
@@ -24,8 +24,8 @@ describe('flow chat greeting', () => {
         en: { translation },
         ja: {
           translation: {
-            [FULL_GREETING]: 'こんにちは！{botName}です 👋 ご用件をどうぞ。',
-            [SHORT_GREETING]: 'こんにちは！{botName}です 👋',
+            [FULL_GREETING]: 'ご用件をどうぞ。',
+            [SHORT_GREETING]: 'こんにちは、{botName}です',
           },
         },
       },
@@ -39,10 +39,8 @@ describe('flow chat greeting', () => {
   it('renders the greeting in the UI language with the bot name', () => {
     render(<ChatIntro chatUI={null} botName="Kiko" />);
 
-    expect(
-      screen.getByText('こんにちは！Kikoです 👋 ご用件をどうぞ。'),
-    ).toBeTruthy();
-    expect(screen.getByText('こんにちは！Kikoです 👋')).toBeTruthy();
+    expect(screen.getByText('ご用件をどうぞ。')).toBeTruthy();
+    expect(screen.getByText('こんにちは、Kikoです')).toBeTruthy();
   });
 
   it('ships both greetings as English source keys for Crowdin', () => {

@@ -115,10 +115,15 @@ describe('flow chat page copy', () => {
     ).toBe('/projects/project-1/flows/flow-1');
   });
 
-  it('translates the bot avatar alt text', () => {
-    render(<ChatIntro chatUI={null} botName="Kiko" />);
+  it('names the platform logo after the bot', () => {
+    render(
+      <ChatIntro
+        chatUI={{ ...OWNER_CHAT_UI, platformLogoUrl: 'https://x.test/logo.png' }}
+        botName="Kiko"
+      />,
+    );
 
-    expect(screen.getByAltText('«Bot Avatar»')).toBeTruthy();
+    expect(screen.getByAltText('Kiko')).toBeTruthy();
   });
 });
 
