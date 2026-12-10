@@ -41,6 +41,11 @@ function getPropertyValue(object: Record<string, unknown>, path: string): unknow
   if (parsedKeys[0] === '*') {
     return Object.values(object).map(item => getPropertyValue(item as Record<string, unknown>, parsedKeys.slice(1).join('.'))).filter(Boolean).flat()
   }
+  if (parsedKeys[0] === '**') {
+    const atThisDepth = getPropertyValue(object, parsedKeys.slice(1).join('.'))
+    const deeper = Object.values(object).map(item => getPropertyValue(item as Record<string, unknown>, path))
+    return [atThisDepth, ...deeper].filter(Boolean).flat()
+  }
   const nextObject = object[parsedKeys[0]] as Record<string, unknown>;
   if (nextObject && parsedKeys.length > 1) {
     return getPropertyValue(nextObject, parsedKeys.slice(1).join('.'));

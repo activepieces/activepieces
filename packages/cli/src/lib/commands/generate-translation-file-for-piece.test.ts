@@ -1,4 +1,5 @@
-import { createAction, createPiece, PieceAuth, PieceAuthProperty, Property } from '@activepieces/pieces-framework'
+import { createAction, createPiece, PieceAuth, PieceAuthProperty, pieceTranslation, Property } from '@activepieces/pieces-framework'
+import { MAX_KEY_LENGTH_FOR_CORWDIN } from '@activepieces/shared'
 import { describe, expect, it } from 'vitest'
 import { generateTranslationFileFromPiece } from './generate-translation-file-for-piece'
 
@@ -42,8 +43,8 @@ const listRows = () =>
         run: async () => [],
     })
 
-const extract = (auth: PieceAuthProperty | PieceAuthProperty[]) => {
-    const piece = createPiece({
+const baserowPiece = (auth: PieceAuthProperty | PieceAuthProperty[]) =>
+    createPiece({
         displayName: 'Baserow',
         description: 'Read and write rows in Baserow.',
         logoUrl: 'https://example.com/logo.png',
@@ -52,7 +53,53 @@ const extract = (auth: PieceAuthProperty | PieceAuthProperty[]) => {
         actions: [listRows()],
         triggers: [],
     })
-    return Object.keys(generateTranslationFileFromPiece(piece.metadata())).sort()
+
+const extract = (auth: PieceAuthProperty | PieceAuthProperty[]) =>
+    Object.keys(generateTranslationFileFromPiece(baserowPiece(auth).metadata())).sort()
+
+const crmPiece = () => {
+    const createContact = createAction({
+        name: 'create_contact',
+        displayName: 'Create Contact',
+        props: {
+            email: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: true }),
+            phones: Property.Array({
+                displayName: 'Phones',
+                required: false,
+                properties: {
+                    number: Property.ShortText({ displayName: 'Number', placeholder: '+1 555 0100', required: true }),
+                    kind: Property.StaticDropdown({
+                        displayName: 'Kind',
+                        required: false,
+                        options: { placeholder: 'Pick a kind', options: [{ label: 'Mobile', value: 'mobile', description: 'A cell phone' }] },
+                    }),
+                },
+            }),
+        },
+        outputSchema: {
+            itemLabel: '{name}',
+            fields: [
+                { key: 'id', label: 'Contact ID' },
+                {
+                    key: 'owner',
+                    label: 'Owner',
+                    description: 'Who owns the contact',
+                    children: [{ key: 'name', label: 'Owner Name', children: [{ key: 'first', label: 'First Name' }] }],
+                },
+                { key: 'tags', listItems: [{ key: 'title', value: 'title', label: 'Tag Title' }] },
+            ],
+        },
+        run: async () => ({}),
+    })
+    return createPiece({
+        displayName: 'CRM',
+        description: 'Manage contacts',
+        logoUrl: 'https://example.com/logo.png',
+        authors: [],
+        auth: PieceAuth.SecretText({ displayName: 'API Key', required: true }),
+        actions: [createContact],
+        triggers: [],
+    })
 }
 
 describe('generateTranslationFileFromPiece', () => {
@@ -78,6 +125,7 @@ describe('generateTranslationFileFromPiece', () => {
     it('keeps extracting the strings of a single-auth piece', () => {
         expect(extract(databaseTokenAuth())).toStrictEqual([
             'API URL',
+            'Database Token (recommended)',
             'Europe (EU)',
             'List Rows',
             'List the rows of a table.',
@@ -103,11 +151,44 @@ describe('generateTranslationFileFromPiece', () => {
         })
         expect(extract(auth)).toStrictEqual([
             'API URL',
+            'Database Token (recommended)',
             'List Rows',
             'List the rows of a table.',
             'Read and write rows in Baserow.',
             'Scoped, per-table access that works with 2FA.',
             'Your Baserow instance URL.',
         ])
+    })
+
+    it('extracts repeatable rows, hint text, option descriptions and output labels at every depth', () => {
+        expect(Object.keys(generateTranslationFileFromPiece(crmPiece().metadata())).sort()).toStrictEqual([
+            '+1 555 0100',
+            'A cell phone',
+            'API Key',
+            'Contact ID',
+            'Create Contact',
+            'Email',
+            'First Name',
+            'Kind',
+            'Manage contacts',
+            'Mobile',
+            'Number',
+            'Owner',
+            'Owner Name',
+            'Phones',
+            'Pick a kind',
+            'Tag Title',
+            'Who owns the contact',
+            'jane@example.com',
+        ])
+    })
+
+    it.each([
+        { name: 'a multi-auth piece', build: () => baserowPiece([databaseTokenAuth(), emailPasswordAuth()]) },
+        { name: 'a piece with repeatable rows, hint text and nested outputs', build: crmPiece },
+    ])('extracts the same strings the runtime translates for $name', ({ build }) => {
+        const metadata = build().metadata()
+        const runtimeText = Object.values(pieceTranslation.translatableTextByJsonPath({ piece: metadata })).map((text) => text.slice(0, MAX_KEY_LENGTH_FOR_CORWDIN))
+        expect(Object.keys(generateTranslationFileFromPiece(metadata)).sort()).toStrictEqual([...new Set(runtimeText)].sort())
     })
 })
