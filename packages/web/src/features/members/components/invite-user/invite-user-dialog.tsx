@@ -849,9 +849,7 @@ function getDialogDescription({
   }
 
   if (invitationType === InvitationType.PLATFORM) {
-    const base = t(
-      'Invite people to your organization.',
-    );
+    const base = t('Invite people to your organization.');
     return isSmtpConfigured
       ? base
       : base +

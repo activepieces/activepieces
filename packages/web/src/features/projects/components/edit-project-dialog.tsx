@@ -183,11 +183,7 @@ const EditProjectForm = ({
           render={({ field }) => (
             <FormItem>
               <Label htmlFor="displayName">{t('Name')}</Label>
-              <Input
-                {...field}
-                id="displayName"
-                placeholder={t('Name')}
-              />
+              <Input {...field} id="displayName" placeholder={t('Name')} />
               <FormMessage />
             </FormItem>
           )}

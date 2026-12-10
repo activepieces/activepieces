@@ -130,111 +130,111 @@ function ConnectionSharingForm({
 
   return (
     <>
-        {isNil(pendingShare) ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>{t('Edit connection')}</DialogTitle>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={submit} className="flex flex-col gap-4">
-                <FormField
-                  control={form.control}
-                  name="displayName"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col gap-2">
-                      <Label htmlFor="displayName">{t('Name')}</Label>
-                      <Input {...field} id="displayName" />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="projectIds"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col gap-2">
-                      <Label>{t('Projects')}</Label>
-                      <MultiSelectPieceProperty
-                        placeholder={t('Select projects')}
-                        options={projects.map((project) => ({
-                          value: project.id,
-                          label: getProjectName(project),
-                        }))}
-                        initialValues={field.value}
-                        showDeselect={field.value.length > 0}
-                        onChange={(value) =>
-                          field.onChange(isNil(value) ? [] : value)
-                        }
-                      />
-                      <p className="text-xs text-gray-11">
-                        {t(
-                          'Flows in a project you remove will stop working if they use this connection.',
-                        )}
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="preSelectForNewProjects"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center gap-3">
-                      <Checkbox
-                        id="preSelectForNewProjects"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                      <Label
-                        htmlFor="preSelectForNewProjects"
-                        className="cursor-pointer"
-                      >
-                        {t('Include by default in new projects')}
-                      </Label>
-                    </FormItem>
-                  )}
-                />
-                {form.formState.errors.root?.serverError && (
-                  <FailureAlert
-                    title={t("Couldn't save connection")}
-                    reason={form.formState.errors.root.serverError.message}
-                  />
+      {isNil(pendingShare) ? (
+        <>
+          <DialogHeader>
+            <DialogTitle>{t('Edit connection')}</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={submit} className="flex flex-col gap-4">
+              <FormField
+                control={form.control}
+                name="displayName"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col gap-2">
+                    <Label htmlFor="displayName">{t('Name')}</Label>
+                    <Input {...field} id="displayName" />
+                    <FormMessage />
+                  </FormItem>
                 )}
-                <DialogFooter className="mt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isPending}
-                    onClick={() => onOpenChange(false)}
-                  >
-                    {t('Cancel')}
-                  </Button>
-                  <Button
-                    type="submit"
-                    loading={isPending}
-                    loadingText={t('Saving…')}
-                    {...adminControl(
-                      AdminControl.CONNECTIONS_CONNECTION_EDIT_SUBMIT,
-                    )}
-                  >
-                    {t('Save')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </>
-        ) : (
-          <ShareConnectionConfirm
-            connectionName={pendingShare.displayName}
-            access={connectionSharing.addedAccess({
-              before: { projectIds, preSelectForNewProjects },
-              after: pendingShare,
-              projects,
-            })}
-            onBack={() => setPendingShare(null)}
-            onConfirm={() => save(pendingShare)}
-          />
-        )}
+              />
+              <FormField
+                control={form.control}
+                name="projectIds"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col gap-2">
+                    <Label>{t('Projects')}</Label>
+                    <MultiSelectPieceProperty
+                      placeholder={t('Select projects')}
+                      options={projects.map((project) => ({
+                        value: project.id,
+                        label: getProjectName(project),
+                      }))}
+                      initialValues={field.value}
+                      showDeselect={field.value.length > 0}
+                      onChange={(value) =>
+                        field.onChange(isNil(value) ? [] : value)
+                      }
+                    />
+                    <p className="text-xs text-gray-11">
+                      {t(
+                        'Flows in a project you remove will stop working if they use this connection.',
+                      )}
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="preSelectForNewProjects"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center gap-3">
+                    <Checkbox
+                      id="preSelectForNewProjects"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                    <Label
+                      htmlFor="preSelectForNewProjects"
+                      className="cursor-pointer"
+                    >
+                      {t('Include by default in new projects')}
+                    </Label>
+                  </FormItem>
+                )}
+              />
+              {form.formState.errors.root?.serverError && (
+                <FailureAlert
+                  title={t("Couldn't save connection")}
+                  reason={form.formState.errors.root.serverError.message}
+                />
+              )}
+              <DialogFooter className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t('Cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  loading={isPending}
+                  loadingText={t('Saving…')}
+                  {...adminControl(
+                    AdminControl.CONNECTIONS_CONNECTION_EDIT_SUBMIT,
+                  )}
+                >
+                  {t('Save')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </>
+      ) : (
+        <ShareConnectionConfirm
+          connectionName={pendingShare.displayName}
+          access={connectionSharing.addedAccess({
+            before: { projectIds, preSelectForNewProjects },
+            after: pendingShare,
+            projects,
+          })}
+          onBack={() => setPendingShare(null)}
+          onConfirm={() => save(pendingShare)}
+        />
+      )}
     </>
   );
 }

@@ -614,7 +614,9 @@ const PiecePickerButton = ({
           size="sm"
           className="shrink-0 whitespace-nowrap font-normal"
         >
-          {t('{count, plural, =1 {1 app} other {# apps}}', { count: selectedPieceNames.length })}
+          {t('{count, plural, =1 {1 app} other {# apps}}', {
+            count: selectedPieceNames.length,
+          })}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">

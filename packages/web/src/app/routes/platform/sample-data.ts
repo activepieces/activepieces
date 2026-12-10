@@ -258,4 +258,3 @@ export const sampleData = {
   secretManagers,
   workerGroupsOverview,
 };
-
