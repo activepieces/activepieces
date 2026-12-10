@@ -160,7 +160,9 @@ export function NeedsAttention({
             )}
             aria-hidden
           />
-          {access.runs ? t('No failed runs today') : t('Nothing needs attention')}
+          {access.runs
+            ? t('No failed runs today')
+            : t('Nothing needs attention')}
         </p>
       ) : (
         <ul>
