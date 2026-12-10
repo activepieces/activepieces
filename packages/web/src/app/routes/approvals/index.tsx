@@ -106,13 +106,14 @@ export function ApprovalsPage() {
   >[] = [
     {
       accessorKey: 'flow',
+      size: 480,
       header: () => <span>{t('Flow')}</span>,
       cell: ({ row }) => {
         const name = row.original.flowVersion?.displayName ?? t('Untitled');
         return (
           <div className="flex min-w-0 flex-col gap-0.5">
             <TextWithTooltip tooltipMessage={name}>
-              <span className="block font-medium text-gray-12 break-words md:truncate">
+              <span className="font-medium text-gray-12 break-words line-clamp-2 md:line-clamp-1">
                 {name}
               </span>
             </TextWithTooltip>
@@ -308,7 +309,7 @@ function ApprovalRowActions({
 
 // Phones: one column. Requester and time move under the name; Reject moves into ⋯.
 const PHONE_HIDE_DETAIL_COLUMNS =
-  'max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden';
+  'max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none! max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden';
 const PHONE_NARROW_ACTIONS =
   'max-md:[&_tr>*:last-child]:w-[120px]! max-md:[&_tr>*:last-child]:min-w-[120px]! max-md:[&_tr>*:last-child]:max-w-[120px]!';
 

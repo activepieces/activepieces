@@ -97,11 +97,12 @@ const ProjectReleasesPage = () => {
   const columns: ColumnDef<RowDataWithActions<ProjectRelease>, unknown>[] = [
     {
       accessorKey: 'name',
+      size: 420,
       header: () => <span>{t('Release')}</span>,
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col gap-0.5">
           <TextWithTooltip tooltipMessage={row.original.name}>
-            <span className="block font-medium text-gray-12 break-words md:truncate">
+            <span className="font-medium text-gray-12 break-words line-clamp-2 md:line-clamp-1">
               {row.original.name || t('Untitled')}
             </span>
           </TextWithTooltip>
@@ -199,7 +200,7 @@ const ProjectReleasesPage = () => {
         }
       />
       {/* Phones: one column. Source, author and date move under the name. */}
-      <div className="max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
+      <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none! max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
         <DataTable
           emptyStateTextTitle={t('No releases yet')}
           emptyStateTextDescription={t(
