@@ -149,6 +149,7 @@ const REFERENCE_DATE = new Date(0)
 
 export const tableV2Values = {
     parseCellValueForDatabase,
+    findOptionByName,
     optionNameKey,
     hasUniqueOptionNames,
 }
