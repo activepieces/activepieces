@@ -1434,6 +1434,7 @@
   "Cancel queued message": "",
   "One message is already waiting. Cancel it to change it.": "すでにメッセージが 1 件待機中です。変更するにはキャンセルしてください。",
   "Moved back because the AI is waiting for your answer.": "",
+  "Avoid pasting API keys in chat.": "",
   "Stop listening to send": "",
   "Listening...": "聴いています...",
   "Attach files": "ファイルを添付",

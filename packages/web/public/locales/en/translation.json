@@ -1434,6 +1434,7 @@
   "Cancel queued message": "Cancel queued message",
   "One message is already waiting. Cancel it to change it.": "One message is already waiting. Cancel it to change it.",
   "Moved back because the AI is waiting for your answer.": "Moved back because the AI is waiting for your answer.",
+  "Avoid pasting API keys in chat.": "Avoid pasting API keys in chat.",
   "Stop listening to send": "Stop listening to send",
   "Listening...": "Listening...",
   "Attach files": "Attach files",
