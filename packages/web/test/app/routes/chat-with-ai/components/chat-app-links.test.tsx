@@ -25,9 +25,7 @@ describe('chatAppLinkUtils.label', () => {
   });
 
   it('never shows a raw path for pages it does not know', () => {
-    expect(chatAppLinkUtils.label('/platform/setup?tab=1')).toBe(
-      'Admin',
-    );
+    expect(chatAppLinkUtils.label('/platform/setup?tab=1')).toBe('Admin');
     expect(chatAppLinkUtils.label('/projects/p1/unknown/x')).toBe('Open page');
   });
 });

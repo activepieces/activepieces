@@ -180,7 +180,7 @@ describe('ChatChrome', () => {
     getConversation.mockReturnValue(new Promise(() => undefined));
     renderChrome();
 
-    expect(screen.queryByText('New chat')).toBeNull();
+    expect(screen.queryByText('New chat')).not.toBeInTheDocument();
   });
 
   it('does not put focus back on the layout button after a layout is picked', async () => {
@@ -193,7 +193,7 @@ describe('ChatChrome', () => {
     fireEvent.click(right);
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
 
-    expect(document.activeElement).not.toBe(layoutButton);
+    expect(layoutButton).not.toHaveFocus();
   });
 
   it('starts a fresh chat box for a new chat', async () => {
@@ -217,7 +217,7 @@ describe('ChatChrome', () => {
     await waitFor(() => expect(mounts.chatBox).toBe(2));
     const composer = screen.getByRole('textbox', { name: 'Message' });
     expect(composer).not.toBe(oldComposer);
-    expect(document.activeElement).toBe(composer);
+    expect(composer).toHaveFocus();
   });
 
   it('leaves History when the new chat shortcut starts a chat', async () => {
@@ -245,14 +245,14 @@ describe('ChatChrome', () => {
     fireEvent.click(await screen.findByText('All history'));
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'o', metaKey: true, shiftKey: true });
 
     await waitFor(() =>
       expect(
         screen.queryByRole('navigation', { name: 'Chat history' }),
-      ).toBeNull(),
+      ).not.toBeInTheDocument(),
     );
   });
 });

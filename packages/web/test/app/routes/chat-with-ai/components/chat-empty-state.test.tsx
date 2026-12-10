@@ -86,9 +86,12 @@ describe('ChatEmptyState', () => {
 
   it('offers three real templates as starting points and fills a build prompt', async () => {
     templates.list.mockResolvedValue({
-      data: ['Invoices to Sheets', 'Leads to Slack', 'Daily digest', 'Extra'].map(
-        (name) => ({ name, summary: `${name} summary`, pieces: [] }),
-      ),
+      data: [
+        'Invoices to Sheets',
+        'Leads to Slack',
+        'Daily digest',
+        'Extra',
+      ].map((name) => ({ name, summary: `${name} summary`, pieces: [] })),
     });
     const { onFill } = renderEmptyState({ onboarding: false });
 
@@ -127,7 +130,9 @@ function renderEmptyState({
   const onFill = vi.fn();
   render(
     <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
     >
       <MemoryRouter initialEntries={[path]}>
         <ChatEmptyState

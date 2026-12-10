@@ -41,7 +41,7 @@ describe('ChatNotch', () => {
   it('stays hidden while nothing waits for an answer', () => {
     renderNotch();
 
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('opens the dock when the chat waits for an answer', () => {
@@ -59,7 +59,9 @@ describe('ChatNotch', () => {
 
     act(() => useChatPanel.getState().setOpen(true));
 
-    expect(screen.queryByRole('button', { name: WAITING })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: WAITING }),
+    ).not.toBeInTheDocument();
   });
 
   it('comes back when the dock closes', () => {
@@ -68,9 +70,10 @@ describe('ChatNotch', () => {
 
     act(() => useChatPanel.getState().setOpen(false));
 
-    expect(
-      screen.getByRole('button', { name: WAITING }).getAttribute('tabindex'),
-    ).toBe('0');
+    expect(screen.getByRole('button', { name: WAITING })).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
   });
 });
 

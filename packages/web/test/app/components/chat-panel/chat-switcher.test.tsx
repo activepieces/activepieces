@@ -157,11 +157,19 @@ describe('ChatSwitcher', () => {
     renderChrome();
     await titleButton();
 
-    expect(screen.queryByRole('button', { name: 'History' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chat layout' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'History' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'More' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'New chat' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Chat layout' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
   it('opens from a click on the title with the search focused', async () => {
@@ -171,8 +179,8 @@ describe('ChatSwitcher', () => {
     const search = await screen.findByRole('combobox', {
       name: 'Search history',
     });
-    await waitFor(() => expect(document.activeElement).toBe(search));
-    expect(switcher().getAttribute('data-opened-by')).toBe('pointer');
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(switcher()).toHaveAttribute('data-opened-by', 'pointer');
   });
 
   it('stays open after a full pointer press on the title', async () => {
@@ -188,15 +196,14 @@ describe('ChatSwitcher', () => {
     await screen.findByRole('combobox', { name: 'Search history' });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(switcher()).toBeTruthy();
-    expect(title.getAttribute('aria-expanded')).toBe('true');
+    expect(title).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('places the switcher from the live header anchor', async () => {
     const rect = vi
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: Element) {
-        return this.isConnected &&
-          this.matches('[data-slot="popover-anchor"]')
+        return this.isConnected && this.matches('[data-slot="popover-anchor"]')
           ? new DOMRect(0, 0, HEADER_WIDTH_PX, HEADER_HEIGHT_PX)
           : new DOMRect();
       });
@@ -220,7 +227,7 @@ describe('ChatSwitcher', () => {
     fireEvent.click(await titleButton(), { detail: 0 });
 
     await screen.findByRole('combobox', { name: 'Search history' });
-    expect(switcher().getAttribute('data-opened-by')).toBe('keyboard');
+    expect(switcher()).toHaveAttribute('data-opened-by', 'keyboard');
   });
 
   it('opens and closes with Shift+Cmd+H, search focused', async () => {
@@ -231,11 +238,13 @@ describe('ChatSwitcher', () => {
     const search = await screen.findByRole('combobox', {
       name: 'Search history',
     });
-    await waitFor(() => expect(document.activeElement).toBe(search));
-    expect(switcher().getAttribute('data-opened-by')).toBe('keyboard');
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(switcher()).toHaveAttribute('data-opened-by', 'keyboard');
 
     pressSwitcherShortcut();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('lists the six most recent chats, checks the current one and dots the one waiting', async () => {
@@ -244,10 +253,10 @@ describe('ChatSwitcher', () => {
     await openSwitcher();
     await screen.findByText('Chat 6');
 
-    expect(screen.queryByText('Chat 7')).toBeNull();
-    expect(screen.getByText('Recent')).toBeTruthy();
-    expect(option('Chat 1').getAttribute('aria-current')).toBe('true');
-    expect(option('Chat 2').getAttribute('aria-current')).toBeNull();
+    expect(screen.queryByText('Chat 7')).not.toBeInTheDocument();
+    expect(screen.getByText('Recent')).toBeInTheDocument();
+    expect(option('Chat 1')).toHaveAttribute('aria-current', 'true');
+    expect(option('Chat 2')).not.toHaveAttribute('aria-current');
     const marks = within(switcher()).getAllByText('Needs you');
     expect(marks).toHaveLength(1);
     expect(option('Chat 3').contains(marks[0])).toBe(true);
@@ -259,13 +268,13 @@ describe('ChatSwitcher', () => {
     await openSwitcher({ title: 'Chat 8' });
     await screen.findByText('Chat 5');
 
-    expect(screen.queryByText('Chat 6')).toBeNull();
-    expect(option('Chat 8').getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByText('Chat 6')).not.toBeInTheDocument();
+    expect(option('Chat 8')).toHaveAttribute('aria-current', 'true');
     expect(optionLabels()[0]).toContain('Chat 8');
     await waitFor(() =>
-      expect(option('Chat 8').getAttribute('aria-selected')).toBe('true'),
+      expect(option('Chat 8')).toHaveAttribute('aria-selected', 'true'),
     );
-    expect(option('Chat 1').getAttribute('aria-selected')).toBe('false');
+    expect(option('Chat 1')).toHaveAttribute('aria-selected', 'false');
   });
 
   it('opens rename with the title selected from its start', async () => {
@@ -287,11 +296,11 @@ describe('ChatSwitcher', () => {
 
     typeSearch('Chat 8');
     expect(option('Chat 8')).toBeTruthy();
-    expect(within(switcher()).queryByText('Chat 1')).toBeNull();
-    expect(within(switcher()).queryByText('Rename')).toBeNull();
+    expect(within(switcher()).queryByText('Chat 1')).not.toBeInTheDocument();
+    expect(within(switcher()).queryByText('Rename')).not.toBeInTheDocument();
 
     typeSearch('nothing');
-    expect(screen.getByText('Nothing matches “nothing”')).toBeTruthy();
+    expect(screen.getByText('Nothing matches “nothing”')).toBeInTheDocument();
   });
 
   it('searches loaded chats only, then older ones on request, with a retry', async () => {
@@ -333,7 +342,9 @@ describe('ChatSwitcher', () => {
     fireEvent.click(option(await screen.findByText('Chat 2')));
 
     expect(useChatPanel.getState().conversationId).toBe('c2');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('opens the full History list from All chats, with a way back', async () => {
@@ -344,11 +355,11 @@ describe('ChatSwitcher', () => {
 
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
     expect(
       screen.queryByRole('navigation', { name: 'Chat history' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('shows Rename and Delete only for a chat that exists', async () => {
@@ -369,7 +380,7 @@ describe('ChatSwitcher', () => {
     expect(labels).not.toContain('Rename');
     expect(labels).not.toContain('Delete');
     expect(labels).toEqual(expect.arrayContaining(['Chat settings']));
-    expect(within(switcher()).getByText('Follow along')).toBeTruthy();
+    expect(within(switcher()).getByText('Follow along')).toBeInTheDocument();
   });
 
   it('shows only the actions when there are no chats yet', async () => {
@@ -379,8 +390,8 @@ describe('ChatSwitcher', () => {
     await openSwitcher({ title: 'New chat' });
     await screen.findByText('Follow along');
 
-    expect(screen.queryByText('Recent')).toBeNull();
-    expect(screen.queryByText('All history')).toBeNull();
+    expect(screen.queryByText('Recent')).not.toBeInTheDocument();
+    expect(screen.queryByText('All history')).not.toBeInTheDocument();
   });
 
   it('renames in the title: Enter saves and puts focus back on the title', async () => {
@@ -390,7 +401,7 @@ describe('ChatSwitcher', () => {
 
     fireEvent.click(option(await screen.findByText('Rename')));
     const input = await screen.findByRole('textbox', { name: 'Chat title' });
-    await waitFor(() => expect(document.activeElement).toBe(input));
+    await waitFor(() => expect(input).toHaveFocus());
     input.textContent = 'Renamed';
     fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -400,7 +411,7 @@ describe('ChatSwitcher', () => {
       }),
     );
     const title = await screen.findByRole('button', { name: 'Renamed' });
-    await waitFor(() => expect(document.activeElement).toBe(title));
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it('cancels a rename on Escape without closing the chat', async () => {
@@ -415,7 +426,7 @@ describe('ChatSwitcher', () => {
     const title = await titleButton();
     expect(mocks.updateConversation).not.toHaveBeenCalled();
     expect(useChatPanel.getState().open).toBe(true);
-    await waitFor(() => expect(document.activeElement).toBe(title));
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it('puts the old title back and says so when a rename fails', async () => {
@@ -456,27 +467,29 @@ describe('ChatSwitcher', () => {
     await openSwitcher();
     const follow = option(await screen.findByText('Follow along'));
 
-    expect(within(follow).getByText('On')).toBeTruthy();
-    expect(within(follow).getByText('Opens pages the AI edits.')).toBeTruthy();
+    expect(within(follow).getByText('On')).toBeInTheDocument();
+    expect(
+      within(follow).getByText('Opens pages the AI edits.'),
+    ).toBeInTheDocument();
     fireEvent.click(follow);
 
     expect(useChatPanel.getState().autoFollow).toBe(false);
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(within(follow).getByText('Off')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(within(follow).getByText('Off')).toBeInTheDocument();
     expect(
       within(follow).getByText('Doesn’t open pages for you.'),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
   });
 
   it('offers Stop following only while the chat is following', async () => {
     renderChrome();
     await openSwitcher();
     await screen.findByText('Follow along');
-    expect(screen.queryByText('Stop following')).toBeNull();
+    expect(screen.queryByText('Stop following')).not.toBeInTheDocument();
 
     act(() => useFollowAlong.setState({ phase: 'editing', following: true }));
 
-    expect(screen.getByText('Stop following')).toBeTruthy();
+    expect(screen.getByText('Stop following')).toBeInTheDocument();
   });
 
   it('opens Chat settings', async () => {
@@ -485,7 +498,9 @@ describe('ChatSwitcher', () => {
 
     fireEvent.click(option(await screen.findByText('Chat settings')));
 
-    expect(screen.getByRole('alertdialog', { name: 'Settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('alertdialog', { name: 'Settings' }),
+    ).toBeInTheDocument();
   });
 
   it('moves into the actions on Tab', async () => {
@@ -496,9 +511,9 @@ describe('ChatSwitcher', () => {
     fireEvent.keyDown(search, { key: 'Tab' });
 
     await waitFor(() =>
-      expect(option('Rename').getAttribute('aria-selected')).toBe('true'),
+      expect(option('Rename')).toHaveAttribute('aria-selected', 'true'),
     );
-    expect(document.activeElement).toBe(search);
+    expect(search).toHaveFocus();
   });
 
   it('clears the search on the first Escape and closes on the second, focus back on the title', async () => {
@@ -508,15 +523,17 @@ describe('ChatSwitcher', () => {
     typeSearch('Chat 8');
 
     fireEvent.keyDown(search, { key: 'Escape' });
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(search).toHaveProperty('value', '');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(search).toHaveValue('');
     await within(switcher()).findByText('Chat 1');
 
     fireEvent.keyDown(search, { key: 'Escape' });
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
     const title = await titleButton();
-    await waitFor(() => expect(document.activeElement).toBe(title));
+    await waitFor(() => expect(title).toHaveFocus());
     expect(useChatPanel.getState().open).toBe(true);
   });
 
@@ -605,9 +622,7 @@ function switcher() {
 
 function option(target: string | HTMLElement): HTMLElement {
   const element =
-    typeof target === 'string'
-      ? within(switcher()).getByText(target)
-      : target;
+    typeof target === 'string' ? within(switcher()).getByText(target) : target;
   const row = element.closest<HTMLElement>('[role="option"]');
   if (!row) throw new Error('not an option');
   return row;
@@ -761,13 +776,13 @@ describe('Full-page chat header', () => {
 
     const title = await screen.findByRole('heading', { name: 'Chat 1' });
     expect(title.closest('button')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Chat actions' }),
+    ).toBeInTheDocument();
     const column = screen.getByRole('complementary', { name: 'History' });
     expect(
-      within(column)
-        .getByRole('button', { name: 'Hide history' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+      within(column).getByRole('button', { name: 'Hide history' }),
+    ).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByRole('button', { name: 'New chat' })).toEqual([
       within(column).getByRole('button', { name: 'New chat' }),
     ]);
@@ -779,10 +794,14 @@ describe('Full-page chat header', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide history' }));
 
-    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
+    expect(
+      screen.queryByRole('complementary', { name: 'History' }),
+    ).not.toBeInTheDocument();
     const show = screen.getByRole('button', { name: 'Show history' });
-    expect(show.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+    expect(show).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByRole('button', { name: 'New chat' }),
+    ).toBeInTheDocument();
   });
 
   it('toggles the chats column with Shift+Cmd+H instead of opening a menu', async () => {
@@ -790,13 +809,15 @@ describe('Full-page chat header', () => {
     await screen.findByRole('heading', { name: 'Chat 1' });
 
     pressSwitcherShortcut();
-    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.queryByRole('complementary', { name: 'History' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     pressSwitcherShortcut();
     expect(
       screen.getByRole('complementary', { name: 'History' }),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
   });
 
   it('renames in place from the … menu', async () => {
@@ -809,7 +830,7 @@ describe('Full-page chat header', () => {
     openActions();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
     const input = await screen.findByRole('textbox', { name: 'Chat title' });
-    await waitFor(() => expect(document.activeElement).toBe(input));
+    await waitFor(() => expect(input).toHaveFocus());
     input.textContent = 'Renamed';
     fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -837,7 +858,7 @@ describe('Full-page chat header', () => {
     );
     expect(
       await screen.findByRole('alertdialog', { name: 'Settings' }),
-    ).toBeTruthy();
+    ).toBeInTheDocument();
 
     openActions();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
