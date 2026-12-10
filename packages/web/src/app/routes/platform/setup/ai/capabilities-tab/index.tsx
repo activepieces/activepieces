@@ -1,9 +1,11 @@
 import { AIProviderName, isNil } from '@activepieces/core-utils';
 import {
+  AI_TOOL_SERVICES,
   AiProviderToolConfig,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
   AiToolConfigWithoutSensitiveData,
+  isAiToolService,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
@@ -16,7 +18,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   AdminPageHeader,
@@ -48,12 +49,12 @@ import {
 export function CapabilitiesTab() {
   const {
     data: configs,
-    isError: configsFailed,
+    isLoadingError: configsFailed,
     refetch: refetchConfigs,
   } = aiToolConfigQueries.useAiToolConfigs();
   const {
     data: providers,
-    isError: providersFailed,
+    isLoadingError: providersFailed,
     refetch: refetchProviders,
   } = aiProviderQueries.useAiProviderConfigs();
   const isError = configsFailed || providersFailed;
@@ -66,16 +67,6 @@ export function CapabilitiesTab() {
 
   const { mutateAsync: remove } = aiToolConfigMutations.useDeleteAiToolConfig({
     onSuccess: () => refetchConfigs(),
-    onError: (error) => {
-      const data = error.response?.data;
-      toast.error(
-        t(
-          data?.params?.message ??
-            data?.message ??
-            'Could not reset this capability',
-        ),
-      );
-    },
   });
 
   return (
@@ -177,7 +168,12 @@ function CapabilityCard({
     capabilityInfo.capability !== AiToolCapability.WEB_SCRAPING;
 
   return (
-    <div className={cn(adminSurface.card, 'group flex flex-col')}>
+    <div
+      className={cn(adminSurface.card, 'group flex flex-col')}
+      data-testid={`ai-capability-card-${capabilityInfo.capability
+        .toLowerCase()
+        .replaceAll('_', '-')}`}
+    >
       <div className="flex items-start gap-3 p-5">
         <div
           className={cn(
@@ -197,6 +193,10 @@ function CapabilityCard({
           <div className="flex shrink-0 items-center gap-1">
             {config && (
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't reset capability")}
+                buttonText={t('Reset')}
+                pendingText={t('Resetting…')}
+                successVerb="reset"
                 title={t('Reset {name}', { name: capabilityInfo.name })}
                 message={
                   chatProviderFallback
@@ -213,7 +213,6 @@ function CapabilityCard({
                 }
                 entityName={capabilityInfo.name}
                 showToast
-                onError={() => undefined}
                 controlId={AdminControl.AI_CAPABILITY_RESET_CONFIRM}
                 mutationFn={async () => {
                   await onDelete(config.id);
@@ -223,6 +222,8 @@ function CapabilityCard({
                   variant="ghost"
                   size="icon-sm"
                   className="text-gray-11 opacity-0 transition-opacity hover:text-danger-11 group-focus-within:opacity-100 group-hover:opacity-100"
+                  aria-label={t('Reset {name}', { name: capabilityInfo.name })}
+                  data-testid="ai-capability-reset"
                   {...adminControl(AdminControl.AI_CAPABILITY_RESET_OPEN)}
                 >
                   <Trash2 className="size-4" />
@@ -246,6 +247,7 @@ function CapabilityCard({
                 <Button
                   variant="outline"
                   size="sm"
+                  data-testid="ai-capability-open"
                   {...adminControl(AdminControl.AI_CAPABILITY_OPEN)}
                 >
                   {inUse ? t('Change') : t('Set up')}
@@ -255,7 +257,10 @@ function CapabilityCard({
           </div>
         </div>
       </div>
-      <div className="mt-auto flex min-h-11 min-w-0 items-center gap-2 border-t px-5 py-2.5 text-xs text-gray-11">
+      <div
+        className="mt-auto flex min-h-11 min-w-0 items-center gap-2 border-t px-5 py-2.5 text-xs text-gray-11"
+        data-testid="ai-capability-status"
+      >
         {inUse ? (
           <CapabilityInUse sourceName={sourceName} modelId={chosenModelId} />
         ) : (
@@ -319,7 +324,10 @@ function CapabilityOptions({
             innerClassName="p-0.5"
           />
           <span className="text-gray-12">
-            {t('{service} API key', { service: provider.name })}
+            {isAiToolService(provider.id) &&
+            AI_TOOL_SERVICES[provider.id].keyOptional
+              ? t('your own {service}', { service: provider.name })
+              : t('{service} API key', { service: provider.name })}
           </span>
         </span>
       ))}

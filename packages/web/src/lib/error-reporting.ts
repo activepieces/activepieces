@@ -156,4 +156,5 @@ export type FrontendErrorSource =
   | 'chunk-preload'
   | 'query'
   | 'table-save'
-  | 'chat-layout-move';
+  | 'chat-layout-move'
+  | 'success-toast';

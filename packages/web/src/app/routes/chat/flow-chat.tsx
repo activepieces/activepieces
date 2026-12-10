@@ -279,8 +279,10 @@ export function FlowChat({
 export const ChatNotFound = () => {
   return (
     <NotFoundPage
-      title="Hmm... this chat isn't here"
-      description="The chat you're looking for isn't here or maybe hasn't been published by the owner yet"
+      title={t("Hmm... this chat isn't here")}
+      description={t(
+        "The chat you're looking for isn't here or maybe hasn't been published by the owner yet",
+      )}
     />
   );
 };

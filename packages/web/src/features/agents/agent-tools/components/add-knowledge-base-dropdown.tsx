@@ -27,7 +27,11 @@ export const AddKnowledgeBaseDropdown = ({
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger disabled={disabled} asChild>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        asChild
+        data-testid="agent-knowledge-base-add"
+      >
         {children ?? (
           <Button variant="outline" size="sm">
             <Plus className="size-4 mr-2" />

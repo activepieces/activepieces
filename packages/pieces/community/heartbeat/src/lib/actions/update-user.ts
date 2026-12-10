@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { heartbeatAuth } from '../auth';
 import { heartbeatApi } from '../common/client';
 import { heartbeatOutputSchemas } from '../common/output-schemas';
@@ -18,20 +18,26 @@ export const updateUserAction = createAction({
   name: 'heartbeat_update_user',
   classification: 'WRITE',
   displayName: 'Update Member',
-  description: "Updates a member's profile, identified by email. Fields left empty stay as they are.",
+  description: "Updates a member's profile, found by email.",
   audience: 'both',
   aiMetadata: {
     description: "Changes a member's profile (name, bio, status, social links) identified by email; fields you omit stay as they are, and Fields to Clear blanks the chosen ones. Use after Find Member by Email. Setting the same values again changes nothing, so it is idempotent.",
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'member', display: 'section', label: 'Member to Update', icon: 'user', props: ['email'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesNote', 'name', 'bio', 'status', 'linkedin', 'twitter', 'instagram'] },
+    { key: 'clear', display: 'section', label: 'Clear Fields', icon: 'trash', props: ['fieldsToClear'] },
+  ],
   props: {
     email: Property.ShortText({ displayName: 'Email', description: 'Email of the member to update.', required: true }),
+    changesNote: Property.MarkDown({ value: 'Fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
     bio: Property.LongText({ displayName: 'Bio', required: false }),
     status: Property.ShortText({ displayName: 'Status', required: false }),
-    linkedin: Property.ShortText({ displayName: 'LinkedIn URL', description: 'Full URL including https://', required: false }),
-    twitter: Property.ShortText({ displayName: 'Twitter URL', description: 'Full URL including https://', required: false }),
-    instagram: Property.ShortText({ displayName: 'Instagram URL', description: 'Full URL including https://', required: false }),
+    linkedin: Property.ShortText({ displayName: 'LinkedIn URL', description: 'Full URL with https://.', required: false }),
+    twitter: Property.ShortText({ displayName: 'Twitter URL', description: 'Full URL with https://.', required: false }),
+    instagram: Property.ShortText({ displayName: 'Instagram URL', description: 'Full URL with https://.', required: false }),
     fieldsToClear: Property.StaticMultiSelectDropdown({
       displayName: 'Fields to Clear',
       description: 'Blank these fields. A field cannot be both set and cleared.',

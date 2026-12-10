@@ -14,10 +14,12 @@ interface NotFoundPageProps {
 }
 
 const NotFoundPage: React.FC<NotFoundPageProps> = ({
-  title = 'Oops! Page Not Found',
-  description = "The page you're looking for isn't here. Want to try going back home?",
+  title = t('Oops! Page Not Found'),
+  description = t(
+    "The page you're looking for isn't here. Want to try going back home?",
+  ),
   showHomeButton = true,
-  buttonText = 'Go Home',
+  buttonText = t('Go Home'),
   icon: Icon = SearchX,
 }) => {
   return (
@@ -30,14 +32,14 @@ const NotFoundPage: React.FC<NotFoundPageProps> = ({
           className="mb-4 text-3xl font-semibold tracking-tight text-gray-12"
           data-testid="not-found-title"
         >
-          {t(title)}
+          {title}
         </p>
 
-        <p className="mb-4 text-lg font-light text-gray-12">{t(description)}</p>
+        <p className="mb-4 text-lg font-light text-gray-12">{description}</p>
         {showHomeButton && (
           <Link to="/">
             <Button size="lg" variant={'default'}>
-              {t(buttonText)}
+              {buttonText}
             </Button>
           </Link>
         )}

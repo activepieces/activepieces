@@ -16,6 +16,8 @@
   "Tables": "表",
   "Query": "查询",
   "Arguments": "参数",
+  "Output Format": "输出格式",
+  "File Options": "文件选项",
   "SQL Query": "SQL 查询",
   "Parameters": "参数",
   "Rows": "行",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "要在数据库中创建的表格列表",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "请使用 $1, $2 等参数化查询以避免SQL 注入。",
   "Arguments to be used in the query": "要在查询中使用的参数",
+  "Return rows inline, or write them to a file (best for large results).": "以内联方式返回行，或将其写入文件（适用于大结果集）。",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "一个 JSON 对象，将每个表名映射到其行，例如 {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. 列来自行键，类型根据值检测；嵌套对象保持为一个 STRUCT 列，可使用点号表示法查询（meta.city）。每个表至少需要一行。",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "一条针对上述表的 DuckDB SQL 语句，例如 SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL。对于不是普通标识符的表名或列名，请用双引号括起来。",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "按顺序绑定到查询中 $1、$2、… 的一个 JSON 值数组，例如 [\"IN\", 10, null]。字符串、数字、布尔值或 null。",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "一个 JSON 行对象数组。可以为空。",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "标识重复项的列名，例如 [\"email\"]。留空则仅将完全相同的行视为重复项。",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "按行中的位置，保留每个重复组的第几个出现项。默认保留第一个。",
+  "Rows (default)": "行（默认）",
+  "JSON file": "JSON 文件",
+  "CSV file": "CSV 文件",
   "First": "第一个",
   "Last": "最后一个"
 }

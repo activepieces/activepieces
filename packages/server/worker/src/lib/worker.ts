@@ -7,7 +7,7 @@ import { ApEdition, ApiToWorkerContract, ConsumeJobRequest, createNotifyServer, 
 import { nanoid } from 'nanoid'
 import { io, Socket } from 'socket.io-client'
 import { createApiToWorkerHandlers } from './api-notify-service'
-import { getApiUrl, system, WorkerSystemProp } from './config/configs'
+import { getApiUrl, system, validateWorkerEnv, WorkerSystemProp } from './config/configs'
 import { logger } from './config/logger'
 import { shutdownBudget } from './config/shutdown-budget'
 import { workerSettings } from './config/worker-settings'
@@ -47,6 +47,8 @@ let sandboxInfoInterval: NodeJS.Timeout | null = null
 const SANDBOX_INFO_REFRESH_MS = 15_000
 const SERVER_PING_TIMEOUT_MS = 5_000
 const MACHINE_INFO_TIMEOUT_MS = 15_000
+const SETTINGS_ACK_TIMEOUT_MS = 15_000
+const SETTINGS_RETRY_MS = 5_000
 const POLL_LIVENESS_TIMEOUT_MS = 600_000
 const POLL_WATCHDOG_INTERVAL_MS = 30_000
 const RPC_TIMEOUT_MS = 60_000
@@ -63,6 +65,7 @@ let cacheSweepFirstRunTimeout: NodeJS.Timeout | null = null
 export const worker = {
     async start({ apiUrl, socketUrl, workerToken, withHealthServer = false }: WorkerStartParams): Promise<void> {
         stopping = false
+        validateWorkerEnv()
         versionChecker.assertReleaseReadable()
         modelCatalog.load().catch(() => undefined)
         await modelTierCatalog.warmUp()
@@ -86,8 +89,13 @@ export const worker = {
 
         socket.on('connect', async () => {
             logger.info('Connected to API server via Socket.IO')
+            const generation = connectionGeneration
+            resetPollLoopLiveness({ loopCount: 1 })
+            const settingsStored = await fetchAndStoreSettings({ sock: socket!, generation })
+            if (!settingsStored || generation !== connectionGeneration) {
+                return
+            }
             resetPollLoopLiveness({ loopCount: 0 })
-            await fetchAndStoreSettings(socket!)
             void startPollingWorkers(apiClient).catch((err) => {
                 logger.error({ error: err }, 'Polling workers crashed unexpectedly')
             })
@@ -210,11 +218,7 @@ async function startPollingWorkers(apiClient: WorkerToApiContract): Promise<void
     })
     runtime = createdRuntime
 
-    // Opt-in via AP_PREWARM_CACHE_ON_STARTUP: the warm-up resolves and compiles every enabled flow,
-    // so its startup memory/CPU spike grows with flow count and can OOM small workers on large instances.
-    // When enabled it is awaited so the health server only comes up once the cache is warm and
-    // orchestrators don't route/keep traffic on a cold worker; when disabled it is skipped entirely.
-    if (system.getBoolean(WorkerSystemProp.PREWARM_CACHE_ON_STARTUP) ?? false) {
+    if (system.getBoolean(WorkerSystemProp.ENABLE_PREWARM_PIECES) ?? false) {
         while (polling && connectionGeneration === generation && !versionChecker.connectedAppVersionIsCompatible(logger)) {
             await sleep(VERSION_MISMATCH_POLL_PAUSE_MS)
         }
@@ -440,48 +444,62 @@ export function ensurePublicApiUrl(publicUrl: string): string {
     return publicUrl + '/api/'
 }
 
-async function fetchAndStoreSettings(sock: Socket): Promise<void> {
-    const { data: request, error } = await tryCatch(buildMachineInfo)
-    if (error) {
-        logger.error({ error }, 'Failed to build machine info for settings fetch')
-        return
+async function fetchAndStoreSettings({ sock, generation }: { sock: Socket, generation: number }): Promise<boolean> {
+    while (generation === connectionGeneration) {
+        const { data: response, error } = await tryCatch(() => requestSettings({ sock, generation }))
+        if (isNil(error)) {
+            if (isNil(response)) {
+                return false
+            }
+            storeSettings(response)
+            return true
+        }
+        logger.warn({ error }, 'Settings request failed, retrying on this connection')
+        await sleep(SETTINGS_RETRY_MS)
     }
-    return new Promise<void>((resolve) => {
-        sock.emit(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request, (response: WorkerSettingsResponse) => {
-            const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
-            if (!isNil(localExecutionMode)) {
-                response.EXECUTION_MODE = localExecutionMode
+    return false
+}
+
+async function requestSettings({ sock, generation }: { sock: Socket, generation: number }): Promise<WorkerSettingsResponse | null> {
+    const request = await buildMachineInfo()
+    if (generation !== connectionGeneration) {
+        return null
+    }
+    return sock.timeout(SETTINGS_ACK_TIMEOUT_MS).emitWithAck(WebsocketServerEvent.FETCH_WORKER_SETTINGS, request)
+}
+
+function storeSettings(response: WorkerSettingsResponse): void {
+    const localExecutionMode = system.get(WorkerSystemProp.EXECUTION_MODE)
+    if (!isNil(localExecutionMode)) {
+        response.EXECUTION_MODE = localExecutionMode
+    }
+    const localSandboxMemoryLimit = system.get(WorkerSystemProp.SANDBOX_MEMORY_LIMIT)
+    if (!isNil(localSandboxMemoryLimit) && localSandboxMemoryLimit !== '') {
+        if (!/^[1-9]\d*$/.test(localSandboxMemoryLimit)) {
+            throw new Error(`AP_SANDBOX_MEMORY_LIMIT must be a positive integer in KB. Got: ${localSandboxMemoryLimit}`)
+        }
+        response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
+    }
+    const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
+    if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
+        throw new Error(`AP_RECYCLE_SANDBOX_AT must be an integer percentage from 1 to 100. Got: ${recycleSandboxAt}`)
+    }
+    const workerGroupId = system.get(WorkerSystemProp.WORKER_GROUP_ID)
+    if (!isNil(workerGroupId)) {
+        if (response.EDITION === ApEdition.CLOUD) {
+            const processSandboxedModes: string[] = [ExecutionMode.SANDBOX_PROCESS, ExecutionMode.SANDBOX_CODE_AND_PROCESS]
+            if (!processSandboxedModes.includes(response.EXECUTION_MODE)) {
+                throw new Error(`Worker group "${workerGroupId}" requires AP_EXECUTION_MODE to be one of: ${processSandboxedModes.join(', ')}. Got: ${response.EXECUTION_MODE}`)
             }
-            const localSandboxMemoryLimit = system.get(WorkerSystemProp.SANDBOX_MEMORY_LIMIT)
-            if (!isNil(localSandboxMemoryLimit) && localSandboxMemoryLimit !== '') {
-                if (!/^[1-9]\d*$/.test(localSandboxMemoryLimit)) {
-                    throw new Error(`AP_SANDBOX_MEMORY_LIMIT must be a positive integer in KB. Got: ${localSandboxMemoryLimit}`)
-                }
-                response.SANDBOX_MEMORY_LIMIT = localSandboxMemoryLimit
-            }
-            const recycleSandboxAt = system.get(WorkerSystemProp.RECYCLE_SANDBOX_AT)
-            if (!isNil(recycleSandboxAt) && recycleSandboxAt !== '' && !/^([1-9]\d?|100)$/.test(recycleSandboxAt)) {
-                throw new Error(`AP_RECYCLE_SANDBOX_AT must be an integer percentage from 1 to 100. Got: ${recycleSandboxAt}`)
-            }
-            const workerGroupId = system.get(WorkerSystemProp.WORKER_GROUP_ID)
-            if (!isNil(workerGroupId)) {
-                if (response.EDITION === ApEdition.CLOUD) {
-                    const processSandboxedModes: string[] = [ExecutionMode.SANDBOX_PROCESS, ExecutionMode.SANDBOX_CODE_AND_PROCESS]
-                    if (!processSandboxedModes.includes(response.EXECUTION_MODE)) {
-                        throw new Error(`Worker group "${workerGroupId}" requires AP_EXECUTION_MODE to be one of: ${processSandboxedModes.join(', ')}. Got: ${response.EXECUTION_MODE}`)
-                    }
-                }
-                const reuseSandbox = system.get(WorkerSystemProp.REUSE_SANDBOX)
-                if (isNil(reuseSandbox)) {
-                    throw new Error(`Worker group "${workerGroupId}" requires AP_REUSE_SANDBOX to be set (true or false)`)
-                }
-            }
-            workerSettings.set(response)
-            aiObservability.init({ enabled: response.EDITION === ApEdition.CLOUD, projectToken: response.POSTHOG_PROJECT_TOKEN ?? null })
-            logger.info({ environment: response.ENVIRONMENT, executionMode: response.EXECUTION_MODE, sandboxMemoryLimitKb: response.SANDBOX_MEMORY_LIMIT }, 'Worker settings loaded')
-            resolve()
-        })
-    })
+        }
+        const reuseSandbox = system.get(WorkerSystemProp.REUSE_SANDBOX)
+        if (isNil(reuseSandbox)) {
+            throw new Error(`Worker group "${workerGroupId}" requires AP_REUSE_SANDBOX to be set (true or false)`)
+        }
+    }
+    workerSettings.set(response)
+    aiObservability.init({ enabled: response.EDITION === ApEdition.CLOUD, projectToken: response.POSTHOG_PROJECT_TOKEN ?? null })
+    logger.info({ environment: response.ENVIRONMENT, executionMode: response.EXECUTION_MODE, sandboxMemoryLimitKb: response.SANDBOX_MEMORY_LIMIT }, 'Worker settings loaded')
 }
 
 function getWorkerProps(): WorkerProps {
@@ -701,7 +719,7 @@ function startPollWatchdog(): void {
         if (isNil(stalled)) {
             return
         }
-        logger.error({ ...stalled, loopCount: pollLoopLiveness.length }, 'Poll loop stalled — exiting so the process manager restarts a worker that can consume jobs')
+        logger.error({ ...stalled, loopCount: pollLoopLiveness.length, polling }, 'Poll loop stalled — exiting so the process manager restarts a worker that can consume jobs')
         process.exit(1)
     }, POLL_WATCHDOG_INTERVAL_MS)
     pollWatchdogInterval.unref()

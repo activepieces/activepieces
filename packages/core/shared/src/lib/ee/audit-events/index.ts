@@ -39,6 +39,7 @@ export enum ApplicationEventName {
     FOLDER_DELETED = 'folder.deleted',
     CONNECTION_UPSERTED = 'connection.upserted',
     CONNECTION_DELETED = 'connection.deleted',
+    CONNECTION_FAILED = 'connection.failed',
     AGENT_CREATED = 'agent.created',
     AGENT_UPDATED = 'agent.updated',
     AGENT_DELETED = 'agent.deleted',
@@ -52,6 +53,7 @@ export enum ApplicationEventName {
     USER_SIGNED_IN = 'user.signed.in',
     USER_PASSWORD_RESET = 'user.password.reset',
     USER_EMAIL_VERIFIED = 'user.email.verified',
+    USER_EMAIL_CHANGED = 'user.email.changed',
     USER_INVITATION_SENT = 'user.invitation.sent',
     USER_INVITATION_ACCEPTED = 'user.invitation.accepted',
     USER_INVITATION_DELETED = 'user.invitation.deleted',
@@ -73,6 +75,8 @@ export enum ApplicationEventName {
     SAML_CONNECTED = 'sso.saml.connected',
     SAML_CONNECTION_REPLACED = 'sso.saml.replaced',
     SSO_DISABLED = 'sso.saml.disabled',
+    SAML_ENABLED = 'sso.saml.enabled',
+    SAML_SETUP_REMOVED = 'sso.saml.removed',
     PROJECT_ROLE_CREATED = 'project.role.created',
     PROJECT_ROLE_DELETED = 'project.role.deleted',
     PROJECT_ROLE_UPDATED = 'project.role.updated',
@@ -118,6 +122,7 @@ export const ConnectionEvent = z.object({
     action: z.union([
         z.literal(ApplicationEventName.CONNECTION_DELETED),
         z.literal(ApplicationEventName.CONNECTION_UPSERTED),
+        z.literal(ApplicationEventName.CONNECTION_FAILED),
     ]),
     data: ConnectionEventData,
 })
@@ -136,6 +141,13 @@ export const ConnectionDeletedEvent = z.object({
     data: ConnectionEventData,
 })
 export type ConnectionDeletedEvent = z.infer<typeof ConnectionDeletedEvent>
+
+export const ConnectionFailedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.CONNECTION_FAILED),
+    data: ConnectionEventData,
+})
+export type ConnectionFailedEvent = z.infer<typeof ConnectionFailedEvent>
 
 const AgentEventData = z.object({
     agent: z.object({
@@ -517,6 +529,16 @@ export const UserEmailVerifiedEvent = z.object({
 })
 export type UserEmailVerifiedEvent = z.infer<typeof UserEmailVerifiedEvent>
 
+export const UserEmailChangedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.USER_EMAIL_CHANGED),
+    data: AuthenticationEventData.extend({
+        previousEmail: z.string(),
+        newEmail: z.string(),
+    }),
+})
+export type UserEmailChangedEvent = z.infer<typeof UserEmailChangedEvent>
+
 export const SignUpEvent = z.object({
     ...BaseAuditEventProps,
     action: z.literal(ApplicationEventName.USER_SIGNED_UP),
@@ -571,6 +593,8 @@ export const AuthenticationSettingEvent = z.object({
         z.literal(ApplicationEventName.SAML_CONNECTED),
         z.literal(ApplicationEventName.SAML_CONNECTION_REPLACED),
         z.literal(ApplicationEventName.SSO_DISABLED),
+        z.literal(ApplicationEventName.SAML_ENABLED),
+        z.literal(ApplicationEventName.SAML_SETUP_REMOVED),
     ]),
     data: z.object({}),
 })
@@ -774,6 +798,7 @@ export const ApplicationEvent = z.union([
     FlowRunEvent,
     AuthenticationEvent,
     UserSignedInEvent,
+    UserEmailChangedEvent,
     FolderEvent,
     SignUpEvent,
     SigningKeyEvent,
@@ -836,6 +861,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `${event.data.connection.displayName} (${event.data.connection.externalId}) is updated`
         case ApplicationEventName.CONNECTION_DELETED:
             return `${event.data.connection.displayName} (${event.data.connection.externalId}) is deleted`
+        case ApplicationEventName.CONNECTION_FAILED:
+            return `${event.data.connection.displayName} (${event.data.connection.externalId}) failed and needs to be reconnected`
         case ApplicationEventName.AGENT_CREATED:
             return `Agent ${event.data.agent.displayName} is created`
         case ApplicationEventName.AGENT_UPDATED:
@@ -866,6 +893,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `User ${event.userEmail} reset password`
         case ApplicationEventName.USER_EMAIL_VERIFIED:
             return `User ${event.userEmail} verified email`
+        case ApplicationEventName.USER_EMAIL_CHANGED:
+            return `User changed their email from ${event.data.previousEmail} to ${event.data.newEmail}`
         case ApplicationEventName.USER_SIGNED_UP:
             return summarizeSignUp(event)
         case ApplicationEventName.SIGNING_KEY_CREATED:
@@ -907,7 +936,11 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
         case ApplicationEventName.SAML_CONNECTION_REPLACED:
             return 'SAML identity provider connection replaced'
         case ApplicationEventName.SSO_DISABLED:
-            return 'Single sign-on disabled'
+            return 'Single sign-on turned off'
+        case ApplicationEventName.SAML_ENABLED:
+            return 'Single sign-on turned on'
+        case ApplicationEventName.SAML_SETUP_REMOVED:
+            return 'SAML setup deleted'
         case ApplicationEventName.USER_INVITATION_SENT:
             return `Invited ${event.data.invitation.email}`
         case ApplicationEventName.USER_INVITATION_ACCEPTED:

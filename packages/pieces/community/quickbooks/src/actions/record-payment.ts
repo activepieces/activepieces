@@ -9,16 +9,40 @@ export const recordPaymentAction = createAction({
 	name: 'record_payment',
 	classification: 'WRITE',
 	displayName: 'Record Payment',
-	description: 'Records a customer payment in QuickBooks, optionally applying it to invoices.',
+	description: 'Records a customer payment, optionally applied to invoices.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Record a payment received from a customer for a given total amount. Optionally apply the payment to one or more specific invoices by their transaction Id, set the deposit-to account, payment date, and reference number. If no invoices are specified, QuickBooks leaves the amount unapplied. Not idempotent: each call creates a new payment, so guard against duplicates.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'payment',
+			display: 'section',
+			label: 'Payment',
+			icon: 'user',
+			props: ['customerRef', 'totalAmount'],
+		},
+		{
+			key: 'apply',
+			display: 'section',
+			label: 'Applied To',
+			icon: 'file',
+			props: ['lineItems'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Details',
+			icon: 'calendar',
+			props: ['txnDate', 'paymentRefNum', 'depositToAccountId', 'privateNote'],
+		},
+	],
 	props: {
 		customerRef: Property.Dropdown({
 			auth: quickbooksAuth,
 			displayName: 'Customer',
+			description: 'The customer who paid.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -32,7 +56,6 @@ export const recordPaymentAction = createAction({
 				const { access_token, props } = auth as OAuth2PropertyValue;
 				const companyId = props?.['companyId'];
 				const query = `SELECT Id, DisplayName FROM Customer STARTPOSITION 1 MAXRESULTS 1000`;
-				// https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/customer#query-a-customer
 				const response = await quickbooksQuery<QuickbooksEntityResponse<QuickbooksCustomer>>({
 					accessToken: access_token,
 					companyId,
@@ -59,18 +82,17 @@ export const recordPaymentAction = createAction({
 		}),
 		totalAmount: Property.Number({
 			displayName: 'Total Amount',
-			description: 'The total amount of the payment received.',
+			description: 'The full amount received.',
 			required: true,
 		}),
 		lineItems: Property.Array({
 			displayName: 'Apply to Invoices',
-			description:
-				'Optional. Apply this payment to specific invoices. Leave empty to keep the amount unapplied.',
+			description: 'Empty: the payment stays unapplied.',
 			required: false,
 			properties: {
 				invoiceId: Property.ShortText({
 					displayName: 'Invoice ID',
-					description: 'The transaction Id of the invoice to apply the payment to.',
+					description: "The invoice's ID, as returned by Find Invoice.",
 					required: true,
 				}),
 				amount: Property.Number({
@@ -82,22 +104,25 @@ export const recordPaymentAction = createAction({
 		}),
 		depositToAccountId: Property.ShortText({
 			displayName: 'Deposit To Account ID',
-			description:
-				'Optional. The account to deposit the payment into. Defaults to Undeposited Funds if empty.',
+			description: 'Empty: Undeposited Funds. Find Account returns account IDs.',
+			placeholder: '35',
 			required: false,
 		}),
 		txnDate: Property.DateTime({
 			displayName: 'Payment Date',
-			description: 'The date the payment was received. Defaults to today if empty.',
+			description: 'Empty: today.',
 			required: false,
+			width: 'half',
 		}),
 		paymentRefNum: Property.ShortText({
 			displayName: 'Reference Number',
-			description: 'Optional reference number for the payment (e.g. check number).',
+			description: 'Such as a check number.',
+			placeholder: '1045',
 			required: false,
+			width: 'half',
 		}),
 		privateNote: Property.LongText({
-			displayName: 'Memo (Private Note)',
+			displayName: 'Private Memo',
 			description: 'Internal note about the payment.',
 			required: false,
 		}),

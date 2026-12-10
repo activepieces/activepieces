@@ -9,7 +9,7 @@ export const listChannelCategoriesAction = createAction({
   name: 'heartbeat_list_channel_categories',
   classification: 'SEARCH',
   displayName: 'List Channel Categories',
-  description: 'Lists the channel categories (sidebar sections).',
+  description: 'Lists the channel categories in the sidebar.',
   audience: 'both',
   aiMetadata: {
     description: 'Lists every channel category (sidebar section) with ID and name. Use to get the category ID that Create Channel requires. Read-only and idempotent.',

@@ -9,7 +9,7 @@ export const completeTaskAction = createAction({
 	name: 'complete_task',
 	classification: 'WRITE',
 	displayName: 'Complete Task',
-	description: 'Marks an existing task as completed.',
+	description: 'Marks a task as completed.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -19,11 +19,12 @@ export const completeTaskAction = createAction({
 	props: {
 		projectId: projectId({
 			displayName: 'List',
+			description: 'The list that holds the task.',
 			required: true,
 		}),
 		taskId: taskId({
-			displayName: 'Task ID',
-			description: 'The ID of the task to complete.',
+			displayName: 'Task',
+			description: 'Shows the open tasks in the chosen list.',
 			required: true,
 		}),
 	},

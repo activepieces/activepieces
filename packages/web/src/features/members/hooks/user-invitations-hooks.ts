@@ -22,18 +22,22 @@ export const userInvitationsHooks = {
       retry: false,
     });
   },
-  useInvitations: () => {
+  useInvitations: ({ projectId }: { projectId: string | null }) => {
     const query = useQuery<UserInvitation[]>({
       queryFn: () => {
+        if (isNil(projectId)) {
+          return [];
+        }
         return userInvitationApi
           .list({
             type: InvitationType.PROJECT,
+            projectId,
             cursor: undefined,
             limit: 100,
           })
           .then((res) => res.data);
       },
-      queryKey: [userInvitationsQueryKey],
+      queryKey: [userInvitationsQueryKey, 'project', projectId],
       staleTime: 0,
     });
     return {

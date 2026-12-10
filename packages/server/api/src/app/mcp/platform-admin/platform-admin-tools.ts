@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { isNil, isObject, tryCatchSync } from '@activepieces/core-utils'
+import { AdminChangeSummary, adminChangeText, ErrorCode, isNil, isObject, tryCatchSync } from '@activepieces/core-utils'
 import { McpToolDefinition, McpToolResult } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
+import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { mcpUtils } from '../tools/mcp-utils'
+import { ADMIN_CHANGE_REFUSED } from './admin-change/admin-change-kit'
 import { platformAdminApi, PlatformAdminCallParams } from './platform-admin-api'
 
 export function platformAdminTools({ userId, log }: { userId: string, log: FastifyBaseLogger }): McpToolDefinition[] {
@@ -64,13 +66,40 @@ function readPlatformDoc(doc: string): PlatformDoc {
 }
 
 async function callEndpoint(params: PlatformAdminCallParams): Promise<McpToolResult> {
-    const result = await platformAdminApi.call(params)
+    return toToolResult({ params, result: await platformAdminApi.call(params) })
+}
+
+async function describePlatformWrite({ userId, toolInput, log }: { userId: string, toolInput: unknown, log: FastifyBaseLogger }): Promise<{ summary: AdminChangeSummary } | { refusal: McpToolResult }> {
+    const parsed = writeInput.safeParse(toolInput)
+    if (!parsed.success) {
+        return { refusal: { content: [{ type: 'text', text: `Invalid input for tool ${PLATFORM_WRITE_TOOL_NAME}: ${parsed.error.message}` }], isError: true } }
+    }
+    const params = { userId, ...parsed.data, log }
+    const result = await platformAdminApi.call({ ...params, describe: true })
+    const summary = result.statusCode === 200 ? AdminChangeSummary.safeParse(tryCatchSync((): unknown => JSON.parse(result.body)).data) : undefined
+    return summary?.success ? { summary: summary.data } : { refusal: toToolResult({ params, ...refusalOf(result) }) }
+}
+
+function refusalOf(result: CallResult): { result: CallResult, hint: string } {
+    const json = jsonOf(result.body)
+    if (result.statusCode === StatusCodes.PAYMENT_REQUIRED) {
+        return { result: { ...result, body: JSON.stringify({ ...json, blocked: { key: adminChangeText.blockedByPlan } }) }, hint: '' }
+    }
+    return { result, hint: json.code === ErrorCode.VALIDATION ? '\n\nChange the request to fix this and retry once. If it can\'t be fixed, tell the user why.' : '' }
+}
+
+function jsonOf(body: string): Record<string, unknown> {
+    const parsed: unknown = tryCatchSync((): unknown => JSON.parse(body)).data
+    return isObject(parsed) ? parsed : {}
+}
+
+function toToolResult({ params, result, hint = '' }: { params: PlatformAdminCallParams, result: CallResult, hint?: string }): McpToolResult {
     const route = platformAdminApi.exposedRoutes().find(({ method, url }) => method === params.method && url === result.route)
-    const schemaHint = result.statusCode === 400 && !isNil(route)
+    const schemaHint = result.statusCode === 400 && !isNil(route) && jsonOf(result.body).code !== ADMIN_CHANGE_REFUSED
         ? `\n\nFix the request to match this schema and retry once:\n${JSON.stringify(route.schema)}`
         : ''
     const body = isNil(route) ? result.body : redact({ body: result.body, paths: route.redact })
-    const text = `HTTP ${result.statusCode}\n${mcpUtils.truncate(body, MAX_RESPONSE_CHARS)}${schemaHint}`
+    const text = `HTTP ${result.statusCode}\n${mcpUtils.truncate(body, MAX_RESPONSE_CHARS)}${schemaHint}${hint}`
     return { content: [{ type: 'text', text }], ...(result.statusCode >= 400 ? { isError: true } : {}) }
 }
 
@@ -97,7 +126,7 @@ function withoutPath({ value, keys }: { value: unknown, keys: string[] }): unkno
 }
 
 function renderPageIndex(): string {
-    const lines = pageDocs().map((doc) => {
+    const lines = platformAdminApi.docs().map((doc) => {
         const { title, description } = readPlatformDoc(doc)
         return `- ${doc}: ${title}. ${description}`
     })
@@ -105,7 +134,7 @@ function renderPageIndex(): string {
 }
 
 function renderPage(page: string): string {
-    if (!pageDocs().includes(page)) {
+    if (!platformAdminApi.docs().includes(page)) {
         return `Unknown page "${page}". Call ap_platform_guide without a page to list them.`
     }
     const { title, body } = readPlatformDoc(page)
@@ -121,10 +150,6 @@ function describeEndpoint({ method, url, schema, writableFields }: { method: str
         return line
     }
     return `${line} Only these fields may be sent: ${writableFields.length === 0 ? 'none' : writableFields.join(', ')}.`
-}
-
-function pageDocs(): string[] {
-    return [...new Set(platformAdminApi.exposedRoutes().map((route) => route.doc))].sort()
 }
 
 function frontmatterField({ frontmatter, key }: { frontmatter: string, key: string }): string | undefined {
@@ -159,6 +184,10 @@ const writeInput = readInput.extend({
 const PLATFORM_GUIDE_TOOL_NAME = 'ap_platform_guide'
 const PLATFORM_READ_TOOL_NAME = 'ap_platform_read'
 export const PLATFORM_WRITE_TOOL_NAME = 'ap_platform_write'
+
+export const platformAdminWrites = { describe: describePlatformWrite }
+
+type CallResult = Awaited<ReturnType<typeof platformAdminApi.call>>
 
 type PlatformDoc = {
     title: string

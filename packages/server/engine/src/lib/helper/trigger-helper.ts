@@ -6,7 +6,7 @@ import { EngineConstants, ResolvedExecuteTriggerOperation } from '../handler/con
 import { FlowExecutorContext } from '../handler/context/flow-execution-context'
 import { createFileUploader } from '../piece-context/file-uploader'
 import { createFlowsContext } from '../piece-context/flows'
-import { createContextStore } from '../piece-context/store'
+import { createContextStore, createInMemoryStore } from '../piece-context/store'
 import { utils } from '../utils'
 import { propsProcessor } from '../variables/props-processor'
 import { createPropsResolver } from '../variables/props-resolver'
@@ -192,6 +192,7 @@ export const triggerHelper = {
             case TriggerHookType.TEST: {
                 const { data: testResponse, error: testResponseError } = await utils.tryCatchAndThrowOnEngineError(() => pieceTrigger.test({
                     ...context,
+                    store: createInMemoryStore({ flowId: params.flowVersion.flowId }),
                     files: createFileUploader({
                         apiUrl: constants.internalApiUrl,
                         engineToken: params.engineToken!,

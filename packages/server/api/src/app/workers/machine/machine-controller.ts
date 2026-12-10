@@ -1,7 +1,8 @@
-import { isNil } from '@activepieces/core-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
 import { ApEdition, createRpcServer, PrincipalType, WebsocketServerEvent, WorkerMachineHealthcheckRequest, WorkerToApiContract } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
+import { Socket } from 'socket.io'
 import { z } from 'zod'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
 import { websocketService } from '../../core/websockets.service'
@@ -14,6 +15,8 @@ import { createHandlers } from '../rpc/worker-rpc-service'
 import { workerGroupQueues } from '../worker-groups/worker-group-queues'
 import { machineService } from './machine-service'
 import { sandboxPrometheusMetrics } from './sandbox-prometheus-metrics'
+
+const socketsWithRpcServer = new WeakSet<Socket>()
 
 export const workerMachineController: FastifyPluginAsyncZod = async (app) => {
     app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/workers'))
@@ -32,9 +35,16 @@ export const workerMachineController: FastifyPluginAsyncZod = async (app) => {
                 value: typeof rawWorkerGroupValue === 'string' ? rawWorkerGroupValue : undefined,
                 scope,
             })
-            const response = await machineService(app.log).onConnection(request, assignment)
-            callback?.(response)
-            createRpcServer<WorkerToApiContract>(socket, createHandlers(app.log, assignment, socket), app.log)
+            const settings = await machineService(app.log).getSettings()
+            if (!socketsWithRpcServer.has(socket)) {
+                socketsWithRpcServer.add(socket)
+                createRpcServer<WorkerToApiContract>(socket, createHandlers(app.log, assignment, socket), app.log)
+            }
+            callback?.(settings)
+            const { error } = await tryCatch(() => machineService(app.log).onConnection(request, assignment))
+            if (error) {
+                app.log.error({ error, worker: { id: request.workerId } }, '[workerMachineController#fetchWorkerSettings] Failed to register the worker; its next poll registers it again')
+            }
         }
     })
 

@@ -16,6 +16,11 @@ export const listSubscribersAction = createAction({
       'Lists subscribers of a Drip account one page at a time, optionally only those with at least one of the given tags, a status (active by default, unsubscribed, undeliverable or all) or created within a date range. Use to find contacts in a segment; pass the next page number while hasMore is true. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['status', 'tags'] },
+    { key: 'created', display: 'section', label: 'Created Between', icon: 'calendar', props: ['subscribedAfter', 'subscribedBefore'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['page', 'perPage'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
     status: Property.StaticDropdown({
@@ -33,9 +38,9 @@ export const listSubscribersAction = createAction({
         ],
       },
     }),
-    tags: dripProps.tags({ displayName: 'Has Any of These Tags', description: 'Only return subscribers with at least one of these tags.' }),
-    subscribedAfter: Property.DateTime({ displayName: 'Created After', description: 'Only subscribers created after this date-time (ISO-8601).', required: false }),
-    subscribedBefore: Property.DateTime({ displayName: 'Created Before', description: 'Only subscribers created before this date-time (ISO-8601).', required: false }),
+    tags: dripProps.tags({ displayName: 'Tagged With', description: 'Subscribers with at least one of these tags.' }),
+    subscribedAfter: Property.DateTime({ displayName: 'Created After', required: false, width: 'half' }),
+    subscribedBefore: Property.DateTime({ displayName: 'Created Before', required: false, width: 'half' }),
     page: dripProps.page(),
     perPage: dripProps.perPage({ max: 1000 }),
   },

@@ -86,7 +86,7 @@ interface ZendeskGroupsResponse {
 export const ticketIdDropdown =  Property.Dropdown({
   auth: zendeskAuth,
   displayName: 'Ticket',
-  description: 'Select the ticket to work with',
+  description: 'Your 100 most recently updated tickets.',
   required: true,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -101,7 +101,7 @@ export const ticketIdDropdown =  Property.Dropdown({
 
     try {
       const response = await httpClient.sendRequest<ZendeskTicketsResponse>({
-        url: `${getZendeskBaseUrl(auth)}/tickets.json?per_page=100`,
+        url: `${getZendeskBaseUrl(auth)}/tickets.json?per_page=100&sort_by=updated_at&sort_order=desc`,
         method: HttpMethod.GET,
         authentication: getZendeskAuthentication(auth),
       });
@@ -129,61 +129,62 @@ export const ticketIdDropdown =  Property.Dropdown({
   },
 });
 
-export const organizationIdDropdown =  Property.Dropdown({
-auth: zendeskAuth,
+export function organizationIdDropdown<R extends boolean>({ required }: { required: R }) {
+  return Property.Dropdown<string, R, typeof zendeskAuth>({
+    auth: zendeskAuth,
+    displayName: 'Organization',
+    description: 'Lists up to 100 organizations.',
+    required,
+    refreshers: ['auth'],
+    options: async (propsValue) => {
+      const auth = propsValue.auth;
+      if (!auth) {
+        return {
+          disabled: true,
+          options: [],
+          placeholder: 'Connect your Zendesk account first',
+        };
+      }
 
-  displayName: 'Organization',
-  description: 'Select the organization to work with',
-  required: true,
-  refreshers: ['auth'],
-  options: async (propsValue) => {
-    const auth = propsValue.auth;
-    if (!auth) {
-      return {
-        disabled: true,
-        options: [],
-        placeholder: 'Connect your Zendesk account first',
-      };
-    }
+      try {
+        const response =
+          await httpClient.sendRequest<ZendeskOrganizationsResponse>({
+            url: `${getZendeskBaseUrl(auth)}/organizations.json?per_page=100`,
+            method: HttpMethod.GET,
+            authentication: getZendeskAuthentication(auth),
+          });
 
-    try {
-      const response =
-        await httpClient.sendRequest<ZendeskOrganizationsResponse>({
-          url: `${getZendeskBaseUrl(auth)}/organizations.json?per_page=100`,
-          method: HttpMethod.GET,
-          authentication: getZendeskAuthentication(auth),
-        });
+        const organizations = response.body.organizations;
 
-      const organizations = response.body.organizations;
-
-      return {
-        disabled: false,
-        options: organizations.map((org) => ({
-          label: `${org.name} (ID: ${org.id})`,
-          value: org.id.toString(),
-        })),
-        placeholder:
-          organizations.length === 0
-            ? 'No organizations available'
-            : 'Select an organization',
-      };
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      return {
-        disabled: true,
-        options: [],
-        placeholder: `Error loading organizations: ${errorMessage}`,
-      };
-    }
-  },
-});
+        return {
+          disabled: false,
+          options: organizations.map((org) => ({
+            label: `${org.name} (ID: ${org.id})`,
+            value: org.id.toString(),
+          })),
+          placeholder:
+            organizations.length === 0
+              ? 'No organizations available'
+              : 'Select an organization',
+        };
+      } catch (error: unknown) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        return {
+          disabled: true,
+          options: [],
+          placeholder: `Error loading organizations: ${errorMessage}`,
+        };
+      }
+    },
+  });
+}
 
 export const userIdDropdown =  Property.Dropdown({
 auth: zendeskAuth,
 
   displayName: 'User',
-  description: 'Select the user to work with',
+  description: 'Lists up to 100 users.',
   required: true,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -232,7 +233,7 @@ export const brandIdDropdown =  Property.Dropdown({
 auth: zendeskAuth,
 
   displayName: 'Brand',
-  description: 'Select the brand to work with',
+  description: 'Only active brands are listed.',
   required: false,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -252,18 +253,16 @@ auth: zendeskAuth,
         authentication: getZendeskAuthentication(auth),
       });
 
-      const brands = response.body.brands;
+      const brands = response.body.brands.filter((brand) => brand.active);
 
       return {
         disabled: false,
-        options: brands
-          .filter((brand) => brand.active)
-          .map((brand) => ({
-            label: `${brand.name}${brand.default ? ' (Default)' : ''} - ${
-              brand.subdomain
-            }`,
-            value: brand.id.toString(),
-          })),
+        options: brands.map((brand) => ({
+          label: `${brand.name}${brand.default ? ' (Default)' : ''} - ${
+            brand.subdomain
+          }`,
+          value: brand.id.toString(),
+        })),
         placeholder:
           brands.length === 0 ? 'No brands available' : 'Select a brand',
       };
@@ -283,7 +282,7 @@ export const problemTicketIdDropdown =  Property.Dropdown({
 auth: zendeskAuth,
 
   displayName: 'Problem Ticket',
-  description: 'Select the problem ticket this ticket is an incident of',
+  description: 'Links this ticket as an incident of a problem ticket.',
   required: false,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -298,16 +297,12 @@ auth: zendeskAuth,
 
     try {
       const response = await httpClient.sendRequest<ZendeskTicketsResponse>({
-        url: `${getZendeskBaseUrl(auth)}/tickets.json?per_page=100`,
+        url: `${getZendeskBaseUrl(auth)}/problems.json?per_page=100`,
         method: HttpMethod.GET,
         authentication: getZendeskAuthentication(auth),
       });
 
-      const tickets = response.body.tickets;
-
-      const problemTickets = tickets.filter(
-        (ticket) => ticket.type === 'problem'
-      );
+      const problemTickets = response.body.tickets;
 
       return {
         disabled: false,
@@ -336,7 +331,7 @@ export const customRoleIdDropdown =  Property.Dropdown({
 auth: zendeskAuth,
 
   displayName: 'Custom Role',
-  description: 'Select the custom role for the agent',
+  description: 'Makes the user an Agent. Ignored for Admin and End User.',
   required: false,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -382,7 +377,7 @@ auth: zendeskAuth,
 export const agentBrandIdDropdown = Property.MultiSelectDropdown({
   auth: zendeskAuth,
   displayName: 'Agent Brand Access',
-  description: 'Select the brands that the agent can access (for agents only)',
+  description: 'Brands this agent can work in. Agents only.',
   required: false,
   refreshers: ['auth'],
   options: async (propsValue) => {
@@ -402,16 +397,14 @@ export const agentBrandIdDropdown = Property.MultiSelectDropdown({
         authentication: getZendeskAuthentication(auth),
       });
 
-      const brands = response.body.brands;
+      const brands = response.body.brands.filter((brand) => brand.active);
 
       return {
         disabled: false,
-        options: brands
-          .filter((brand) => brand.active) // Only show active brands
-          .map((brand) => ({
-            label: `${brand.name}${brand.default ? ' (Default)' : ''} - ${brand.subdomain}`,
-            value: brand.id.toString(),
-          })),
+        options: brands.map((brand) => ({
+          label: `${brand.name}${brand.default ? ' (Default)' : ''} - ${brand.subdomain}`,
+          value: brand.id.toString(),
+        })),
         placeholder:
           brands.length === 0 ? 'No brands available' : 'Select brands for agent access',
       };
@@ -430,7 +423,7 @@ export const agentBrandIdDropdown = Property.MultiSelectDropdown({
 export const userFieldsDynamicProp = Property.DynamicProperties({
   auth: zendeskAuth,
   displayName: 'User Fields',
-  description: 'Custom user field values.',
+  description: 'Values for your custom user fields.',
   required: false,
   refreshers: ['auth'],
   props: async ({ auth }) => {
@@ -554,7 +547,7 @@ export const groupIdDropdown =  Property.Dropdown({
 auth: zendeskAuth,
 
   displayName: 'Group',
-  description: 'Select the group to assign',
+  description: 'Lists up to 100 groups.',
   required: false,
   refreshers: ['auth'],
   options: async (propsValue) => {
