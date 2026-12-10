@@ -57,7 +57,7 @@ export const publicRoutes = [
   {
     path: '/forms/:flowId',
     element: (
-      <PageTitle title="Forms">
+      <PageTitle title="Form">
         <SuspenseWrapper>
           <FormPage />
         </SuspenseWrapper>
@@ -67,7 +67,7 @@ export const publicRoutes = [
   {
     path: '/chats/:flowId',
     element: (
-      <PageTitle title="Chats">
+      <PageTitle title="Chat">
         <SuspenseWrapper>
           <ChatPage />
         </SuspenseWrapper>
@@ -89,7 +89,7 @@ export const publicRoutes = [
   {
     path: '/404',
     element: (
-      <PageTitle title="Not Found">
+      <PageTitle title="Page not found">
         <NotFoundPage />
       </PageTitle>
     ),

@@ -1,12 +1,13 @@
-import { FullLogo } from '@/components/custom/full-logo';
-import { ChangePasswordForm } from '@/features/authentication';
+import { t } from 'i18next';
+
+import { AuthCard, AuthLogo, ChangePasswordForm } from '@/features/authentication';
 
 const ChangePasswordPage = () => {
   return (
-    <div className="mx-auto flex h-screen flex-col items-center justify-center gap-2">
-      <FullLogo />
+    <AuthCard label={t('Set a new password')}>
+      <AuthLogo />
       <ChangePasswordForm />
-    </div>
+    </AuthCard>
   );
 };
 

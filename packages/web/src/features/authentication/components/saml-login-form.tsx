@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ArrowLeft } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import {
   Form,
+  FormControl,
   FormField,
   FormItem,
   FormLabel,
@@ -21,32 +21,18 @@ import { formatUtils } from '@/lib/format-utils';
 import { useStartSamlLogin } from '../hooks/use-start-saml-login';
 import { captchaUtils } from '../utils/captcha-utils';
 
+import { AuthFormError } from './auth-card';
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 
-const FormValues = z.object({
-  email: z.string().regex(formatUtils.emailRegex, t('Email is invalid')),
-});
-
-type FormValues = z.infer<typeof FormValues>;
-
-type SamlLoginFormProps = {
-  onBack: () => void;
-  // The auth card supplies its own back affordance, so it opts out of this
-  // one rather than showing two.
-  showBackButton?: boolean;
-};
-
-export const SamlLoginForm = ({
-  onBack,
-  showBackButton = true,
-}: SamlLoginFormProps) => {
+export const SamlLoginForm = () => {
   const startSamlLogin = useStartSamlLogin();
   const captcha = useCaptcha({ surface: 'saml-discover' });
   const form = useForm<FormValues>({
     resolver: zodResolver(FormValues),
     defaultValues: { email: '' },
-    mode: 'onChange',
+    mode: 'onSubmit',
+    reValidateMode: 'onChange',
   });
 
   const { mutate, isPending } = useMutation({
@@ -57,7 +43,11 @@ export const SamlLoginForm = ({
         captchaToken: values.captchaToken,
       });
       if (!platformId) {
-        throw new Error(t('No SAML provider found for this domain'));
+        throw new Error(
+          t(
+            'No SSO is set up for this email domain. Check the address or use another sign-in method.',
+          ),
+        );
       }
       startSamlLogin({ platformId });
     },
@@ -70,7 +60,9 @@ export const SamlLoginForm = ({
         return;
       }
       const message =
-        error instanceof Error ? error.message : t('Sign-in failed');
+        error instanceof Error && !api.isError(error)
+          ? error.message
+          : t("Couldn't complete that. Try again in a moment.");
       form.setError('root.serverError', { type: 'manual', message });
     },
   });
@@ -79,49 +71,55 @@ export const SamlLoginForm = ({
     <Form {...form}>
       <form
         className="flex flex-col gap-4"
+        noValidate
         onSubmit={form.handleSubmit((data) => {
           form.clearErrors('root.serverError');
           mutate({ ...data, captchaToken: captcha.take() });
         })}
       >
-        <p className="text-sm text-gray-11">
-          {t('Enter your email to be redirected to your SAML provider.')}
-        </p>
         <FormField
           name="email"
+          control={form.control}
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel>{t('Email')}</FormLabel>
-              <Input
-                {...field}
-                type="text"
-                placeholder="jdoe@acme.com"
-                autoFocus
-              />
+            <FormItem className="flex flex-col gap-2 space-y-0">
+              <FormLabel>{t('Work email')}</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder={t('name@work.com')}
+                  autoFocus
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        {form.formState.errors.root?.serverError && (
-          <FormMessage>
-            {form.formState.errors.root.serverError.message}
-          </FormMessage>
-        )}
+        <AuthFormError
+          message={form.formState.errors.root?.serverError?.message}
+        />
         <TurnstileWidget {...captcha.widgetProps} />
         <Button
           type="submit"
+          size="lg"
+          className="w-full"
           loading={isPending}
-          disabled={!form.formState.isValid || captcha.blocked}
+          disabled={captcha.blocked}
         >
           {t('Continue')}
         </Button>
-        {showBackButton && (
-          <Button variant="ghost" type="button" onClick={onBack}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('Back to sign in')}
-          </Button>
-        )}
       </form>
     </Form>
   );
 };
+
+const FormValues = z.object({
+  email: z
+    .string()
+    .trim()
+    .regex(formatUtils.emailRegex, 'Enter an email address like name@work.com.'),
+});
+
+type FormValues = z.infer<typeof FormValues>;

@@ -6,11 +6,13 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { t } from 'i18next';
+import { MessageSquareOff } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { useEffect, useRef, useState } from 'react';
 
 import { ChatDrawerSource } from '@/app/builder/types';
 import { LoadingScreen } from '@/components/custom/loading-screen';
+import { Button } from '@/components/ui/button';
 import {
   ChatInput,
   ChatMessage,
@@ -279,10 +281,16 @@ export function FlowChat({
 export const ChatNotFound = () => {
   return (
     <NotFoundPage
-      title={t("Hmm... this chat isn't here")}
+      icon={MessageSquareOff}
+      title={t("This chat isn't available")}
       description={t(
-        "The chat you're looking for isn't here or maybe hasn't been published by the owner yet",
+        "It may not be published yet, or it was removed. Ask the person who shared it for a new link.",
       )}
+      actions={
+        <Button size="lg" variant="outline" onClick={() => window.location.reload()}>
+          {t('Try again')}
+        </Button>
+      }
     />
   );
 };

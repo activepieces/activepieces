@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { CircleAlert } from 'lucide-react';
 import { Slot } from 'radix-ui';
 import * as React from 'react';
 import {
@@ -125,18 +126,19 @@ function FormError({
   children,
   formMessageId,
   ...props
-}: React.ComponentProps<'p'> & { formMessageId: string }) {
+}: React.ComponentProps<'p'> & { formMessageId?: string }) {
   return (
     <p
       data-slot="form-error"
       id={formMessageId}
       className={cn(
-        'text-sm font-medium text-danger-11 wrap-break-word',
+        'flex items-start gap-1.5 text-sm text-danger-11 wrap-break-word',
         className,
       )}
       {...props}
     >
-      {children}
+      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0">{children}</span>
     </p>
   );
 }

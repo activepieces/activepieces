@@ -1,101 +1,81 @@
-import { ErrorCode, isNil } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils';
 import {
   ApFlagId,
-  CreateOtpRequestBody,
   MAX_FULL_NAME_LENGTH,
-  OtpType,
   TelemetryEventName,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CircleAlert,
-  Lightbulb,
-  Mail,
-  User,
-} from 'lucide-react';
+import { Check } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Dispatch,
   SetStateAction,
   useCallback,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
 } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
-import { authenticationApi } from '@/api/authentication-api';
-import { FullLogo } from '@/components/custom/full-logo';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
 import { Button } from '@/components/ui/button';
-import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
 } from '@/components/ui/input-otp';
-import { HorizontalSeparatorWithText } from '@/components/ui/separator';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { authMutations } from '@/features/authentication/hooks/auth-hooks';
-import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { acquisitionUtils } from '@/lib/acquisition-utils';
-import { HttpError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 import { useRedirectAfterLogin } from '@/lib/navigation-utils';
-import { cn } from '@/lib/utils';
 
-import { useStartSamlLogin } from '../../hooks/use-start-saml-login';
-import { CheckEmailNote } from '../check-email-note';
+import { authErrorUtils } from '../../utils/auth-error-utils';
+import {
+  AuthBackButton,
+  AuthDivider,
+  AuthFooter,
+  AuthFormError,
+  AuthHeader,
+  AuthTextButton,
+} from '../auth-card';
+import { ResetPasswordRequest } from '../reset-password-request';
 import { SamlLoginForm } from '../saml-login-form';
 import { SignInForm } from '../sign-in-form';
 import { SignUpForm } from '../sign-up-form';
 import {
   ThirdPartyLogin,
   useShowThirdPartyProviders,
-  useThirdPartyAvailability,
 } from '../third-party-logins';
 
 import { TurnstileWidget, useTurnstileSiteKey } from './turnstile-widget';
-import { useCaptcha } from './use-captcha';
 
 const CODE_LENGTH = 6;
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-// Every title in the card shares this: Inter at 400 rather than the Sentient
-// display serif — on a signup card a headline should read as a calm, modern
-// label, not a statement that slows the eye down. 400 is the lightest weight
-// actually loaded; 300 would silently fall back and look identical.
-const AUTH_TITLE_CLASS =
-  'text-center text-2xl font-normal leading-snug tracking-tight text-balance text-gray-12';
+const VERIFIED_HOLD_MS = 1100;
 
-// Steps cross-fade instead of snapping, and the card animates to the new
-// height, so moving between email → code → password reads as one surface
-// changing rather than three separate screens.
 export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
-  // All of it lives here, not in AuthStep: the animation keys AuthStep by
-  // step, so AuthStep remounts on every transition and would drop the email
-  // captured on the way to the code screen.
-  // A stored onboarding token means the member verified their email but never
-  // gave us a name, so resume there wherever they re-enter the app.
   const [step, setStep] = useState<Step>(
     authenticationSession.isOnboarding() ? 'name' : 'method',
   );
   const [samlOpen, setSamlOpen] = useState(false);
-  // An invitation arrives as /sign-up?email=…, which that route forwards here
-  // with the search intact. The address is the invitee's, and they have no
-  // account yet, so the card opens on sign-up with the field already filled.
   const invitedEmail = useSearchParams()[0].get('email') ?? '';
   const [mode, setMode] = useState<AuthMode>(
     invitedEmail.length > 0 ? 'signup' : initialMode,
@@ -113,11 +93,6 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
       payload: { surface: 'code-request' },
     });
   }, [capture]);
-  // A token is single-use, so every request spends the one in hand and the
-  // widget has to mint the next. The widget itself lives out here rather than
-  // inside a step: asking for a code and resending one are two requests, and a
-  // widget that unmounted with the email step would leave the resend with
-  // nothing to send.
   const spendCaptcha = useCallback(() => {
     setCaptchaToken(undefined);
     setCaptchaReset((count) => count + 1);
@@ -130,14 +105,14 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
     (step === 'method' || step === 'code');
 
   return (
-    <AutoHeight>
+    <>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={samlOpen ? 'saml' : step}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.14, ease: 'easeOut' }}
+          transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
         >
           <AuthStep
             step={step}
@@ -164,37 +139,7 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
           resetSignal={captchaReset}
         />
       )}
-    </AutoHeight>
-  );
-}
-
-// Animates the card to each step's height off a measured value. Letting the
-// height fall out of the layout instead (or animating to 'auto') collapses the
-// card for a frame while the old step unmounts — that is the flicker.
-function AutoHeight({ children }: { children: React.ReactNode }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | 'auto'>('auto');
-
-  useLayoutEffect(() => {
-    const element = contentRef.current;
-    if (!element) {
-      return;
-    }
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
-    observer.observe(element);
-    setHeight(element.offsetHeight);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <motion.div
-      animate={{ height }}
-      initial={false}
-      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-      className="overflow-hidden"
-    >
-      <div ref={contentRef}>{children}</div>
-    </motion.div>
+    </>
   );
 }
 
@@ -220,19 +165,14 @@ function AuthStep({
   const { data: userCreated } = flagsHooks.useFlag<boolean>(
     ApFlagId.USER_CREATED,
   );
-  // Absent, not false: the flag has no row until the first account exists, so a
-  // fresh install omits it from /v1/flags entirely. Flags are loaded through a
-  // suspense query, so undefined here means missing rather than still loading.
   const firstUser = userCreated !== true;
   const effectiveMode: AuthMode = firstUser ? 'signup' : mode;
+  const isSignUp = effectiveMode === 'signup';
   const emailAuthEnabled = emailAuthEnabledFlag ?? true;
   const passwordlessAvailable = usePasswordlessAvailable();
   const showThirdParty = useShowThirdPartyProviders();
-  const thirdParty = useThirdPartyAvailability();
-  const startSamlLogin = useStartSamlLogin();
+  const openSaml = () => setSamlOpen(true);
 
-  // The confirmation is a beat, not a screen: hold it just long enough to read
-  // as "that worked" before the name question replaces it.
   useEffect(() => {
     if (step !== 'verified') {
       return;
@@ -248,74 +188,59 @@ function AuthStep({
 
   if (samlOpen) {
     return (
-      <DrawerShell>
-        <BackLink onClick={() => setSamlOpen(false)} />
-        <Heading title={t('Single sign-on')} />
-        <SamlLoginForm
-          onBack={() => setSamlOpen(false)}
-          showBackButton={false}
+      <>
+        <AuthHeader
+          back={<AuthBackButton onClick={() => setSamlOpen(false)} />}
+          title={t('Sign in with SSO')}
+          description={t(
+            "Enter your work email. We'll take you to your company's sign-in page.",
+          )}
         />
-      </DrawerShell>
+        <SamlLoginForm />
+      </>
     );
   }
 
   if (step === 'verified') {
-    return (
-      <DrawerShell>
-        <VerifiedFlash />
-      </DrawerShell>
-    );
+    return <VerifiedFlash />;
   }
 
   if (step === 'name') {
     return (
-      <DrawerShell>
-        <Heading
+      <>
+        <AuthHeader
           title={t('What should we call you?')}
-          subtitle={t('This names your workspace and how we greet you.')}
+          description={t(
+            'We use your name to greet you and to name your organization.',
+          )}
         />
         <NameStep onSessionRejected={abandonOnboarding} />
-      </DrawerShell>
+      </>
     );
   }
 
-  // No email/password auth at all — third-party only.
   if (!emailAuthEnabled) {
     return (
-      <DrawerShell>
-        <Heading title={t('Welcome')} />
-        <ThirdPartyLogin
-          isSignUp={mode === 'signup'}
-          onSamlClick={() => setSamlOpen(true)}
-        />
-      </DrawerShell>
+      <>
+        <AuthHeader title={t('Sign in')} />
+        <ThirdPartyLogin onSamlClick={openSaml} />
+      </>
     );
   }
 
-  // No email delivery configured (e.g. bare self-hosted): passwords stay the
-  // primary path, with the classic sign-in / sign-up forms.
   if (!passwordlessAvailable) {
     return (
-      <DrawerShell>
-        <Heading
-          title={
-            effectiveMode === 'signup'
-              ? t('Create your account')
-              : t('Welcome back')
-          }
+      <>
+        <AuthHeader
+          title={isSignUp ? t('Create your account') : t('Sign in')}
         />
         {showThirdParty && (
           <>
-            <ThirdPartyLogin
-              isSignUp={effectiveMode === 'signup'}
-              onSamlClick={() => setSamlOpen(true)}
-            />
-            <HorizontalSeparatorWithText className="my-5 text-gray-11">
-              {t('or')}
-            </HorizontalSeparatorWithText>
+            <ThirdPartyLogin onSamlClick={openSaml} />
+            <AuthDivider />
           </>
         )}
-        {effectiveMode === 'signup' ? (
+        {isSignUp ? (
           <SignUpForm
             showCheckYourEmailNote={checkEmailNote}
             setShowCheckYourEmailNote={setCheckEmailNote}
@@ -324,22 +249,18 @@ function AuthStep({
           <SignInForm />
         )}
         {!firstUser && <ModeSwitch mode={mode} onSwitch={setMode} />}
-      </DrawerShell>
+      </>
     );
   }
 
   if (step === 'password') {
     return (
-      <DrawerShell>
-        <BackLink onClick={() => setStep('method')} />
-        <Heading
-          title={
-            effectiveMode === 'signup'
-              ? t('Create your account')
-              : t('Sign in with password')
-          }
+      <>
+        <AuthHeader
+          back={<AuthBackButton onClick={() => setStep('method')} />}
+          title={isSignUp ? t('Create your account') : t('Sign in with password')}
         />
-        {effectiveMode === 'signup' ? (
+        {isSignUp ? (
           <SignUpForm
             showCheckYourEmailNote={checkEmailNote}
             setShowCheckYourEmailNote={setCheckEmailNote}
@@ -347,56 +268,42 @@ function AuthStep({
         ) : (
           <SignInForm onForgotPassword={() => setStep('reset')} />
         )}
-      </DrawerShell>
+      </>
     );
   }
 
-  // Resetting stays inside the card — leaving for /forget-password would drop
-  // the whole landing experience for one form. The shared ResetPasswordForm is
-  // a standalone page card (own chrome, own width, navigates away), so this
-  // step drives the same endpoint in the card's own language.
   if (step === 'reset') {
     return (
-      <DrawerShell>
-        <BackLink onClick={() => setStep('password')} />
-        <ResetStep />
-      </DrawerShell>
+      <ResetPasswordRequest
+        back={<AuthBackButton onClick={() => setStep('password')} />}
+      />
     );
   }
 
   if (step === 'code') {
     return (
-      <DrawerShell>
-        <CodeStep
-          captchaToken={captchaToken}
-          captchaRequired={captchaRequired}
-          onCaptchaSpent={onCaptchaSpent}
-          email={emailForCode}
-          onBack={() => setStep('method')}
-          onNeedsName={() => setStep('verified')}
-        />
-      </DrawerShell>
+      <CodeStep
+        captchaToken={captchaToken}
+        captchaRequired={captchaRequired}
+        onCaptchaSpent={onCaptchaSpent}
+        email={emailForCode}
+        onBack={() => setStep('method')}
+        onNeedsName={() => setStep('verified')}
+      />
     );
   }
 
   return (
-    <DrawerShell>
-      <h1 className={cn(AUTH_TITLE_CLASS, 'mb-6')}>
-        {t('Dream big. Automate the rest.')}
-      </h1>
-      {/* Google leads: it is one tap against typing an address and waiting for
-          a code. SAML is enterprise plumbing — it lives with the quiet links
-          below so it never competes with the primary path. */}
-      {thirdParty.google && (
+    <>
+      <AuthHeader
+        title={
+          isSignUp ? t('Create your account') : t('Sign in or create an account')
+        }
+      />
+      {showThirdParty && (
         <>
-          <ThirdPartyLogin
-            isSignUp={mode === 'signup'}
-            onSamlClick={() => setSamlOpen(true)}
-            hideSaml
-          />
-          <HorizontalSeparatorWithText className="my-4 text-gray-11">
-            {t('or')}
-          </HorizontalSeparatorWithText>
+          <ThirdPartyLogin onSamlClick={openSaml} />
+          <AuthDivider />
         </>
       )}
       <EmailStep
@@ -410,38 +317,16 @@ function AuthStep({
           setStep('code');
         }}
       />
-      <div className="mt-5 flex items-center justify-center gap-2.5 text-xs text-gray-11">
-        <button
-          type="button"
+      <AuthFooter>
+        <AuthTextButton
           onClick={() => setStep('password')}
-          data-testid="auth-use-password"
-          className="transition-colors hover:text-gray-12"
+          testId="auth-use-password"
         >
-          {t('Use password')}
-        </button>
-        {thirdParty.saml && (
-          <>
-            <span aria-hidden className="text-gray-9">
-              •
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                if (thirdParty.samlIsCloud) {
-                  setSamlOpen(true);
-                  return;
-                }
-                startSamlLogin();
-              }}
-              className="transition-colors hover:text-gray-12"
-            >
-              {t('Use SSO')}
-            </button>
-          </>
-        )}
-      </div>
+          {isSignUp ? t('Sign up with a password') : t('Sign in with a password')}
+        </AuthTextButton>
+      </AuthFooter>
       <LegalNote />
-    </DrawerShell>
+    </>
   );
 }
 
@@ -458,14 +343,14 @@ function LegalNote() {
   }
 
   return (
-    <p className="mt-8 border-t pt-5 text-center text-xs leading-relaxed text-gray-11">
+    <p className="mt-6 border-t border-gray-6 pt-4 text-xs text-gray-11 text-pretty">
       {t('By continuing, you agree to our')}{' '}
       {!isNil(termsUrl) && (
         <a
           href={termsUrl}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-2 transition-colors hover:text-gray-12"
+          className={legalLinkClass}
         >
           {t('Terms of Service')}
         </a>
@@ -476,24 +361,12 @@ function LegalNote() {
           href={privacyUrl}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-2 transition-colors hover:text-gray-12"
+          className={legalLinkClass}
         >
           {t('Privacy Policy')}
         </a>
       )}
     </p>
-  );
-}
-
-// A gentle nudge, never a blocker: personal addresses still work. It sits
-// inside the field's own container, under a hairline. A lightbulb, not an
-// alert — anything that reads as an error here costs signups.
-function WorkEmailHint() {
-  return (
-    <div className="flex items-center gap-2 border-t border-accent-6 px-4 py-2.5 text-xs text-accent-11 animate-in fade-in duration-200">
-      <Lightbulb className="size-3.5 shrink-0" />
-      <p>{t('Use your work email for better personalization.')}</p>
-    </div>
   );
 }
 
@@ -508,19 +381,15 @@ function EmailStep({
   const form = useForm<EmailSchema>({
     resolver: zodResolver(EmailZodSchema),
     defaultValues: { email: invitedEmail },
-    // Never call an address invalid before the user has actually tried to
-    // continue — not while typing, not on blur. After a failed submit it
-    // corrects live as they fix it.
     mode: 'onSubmit',
     reValidateMode: 'onChange',
   });
 
-  // Only nudge once the address is actually complete, so the hint doesn't
-  // flicker while someone is still typing their domain.
   const email = form.watch('email');
-  const emailError = !!form.formState.errors.email;
   const showWorkEmailHint =
-    formatUtils.emailRegex.test(email.trim()) && isPersonalEmail(email);
+    mode === 'signup' &&
+    formatUtils.emailRegex.test(email.trim()) &&
+    isPersonalEmail(email);
 
   const { capture } = useTelemetry();
   const { mutate, isPending } = authMutations.useRequestEmailCode({
@@ -531,14 +400,13 @@ function EmailStep({
     onError: (error) => {
       onCaptchaSpent();
       form.setError('root.serverError', {
-        message: requestErrorMessage(error),
+        message: authErrorUtils.message(error),
       });
     },
   });
 
   const onSubmit: SubmitHandler<EmailSchema> = (data) => {
     form.clearErrors('root.serverError');
-    // The same box serves sign-in; only a sign-up attempt belongs in the funnel.
     if (mode === 'signup') {
       capture({
         name: TelemetryEventName.SIGN_UP_SUBMITTED,
@@ -553,196 +421,62 @@ function EmailStep({
 
   return (
     <Form {...form}>
-      <form className="grid space-y-2" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit(onSubmit)}
+        noValidate
+      >
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem className="grid space-y-2">
-              {/* One field, one affordance: the submit arrow lives inside the
-                  input. When the address is personal the container grows a
-                  note beneath the field — the field and the nudge read as one
-                  object rather than a warning bolted underneath. */}
-              <div
-                className={cn(
-                  'rounded-xl border bg-gray-1 transition-colors duration-200',
-                  showWorkEmailHint && 'border-accent-6 bg-accent-2',
-                  emailError && 'border-danger-7 bg-danger-2',
-                )}
-              >
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-gray-11" />
-                  <Input
-                    {...field}
-                    autoFocus
-                    type="text"
-                    placeholder={t('name@work.com')}
-                    className="h-12 border-0 bg-transparent dark:bg-transparent pl-11 pr-14 text-base shadow-none focus-visible:ring-0"
-                    data-testid="auth-email"
-                  />
-                  <Button
-                    type="submit"
-                    loading={isPending}
-                    disabled={captchaRequired && isNil(captchaToken)}
-                    aria-label={t('Continue')}
-                    data-testid="auth-continue"
-                    size="icon"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md"
-                  >
-                    {!isPending && <ArrowRight className="size-4" />}
-                  </Button>
-                </div>
-                {emailError ? (
-                  <div className="flex items-center gap-2 border-t border-danger-6 px-4 py-2.5 text-xs text-danger-11 animate-in fade-in duration-200">
-                    <CircleAlert className="size-3.5 shrink-0" />
-                    <p>{t('That doesn’t look like an email address yet.')}</p>
-                  </div>
-                ) : (
-                  showWorkEmailHint && <WorkEmailHint />
-                )}
-              </div>
+            <FormItem className="flex flex-col gap-2 space-y-0">
+              <FormLabel>{t('Email')}</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  autoFocus
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder={t('name@work.com')}
+                  data-testid="auth-email"
+                />
+              </FormControl>
+              {showWorkEmailHint && (
+                <FormDescription className="text-xs">
+                  {t('Use your work email for better personalization.')}
+                </FormDescription>
+              )}
+              <FormMessage />
             </FormItem>
           )}
         />
-        {form?.formState?.errors?.root?.serverError && (
-          <FormMessage>
-            {form.formState.errors.root.serverError.message}
-          </FormMessage>
-        )}
+        <AuthFormError message={form.formState.errors.root?.serverError?.message} />
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={isPending}
+          disabled={captchaRequired && isNil(captchaToken)}
+          data-testid="auth-continue"
+        >
+          {t('Continue with email')}
+        </Button>
       </form>
     </Form>
   );
 }
 
-function ResetStep() {
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const captcha = useCaptcha({ surface: 'password-reset-request' });
-  const form = useForm<EmailSchema>({
-    resolver: zodResolver(EmailZodSchema),
-    defaultValues: { email: '' },
-    mode: 'onChange',
-  });
-
-  const { mutate, isPending } = useMutation<
-    void,
-    HttpError,
-    CreateOtpRequestBody
-  >({
-    mutationFn: authenticationApi.sendOtpEmail,
-    onSuccess: () => setSentTo(form.getValues().email.trim().toLowerCase()),
-    onError: (error) => {
-      if (captchaUtils.isRejection(error)) {
-        form.setError('root.serverError', {
-          message: captchaUtils.rejectionMessage(),
-        });
-        return;
-      }
-      internalErrorToast();
-    },
-  });
-
-  if (sentTo) {
-    return (
-      <>
-        <Heading title={t('Check your inbox')} />
-        <CheckEmailNote email={sentTo} type={OtpType.PASSWORD_RESET} />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Heading
-        title={t('Reset your password')}
-        subtitle={t(
-          "If the account exists we'll email you a link to set a new password.",
-        )}
-      />
-      <Form {...form}>
-        <form
-          className="grid space-y-3"
-          onSubmit={form.handleSubmit((data) =>
-            mutate({
-              email: data.email.trim().toLowerCase(),
-              type: OtpType.PASSWORD_RESET,
-              captchaToken: captcha.take(),
-            }),
-          )}
-        >
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem className="grid space-y-2">
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-gray-11" />
-                  <Input
-                    {...field}
-                    autoFocus
-                    type="text"
-                    placeholder={t('name@work.com')}
-                    className="h-12 rounded-xl pl-11 text-base"
-                  />
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {form.formState.errors.root?.serverError && (
-            <FormMessage>
-              {form.formState.errors.root.serverError.message}
-            </FormMessage>
-          )}
-          <TurnstileWidget {...captcha.widgetProps} />
-          <Button
-            type="submit"
-            loading={isPending}
-            disabled={captcha.blocked}
-            className="h-11 rounded-xl"
-          >
-            {t('Send reset link')}
-          </Button>
-        </form>
-      </Form>
-    </>
-  );
-}
-
 function VerifiedFlash() {
   return (
-    <div className="flex flex-col items-center gap-4 py-10">
-      <motion.div
-        initial={{ scale: 0.5, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-        className="flex size-16 items-center justify-center rounded-full bg-accent-3"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="size-8 text-accent-11"
-          aria-hidden
-        >
-          <motion.path
-            d="M20 6 9 17l-5-5"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 0.3, delay: 0.14, ease: 'easeOut' }}
-          />
-        </svg>
-      </motion.div>
-      <motion.p
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3, duration: 0.2 }}
-        className="text-sm text-gray-11"
-      >
+    <div className="flex items-center gap-3 py-8">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-3 text-success-11">
+        <Check className="size-5" aria-hidden />
+      </div>
+      <p className="text-base font-semibold text-gray-12">
         {t('Email verified')}
-      </motion.p>
+      </p>
     </div>
   );
 }
@@ -770,7 +504,7 @@ function NameStep({ onSessionRejected }: NameStepProps) {
         return;
       }
       form.setError('root.serverError', {
-        message: t('Something went wrong, please try again later'),
+        message: authErrorUtils.message(error),
       });
     },
   });
@@ -785,50 +519,36 @@ function NameStep({ onSessionRejected }: NameStepProps) {
 
   return (
     <Form {...form}>
-      <form className="grid space-y-3" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit(onSubmit)}
+        noValidate
+      >
         <FormField
           control={form.control}
           name="fullName"
           render={({ field }) => (
-            <FormItem className="grid space-y-2">
-              <div
-                className={cn(
-                  'rounded-xl border bg-gray-1 transition-colors duration-200',
-                  form.formState.errors.fullName &&
-                    'border-danger-7 bg-danger-2',
-                )}
-              >
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-gray-11" />
-                  <Input
-                    {...field}
-                    autoFocus
-                    type="text"
-                    autoComplete="name"
-                    placeholder={t('Full Name')}
-                    className="h-12 border-0 bg-transparent dark:bg-transparent pl-11 pr-4 text-base shadow-none focus-visible:ring-0"
-                    data-testid="auth-full-name"
-                  />
-                </div>
-                {form.formState.errors.fullName && (
-                  <div className="flex items-center gap-2 border-t border-danger-6 px-4 py-2.5 text-xs text-danger-11 animate-in fade-in duration-200">
-                    <CircleAlert className="size-3.5 shrink-0" />
-                    <p>{t('Tell us your name so we know what to call you.')}</p>
-                  </div>
-                )}
-              </div>
+            <FormItem className="flex flex-col gap-2 space-y-0">
+              <FormLabel>{t('Full name')}</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  autoFocus
+                  type="text"
+                  autoComplete="name"
+                  data-testid="auth-full-name"
+                />
+              </FormControl>
+              <FormMessage />
             </FormItem>
           )}
         />
-        {form?.formState?.errors?.root?.serverError && (
-          <FormMessage>
-            {form.formState.errors.root.serverError.message}
-          </FormMessage>
-        )}
+        <AuthFormError message={form.formState.errors.root?.serverError?.message} />
         <Button
           type="submit"
+          size="lg"
           loading={isPending}
-          className="h-11 w-full rounded-xl"
+          className="w-full"
           data-testid="auth-name-continue"
         >
           {t('Continue')}
@@ -847,7 +567,7 @@ function CodeStep({
   onNeedsName,
 }: CodeStepProps) {
   const [code, setCode] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
   const redirectAfterLogin = useRedirectAfterLogin();
   const { capture } = useTelemetry();
@@ -872,10 +592,10 @@ function CodeStep({
       },
       onError: (error) => {
         setCode('');
-        setErrorMessage(codeErrorMessage(error));
+        setErrorMessage(authErrorUtils.message(error));
         capture({
           name: TelemetryEventName.EMAIL_CODE_REJECTED,
-          payload: { errorCode: serverErrorCode(error) ?? 'UNKNOWN' },
+          payload: { errorCode: authErrorUtils.code(error) ?? 'UNKNOWN' },
         });
       },
     });
@@ -890,12 +610,12 @@ function CodeStep({
         });
       },
       onError: (error) => {
-        setErrorMessage(requestErrorMessage(error));
+        setErrorMessage(authErrorUtils.message(error));
       },
     });
 
   const handleChange = (value: string) => {
-    setErrorMessage(null);
+    setErrorMessage(undefined);
     setCode(value);
     if (value.length === CODE_LENGTH) {
       verify({
@@ -910,18 +630,21 @@ function CodeStep({
 
   return (
     <>
-      <BackLink onClick={onBack} />
-      <Heading
-        title={t('Enter your code')}
-        subtitle={t('We sent a 6-digit code to {email}', { email })}
+      <AuthHeader
+        back={<AuthBackButton onClick={onBack} />}
+        title={t('Check your email')}
+        description={t('Enter the 6-digit code we sent to {email}.', {
+          email,
+        })}
       />
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex flex-col gap-4">
         <InputOTP
           maxLength={CODE_LENGTH}
           value={code}
           onChange={handleChange}
           disabled={isVerifying || (captchaRequired && isNil(captchaToken))}
           autoFocus
+          aria-label={t('Code')}
           data-testid="auth-code"
         >
           <InputOTPGroup>
@@ -930,65 +653,28 @@ function CodeStep({
             ))}
           </InputOTPGroup>
         </InputOTP>
-        {errorMessage && (
-          <p className="text-sm text-danger-11">{errorMessage}</p>
-        )}
-        <button
-          type="button"
-          disabled={
-            cooldown > 0 ||
-            isResending ||
-            (captchaRequired && isNil(captchaToken))
-          }
-          onClick={() => {
-            resend({ email, captchaToken });
-            onCaptchaSpent();
-          }}
-          className="text-xs text-gray-11 transition-colors hover:text-gray-12 disabled:opacity-50"
-        >
-          {cooldown > 0
-            ? t('Resend code in {seconds}s', { seconds: cooldown })
-            : t('Resend code')}
-        </button>
+        <AuthFormError message={errorMessage} />
+        <div className="text-sm text-gray-11">
+          {cooldown > 0 ? (
+            <span className="tabular-nums">
+              {t('Send a new code in {seconds}s', { seconds: cooldown })}
+            </span>
+          ) : (
+            <AuthTextButton
+              onClick={() => {
+                if (isResending || (captchaRequired && isNil(captchaToken))) {
+                  return;
+                }
+                resend({ email, captchaToken });
+                onCaptchaSpent();
+              }}
+            >
+              {t('Send a new code')}
+            </AuthTextButton>
+          )}
+        </div>
       </div>
     </>
-  );
-}
-
-function DrawerShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex w-full flex-col px-8 pb-7 pt-9">
-      <div className="mb-5 flex justify-center">
-        <FullLogo className="h-7" />
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="mb-6 text-center">
-      <h1 className={AUTH_TITLE_CLASS}>{title}</h1>
-      {subtitle && (
-        <p className="mx-auto mt-1.5 max-w-[19rem] text-balance text-sm font-medium text-gray-11">
-          {subtitle}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function BackLink({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mx-auto mb-4 flex items-center gap-1 text-xs text-gray-11 transition-colors hover:text-gray-12"
-    >
-      <ArrowLeft className="size-3.5" />
-      {t('Back')}
-    </button>
   );
 }
 
@@ -1000,19 +686,17 @@ function ModeSwitch({
   onSwitch: (mode: AuthMode) => void;
 }) {
   return (
-    <div className="mt-6 text-center text-sm text-gray-11">
+    <AuthFooter>
       {mode === 'signup'
         ? t('Already have an account?')
-        : t("Don't have an account?")}
-      <button
-        type="button"
+        : t("Don't have an account?")}{' '}
+      <AuthTextButton
         onClick={() => onSwitch(mode === 'signup' ? 'signin' : 'signup')}
-        data-testid="auth-switch-mode"
-        className="pl-1 font-medium text-gray-12 hover:underline"
+        testId="auth-switch-mode"
       >
         {mode === 'signup' ? t('Sign in') : t('Sign up')}
-      </button>
-    </div>
+      </AuthTextButton>
+    </AuthFooter>
   );
 }
 
@@ -1029,8 +713,6 @@ function usePasswordlessAvailable(): boolean {
   return !!codeAuthEnabled && (emailAuthEnabled ?? true) && !!smtpConfigured;
 }
 
-// Country variants are endless (yahoo.co.uk, hotmail.fr, …), so match the
-// provider by prefix and keep the exact list for the one-off domains.
 function isPersonalEmail(email: string): boolean {
   const domain = email.trim().toLowerCase().split('@')[1];
   if (!domain) {
@@ -1042,55 +724,8 @@ function isPersonalEmail(email: string): boolean {
   );
 }
 
-function requestErrorMessage(error: HttpError): string {
-  if (api.isError(error)) {
-    const errorCode = (error.response?.data as { code?: ErrorCode })?.code;
-    if (errorCode === ErrorCode.INVITATION_ONLY_SIGN_UP) {
-      return t('You need an invitation to sign up.');
-    }
-    if (errorCode === ErrorCode.DOMAIN_NOT_ALLOWED) {
-      return t('Email domain is disallowed');
-    }
-    if (errorCode === ErrorCode.EMAIL_AUTH_DISABLED) {
-      return t('Email sign-in is disabled');
-    }
-    if (captchaUtils.isRejection(error)) {
-      return t('That verification expired. Please try again.');
-    }
-  }
-  return t('Something went wrong, please try again later');
-}
-
-function serverErrorCode(error: HttpError): string | undefined {
-  return (error.response?.data as { code?: string })?.code;
-}
-
-function codeErrorMessage(error: HttpError): string {
-  if (api.isError(error)) {
-    const errorCode = (error.response?.data as { code?: ErrorCode })?.code;
-    if (errorCode === ErrorCode.INVALID_OTP) {
-      return t('That code is invalid or expired. Try again.');
-    }
-    if (errorCode === ErrorCode.DOMAIN_NOT_ALLOWED) {
-      return t('Email domain is disallowed');
-    }
-    if (errorCode === ErrorCode.INVITATION_ONLY_SIGN_UP) {
-      return t('You need an invitation to sign up.');
-    }
-    if (errorCode === ErrorCode.EMAIL_AUTH_DISABLED) {
-      return t('Email sign-in is disabled');
-    }
-    if (errorCode === ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED) {
-      return t("Your organization doesn't allow this sign-in method");
-    }
-    if (errorCode === ErrorCode.USER_IS_INACTIVE) {
-      return t('User has been deactivated');
-    }
-  }
-  return t('Something went wrong, please try again later');
-}
-
-const VERIFIED_HOLD_MS = 1100;
+const legalLinkClass =
+  'underline underline-offset-2 transition-colors duration-(--dur-micro) hover:text-gray-12';
 
 const PERSONAL_EMAIL_DOMAINS = new Set([
   'gmail.com',
@@ -1123,13 +758,20 @@ const PERSONAL_EMAIL_PREFIXES = [
 ];
 
 const EmailZodSchema = z.object({
-  email: z.string().trim().regex(formatUtils.emailRegex, 'Email is invalid'),
+  email: z
+    .string()
+    .trim()
+    .regex(formatUtils.emailRegex, 'Enter an email address like name@work.com.'),
 });
 
 type EmailSchema = z.infer<typeof EmailZodSchema>;
 
 const FullNameZodSchema = z.object({
-  fullName: z.string().trim().min(1).max(MAX_FULL_NAME_LENGTH),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name.')
+    .max(MAX_FULL_NAME_LENGTH, 'Names can be at most 100 characters'),
 });
 
 type FullNameSchema = z.infer<typeof FullNameZodSchema>;

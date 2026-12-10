@@ -1,10 +1,12 @@
 import { isNil } from '@activepieces/core-utils';
 import { USE_DRAFT_QUERY_PARAM_NAME } from '@activepieces/shared';
 import { t } from 'i18next';
+import { FileX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useSearchParam } from 'react-use';
 
 import { LoadingScreen } from '@/components/custom/loading-screen';
+import { Button } from '@/components/ui/button';
 import { ApForm, formsQueries } from '@/features/forms';
 
 import NotFoundPage from '../404-page';
@@ -17,6 +19,7 @@ export const FormPage = () => {
     data: form,
     isLoading,
     isError,
+    refetch,
   } = formsQueries.useForm(flowId!, useDraft, !isNil(flowId));
 
   return (
@@ -24,10 +27,16 @@ export const FormPage = () => {
       {isLoading && <LoadingScreen />}
       {isError && (
         <NotFoundPage
-          title={t("Hmm... this form isn't here")}
+          icon={FileX}
+          title={t("This form isn't available")}
           description={t(
-            "The form you're looking for isn't here or maybe hasn't been published by the owner yet",
+            "It may not be published yet, or it was removed. Ask the person who shared it for a new link.",
           )}
+          actions={
+            <Button size="lg" variant="outline" onClick={() => refetch()}>
+              {t('Try again')}
+            </Button>
+          }
         />
       )}
 

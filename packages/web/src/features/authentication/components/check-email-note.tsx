@@ -1,6 +1,5 @@
 import { CreateOtpRequestBody, OtpType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { MailCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { internalErrorToast } from '@/components/ui/sonner';
@@ -8,20 +7,18 @@ import { internalErrorToast } from '@/components/ui/sonner';
 import { authMutations } from '../hooks/auth-hooks';
 import { captchaUtils } from '../utils/captcha-utils';
 
+import { AuthTextButton } from './auth-card';
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 
 const CheckEmailNote = ({ email, type }: CreateOtpRequestBody) => {
   const captcha = useCaptcha({ surface: 'email-resend' });
-  const { mutate: resendVerification } = authMutations.useSendOtpEmail({
+  const { mutate: resend, isPending } = authMutations.useSendOtpEmail({
     onSuccess: () => {
       toast.success(
         type === OtpType.EMAIL_VERIFICATION
-          ? t('Verification email resent, if previous one expired.')
-          : t('Password reset link resent, if previous one expired.'),
-        {
-          duration: 3000,
-        },
+          ? t('Verification email sent')
+          : t('Reset link sent'),
       );
     },
     onError: (error) => {
@@ -33,33 +30,33 @@ const CheckEmailNote = ({ email, type }: CreateOtpRequestBody) => {
     },
   });
   return (
-    <div className="gap-2 w-full flex flex-col">
-      <div className="gap-4 w-full flex flex-row items-center justify-center">
-        <MailCheck className="w-16 h-16" />
-        <span className="text-left w-fit">
-          {type === OtpType.EMAIL_VERIFICATION
-            ? t('We sent you a link to complete your registration to')
-            : t('We sent you a link to reset your password to')}
-          <strong>&nbsp;{email}</strong>.
-        </span>
-      </div>
-      <div className="flex flex-row gap-1">
-        {t("Didn't receive an email or it expired?")}
-        <button
-          type="button"
-          disabled={captcha.blocked}
-          className="cursor-pointer text-accent-11 underline disabled:opacity-50"
-          onClick={() =>
-            resendVerification({
+    <div
+      className="flex flex-col gap-3 rounded-lg bg-gray-2 p-4 text-sm"
+      role="status"
+      data-testid="check-email-note"
+    >
+      <p className="text-gray-12 text-pretty">
+        {type === OtpType.EMAIL_VERIFICATION
+          ? t('We sent a link to {email}. Open it to finish creating your account.', {
               email,
-              type,
-              captchaToken: captcha.take(),
             })
-          }
+          : t('We sent a link to {email}. Open it to set a new password.', {
+              email,
+            })}
+      </p>
+      <p className="text-gray-11">
+        {t("Didn't get it or did it expire?")}{' '}
+        <AuthTextButton
+          onClick={() => {
+            if (captcha.blocked || isPending) {
+              return;
+            }
+            resend({ email, type, captchaToken: captcha.take() });
+          }}
         >
-          {t('Resend')}
-        </button>
-      </div>
+          {t('Send it again')}
+        </AuthTextButton>
+      </p>
       <TurnstileWidget {...captcha.widgetProps} />
     </div>
   );

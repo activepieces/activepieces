@@ -1,51 +1,51 @@
 import { t } from 'i18next';
 import { LucideIcon, SearchX } from 'lucide-react';
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
+import { SystemScreen } from '@/components/custom/centered-screen';
 import { Button } from '@/components/ui/button';
 
-interface NotFoundPageProps {
-  title?: string;
-  description?: string;
-  showHomeButton?: boolean;
-  buttonText?: string;
-  icon?: LucideIcon;
-}
-
 const NotFoundPage: React.FC<NotFoundPageProps> = ({
-  title = t('Oops! Page Not Found'),
-  description = t(
-    "The page you're looking for isn't here. Want to try going back home?",
-  ),
-  showHomeButton = true,
-  buttonText = t('Go Home'),
-  icon: Icon = SearchX,
+  title,
+  description,
+  icon = SearchX,
+  actions,
 }) => {
+  const navigate = useNavigate();
+  const canGoBack = window.history.length > 1;
   return (
-    <div className="mx-auto max-w-(--breakpoint-xl) px-4 py-8 lg:px-6 lg:py-16 bg-gray-1">
-      <div className="mx-auto max-w-(--breakpoint-sm) text-center">
-        <div className="mx-auto mb-8 flex justify-center">
-          <Icon className="h-24 w-24" />
-        </div>
-        <p
-          className="mb-4 text-3xl font-semibold tracking-tight text-gray-12"
-          data-testid="not-found-title"
-        >
-          {title}
-        </p>
-
-        <p className="mb-4 text-lg font-light text-gray-12">{description}</p>
-        {showHomeButton && (
-          <Link to="/">
-            <Button size="lg" variant={'default'}>
-              {buttonText}
+    <SystemScreen
+      icon={icon}
+      testId="not-found-title"
+      title={title ?? t('Page not found')}
+      description={
+        description ??
+        t('The link may be broken, or the page may have moved or been deleted.')
+      }
+      actions={
+        actions ?? (
+          <>
+            <Button size="lg" asChild>
+              <Link to="/">{t('Go to home')}</Link>
             </Button>
-          </Link>
-        )}
-      </div>
-    </div>
+            {canGoBack && (
+              <Button size="lg" variant="outline" onClick={() => navigate(-1)}>
+                {t('Go back')}
+              </Button>
+            )}
+          </>
+        )
+      }
+    />
   );
 };
 
 export default NotFoundPage;
+
+type NotFoundPageProps = {
+  title?: string;
+  description?: string;
+  icon?: LucideIcon;
+  actions?: React.ReactNode;
+};

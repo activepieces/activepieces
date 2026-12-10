@@ -1,141 +1,129 @@
-import { ResetPasswordRequestBody } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { PasswordRequirementsList } from '@/features/authentication/components/password-validator';
-import { passwordValidation } from '@/features/authentication/utils/password-validation-utils';
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 
 import { authMutations } from '../hooks/auth-hooks';
 import { captchaUtils } from '../utils/captcha-utils';
+import { passwordRules } from '../utils/password-validation-utils';
 
+import { AuthFormError, AuthHeader, AuthTextButton } from './auth-card';
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
+import { PasswordInput } from './password-input';
+import { PasswordRequirementsList } from './password-validator';
 
 const ChangePasswordForm = () => {
   const navigate = useNavigate();
-  const queryParams = new URLSearchParams(window.location.search);
-  const [serverError, setServerError] = useState('');
-  const [isPasswordFocused, setPasswordFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchParams] = useSearchParams();
+  const [serverError, setServerError] = useState<string | undefined>();
+  const [expired, setExpired] = useState(false);
   const captcha = useCaptcha({ surface: 'password-reset' });
-  const form = useForm<{
-    otp: string;
-    identityId: string;
-    newPassword: string;
-  }>({
+  const form = useForm<ChangePasswordValues>({
     defaultValues: {
-      otp: queryParams.get('otpcode') || '',
-      identityId: queryParams.get('identityId') || '',
+      otp: searchParams.get('otpcode') ?? '',
+      identityId: searchParams.get('identityId') ?? '',
       newPassword: '',
     },
+    mode: 'onSubmit',
+    reValidateMode: 'onChange',
   });
+  const password = form.watch('newPassword');
 
   const { mutate, isPending } = authMutations.useResetPassword({
     onSuccess: () => {
-      toast.success(t('Your password was changed successfully'), {
-        duration: 3000,
-      });
+      toast.success(t('Password changed. Sign in with your new password.'));
       navigate('/sign-in');
     },
     onError: (error) => {
+      if (captchaUtils.isRejection(error)) {
+        setServerError(captchaUtils.rejectionMessage());
+        return;
+      }
+      setExpired(true);
       setServerError(
-        captchaUtils.isRejection(error)
-          ? captchaUtils.rejectionMessage()
-          : t(
-              'Your password reset request has expired, please request a new one',
-            ),
+        t('This reset link has expired. Ask for a new one to continue.'),
       );
-      console.error(error);
     },
   });
 
-  const onSubmit: SubmitHandler<ResetPasswordRequestBody> = (data) => {
+  const onSubmit: SubmitHandler<ChangePasswordValues> = (data) => {
+    setServerError(undefined);
     mutate({ ...data, captchaToken: captcha.take() });
   };
 
   return (
-    <Card className="w-md rounded-md drop-shadow-xl">
-      <CardHeader>
-        <CardTitle className="text-2xl">{t('Reset Password')}</CardTitle>
-        <CardDescription>{t('Enter your new password')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form className="grid gap-2">
-            <FormField
-              control={form.control}
-              name="newPassword"
-              rules={{
-                required: t('Password is required'),
-                validate: passwordValidation,
-              }}
-              render={({ field }) => (
-                <FormItem
-                  className="grid space-y-2"
-                  onClick={() => inputRef?.current?.focus()}
-                  onFocus={() => setPasswordFocused(true)}
-                >
-                  <Label htmlFor="newPassword">{t('Password')}</Label>
-                  <Popover open={isPasswordFocused}>
-                    <PopoverTrigger asChild>
-                      <Input
-                        {...field}
-                        required
-                        id="newPassword"
-                        type="password"
-                        placeholder={'********'}
-                        ref={inputRef}
-                        onBlur={() => setPasswordFocused(false)}
-                        onChange={(e) => field.onChange(e)}
-                        data-testid="reset-password-new-password"
-                      />
-                    </PopoverTrigger>
-                    <PopoverContent className="absolute border-2 bg-gray-1 p-2 rounded-md right-60 -bottom-16 flex flex-col">
-                      <PasswordRequirementsList
-                        password={form.getValues().newPassword}
-                        isSubmitted={form.formState.submitCount > 0}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage data-testid="reset-password-error" />
-                </FormItem>
-              )}
-            />
-            {serverError && <FormMessage>{serverError}</FormMessage>}
-            <TurnstileWidget {...captcha.widgetProps} />
-            <Button
-              className="w-full mt-2"
-              loading={isPending}
-              disabled={captcha.blocked}
-              data-testid="reset-password-confirm"
-              onClick={(e) => form.handleSubmit(onSubmit)(e)}
-            >
-              {t('Confirm')}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <>
+      <AuthHeader title={t('Set a new password')} />
+      <Form {...form}>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={form.handleSubmit(onSubmit)}
+        >
+          <FormField
+            control={form.control}
+            name="newPassword"
+            rules={{ validate: passwordRules.validate }}
+            render={({ field }) => (
+              <FormItem className="flex flex-col gap-2 space-y-0">
+                <FormLabel>{t('New password')}</FormLabel>
+                <FormControl>
+                  <PasswordInput
+                    {...field}
+                    autoFocus
+                    autoComplete="new-password"
+                    data-testid="reset-password-new-password"
+                  />
+                </FormControl>
+                <FormMessage data-testid="reset-password-error" />
+                <PasswordRequirementsList
+                  password={password}
+                  isSubmitted={form.formState.submitCount > 0}
+                />
+              </FormItem>
+            )}
+          />
+          <AuthFormError message={serverError} />
+          <TurnstileWidget {...captcha.widgetProps} />
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            loading={isPending}
+            disabled={captcha.blocked}
+            data-testid="reset-password-confirm"
+          >
+            {t('Change password')}
+          </Button>
+        </form>
+      </Form>
+      {expired && (
+        <div className="mt-6 text-sm text-gray-11">
+          <AuthTextButton onClick={() => navigate('/forget-password')}>
+            {t('Get a new reset link')}
+          </AuthTextButton>
+        </div>
+      )}
+    </>
   );
 };
 
 export { ChangePasswordForm };
+
+type ChangePasswordValues = {
+  otp: string;
+  identityId: string;
+  newPassword: string;
+};

@@ -1,23 +1,24 @@
 import { TelemetryEventName } from '@activepieces/shared';
 import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import { MailCheck, MailX } from 'lucide-react';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { FullLogo } from '@/components/custom/full-logo';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
-import { Card } from '@/components/ui/card';
-import { internalErrorToast } from '@/components/ui/sonner';
+import { Button } from '@/components/ui/button';
 import { usePartnerStack } from '@/hooks/use-partner-stack';
 import { api } from '@/lib/api';
 import { pendingRedirect } from '@/lib/navigation-utils';
 
 import { authMutations } from '../hooks/auth-hooks';
 
+import { AuthCard, AuthHeader, AuthLogo } from './auth-card';
+
+const REDIRECT_DELAY_MS = 5000;
+
 const VerifyEmail = () => {
-  const [isExpired, setIsExpired] = useState(false);
+  const [state, setState] = useState<VerifyState>('verifying');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const otp = searchParams.get('otpcode');
@@ -25,28 +26,21 @@ const VerifyEmail = () => {
   const hasMutated = useRef(false);
   const { reportSignup } = usePartnerStack();
   const { capture } = useTelemetry();
+  const goToSignIn = () => navigate(pendingRedirect.takeSignInPath());
 
-  const { mutate, isPending } = authMutations.useVerifyEmail({
+  const { mutate } = authMutations.useVerifyEmail({
     onSuccess: ({ email, firstName }) => {
       capture({
         name: TelemetryEventName.EMAIL_VERIFICATION_COMPLETED,
         payload: {},
       });
       reportSignup(email, firstName);
-      setTimeout(() => navigate(pendingRedirect.takeSignInPath()), 5000);
+      setState('verified');
     },
     onError: (error) => {
-      if (
-        api.isError(error) &&
-        error.response?.status === HttpStatusCode.Gone
-      ) {
-        setIsExpired(true);
-        setTimeout(() => navigate(pendingRedirect.takeSignInPath()), 5000);
-      } else {
-        console.error(error);
-        internalErrorToast();
-        setTimeout(() => navigate(pendingRedirect.takeSignInPath()), 5000);
-      }
+      const expired =
+        api.isError(error) && error.response?.status === HttpStatusCode.Gone;
+      setState(expired ? 'expired' : 'failed');
     },
   });
 
@@ -57,54 +51,75 @@ const VerifyEmail = () => {
     }
   }, [otp, identityId, mutate]);
 
+  useEffect(() => {
+    if (state === 'verifying') {
+      return;
+    }
+    const timer = setTimeout(
+      () => navigate(pendingRedirect.takeSignInPath()),
+      REDIRECT_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [state, navigate]);
+
   if (!otp || !identityId) {
     return <Navigate to="/sign-in" replace />;
   }
+
+  const copy = verifyCopy(state);
+
   return (
-    <div className="mx-auto h-screen w-screen flex flex-col items-center justify-center gap-2">
-      <FullLogo />
-
-      <Card className="w-md rounded-md drop-shadow-xl p-4">
-        <div className="gap-2 w-full flex flex-col">
-          <div className="gap-4 w-full flex flex-row items-center justify-center">
-            {!isPending && !isExpired && (
-              <>
-                <MailCheck className="w-16 h-16" />
-                <span className="text-left w-fit">
-                  {t(
-                    'Email has been verified. You will be redirected to sign in...',
-                  )}
-                </span>
-              </>
-            )}
-            {isPending && !isExpired && (
-              <>
-                <LoadingSpinner className="size-6" />
-                <span className="text-left w-fit">
-                  {t('Verifying email...')}
-                </span>
-              </>
-            )}
-
-            {isExpired && (
-              <>
-                <MailX className="w-16 h-16" />
-                <div className="text-left w-fit">
-                  <div>
-                    {t(
-                      'invitation has expired, once you sign in again you will be able to resend the verification email.',
-                    )}
-                  </div>
-                  <div>{t('Redirecting to sign in...')}</div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </Card>
-    </div>
+    <AuthCard label={copy.title}>
+      <AuthLogo />
+      <div role="status" aria-live="polite">
+        <AuthHeader title={copy.title} description={copy.description} />
+      </div>
+      {state === 'verifying' ? (
+        <LoadingSpinner className="size-5 stroke-gray-11" />
+      ) : (
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={goToSignIn}
+          data-testid="verify-email-sign-in"
+        >
+          {t('Go to sign in')}
+        </Button>
+      )}
+    </AuthCard>
   );
 };
 VerifyEmail.displayName = 'VerifyEmail';
 
 export { VerifyEmail };
+
+function verifyCopy(state: VerifyState): { title: string; description: string } {
+  switch (state) {
+    case 'verifying':
+      return {
+        title: t('Verifying your email…'),
+        description: '',
+      };
+    case 'verified':
+      return {
+        title: t('Email verified'),
+        description: t('Taking you to sign in…'),
+      };
+    case 'expired':
+      return {
+        title: t('This link has expired'),
+        description: t(
+          'Sign in to get a new verification email. Taking you to sign in…',
+        ),
+      };
+    case 'failed':
+      return {
+        title: t("Couldn't verify your email"),
+        description: t(
+          'Sign in to try again or get a new verification email. Taking you to sign in…',
+        ),
+      };
+  }
+}
+
+type VerifyState = 'verifying' | 'verified' | 'expired' | 'failed';

@@ -12,7 +12,7 @@ export const authRoutes = [
   {
     path: '/forget-password',
     element: (
-      <PageTitle title="Forget Password">
+      <PageTitle title="Reset password">
         <ResetPasswordPage />
       </PageTitle>
     ),
@@ -20,7 +20,7 @@ export const authRoutes = [
   {
     path: '/reset-password',
     element: (
-      <PageTitle title="Reset Password">
+      <PageTitle title="Set a new password">
         <ChangePasswordPage />
       </PageTitle>
     ),
@@ -28,7 +28,7 @@ export const authRoutes = [
   {
     path: '/sign-in',
     element: (
-      <PageTitle title="Sign In">
+      <PageTitle title="Sign in">
         <SignInPage />
       </PageTitle>
     ),
@@ -36,7 +36,7 @@ export const authRoutes = [
   {
     path: '/verify-email',
     element: (
-      <PageTitle title="Verify Email">
+      <PageTitle title="Verify email">
         <VerifyEmail />
       </PageTitle>
     ),
@@ -44,7 +44,7 @@ export const authRoutes = [
   {
     path: '/sign-up',
     element: (
-      <PageTitle title="Sign Up">
+      <PageTitle title="Sign up">
         <SignUpPage />
       </PageTitle>
     ),
@@ -52,7 +52,7 @@ export const authRoutes = [
   {
     path: '/create-platform',
     element: (
-      <PageTitle title="Create Platform">
+      <PageTitle title="Get started">
         <CreatePlatformPage />
       </PageTitle>
     ),
@@ -60,7 +60,7 @@ export const authRoutes = [
   {
     path: '/invitation',
     element: (
-      <PageTitle title="Accept Invitation">
+      <PageTitle title="Accept invitation">
         <AcceptInvitation />
       </PageTitle>
     ),

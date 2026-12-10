@@ -1208,12 +1208,6 @@
   100% { top: -5%; opacity: 0; }
 }
 
-/* ── Password strength bolt glow ── */
-@keyframes boltGlow {
-  0%   { filter: drop-shadow(0 0 4px color-mix(in oklab, var(--success-11), transparent 50%)); }
-  100% { filter: drop-shadow(0 0 10px var(--success-11)); }
-}
-
 /* ── Shiki dual theme (light/dark) ── */
 .shiki,
 .shiki span {

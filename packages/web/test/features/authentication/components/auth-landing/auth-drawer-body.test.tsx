@@ -82,11 +82,6 @@ vi.mock(
 vi.mock('@/features/authentication/components/third-party-logins', () => ({
   ThirdPartyLogin: () => null,
   useShowThirdPartyProviders: () => false,
-  useThirdPartyAvailability: () => ({
-    google: false,
-    saml: false,
-    samlIsCloud: false,
-  }),
 }));
 
 vi.mock('@/features/authentication/hooks/use-start-saml-login', () => ({
@@ -170,17 +165,17 @@ describe('signing in with an emailed code', () => {
     {
       name: 'a deactivated user',
       code: ErrorCode.USER_IS_INACTIVE,
-      message: 'User has been deactivated',
+      message: 'This account is deactivated. Ask your admin to turn it on.',
     },
     {
       name: 'a wrong code',
       code: ErrorCode.INVALID_OTP,
-      message: 'That code is invalid or expired. Try again.',
+      message: 'That code is wrong or expired. Try again or send a new one.',
     },
     {
       name: 'an unexpected failure',
       code: undefined,
-      message: 'Something went wrong, please try again later',
+      message: "Couldn't complete that. Try again in a moment.",
     },
   ])('tells $name what happened', async ({ code, message }) => {
     verifyEmailCode.mockRejectedValue(rejection(code));

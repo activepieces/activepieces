@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useRouteError } from 'react-router-dom';
 
+import { SystemScreen } from '@/components/custom/centered-screen';
 import { Button } from '@/components/ui/button';
 import { errorReporting } from '@/lib/error-reporting';
 
@@ -61,69 +62,62 @@ const ErrorFallbackContent = ({
       ? t('Copied')
       : copyState === 'failed'
       ? t('Failed to copy to clipboard')
-      : t('Technical Details');
+      : t('Technical details');
 
   return (
-    <div className="min-h-screen w-full bg-gray-1 flex items-center justify-center p-6">
-      <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
-        <div className="flex size-14 items-center justify-center rounded-full bg-gray-3">
-          <AlertTriangle className="size-7 text-gray-11" />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-12">
-            {isChunkError
-              ? t('A new version is available')
-              : t('Something went wrong')}
-          </h1>
-          <p className="text-sm text-gray-11 leading-relaxed text-balance">
-            {isChunkError
-              ? t(
-                  'The application was updated. Please reload the page to get the latest version.',
-                )
-              : t(
-                  'An unexpected error occurred and this page could not be displayed. Your data is safe. Please reload the page to continue.',
-                )}
-          </p>
-        </div>
-
-        <div className="flex items-center justify-center gap-3">
-          <Button onClick={() => window.location.reload()}>
-            <RefreshCcw className="size-4 mr-2" />
+    <SystemScreen
+      icon={isChunkError ? RefreshCcw : AlertTriangle}
+      title={
+        isChunkError
+          ? t('A new version is available')
+          : t("This page couldn't load")
+      }
+      description={
+        isChunkError
+          ? t('The app was updated. Reload to get the latest version.')
+          : t(
+              'An unexpected error stopped this page. Your data is safe. Reload to try again.',
+            )
+      }
+      actions={
+        <>
+          <Button size="lg" onClick={() => window.location.reload()}>
             {t('Reload page')}
           </Button>
-          <Button variant="outline" asChild>
+          <Button size="lg" variant="outline" asChild>
             <a href="/">{t('Go to home')}</a>
           </Button>
+        </>
+      }
+    >
+      <div className="mt-8 flex w-full flex-col gap-2 border-t border-gray-6 pt-4">
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-gray-11" aria-live="polite">
+            {detailsLabel}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('Copy technical details')}
+            className="text-gray-11"
+            onClick={() => {
+              writeToClipboard(diagnostics)
+                .then(() => flashCopyState('copied'))
+                .catch(() => flashCopyState('failed'));
+            }}
+          >
+            {copyState === 'copied' ? (
+              <Check className="size-4" />
+            ) : (
+              <Copy className="size-4" />
+            )}
+          </Button>
         </div>
-
-        <div className="w-full flex flex-col gap-2 text-left">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-11">{detailsLabel}</span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('Copy')}
-              className="text-gray-11"
-              onClick={() => {
-                writeToClipboard(diagnostics)
-                  .then(() => flashCopyState('copied'))
-                  .catch(() => flashCopyState('failed'));
-              }}
-            >
-              {copyState === 'copied' ? (
-                <Check className="size-4" />
-              ) : (
-                <Copy className="size-4" />
-              )}
-            </Button>
-          </div>
-          <pre className="max-h-56 overflow-auto rounded-xl border bg-gray-3/40 p-4 font-mono text-xs leading-relaxed text-gray-11 whitespace-pre-wrap break-words select-all">
-            {diagnostics}
-          </pre>
-        </div>
+        <pre className="max-h-40 overflow-auto rounded-lg bg-gray-2 p-3 font-mono text-xs leading-5 text-gray-11 whitespace-pre-wrap break-words select-all">
+          {diagnostics}
+        </pre>
       </div>
-    </div>
+    </SystemScreen>
   );
 };
 

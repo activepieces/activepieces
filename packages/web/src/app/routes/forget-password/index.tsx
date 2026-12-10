@@ -1,12 +1,20 @@
-import { FullLogo } from '@/components/custom/full-logo';
-import { ResetPasswordForm } from '@/features/authentication';
+import { t } from 'i18next';
+
+import {
+  AuthBackLink,
+  AuthCard,
+  AuthLogo,
+  ResetPasswordRequest,
+} from '@/features/authentication';
 
 const ResetPasswordPage = () => {
   return (
-    <div className="mx-auto flex h-screen flex-col items-center justify-center gap-2">
-      <FullLogo />
-      <ResetPasswordForm />
-    </div>
+    <AuthCard label={t('Reset your password')}>
+      <AuthLogo />
+      <ResetPasswordRequest
+        back={<AuthBackLink to="/sign-in" label={t('Back to sign in')} />}
+      />
+    </AuthCard>
   );
 };
 
