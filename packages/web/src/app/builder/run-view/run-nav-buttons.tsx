@@ -29,7 +29,8 @@ const useRunNeighbours = ({
   const projectId = authenticationSession.getProjectId()!;
   const enabled =
     active &&
-    run.environment === RunEnvironment.PRODUCTION && !isNil(run.created);
+    run.environment === RunEnvironment.PRODUCTION &&
+    !isNil(run.created);
   const { data } = useQuery({
     queryKey: ['run-neighbours', run.id],
     enabled,
@@ -41,8 +42,7 @@ const useRunNeighbours = ({
         flowRunsApi.list({ ...query, cursor: cursorAt(run, 'prev') }),
       ]);
       const olderRun = older.data.find((r) => r.id !== run.id) ?? null;
-      const newerRun =
-        newer.data.filter((r) => r.id !== run.id).at(-1) ?? null;
+      const newerRun = newer.data.filter((r) => r.id !== run.id).at(-1) ?? null;
       return { olderRun, newerRun };
     },
   });

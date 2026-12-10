@@ -10,9 +10,9 @@ import {
   PopulatedFlow,
 } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { io } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,23 +83,15 @@ vi.mock('@/app/builder/flow-canvas/widgets/required-actions-dialog', () => ({
 }));
 
 describe('PublishButton', () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     flowsApiMock.update.mockReset();
     flowsApiMock.update.mockResolvedValue(validDraftFlow());
     requiredActionsMock.checkRequiredActions.mockReset();
     requiredActionsMock.checkRequiredActions.mockResolvedValue(null);
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
   });
 
   afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
     vi.useRealTimers();
   });
 
@@ -107,8 +99,7 @@ describe('PublishButton', () => {
     const store = createStore(validDraftFlow());
     store.getState().applyOperation(changeName('Orders'));
     store.getState().applyOperation(renameTrigger('New order'));
-    await act(async () => root.render(<Widget store={store} />));
-    await settle();
+    await renderWidget(store);
     expect(publishButton().disabled).toBe(true);
 
     await act(() => vi.advanceTimersByTimeAsync(1000));
@@ -126,7 +117,7 @@ describe('PublishButton', () => {
     const pendingEdits = Promise.withResolvers<void>();
     const store = createStore(validDraftFlow());
     store.setState({ savePendingEdits: () => pendingEdits.promise });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -143,7 +134,7 @@ describe('PublishButton', () => {
       refreshDraftAfterFailedSave: () =>
         Promise.reject(new Error('Network Error')),
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -164,7 +155,7 @@ describe('PublishButton', () => {
         );
       },
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -180,7 +171,7 @@ describe('PublishButton', () => {
       savePendingEdits: () =>
         Promise.reject(new Error('Request failed with status code 400')),
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -189,6 +180,11 @@ describe('PublishButton', () => {
     expect(store.getState().isPublishing).toBe(false);
   });
 });
+
+async function renderWidget(store: BuilderStore) {
+  render(<Widget store={store} />);
+  await settle();
+}
 
 function Widget({ store }: { store: BuilderStore }) {
   return (

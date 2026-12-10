@@ -15,7 +15,6 @@ import {
 } from '@activepieces/shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { batchRegionUtils } from '@/app/builder/flow-canvas/utils/batch-region';
 import { flowCanvasUtils } from '@/app/builder/flow-canvas/utils/flow-canvas-utils';
 import {
   ApBatchRegionNode,
@@ -281,8 +280,8 @@ describe('batch region silhouette', () => {
     });
     const region = getRegion(graph, 'batch_1');
     const { cross } = spanOf(region);
-    const branchSteps = ['short', 'long_a', 'long_b'].map((name) =>
-      graph.nodes.find((node) => node.id === name)!,
+    const branchSteps = ['short', 'long_a', 'long_b'].map(
+      (name) => graph.nodes.find((node) => node.id === name)!,
     );
     branchSteps.forEach((step) => {
       expect(cross.start).toBeLessThanOrEqual(step.position.x - CROSS_PADDING);

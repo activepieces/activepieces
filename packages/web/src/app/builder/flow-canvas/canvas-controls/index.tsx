@@ -200,7 +200,10 @@ const CanvasControls = ({
         />
         {!readonly && (
           <>
-            <Separator orientation="vertical" className="mx-1 h-5 @max-md:hidden" />
+            <Separator
+              orientation="vertical"
+              className="mx-1 h-5 @max-md:hidden"
+            />
             <CanvasControlButton
               tooltip={t('Add note')}
               icon={StickyNote}
