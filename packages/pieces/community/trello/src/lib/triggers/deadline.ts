@@ -6,6 +6,7 @@ import { deadlineTriggerOutputSchema } from '../output-schemas';
 const STATE_KEY = 'trello_deadline_state_v1';
 const LEGACY_KEY = 'lastPoll';
 const MAX_SEEN = 5000;
+const MAX_DUE_MS = 8_640_000_000_000_000;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
@@ -67,7 +68,8 @@ function pruneSeen({ seen, cards, now }: { seen: Record<string, string>; cards: 
         const card = current.get(id);
         return !card || card.due === due;
     });
-    kept.sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]));
+    const rank = ([id, due]: [string, string]): number => (current.has(id) ? 0 : 1) * MAX_DUE_MS + Date.parse(due);
+    kept.sort((a, b) => rank(a) - rank(b));
     return Object.fromEntries(kept.slice(0, MAX_SEEN));
 }
 
@@ -129,7 +131,7 @@ export const deadlineTrigger = createTrigger({
             }
             return;
         }
-        const legacyCutoff = existing ? undefined : await readLegacyCutoff({ store: context.store });
+        const legacyCutoff = existing ? existing.legacyCutoff : await readLegacyCutoff({ store: context.store });
         const fresh: DeadlineState = legacyCutoff === undefined ? { propsKey, seen: {} } : { propsKey, seen: {}, legacyCutoff };
         await context.store.put(STATE_KEY, fresh);
         await context.store.delete(LEGACY_KEY);
@@ -160,7 +162,9 @@ export const deadlineTrigger = createTrigger({
             }
             fired.push(card);
         }
-        await context.store.put<DeadlineState>(STATE_KEY, { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }) });
+        const keepCutoff = legacyCutoff !== undefined && legacyCutoff > now;
+        const nextState: DeadlineState = keepCutoff ? { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }), legacyCutoff } : { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }) };
+        await context.store.put<DeadlineState>(STATE_KEY, nextState);
         if (!stored && legacyCutoff !== undefined) {
             await context.store.delete(LEGACY_KEY);
         }

@@ -341,6 +341,31 @@ describe('Trello Card Deadline behaviour', () => {
     expect(memory.data.has('lastPoll')).toBe(false);
   });
 
+  it('keeps the legacy cutoff until it passes, so a reported card that was away does not re-fire', async () => {
+    const memory = memoryStore();
+    addCard({ id: 'sent', due: at(30 * MIN) });
+    findCard({ id: 'sent' }).closed = true;
+    await memory.store.put('lastPoll', clock + 30 * MIN);
+    expect(ids(await trigger.run(hookContext({ store: memory.store })))).toEqual([]);
+    findCard({ id: 'sent' }).closed = false;
+    expect(ids(await trigger.run(hookContext({ store: memory.store })))).toEqual([]);
+  });
+
+  it('keeps entries of cards still on the board when the history is full', async () => {
+    const { poll, data } = await enabled();
+    for (let index = 0; index < 5000; index++) {
+      addCard({ id: `away-${index}`, due: at(10 * MIN + index * 100) });
+    }
+    expect(await poll()).toHaveLength(5000);
+    for (let index = 0; index < 5000; index++) {
+      findCard({ id: `away-${index}` }).closed = true;
+    }
+    addCard({ id: 'soon', due: at(5 * MIN) });
+    expect(await poll()).toEqual(['soon']);
+    expect(seenSize({ data })).toBe(5000);
+    expect(await poll()).toEqual([]);
+  });
+
   it('test() returns raw cards like run(), works with nothing in the window and leaves the store alone', async () => {
     addCard({ id: 'far', due: at(10 * HOUR) });
     addCard({ id: 'farther', due: at(20 * HOUR) });
