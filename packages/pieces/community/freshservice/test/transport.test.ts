@@ -64,3 +64,9 @@ describe('custom api call', () => {
     expect(Object.keys(freshserviceCustomApiCallAction.props)).not.toContain('followRedirects');
   });
 });
+
+describe('input edges', () => {
+  it('accepts a domain pasted with a port', () => {
+    expect(buildBaseUrl('acme.freshservice.com:443')).toBe('https://acme.freshservice.com/api/v2');
+  });
+});

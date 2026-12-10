@@ -16,6 +16,7 @@ function normalizeDomain(domain: string): string {
     .toLowerCase()
     .replace(/^[a-z]+:\/\//, '')
     .split(/[/?#]/)[0]
+    .replace(/:\d+$/, '')
     .replace(/\.freshservice\.com\.?$/, '')
     .replace(/\.+$/, '');
 }
@@ -294,7 +295,8 @@ function compactBody(
         value !== undefined &&
         value !== null &&
         value !== '' &&
-        !(Array.isArray(value) && value.length === 0)
+        !(Array.isArray(value) && value.length === 0) &&
+        !(isRecord(value) && Object.keys(value).length === 0)
     )
   );
 }

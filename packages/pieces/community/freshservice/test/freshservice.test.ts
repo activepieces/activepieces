@@ -329,6 +329,15 @@ describe('request bodies', () => {
     expect(body).not.toHaveProperty('task_id');
   });
 
+  it.each([
+    ['ai_update_ticket', aiUpdateTicket, { ticket_id: 1, custom_fields: {} }],
+    ['ai_update_change', aiUpdateChange, { change_id: 1, custom_fields: {} }],
+  ])('%s with only empty custom fields fails instead of sending an empty update', async (_name, action, props) => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(okResponse({}));
+    await expect(action.run({ auth, propsValue: props })).rejects.toThrow('Provide at least one field to update.');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('human create change leaves the planned dates check to Freshservice', async () => {
     const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(okResponse({ change: { id: 3 } }));
     const result = await createChange.run({ auth, propsValue: { subject: 's', requester_id: 1 } });
