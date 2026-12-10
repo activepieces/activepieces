@@ -17,5 +17,4 @@ export { SaveBar, useSaveBarGuard } from './save-bar';
 export type { SaveBarLock } from './save-bar';
 export { StatusDot } from './status-dot';
 export { AdminRowMenu } from './admin-row-menu';
-export type { AdminRowMenuItem } from './admin-row-menu';
 export { StatCard, StatGrid } from './stat-card';

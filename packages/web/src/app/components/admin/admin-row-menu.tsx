@@ -67,7 +67,7 @@ function Item({ item }: { item: AdminRowMenuItem }) {
   );
 }
 
-export type AdminRowMenuItem = {
+type AdminRowMenuItem = {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;

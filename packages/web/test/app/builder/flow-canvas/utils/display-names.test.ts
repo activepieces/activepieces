@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
-import {
-  FlowActionType,
-  FlowTriggerType,
-  Step,
-} from '@activepieces/shared';
+import { FlowActionType, FlowTriggerType, Step } from '@activepieces/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { flowCanvasUtils } from '@/app/builder/flow-canvas/utils/flow-canvas-utils';
