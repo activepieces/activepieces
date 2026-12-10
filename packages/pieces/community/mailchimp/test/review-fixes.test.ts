@@ -12,8 +12,8 @@ describe('review fixes', () => {
     expect(() => mailchimpApi.requireText({ value: Number.NaN, label: 'Segment or Tag' })).toThrow('Segment or Tag is required.');
   });
 
-  test('a single mapped tag name with a comma stays one tag', () => {
-    expect(mailchimpApi.toStringList('Smith, Jones')).toEqual(['Smith, Jones']);
+  test('a comma-separated string becomes separate values', () => {
+    expect(mailchimpApi.toStringList('vip, beta')).toEqual(['vip', 'beta']);
     expect(mailchimpApi.toStringList(['a', 'b', 'a'])).toEqual(['a', 'b']);
   });
 

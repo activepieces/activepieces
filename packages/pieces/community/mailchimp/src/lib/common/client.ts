@@ -266,7 +266,7 @@ function toStringList(value: unknown): string[] {
   const raw: unknown[] = Array.isArray(value)
     ? value
     : typeof value === 'string'
-    ? [value]
+    ? value.split(',')
     : [];
   const result: string[] = [];
   for (const item of raw) {

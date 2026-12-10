@@ -80,7 +80,7 @@ export const mailchimpCommon = {
     auth: mailchimpAuth,
     displayName: 'Campaign',
     refreshers: [],
-    description: 'Pick a campaign.',
+    description: 'Pick a campaign. Reports exist only for sent campaigns.',
     required: true,
     options: async ({ auth }) => {
       if (!auth) {
@@ -126,16 +126,28 @@ export const mailchimpCommon = {
 
   getUserCampaigns: async (authProp: OAuth2PropertyValue, options?: { status?: string }) => {
     const client = createMailchimpClient({ accessToken: authProp.access_token });
-    const campaigns = await client.listAll<unknown>({
-      path: '/campaigns',
-      itemsKey: 'campaigns',
-      queryParams: {
-        fields: 'campaigns.id,campaigns.settings.title,campaigns.status,total_items',
-        ...(options?.status ? { status: options.status } : {}),
-      },
-      operation: 'list campaigns',
-    });
-    return { campaigns, total_items: campaigns.length };
+    const campaigns: unknown[] = [];
+    let totalItems = 0;
+    for (let page = 0; page < CAMPAIGN_DROPDOWN_MAX_PAGES; page++) {
+      const body = await client.request<{ campaigns?: unknown[]; total_items?: number }>({
+        method: HttpMethod.GET,
+        path: '/campaigns',
+        queryParams: {
+          fields: 'campaigns.id,campaigns.settings.title,campaigns.status,total_items',
+          count: 1000,
+          offset: page * 1000,
+          ...(options?.status ? { status: options.status } : {}),
+        },
+        operation: 'list campaigns',
+      });
+      const batch = Array.isArray(body.campaigns) ? body.campaigns : [];
+      campaigns.push(...batch);
+      totalItems = typeof body.total_items === 'number' ? body.total_items : campaigns.length;
+      if (batch.length < 1000 || campaigns.length >= totalItems) {
+        break;
+      }
+    }
+    return { campaigns, total_items: totalItems };
   },
 
   mailChimpDraftCampaignIdDropdown: Property.Dropdown<string,true,typeof mailchimpAuth >({
@@ -447,3 +459,5 @@ type EnableTriggerResponse = {
   url: string;
   list_id: string;
 };
+
+const CAMPAIGN_DROPDOWN_MAX_PAGES = 5;

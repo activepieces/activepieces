@@ -124,10 +124,9 @@ export const addMemberToList = createAction({
       defaultValue: false,
       advanced: true,
     }),
-    merge_fields: Property.LongText({
+    merge_fields: Property.Object({
       displayName: 'Merge Fields',
-      description: 'A JSON object of extra contact fields keyed by merge tag. First Name and Last Name above win over FNAME and LNAME.',
-      placeholder: '{"PHONE": "+1 555 0100", "COMPANY": "Acme"}',
+      description: 'Extra contact fields keyed by merge tag, e.g. PHONE or COMPANY. First Name and Last Name above win over FNAME and LNAME here.',
       required: false,
     }),
     tags: Property.Array({
