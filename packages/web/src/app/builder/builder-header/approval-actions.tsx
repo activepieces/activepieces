@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { flowApprovalsHooks } from '@/features/flow-approvals';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -26,6 +27,8 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { useBuilderStateContext } from '../builder-hooks';
+
+import { HeaderMoreMenu } from './header-more-menu';
 
 export const usePendingApproval = () => {
   const [flowVersion] = useBuilderStateContext((state) => [state.flowVersion]);
@@ -45,7 +48,13 @@ export const usePendingApproval = () => {
   return latestApproval;
 };
 
-export const ApprovalActions = () => {
+export const ApprovalActions = ({
+  isNarrow,
+  moreItems,
+}: {
+  isNarrow: boolean;
+  moreItems: React.ReactNode;
+}) => {
   const latestApproval = usePendingApproval();
   const [
     flow,
@@ -114,9 +123,30 @@ export const ApprovalActions = () => {
   const showWithdraw = !isApprover || isOwnRequest;
   const busy = isApproving || isRejecting || isWithdrawing;
 
+  const withdrawInMenu = showWithdraw && isApprover && isNarrow;
+  const rejectInMenu = isApprover && isNarrow;
+
   return (
     <div className="flex items-center gap-2" data-testid="flow-approval-banner">
-      {showWithdraw && (
+      {isNarrow && (
+        <HeaderMoreMenu>
+          {moreItems}
+          {withdrawInMenu && (
+            <DropdownMenuItem disabled={busy} onSelect={handleWithdraw}>
+              {t('Withdraw request')}
+            </DropdownMenuItem>
+          )}
+          {rejectInMenu && (
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => setRejectOpen(true)}
+            >
+              {t('Reject')}
+            </DropdownMenuItem>
+          )}
+        </HeaderMoreMenu>
+      )}
+      {showWithdraw && !withdrawInMenu && (
         <Button
           size="sm"
           variant={isApprover ? 'ghost' : 'outline'}
@@ -129,7 +159,7 @@ export const ApprovalActions = () => {
       )}
       {isApprover && (
         <>
-          <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+          {!rejectInMenu && (
             <Button
               size="sm"
               variant="outline"
@@ -138,6 +168,8 @@ export const ApprovalActions = () => {
             >
               {t('Reject')}
             </Button>
+          )}
+          <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
             <DialogContent className="max-w-[400px]">
               <DialogHeader>
                 <DialogTitle>{t('Reject this request?')}</DialogTitle>

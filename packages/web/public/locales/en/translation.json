@@ -410,7 +410,6 @@
   "Run Succeeded": "Run Succeeded",
   "Run Failed": "Run Failed",
   "Run Paused": "Run Paused",
-  "This run stopped because your platform ran out of credits. It can be retried once credits are available.": "This run stopped because your platform ran out of credits. It can be retried once credits are available.",
   "Run failed due to output of steps exceeding the log size limit of {logSizeLimit} MB": "Run failed due to output of steps exceeding the log size limit of {logSizeLimit} MB",
   "Run failed due to exceeding the memory limit of {memoryLimit} MB": "Run failed due to exceeding the memory limit of {memoryLimit} MB",
   "Queued": "Queued",
@@ -4771,5 +4770,12 @@
   "More canvas options": "More canvas options",
   "Minimap": "Minimap",
   "Version {version}": "Version {version}",
-  "Change version": "Change version"
+  "Change version": "Change version",
+  "This run stopped because your organization ran out of credits. Retry it once credits are available.": "This run stopped because your organization ran out of credits. Retry it once credits are available.",
+  "Waiting": "Waiting",
+  "Close history": "Close history",
+  "Get more credits": "Get more credits",
+  "Version {number}": "Version {number}",
+  "Ask your organization admin for more credits.": "Ask your organization admin for more credits.",
+  "More actions": "More actions"
 }

@@ -1,7 +1,7 @@
 import { ApResourceKind, Permission } from '@activepieces/core-utils';
 import {
   FlowOperationType,
-  FlowRunStatus,
+  FlowRun,
   FlowVersionState,
   isFlowRunStateTerminal,
   LockResourceResponse,
@@ -11,7 +11,15 @@ import {
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ArrowLeft, ChevronDown, History, Magnet, Repeat } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  History,
+  Magnet,
+  Pencil,
+  Play,
+  Repeat,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   createSearchParams,
@@ -25,10 +33,10 @@ import { RightSideBarType } from '@/app/builder/types';
 import { ActiveUsersWidget } from '@/components/custom/active-users-widget';
 import EditableText from '@/components/custom/editable-text';
 import { HomeButton } from '@/components/custom/home-button';
-import { ResourceLockWidget } from '@/components/custom/resource-lock-widget';
-import { StatusBadge } from '@/components/custom/status-badge';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
@@ -40,6 +48,7 @@ import { FlowStatusToggle, flowHooks } from '@/features/flows';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
 import { FlowVersionStatus } from '@/lib/statuses';
@@ -47,7 +56,11 @@ import { cn } from '@/lib/utils';
 
 import FlowActionMenu from '../../components/flow-actions-menu';
 import { OverwriteDraftDialog } from '../flow-versions/overwrite-draft-dialog';
-import { RunNavButtons } from '../run-view/run-nav-buttons';
+import {
+  RunNavButtons,
+  RunNavMenuItems,
+  useRunNeighbours,
+} from '../run-view/run-nav-buttons';
 import { RunRetryMenu } from '../run-view/run-retry-menu';
 import { RunStatusLabel } from '../run-view/run-status-label';
 
@@ -57,12 +70,16 @@ import {
   FlowConnectionsDialog,
   ReconnectNeededChip,
 } from './flow-connections-dialog';
-import { EditFlowOrViewDraftButton } from './flow-status/view-draft-or-edit-flow-button';
+import {
+  EditFlowOrViewDraftButton,
+  useEditFlowAction,
+} from './flow-status/view-draft-or-edit-flow-button';
+import { HeaderMoreMenu } from './header-more-menu';
 import { HeaderStatus, useFlowVersionStatus } from './header-status';
 import { PublishButton, useShowPublishButton } from './publish-button';
-import { TestFlowButton } from './test-flow-button';
+import { TestFlowButton, useTestFlowAction } from './test-flow-button';
 
-export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
+export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
   const [queryParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -107,6 +124,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
   const { data: folderData } = foldersHooks.useFolder(
     flow.folderId ?? UncategorizedFolderId,
   );
+  const isNarrow = useIsMobile();
   const versionStatus = useFlowVersionStatus();
   const showPublish = useShowPublishButton();
   const isFlowLocked = !isNil(lockedBy);
@@ -146,7 +164,7 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
     isLatestVersion && !isRunView && !embedState.hideConnectionsInBuilder;
   const showOnSwitch =
     !isNil(flow.publishedVersionId) &&
-    (isRunView ||
+    ((isRunView && !isNarrow) ||
       flowVersion.id === flow.publishedVersionId ||
       flowVersion.state === FlowVersionState.DRAFT);
   const canDiscard =
@@ -164,6 +182,9 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
   const isHistoryOpen =
     rightSidebar === RightSideBarType.RUNS ||
     rightSidebar === RightSideBarType.VERSIONS;
+
+  const toggleHistory = () =>
+    setRightSidebar(isHistoryOpen ? RightSideBarType.NONE : historyTab);
 
   const flowName = (
     <div
@@ -257,9 +278,11 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
                   >
                     {getProjectName(project)}
                   </button>
-                  <span aria-hidden className="text-gray-11 @max-3xl:hidden">
-                    /
-                  </span>
+                  {!embedState.hideFlowNameInBuilder && (
+                    <span aria-hidden className="text-gray-11 @max-3xl:hidden">
+                      /
+                    </span>
+                  )}
                 </>
               )}
               {flowName}
@@ -282,67 +305,66 @@ export const BuilderHeader = ({ lockedBy, takeOver }: BuilderHeaderProps) => {
           >
             {run ? (
               <>
-                <RunStatusLabel
-                  status={run.status}
-                  labelClassName="@max-xl:sr-only"
-                />
+                <RunStatusLabel status={run.status} />
                 {run.environment === RunEnvironment.TESTING && (
-                  <StatusBadge
-                    status={FlowRunStatus.QUEUED}
-                    text={t('Test run')}
-                  />
+                  <Badge variant="outline">{t('Test run')}</Badge>
                 )}
               </>
             ) : (
-              <HeaderStatus />
+              <HeaderStatus isNarrow={isNarrow} />
             )}
           </div>
           {showOnSwitch && (
-            <div className="border-l border-gray-6 pl-3 @max-xl:border-0 @max-xl:pl-0 @max-xl:[&_label]:sr-only">
+            <div
+              className={cn('border-l border-gray-6 pl-3', {
+                'border-0 pl-0': isNarrow,
+              })}
+            >
               <FlowStatusToggle flow={flow} labelled={true} />
             </div>
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t('History')}
-                aria-pressed={isHistoryOpen}
-                className={cn({ 'bg-gray-4': isHistoryOpen })}
-                onClick={() =>
-                  setRightSidebar(
-                    isHistoryOpen ? RightSideBarType.NONE : historyTab,
-                  )
-                }
-              >
-                <History className="size-4" />
-                <span className="@max-5xl:hidden">{t('History')}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t('Versions and runs')}
-            </TooltipContent>
-          </Tooltip>
+          {!isNarrow && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('History')}
+                  aria-pressed={isHistoryOpen}
+                  className={cn({ 'bg-gray-4': isHistoryOpen })}
+                  onClick={toggleHistory}
+                >
+                  <History className="size-4" />
+                  <span className="@max-5xl:hidden">{t('History')}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {t('Versions and runs')}
+              </TooltipContent>
+            </Tooltip>
+          )}
           <HeaderActions
             isRunsPage={isRunsPage}
             versionStatus={versionStatus}
             showPublish={showPublish}
             canEditFlow={canEditFlow}
+            isNarrow={isNarrow}
+            historyItem={
+              <DropdownMenuItem onSelect={toggleHistory}>
+                <History className="size-4" />
+                {isHistoryOpen ? t('Close history') : t('History')}
+              </DropdownMenuItem>
+            }
           />
         </div>
       </div>
-      {lockedBy ? (
-        <ResourceLockWidget lockedBy={lockedBy} takeOver={takeOver} />
-      ) : (
-        !canEditFlow && (
-          <div
-            role="status"
-            className="flex min-h-10 items-center border-t border-gray-6 bg-gray-2 px-4 text-sm text-gray-11"
-          >
-            {t('View only · Ask a project admin to edit')}
-          </div>
-        )
+      {!canEditFlow && (
+        <div
+          role="status"
+          className="flex min-h-10 items-center border-t border-gray-6 bg-gray-2 px-4 text-sm text-gray-11"
+        >
+          {t('View only · Ask a project admin to edit')}
+        </div>
       )}
       {showConnections && (
         <FlowConnectionsDialog
@@ -366,87 +388,225 @@ const HeaderActions = ({
   versionStatus,
   showPublish,
   canEditFlow,
-}: {
-  isRunsPage: boolean;
-  versionStatus: FlowVersionStatus;
-  showPublish: boolean;
-  canEditFlow: boolean;
-}) => {
+  isNarrow,
+  historyItem,
+}: HeaderActionsProps) => {
   const [run, readonly, flowVersion] = useBuilderStateContext((state) => [
     state.run,
     state.readonly,
     state.flowVersion,
   ]);
+  if (!isNil(run)) {
+    return (
+      <RunActions
+        run={run}
+        isRunsPage={isRunsPage}
+        isNarrow={isNarrow}
+        historyItem={historyItem}
+      />
+    );
+  }
+  if (versionStatus === FlowVersionStatus.WAITING_FOR_APPROVAL) {
+    return <ApprovalActions isNarrow={isNarrow} moreItems={historyItem} />;
+  }
+  if (versionStatus === FlowVersionStatus.OLD_VERSION) {
+    return (
+      <OldVersionActions
+        canEditFlow={canEditFlow}
+        isNarrow={isNarrow}
+        historyItem={historyItem}
+      />
+    );
+  }
+  if (readonly) {
+    const isViewingDraft = flowVersion.state === FlowVersionState.DRAFT;
+    return (
+      <div className="flex items-center gap-2">
+        {isNarrow && <HeaderMoreMenu>{historyItem}</HeaderMoreMenu>}
+        {!isViewingDraft && <ReadonlyEditButton />}
+      </div>
+    );
+  }
+  return (
+    <EditActions
+      showPublish={showPublish}
+      isNarrow={isNarrow}
+      historyItem={historyItem}
+    />
+  );
+};
+
+const ReadonlyEditButton = () => {
+  const editAction = useEditFlowAction();
+  return <EditFlowOrViewDraftButton action={editAction} variant="default" />;
+};
+
+const RunActions = ({
+  run,
+  isRunsPage,
+  isNarrow,
+  historyItem,
+}: {
+  run: FlowRun;
+  isRunsPage: boolean;
+  isNarrow: boolean;
+  historyItem: React.ReactNode;
+}) => {
+  const editAction = useEditFlowAction();
+  const neighbours = useRunNeighbours({ run, active: isRunsPage });
+  const liveFollow = useResumeLiveFollow();
+  const canRetry = run.environment === RunEnvironment.PRODUCTION;
+  const editInMenu = isNarrow && canRetry;
+  return (
+    <div className="flex items-center gap-2">
+      {isNarrow ? (
+        <HeaderMoreMenu>
+          {historyItem}
+          {liveFollow.visible && (
+            <DropdownMenuItem onSelect={liveFollow.resume}>
+              <Magnet className="size-4" />
+              {t('Follow run updates')}
+            </DropdownMenuItem>
+          )}
+          <RunNavMenuItems neighbours={neighbours} />
+          {editInMenu && (
+            <DropdownMenuItem onSelect={editAction.onClick}>
+              <Pencil className="size-4" />
+              {editAction.text}
+            </DropdownMenuItem>
+          )}
+        </HeaderMoreMenu>
+      ) : (
+        <>
+          {liveFollow.visible && (
+            <Button variant="ghost" size="sm" onClick={liveFollow.resume}>
+              <Magnet className="size-4" />
+              {t('Follow run updates')}
+            </Button>
+          )}
+          <RunNavButtons neighbours={neighbours} />
+        </>
+      )}
+      {canRetry && (
+        <RunRetryMenu run={run} viewedRunId={run.id}>
+          {({ isRetrying }) => (
+            <Button
+              size={isNarrow ? 'icon-sm' : 'sm'}
+              variant="outline"
+              loading={isRetrying}
+              aria-label={t('Retry')}
+            >
+              <Repeat className="size-4" />
+              {!isNarrow && (
+                <>
+                  {t('Retry')}
+                  <ChevronDown className="size-4 text-gray-11" />
+                </>
+              )}
+            </Button>
+          )}
+        </RunRetryMenu>
+      )}
+      {!editInMenu && (
+        <EditFlowOrViewDraftButton action={editAction} variant="default" />
+      )}
+    </div>
+  );
+};
+
+const OldVersionActions = ({
+  canEditFlow,
+  isNarrow,
+  historyItem,
+}: {
+  canEditFlow: boolean;
+  isNarrow: boolean;
+  historyItem: React.ReactNode;
+}) => {
+  const flowVersion = useBuilderStateContext((state) => state.flowVersion);
   const versionNumber = flowHooks.useGetFlowVersionNumber({
     flowId: flowVersion.flowId,
     versionId: flowVersion.id,
   });
-
-  if (!isNil(run)) {
-    return (
-      <div className="flex items-center gap-2 @max-xl:gap-1">
-        <ResumeLiveFollowButton />
-        {isRunsPage && (
-          <div className="@max-xl:hidden">
-            <RunNavButtons run={run} />
-          </div>
-        )}
-        {run.environment === RunEnvironment.PRODUCTION && (
-          <RunRetryMenu run={run} viewedRunId={run.id}>
-            {({ isRetrying }) => (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={isRetrying}
-                loadingText={t('Retry')}
-              >
-                <Repeat className="size-4" />
-                <span className="@max-xl:sr-only">{t('Retry')}</span>
-                <ChevronDown className="size-4 text-gray-11 @max-xl:hidden" />
-              </Button>
-            )}
-          </RunRetryMenu>
-        )}
-        <EditFlowOrViewDraftButton variant="default" />
-      </div>
-    );
-  }
-  if (versionStatus === FlowVersionStatus.WAITING_FOR_APPROVAL) {
-    return <ApprovalActions />;
-  }
-  if (versionStatus === FlowVersionStatus.OLD_VERSION) {
-    return (
-      <div className="flex items-center gap-2">
-        {canEditFlow && (
-          <OverwriteDraftDialog
-            versionId={flowVersion.id}
-            versionNumber={versionNumber.toString()}
-            onConfirm={undefined}
-          >
-            <Button variant="outline" size="sm">
-              {t('Use as draft')}
-            </Button>
-          </OverwriteDraftDialog>
-        )}
-        <EditFlowOrViewDraftButton variant="default" backToDraft={true} />
-      </div>
-    );
-  }
-  const isViewingDraft = flowVersion.state === FlowVersionState.DRAFT;
-  if (readonly) {
-    return isViewingDraft ? null : (
-      <EditFlowOrViewDraftButton variant="default" />
-    );
-  }
+  const editAction = useEditFlowAction({ backToDraft: true });
+  const renderUseAsDraft = (trigger: React.ReactNode) => (
+    <OverwriteDraftDialog
+      versionId={flowVersion.id}
+      versionNumber={versionNumber.toString()}
+      onConfirm={undefined}
+    >
+      {trigger}
+    </OverwriteDraftDialog>
+  );
   return (
     <div className="flex items-center gap-2">
-      <TestFlowButton />
+      {isNarrow ? (
+        <HeaderMoreMenu>
+          {historyItem}
+          {canEditFlow &&
+            renderUseAsDraft(
+              <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                <Pencil className="size-4" />
+                {t('Use as draft')}
+              </DropdownMenuItem>,
+            )}
+        </HeaderMoreMenu>
+      ) : (
+        canEditFlow &&
+        renderUseAsDraft(
+          <Button variant="outline" size="sm">
+            {t('Use as draft')}
+          </Button>,
+        )
+      )}
+      <EditFlowOrViewDraftButton action={editAction} variant="default" />
+    </div>
+  );
+};
+
+const EditActions = ({
+  showPublish,
+  isNarrow,
+  historyItem,
+}: {
+  showPublish: boolean;
+  isNarrow: boolean;
+  historyItem: React.ReactNode;
+}) => {
+  const testAction = useTestFlowAction();
+  return (
+    <div className="flex items-center gap-2">
+      {isNarrow ? (
+        <HeaderMoreMenu>
+          {historyItem}
+          {!testAction.hidden && (
+            <DropdownMenuItem
+              disabled={
+                !isNil(testAction.disabledReason) || testAction.isTestingFlow
+              }
+              onSelect={testAction.onClick}
+            >
+              <Play className="size-4" />
+              <span className="flex flex-col">
+                {testAction.label}
+                {testAction.disabledReason && (
+                  <span className="text-xs text-gray-11">
+                    {testAction.disabledReason}
+                  </span>
+                )}
+              </span>
+            </DropdownMenuItem>
+          )}
+        </HeaderMoreMenu>
+      ) : (
+        <TestFlowButton action={testAction} />
+      )}
       {showPublish && <PublishButton />}
     </div>
   );
 };
 
-const ResumeLiveFollowButton = () => {
+const useResumeLiveFollow = () => {
   const [run, userManuallySelectedStepDuringRun, resumeLiveFollow] =
     useBuilderStateContext((state) => [
       state.run,
@@ -456,18 +616,21 @@ const ResumeLiveFollowButton = () => {
   const isRunTerminal =
     isNil(run) ||
     isFlowRunStateTerminal({ status: run.status, ignoreInternalError: false });
-  if (isRunTerminal || !userManuallySelectedStepDuringRun) {
-    return null;
-  }
-  return (
-    <Button variant="ghost" size="sm" onClick={resumeLiveFollow}>
-      <Magnet className="size-4" />
-      {t('Follow run updates')}
-    </Button>
-  );
+  return {
+    visible: !isRunTerminal && userManuallySelectedStepDuringRun,
+    resume: resumeLiveFollow,
+  };
+};
+
+type HeaderActionsProps = {
+  isRunsPage: boolean;
+  versionStatus: FlowVersionStatus;
+  showPublish: boolean;
+  canEditFlow: boolean;
+  isNarrow: boolean;
+  historyItem: React.ReactNode;
 };
 
 type BuilderHeaderProps = {
   lockedBy: LockResourceResponse['lock'];
-  takeOver: () => void;
 };

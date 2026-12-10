@@ -16,13 +16,7 @@ import { isEditableTarget } from '@/lib/dom-utils';
 import { useBuilderStateContext } from '../../builder-hooks';
 import { flowCanvasHooks } from '../../flow-canvas/hooks';
 
-const EditFlowOrViewDraftButton = ({
-  variant = 'outline',
-  backToDraft = false,
-}: {
-  variant?: 'outline' | 'default';
-  backToDraft?: boolean;
-}) => {
+const useEditFlowAction = ({ backToDraft = false } = {}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { checkAccess } = useAuthorization();
@@ -66,22 +60,34 @@ const EditFlowOrViewDraftButton = ({
     ? t('Edit flow')
     : t('View draft');
 
+  return { text, onClick: handleClick, pending: isSwitchingToDraftPending };
+};
+type EditFlowAction = ReturnType<typeof useEditFlowAction>;
+
+const EditFlowOrViewDraftButton = ({
+  action,
+  variant = 'outline',
+}: {
+  action: EditFlowAction;
+  variant?: 'outline' | 'default';
+}) => {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           size="sm"
           variant={variant}
-          loading={isSwitchingToDraftPending}
-          loadingText={text}
-          onClick={handleClick}
+          loading={action.pending}
+          loadingText={action.text}
+          onClick={action.onClick}
         >
-          {text}
+          {action.text}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{`${text} (Esc)`}</TooltipContent>
+      <TooltipContent side="bottom">{`${action.text} (Esc)`}</TooltipContent>
     </Tooltip>
   );
 };
 EditFlowOrViewDraftButton.displayName = 'EditFlowOrViewDraftButton';
-export { EditFlowOrViewDraftButton };
+export { EditFlowOrViewDraftButton, useEditFlowAction };
+export type { EditFlowAction };

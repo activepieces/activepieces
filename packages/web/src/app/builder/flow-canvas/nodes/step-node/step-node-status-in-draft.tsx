@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   FlowTriggerType,
   FlowVersionState,
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/tooltip';
 import { StepStatusIcon, flowRunUtils } from '@/features/flow-runs';
 import { pieceSelectorUtils } from '@/features/pieces';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
@@ -35,7 +36,6 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
     isStepValid,
     isManualTrigger,
     isSkipped,
-    readonly,
   ] = useBuilderStateContext((state) => {
     const step = flowStructureUtil.getStep(stepName, state.flowVersion.trigger);
     const isManualTrigger =
@@ -58,9 +58,9 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         stepName,
         trigger: state.flowVersion.trigger,
       }),
-      state.readonly,
     ];
   });
+  const canEditFlow = useAuthorization().checkAccess(Permission.WRITE_FLOW);
 
   const draftStatusConfig: Record<
     BadgeStepStatus,
@@ -113,7 +113,7 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
   const shouldShowDraftStatusBadge =
     isInDraft &&
     !hasRun &&
-    !readonly &&
+    canEditFlow &&
     stepType !== FlowTriggerType.EMPTY &&
     !isManualTrigger &&
     !isSkipped;

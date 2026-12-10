@@ -24,7 +24,7 @@ import { pieceSelectorUtils } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { isEditableTarget, isMac } from '@/lib/dom-utils';
 
-export const TestFlowButton = () => {
+export const useTestFlowAction = () => {
   const [
     setChatDrawerOpenSource,
     flowVersion,
@@ -131,26 +131,40 @@ export const TestFlowButton = () => {
       window.removeEventListener('keydown', keydownHandler, { capture: true });
   }, []);
 
+  return {
+    hidden,
+    label,
+    disabledReason,
+    isTestingFlow,
+    onClick,
+    shortcut: isMac() ? '⌘D' : 'Ctrl+D',
+  };
+};
+
+export const TestFlowButton = ({ action }: { action: TestFlowAction }) => {
+  const { hidden, label, disabledReason, isTestingFlow, onClick, shortcut } =
+    action;
   if (hidden) {
     return null;
   }
-  const shortcut = isMac() ? '⌘D' : 'Ctrl+D';
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="inline-flex">
-          <Button
-            size="sm"
-            variant="outline"
-            loading={isTestingFlow}
-            loadingText={label}
-            disabled={!isNil(disabledReason)}
-            onClick={onClick}
-          >
-            {label}
-          </Button>
-        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          loading={isTestingFlow}
+          loadingText={label}
+          aria-disabled={!isNil(disabledReason)}
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          onClick={() => {
+            if (isNil(disabledReason)) {
+              onClick();
+            }
+          }}
+        >
+          {label}
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {disabledReason ?? `${label} (${shortcut})`}
@@ -158,3 +172,5 @@ export const TestFlowButton = () => {
     </Tooltip>
   );
 };
+
+export type TestFlowAction = ReturnType<typeof useTestFlowAction>;

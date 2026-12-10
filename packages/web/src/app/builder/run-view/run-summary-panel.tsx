@@ -1,8 +1,8 @@
 import {
+  ApEdition,
   ApFlagId,
   FlowRun,
   FlowRunStatus,
-  RunEnvironment,
   Step,
   StepOutput,
   StepOutputStatus,
@@ -14,9 +14,11 @@ import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
 import { CircleDashed } from 'lucide-react';
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { StepStatusIcon, flowRunUtils } from '@/features/flow-runs';
 import {
@@ -25,6 +27,7 @@ import {
 } from '@/features/flow-runs/components/timeline-bar';
 import { flowHooks } from '@/features/flows';
 import { stepsHooks } from '@/features/pieces';
+import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { formatUtils } from '@/lib/format-utils';
 import { FlowVersionStatus } from '@/lib/statuses';
@@ -73,6 +76,7 @@ export const RunSummaryPanel = () => {
       ? formatUtils.formatDuration(
           new Date(run.finishTime).getTime() -
             new Date(run.startTime).getTime(),
+          true,
         )
       : null;
 
@@ -82,9 +86,6 @@ export const RunSummaryPanel = () => {
         <h2 className="text-base font-semibold text-gray-12">
           {t('Run summary')}
         </h2>
-        {run.environment === RunEnvironment.TESTING && (
-          <StatusBadge status={FlowRunStatus.QUEUED} text={t('Test run')} />
-        )}
       </div>
       <ScrollArea className="min-h-0 grow">
         <div className="flex flex-col gap-6 p-4">
@@ -95,7 +96,7 @@ export const RunSummaryPanel = () => {
             </SummaryRow>
             {run.startTime && (
               <SummaryRow label={t('Started')}>
-                <span className="tabular-nums">
+                <span className="whitespace-nowrap tabular-nums">
                   {formatUtils.formatDateWithTime(
                     new Date(run.startTime),
                     true,
@@ -110,7 +111,7 @@ export const RunSummaryPanel = () => {
             )}
             <SummaryRow label={t('Version')}>
               <span className="flex items-center gap-2">
-                <span className="tabular-nums">
+                <span className="whitespace-nowrap tabular-nums">
                   {t('Version #{number}', { number: versionNumber })}
                 </span>
                 {flowVersion.id === publishedVersionId && (
@@ -138,6 +139,9 @@ export const RunSummaryPanel = () => {
                   {reason.detail}
                 </span>
               )}
+              {run.status === FlowRunStatus.QUOTA_EXCEEDED && (
+                <OutOfCreditsAction />
+              )}
             </div>
           )}
 
@@ -146,7 +150,7 @@ export const RunSummaryPanel = () => {
           )}
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-medium text-gray-11">{t('Steps')}</h3>
+            <h3 className="text-sm font-medium text-gray-12">{t('Steps')}</h3>
             {!hasStepData && isTerminal ? (
               <p className="text-sm text-gray-11">
                 {isNil(run.logsFileId)
@@ -186,6 +190,23 @@ export const RunSummaryPanel = () => {
         </div>
       </ScrollArea>
     </div>
+  );
+};
+
+const OutOfCreditsAction = () => {
+  const isPlatformAdmin = useIsPlatformAdmin();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  if (!isPlatformAdmin || edition === ApEdition.COMMUNITY) {
+    return (
+      <span className="text-gray-11">
+        {t('Ask your organization admin for more credits.')}
+      </span>
+    );
+  }
+  return (
+    <Button asChild variant="link" size="sm" className="h-auto self-start">
+      <Link to="/platform/billing">{t('Get more credits')}</Link>
+    </Button>
   );
 };
 
@@ -301,7 +322,7 @@ function useRunFailureReason(run: FlowRun | null) {
       return {
         title: t('Out of credits'),
         detail: t(
-          'This run stopped because your platform ran out of credits. It can be retried once credits are available.',
+          'This run stopped because your organization ran out of credits. Retry it once credits are available.',
         ),
       };
     case FlowRunStatus.LOG_SIZE_EXCEEDED:

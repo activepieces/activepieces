@@ -37,6 +37,7 @@ const FlowVersionDetailsCard = React.memo(
     publishedVersionId,
     flowVersionNumber,
     createdBy,
+    waitingForApproval,
   }: FlowVersionDetailsCardProps) => {
     const { checkAccess } = useAuthorization();
     const userHasPermissionToWriteFlow = checkAccess(Permission.WRITE_FLOW);
@@ -78,12 +79,18 @@ const FlowVersionDetailsCard = React.memo(
           />
         )}
         <div className="flex min-w-0 grow flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-sm font-medium text-gray-12 tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="whitespace-nowrap text-sm font-medium text-gray-12 tabular-nums">
               {t('Version #{number}', { number: flowVersionNumber })}
             </span>
             {isDraft && (
               <StatusBadge status={FlowVersionStatus.DRAFT} text={t('Draft')} />
+            )}
+            {waitingForApproval && (
+              <StatusBadge
+                status={FlowVersionStatus.WAITING_FOR_APPROVAL}
+                text={t('Waiting for approval')}
+              />
             )}
             {isPublished && (
               <StatusBadge
@@ -102,7 +109,7 @@ const FlowVersionDetailsCard = React.memo(
             {showAuthor && author && (
               <>
                 <TextWithTooltip tooltipMessage={author}>
-                  <span className="truncate">{author}</span>
+                  <span className="min-w-12 truncate">{author}</span>
                 </TextWithTooltip>
                 <span aria-hidden>·</span>
               </>
@@ -169,4 +176,5 @@ type FlowVersionDetailsCardProps = {
   publishedVersionId: string | undefined | null;
   flowVersionNumber: number;
   createdBy: FlowCreator | null | undefined;
+  waitingForApproval: boolean;
 };

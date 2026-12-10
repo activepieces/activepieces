@@ -94,7 +94,11 @@ export const FlowConnectionsDialog = ({
                       <StatusBadge
                         status={connection.status}
                         icon={TriangleAlert}
-                        text={t('Needs reconnecting')}
+                        text={
+                          connection.status === AppConnectionStatus.MISSING
+                            ? t('Not connected')
+                            : t('Needs reconnecting')
+                        }
                       />
                     )}
                     {showReplace && (

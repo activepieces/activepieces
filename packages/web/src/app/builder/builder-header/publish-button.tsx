@@ -150,8 +150,13 @@ export const PublishButton = () => {
         loading={isBusy}
         loadingText={label}
         aria-busy={isBusy}
-        disabled={!flowVersion.valid}
-        onClick={handlePublish}
+        aria-disabled={!flowVersion.valid}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        onClick={() => {
+          if (flowVersion.valid) {
+            handlePublish().catch(() => undefined);
+          }
+        }}
       >
         {label}
       </Button>

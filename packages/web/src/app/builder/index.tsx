@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   FlowActionType,
   FlowTriggerType,
@@ -16,6 +16,7 @@ import { DataSelector } from '@/app/builder/data-selector';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { RightSideBarType } from '@/app/builder/types';
 import { ChatDrawer } from '@/app/routes/chat/chat-drawer';
+import { ResourceLockWidget } from '@/components/custom/resource-lock-widget';
 import { ShowPoweredBy } from '@/components/custom/show-powered-by';
 import {
   ResizableHandle,
@@ -24,8 +25,10 @@ import {
 } from '@/components/ui/resizable-panel';
 import { useOpenBuilder } from '@/features/chat/lib/page-context';
 import { piecesHooks } from '@/features/pieces';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useElementSize } from '@/hooks/use-element-size';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
 import { BuilderHeader } from './builder-header/builder-header';
@@ -48,6 +51,8 @@ const SPLIT_MODE_COLLAPSE_THRESHOLD_PX = 700;
 const BuilderPage = () => {
   const { lockedBy, takeOver } = useFlowLock();
   const { platform } = platformHooks.useCurrentPlatform();
+  const canEditFlow = useAuthorization().checkAccess(Permission.WRITE_FLOW);
+  const isMobile = useIsMobile();
   const [
     rightSidebar,
     selectedStepName,
@@ -113,7 +118,9 @@ const BuilderPage = () => {
       return;
     }
     const isInitialOpen = previousRightSidebar === RightSideBarType.NONE;
-    const targetSize = prefersSplitLayout
+    const targetSize = isMobile
+      ? '100%'
+      : prefersSplitLayout
       ? isInitialOpen
         ? SPLIT_MODE_INITIAL_OPEN_SIZE_PX
         : SPLIT_MODE_SIDEBAR_SIZE_PX
@@ -121,7 +128,7 @@ const BuilderPage = () => {
     handle.resize(targetSize);
     const rafId = window.requestAnimationFrame(() => handle.resize(targetSize));
     return () => window.cancelAnimationFrame(rafId);
-  }, [prefersSplitLayout, previousRightSidebar, rightSidebar]);
+  }, [isMobile, prefersSplitLayout, previousRightSidebar, rightSidebar]);
 
   useEffect(() => {
     if (!isSplitForPiece || !isDraggingHandle) return;
@@ -163,7 +170,7 @@ const BuilderPage = () => {
   return (
     <div className="flex h-full w-full flex-col relative max-h-[100vh]">
       <div className="z-40">
-        <BuilderHeader lockedBy={lockedBy} takeOver={takeOver} />
+        <BuilderHeader lockedBy={lockedBy} />
       </div>
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize="100%" id="flow-canvas">
@@ -184,6 +191,15 @@ const BuilderPage = () => {
                 ></CanvasControls>
               )}
 
+            {lockedBy && canEditFlow && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex justify-center px-3">
+                <ResourceLockWidget
+                  lockedBy={lockedBy}
+                  takeOver={takeOver}
+                  className="pointer-events-auto"
+                />
+              </div>
+            )}
             {platform?.plan.showPoweredBy && (
               <div className="pointer-events-none absolute right-3 top-3 z-40">
                 <ShowPoweredBy position="static" show={true} />
@@ -197,8 +213,8 @@ const BuilderPage = () => {
         </ResizablePanel>
 
         <ResizableHandle
-          disabled={rightSidebar === RightSideBarType.NONE}
-          withHandle={rightSidebar !== RightSideBarType.NONE}
+          disabled={rightSidebar === RightSideBarType.NONE || isMobile}
+          withHandle={rightSidebar !== RightSideBarType.NONE && !isMobile}
           onPointerDown={() => setIsDraggingHandle(true)}
           onPointerUp={() => setIsDraggingHandle(false)}
           onPointerCancel={() => setIsDraggingHandle(false)}
@@ -213,12 +229,16 @@ const BuilderPage = () => {
           collapsedSize="0%"
           defaultSize="0%"
           minSize={
-            rightSidebar === RightSideBarType.NONE ? '0%' : DEFAULT_MIN_SIZE
+            rightSidebar === RightSideBarType.NONE
+              ? '0%'
+              : isMobile
+              ? '100%'
+              : DEFAULT_MIN_SIZE
           }
           maxSize={
             rightSidebar === RightSideBarType.NONE
               ? '0%'
-              : prefersSplitLayout
+              : isMobile || prefersSplitLayout
               ? '95%'
               : '60%'
           }

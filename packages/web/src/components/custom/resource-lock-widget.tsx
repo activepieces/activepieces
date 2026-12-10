@@ -14,7 +14,7 @@ function ResourceLockWidget({
     <div
       role="status"
       className={cn(
-        'flex min-h-10 items-center gap-2 border-t border-gray-6 bg-gray-2 px-4 py-1 text-sm text-gray-12',
+        'flex min-h-10 max-w-full items-center gap-3 rounded-xl bg-panel py-1 pl-3 pr-1.5 text-sm text-gray-12 shadow-(--over)',
         className,
       )}
     >
@@ -31,7 +31,7 @@ function ResourceLockWidget({
       <Button
         variant="outline"
         size="xs"
-        className="ml-auto shrink-0"
+        className="shrink-0"
         onClick={takeOver}
       >
         {t('Take over')}
