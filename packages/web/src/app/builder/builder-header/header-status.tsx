@@ -91,13 +91,13 @@ export const HeaderStatus = ({ isNarrow }: { isNarrow: boolean }) => {
         className="shrink-0 whitespace-nowrap text-sm text-gray-12"
         data-testid="builder-version-status"
       >
-        {isNarrow
-          ? t('Version {number}', { number: versionNumber })
-          : full}
+        {isNarrow ? t('Version {number}', { number: versionNumber }) : full}
       </span>
     );
   }
-  const dot = <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />;
+  const dot = (
+    <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
+  );
   if (isNarrow) {
     return <StatusMarker label={full}>{dot}</StatusMarker>;
   }
