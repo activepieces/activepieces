@@ -10,12 +10,12 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
-**Add or Update Subscriber**, **Update Subscriber Status** (formerly Update Member in an Audience (List)), **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs.
+**Add or Update Subscriber**, **Update Subscriber Status** (formerly Update Member in an Audience (List)), **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
 
 After you upgrade:
 
 - **Find Subscriber** fails the step on Mailchimp 400, 403 and missing-audience errors instead of returning `success: false`. In its output, dates are ISO strings and missing values are `null` instead of `'N/A'`.
-- **Unsubscribe Email** fails the step when Mailchimp rejects the address, instead of reporting success, and its output no longer includes `_links`.
+- **Unsubscribe Email** fails the step when Mailchimp rejects the address, instead of reporting success, and its output no longer includes `_links`. It now always updates members already in the audience: the **Update Existing** checkbox is ignored, so a step saved with it unchecked now unsubscribes existing members instead of failing.
 - **Get Campaign Report** no longer includes the report's `share_password` in its output.
 
 #### What you need to do
