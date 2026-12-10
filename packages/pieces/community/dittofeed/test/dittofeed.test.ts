@@ -216,13 +216,18 @@ describe('admin actions: request shape', () => {
     expect(result).toMatchObject({ count: 500, truncated: true, segments: expect.arrayContaining([expect.objectContaining({ id: 's0', name: 'S0', type: 'Manual' })]) });
   });
 
-  it('list_subscription_groups handles an empty / unexpected body', async () => {
+  it('list_subscription_groups fails clearly on an unexpected body', async () => {
     const spy = mockSend({ body: 'oops' });
-    const result = await listSubscriptionGroupsAction.run(withAuth({ context: createMockActionContext<typeof listSubscriptionGroupsAction.props>({ propsValue: {} }), props: { ...adminAuth, adminApiKey: 'Bearer admin-key', workspaceId: 'ws-1' } }));
+    await expect(listSubscriptionGroupsAction.run(withAuth({ context: createMockActionContext<typeof listSubscriptionGroupsAction.props>({ propsValue: {} }), props: { ...adminAuth, adminApiKey: 'Bearer admin-key', workspaceId: 'ws-1' } }))).rejects.toThrow('text instead of JSON');
     const request = lastRequest(spy);
     expect(request.url).toBe('http://df.local:3000/api/admin/subscription-groups');
     expect(request.headers?.['Authorization']).toBe('Bearer admin-key');
     expect(request.queryParams).toEqual({ workspaceId: 'ws-1' });
+  });
+
+  it('list_subscription_groups returns an empty list as empty', async () => {
+    mockSend({ body: { subscriptionGroups: [] } });
+    const result = await listSubscriptionGroupsAction.run(withAuth({ context: createMockActionContext<typeof listSubscriptionGroupsAction.props>({ propsValue: {} }), props: { ...adminAuth, adminApiKey: 'Bearer admin-key', workspaceId: 'ws-1' } }));
     expect(result).toEqual({ subscriptionGroups: [], count: 0, truncated: false });
   });
 
@@ -463,5 +468,15 @@ describe('preflight fixes', () => {
     const result = await dropdownOptions({ prop: updateUserSubscriptionAction.props.subscriptionGroupId, auth: { props } });
     expect(result).toMatchObject({ disabled: true, options: [] });
     expect(String(Reflect.get(Object(result), 'placeholder'))).toContain('boom');
+  });
+});
+
+describe('pickArray', () => {
+  it('accepts an empty list and refuses a body with no list', () => {
+    expect(dittofeedClient.pickArray({ body: { segments: [] }, keys: ['segments'] })).toEqual([]);
+    expect(dittofeedClient.pickArray({ body: [{ id: 'a' }], keys: ['segments'] })).toEqual([{ id: 'a' }]);
+    expect(() => dittofeedClient.pickArray({ body: '<html>', keys: ['segments'] })).toThrow('text instead of JSON');
+    expect(() => dittofeedClient.pickArray({ body: { error: 'x' }, keys: ['segments', 'items'] })).toThrow('an object without a list');
+    expect(() => dittofeedClient.pickArray({ body: undefined, keys: ['segments'] })).toThrow('an empty response');
   });
 });

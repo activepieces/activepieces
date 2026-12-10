@@ -182,7 +182,8 @@ function pickArray({ body, keys }: { body: unknown; keys: string[] }): unknown[]
       }
     }
   }
-  return [];
+  const shape = body === null || body === undefined || body === '' ? 'an empty response' : typeof body === 'string' ? 'text instead of JSON' : 'an object without a list';
+  throw new Error(`Dittofeed returned ${shape} where a list was expected (looked for ${keys.join(', ')}). Check the API Base URL in the connection.`);
 }
 
 function parseUserIds({ value }: { value: unknown }): string[] {
