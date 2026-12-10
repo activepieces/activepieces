@@ -3,6 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client, ResponseType } from '@microsoft/microsoft-graph-client';
+import { microsoftSharepointCopyItemOutputSchema } from '../output-schemas';
 
 const polling_delay_ms = 2000; 
 const polling_timeout_secs = 120; 
@@ -14,42 +15,70 @@ async function delay(ms: number) {
 export const copyItemAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_copy_item',
+  outputSchema: microsoftSharepointCopyItemOutputSchema,
   classification: 'WRITE',
-  displayName: 'Copy File or Folder (Across Sites)',
-  description:
-    'Copy a file or folder from one site to another within the same tenant, with overwrite option.',
+  displayName: 'Copy File or Folder to Another Site',
+  description: 'Copies a file or folder to another site in the same tenant.',
   audience: 'both',
   aiMetadata: {
     description: 'Copies a file or folder from one SharePoint site/drive to a destination site, drive, and folder within the same tenant, optionally renaming the copy. Use to duplicate content across sites; for same-site copies use the within-site variant. The conflict behavior (fail, replace, or rename) controls what happens on a name clash. Not idempotent: each run produces another copy (rename mode) or overwrites the target (replace mode).',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['siteId', 'driveId', 'itemId'],
+    },
+    {
+      key: 'destination',
+      display: 'section',
+      label: 'Destination',
+      icon: 'send',
+      props: ['destination_site_id', 'destination_drive_id', 'destination_folder_id'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['new_name', 'conflict_behavior'],
+    },
+  ],
   props: {
 
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     itemId: microsoftSharePointCommon.itemId,
 
-    destination_site_id: microsoftSharePointCommon.siteId,
+    destination_site_id: {
+      ...microsoftSharePointCommon.siteId,
+      displayName: 'Destination Site',
+    },
     destination_drive_id: microsoftSharePointCommon.createDriveDropdown({
-      displayName: 'Destination Drive',
+      displayName: 'Destination Library',
       refreshers: ['destination_site_id'],
     }),
     destination_folder_id: microsoftSharePointCommon.destinationFolderId,
 
     new_name: Property.ShortText({
-      displayName: 'New Name (Optional)',
-      description: 'A new name for the copied item. If not provided, the original name is used.',
+      placeholder: 'report-copy.docx',
+      displayName: 'New Name',
+      description: 'Leave empty to keep the original name.',
       required: false,
     }),
     conflict_behavior: Property.StaticDropdown({
-      displayName: 'Conflict Behavior',
-      description: 'Action to take if a file with the same name already exists.',
+      displayName: 'If the Name Is Taken',
+      description: 'What to do if the destination has an item with this name.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Fail on conflict', value: 'fail' },
-          { label: 'Overwrite existing file', value: 'replace' },
-          { label: 'Rename with a number', value: 'rename' },
+          { label: 'Fail', value: 'fail', description: 'Stop', icon: 'blank' },
+          { label: 'Overwrite', value: 'replace', description: 'Replace it', icon: 'file' },
+          { label: 'Rename', value: 'rename', description: 'Add a number', icon: 'tag' },
         ],
       },
       defaultValue: 'fail',

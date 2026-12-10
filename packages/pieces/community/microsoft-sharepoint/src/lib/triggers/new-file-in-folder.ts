@@ -11,12 +11,14 @@ import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { newFileInFolderOutputSchema } from '../output-schemas';
 
 const clientState = 'activepieces_sharepoint_trigger';
 
 export const newFileInFolderTrigger = createTrigger({
   auth: microsoftSharePointAuth,
   name: 'new_file_in_folder',
+  outputSchema: newFileInFolderOutputSchema,
   classification: 'READ',
   displayName: 'New File in Folder',
   description: 'Fires when a new file is created or added in a specific folder.',
@@ -29,14 +31,14 @@ export const newFileInFolderTrigger = createTrigger({
     folderId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'Folder to Monitor',
-      description: 'The folder to watch for new files. Select "Root Folder" for the top-level folder of the drive.',
+      description: 'Pick "Root Folder" for the top level of the library.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }

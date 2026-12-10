@@ -13,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { isCancel } from 'axios';
 import { t } from 'i18next';
 import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
@@ -23,7 +24,8 @@ import {
   modelMeta,
 } from '@/features/agents/ai-model/model-meta';
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
+import { successToast } from '@/lib/success-toast';
 
 import { aiProviderApi } from '../api/ai-provider-api';
 import { platformModelTierApi } from '../api/platform-model-tier-api';
@@ -61,7 +63,7 @@ export const platformModelTierQueries = {
                     }),
               isLoading: results[index].isLoading,
               isFetching: results[index].isFetching,
-              isError: results[index].isError,
+              isLoadingError: results[index].isLoadingError,
               refetch: results[index].refetch,
             },
           ]),
@@ -91,11 +93,16 @@ export const platformModelTierMutations = {
           platformModelTierKeys.admin,
           (old) => upsertTier({ tiers: old ?? [], tier: created }),
         );
-        toast.success(t('Tier created'), { duration: TOAST_SUCCESS_MS });
       },
       onError: (error) =>
         toastError({ error, fallback: t('Could not create this tier') }),
       onSettled: () => settle({ queryClient }),
+      meta: {
+        success: (_: unknown, created: PlatformModelTier) => ({
+          verb: 'created',
+          name: created.name,
+        }),
+      },
     });
   },
   useUpdate: () => {
@@ -122,12 +129,26 @@ export const platformModelTierMutations = {
         );
         return { previous };
       },
-      onSuccess: (updated) => {
+      onSuccess: (updated, { id }, context) => {
         queryClient.setQueryData<PlatformModelTier[]>(
           platformModelTierKeys.admin,
           (old) => upsertTier({ tiers: old ?? [], tier: updated }),
         );
-        toast.success(t('Saved'), { duration: TOAST_SUCCESS_MS });
+        const before = context?.previous?.find((tier) => tier.id === id);
+        if (!mainModelChanged({ before, after: updated })) {
+          successToast.show({
+            success: { verb: 'saved', name: updated.name },
+            variables: undefined,
+            data: undefined,
+          });
+          return;
+        }
+        toast.success(
+          t('Everything using {tier} now runs on the new model.', {
+            tier: updated.name,
+          }),
+          { duration: TOAST_SUCCESS_MS },
+        );
       },
       onError: (error, _variables, context) => {
         restore({ queryClient, previous: context?.previous });
@@ -162,31 +183,32 @@ export const platformModelTierMutations = {
           platformModelTierKeys.admin,
           tiers,
         );
-        toast.success(t('Saved'), { duration: TOAST_SUCCESS_MS });
       },
       onError: (error, _variables, context) => {
         restore({ queryClient, previous: context?.previous });
         toastError({ error, fallback: t('Could not reorder tiers') });
       },
       onSettled: () => settle({ queryClient }),
+      meta: { success: { verb: 'saved', name: t('Tier order') } },
     });
   },
   useDelete: () => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationKey: platformModelTierKeys.admin,
-      mutationFn: ({ id, replacedBy }: { id: string; replacedBy?: string }) =>
+      mutationFn: ({ id, replacedBy }: DeleteTierParams) =>
         platformModelTierApi.remove({ id, replacedBy }),
       onSuccess: (_result, { id, replacedBy }) => {
         queryClient.setQueryData<PlatformModelTier[]>(
           platformModelTierKeys.admin,
           (old) => old && removeTier({ tiers: old, id, replacedBy }),
         );
-        toast.success(t('Tier deleted'), { duration: TOAST_SUCCESS_MS });
       },
-      onError: (error) =>
-        toastError({ error, fallback: t('Could not delete this tier') }),
       onSettled: () => settle({ queryClient }),
+      meta: {
+        inlineError: true,
+        success: ({ name }: DeleteTierParams) => ({ verb: 'deleted', name }),
+      },
     });
   },
   useSetDefaultChatModel: () => {
@@ -207,16 +229,19 @@ export const platformModelTierMutations = {
         );
         return { previous };
       },
-      onSuccess: (configuration) => {
+      onSuccess: (configuration, defaultChatModel) => {
         queryClient.setQueryData(
           platformConfigurationHooks.queryKey,
           configuration,
         );
         queryClient.invalidateQueries({ queryKey: aiProviderKeys.configs });
         queryClient.invalidateQueries({ queryKey: ['ai-model-options'] });
-        toast.success(t('Default chat model updated'), {
-          duration: TOAST_SUCCESS_MS,
-        });
+        toast.success(
+          defaultChatModel === null
+            ? t('Default chat model cleared')
+            : t('Default chat model updated'),
+          { duration: TOAST_SUCCESS_MS },
+        );
       },
       onError: (error, _variables, context) => {
         if (context?.previous !== undefined) {
@@ -279,7 +304,10 @@ function toastError({
   error: unknown;
   fallback: string;
 }): void {
-  toast.error(api.serverErrorMessage(error) ?? fallback, {
+  if (isCancel(error)) {
+    return;
+  }
+  toast.error(apiErrors.userFacingMessage(error, fallback), {
     duration: TOAST_ERROR_MS,
   });
 }
@@ -360,6 +388,23 @@ function applyPatch({
   });
 }
 
+function mainModelChanged({
+  before,
+  after,
+}: {
+  before: PlatformModelTier | undefined;
+  after: PlatformModelTier;
+}): boolean {
+  const oldMain = before?.entries[0];
+  const newMain = after.entries[0];
+  if (oldMain === undefined || newMain === undefined) {
+    return false;
+  }
+  return (
+    oldMain.configId !== newMain.configId || oldMain.modelId !== newMain.modelId
+  );
+}
+
 function removeTier({
   tiers,
   id,
@@ -388,12 +433,14 @@ const TOAST_SUCCESS_MS = 3000;
 const TOAST_ERROR_MS = 5000;
 const KEY_MODELS_STALE_MS = 5 * 60 * 1000;
 
+type DeleteTierParams = { id: string; replacedBy?: string; name: string };
+
 type KeyModelsQueryResult = {
   data:
     | Awaited<ReturnType<typeof aiProviderApi.listModelsForConfig>>
     | undefined;
   isLoading: boolean;
   isFetching: boolean;
-  isError: boolean;
+  isLoadingError: boolean;
   refetch: () => unknown;
 };

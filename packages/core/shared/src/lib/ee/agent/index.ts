@@ -78,6 +78,7 @@ const PersistedThinkingStatusPartSchema = z.object({
 
 const PersistedBatchProgressPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.BATCH_PROGRESS),
+    toolCallId: z.string().optional(),
     data: z.record(z.string(), z.unknown()),
 })
 
@@ -85,6 +86,7 @@ const PersistedActionReceiptPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.ACTION_RECEIPT),
     toolCallId: z.string(),
     actionDisplayName: z.string(),
+    title: z.string().optional(),
     pieceName: z.string(),
     connectionLabel: z.string().optional(),
     status: z.enum(['success', 'failed']),
@@ -172,6 +174,7 @@ export const PersistedAgentMessageSchema = z.object({
     role: z.enum([PersistedAgentRole.USER, PersistedAgentRole.ASSISTANT]),
     parts: z.array(PersistedAgentPartSchema),
     thinkingDurationMs: z.number().optional(),
+    toolDurationMs: z.number().optional(),
     feedback: AgentMessageFeedbackSchema.optional(),
     tainted: z.boolean().optional(),
 })
@@ -201,6 +204,7 @@ export const AgentConversation = z.object({
     userId: z.string(),
     agentId: Nullable(z.string()),
     flowRunId: Nullable(z.string()),
+    waitpointId: Nullable(z.string()),
     aiCredits: Nullable(z.number().int()),
     source: z.enum(AgentRunSource),
     title: Nullable(z.string()),
@@ -247,6 +251,7 @@ export const UserMemory = z.object({
     userId: z.string(),
     instructions: Nullable(z.string()),
     memories: z.array(z.string()).default([]),
+    importNudgeShownAt: Nullable(z.string()),
 })
 export type UserMemory = z.infer<typeof UserMemory>
 
@@ -283,9 +288,22 @@ export const GetAgentMemoryResponse = z.object({
 })
 export type GetAgentMemoryResponse = z.infer<typeof GetAgentMemoryResponse>
 
+export const MemoryImportNudgeResponse = z.object({
+    eligible: z.boolean(),
+})
+export type MemoryImportNudgeResponse = z.infer<typeof MemoryImportNudgeResponse>
+
+export const MemoryImportNudgeClaimResponse = z.object({
+    claimed: z.boolean(),
+})
+export type MemoryImportNudgeClaimResponse = z.infer<typeof MemoryImportNudgeClaimResponse>
+
 export const UpdateAgentMemoryRequest = z.object({
     instructions: Nullable(z.string()),
-    memories: z.optional(z.array(z.string())),
+    memories: z.optional(z.object({
+        next: z.array(z.string()),
+        base: z.array(z.string()),
+    })),
 })
 export type UpdateAgentMemoryRequest = z.infer<typeof UpdateAgentMemoryRequest>
 
@@ -307,6 +325,7 @@ export const SendAgentMessageRequest = z.object({
     runId: z.string().optional(),
     files: z.array(AgentMessageFile).max(10).optional(),
     messageSource: AgentMessageSource.optional(),
+    pageContext: z.unknown().optional(),
 }).refine(
     (val) => val.content.length > 0 || (val.files && val.files.length > 0),
     { message: formErrors.messageRequiresContentOrFiles },
@@ -409,9 +428,10 @@ export type AgentAllowedMimeType = typeof CHAT_ALLOWED_MIME_TYPES[number]
 export { CHAT_ALLOWED_MIME_TYPES }
 
 export * from './agent'
-export { agentToolClassification } from './tool-classification'
+export { agentReceiptTitle } from './receipt-title'
+export { agentToolClassification, MISSING_AUTH_INPUT_TEXT } from './tool-classification'
 export { CHAT_CREDITS_PER_TOOL_CALL, chatBilling, type ChatToolCall, type TurnCredits } from './chat-billing'
 export { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, agentToolPhases, type AgentPhase } from './tool-phases'
-export { AGENT_SKILLS, agentToolSkills, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, SKILLS_NOTE_HEADING, type AgentSkill, type SkillSurface } from './tool-skills'
+export { AGENT_SKILLS, agentToolSkills, CARD_TITLE_KEYS, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING, type AgentSkill, type SkillSurface } from './tool-skills'
 export { chatVisibility, type ResolveChatEnabledParams } from './chat-visibility'
 export * from './chat-personalization'

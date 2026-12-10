@@ -21,34 +21,42 @@ export const newPostsByAuthor = createTrigger({
     description:
       'Fires when a chosen Bluesky author (picked from your following list or by handle) publishes a new post; each event represents one new post by that author, optionally including their replies and the posts they repost.',
   },
+  propertyGroups: [
+    { key: 'author', display: 'section', label: 'Author', icon: 'user', props: ['authorSelection', 'authorFromFollowing', 'authorHandle'] },
+    { key: 'include', display: 'section', label: 'Include', icon: 'filter', props: ['includeReplies', 'includeReposts'] },
+  ],
   props: {
     authorSelection: Property.StaticDropdown({
-      displayName: 'How to select author?',
-      description: 'Choose how to select the author',
+      displayName: 'Author Source',
+      description: 'Pick someone you follow or enter a handle.',
+      display: 'cards',
       required: true,
       defaultValue: 'following',
       options: {
         options: [
-          { label: 'From my following list', value: 'following' },
-          { label: 'Enter handle manually', value: 'manual' },
+          { label: 'From Following', value: 'following' },
+          { label: 'Enter Handle', value: 'manual' },
         ],
       },
     }),
     authorFromFollowing: blueskyProps.followingDropdown(),
     authorHandle: Property.ShortText({
       displayName: 'Author Handle',
-      description: 'Enter the Bluesky username (e.g., username.bsky.social), a DID or a profile link',
+      description: 'Used with Enter Handle. A handle, DID or profile link.',
+      placeholder: 'alice.bsky.social',
       required: false,
     }),
     includeReplies: Property.Checkbox({
       displayName: 'Include Replies',
-      description: 'Include reply posts by this author',
+      description: "Also trigger on this author's replies.",
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     includeReposts: Property.Checkbox({
       displayName: 'Include Reposts',
-      description: 'Include posts that this author reposted',
+      description: 'Also trigger when this author reposts.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
@@ -113,7 +121,7 @@ export const newPostsByAuthor = createTrigger({
     });
   },
   async onDisable(context) {
-    await blueskyPolling.onDisable({ store: context.store, storeKey: STORE_KEY });
+    await blueskyPolling.onDisable({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish });
   },
   async run(context) {
     const config = authorConfig(context.propsValue);
@@ -137,7 +145,7 @@ function authorConfig(props: {
   if (typeof raw !== 'string' || raw.trim() === '') {
     throw new Error(
       props.authorSelection === 'following'
-        ? 'Select an author from your following list, or switch to "Enter handle manually".'
+        ? 'Select an author from Followed Account, or switch Author Source to "Enter Handle".'
         : 'Enter the author handle.',
     );
   }

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { ticktickAuth } from '../auth';
 import { tickTickApiCall } from '../common/client';
 import { TICKTICK_TASK_STATUS_INCOMPLETE } from '../common/constants';
@@ -14,16 +14,20 @@ export const newTaskCreatedTrigger = createTrigger({
 	outputSchema: newTaskCreatedOutputSchema,
 	classification: 'READ',
 	displayName: 'New Task Created',
-	description: 'Triggers when a new task is created in a selected project.',
+	description: 'Triggers when a new task is added to a list.',
 	aiMetadata: {
 		description:
 			'Fires for each new task that appears in a selected TickTick list (project) since the last poll. Represents a newly added task; use to start a flow whenever a task is created in that list.',
 	},
 	props: {
 		projectId: projectId({
-			displayName: 'Project',
-			description: 'The project to monitor for new tasks.',
+			displayName: 'List',
+			description: 'The list to watch for new tasks.',
 			required: true,
+		}),
+		info: Property.MarkDown({
+			value: 'Checks the list every few minutes. Tasks already completed are skipped.',
+			variant: MarkdownVariant.INFO,
 		}),
 	},
 	type: TriggerStrategy.POLLING,
@@ -32,34 +36,41 @@ export const newTaskCreatedTrigger = createTrigger({
 		projectId: '6226ff9877acee87727f6bca',
 		title: 'Sample New Task Title',
 		content: 'This is a sample task content.',
-		status: TICKTICK_TASK_STATUS_INCOMPLETE, // Corrected usage
+		status: TICKTICK_TASK_STATUS_INCOMPLETE,
 	},
 	async onEnable(context) {
 		const { store, auth, propsValue } = context;
 
-		const response = await tickTickApiCall<{ tasks: { id: string; title: string }[] }>({
+		const response = await tickTickApiCall<{ tasks?: { id: string; title: string }[] }>({
 			accessToken: auth.access_token,
 			method: HttpMethod.GET,
 			resourceUri: `/project/${propsValue.projectId}/data`,
 		});
 
-		const taskIds = response.tasks.map((task) => task.id);
+		if (context.isRepublish && !isNil(await store.get(TRIGGER_KEY))) {
+			return;
+		}
+
+		const taskIds = (response.tasks ?? []).map((task) => task.id);
 
 		await store.put(TRIGGER_KEY, JSON.stringify(taskIds));
 	},
 	async onDisable(context) {
+		if (context.isRepublish) {
+			return;
+		}
 		await context.store.delete(TRIGGER_KEY);
 	},
 	async test(context) {
 		const { auth, propsValue } = context;
 
-		const response = await tickTickApiCall<{ tasks: { id: string; title: string }[] }>({
+		const response = await tickTickApiCall<{ tasks?: { id: string; title: string }[] }>({
 			accessToken: auth.access_token,
 			method: HttpMethod.GET,
 			resourceUri: `/project/${propsValue.projectId}/data`,
 		});
 
-		return response.tasks.slice(0, 5);
+		return (response.tasks ?? []).slice(0, 5);
 	},
 	async run(context) {
 		const { store, auth, propsValue } = context;
@@ -67,13 +78,14 @@ export const newTaskCreatedTrigger = createTrigger({
 		const existingIds = (await store.get<string>(TRIGGER_KEY)) ?? '[]';
 		const parsedExistingIds = JSON.parse(existingIds) as string[];
 
-		const { tasks: currentTasks } = await tickTickApiCall<{
-			tasks: { id: string; title: string }[];
+		const { tasks } = await tickTickApiCall<{
+			tasks?: { id: string; title: string }[];
 		}>({
 			accessToken: auth.access_token,
 			method: HttpMethod.GET,
 			resourceUri: `/project/${propsValue.projectId}/data`,
 		});
+		const currentTasks = tasks ?? [];
 
 		if (currentTasks.length === 0) {
 			await store.put(TRIGGER_KEY, '[]');

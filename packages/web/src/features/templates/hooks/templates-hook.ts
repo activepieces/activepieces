@@ -1,9 +1,16 @@
+import { isNil } from '@activepieces/core-utils';
 import { Template, TemplateType } from '@activepieces/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { useDebounce } from 'use-debounce';
+
+import { runEach, RunEachResult } from '@/lib/run-each';
 
 import { templatesApi } from '../api/templates-api';
 
@@ -19,10 +26,10 @@ export const templatesHooks = {
     });
   },
 
-  useTemplate: (id: string) => {
+  useTemplate: (id: string | undefined) => {
     return useQuery<Template, Error>({
       queryKey: ['template', id],
-      queryFn: () => templatesApi.getTemplate(id),
+      queryFn: isNil(id) ? skipToken : () => templatesApi.getTemplate(id),
     });
   },
 
@@ -88,58 +95,28 @@ export const templateKeys = {
 };
 
 export const templatesMutations = {
-  useCreateTemplate: ({
-    onDone,
-    onError,
+  useBulkDeleteTemplates: ({
+    onSuccess,
   }: {
-    onDone: () => void;
-    onError?: (error: Error) => void;
+    onSuccess: (result: RunEachResult<Template, void>) => void;
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: (request: Parameters<typeof templatesApi.create>[0]) =>
-        templatesApi.create(request),
-      onSuccess: () => {
+      mutationFn: (templates: Template[]) =>
+        runEach(templates, (template) => templatesApi.delete(template.id)),
+      onSuccess: (result) => {
         queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        toast.success(t('Template created successfully'), { duration: 3000 });
-        onDone();
+        onSuccess(result);
       },
-      onError,
-    });
-  },
-  useUpdateTemplate: ({
-    onDone,
-    onError,
-  }: {
-    onDone: () => void;
-    onError?: (error: Error) => void;
-  }) => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: ({
-        templateId,
-        request,
-      }: {
-        templateId: string;
-        request: Parameters<typeof templatesApi.update>[1];
-      }) => templatesApi.update(templateId, request),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        toast.success(t('Template updated successfully'), { duration: 3000 });
-        onDone();
-      },
-      onError,
-    });
-  },
-  useBulkDeleteTemplates: ({ onSuccess }: { onSuccess: () => void }) => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: async (templateIds: string[]) => {
-        await Promise.all(templateIds.map((id) => templatesApi.delete(id)));
-      },
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: templateKeys.custom });
-        onSuccess();
+      meta: {
+        inlineError: true,
+        success: (_: never, result: RunEachResult<Template, void>) => ({
+          verb: 'deleted',
+          name:
+            result.failed.length > 0 || result.done.length === 0
+              ? ''
+              : t('templateCount', { count: result.done.length }),
+        }),
       },
     });
   },

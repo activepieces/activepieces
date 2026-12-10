@@ -1,12 +1,14 @@
 import { microsoftSharePointAuth } from '../auth';
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client } from '@microsoft/microsoft-graph-client';
+import { microsoftSharepointUpdateListItemOutputSchema } from '../output-schemas';
 
 export const updateListItemAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_update_list_item',
+  outputSchema: microsoftSharepointUpdateListItemOutputSchema,
   classification: 'WRITE',
   displayName: 'Update List Item',
   description: 'Updates an existing item in a list.',
@@ -19,8 +21,28 @@ export const updateListItemAction = createAction({
     siteId: microsoftSharePointCommon.siteId,
     listId: microsoftSharePointCommon.listId,
     listItemId: microsoftSharePointCommon.listItemId,
-    listColumns: microsoftSharePointCommon.listColumns,
+    changesInfo: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    listColumns: microsoftSharePointCommon.listColumnsForUpdate,
   },
+  propertyGroups: [
+    {
+      key: 'item',
+      display: 'section',
+      label: 'Item',
+      icon: 'file',
+      props: ['siteId', 'listId', 'listItemId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['changesInfo', 'listColumns'],
+    },
+  ],
   async run(context) {
     const { siteId, listId, listItemId, listColumns } = context.propsValue;
 
@@ -31,15 +53,23 @@ export const updateListItemAction = createAction({
       },
       baseUrl: getGraphBaseUrl(cloud),
     });
+    const keptColumns = Object.fromEntries(
+      Object.entries(listColumns).filter(
+        ([, value]) =>
+          value !== undefined &&
+          value !== null &&
+          value !== '' &&
+          !(Array.isArray(value) && value.length === 0)
+      )
+    );
     const fieldWithArrayValues: Record<string, string> = {};
 
-    Object.entries(listColumns).forEach(([key, value]) => {
-      // https://learn.microsoft.com/en-us/answers/questions/1517379/upload-multiple-choice-fields-item-in-sharepoint-w
+    Object.entries(keptColumns).forEach(([key, value]) => {
       if (Array.isArray(value)) {
         fieldWithArrayValues[`${key}@odata.type`] = 'Collection(Edm.String)';
       }
     });
-    const itemInput = { ...listColumns, ...fieldWithArrayValues };
+    const itemInput = { ...keptColumns, ...fieldWithArrayValues };
 
     return await client
       .api(`/sites/${siteId}/lists/${listId}/items/${listItemId}/fields`)

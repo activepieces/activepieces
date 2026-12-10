@@ -43,6 +43,21 @@ You are working in the Activepieces web application (`packages/web`).
 - **Overflowing text must use `TextWithTooltip`** (from `@/components/custom/text-with-tooltip`). Wrap any text that may overflow its container (emails, IDs, long names) in `<TextWithTooltip tooltipMessage={text}><p className="...">{text}</p></TextWithTooltip>`. It auto-detects truncation and only shows the tooltip when the text actually overflows. Ensure parent flex containers have `min-w-0` so `truncate` works correctly.
 - **Copy-to-clipboard UI must use `CopyToClipboardInput`** (from `@/components/custom/clipboard/copy-to-clipboard`). Never hand-roll a readonly `<Input>` glued to a copy `<Button>` with `navigator.clipboard.writeText`. `CopyToClipboardInput` handles the copied-state toggle, tooltip, styling, and optional download button. Pass `useInput={true}` for single-line values (links, keys) or `useInput={false}` for multi-line content (textarea). Use `fileName` only when the value should also be downloadable.
 
+## Statuses
+
+- **Colours of a state come from `statusColors.of(status)`** (`src/lib/status-colors.ts`). `StatusBadge`, `StatusDot` and other status components take the status, never a colour or a tone.
+- **Use `StatusBadge` when the badge tells the state of something. Use `Badge` when it is only a label.**
+  - A state can be stored on the entity. The API sends it: a run is Succeeded or Failed, a connection is Active or Error, an invitation is Pending.
+  - A state can also be derived. The API sends only facts, and the web app builds the state from them in one place in `src/lib/statuses.ts`. For example: credits are Warning or Error from the percentage used; a worker group is Online, Offline or Empty from the number of workers online and whether the group is in use; the save bar is Unsaved or Locked from unsaved changes and the plan; a batch is Never started or Failed to start from its batch signals.
+  - A label tells no state: "Default", "Built in", "Yearly", "3 selected". A label keeps its own look.
+  - Do not give a `Badge` a success, warning or danger look to show a state. Show the state with `StatusBadge`, so it looks the same on every screen.
+- **When booleans or checks derived from data (for example, "is this config property null") together make a state the user sees, and every combination can happen, add an enum to `src/lib/statuses.ts` and build it in one function.** The same state then looks the same on every screen. If some combinations can never happen, the API should probably send one enum instead (see `packages/server/AGENTS.md`). Apply this only where it makes the code simpler.
+
+## Accessible markup
+
+- **Every interactive element has a role and an accessible name.** Use a real `<button>` / `<a>` (the Shadcn `Button`), never a clickable `div`. Link each `FormLabel` to its input through `FormControl`. Give an icon-only button an `aria-label` with a translation key.
+- **A `data-testid` does not replace either.** E2E specs select by test id first (see "Writing a spec" in `packages/tests-e2e/README.md`), but screen readers and `getByRole` still need the role and the name. When you add a test id to an element, check that it has both.
+
 ## React Hook Form
 
 - **Zod error messages must use `formErrors`** — For standard validation messages (e.g. required fields) use the `formErrors` constant from `@activepieces/shared`. For custom messages, add the key to `packages/web/public/locales/en/translation.json` first, then use the key string. `FormMessage` automatically calls `t()` on every error message, so the string must be a valid translation key.
@@ -96,17 +111,21 @@ You are working in the Activepieces web application (`packages/web`).
 
 **Every component that fetches data the user came to see must render something when that fetch fails.** An empty table or a blank panel reads as deleted data — that is the failure mode this rule exists to prevent, and it has been reported by customers more than once. Never leave the error path to render nothing.
 
-- Render `DataFetchErrorState` (`@/components/custom/data-fetch-error-state`) where the content would have been. It takes `entity` (an already-translated lowercase noun, reading inside "Trouble loading {entity}") and an optional `onRetry`.
+- Render `DataFetchErrorState` (`@/components/custom/data-fetch-error-state`) where the content would have been. It takes `entity` (an already-translated lowercase noun, reading inside "Couldn't load {entity}"), an optional `onRetry` (shown as a **Try again** button), and `variant`:
+  - `block` (default) for pages, tables, tabs and panels.
+  - `inline` for small spots: a card row, a dialog section, a popover notice.
 - `DataTable` has `isError` and `errorStateEntity` as **required** props, so the compiler will not let you render a table without deciding. Pass `onRetry={refetch}` whenever the query exposes it. For a table whose rows are already-loaded props rather than its own query, `isError={false}` is the correct answer.
 - Any surface that is **not** a `DataTable` — a card grid, a config panel, a tab, a chart — has no such guard. Branch on `isError` **before** the empty state, otherwise a failure silently renders the "you have nothing yet" copy.
-- A hook that returns a shaped object instead of the raw query result must pass `isError` (and `refetch`) through, or its callers cannot comply.
-- The copy is deliberately calm and says the data is safe. Do not escalate it to a destructive/red treatment.
+- Branch on React Query's `isLoadingError`, not `isError`. A failed background refetch keeps the data already on screen and shows no error; only a failed first load (no data yet) shows `DataFetchErrorState`.
+- Polled and live-status queries (`refetchInterval`) are the exception: on a failed refresh, keep the data and render `RefreshFailedNote` (`@/components/custom/refresh-failed-note`) when `isRefetchError`, passing `dataUpdatedAt`, so stale numbers never pass as current.
+- A hook that returns a shaped object instead of the raw query result must pass that flag (and `refetch`) through under an honest name, or its callers cannot comply.
+- Keep the copy short: "Couldn't load {entity}" plus **Try again**. Do not escalate it to a destructive/red treatment.
 - **Do not** add an error state to auxiliary queries (feature flags, piece metadata, single-item fetches, filter options, user details) — those should fail silently.
 - There is **no** global error toast. `QueryCache.onError` in `app/query-client.ts` only reports to Sentry via `errorReporting`. Do not reintroduce a toast: on top of the placeholder it is two notifications for one failure, and on its own it leaves the empty surface unexplained.
 
 ## Query Feature Guards
 
-When a server endpoint is gated by `platformMustHaveFeatureEnabled` (returns HTTP 402 `FEATURE_DISABLED` when the plan lacks the feature), the corresponding `useQuery` hook **must** include `enabled: platform.plan.<flag>` so the request never fires when the feature is off. Without this, a list whose query is wired to `DataFetchErrorState` will show a misleading "Trouble loading …" placeholder on a page that is simply not entitled to the feature.
+When a server endpoint is gated by `platformMustHaveFeatureEnabled` (returns HTTP 402 `FEATURE_DISABLED` when the plan lacks the feature), the corresponding `useQuery` hook **must** include `enabled: platform.plan.<flag>` so the request never fires when the feature is off. Without this, a list whose query is wired to `DataFetchErrorState` will show a misleading "Couldn't load …" placeholder on a page that is simply not entitled to the feature.
 
 **Pattern** (see `secret-managers-hooks.ts`):
 ```ts

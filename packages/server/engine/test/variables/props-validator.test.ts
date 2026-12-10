@@ -1,6 +1,36 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework'
 import { propsProcessor } from '../../src/lib/variables/props-processor'
 describe('Property Validation', () => {
+    describe('optional dynamic properties', () => {
+        it('should skip a null value instead of crashing', async () => {
+            const props = {
+                fields: Property.DynamicProperties({
+                    auth: PieceAuth.None(),
+                    displayName: 'Fields',
+                    required: false,
+                    refreshers: [],
+                    props: async () => ({}),
+                }),
+            }
+            const propertySettings = {
+                fields: {
+                    type: 'MANUAL',
+                    schema: {
+                        name: Property.ShortText({ displayName: 'Name', required: false }),
+                    },
+                },
+            }
+            const { processedInput, errors } = await propsProcessor.applyProcessorsAndValidators(
+                { fields: null },
+                props,
+                PieceAuth.None(),
+                false,
+                propertySettings as never,
+            )
+            expect(errors).toEqual({})
+            expect(processedInput.fields).toBeUndefined()
+        })
+    })
     describe('required properties', () => {
         it('should validate required string property', async () => {
             const props = {
@@ -468,6 +498,25 @@ describe('Property Validation', () => {
 
             expect(processedInput.staticDropdown).toBe('a')
             expect(processedInput.requiredDropdown).toBeNull()
+        })
+
+        it('should turn a value saved as text into the option it names', async () => {
+            const options = { options: [{ label: '9 am', value: 9 }, { label: '11 am', value: 11 }] }
+            const props = {
+                hour: Property.StaticDropdown({ displayName: 'Hour', required: true, options }),
+                hours: Property.StaticMultiSelectDropdown({ displayName: 'Hours', required: true, options }),
+                unknown: Property.StaticDropdown({ displayName: 'Unknown', required: true, options }),
+            }
+
+            const { processedInput } = await propsProcessor.applyProcessorsAndValidators(
+                { hour: '11', hours: ['9', 11], unknown: '25' },
+                props,
+                PieceAuth.None(),
+                false,
+                {},
+            )
+
+            expect(processedInput).toEqual({ hour: 11, hours: [9, 11], unknown: '25' })
         })
     })
 

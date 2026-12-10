@@ -1,21 +1,31 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { chargekeepAuth } from '../auth';
-import { chargekeepCommon } from '../common/common';
+import { chargekeepOutputSchemas } from '../common/output-schemas';
+import { createChargekeepWebhookHooks, deliveryKeys } from './helpers';
+
+const hooks = createChargekeepWebhookHooks({ eventName: 'LeadCreated', storeKey: '_new_lead_trigger', deliveryKey: deliveryKeys.byId });
 
 export const newLead = createTrigger({
   auth: chargekeepAuth,
   name: 'new_lead',
   classification: 'READ',
   displayName: 'New Lead',
-  description: 'Triggers when a new lead is created',
+  description: 'Fires when a lead is added in ChargeKeep.',
   aiMetadata: {
     description: 'Fires when a new lead is created in the ChargeKeep/Sperse CRM, emitting the lead\'s full contact record (personal, business, tracking, application, and classification info).',
   },
-  props: {},
+  props: {
+    setup_info: Property.MarkDown({
+      value: 'ChargeKeep sends new leads here once you publish the flow. Your API key needs permission to subscribe to events.',
+      variant: MarkdownVariant.INFO,
+    }),
+  },
   type: TriggerStrategy.WEBHOOK,
+  outputSchema: chargekeepOutputSchemas.leadTrigger,
   sampleData: {
+    eventType: 'LeadCreated',
     id: 100500,
-    group: 'P',
+    group: 'Client',
     personalInfo: {
       fullName: {
         namePrefix: 'Mr',
@@ -202,37 +212,12 @@ export const newLead = createTrigger({
   },
 
   async onEnable(context) {
-    const webhookId = await chargekeepCommon.subscribeWebhook(
-      'LeadCreated',
-      context.auth.props.base_url,
-      context.auth.props.api_key,
-      context.webhookUrl
-    );
-
-    await context.store?.put<WebhookInformation>('_new_lead_trigger', {
-      webhookId: webhookId,
-    });
+    await hooks.onEnable({ auth: context.auth, webhookUrl: context.webhookUrl, store: context.store });
   },
-
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_new_lead_trigger'
-    );
-
-    if (response !== null && response !== undefined) {
-      await chargekeepCommon.unsubscribeWebhook(
-        context.auth.props.base_url,
-        context.auth.props.api_key,
-        response.webhookId
-      );
-    }
+    await hooks.onDisable({ auth: context.auth, store: context.store });
   },
-
   async run(context) {
-    return [context.payload.body];
+    return hooks.run(context);
   },
 });
-
-interface WebhookInformation {
-  webhookId: number;
-}

@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { platformApi } from '@/api/platforms-api';
@@ -19,7 +18,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -61,10 +59,7 @@ export const AllowedDomainsStep = ({
       );
       await refetch();
     },
-    onSuccess: () => {
-      toast.success(t('Allowed domains updated'));
-    },
-    onError: () => internalErrorToast(),
+    meta: { success: { verb: 'saved', name: t('Allowed domains') } },
   });
 
   return (

@@ -12,6 +12,7 @@ import { microsoftSharePointCommon } from '../common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
 import dayjs from 'dayjs';
+import { newOrUpdatedFolderOutputSchema } from '../output-schemas';
 
 type Props = {
 	siteId: string;
@@ -37,7 +38,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 
 		const endpoint =
 			parentFolderId !== 'root'
-				? `/sites/${siteId}/drive/items/${parentFolderId}/children`
+				? `/sites/${siteId}/drives/${driveId}/items/${parentFolderId}/children`
 				: `/sites/${siteId}/drives/${driveId}/items/root/children`;
 
 		let response: PageCollection = await client
@@ -90,9 +91,10 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 export const newOrUpdatedFolderTrigger = createTrigger({
 	auth: microsoftSharePointAuth,
 	name: 'new_or_updated_folder',
+	outputSchema: newOrUpdatedFolderOutputSchema,
 	classification: 'READ',
 	displayName: 'New or Updated Folder',
-	description: 'Triggers when a folder is created or updated (e.g., name change).',
+	description: 'Triggers when a subfolder is created or renamed.',
 	aiMetadata: {
 		description: 'Fires when a subfolder is created or modified (such as a rename) directly inside one monitored parent folder of a SharePoint drive, based on its last-modified time (polling). Each event represents one new or changed folder.',
 	},
@@ -101,16 +103,16 @@ export const newOrUpdatedFolderTrigger = createTrigger({
 		driveId: microsoftSharePointCommon.driveId,
 		parentFolderId: Property.Dropdown({
 			auth: microsoftSharePointAuth,
-			displayName: 'Parent Folder to Monitor',
+			displayName: 'Parent Folder',
 			description:
-				'The folder to watch for new or updated subfolders. Select "Root Folder" to monitor the top-level of the drive.',
+				'Pick "Root Folder" for the top level of the library.',
 			required: true,
 			refreshers: ['siteId', 'driveId'],
 			options: async ({ auth, siteId, driveId }) => {
 				if (!auth || !siteId || !driveId) {
 					return {
 						disabled: true,
-						placeholder: 'Select a site and drive first.',
+						placeholder: 'Please select a site and library first.',
 						options: [],
 					};
 				}
@@ -157,18 +159,10 @@ export const newOrUpdatedFolderTrigger = createTrigger({
 		parentReference: { id: 'PARENT_FOLDER_ID_HERE' },
 	},
 	async onEnable(context) {
-		await pollingHelper.onEnable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onEnable(polling, context);
 	},
 	async onDisable(context) {
-		await pollingHelper.onDisable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
 		return await pollingHelper.test(polling, context);

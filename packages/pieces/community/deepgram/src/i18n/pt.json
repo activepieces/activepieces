@@ -311,5 +311,7 @@
   "GET": "OBTER",
   "PATCH": "COMPRAR",
   "DELETE": "EXCLUIR",
-  "HEAD": "CABEÇA"
+  "HEAD": "CABEÇA",
+  "Request": "Solicitação",
+  "Data to send": "Dados para enviar"
 }

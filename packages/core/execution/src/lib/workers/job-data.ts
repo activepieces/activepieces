@@ -1,6 +1,6 @@
 
 import { z } from 'zod'
-import { AIProviderName, AiStepAction, isNil } from '@activepieces/core-utils'
+import { AiCallContext, AIProviderName, AiStepAction, AiUsageEnvironment, AiUsageOrigin, ApId, ApResourceKind, isNil } from '@activepieces/core-utils'
 import { ResumeReason, StreamStepProgress, TriggerHookType, TriggerPayload } from '../engine'
 import { ExecutionType } from '../flow-run/execution/execution-output'
 import { RunEnvironment } from '../flow-run/flow-run'
@@ -139,6 +139,7 @@ const ExecuteFlowJobDataCommon = z.object({
 export const BeginExecuteFlowJobData = ExecuteFlowJobDataCommon.extend({
     executionType: z.literal(ExecutionType.BEGIN),
     executeTrigger: z.boolean().optional(),
+    entryStepName: z.string().optional(),
 })
 export type BeginExecuteFlowJobData = z.infer<typeof BeginExecuteFlowJobData>
 
@@ -165,6 +166,7 @@ export const WebhookJobData = z.object({
     jobType: z.literal(WorkerJobType.EXECUTE_WEBHOOK),
     parentRunId: z.string().optional(),
     failParentOnFailure: z.boolean().optional(),
+    reservedRunId: z.string().optional(),
 })
 export type WebhookJobData = z.infer<typeof WebhookJobData>
 
@@ -294,6 +296,13 @@ export enum AgentRunSource {
     AGENT_BUILDER = 'AGENT_BUILDER',
 }
 
+export const AGENT_RUN_USAGE_ORIGIN: Record<AgentRunSource, AiUsageOrigin> = {
+    [AgentRunSource.CHAT]: AiUsageOrigin.CHAT,
+    [AgentRunSource.FLOW_STEP]: AiUsageOrigin.FLOW_AGENT_STEP,
+    [AgentRunSource.AGENT]: AiUsageOrigin.AGENT,
+    [AgentRunSource.AGENT_BUILDER]: AiUsageOrigin.AGENT_BUILDER,
+}
+
 export const AgentPromptOverride = z.object({
     system: z.string().optional(),
     projectSelected: z.string().optional(),
@@ -301,6 +310,26 @@ export const AgentPromptOverride = z.object({
     guides: z.record(z.string(), z.string()).optional(),
 })
 export type AgentPromptOverride = z.infer<typeof AgentPromptOverride>
+
+export const ResourcePageContext = z.object({
+    kind: z.enum(ApResourceKind),
+    id: ApId,
+    projectId: ApId,
+    label: z.string().max(200).optional(),
+    stepName: z.string().max(128).optional(),
+})
+export type ResourcePageContext = z.infer<typeof ResourcePageContext>
+
+export const PLATFORM_ADMIN_PAGE_KIND = 'platform-admin'
+
+export const AdminPageContext = z.object({
+    kind: z.literal(PLATFORM_ADMIN_PAGE_KIND),
+    doc: z.string().max(100).optional(),
+})
+export type AdminPageContext = z.infer<typeof AdminPageContext>
+
+export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext])
+export type AgentPageContext = z.infer<typeof AgentPageContext>
 
 export const ResolvedAgentFlowTool = z.object({
     toolName: z.string(),
@@ -323,8 +352,12 @@ export const ExecuteAgentRunJobData = z.object({
     userMessage: z.string(),
     source: z.enum(AgentRunSource).optional(),
     messageSource: z.enum(['onboarding']).optional(),
+    pageContext: ResourcePageContext.optional(),
+    adminPageContext: AdminPageContext.optional(),
     agentId: z.string().optional(),
+    flowId: z.string().optional(),
     flowRunId: z.string().optional(),
+    environment: z.enum(AiUsageEnvironment).optional(),
     waitpointId: z.string().optional(),
     tools: z.array(AgentTool).optional(),
     flowTools: z.array(ResolvedAgentFlowTool).optional(),
@@ -428,6 +461,7 @@ const AiStepJobBase = z.object({
     maxOutputTokens: z.number().optional(),
     temperature: z.number().optional(),
     webSearch: AiStepWebSearch.optional(),
+    callContext: AiCallContext.optional(),
 })
 
 export const AskAiJobData = AiStepJobBase.extend({

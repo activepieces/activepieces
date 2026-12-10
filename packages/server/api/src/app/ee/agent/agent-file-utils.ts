@@ -1,14 +1,18 @@
-import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
-import { CHAT_ALLOWED_MIME_TYPES, FileCompression, FileType } from '@activepieces/shared'
-import { UserContent } from 'ai'
+import { ActivepiecesError, ErrorCode, isNil, Permission } from '@activepieces/core-utils'
+import { AIProviderModelMetadata, CHAT_ALLOWED_MIME_TYPES, FileCompression, FileType } from '@activepieces/shared'
+import { ModelMessage, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService, GetDataResponse } from '../../file/file.service'
+import { filesService } from '../../file/files-service'
+import { resolvePermissionChecker } from '../../mcp/mcp-permissions'
 
 const TEXT_MIME_TYPES = new Set<string>(
     CHAT_ALLOWED_MIME_TYPES.filter((m) => m.startsWith('text/') || m === 'application/json'),
 )
 
 const MAX_EXTRACTED_TEXT_LENGTH = 50_000
+
+const UNREADABLE_IMAGE_NOTE = '[The user attached an image here, but the current model cannot read images, so it was not sent. Do not guess its contents. Tell the user to switch to a model that supports images if they need it read.]'
 
 async function extractPdfText(base64Data: string): Promise<string> {
     const { extractText, getDocumentProxy } = await import('unpdf')
@@ -30,20 +34,22 @@ async function persistAgentAttachments({ files, projectId, platformId, conversat
     platformId: string
     conversationId: string
     log: FastifyBaseLogger
-}): Promise<Array<{ fileId: string, name: string, mimeType: string }>> {
+}): Promise<Array<{ fileId: string, name: string, mimeType: string, url: string, byteSize: number }>> {
     return Promise.all(files.map(async (file) => {
         const buffer = Buffer.from(file.data, 'base64')
+        const safeName = sanitizeFileName(file.name)
         const saved = await fileService(log).save({
             projectId,
             platformId,
             data: buffer,
             size: buffer.length,
             type: FileType.FLOW_STEP_FILE,
-            fileName: sanitizeFileName(file.name),
+            fileName: safeName,
             compression: FileCompression.NONE,
             metadata: { mimetype: file.mimeType, conversationId },
         })
-        return { fileId: saved.id, name: sanitizeFileName(file.name), mimeType: file.mimeType }
+        const url = await filesService.constructReadUrl({ fileId: saved.id, fileType: saved.type, platformId })
+        return { fileId: saved.id, name: safeName, mimeType: file.mimeType, url, byteSize: buffer.length }
     }))
 }
 
@@ -96,16 +102,39 @@ async function buildUserContentWithFiles({ text, files, attachmentNote }: {
     ]
 }
 
-async function readConversationFile({ platformId, conversationId, accessibleProjectIds, fileId, log }: { platformId: string, conversationId: string, accessibleProjectIds: string[], fileId: string, log: FastifyBaseLogger }): Promise<GetDataResponse> {
-    const file = await fileService(log).getFileOrThrow({ fileId, type: FileType.FLOW_STEP_FILE })
-    const readableHere = file.platformId === platformId
-        && file.metadata?.['conversationId'] === conversationId
-        && !isNil(file.projectId)
-        && accessibleProjectIds.includes(file.projectId)
+async function readConversationFile({ platformId, conversationId, userId, accessibleProjectIds, fileId, log }: { platformId: string, conversationId: string, userId: string, accessibleProjectIds: string[], fileId: string, log: FastifyBaseLogger }): Promise<GetDataResponse> {
+    const file = await fileService(log).getFileOrThrow({ fileId, type: [FileType.FLOW_STEP_FILE, FileType.FLOW_RUN_LOG_SLICE] })
+    const projectId = file.projectId
+    const inAccessibleProject = file.platformId === platformId && !isNil(projectId) && accessibleProjectIds.includes(projectId)
+    const readableHere = inAccessibleProject && (file.type === FileType.FLOW_RUN_LOG_SLICE
+        ? await canReadRuns({ userId, projectId, log })
+        : file.metadata?.['conversationId'] === conversationId)
     if (!readableHere) {
         throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityType: 'file', entityId: fileId } })
     }
-    return fileService(log).getDataOrThrow({ projectId: file.projectId ?? undefined, fileId, type: FileType.FLOW_STEP_FILE })
+    return fileService(log).getDataOrThrow({ projectId, fileId, type: file.type })
 }
 
-export { buildUserContentWithFiles, persistAgentAttachments, buildAttachmentNote, readConversationFile }
+async function canReadRuns({ userId, projectId, log }: { userId: string, projectId: string, log: FastifyBaseLogger }): Promise<boolean> {
+    const checker = await resolvePermissionChecker({ userId, projectId, log })
+    return isNil(checker.check(Permission.READ_RUN, 'ap_read_result'))
+}
+
+function dropImagesForTextOnlyModels({ messages, models }: {
+    messages: ModelMessage[]
+    models: Array<AIProviderModelMetadata | undefined>
+}): ModelMessage[] {
+    const someModelIsTextOnly = models.some((model) => model?.supportsVision === false)
+    if (!someModelIsTextOnly) {
+        return messages
+    }
+    return messages.map((message) => message.role === 'user' && Array.isArray(message.content)
+        ? { ...message, content: message.content.map((part) => isImagePart(part) ? { type: 'text' as const, text: UNREADABLE_IMAGE_NOTE } : part) }
+        : message)
+}
+
+function isImagePart(part: Exclude<UserContent, string>[number]): boolean {
+    return part.type === 'image' || (part.type === 'file' && part.mediaType.startsWith('image/'))
+}
+
+export { buildUserContentWithFiles, persistAgentAttachments, buildAttachmentNote, readConversationFile, dropImagesForTextOnlyModels, sanitizeFileName }

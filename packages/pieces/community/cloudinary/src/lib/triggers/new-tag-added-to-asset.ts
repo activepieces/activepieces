@@ -1,7 +1,6 @@
 
 import {
     DedupeStrategy,
-    HttpMethod,
     Polling,
     pollingHelper,
 } from '@activepieces/pieces-common';
@@ -14,27 +13,28 @@ import {
     createTrigger,
 } from '@activepieces/pieces-framework';
 import { cloudinaryAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { listResourcePages } from '../common/client';
 import dayjs from 'dayjs';
 import { newTagAddedToAssetOutputSchema } from '../output-schemas';
 
 const props = {
     resource_type: Property.StaticDropdown({
         displayName: 'Resource Type',
-        description: 'The type of resources to monitor for tag changes',
+        description: 'Which kind of asset to watch.',
         required: false,
         options: {
             options: [
                 { label: 'Image', value: 'image' },
                 { label: 'Video', value: 'video' },
-                { label: 'Raw', value: 'raw' },
+                { label: 'Raw File', value: 'raw' },
             ],
         },
         defaultValue: 'image',
     }),
     asset_folder: Property.ShortText({
-        displayName: 'Asset Folder',
-        description: 'Optional: Watch only assets in this specific folder. Leave empty to watch all assets.',
+        displayName: 'Folder Path',
+        description: 'Only watch assets whose public ID starts with this path.',
+        placeholder: 'samples/',
         required: false,
     }),
 };
@@ -45,13 +45,12 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
         const resourceType = propsValue.resource_type || 'image';
         const endpoint = `/resources/${resourceType}`;
         
-        const queryParams: Record<string, string> = {};
+        const queryParams: Record<string, string | number> = {};
         if (propsValue.asset_folder && propsValue.asset_folder.trim()) {
             queryParams['prefix'] = propsValue.asset_folder.trim();
         }
-        
-        const response = await makeRequest(auth, HttpMethod.GET, endpoint, undefined, queryParams);
-        const items = response.resources || [];
+
+        const items = await listResourcePages({ auth, path: endpoint, queryParams, maxPages: (lastFetchEpochMS ?? 0) > 0 ? undefined : 1 });
         
         return items
             .filter((item: any) => {
@@ -111,18 +110,10 @@ export const newTagAddedToAsset = createTrigger({
     },
     type: TriggerStrategy.POLLING,
     async onEnable(context) {
-        await pollingHelper.onEnable(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-        });
+        await pollingHelper.onEnable(polling, context);
     },
     async onDisable(context) {
-        await pollingHelper.onDisable(polling, {
-            auth: context.auth,
-            store: context.store,
-            propsValue: context.propsValue,
-        });
+        await pollingHelper.onDisable(polling, context);
     },
     async test(context) {
         return await pollingHelper.test(polling, context);

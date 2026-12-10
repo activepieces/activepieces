@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   FlowActionType,
   FlowTriggerType,
@@ -7,7 +8,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelImperativeHandle } from 'react-resizable-panels';
 import { usePrevious } from 'react-use';
 
-import { useBuilderStateContext } from '@/app/builder/builder-hooks';
+import {
+  useBuilderStateContext,
+  useBuilderStore,
+} from '@/app/builder/builder-hooks';
 import { DataSelector } from '@/app/builder/data-selector';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { RightSideBarType } from '@/app/builder/types';
@@ -18,6 +22,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable-panel';
+import { useOpenBuilder } from '@/features/chat/lib/page-context';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useElementSize } from '@/hooks/use-element-size';
@@ -28,6 +33,7 @@ import { FlowCanvas } from './flow-canvas';
 import { flowCanvasHooks } from './flow-canvas/hooks';
 import { flowCanvasConsts } from './flow-canvas/utils/consts';
 import { BuilderBanner } from './flow-canvas/widgets/builder-banner';
+import { useFlowLock } from './flow-canvas/widgets/use-flow-lock';
 import { FlowVersionsList } from './flow-versions';
 import { RunsList } from './run-list';
 import { CursorPositionProvider } from './state/cursor-position-context';
@@ -41,11 +47,13 @@ const DEFAULT_MIN_SIZE = '400px';
 const SPLIT_MODE_COLLAPSE_THRESHOLD_PX = 700;
 
 const BuilderPage = () => {
+  const { lockedBy, takeOver } = useFlowLock();
   const { platform } = platformHooks.useCurrentPlatform();
   const [
     rightSidebar,
     selectedStepName,
     removeAllStepTestsListeners,
+    abortTestRunSubscription,
     selectedStep,
     stepDataPanelView,
     isStepDataPanelOpen,
@@ -55,6 +63,7 @@ const BuilderPage = () => {
     state.rightSidebar,
     state.selectedStep,
     state.removeAllStepTestsListeners,
+    state.abortTestRunSubscription,
     flowStructureUtil.getStep(
       state.selectedStep ?? '',
       state.flowVersion.trigger,
@@ -67,8 +76,10 @@ const BuilderPage = () => {
   useEffect(() => {
     return () => {
       removeAllStepTestsListeners();
+      abortTestRunSubscription();
     };
-  }, [removeAllStepTestsListeners]);
+  }, [removeAllStepTestsListeners, abortTestRunSubscription]);
+  useOpenBuilder(useBuilderStore());
   flowCanvasHooks.useShowBuilderIsSavingWarningBeforeLeaving();
   flowCanvasHooks.useFlushPendingEditsOnLeave();
   flowCanvasHooks.useRefreshDraftOnPush();
@@ -132,6 +143,7 @@ const BuilderPage = () => {
   ]);
   const {
     pieceModel,
+    isLoading: pieceModelLoading,
     isNotFound: pieceModelNotFound,
     refetch: refetchPiece,
   } = piecesHooks.usePieceModelForStepSettings({
@@ -150,7 +162,7 @@ const BuilderPage = () => {
   return (
     <div className="flex h-full w-full flex-col relative max-h-[100vh]">
       <div className="z-40">
-        <BuilderHeader />
+        <BuilderHeader isFlowLocked={!isNil(lockedBy)} />
       </div>
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize="100%" id="flow-canvas">
@@ -161,7 +173,7 @@ const BuilderPage = () => {
               ></FlowCanvas>
             </CursorPositionProvider>
 
-            <BuilderBanner />
+            <BuilderBanner lockedBy={lockedBy} takeOver={takeOver} />
             {middlePanelRef.current &&
               middlePanelRef.current.clientWidth > 0 && (
                 <CanvasControls
@@ -221,6 +233,7 @@ const BuilderPage = () => {
           <div ref={rightSidePanelRef} className="h-full w-full">
             <StepSettingsPanel
               pieceModel={pieceModel}
+              pieceModelLoading={pieceModelLoading}
               pieceModelNotFound={pieceModelNotFound}
             />
             {rightSidebar === RightSideBarType.RUNS && <RunsList />}

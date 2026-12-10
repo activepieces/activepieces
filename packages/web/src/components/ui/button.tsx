@@ -20,6 +20,8 @@ const buttonVariants = cva(
           'bg-danger-9 text-on-danger enabled:hover:bg-danger-9/90 focus-visible:ring-danger-9/20 dark:focus-visible:ring-danger-9/40',
         outline:
           'border-gray-6 bg-gray-1 enabled:hover:bg-gray-4 enabled:hover:text-gray-12 border',
+        field:
+          'border border-gray-8 bg-field shadow-xs enabled:hover:bg-gray-4 enabled:hover:text-gray-12',
         ghost: 'hover:bg-gray-4 hover:text-gray-12',
         link: 'text-accent-11 underline-offset-4 hover:underline',
       },
@@ -85,9 +87,10 @@ function renderButtonContent(
   variant: ButtonProps['variant'],
   keyboardShortcut: string | undefined,
   children: React.ReactNode,
+  loadingText: string | undefined,
 ) {
   if (loading) {
-    return (
+    const spinner = (
       <LoadingSpinner
         className={cn('size-4', {
           'stroke-on-accent': variant === 'default',
@@ -96,6 +99,15 @@ function renderButtonContent(
         })}
       />
     );
+    if (loadingText) {
+      return (
+        <>
+          {spinner}
+          {loadingText}
+        </>
+      );
+    }
+    return spinner;
   }
 
   if (keyboardShortcut) {
@@ -123,6 +135,7 @@ function Button({
   size = 'default',
   asChild = false,
   loading = false,
+  loadingText,
   keyboardShortcut,
   onKeyboardShortcut,
   disabled,
@@ -142,7 +155,10 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && loadingText && 'disabled:opacity-100',
+      )}
       disabled={disabled || loading}
       {...props}
       onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
@@ -153,7 +169,13 @@ function Button({
         }
       }}
     >
-      {renderButtonContent(loading, variant, keyboardShortcut, children)}
+      {renderButtonContent(
+        loading,
+        variant,
+        keyboardShortcut,
+        children,
+        loadingText,
+      )}
     </Comp>
   );
 }
@@ -165,6 +187,7 @@ type ButtonProps = React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
     loading?: boolean;
+    loadingText?: string;
     keyboardShortcut?: string;
     onKeyboardShortcut?: () => void;
   };

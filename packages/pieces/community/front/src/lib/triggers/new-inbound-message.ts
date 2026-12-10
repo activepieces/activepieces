@@ -2,17 +2,9 @@ import {
   createTrigger,
   TriggerStrategy,
   Property,
-  StaticPropsValue,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  HttpMethod,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
 import { frontAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { FrontEventFilter, frontEventPoller } from '../common/event-poller';
 
 const props = {
   inbox_id: Property.ShortText({
@@ -22,35 +14,9 @@ const props = {
   }),
 };
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof frontAuth>, StaticPropsValue<typeof props>> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    let query = `q[types]=inbound`;
-    if (propsValue.inbox_id) {
-      query += `&q[inboxes]=${propsValue.inbox_id}`;
-    }
-    const limit = 15;
-    const response = await makeRequest(
-      auth,
-      HttpMethod.GET,
-      `/events?${query}&limit=${limit}`
-    );
-    const events = response._results || [];
-    const inboundMessages: any[] = [];
-
-    for (const event of events) {
-      // Only include new events since last fetch
-      const emittedAtMs = Math.floor(Number(event.emitted_at) * 1000);
-      if (!lastFetchEpochMS || emittedAtMs > lastFetchEpochMS) {
-        inboundMessages.push({
-          epochMilliSeconds: emittedAtMs,
-          data: event,
-        });
-      }
-    }
-    return inboundMessages;
-  },
-};
+function buildFilter(propsValue: { inbox_id?: string | null }): FrontEventFilter {
+  return { types: ['inbound'], inboxId: propsValue.inbox_id ?? undefined };
+}
 
 export const newInboundMessage = createTrigger({
   auth: frontAuth,
@@ -59,7 +25,7 @@ export const newInboundMessage = createTrigger({
   description: 'Fires when a new message is received in a shared inbox.',
   aiMetadata: {
     description:
-      'Fires when a new inbound message is received in Front, such as an incoming email or chat from a contact, optionally scoped to a specific inbox. Represents a message arriving from an external sender and emits the inbound event with its message body, sender, and parent conversation, letting an agent act on newly received customer communications.',
+      'Fires when a new inbound message is received in Front, such as an incoming email or chat from a contact, optionally scoped to a specific inbox. Represents a message arriving from an external sender and emits the inbound event with its message body, sender, and parent conversation, letting an agent act on newly received customer communications. Mail that Front imports from the history of a mailbox (older than about two hours) does not fire.',
   },
   props,
   sampleData: {
@@ -206,17 +172,16 @@ export const newInboundMessage = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    return await frontEventPoller.test({ auth: context.auth, filter: buildFilter(context.propsValue) });
   },
   async onEnable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onEnable(polling, { store, auth, propsValue });
+    await frontEventPoller.onEnable({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue), isRepublish: context.isRepublish });
   },
   async onDisable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onDisable(polling, { store, auth, propsValue });
+    await frontEventPoller.onDisable({ store: context.store, isRepublish: context.isRepublish });
   },
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    return await frontEventPoller.poll({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue) });
   },
 });
+

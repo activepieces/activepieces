@@ -1,10 +1,12 @@
 import { assertNotNullOrUndefined, isNil, spreadIfDefined } from '@activepieces/core-utils'
 import { apVersionUtil, onCallService, UNKNOWN_VERSION } from '@activepieces/server-utils'
-import { ExecutionType, FileCompression, FileLocation, FileType, FlowOperationType, FlowStatus, WebsocketClientEvent, WorkerToApiContract } from '@activepieces/shared'
+import { AgentRunSource, ExecutionType, FileCompression, FileLocation, FileType, FlowOperationType, FlowRun, FlowRunStatus, FlowStatus, SubmitPayloadsRequest, WebsocketClientEvent, WorkerToApiContract } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
+import { Socket } from 'socket.io'
 import { aiRpcHandlers } from '../../ai/ai-rpc-handlers'
 import { websocketService } from '../../core/websockets.service'
-import { distributedStore, redisConnections } from '../../database/redis-connections'
+import { distributedLock, distributedStore, redisConnections } from '../../database/redis-connections'
+import { agentHelpers } from '../../ee/agent/agent-helpers'
 import { agentRpcHandlers } from '../../ee/agent/agent-rpc-handlers'
 import { chatPersonalizationService } from '../../ee/agent/personalization/chat-personalization-service'
 import { eventDestinationRpcHandlers } from '../../event-destinations/event-destinations-rpc-handlers'
@@ -21,7 +23,7 @@ import { rejectedPromiseHandler } from '../../helper/promise-handler'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
 import { pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
-import { shouldBlockRunOnCredits } from '../../platform/billing-provider'
+import { CreditCheckSpeed, shouldBlockRunOnCredits } from '../../platform/billing-provider'
 import { projectService } from '../../project/project-service'
 import { dedupeService } from '../../trigger/dedupe-service'
 import { triggerEventService } from '../../trigger/trigger-events/trigger-event.service'
@@ -71,7 +73,7 @@ function workerVersionIsCompatible({ log, workerVersion, workerId, rpcMethod }: 
     return false
 }
 
-export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAssignment | null = null, connectionId?: string): WorkerToApiContract {
+export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAssignment | null = null, socket?: Pick<Socket, 'id' | 'connected'>): WorkerToApiContract {
     return {
         async poll(input) {
             log.info({ worker: { id: input.workerId }, workerGroup: assignment ?? undefined }, '[workerRpc#poll] Poll request received')
@@ -80,7 +82,7 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
                 return null
             }
             const pollQueueName = workerGroupRouting.resolveQueueForWorker(assignment)
-            const job = await jobBroker(log).poll(pollQueueName, connectionId)
+            const job = await jobBroker(log).poll(pollQueueName, socket)
             if (job) {
                 log.info({ worker: { id: input.workerId }, job: { id: job.jobId, type: job.jobData.jobType } }, '[workerRpc#poll] Returning job to worker')
             }
@@ -100,52 +102,14 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         },
 
         async submitPayloads(input) {
-            const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure } = input
-
-            const flowVersion = await flowVersionService(log).getOne(flowVersionId)
-            if (!flowVersion) {
-                return []
+            if (isNil(input.reservedRunId)) {
+                return startRunsForPayloads({ input, log })
             }
-
-            const platformId = await projectService(log).getPlatformId(projectId)
-            const filterPayloads = await dedupeService.filterUniquePayloads(flowVersionId, payloads)
-
-            const creditsExhausted = await shouldBlockRunOnCredits({
-                platformId,
-                environment,
-                log,
+            return distributedLock(log).runExclusive({
+                key: `runs_metadata_${input.reservedRunId}`,
+                timeoutInSeconds: 30,
+                fn: () => startRunsForPayloads({ input, log }),
             })
-
-            const flowRuns = await Promise.all(
-                filterPayloads.map((payload) =>
-                    creditsExhausted
-                        ? flowRunService(log).createQuotaExceededRun({
-                            flowVersion,
-                            payload,
-                            projectId,
-                            environment,
-                            parentRunId,
-                            failParentOnFailure,
-                            shouldExecuteTriggerOnRetry: false,
-                        })
-                        : flowRunService(log).start({
-                            flowId: flowVersion.flowId,
-                            environment,
-                            flowVersionId,
-                            payload,
-                            projectId,
-                            platformId,
-                            httpRequestId,
-                            workerHandlerId: undefined,
-                            executionType: ExecutionType.BEGIN,
-                            streamStepProgress,
-                            executeTrigger: false,
-                            parentRunId,
-                            failParentOnFailure,
-                        }),
-                ),
-            )
-            return flowRuns
         },
 
         async savePayloads(input) {
@@ -223,6 +187,14 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
 
         async extendLock(input) {
             await jobBroker(log).extendLock(input)
+        },
+
+        async beginShutdown() {
+            if (isNil(socket)) {
+                return
+            }
+            log.info({ connection: { id: socket.id } }, '[workerRpc#beginShutdown] Worker is stopping; no further jobs will be dispatched')
+            jobBroker(log).markWorkerShuttingDown(socket.id)
         },
 
         async getPieceArchive(input) {
@@ -342,7 +314,14 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         },
 
         async getAgentConfig(input) {
-            return agentRpcHandlers(agentRpcLog(log, input)).getAgentConfig(input)
+            const config = await agentRpcHandlers(agentRpcLog(log, input)).getAgentConfig(input)
+            const { conversationId, runId, source } = input
+            const flowStepReplyUndeliverable = socket?.connected === false && source === AgentRunSource.FLOW_STEP && !isNil(runId)
+            if (flowStepReplyUndeliverable) {
+                log.warn({ conversation: { id: conversationId }, run: { id: runId } }, '[workerRpc#getAgentConfig] Worker disconnected before the config reply, handing the lock to the redelivered copy')
+                await agentHelpers.handLockToRedelivery({ conversationId, runId })
+            }
+            return config
         },
 
         async saveAgentMessages(input) {
@@ -454,6 +433,62 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
     }
 }
 
+async function startRunsForPayloads({ input, log }: StartRunsForPayloadsParams): Promise<FlowRun[]> {
+    const { flowVersionId, projectId, payloads, httpRequestId, streamStepProgress, environment, parentRunId, failParentOnFailure, reservedRunId } = input
+
+    const flowVersion = await flowVersionService(log).getOne(flowVersionId)
+    if (!flowVersion) {
+        return []
+    }
+
+    const platformId = await projectService(log).getPlatformId(projectId)
+    const filterPayloads = await dedupeService.filterUniquePayloads(flowVersionId, payloads)
+    const reservedRunStatus = isNil(reservedRunId) ? null : await flowRunService(log).getLatestStatus({ id: reservedRunId, projectId })
+    const reservedRunAlreadyStarted = !isNil(reservedRunStatus) && reservedRunStatus !== FlowRunStatus.QUEUED
+    const payloadsToStart = reservedRunAlreadyStarted ? filterPayloads.slice(1) : filterPayloads
+    const firstRunId = reservedRunAlreadyStarted ? undefined : reservedRunId
+
+    const creditsExhausted = await shouldBlockRunOnCredits({
+        platformId,
+        environment,
+        creditCheckSpeed: CreditCheckSpeed.BACKGROUND,
+        log: log.child({ rpc: 'submitPayloads', flowVersion: { id: flowVersionId } }),
+    })
+
+    const flowRuns = await Promise.all(
+        payloadsToStart.map((payload, index) =>
+            creditsExhausted
+                ? flowRunService(log).createQuotaExceededRun({
+                    id: index === 0 ? firstRunId : undefined,
+                    flowVersion,
+                    payload,
+                    projectId,
+                    environment,
+                    parentRunId,
+                    failParentOnFailure,
+                    shouldExecuteTriggerOnRetry: false,
+                })
+                : flowRunService(log).start({
+                    id: index === 0 ? firstRunId : undefined,
+                    flowId: flowVersion.flowId,
+                    environment,
+                    flowVersionId,
+                    payload,
+                    projectId,
+                    platformId,
+                    httpRequestId,
+                    workerHandlerId: undefined,
+                    executionType: ExecutionType.BEGIN,
+                    streamStepProgress,
+                    executeTrigger: false,
+                    parentRunId,
+                    failParentOnFailure,
+                }),
+        ),
+    )
+    return flowRuns
+}
+
 // Binds conversation/run/platform/user to the per-call logger so every chat RPC
 // log line correlates with the worker turn and the analyze-logs timeline.
 function agentRpcLog(log: FastifyBaseLogger, ids: { conversationId?: string, runId?: string, platformId?: string, userId?: string }): FastifyBaseLogger {
@@ -470,4 +505,9 @@ type WorkerVersionGateParams = {
     workerVersion: string | undefined
     workerId?: string
     rpcMethod: string
+}
+
+type StartRunsForPayloadsParams = {
+    input: SubmitPayloadsRequest
+    log: FastifyBaseLogger
 }

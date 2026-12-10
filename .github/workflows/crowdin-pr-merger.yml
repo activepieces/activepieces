@@ -22,6 +22,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
 
       - name: Cache dependencies
         uses: actions/cache@v5
@@ -63,7 +64,26 @@ jobs:
           echo "Resetting branch to match remote repository..."
           git reset --hard origin/${{ github.event.pull_request.head.ref }}
           git clean -fd
-      
+
+      - name: Merge latest main
+        run: |
+          git config --local user.email "abdulyki+automatedcommits@activepieces.com"
+          git config --local user.name "automated-commits-ap"
+          if ! git merge --no-edit origin/main; then
+            for FILE in $(git diff --name-only --diff-filter=U); do
+              if ! git cat-file -e "origin/main:$FILE" 2>/dev/null; then
+                git rm -q -- "$FILE"
+                continue
+              fi
+              case "$FILE" in
+                */locales/*/translation.json|*/i18n/*.json) git checkout --ours -- "$FILE" ;;
+                *) git checkout --theirs -- "$FILE" ;;
+              esac
+              git add -- "$FILE"
+            done
+            git commit --no-edit
+          fi
+
       - name: Run Node.js script
         run: |
           echo "Running Node.js script..."
@@ -75,26 +95,19 @@ jobs:
           # Check if there are any changes
           if [[ -n "$(git status --porcelain)" ]]; then
             echo "Changes detected, committing..."
-            
-            # Configure git
-            git config --local user.email "abdulyki+automatedcommits@activepieces.com"
-            git config --local user.name "automated-commits-ap"
-            
+
             # Add all changes
             git add .
             
             # Commit with a descriptive message
             git commit -m "chore: auto bump translated pieces"
-            
-            # Push changes back to the PR branch
-            git push origin HEAD:${{ github.event.pull_request.head.ref }}
-            
-            echo "Changes committed and pushed to PR branch"
+
             echo "has_changes=true" >> $GITHUB_OUTPUT
           else
             echo "No changes detected, skipping commit"
             echo "has_changes=false" >> $GITHUB_OUTPUT
           fi
+          git push origin HEAD:${{ github.event.pull_request.head.ref }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -123,20 +136,51 @@ jobs:
         with:
           github-token: ${{ secrets.CROWDIN_PRS }}
           script: |
-            // we need to wait because the updating of the branch happens asynchronously not on api call, so we will try for 2 minutes at max to wait until the PR becomes mergable
+            // The previous steps push a merge of main to the PR branch. GitHub recomputes
+            // mergeability asynchronously, so the first reads after the push can still show
+            // the old head's state (e.g. a stale `dirty`). Only trust a state once the PR
+            // head matches what we pushed, and only fail on `dirty` if it persists.
+            const { execSync } = require('child_process');
+            const pushedSha = execSync('git rev-parse HEAD').toString().trim();
             const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            let dirtyStreak = 0;
+            let last = 'unknown';
             for (let i = 0; i < 24; i++) {
               const { data: pr } = await github.rest.pulls.get({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: context.issue.number
               });
-              console.log(`mergeable=${pr.mergeable}, mergeable_state=${pr.mergeable_state}`);
+              last = pr.mergeable_state;
+              console.log(`head=${pr.head.sha.slice(0, 10)} pushed=${pushedSha.slice(0, 10)} mergeable=${pr.mergeable}, mergeable_state=${pr.mergeable_state}`);
+
+              // `Update PR branch from base` can move the head past our push; that's still fresh.
+              let fresh = pr.head.sha === pushedSha;
+              if (!fresh) {
+                const { data: cmp } = await github.rest.repos.compareCommits({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  base: pushedSha,
+                  head: pr.head.sha
+                });
+                fresh = cmp.status === 'ahead';
+              }
+              if (!fresh || pr.mergeable === null) {
+                dirtyStreak = 0;
+                await wait(5000);
+                continue;
+              }
 
               if (pr.mergeable_state === 'dirty') {
-                core.setFailed('PR has merge conflicts; skipping auto-merge');
-                return;
+                dirtyStreak++;
+                if (dirtyStreak >= 3) {
+                  core.setFailed('PR has merge conflicts; skipping auto-merge');
+                  return;
+                }
+                await wait(5000);
+                continue;
               }
+              dirtyStreak = 0;
 
               // proceed once it's not behind (up-to-date with base)
               if (pr.mergeable_state && pr.mergeable_state !== 'behind' && pr.mergeable_state !== 'unknown') {
@@ -144,7 +188,7 @@ jobs:
               }
               await wait(5000);
             }
-            core.setFailed('PR did not become up-to-date in time');
+            core.setFailed(`PR did not become mergeable in time (last state: ${last})`);
 
       - name: Merge PR
         uses: actions/github-script@v8
@@ -179,15 +223,3 @@ jobs:
             });
             
             console.log(`Deleted branch: ${pr.data.head.ref}`);
-
-  notify-failure:
-    needs: [auto-merge-bot-pr]
-    if: ${{ always() && needs.auto-merge-bot-pr.result == 'failure' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify Discord on failure
-        run: |
-          curl -H "Content-Type: application/json" \
-            -X POST \
-            -d "{\"content\": \"🚨 **Crowdin PR Merger Workflow Failed** 🚨\\n\\n**Repository:** ${{ github.repository }}\\n**Branch:** ${{ github.ref_name }}\\n**Commit:** ${{ github.sha }}\\n**PR #:** ${{ github.event.pull_request.number }}\\n**Action URL:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\\n\\nThe workflow has failed. Please check the logs for more details.\"}" \
-            ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}

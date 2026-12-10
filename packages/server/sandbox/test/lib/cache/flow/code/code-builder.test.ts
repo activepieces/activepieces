@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExecutionMode, FlowVersionState, NetworkMode } from '@activepieces/shared'
-import { ApLogger } from '@activepieces/server-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { installMock, buildMock, transpileMock } = vi.hoisted(() => ({
@@ -27,6 +26,8 @@ import { codeBuilder } from '../../../../../src/lib/cache/flow/code/code-builder
 import { codeCache } from '../../../../../src/lib/cache/flow/code/code-cache'
 // eslint-disable-next-line import/first
 import { SandboxSettings } from '../../../../../src/lib/types'
+// eslint-disable-next-line import/first
+import { testLogger } from '../../../../helpers/logger'
 
 const folders: string[] = []
 
@@ -36,22 +37,7 @@ function uniqueFolder(): string {
     return folder
 }
 
-function createNoopLog(): ApLogger {
-    const log: ApLogger = {
-        level: 'silent',
-        silent: () => undefined,
-        info: () => undefined,
-        warn: () => undefined,
-        error: () => undefined,
-        fatal: () => undefined,
-        debug: () => undefined,
-        trace: () => undefined,
-        child: () => log,
-    }
-    return log
-}
-
-const noopLog = createNoopLog()
+const noopLog = testLogger.noop
 
 const getSettings = (): SandboxSettings => ({
     EXECUTION_MODE: ExecutionMode.SANDBOX_CODE_AND_PROCESS,
@@ -68,6 +54,11 @@ const getSettings = (): SandboxSettings => ({
 })
 
 const SOURCE = 'export const code = async () => 42'
+const COMMONJS_SOURCE = 'exports.code = async () => 42'
+
+function withSource<T extends { sourceCode: { code: string } }>(artifact: T, code: string): T {
+    return { ...artifact, sourceCode: { ...artifact.sourceCode, code } }
+}
 
 function buildArtifact(packageJson: string, useDeno = true) {
     return {
@@ -163,7 +154,7 @@ describe('codeBuilder.processCodeStep', () => {
 
     it('transpiles a deno step to index.cjs, keeps the raw index.ts beside it, and keeps node_modules', async () => {
         const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{"dependencies":{"pkg":"1.0.0"}}')
+        const artifact = withSource(buildArtifact('{"dependencies":{"pkg":"1.0.0"}}'), COMMONJS_SOURCE)
         mockInstallSuccess()
 
         await expect(
@@ -171,17 +162,17 @@ describe('codeBuilder.processCodeStep', () => {
         ).resolves.toBe('success')
 
         expect(installMock).toHaveBeenCalledTimes(1)
-        expect(transpileMock).toHaveBeenCalledWith({ source: SOURCE })
+        expect(transpileMock).toHaveBeenCalledWith({ source: COMMONJS_SOURCE })
         const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
         await expect(readFile(codeCache(codesFolderPath).transpiledStepPath(ref), 'utf8')).resolves.toBe(TRANSPILED_SOURCE)
-        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(SOURCE)
+        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(COMMONJS_SOURCE)
         expect(existsSync(join(codeCache(codesFolderPath).stepDir(ref), 'node_modules'))).toBe(true)
         await expect(readFile(join(codeCache(codesFolderPath).stepDir(ref), 'package.json'), 'utf8')).resolves.toContain('@types/node')
     })
 
     it('falls back to the raw index.ts when the transpiler asks for ESM (top-level await)', async () => {
         const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{}')
+        const artifact = withSource(buildArtifact('{}'), COMMONJS_SOURCE)
         transpileMock.mockResolvedValue({ fallbackToEsm: true })
 
         await expect(
@@ -189,13 +180,13 @@ describe('codeBuilder.processCodeStep', () => {
         ).resolves.toBe('success')
 
         const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
-        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(SOURCE)
+        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(COMMONJS_SOURCE)
         expect(existsSync(codeCache(codesFolderPath).transpiledStepPath(ref))).toBe(false)
     })
 
     it('falls back to the raw index.ts when the transpiler fails, without failing the build', async () => {
         const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{}')
+        const artifact = withSource(buildArtifact('{}'), COMMONJS_SOURCE)
         transpileMock.mockRejectedValue(new Error('deno exploded'))
 
         await expect(
@@ -203,6 +194,50 @@ describe('codeBuilder.processCodeStep', () => {
         ).resolves.toBe('success')
 
         const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
+        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(COMMONJS_SOURCE)
+    })
+
+    it('keeps a deno step with no imports and no CommonJS syntax as the raw index.ts and never calls the transpiler', async () => {
+        const codesFolderPath = uniqueFolder()
+        const artifact = buildArtifact('{}')
+
+        await expect(
+            codeBuilder(noopLog, getSettings).processCodeStep({ artifact, codesFolderPath }),
+        ).resolves.toBe('success')
+
+        expect(transpileMock).not.toHaveBeenCalled()
+        const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
+        await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(SOURCE)
+        expect(existsSync(codeCache(codesFolderPath).transpiledStepPath(ref))).toBe(false)
+    })
+
+    it('transpiles a step that imports a package, so it keeps loading through require', async () => {
+        const codesFolderPath = uniqueFolder()
+        const source = 'import axios from "axios"\nexport const code = async () => axios.name'
+        const artifact = withSource(buildArtifact('{"dependencies":{"axios":"1.7.9"}}'), source)
+        mockInstallSuccess()
+
+        await expect(
+            codeBuilder(noopLog, getSettings).processCodeStep({ artifact, codesFolderPath }),
+        ).resolves.toBe('success')
+
+        expect(transpileMock).toHaveBeenCalledWith({ source })
+        const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
+        expect(existsSync(codeCache(codesFolderPath).transpiledStepPath(ref))).toBe(true)
+    })
+
+    it('removes a stale index.cjs when a step is rebuilt with no imports and no CommonJS syntax', async () => {
+        const codesFolderPath = uniqueFolder()
+        const commonJsArtifact = withSource(buildArtifact('{}'), COMMONJS_SOURCE)
+        const esmArtifact = withSource(commonJsArtifact, SOURCE)
+        const builder = codeBuilder(noopLog, getSettings)
+        const ref = { flowVersionId: commonJsArtifact.flowVersionId, stepName: commonJsArtifact.name }
+
+        await expect(builder.processCodeStep({ artifact: commonJsArtifact, codesFolderPath })).resolves.toBe('success')
+        expect(existsSync(codeCache(codesFolderPath).transpiledStepPath(ref))).toBe(true)
+
+        await expect(builder.processCodeStep({ artifact: esmArtifact, codesFolderPath })).resolves.toBe('success')
+        expect(existsSync(codeCache(codesFolderPath).transpiledStepPath(ref))).toBe(false)
         await expect(readFile(codeCache(codesFolderPath).stepEntryPath(ref), 'utf8')).resolves.toBe(SOURCE)
     })
 
@@ -311,7 +346,7 @@ describe('codeBuilder.processCodeStep', () => {
 
     it('rebuilds when the entry module was deleted out of band, instead of serving a phantom cache hit', async () => {
         const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{"dependencies":{"pkg":"1.0.0"}}')
+        const artifact = withSource(buildArtifact('{"dependencies":{"pkg":"1.0.0"}}'), COMMONJS_SOURCE)
         const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
         const transpiledPath = codeCache(codesFolderPath).transpiledStepPath(ref)
         const rawEntryPath = codeCache(codesFolderPath).stepEntryPath(ref)
@@ -331,7 +366,7 @@ describe('codeBuilder.processCodeStep', () => {
         await expect(builder.processCodeStep({ artifact, codesFolderPath })).resolves.toBe('success')
         expect(installMock).toHaveBeenCalledTimes(2)
         await expect(readFile(transpiledPath, 'utf8')).resolves.toBe(TRANSPILED_SOURCE)
-        await expect(readFile(rawEntryPath, 'utf8')).resolves.toBe(SOURCE)
+        await expect(readFile(rawEntryPath, 'utf8')).resolves.toBe(COMMONJS_SOURCE)
     })
 
     it('rebuilds when node_modules was deleted out of band and the step declares dependencies', async () => {
@@ -356,7 +391,7 @@ describe('codeBuilder.processCodeStep', () => {
 
     it('builds once when concurrent runs provision the same step, instead of each rebuilding over the others', async () => {
         const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{"dependencies":{"pkg":"1.0.0"}}')
+        const artifact = withSource(buildArtifact('{"dependencies":{"pkg":"1.0.0"}}'), COMMONJS_SOURCE)
         const entryPath = codeCache(codesFolderPath).transpiledStepPath({
             flowVersionId: artifact.flowVersionId,
             stepName: artifact.name,
@@ -413,23 +448,4 @@ describe('codeBuilder in-place rebuilds', () => {
         expect(installMock).toHaveBeenCalledWith(expect.objectContaining({ force: true }))
     })
 
-    it('runs the dependency install while holding the shared disk lock', async () => {
-        const codesFolderPath = uniqueFolder()
-        const artifact = buildArtifact('{"dependencies":{"pkg":"1.0.0"}}')
-        let lockFilesDuringInstall: string[] | null = null
-        installMock.mockImplementation(async ({ path }: { path: string }) => {
-            lockFilesDuringInstall = await readdir(join(codesFolderPath, '.install-locks'))
-            await mkdir(join(path, 'node_modules'), { recursive: true })
-            return { stdout: '', stderr: '' }
-        })
-
-        await expect(
-            codeBuilder(noopLog, getSettings).processCodeStep({ artifact, codesFolderPath }),
-        ).resolves.toBe('success')
-
-        expect(lockFilesDuringInstall).not.toBeNull()
-        expect(lockFilesDuringInstall!.filter((name) => name.endsWith('.lock'))).toHaveLength(1)
-        const lockFilesAfter = await readdir(join(codesFolderPath, '.install-locks'))
-        expect(lockFilesAfter.filter((name) => name.endsWith('.lock'))).toHaveLength(0)
-    })
 })

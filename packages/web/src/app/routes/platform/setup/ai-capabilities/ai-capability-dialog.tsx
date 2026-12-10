@@ -1,14 +1,17 @@
 import { isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
+  AI_TOOL_SERVICES,
   AIProviderModelType,
   AiProviderToolConfig,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
   AiToolConfigWithoutSensitiveData,
   AiToolProvider,
+  AiToolServiceConfig,
   CreateAiToolConfigRequest,
   formErrors,
+  isAiToolService,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
@@ -19,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -50,6 +54,7 @@ import {
   aiToolConfigMutations,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiCapabilitySources, AiToolCapabilityInfo } from './catalog';
 
@@ -57,6 +62,7 @@ const formSchema = z.object({
   source: z.string().min(1, formErrors.required),
   apiKey: z.string(),
   modelId: z.string(),
+  baseUrl: z.string(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -77,16 +83,15 @@ export function AiCapabilityDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className={adminLayout.dialog.md}>
+      {open && (
         <CapabilityForm
-          key={open ? 'open' : 'closed'}
           capabilityInfo={capabilityInfo}
           existingConfig={existingConfig}
           defaultProviderId={defaultProviderId}
           onClose={() => setOpen(false)}
           onSaved={onSaved}
         />
-      </DialogContent>
+      )}
     </Dialog>
   );
 }
@@ -128,9 +133,12 @@ function CapabilityForm({
   const firstEmbeddingModel = (sourceId: string): string => {
     const provider = aiProviders.find((p) => p.id === sourceId);
     return isEmbeddings && !isNil(provider)
-      ? AI_PROVIDER_CAPABILITIES[provider.provider].embeddingModels[0] ?? ''
+      ? aiProviderUtils.embeddingModelIds(provider)[0] ?? ''
       : '';
   };
+  const savedServiceConfig = AiToolServiceConfig.safeParse(
+    existingConfig?.config,
+  );
   const savedKeyProvider = existingConfig?.hasApiKey
     ? existingConfig.provider
     : undefined;
@@ -139,7 +147,23 @@ function CapabilityForm({
       formSchema.superRefine((values, ctx) => {
         const aiSource = aiProviders.some((p) => p.id === values.source);
         const keepsSavedKey = values.source === savedKeyProvider;
-        if (!aiSource && !keepsSavedKey && values.apiKey.length === 0) {
+        const spec = serviceSpecOf(values.source);
+        if (
+          spec?.baseUrl &&
+          !AiToolServiceConfig.safeParse({ baseUrl: values.baseUrl }).success
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['baseUrl'],
+            message: 'Enter a valid URL',
+          });
+        }
+        if (
+          !aiSource &&
+          !spec?.keyOptional &&
+          !keepsSavedKey &&
+          values.apiKey.length === 0
+        ) {
           ctx.addIssue({
             code: 'custom',
             path: ['apiKey'],
@@ -162,19 +186,27 @@ function CapabilityForm({
       modelId:
         (existingChoice.success ? existingChoice.data.modelId : undefined) ??
         firstEmbeddingModel(defaultSource),
+      baseUrl: savedServiceConfig.success
+        ? savedServiceConfig.data.baseUrl
+        : '',
     },
   });
   const source = form.watch('source');
+  const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
     ? []
     : isEmbeddings
-    ? AI_PROVIDER_CAPABILITIES[selectedAiProvider.provider].embeddingModels.map(
-        (id) => ({ id, name: id }),
-      )
+    ? aiProviderUtils
+        .embeddingModelIds(selectedAiProvider)
+        .map((id) => ({ id, name: id }))
     : models.filter(
         (model) =>
           model.type === AIProviderModelType.IMAGE &&
@@ -190,13 +222,14 @@ function CapabilityForm({
       onSaved();
       onClose();
     },
+    success: { verb: 'saved', name: capabilityInfo.name },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message:
-          error.response?.data?.params?.message ??
-          error.response?.data?.message ??
+        message: apiErrors.userFacingMessage(
+          error,
           t('Failed to save. Please check the API key and try again.'),
+        ),
       });
     },
   };
@@ -204,11 +237,18 @@ function CapabilityForm({
     aiToolConfigMutations.useUpsertAiToolConfig(saveCallbacks);
   const { mutate: reenable, isPending: isReenabling } =
     aiToolConfigMutations.useUpdateAiToolConfig(saveCallbacks);
+  const saving = isPending || isReenabling;
+  const keepOpen = (event: Event) => {
+    if (saving) {
+      event.preventDefault();
+    }
+  };
 
   const handleSubmit = (values: FormValues) => {
     form.clearErrors('root.serverError');
     const reusesSavedKey =
       !isNil(existingConfig) &&
+      !sourceSpec?.baseUrl &&
       values.source === savedKeyProvider &&
       values.apiKey.length === 0;
     if (reusesSavedKey) {
@@ -219,7 +259,12 @@ function CapabilityForm({
       ? {
           capability: capabilityInfo.capability,
           provider: z.enum(AiToolProvider).parse(values.source),
-          auth: { apiKey: values.apiKey },
+          ...(values.apiKey.length > 0
+            ? { auth: { apiKey: values.apiKey } }
+            : {}),
+          ...(sourceSpec?.baseUrl
+            ? { config: { baseUrl: values.baseUrl } }
+            : {}),
           enabled: true,
         }
       : {
@@ -240,182 +285,249 @@ function CapabilityForm({
   const sourceCount = aiProviders.length + capabilityInfo.providers.length;
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-        <DialogHeader>
-          <DialogTitle>{capabilityInfo.name}</DialogTitle>
-          <DialogDescription>{capabilityInfo.description}</DialogDescription>
-        </DialogHeader>
+    <DialogContent
+      className={adminLayout.dialog.md}
+      showCloseButton={!saving}
+      onEscapeKeyDown={keepOpen}
+      onPointerDownOutside={keepOpen}
+      onInteractOutside={keepOpen}
+    >
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>{capabilityInfo.name}</DialogTitle>
+            <DialogDescription>{capabilityInfo.description}</DialogDescription>
+          </DialogHeader>
 
-        {sourceCount > 1 && (
-          <FormField
-            control={form.control}
-            name="source"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Source')}</FormLabel>
-                <Select
-                  value={field.value}
-                  onValueChange={(value) => {
-                    field.onChange(value);
-                    form.setValue('modelId', firstEmbeddingModel(value));
-                  }}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {aiProviders.map((provider) => (
-                      <SelectItem key={provider.id} value={provider.id}>
-                        {provider.name}
-                      </SelectItem>
-                    ))}
-                    {capabilityInfo.providers.map((provider) => (
-                      <SelectItem key={provider.id} value={provider.id}>
-                        {provider.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
+          {sourceCount > 1 && (
+            <FormField
+              control={form.control}
+              name="source"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Source')}</FormLabel>
+                  <Select
+                    value={field.value}
+                    onValueChange={(value) => {
+                      field.onChange(value);
+                      form.setValue('modelId', firstEmbeddingModel(value));
+                      form.setValue('apiKey', '');
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="ai-capability-source">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {aiProviders.map((provider) => (
+                        <SelectItem key={provider.id} value={provider.id}>
+                          {provider.name}
+                        </SelectItem>
+                      ))}
+                      {capabilityInfo.providers.map((provider) => (
+                        <SelectItem key={provider.id} value={provider.id}>
+                          {provider.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
-        {selectedAiProvider && needsModel && (
-          <FormField
-            control={form.control}
-            name="modelId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {isEmbeddings ? t('Embedding model') : t('Image model')}
-                </FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('Choose a model')}>
-                        {selectedModel && (
-                          <span className="flex min-w-0 items-baseline gap-2">
-                            <span className="truncate">
-                              {selectedModel.name}
+          {selectedAiProvider && needsModel && (
+            <FormField
+              control={form.control}
+              name="modelId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {isEmbeddings ? t('Embedding model') : t('Image model')}
+                  </FormLabel>
+                  <Select
+                    key={source}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="ai-capability-model">
+                        <SelectValue placeholder={t('Choose a model')}>
+                          {selectedModel && (
+                            <span className="flex min-w-0 items-baseline gap-2">
+                              <span className="truncate">
+                                {selectedModel.name}
+                              </span>
+                              {selectedModel.name !== selectedModel.id && (
+                                <span className="truncate text-xs text-gray-11">
+                                  {selectedModel.id}
+                                </span>
+                              )}
                             </span>
-                            {selectedModel.name !== selectedModel.id && (
-                              <span className="truncate text-xs text-gray-11">
-                                {selectedModel.id}
+                          )}
+                        </SelectValue>
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
+                      {modelOptions.map((model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          <span className="flex flex-col">
+                            <span>{model.name}</span>
+                            {model.name !== model.id && (
+                              <span className="text-xs text-gray-11">
+                                {model.id}
                               </span>
                             )}
                           </span>
-                        )}
-                      </SelectValue>
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {modelOptions.map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
-                        <span className="flex flex-col">
-                          <span>{model.name}</span>
-                          {model.name !== model.id && (
-                            <span className="text-xs text-gray-11">
-                              {model.id}
-                            </span>
-                          )}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
-        {isEmbeddings && sourceCount > 0 && (
-          <p className="text-xs text-gray-11">
-            {t(
-              'Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.',
-            )}
-          </p>
-        )}
-
-        {sourceCount === 0 && (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-sm text-gray-11">
+          {isEmbeddings && sourceCount > 0 && (
+            <p className="text-xs text-gray-11">
               {t(
-                'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.',
+                'Files already in knowledge bases are re-indexed with the new key or model in the background.',
               )}
             </p>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/platform/ai">{t('Add a provider key')}</Link>
-            </Button>
-          </div>
-        )}
+          )}
 
-        {!selectedAiProvider && sourceCount > 0 && (
-          <FormField
-            control={form.control}
-            name="apiKey"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('API Key')}</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    type="password"
-                    autoComplete="off"
-                    placeholder={
-                      source === savedKeyProvider
-                        ? t('Enter a new key to replace the saved one')
-                        : t('Paste your API key')
-                    }
-                  />
-                </FormControl>
-                {selectedProvider && (
-                  <a
-                    href={selectedProvider.signupUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-gray-11 hover:underline"
-                    {...adminControl(AdminControl.AI_API_KEY_LINK)}
-                  >
-                    {t('Get a {provider} API key', {
-                      provider: selectedProvider.name,
-                    })}
-                    <ExternalLink className="size-3" />
-                  </a>
+          {sourceCount === 0 && (
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-sm text-gray-11">
+                {t(
+                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.',
                 )}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
+              </p>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/platform/ai">{t('Add a provider key')}</Link>
+              </Button>
+            </div>
+          )}
 
-        {form.formState.errors.root?.serverError && (
-          <p className="text-sm text-danger-11">
-            {form.formState.errors.root.serverError.message}
-          </p>
-        )}
+          {sourceSpec?.baseUrl && (
+            <FormField
+              control={form.control}
+              name="baseUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Base URL')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      placeholder="http://searxng.internal:8080"
+                      data-testid="ai-capability-base-url"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            type="submit"
-            disabled={sourceCount === 0}
-            loading={isPending || isReenabling}
-            {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
-          >
-            {t('Save')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Form>
+          {!selectedAiProvider && sourceCount > 0 && (
+            <FormField
+              control={form.control}
+              name="apiKey"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {sourceSpec?.keyOptional
+                      ? t('API Key (optional)')
+                      : t('API Key')}
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="password"
+                      autoComplete="off"
+                      data-testid="ai-capability-api-key"
+                      placeholder={
+                        source === savedKeyProvider
+                          ? t('Enter a new key to replace the saved one')
+                          : t('Paste your API key')
+                      }
+                    />
+                  </FormControl>
+                  {selectedProvider && (
+                    <a
+                      href={selectedProvider.signupUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-gray-11 hover:underline"
+                      {...adminControl(AdminControl.AI_API_KEY_LINK)}
+                    >
+                      {sourceSpec?.keyOptional
+                        ? t('How to set up {provider}', {
+                            provider: selectedProvider.name,
+                          })
+                        : t('Get a {provider} API key', {
+                            provider: selectedProvider.name,
+                          })}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
+          {form.formState.errors.root?.serverError && (
+            <p
+              className="text-sm text-danger-11"
+              data-testid="ai-capability-error"
+            >
+              {form.formState.errors.root.serverError.message}
+            </p>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={saving}
+            >
+              {t('Cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
+              loading={saving}
+              {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
+              data-testid="ai-capability-submit"
+            >
+              {t('Save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Form>
+    </DialogContent>
   );
+}
+
+function serviceSpecOf(source: string) {
+  return isAiToolService(source) ? AI_TOOL_SERVICES[source] : undefined;
 }
 
 function pickDefaultSource({

@@ -3,12 +3,17 @@ import {
   PersistedAgentMessage,
   PersistedAgentPartType,
   PersistedAgentRole,
+  mcpToolNameUtils,
 } from '@activepieces/shared';
-import { mcpToolNameUtils } from '@activepieces/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AnyToolPart } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
+
+vi.mock('i18next', () => ({
+  t: (key: string, vars?: Record<string, string>) =>
+    key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ''),
+}));
 
 function buildPlanMessage(
   data: Record<string, unknown>,
@@ -92,6 +97,58 @@ describe('chatUtils.extractFilesFromHistory', () => {
   });
 });
 
+describe('chatUtils — files the user attached', () => {
+  const data: PersistedAgentMessage[] = [
+    {
+      role: PersistedAgentRole.USER,
+      parts: [
+        { type: PersistedAgentPartType.TEXT, text: 'see this' },
+        {
+          type: PersistedAgentPartType.FILE,
+          toolCallId: '',
+          fileId: 'file_1',
+          url: 'https://example.com/file_1',
+          mediaType: 'image/png',
+          fileName: 'shot.png',
+          byteSize: 10,
+          timestamp: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    },
+  ];
+
+  it('keeps them as file parts on the user message', () => {
+    const [message] = chatUtils.mapHistoryToUIMessages(data);
+    expect(message.parts[1]).toEqual({
+      type: 'file',
+      mediaType: 'image/png',
+      url: 'https://example.com/file_1',
+      filename: 'shot.png',
+    });
+  });
+
+  it('keeps the blob URL of a message that is still on screen', () => {
+    const parts = [
+      {
+        type: 'file' as const,
+        mediaType: 'image/png',
+        url: 'blob:a',
+        filename: 'a.png',
+      },
+    ];
+    expect(
+      chatUtils.unusedObjectUrls({
+        tracked: new Set(['blob:a', 'blob:b']),
+        keep: parts,
+      }),
+    ).toEqual(['blob:b']);
+  });
+
+  it('does not treat them as files produced by a tool', () => {
+    expect(chatUtils.extractFilesFromHistory(data)).toEqual({});
+  });
+});
+
 describe('chatUtils.extractBuildsFromHistory', () => {
   it('keeps the last build-plan part per buildId', () => {
     const data = [
@@ -118,8 +175,25 @@ describe('chatUtils.extractBuildsFromHistory', () => {
     expect(builds['build_1'].phase).toBe('done');
     expect(builds['build_1'].flowId).toBe('flow_42');
     expect(builds['build_1'].tagline).toBe('Say goodbye to copy-pasting leads');
-    expect(builds['build_1'].iconName).toBe('users');
     expect(builds['build_1'].steps[0].status).toBe('done');
+  });
+
+  it('keeps the flow of each row after a reload', () => {
+    const builds = chatUtils.extractBuildsFromHistory([
+      buildPlanMessage({
+        phase: 'done',
+        steps: [
+          { id: 'f1', label: 'Deals to Slack', status: 'done', flowId: 'f1' },
+          { id: 'f2', label: 'Weekly recap', status: 'done', flowId: 'f2' },
+        ],
+        updatedAt: '2026-01-01T00:05:00.000Z',
+      }),
+    ]);
+
+    expect(builds['build_1'].steps.map((step) => step.flowId)).toEqual([
+      'f1',
+      'f2',
+    ]);
   });
 
   it('ignores malformed build-plan parts', () => {
@@ -218,6 +292,22 @@ describe('chatUtils — tool pill active/done labels', () => {
     );
   });
 
+  it('names admin reads and guides by the page they touch', () => {
+    const read = toolPart('ap_platform_read', { path: '/api/v1/api-keys' });
+    expect(chatUtils.formatToolActionName({ part: read })).toBe(
+      'Checking the API Keys page',
+    );
+    expect(chatUtils.formatToolDoneTitle({ part: read })).toBe(
+      'Checked the API Keys page',
+    );
+    const guide = toolPart('ap_platform_guide', {
+      page: 'admin-guide/guides/permissions',
+    });
+    expect(chatUtils.formatToolDoneTitle({ part: guide })).toBe(
+      'Checked the Users guide',
+    );
+  });
+
   it('keeps an action that does not repeat its app', () => {
     const part = toolPart(
       mcpToolNameUtils.createPieceToolName(
@@ -239,6 +329,23 @@ describe('chatUtils — tool pill active/done labels', () => {
     expect(
       chatUtils.formatToolDoneTitle({ part: toolPart('some_helper', {}) }),
     ).toBe('Some Helper');
+  });
+
+  it('names internal tools in sentence case, past tense when done', () => {
+    expect(
+      chatUtils.formatToolDoneTitle({ part: toolPart('ap_run_action', {}) }),
+    ).toBe('Ran action');
+    expect(
+      chatUtils.formatToolDoneTitle({
+        part: toolPart('ap_search_actions', {}),
+      }),
+    ).toBe('Search actions');
+  });
+
+  it('labels an unresolved lazy call with a neutral title', () => {
+    expect(
+      chatUtils.formatToolActionName({ part: toolPart('ap_lazy_tool', {}) }),
+    ).toBe('Working on it');
   });
 
   it('uses the model-authored activeTitle (-ing) and doneTitle (-ed) when provided', () => {
@@ -280,5 +387,13 @@ describe('chatUtils — tool pill active/done labels', () => {
     expect(chatUtils.formatToolActionName({ part })).toBe('Generating image');
     expect(chatUtils.formatToolDoneTitle({ part })).toBe('Generated image');
     expect(chatUtils.formatToolActionName({ part })).not.toContain('mascot');
+  });
+});
+
+describe('chatUtils.displayTitle', () => {
+  it('labels a chat without a usable title as New chat', () => {
+    expect(chatUtils.displayTitle(null)).toBe('New chat');
+    expect(chatUtils.displayTitle('**')).toBe('New chat');
+    expect(chatUtils.displayTitle('**Leads** sync')).toBe('Leads sync');
   });
 });

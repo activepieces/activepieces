@@ -10,10 +10,12 @@ import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client, PageCollection, GraphError } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { microsoftSharepointFindFileOutputSchema } from '../output-schemas';
 
 export const findFileAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_find_file',
+  outputSchema: microsoftSharepointFindFileOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find File',
   description: 'Look up a file by its name or path.',
@@ -22,42 +24,60 @@ export const findFileAction = createAction({
     description: 'Locates files in a SharePoint document library (drive) on a given site, either by exact path from the drive root or by keyword search on the file name (optionally scoped to a folder). Use to resolve a file ID/metadata before downloading, moving, or copying. Read-only and idempotent; path mode returns an empty result rather than erroring when the file is missing.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'location',
+      props: ['siteId', 'driveId'],
+    },
+    {
+      key: 'find',
+      display: 'section',
+      label: 'Find',
+      icon: 'filter',
+      props: ['findMethod', 'filePath', 'searchQuery', 'searchFolderId'],
+    },
+  ],
   props: {
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     findMethod: Property.StaticDropdown({
-        displayName: 'Find Method',
-        description: 'Choose how to find the file.',
+        displayName: 'Find By',
         required: true,
+        display: 'cards',
         options: {
             options: [
-                { label: 'Find by Exact Path', value: 'path' },
-                { label: 'Search by Name', value: 'search' },
+                { label: 'By Path', value: 'path', description: 'Exact path', icon: 'file' },
+                { label: 'By Name', value: 'search', description: 'Search names', icon: 'filter' },
             ],
         },
         defaultValue: 'search',
     }),
     filePath: Property.ShortText({
         displayName: 'File Path',
-        description: "The exact path to the file from the drive's root. **Required if finding by path.** Example: `Documents/Reports/Q1-Report.docx`",
+        description: 'Used with By Path. The path from the library root.',
+        placeholder: 'Documents/Reports/Q1-Report.docx',
         required: false,
     }),
     searchQuery: Property.ShortText({
         displayName: 'Search Query',
-        description: "The file name or keyword to search for. **Required if searching by name.** Example: `Q1-Report.docx`",
+        description: 'Used with By Name. A file name or keyword.',
+        placeholder: 'Q1-Report.docx',
         required: false,
     }),
     searchFolderId: Property.Dropdown({
       auth: microsoftSharePointAuth,
-      displayName: 'Folder to Search In (Optional)',
-      description: 'The folder to search within. If not specified, the entire drive will be searched. **Only applies when searching by name.**',
+      displayName: 'Search In',
+      description: 'Used with By Name. Leave empty to search the whole library.',
       required: false,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }

@@ -4,6 +4,7 @@ import { t } from 'i18next';
 import { ArrowUpRight } from 'lucide-react';
 
 import { SettingsPanel } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -24,7 +25,8 @@ type DailyHealthStripProps = {
 };
 
 export function DailyHealthStrip({ onSeeRuns }: DailyHealthStripProps) {
-  const { data, isLoading } = healthMetricsQueries.useHealthHistory();
+  const { data, isLoading, isLoadingError, refetch } =
+    healthMetricsQueries.useHealthHistory();
   const days = data?.days ?? [];
 
   return (
@@ -49,6 +51,13 @@ export function DailyHealthStrip({ onSeeRuns }: DailyHealthStripProps) {
     >
       {isLoading ? (
         <Skeleton className="h-10 w-full" />
+      ) : isLoadingError ? (
+        <DataFetchErrorState
+          variant="inline"
+          entity={t('daily job health')}
+          onRetry={refetch}
+          className="min-h-10"
+        />
       ) : (
         <div className="flex items-end gap-1 h-10">
           {days.map((day) => {
@@ -70,11 +79,11 @@ export function DailyHealthStrip({ onSeeRuns }: DailyHealthStripProps) {
                     {dayjs(day.day).format('MMM DD, YYYY')}
                   </span>
                   {healthy ? (
-                    <span className="text-gray-11">{t('Healthy')}</span>
+                    <span className="text-gray-1/70">{t('Healthy')}</span>
                   ) : (
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-6">
-                        <span className="text-gray-11">
+                        <span className="text-gray-1/70">
                           {t('Internal errors')}
                         </span>
                         <span className="font-medium tabular-nums">
@@ -82,7 +91,7 @@ export function DailyHealthStrip({ onSeeRuns }: DailyHealthStripProps) {
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-6">
-                        <span className="text-gray-11">
+                        <span className="text-gray-1/70">
                           {t('Affected flows')}
                         </span>
                         <span className="font-medium tabular-nums">
@@ -90,7 +99,9 @@ export function DailyHealthStrip({ onSeeRuns }: DailyHealthStripProps) {
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-6">
-                        <span className="text-gray-11">{t('Stuck jobs')}</span>
+                        <span className="text-gray-1/70">
+                          {t('Stuck jobs')}
+                        </span>
                         <span className="font-medium tabular-nums">
                           {day.stuckJobs}
                         </span>

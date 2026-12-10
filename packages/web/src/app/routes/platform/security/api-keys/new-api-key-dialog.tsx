@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,14 +21,17 @@ import {
 } from '@/components/ui/dialog';
 import {
   Form,
+  FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { apiKeyApi } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 type NewApiKeyDialogProps = {
   children: React.ReactNode;
@@ -48,27 +52,42 @@ export const NewApiKeyDialog = ({
     undefined,
   );
   const form = useForm<FormSchema>({
+    defaultValues: { displayName: '' },
     resolver: zodResolver(FormSchema),
   });
 
-  const { mutate, isPending } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: () => apiKeyApi.create(form.getValues()),
     onSuccess: (apiKey) => {
       setApiKey(apiKey);
       onCreate();
     },
+    meta: {
+      inlineError: true,
+      success: (_: unknown, apiKey: ApiKeyResponseWithValue) => ({
+        verb: 'created',
+        name: apiKey.displayName,
+      }),
+    },
   });
 
+  const changeOpen = (nextOpen: boolean) => {
+    if (isPending) {
+      return;
+    }
+    reset();
+    form.reset();
+    if (nextOpen) setApiKey(undefined);
+    setOpen(nextOpen);
+  };
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(open) => {
-        setOpen(open);
-        form.reset();
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className={adminLayout.dialog.md}>
+      <DialogContent
+        className={adminLayout.dialog.md}
+        showCloseButton={!isPending}
+      >
         <DialogHeader>
           <DialogTitle>
             {apiKey ? t('API Key Created') : t('Create API Key')}
@@ -106,10 +125,7 @@ export const NewApiKeyDialog = ({
             <DialogFooter>
               <Button
                 variant={'secondary'}
-                onClick={() => {
-                  setApiKey(undefined);
-                  setOpen(false);
-                }}
+                onClick={() => setOpen(false)}
                 type="button"
               >
                 {t('Done')}
@@ -129,26 +145,40 @@ export const NewApiKeyDialog = ({
                 render={({ field }) => (
                   <FormItem className="grid space-y-4">
                     <FormLabel>{t('Name')}</FormLabel>
-                    <Input
-                      {...field}
-                      required
-                      placeholder={t('API Key Name')}
-                    />
+                    <FormControl>
+                      <Input
+                        {...field}
+                        required
+                        placeholder={t('API Key Name')}
+                        data-testid="api-keys-name-input"
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              {error && (
+                <FailureAlert
+                  title={t("Couldn't create API key")}
+                  reason={apiErrors.userFacingMessage(
+                    error,
+                    internalErrorMessage(),
+                  )}
+                />
+              )}
               <DialogFooter>
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={() => setOpen(false)}
+                  disabled={isPending}
+                  onClick={() => changeOpen(false)}
                 >
                   {t('Cancel')}
                 </Button>
                 <Button
                   disabled={isPending}
                   loading={isPending}
+                  loadingText={t('Creating…')}
                   {...adminControl(AdminControl.API_KEYS_API_KEY_SUBMIT)}
                 >
                   {t('Create')}

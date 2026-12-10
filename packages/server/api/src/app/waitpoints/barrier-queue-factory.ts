@@ -1,7 +1,10 @@
 import { apDayjsDuration } from '@activepieces/server-utils'
 import { Queue } from 'bullmq'
 import Redis from 'ioredis'
+import { redisHelper } from '../database/redis'
 import { QueueName } from '../workers/job'
+
+export const barrierSourceKey = (barrierId: string): string => `barrier_source:${barrierId}`
 
 export const evaluationDedupKey = (barrierId: string): string => `evaluate-${barrierId}`
 
@@ -32,12 +35,25 @@ export const barrierQueueFactory = ({ createRedisConnection }: BarrierQueueFacto
                     },
                 },
             })
+            redisHelper.logErrors({ emitter: queueInstance, source: 'barrier-queue' })
             await queueInstance.waitUntilReady()
         },
 
         async enqueueEvaluation(params: BarrierJobData): Promise<void> {
             await requireQueue().add(BarrierJobName.EVALUATE, params, {
                 deduplication: { id: evaluationDedupKey(params.barrierId) },
+            })
+        },
+
+        async addFanOutDispatch(params: BarrierJobData): Promise<void> {
+            await requireQueue().add(BarrierJobName.FAN_OUT_DISPATCH, params, {
+                jobId: `dispatch-${params.barrierId}`,
+            })
+        },
+
+        async addFanOutGiveUp(params: BarrierJobData): Promise<void> {
+            await requireQueue().add(BarrierJobName.FAN_OUT_GIVE_UP, params, {
+                jobId: `give-up-${params.barrierId}`,
             })
         },
 
@@ -57,6 +73,8 @@ export const barrierQueueFactory = ({ createRedisConnection }: BarrierQueueFacto
 
 export enum BarrierJobName {
     EVALUATE = 'evaluate-barrier',
+    FAN_OUT_DISPATCH = 'fan-out-dispatch',
+    FAN_OUT_GIVE_UP = 'fan-out-give-up',
 }
 
 export type BarrierJobData = {
@@ -67,6 +85,14 @@ export type BarrierJobData = {
 export type BarrierQueueConfig = {
     redisFailedJobRetentionDays: number
     redisFailedJobRetentionMaxCount: number
+}
+
+export type BarrierFanOutPayload = {
+    entryStepName: string
+    batchStepName: string
+    seedSteps: Record<string, unknown>
+    batchSize: number
+    batches: unknown[][]
 }
 
 type BarrierQueueFactoryParams = {

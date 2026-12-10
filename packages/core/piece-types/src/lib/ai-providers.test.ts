@@ -1,6 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { describe, expect, it } from 'vitest'
-import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
+import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, AIProviderModelType, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
 
 describe('AI_PROVIDER_CAPABILITIES', () => {
     it('has an entry for every provider', () => {
@@ -22,15 +22,32 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
             AIProviderName.QWEN,
             AIProviderName.MINIMAX,
             AIProviderName.MOONSHOT,
+            AIProviderName.META,
+            AIProviderName.NVIDIA,
+            AIProviderName.COHERE,
         ].sort())
     })
 
-    it('marks embedding support iff the provider lists embedding models, the first being the default', () => {
-        for (const provider of Object.values(AIProviderName)) {
-            const caps = AI_PROVIDER_CAPABILITIES[provider]
-            expect(caps.supportsEmbedding).toBe(caps.embeddingModels.length > 0)
-            expect(caps.defaultEmbeddingModel).toBe(caps.embeddingModels[0])
-        }
+    it('supports embeddings for providers with built-in embedding models or typed models', () => {
+        const embedding = Object.values(AIProviderName).filter((provider) => AI_PROVIDER_CAPABILITIES[provider].supportsEmbedding)
+        expect(embedding.sort()).toEqual([
+            AIProviderName.ACTIVEPIECES,
+            AIProviderName.AZURE,
+            AIProviderName.CLOUDFLARE_GATEWAY,
+            AIProviderName.CUSTOM,
+            AIProviderName.GOOGLE,
+            AIProviderName.LITELLM,
+            AIProviderName.OPENAI,
+            AIProviderName.OPENROUTER,
+        ].sort())
+    })
+})
+
+describe('embeddingModelIds', () => {
+    it('offers only the Cloudflare models the gateway can embed with', () => {
+        const models = ['openai/text-embedding-3-small', 'workers-ai/@cf/baai/bge-base-en-v1.5', 'google-ai-studio/gemini-embedding-001']
+            .map((modelId) => ({ modelId, modelName: modelId, modelType: AIProviderModelType.EMBEDDING }))
+        expect(aiProviderUtils.embeddingModelIds({ provider: AIProviderName.CLOUDFLARE_GATEWAY, config: { accountId: 'a', gatewayId: 'g', models } })).toEqual(['openai/text-embedding-3-small'])
     })
 })
 
@@ -204,6 +221,20 @@ describe('aiProviderUtils.isChatModelId', () => {
     })
 
     it.each([
+        'meta/llama-guard-4-12b',
+        'nvidia/llama-3.1-nemoguard-8b-content-safety',
+        'nvidia/nemotron-3.5-content-safety',
+        'nvidia/nemotron-4-340b-reward',
+        'nvidia/nemotron-parse',
+        'nvidia/nvclip',
+        'nvidia/ai-synthetic-video-detector',
+        'nvidia/ising-calibration-1.5-31b',
+        'google/deplot',
+    ])('rejects %s, an NVIDIA catalogue model that classifies or parses rather than chats', (modelId) => {
+        expect(isChat(modelId)).toBe(false)
+    })
+
+    it.each([
         'gpt-4o',
         'gpt-4.1-mini',
         'o3',
@@ -211,6 +242,9 @@ describe('aiProviderUtils.isChatModelId', () => {
         'gemini-2.5-pro',
         'deepseek-chat',
         'kimi-k2',
+        'muse-spark-1.3',
+        'nvidia/nemotron-3-super-120b-a12b',
+        'openai/gpt-oss-20b',
     ])('accepts %s', (modelId) => {
         expect(isChat(modelId)).toBe(true)
     })

@@ -3,11 +3,12 @@ import { apDayjsDuration, memoryLock } from '@activepieces/server-utils'
 import { EventDestinationJobData, ExecuteAgentRunJobData, ExecuteAiJobData, ExecuteFlowJobData, ExecutePersonalizationResearchJobData, getDefaultJobPriority, JOB_PRIORITY, JobData, PollingJobData, RenewWebhookJobData, ScheduleOptions, TriggerSourceScheduleType, UserInteractionJobData, WebhookJobData, WorkerJobType } from '@activepieces/shared'
 import { Job, Queue } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
 import { QueueName } from '../job'
 import { workerGroupRouting } from '../worker-groups/worker-group-routing'
+import { jobReclaimCount } from './job-reclaim-count'
 
 const EIGHT_MINUTES_IN_MILLISECONDS = apDayjsDuration(8, 'minute').asMilliseconds()
 const REDIS_FAILED_JOB_RETENTION_DAYS = apDayjsDuration(system.getNumberOrThrow(AppSystemProp.REDIS_FAILED_JOB_RETENTION_DAYS), 'day').asSeconds()
@@ -52,6 +53,7 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
                     priority: JOB_PRIORITY[getDefaultJobPriority(data)],
                     delay: params.delay,
                     jobId: params.id,
+                    ...(isNil(params.deduplication) ? {} : { deduplication: { id: params.deduplication.id, ttl: params.deduplication.ttlMs } }),
                     ...(isNil(params.retryBackoffMs) ? {} : { backoff: { type: 'exponential', delay: params.retryBackoffMs } }),
                     ...(data.jobType === WorkerJobType.EVENT_DESTINATION ? { removeOnFail: true } : {}),
                     ...([WorkerJobType.EXECUTE_AGENT_RUN, WorkerJobType.EXECUTE_AI].includes(data.jobType) ? { attempts: 1 } : {}),
@@ -81,18 +83,27 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
         const queueName = await workerGroupRouting.resolveQueueForJob({ platformId, projectId, flowId, jobType, log })
         const queue = await ensureQueueExists({ log, queueName })
         const job = await queue.getJob(jobId)
-        if (!isNil(job)) {
-            await job.remove()
+        if (isNil(job)) {
             log.info({
                 job: { id: jobId },
                 queueName,
-            }, '[jobQueue#removeOneTimeJob] removed job from queue')
+            }, '[jobQueue#removeOneTimeJob] job not found in queue')
             return
         }
+        const { error } = await tryCatch(() => job.remove())
+        if (error) {
+            log.info({
+                job: { id: jobId },
+                queueName,
+                error: String(error),
+            }, '[jobQueue#removeOneTimeJob] a worker holds the job')
+            return
+        }
+        await jobReclaimCount.clear({ jobId, log })
         log.info({
             job: { id: jobId },
             queueName,
-        }, '[jobQueue#removeOneTimeJob] job not found in queue')
+        }, '[jobQueue#removeOneTimeJob] removed job from queue')
     },
 
     async cancelAndReportNeverStarted({ jobId, platformId, projectId, jobType }: RemoveOneTimeJobParams): Promise<boolean> {
@@ -109,6 +120,7 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
             log.info({ job: { id: jobId, everDequeued }, queueName, error: String(error) }, '[jobQueue#cancelAndReportNeverStarted] a worker holds the job')
             return false
         }
+        await jobReclaimCount.clear({ jobId, log })
         log.info({ job: { id: jobId, everDequeued }, queueName }, '[jobQueue#cancelAndReportNeverStarted] removed the abandoned job')
         return !everDequeued
     },
@@ -132,10 +144,16 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
     async removeAllFlowRunJobs({ flowRunId, platformId, projectId, flowId }: RemoveAllFlowRunJobsParams): Promise<void> {
         const queueName = await workerGroupRouting.resolveQueueForJob({ platformId, projectId, flowId, jobType: WorkerJobType.EXECUTE_FLOW, log })
         const queue = await ensureQueueExists({ log, queueName })
-        const allJobs = await queue.getJobs(['waiting', 'delayed'])
-        const matching = allJobs.filter((j) => j.id?.startsWith(flowRunId))
-        await Promise.allSettled(matching.map((j) => j.remove()))
-        log.info({ flowRun: { id: flowRunId }, queueName, removedIds: matching.map((j) => j.id) }, '[jobQueue#removeAllFlowRunJobs] done')
+        const queuedJobIds = await queue.getRanges(['waiting', 'paused', 'delayed'], 0, -1)
+        const matchingJobIds = queuedJobIds.filter((jobId) => jobId.startsWith(flowRunId))
+        const removalResults = await Promise.allSettled(matchingJobIds.map((jobId) => queue.remove(jobId)))
+        const removedJobIds = matchingJobIds
+            .filter((_, index) => {
+                const result = removalResults[index]
+                return result.status === 'fulfilled' && result.value === 1
+            })
+        await jobReclaimCount.clearMany({ jobIds: removedJobIds, log })
+        log.info({ flowRun: { id: flowRunId }, queueName, removedIds: removedJobIds }, '[jobQueue#removeAllFlowRunJobs] done')
     },
 
     async close(): Promise<void> {
@@ -176,6 +194,7 @@ async function ensureQueueExists({ log, queueName }: { log: FastifyBaseLogger, q
                 },
             })
 
+            redisHelper.logErrors({ emitter: queue, source: `queue:${queueName}` })
             await queue.removeGlobalConcurrency()
             await queue.waitUntilReady()
 
@@ -248,6 +267,7 @@ type RepeatingJobAddParams = BaseAddParams<PollingJobData | RenewWebhookJobData,
 }
 type OneTimeJobAddParams = BaseAddParams<ExecuteFlowJobData | WebhookJobData | UserInteractionJobData | EventDestinationJobData | ExecuteAgentRunJobData | ExecuteAiJobData | ExecutePersonalizationResearchJobData, JobType.ONE_TIME> & {
     retryBackoffMs?: number
+    deduplication?: { id: string, ttlMs: number }
 }
 
 export type AddJobParams<type extends JobType> = type extends JobType.REPEATING ? RepeatingJobAddParams : OneTimeJobAddParams

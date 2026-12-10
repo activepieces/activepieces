@@ -14,6 +14,7 @@ const DRAFT_TOOLS = new Set([
   'ap_update_trigger',
   'ap_add_step',
   'ap_update_step',
+  'ap_apply_flow_operations',
   'ap_delete_step',
   'ap_add_branch',
   'ap_update_branch',
@@ -31,10 +32,15 @@ const DELETE_TOOLS = new Set([
 function tierOf({
   name,
   locked,
+  platformOnly,
 }: {
   name: string;
   locked: boolean;
+  platformOnly: boolean;
 }): McpToolTier {
+  if (platformOnly) {
+    return 'admin';
+  }
   if (locked) {
     return 'read';
   }
@@ -50,11 +56,16 @@ function groupByTier(categories: ToolCategory[]): McpToolTierGroup[] {
     draft: [],
     live: [],
     delete: [],
+    admin: [],
   };
   for (const category of categories) {
     for (const tool of category.tools) {
       buckets[
-        tierOf({ name: tool.name, locked: category.locked === true })
+        tierOf({
+          name: tool.name,
+          locked: category.locked === true,
+          platformOnly: category.platformOnly === true,
+        })
       ].push(tool);
     }
   }
@@ -103,6 +114,13 @@ function copyOf(tier: McpToolTier): McpToolTierCopy {
         label: t('Delete'),
         description: t('Permanently delete flows, tables, fields and records.'),
       };
+    case 'admin':
+      return {
+        label: t('Platform admin'),
+        description: t(
+          'Read and change platform settings from connected clients. Only platform admins get these. Changing settings is off until you turn it on. The in-app chat always asks before each change.',
+        ),
+      };
   }
 }
 
@@ -111,7 +129,7 @@ function titleOf(toolName: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const TIER_ORDER: McpToolTier[] = ['read', 'draft', 'live', 'delete'];
+const TIER_ORDER: McpToolTier[] = ['read', 'draft', 'live', 'delete', 'admin'];
 
 export const mcpToolTiers = {
   groupByTier,
@@ -120,7 +138,7 @@ export const mcpToolTiers = {
   titleOf,
 };
 
-export type McpToolTier = 'read' | 'draft' | 'live' | 'delete';
+export type McpToolTier = 'read' | 'draft' | 'live' | 'delete' | 'admin';
 
 export type McpToolTierGroup = {
   id: McpToolTier;

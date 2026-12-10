@@ -12,6 +12,7 @@ import { microsoftSharePointCommon } from '../common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
 import dayjs from 'dayjs';
+import { newOrUpdatedFileOutputSchema } from '../output-schemas';
 
 type Props = {
 	siteId: string;
@@ -37,7 +38,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 
 		const endpoint =
 			folderId !== 'root'
-				? `/sites/${siteId}/drive/items/${folderId}/children`
+				? `/sites/${siteId}/drives/${driveId}/items/${folderId}/children`
 				: `/sites/${siteId}/drives/${driveId}/items/root/children`;
 
 		let response: PageCollection = await client
@@ -90,6 +91,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 export const newOrUpdatedFileTrigger = createTrigger({
 	auth: microsoftSharePointAuth,
 	name: 'new_or_updated_file',
+	outputSchema: newOrUpdatedFileOutputSchema,
 	classification: 'READ',
 	displayName: 'New or Updated File',
 	description: 'Triggers when a file is created or updated in a given folder.',
@@ -103,14 +105,14 @@ export const newOrUpdatedFileTrigger = createTrigger({
 			auth: microsoftSharePointAuth,
 			displayName: 'Folder to Monitor',	
 			description:
-				'The folder to watch for new or updated files. Select "Root Folder" for the top-level folder of the drive.',
+				'Pick "Root Folder" for the top level of the library.',
 			required: true,
 			refreshers: ['siteId', 'driveId'],
 			options: async ({ auth, siteId, driveId }) => {
 				if (!auth || !siteId || !driveId) {
 					return {
 						disabled: true,
-						placeholder: 'Select a site and drive first.',
+						placeholder: 'Please select a site and library first.',
 						options: [],
 					};
 				}
@@ -157,18 +159,10 @@ export const newOrUpdatedFileTrigger = createTrigger({
 		parentReference: { id: 'PARENT_FOLDER_ID_HERE' },
 	},
 	async onEnable(context) {
-		await pollingHelper.onEnable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onEnable(polling, context);
 	},
 	async onDisable(context) {
-		await pollingHelper.onDisable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
 		return await pollingHelper.test(polling, context);

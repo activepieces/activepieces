@@ -1,6 +1,9 @@
+import { SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
+  ApEdition,
   ApFlagId,
   ColorName,
+  getConcurrentJobsLimitForCloudPlan,
   PICKABLE_COLOR_NAMES,
   PlatformRole,
   PROJECT_COLOR_PALETTE,
@@ -30,6 +33,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
+import { workerGroupsLock } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -60,6 +64,14 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
   const { data: defaultConcurrentJobsLimit } = flagsHooks.useFlag<number>(
     ApFlagId.DEFAULT_CONCURRENT_JOBS_LIMIT,
   );
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const isCloud = edition === ApEdition.CLOUD;
+  const planConcurrentJobsLimit = getConcurrentJobsLimitForCloudPlan(
+    platform.plan.plan,
+  );
+  const concurrentJobsPlaceholderValue = isCloud
+    ? planConcurrentJobsLimit
+    : defaultConcurrentJobsLimit;
   const showGeneralSettings = project.type === ProjectType.TEAM;
   const showExternalIdSettings =
     platform.plan.embeddingEnabled && platformRole === PlatformRole.ADMIN;
@@ -136,11 +148,18 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
               />
               <FormField
                 name="projectName"
+                rules={{
+                  pattern: {
+                    value: new RegExp(SAFE_STRING_PATTERN),
+                    message: t("Names can't contain a dot or slash"),
+                  },
+                }}
                 render={({ field }) => (
                   <FormItem className="flex-1">
                     <Input
                       {...field}
                       id="projectName"
+                      data-testid="project-settings-name"
                       placeholder={t('Project Name')}
                       className="rounded-l-none border-l-0"
                       disabled={form.formState.disabled}
@@ -193,6 +212,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                 </div>
                 <Switch
                   id="sensitive"
+                  data-testid="project-settings-sensitive"
                   checked={!!field.value}
                   onCheckedChange={field.onChange}
                   disabled={form.formState.disabled}
@@ -202,7 +222,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             )}
           />
         )}
-        {!platform.plan.workerGroupsEnabled &&
+        {workerGroupsLock.reason({ edition, plan: platform.plan }) !== null &&
           platformRole === PlatformRole.ADMIN && (
             <FormField
               name="maxConcurrentJobs"
@@ -219,19 +239,27 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     id="maxConcurrentJobs"
                     type="number"
                     min={1}
+                    max={isCloud ? planConcurrentJobsLimit : undefined}
                     placeholder={
-                      defaultConcurrentJobsLimit
+                      concurrentJobsPlaceholderValue
                         ? t('Default ({value})', {
-                            value: defaultConcurrentJobsLimit,
+                            value: concurrentJobsPlaceholderValue,
                           })
                         : t('Default')
                     }
                     value={field.value ?? ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      if (!e.target.value) {
+                        field.onChange(null);
+                        return;
+                      }
+                      const value = Number(e.target.value);
                       field.onChange(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
+                        isCloud
+                          ? Math.min(value, planConcurrentJobsLimit)
+                          : value,
+                      );
+                    }}
                     onClear={() => field.onChange(null)}
                     disabled={form.formState.disabled || !isRateLimiterEnabled}
                   />
@@ -239,6 +267,11 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     {isRateLimiterEnabled === false
                       ? t(
                           'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
+                        )
+                      : isCloud
+                      ? t(
+                          'Maximum number of flows that can run at the same time for this project, up to the {value} allowed by your plan',
+                          { value: planConcurrentJobsLimit },
                         )
                       : t(
                           'Maximum number of flows that can run at the same time for this project',

@@ -28,7 +28,7 @@ function providerInfoOf({
     SUPPORTED_AI_PROVIDERS.find((info) => info.provider === provider) ?? {
       provider,
       name: provider,
-      markdown: '',
+      markdown: () => '',
       logoUrl: '',
     }
   );
@@ -459,7 +459,7 @@ export type KeyModelsById = Record<
     models: AIProviderModel[] | undefined;
     isLoading: boolean;
     isFetching: boolean;
-    isError: boolean;
+    isLoadingError: boolean;
     refetch: () => unknown;
   }
 >;

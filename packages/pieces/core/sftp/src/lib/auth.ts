@@ -77,8 +77,8 @@ export const sftpAuth = PieceAuth.CustomAuth({
   },
   validate: async ({ auth }) => {
     let client: Client | FTPClient | null = null;
-    const protocolBackwardCompatibility = await getProtocolBackwardCompatibility(auth.protocol);
     try {
+      const protocolBackwardCompatibility = await getProtocolBackwardCompatibility(auth.protocol);
       if (!auth.privateKey && !auth.password && !auth.allow_anonymous_login) {
         return {
           valid: false,

@@ -43,7 +43,7 @@ export const googleSlide = createPiece({
   auth: googleSlidesAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/google-slides.png',
-  authors: ['Kevinyu-alan'],
+  authors: ['Kevinyu-alan', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     getPresentation,
     refreshSheetsCharts,
@@ -82,6 +82,12 @@ export const googleSlide = createPiece({
     createCustomApiCallAction({
       baseUrl: () => 'https://slides.googleapis.com/v1/presentations/',
       auth: googleSlidesAuth,
+      props: {
+        url: {
+          description: 'Path after slides.googleapis.com/v1/presentations/, or a full URL.',
+          placeholder: '<presentationId>/pages/<pageId>',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${await getAccessToken(auth as GoogleSlidesAuthValue)}`,
       }),

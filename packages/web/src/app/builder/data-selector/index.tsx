@@ -33,6 +33,7 @@ import {
 } from './data-selector-size-togglers';
 import { pathHelpers } from './path-helpers';
 import { DataSelectorTreeNode } from './type';
+import { useClearStaleInsertMention } from './use-clear-stale-insert-mention';
 import { dataSelectorUtils } from './utils';
 import { schemaTreeUtils } from './utils-schema';
 import { VariablesTab } from './variables-tab';
@@ -69,24 +70,43 @@ function buildAdvancedStructure(
   isFocusInsideListMapperModeInput: boolean,
   targetStepName: string,
 ): DataSelectorTreeNode[] {
-  return steps.map((step) => {
-    try {
-      return dataSelectorUtils.traverseStep(
-        step,
-        sampleData,
-        isFocusInsideListMapperModeInput,
-        targetStepName,
-      );
-    } catch {
-      return {
-        key: `error-${step.name}`,
-        data: {
-          type: 'chunk' as const,
-          displayName: `Error loading ${step.name}`,
-        },
-      };
-    }
-  });
+  return steps.map((step) =>
+    traverseStepOrErrorNode({
+      step,
+      sampleData,
+      zipArraysOfProperties: isFocusInsideListMapperModeInput,
+      targetStepName,
+    }),
+  );
+}
+
+function traverseStepOrErrorNode({
+  step,
+  sampleData,
+  zipArraysOfProperties,
+  targetStepName,
+}: {
+  step: StepInfo;
+  sampleData: Record<string, unknown>;
+  zipArraysOfProperties: boolean;
+  targetStepName: string;
+}): DataSelectorTreeNode {
+  try {
+    return dataSelectorUtils.traverseStep(
+      step,
+      sampleData,
+      zipArraysOfProperties,
+      targetStepName,
+    );
+  } catch {
+    return {
+      key: `error-${step.name}`,
+      data: {
+        type: 'chunk' as const,
+        displayName: `Error loading ${step.name}`,
+      },
+    };
+  }
 }
 
 type DataSelectorProps = {
@@ -216,6 +236,20 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
         const stepData = sampleData[step.name];
 
         if (
+          dataSelectorUtils.shouldShowStepAsFlatList({
+            isFocusInsideListMapperModeInput,
+            stepOutput: stepData,
+          })
+        ) {
+          return traverseStepOrErrorNode({
+            step,
+            sampleData,
+            zipArraysOfProperties: true,
+            targetStepName: selectedStepName,
+          });
+        }
+
+        if (
           typeof stepData === 'string' ||
           typeof stepData === 'number' ||
           typeof stepData === 'boolean'
@@ -283,22 +317,12 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
             sampleData: stepData,
           });
         }
-        try {
-          return dataSelectorUtils.traverseStep(
-            step,
-            sampleData,
-            isFocusInsideListMapperModeInput,
-            selectedStepName,
-          );
-        } catch {
-          return {
-            key: `error-${step.name}`,
-            data: {
-              type: 'chunk' as const,
-              displayName: `Error loading ${step.name}`,
-            },
-          };
-        }
+        return traverseStepOrErrorNode({
+          step,
+          sampleData,
+          zipArraysOfProperties: false,
+          targetStepName: selectedStepName,
+        });
       }),
     [
       steps,
@@ -356,6 +380,8 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
       doesElementHaveAnInputThatUsesMentions(document.activeElement);
     setShowDataSelector(isTextMentionInputFocused);
   }, []);
+
+  useClearStaleInsertMention({ dataSelectorRef: containerRef });
 
   useEffect(() => {
     document.addEventListener('focusin', checkFocus);

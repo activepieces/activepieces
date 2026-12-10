@@ -55,6 +55,7 @@ export const NewSigningKeyDialog = ({
       onOpenChange={(open) => {
         setOpen(open);
         form.reset();
+        if (open) setSigningKey(undefined);
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
@@ -97,7 +98,12 @@ export const NewSigningKeyDialog = ({
                 render={({ field }) => (
                   <FormItem className="grid space-y-4">
                     <Label htmlFor="displayName">{t('Name')}</Label>
-                    <Input {...field} required id="displayName" />
+                    <Input
+                      {...field}
+                      required
+                      id="displayName"
+                      data-testid="embedding-signing-key-name"
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -118,6 +124,7 @@ export const NewSigningKeyDialog = ({
               </Button>
               <Button
                 {...adminControl(AdminControl.EMBEDDING_SIGNING_KEY_NEW_SUBMIT)}
+                data-testid="embedding-signing-key-save"
                 disabled={isPending || !form.formState.isValid}
                 loading={isPending}
                 onClick={() => mutate()}
@@ -126,13 +133,7 @@ export const NewSigningKeyDialog = ({
               </Button>
             </>
           ) : (
-            <Button
-              variant={'secondary'}
-              onClick={() => {
-                setSigningKey(undefined);
-                setOpen(false);
-              }}
-            >
+            <Button variant={'secondary'} onClick={() => setOpen(false)}>
               {t('Done')}
             </Button>
           )}

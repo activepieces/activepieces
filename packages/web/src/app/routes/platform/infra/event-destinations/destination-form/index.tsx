@@ -130,14 +130,7 @@ const DestinationForm = ({
 
   const { mutate: saveDestination, isPending: isSaving } =
     eventDestinationsCollectionUtils.useSaveEventDestination({
-      onSuccess: () => {
-        toast.success(t('Success'), {
-          description: isEdit
-            ? t('Destination updated successfully')
-            : t('Destination created successfully'),
-        });
-        leaveAfterSave();
-      },
+      onSuccess: leaveAfterSave,
       onError: (error) => {
         toast.error(t('Error'), {
           description: destinationErrors.describe(error),
@@ -201,7 +194,7 @@ const DestinationForm = ({
               'flex w-full flex-wrap items-center justify-end gap-2 px-4 py-3 md:px-6',
             )}
           >
-            <span className="min-w-0 flex-1 text-sm text-gray-11">
+            <span className="min-w-0 flex-1 text-sm text-gray-11 max-sm:basis-full">
               {footerStatus}
             </span>
             <Button

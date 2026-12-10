@@ -38,7 +38,7 @@ export const dripCommon = {
   }),
   campaign_id: ({ required, description }: { required: boolean; description?: string }) =>
     Property.Dropdown({
-      displayName: 'Email Series Campaign',
+      displayName: 'Email Series',
       description,
       auth: dripAuth,
       refreshers: ['account_id'],
@@ -69,7 +69,7 @@ export const dripCommon = {
           }
           return {
             disabled: false,
-            ...(truncated ? { placeholder: `Showing the first ${campaigns.length} email series campaigns by name. Drip has more, so some campaigns are not listed here.` } : {}),
+            ...(truncated ? { placeholder: `First ${campaigns.length} email series shown, by name. Drip has more.` } : {}),
             options: campaigns.map((campaign) => ({
               value: String(campaign['id']),
               label: `${String(campaign['name'] ?? campaign['id'])} (${String(campaign['status'] ?? 'unknown')})`,
@@ -83,17 +83,17 @@ export const dripCommon = {
   subscriber: Property.ShortText({
     required: true,
     displayName: 'Subscriber Email',
-    description: 'Email of the subscriber',
+    placeholder: 'jane@example.com',
   }),
   tags: Property.Array({
     displayName: 'Tags',
     required: false,
-    description: 'Tags to apply to subscriber',
+    description: 'Tags to add to the subscriber.',
   }),
   custom_fields: Property.Object({
     displayName: 'Custom Fields',
     required: false,
-    description: 'Custom field data about the subscriber',
+    description: 'Custom field values keyed by field identifier, e.g. {"shirt_size": "Medium"}. A new identifier creates the custom field in Drip.',
   }),
   authorizationHeader: (apiKey: AppConnectionValueForAuthProperty<typeof dripAuth>) => dripApi.authHeader(apiKey.secret_text),
   dropdownError,

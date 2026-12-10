@@ -1,16 +1,22 @@
-import { isNil, SeekPage } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils';
 import {
-  AgentConversation,
   AgentMessageSource,
+  AgentPageContext,
   ChatPersonalizationStatus,
+  ModelChoice,
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { AlertTriangle, RefreshCw, Square } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import {
+  AnimatePresence,
+  motion,
+  MotionConfig,
+  useReducedMotion,
+} from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStickToBottomContext } from 'use-stick-to-bottom';
 
 import {
   ChatContainerContent,
@@ -18,11 +24,13 @@ import {
   ChatContainerScrollAnchor,
 } from '@/components/prompt-kit/chat-container';
 import { ScrollButton } from '@/components/prompt-kit/scroll-button';
-import { Button } from '@/components/ui/button';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
+import { useHasConversations } from '@/features/chat/lib/chat-conversations';
+import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
 import {
   ChatStoreProvider,
@@ -30,81 +38,54 @@ import {
 } from '@/features/chat/lib/chat-store-context';
 import { ChatUIMessage, chatPartUtils } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
+import { followHold } from '@/features/chat/lib/follow/follow-hold';
 import { onboardingPrefillUtils } from '@/features/chat/lib/onboarding-prefill';
 import { useAgentChat } from '@/features/chat/lib/use-chat';
 import { useCreditsState } from '@/features/chat/lib/use-credits-state';
 import { usePersonalization } from '@/features/chat/lib/use-personalization';
+import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { userHooks } from '@/hooks/user-hooks';
-import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
+import { AdminLimitStrip } from './components/admin-limit-strip';
 import { AssistantMessage } from './components/assistant-message';
 import { ChatBottomBar } from './components/chat-bottom-bar';
 import {
-  EmptyState,
+  ChatEmptyState,
   MessageSkeletons,
   SetupRequiredState,
 } from './components/chat-empty-state';
+import { ComposerHandle } from './components/chat-input';
+import {
+  ExposeScrollToBottom,
+  KeepBottomOnFooterGrowth,
+  MatchScrollGutter,
+} from './components/chat-scroll-sync';
+import { MemoryImportNudgeCard } from './components/memory-import-nudge-card';
 import { OnboardingQuestionCard } from './components/onboarding-question-card';
-import { OnboardingWelcome } from './components/onboarding-welcome';
 import {
   PersonalizationChip,
   PersonalizationChipState,
 } from './components/personalization-chip';
 import { QuickReplies } from './components/quick-replies';
+import { ReplyFailedLine, ReplyStoppedLine } from './components/reply-lines';
 import { TaskPanelLayout } from './components/task-panel';
 import { UserMessage } from './components/user-message';
 import { getTextFromParts } from './lib/message-parsers';
+import { platformWriteRefresh } from './lib/platform-write-refresh';
+import { useReadOnlyAdminChat } from './lib/use-read-only-admin-chat';
 
-export function AIChatBox({
-  incognito,
-  initialPrompt,
-  agentId,
-  builder,
-  onTurnEnd,
-  emptyState,
-  footerNote,
-  placeholder,
-  conversationId,
-  onTitleUpdate,
-  onConversationCreated,
-}: AIChatBoxProps) {
-  const projectId = authenticationSession.getProjectId();
-  const gated =
-    agentId === undefined && isNil(conversationId) && !isNil(projectId);
-  const { data: options, isLoading } = aiModelHooks.useModelOptions({
-    projectId: projectId ?? '',
-    surface: 'chat',
-    enabled: gated,
-  });
-
-  if (gated && isLoading) {
-    return <MessageSkeletons />;
-  }
-
-  if (gated && !isNil(options) && !hasAnyModel({ options })) {
-    return <SetupRequiredState />;
-  }
-
+export function AIChatBox(props: AIChatBoxProps) {
   return (
-    <ChatStoreProvider>
-      <TaskPanelLayout>
-        <ChatBoxContent
-          incognito={incognito}
-          initialPrompt={initialPrompt}
-          agentId={agentId}
-          builder={builder}
-          onTurnEnd={onTurnEnd}
-          emptyState={emptyState}
-          footerNote={footerNote}
-          placeholder={placeholder}
-          conversationId={conversationId}
-          onTitleUpdate={onTitleUpdate}
-          onConversationCreated={onConversationCreated}
-        />
-      </TaskPanelLayout>
-    </ChatStoreProvider>
+    <MotionConfig reducedMotion="user">
+      <ChatStoreProvider>
+        <TaskPanelLayout>
+          <ChatBoxContent {...props} />
+        </TaskPanelLayout>
+      </ChatStoreProvider>
+    </MotionConfig>
   );
 }
 
@@ -120,12 +101,26 @@ function ChatBoxContent({
   conversationId: initialConversationId,
   onTitleUpdate,
   onConversationCreated,
+  onConversationMissing,
+  compact,
+  autoFocusComposer,
 }: AIChatBoxProps) {
-  const queryClient = useQueryClient();
+  const reduced = useReducedMotion();
   const credits = useCreditsState();
-  const sessionProjectId = authenticationSession.getProjectId();
+  const sessionProjectId = useSessionProjectId();
+  const { data: gateUser } = userHooks.useCurrentUser();
+  const gate = useModelGate({
+    gated:
+      agentId === undefined &&
+      isNil(initialConversationId) &&
+      (!isNil(sessionProjectId) ||
+        gateUser?.platformRole === PlatformRole.ADMIN),
+    projectId: sessionProjectId,
+  });
 
+  const queryClient = useQueryClient();
   const {
+    session,
     conversationId,
     conversationProjectId,
     modelPick,
@@ -136,7 +131,11 @@ function ChatBoxContent({
     wasCancelled,
     isLoadingHistory,
     error,
+    failed,
+    historyFailed,
+    reloadHistory,
     sendMessage,
+    retryLastMessage,
     cancelStream,
     setConversationId,
     setModelPick,
@@ -146,8 +145,16 @@ function ChatBoxContent({
     projectId: sessionProjectId,
     onTitleUpdate,
     onConversationCreated,
-    onTurnEnd,
+    onTurnEnd: () => {
+      queryClient
+        .invalidateQueries({ queryKey: ['chat-card-flow'] })
+        .catch(() => undefined);
+      onTurnEnd?.();
+    },
+    onConversationMissing,
     onCreditsExhausted: () => credits.setCreditsExhausted(true),
+    onToolChunks: platformWriteRefresh.onChunks,
+    onPendingGate: platformWriteRefresh.onPendingGate,
   });
 
   const setStoreConversationId = useChatStoreContext(
@@ -160,7 +167,7 @@ function ChatBoxContent({
 
   useEffect(() => {
     if (initialConversationId) {
-      void setConversationId(initialConversationId);
+      setConversationId(initialConversationId).catch(() => undefined);
     }
   }, [initialConversationId, setConversationId]);
 
@@ -168,27 +175,30 @@ function ChatBoxContent({
     setStoreConversationId(conversationId ?? null);
   }, [conversationId, setStoreConversationId]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isStreaming) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const target = e.target as HTMLElement | null;
+      const target = e.target;
       if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.closest('[role="dialog"]') ||
-          target.closest('[data-radix-popper-content-wrapper]'))
+        e.key !== 'Escape' ||
+        !(target instanceof HTMLElement) ||
+        !(
+          rootRef.current?.contains(target) ||
+          (!compact && target === document.body)
+        ) ||
+        chatDom.isCardField(target) ||
+        !chatDom.escapeFree(e)
       ) {
         return;
       }
-      e.preventDefault();
+      chatDom.claimEscape(e);
       cancelStream();
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [isStreaming, cancelStream]);
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [isStreaming, cancelStream, compact]);
 
   const chatProjectId = conversationProjectId ?? sessionProjectId;
   const showsPicker = agentId === undefined && !isNil(chatProjectId);
@@ -198,40 +208,64 @@ function ChatBoxContent({
     tierId: modelPick?.modelTierId ?? undefined,
     enabled: showsPicker,
   });
-  const shownChoice = isNil(modelOptions)
-    ? null
-    : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
-      modelOptions.defaultChoice ??
-      null;
+  const shownChoice = useMemo(
+    () =>
+      isNil(modelOptions)
+        ? null
+        : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
+          modelOptions.defaultChoice ??
+          null,
+    [modelOptions, modelPick],
+  );
+  const pickModel = useCallback(
+    (choice: ModelChoice) => {
+      setModelPick(chatUtils.pickOf({ choice })).catch(() => undefined);
+    },
+    [setModelPick],
+  );
   const awaitingSavedPick =
-    !isNil(initialConversationId) && (isNil(modelPick) || isLoadingHistory);
+    !isNil(initialConversationId) &&
+    (isLoadingHistory ||
+      (initialConversationId !== conversationId && !failed && !historyFailed));
+  const showHistorySkeleton = useDelayedFlag({
+    value: isLoadingHistory,
+    delayMs: HISTORY_SKELETON_DELAY_MS,
+  });
   const pickUnavailable =
     showsPicker &&
     !isNil(modelOptions) &&
-    modelPickerUtils.isUnavailable({
+    modelPickerUtils.blocksSend({
       options: modelOptions,
       value: shownChoice,
     });
 
+  const scrollToBottomRef = useRef<(() => void) | null>(null);
   const [hasSentMessage, setHasSentMessage] = useState(false);
+  const historyLoading = isLoadingHistory && !isNil(conversationId);
 
   const handleSend = useCallback(
     async (
       text: string,
       files?: File[],
-      options?: { messageSource?: AgentMessageSource },
-    ) => {
-      if (!text.trim() && (!files || files.length === 0)) return;
-      if (pickUnavailable) return;
+      options?: {
+        messageSource?: AgentMessageSource;
+        pageContext?: AgentPageContext | null;
+      },
+    ): Promise<boolean> => {
+      if (!text.trim() && (!files || files.length === 0)) return false;
+      if (pickUnavailable || historyFailed || historyLoading) return false;
       if (isNil(conversationId) && isNil(modelPick) && !isNil(shownChoice)) {
         await setModelPick(chatUtils.pickOf({ choice: shownChoice }));
       }
       setHasSentMessage(true);
-      await sendMessage(text.trim(), files, options);
+      scrollToBottomRef.current?.();
+      return sendMessage(text.trim(), files, options);
     },
     [
       sendMessage,
       pickUnavailable,
+      historyFailed,
+      historyLoading,
       conversationId,
       modelPick,
       shownChoice,
@@ -239,6 +273,15 @@ function ChatBoxContent({
     ],
   );
 
+  const handleSendRef = useRef(handleSend);
+  handleSendRef.current = handleSend;
+  const sendPrompt = useCallback((text: string): Promise<boolean> => {
+    return handleSendRef.current(text).catch(() => false);
+  }, []);
+
+  const [hasInput, setHasInput] = useState(false);
+  const composerRef = useRef<ComposerHandle>(null);
+  const [promptOpen, setPromptOpen] = useState(false);
   const sentInitialPrompt = useRef(false);
 
   useEffect(() => {
@@ -246,17 +289,25 @@ function ChatBoxContent({
       initialPrompt !== undefined &&
       initialPrompt.trim().length > 0 &&
       !initialConversationId &&
+      gate === 'ready' &&
       !sentInitialPrompt.current;
     if (!shouldSendInitialPrompt) return;
-    sentInitialPrompt.current = true;
-    handleSend(initialPrompt).catch(() => undefined);
-  }, [initialPrompt, initialConversationId, handleSend]);
+    const timer = setTimeout(() => {
+      sentInitialPrompt.current = true;
+      handleSend(initialPrompt).catch(() => undefined);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initialPrompt, initialConversationId, handleSend, gate]);
 
   const handleRetry = useCallback(() => {
     const lastUser = messages.findLast((m) => m.role === 'user');
     if (lastUser && !pickUnavailable)
-      void sendMessage(getTextFromParts(lastUser.parts));
-  }, [messages, sendMessage, pickUnavailable]);
+      retryLastMessage(getTextFromParts(lastUser.parts))
+        .then((result) => {
+          if (result === 'sent') composerRef.current?.dropFailedDraft();
+        })
+        .catch(() => undefined);
+  }, [messages, retryLastMessage, pickUnavailable]);
 
   const lastMessage = messages[messages.length - 1];
   const lastAssistantMessage = useMemo(
@@ -269,25 +320,40 @@ function ChatBoxContent({
     [messages],
   );
 
+  const { embedState } = useEmbedding();
+  const onFirstReplyOfMainChat =
+    !incognito &&
+    !embedState.isEmbedded &&
+    isNil(agentId) &&
+    !builder &&
+    !isNil(conversationId) &&
+    !isAwaitingResponse &&
+    !wasCancelled &&
+    !failed &&
+    messages.filter((m) => m.role === 'assistant').length === 1;
+
   const hasBlockingCard = useChatStoreContext((s) =>
     chatStoreSelectors.hasBlockingCard({ state: s, lastAssistantMessage }),
   );
 
   const showBanner = credits.creditsExhausted || credits.showLowCreditsWarning;
+  const adminLimit = useReadOnlyAdminChat();
 
-  const [hasInput, setHasInput] = useState(false);
-  const [promptOpen, setPromptOpen] = useState(false);
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: currentUser } = userHooks.useCurrentUser();
   const personalization = usePersonalization({ enabled: !incognito });
 
   const isAwaitingLoad =
-    !!initialConversationId && messages.length === 0 && !error;
+    !!initialConversationId &&
+    messages.length === 0 &&
+    !error &&
+    !historyFailed;
   const isEmpty =
     messages.length === 0 &&
     !isLoadingHistory &&
     !isStreaming &&
     !isAwaitingLoad &&
+    !historyFailed &&
     !hasSentMessage;
 
   const isFirstRun =
@@ -296,10 +362,11 @@ function ChatBoxContent({
     (personalization.companyInput ?? '').trim().length > 0 &&
     currentUser?.platformRole !== PlatformRole.ADMIN;
   const showOnboardingCard =
-    isEmpty && !incognito && (isFirstRun || promptOpen);
+    isEmpty && !incognito && !compact && (isFirstRun || promptOpen);
   const showPersonalizationDonut =
     isEmpty &&
     !incognito &&
+    !compact &&
     isNil(agentId) &&
     !showOnboardingCard &&
     !personalization.isResolving &&
@@ -353,13 +420,42 @@ function ChatBoxContent({
     }
   };
 
-  const cachedConversations = queryClient.getQueryData<
-    SeekPage<AgentConversation>
-  >(['chat-conversations']);
-  const hasConversations = (cachedConversations?.data?.length ?? 0) > 0;
+  const hasConversations = useHasConversations();
+
+  const loadingReason = historyLoading ? t('Loading…') : undefined;
+  const reloadText = t('Load this chat again before you reply.');
+  const sendBlock = historyFailed
+    ? {
+        note: {
+          text: reloadText,
+          action: { label: t('Reload'), onClick: reloadHistory },
+        },
+        reason: reloadText,
+      }
+    : pickUnavailable
+    ? {
+        note: {
+          text: t(
+            'Your model is no longer offered. Pick another model to send.',
+          ),
+        },
+        reason: loadingReason ?? t('Pick another model to continue'),
+      }
+    : { note: null, reason: loadingReason };
+
+  if (gate === 'loading') {
+    return <MessageSkeletons />;
+  }
+
+  if (gate === 'setup') {
+    return <SetupRequiredState />;
+  }
 
   return (
-    <div className="flex flex-col h-full flex-1 min-w-0">
+    <div
+      ref={rootRef}
+      className="@container/chat flex flex-col h-full flex-1 min-w-0 [&_*]:[scrollbar-width:thin]"
+    >
       <AnimatePresence mode="wait">
         {isEmpty ? (
           <div
@@ -369,17 +465,16 @@ function ChatBoxContent({
               showPersonalizationDonut && 'pb-14',
             )}
           >
-            {emptyState ??
-              (showOnboardingCard ? (
-                <OnboardingWelcome />
-              ) : (
-                <EmptyState
-                  onSuggestionClick={(text) => void handleSend(text)}
-                  incognito={incognito}
-                  showFlowCards={!hasConversations}
-                  hasInput={hasInput}
-                />
-              ))}
+            {emptyState ?? (
+              <ChatEmptyState
+                incognito={incognito}
+                hasInput={hasInput}
+                onboarding={showOnboardingCard}
+                showFlowCards={!hasConversations}
+                onSend={(text) => handleSend(text).catch(() => undefined)}
+                onFill={(text) => composerRef.current?.fill(text)}
+              />
+            )}
           </div>
         ) : (
           <motion.div
@@ -387,19 +482,22 @@ function ChatBoxContent({
             className="flex-1 min-h-0"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
           >
             <ChatContainerRoot
-              className="flex-1 relative h-full px-3 sm:px-6"
+              className="flex-1 relative h-full"
               style={{
                 maskImage:
-                  'linear-gradient(to bottom, black 0%, black calc(100% - 12px), transparent 100%)',
+                  'linear-gradient(to bottom, black 0%, black calc(100% - 24px), transparent 100%)',
                 WebkitMaskImage:
-                  'linear-gradient(to bottom, black 0%, black calc(100% - 12px), transparent 100%)',
+                  'linear-gradient(to bottom, black 0%, black calc(100% - 24px), transparent 100%)',
               }}
             >
-              <ChatContainerContent className="max-w-3xl mx-auto pt-8 pb-4 gap-0 min-h-full">
-                {isLoadingHistory && <MessageSkeletons />}
+              <ChatContainerContent
+                scrollClassName="px-3 @chat-sm/chat:px-6"
+                className="max-w-3xl mx-auto pt-8 pb-4 gap-0 min-h-full"
+              >
+                {showHistorySkeleton && <MessageSkeletons />}
 
                 {messages.map((msg, idx) => {
                   if (msg.role === 'user') {
@@ -416,6 +514,8 @@ function ChatBoxContent({
                     isStreaming && idx === messages.length - 1;
 
                   const isLastAssistant = idx === messages.length - 1;
+                  const claimedBuilds = claimedBuildIdsByMessage.get(msg.id);
+                  const hasBuild = !!claimedBuilds && claimedBuilds.size > 0;
 
                   return (
                     <AssistantMessage
@@ -424,8 +524,10 @@ function ChatBoxContent({
                       isStreaming={isLastStreamingAssistant}
                       isResumed={isLastStreamingAssistant && isResumedStream}
                       isLastMessage={isLastAssistant}
-                      onSendPrompt={(text) => void handleSend(text)}
-                      claimedBuildIds={claimedBuildIdsByMessage.get(msg.id)}
+                      onSendPrompt={sendPrompt}
+                      chatBusy={hasBuild ? isStreaming : undefined}
+                      chatFailed={hasBuild ? failed || wasCancelled : undefined}
+                      claimedBuildIds={claimedBuilds}
                       conversationId={conversationId}
                       messageIndex={idx}
                     />
@@ -445,43 +547,40 @@ function ChatBoxContent({
                     </div>
                   )}
 
-                {wasCancelled && (
-                  <div className="flex items-center gap-2 py-2 text-xs text-gray-11 animate-in fade-in duration-200">
-                    <Square className="h-3 w-3 fill-current" />
-                    <span>{t('Response stopped')}</span>
-                  </div>
+                {onFirstReplyOfMainChat && (
+                  <MemoryImportNudgeCard conversationId={conversationId} />
                 )}
 
-                {error && (
+                {wasCancelled && <ReplyStoppedLine />}
+
+                {failed && (
                   <motion.div
-                    className="flex items-center gap-2 rounded-xl border border-danger-6 bg-danger-3 px-3 py-2 text-danger-11 text-sm"
-                    initial={{ opacity: 0, y: 4 }}
+                    className="pt-1 pb-2"
+                    initial={{ opacity: 0, y: reduced ? 0 : 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
                   >
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span className="flex-1">{error}</span>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className="text-danger-11 hover:text-danger-11 gap-1.5"
-                      onClick={handleRetry}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      {t('Retry')}
-                    </Button>
+                    <ReplyFailedLine message={error} onRetry={handleRetry} />
                   </motion.div>
                 )}
 
                 <ChatContainerScrollAnchor />
               </ChatContainerContent>
               <ScrollButton className="absolute bottom-4 right-1/2 translate-x-1/2" />
+              <ScrolledEdge />
+              <MatchScrollGutter footerRef={footerRef} />
+              <KeepBottomOnFooterGrowth footerRef={footerRef} />
+              <ReportScrolledUp />
+              <ExposeScrollToBottom scrollToBottomRef={scrollToBottomRef} />
             </ChatContainerRoot>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="px-3 sm:px-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        ref={footerRef}
+        className="pl-3 pr-[calc(0.75rem+var(--chat-scroll-gutter,0px))] @chat-sm/chat:pl-6 @chat-sm/chat:pr-[calc(1.5rem+var(--chat-scroll-gutter,0px))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
         <div className="max-w-3xl mx-auto relative">
           {showOnboardingCard && (
             <div className="mb-3">
@@ -516,25 +615,26 @@ function ChatBoxContent({
             onSend={handleSend}
             onStop={cancelStream}
             onInputChange={setHasInput}
+            replyStopped={wasCancelled || failed}
+            composerRef={composerRef}
+            chatSession={session}
+            autoFocus={autoFocusComposer}
             recede={showOnboardingCard}
             modelPicker={
               showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
                 <ModelPicker
                   variant="pill"
                   surface="chat"
                   projectId={chatProjectId}
                   value={shownChoice}
-                  onChange={(choice) =>
-                    void setModelPick(chatUtils.pickOf({ choice }))
-                  }
+                  onChange={pickModel}
                 />
               ) : null
             }
-            sendBlockedReason={
-              pickUnavailable ? t('Pick another model to continue') : undefined
-            }
+            blockedNote={sendBlock.note}
+            sendBlockedReason={sendBlock.reason}
             lastAssistantMessage={lastAssistantMessage}
             lastMessageId={lastMessage?.id}
             placeholder={
@@ -548,10 +648,13 @@ function ChatBoxContent({
             banner={
               showBanner && !hasBlockingCard ? (
                 <ChatCreditsAlert
+                  key="credits"
                   creditsExhausted={credits.creditsExhausted}
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}
                 />
+              ) : adminLimit !== null && !hasBlockingCard ? (
+                <AdminLimitStrip key="admin-limit" limit={adminLimit} />
               ) : null
             }
           />
@@ -564,6 +667,23 @@ function ChatBoxContent({
       </div>
     </div>
   );
+}
+
+function useModelGate({
+  gated,
+  projectId,
+}: {
+  gated: boolean;
+  projectId: string | null;
+}): ModelGate {
+  const { data: options, isLoading } = aiModelHooks.useModelOptions({
+    projectId: projectId ?? undefined,
+    surface: 'chat',
+    enabled: gated,
+  });
+  if (gated && isLoading) return 'loading';
+  if (gated && !isNil(options) && !hasAnyModel({ options })) return 'setup';
+  return 'ready';
 }
 
 function hasAnyModel({ options }: { options: ModelOptions }): boolean {
@@ -602,6 +722,58 @@ function computeClaimedBuildIds(
   return claimed;
 }
 
+function ScrolledEdge() {
+  const { scrollRef } = useStickToBottomContext();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const update = () => setScrolled(scroller.scrollTop > 0);
+    update();
+    scroller.addEventListener('scroll', update, { passive: true });
+    return () => scroller.removeEventListener('scroll', update);
+  }, [scrollRef]);
+  return (
+    <div
+      aria-hidden
+      data-scrolled={scrolled}
+      className={cn(
+        'pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gray-5 transition-opacity duration-(--dur-micro) ease-[ease]',
+        scrolled ? 'opacity-100' : 'opacity-0',
+      )}
+    />
+  );
+}
+
+function ReportScrolledUp() {
+  const { isAtBottom, scrollRef } = useStickToBottomContext();
+  useEffect(() => {
+    if (!chatDom.inChat(scrollRef.current)) return;
+    followHold.report({ scrolledUp: !isAtBottom });
+    return () => followHold.report({ scrolledUp: false });
+  }, [isAtBottom, scrollRef]);
+  return null;
+}
+
+function useDelayedFlag({
+  value,
+  delayMs,
+}: {
+  value: boolean;
+  delayMs: number;
+}): boolean {
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    setElapsed(false);
+    if (!value) return;
+    const timer = setTimeout(() => setElapsed(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return value && elapsed;
+}
+
+const HISTORY_SKELETON_DELAY_MS = 150;
+
 type AIChatBoxProps = {
   incognito: boolean;
   initialPrompt?: string;
@@ -613,5 +785,10 @@ type AIChatBoxProps = {
   placeholder?: string;
   conversationId?: string | null;
   onConversationCreated?: (conversationId: string) => void;
+  onConversationMissing?: () => void;
   onTitleUpdate?: (title: string) => void;
+  compact?: boolean;
+  autoFocusComposer?: boolean;
 };
+
+type ModelGate = 'loading' | 'setup' | 'ready';

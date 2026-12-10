@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "Image generation API for banners and social media posts",
-  "Public API Key": "Public API Key",
-  "Secret API Key": "Secret API Key",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
-  "Render Template": "Render Template",
-  "Render a GenerateBanners template": "Render a GenerateBanners template",
+  "Create banners and social media images from templates.": "从模板创建横幅和社交媒体图片。",
+  "Public API Key": "公共API密钥",
+  "Shown on your GenerateBanners account page.": "显示在你的 GenerateBanners 账户页面上。",
+  "Secret API Key": "绝密API密钥",
+  "Shown next to the public key; keep it private.": "显示在公钥旁边；请妥善保密。",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. 登录到 [GenerateBanners](https://www.generatebanners.com/)。\n2. 打开你的[账户页面](https://www.generatebanners.com/app/account)。\n3. 将公钥和私钥 API 密钥复制到下面的字段中。\n",
+  "Render Template": "渲染模板",
+  "Create an image or PDF from one of your templates.": "从你的某个模板创建图片或 PDF。",
   "Template": "模板",
-  "File type": "File type",
-  "Variables": "Variables",
-  "Image (jpg)": "Image (jpg)",
-  "Image (png)": "Image (png)",
-  "Document (pdf)": "Document (pdf)"
+  "File Type": "文件类型",
+  "Template Fields": "模板字段",
+  "Its fields appear below once you pick one.": "选择后，其字段会显示在下方。",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }

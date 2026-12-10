@@ -1,4 +1,4 @@
-import { ApErrorParams, ErrorCode, isNil } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils';
 import {
   PieceMetadataModelSummary,
   PropertyType,
@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   AdminDataTable,
@@ -27,13 +26,13 @@ import {
 import { CustomizeSelectorDialog } from '@/app/routes/platform/setup/pieces/customize-selector-dialog';
 import { DownloadPiecesReportButton } from '@/app/routes/platform/setup/pieces/download-pieces-report';
 import { PieceActions } from '@/app/routes/platform/setup/pieces/piece-actions';
-import { PiecesLockedBanner } from '@/app/routes/platform/setup/pieces/pieces-locked-banner';
 import { SyncPiecesButton } from '@/app/routes/platform/setup/pieces/sync-pieces';
 import { ConfigurePieceOAuth2Dialog } from '@/app/routes/platform/setup/pieces/update-oauth2-dialog';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
+import { LockedFeatureRow } from '@/features/billing';
 import { oauthAppsQueries } from '@/features/connections';
 import {
   InstallPieceDialog,
@@ -43,7 +42,6 @@ import {
 } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 
 export const PiecesListTab = () => {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -54,7 +52,7 @@ export const PiecesListTab = () => {
     pieces,
     refetch: refetchPieces,
     isLoading,
-    isError,
+    isLoadingError: isError,
   } = piecesHooks.usePieces({
     searchQuery,
     includeHidden: true,
@@ -140,12 +138,18 @@ export const PiecesListTab = () => {
                 )}
                 <PieceActions
                   pieceName={row.original.name}
+                  displayName={row.original.displayName}
                   isEnabled={isEnabled}
                 />
                 {row.original.pieceType === PieceType.CUSTOM && (
                   <ConfirmationDeleteDialog
+                    errorTitle={t("Couldn't delete piece")}
+                    buttonText={t('Delete')}
+                    pendingText={t('Deleting…')}
+                    successVerb="deleted"
                     title={t('Delete {name}', { name: row.original.name })}
-                    entityName={t('Piece')}
+                    entityName={row.original.displayName}
+                    showToast
                     controlId={AdminControl.PIECES_DELETE_CONFIRM}
                     message={t(
                       'This will permanently delete this piece, all steps using it will fail.',
@@ -153,16 +157,6 @@ export const PiecesListTab = () => {
                     mutationFn={async () => {
                       await piecesApi.delete(row.original.id!);
                       await refetchPieces();
-                    }}
-                    onError={(error) => {
-                      if (api.isError(error)) {
-                        const apError = error.response?.data as ApErrorParams;
-                        if (apError?.code === ErrorCode.VALIDATION) {
-                          toast.error(apError.params.message);
-                          return;
-                        }
-                      }
-                      toast.error(t('Failed to delete piece'));
                     }}
                   >
                     <Button
@@ -195,10 +189,10 @@ export const PiecesListTab = () => {
           scope={PieceScope.PLATFORM}
         />
       </AdminPageHeader>
-      <PiecesLockedBanner
-        message={t(
-          "Showing and hiding pieces needs a higher plan. You can browse the catalog, but changes won't stick.",
-        )}
+      <LockedFeatureRow
+        unlocked={isEnabled}
+        featureKey="PIECES"
+        line={t('Hiding pieces from your users is locked.')}
       />
       <AdminDataTable
         emptyStateTextTitle={t('No pieces found')}

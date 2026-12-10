@@ -1,4 +1,4 @@
-import { isNil, SeekPage } from '@activepieces/core-utils';
+import { isNil, omit, SeekPage } from '@activepieces/core-utils';
 import {
   CreatePlatformProjectRequest,
   ListProjectRequestForPlatformQueryParams,
@@ -16,7 +16,13 @@ import {
   or,
   useLiveSuspenseQuery,
 } from '@tanstack/react-db';
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import {
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { HttpStatusCode } from 'axios';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -45,7 +51,7 @@ export const projectCollection = createCollection<ProjectWithLimits, string>(
     onUpdate: async ({ transaction }) => {
       for (const { original, modified } of transaction.mutations) {
         const request: UpdateProjectPlatformRequest = {
-          ...modified,
+          ...omit(modified, ['isDefault']),
           metadata: modified.metadata ?? undefined,
           externalId: modified.externalId?.trim() || undefined,
         };
@@ -64,11 +70,18 @@ export const projectCollection = createCollection<ProjectWithLimits, string>(
       for (const { original } of transaction.mutations) {
         await api.delete<void>(`/v1/projects/${original.id}`);
       }
+      return { refetch: false };
     },
   }),
 );
 
 let authoritativeProjectsGeneration = 0;
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    api.isError(error) && error.response?.status === HttpStatusCode.NotFound
+  );
+}
 
 export const projectCollectionUtils = {
   syncFromServer: (project: ProjectWithLimits) => {
@@ -106,10 +119,7 @@ export const projectCollectionUtils = {
       },
     });
   },
-  useUpdateProject: (
-    onSuccess: () => void,
-    onError: (error: Error) => void,
-  ) => {
+  useUpdateProject: (onSuccess: () => void) => {
     return useMutation({
       mutationFn: ({
         projectId,
@@ -123,7 +133,28 @@ export const projectCollectionUtils = {
         projectCollection.utils.writeUpdate(data);
         onSuccess();
       },
-      onError,
+      meta: { inlineError: true },
+    });
+  },
+  useSetDefaultProjects: () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({ add, remove }: SetDefaultProjectsRequest) => {
+        const results = await Promise.allSettled([
+          ...add.map((projectId) =>
+            api.post(`/v1/projects/${projectId}`, { isDefault: true }),
+          ),
+          ...remove.map((projectId) =>
+            api.post(`/v1/projects/${projectId}`, { isDefault: false }),
+          ),
+        ]);
+        await queryClient.invalidateQueries({ queryKey: ['platform'] });
+        const failure = results.find((result) => result.status === 'rejected');
+        if (failure?.status === 'rejected') {
+          throw failure.reason;
+        }
+      },
+      onError: () => undefined,
     });
   },
   update: (projectId: string, request: UpdateProjectPlatformRequest) => {
@@ -136,8 +167,29 @@ export const projectCollectionUtils = {
       );
     });
   },
-  delete: (projectIds: string[]) => {
-    projectCollection.delete(projectIds);
+  delete: async (projects: ProjectWithLimits[]) => {
+    const failures: ProjectDeleteFailure[] = [];
+    const deletedIds: string[] = [];
+    for (const project of projects) {
+      if (!projectCollection.has(project.id)) continue;
+      try {
+        await projectCollection.delete(project.id, { optimistic: false })
+          .isPersisted.promise;
+        deletedIds.push(project.id);
+      } catch (error) {
+        if (isNotFoundError(error)) {
+          deletedIds.push(project.id);
+        } else {
+          failures.push({ project, error });
+        }
+      }
+    }
+    const idsStillListed = deletedIds.filter((id) => projectCollection.has(id));
+    if (idsStillListed.length > 0) {
+      projectCollection.utils.writeDelete(idsStillListed);
+    }
+    await projectCollectionUtils.refetchProjects().catch(() => undefined);
+    return failures;
   },
   refetchProjects: () => {
     authoritativeProjectsGeneration += 1;
@@ -199,6 +251,21 @@ export const projectCollectionUtils = {
     );
     return {
       project: data!,
+    };
+  },
+  useCurrentProjectOrNull: () => {
+    const projectId = authenticationSession.getProjectId();
+    const { data } = useLiveSuspenseQuery(
+      (q) =>
+        q
+          .from({ project: projectCollection })
+          .where(({ project }) => eq(project.id, projectId))
+          .select(({ project }) => ({ ...project }))
+          .findOne(),
+      [projectId],
+    );
+    return {
+      project: data ?? null,
     };
   },
   useAll: () => {
@@ -312,4 +379,14 @@ export const projectHooks = {
       };
     }, [projectId, embedState.isEmbedded, location.pathname]);
   },
+};
+
+export type ProjectDeleteFailure = {
+  project: ProjectWithLimits;
+  error: unknown;
+};
+
+type SetDefaultProjectsRequest = {
+  add: string[];
+  remove: string[];
 };

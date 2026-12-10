@@ -2,26 +2,96 @@ import {
   createTrigger,
   TriggerStrategy,
   FilesService,
+  tryCatch,
+  isNil,
 } from '@activepieces/pieces-framework';
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient } from '../auth';
-import { gmail as googleGmail } from '@googleapis/gmail';
-import { parseStream, convertAttachment } from '../common/data';
+import { gmail as googleGmail, gmail_v1 } from '@googleapis/gmail';
+import { parseRawMessage, convertAttachment } from '../common/data';
 import { newLabeledEmailTriggerOutputSchema } from '../output-schemas';
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    Number(error.code) === 404
+  );
+}
+
+async function collectLabeledMessages({
+  gmail,
+  startHistoryId,
+  labelId,
+  pageToken,
+  collected,
+}: {
+  gmail: gmail_v1.Gmail;
+  startHistoryId: string;
+  labelId: string;
+  pageToken?: string;
+  collected: LabeledMessage[];
+}): Promise<{ messages: LabeledMessage[]; nextHistoryId: string | null }> {
+  const { data } = await gmail.users.history.list({
+    userId: 'me',
+    startHistoryId,
+    labelId,
+    historyTypes: ['labelAdded', 'messageAdded'],
+    pageToken,
+  });
+  let messages = collected;
+  for (const record of data.history ?? []) {
+    messages = [...messages, ...labeledMessagesIn({ record, labelId })];
+    if (messages.length >= MAX_EMAILS_PER_CHECK && record.id) {
+      return { messages, nextHistoryId: record.id };
+    }
+  }
+  if (data.nextPageToken) {
+    return collectLabeledMessages({
+      gmail,
+      startHistoryId,
+      labelId,
+      pageToken: data.nextPageToken,
+      collected: messages,
+    });
+  }
+  return { messages, nextHistoryId: data.historyId ?? null };
+}
+
+function labeledMessagesIn({
+  record,
+  labelId,
+}: {
+  record: gmail_v1.Schema$History;
+  labelId: string;
+}): LabeledMessage[] {
+  const labelledLater = (record.labelsAdded ?? [])
+    .filter((change) => change.labelIds?.includes(labelId))
+    .map((change) => ({ id: change.message?.id, arrivedWithLabel: false }));
+  const arrivedWithLabel = (record.messagesAdded ?? [])
+    .filter((change) => change.message?.labelIds?.includes(labelId))
+    .map((change) => ({ id: change.message?.id, arrivedWithLabel: true }));
+  return [...labelledLater, ...arrivedWithLabel].flatMap(({ id, ...rest }) =>
+    isNil(id) ? [] : [{ messageId: id, ...rest }]
+  );
+}
 
 async function enrichGmailMessage({
   gmail,
   messageId,
   files,
   labelInfo,
+  arrivedWithLabel,
 }: {
-  gmail: any;
+  gmail: gmail_v1.Gmail;
   messageId: string;
   files: FilesService;
   labelInfo: {
     labelId: string;
     labelName: string;
   };
+  arrivedWithLabel: boolean;
 }) {
   const rawMailResponse = await gmail.users.messages.get({
     userId: 'me',
@@ -34,9 +104,11 @@ async function enrichGmailMessage({
     id: rawMailResponse.data.threadId!,
   });
 
-  const parsedMailResponse = await parseStream(
-    Buffer.from(rawMailResponse.data.raw as string, 'base64').toString('utf-8')
+  const parsedMailResponse = await parseRawMessage(
+    rawMailResponse.data.raw as string
   );
+
+  const internalDate = Number(rawMailResponse.data.internalDate);
 
   return {
     message: {
@@ -49,7 +121,10 @@ async function enrichGmailMessage({
     thread: threadResponse.data,
     labelInfo: {
       ...labelInfo,
-      addedAt: Date.now(),
+      addedAt:
+        arrivedWithLabel && Number.isFinite(internalDate)
+          ? internalDate
+          : Date.now(),
     },
   };
 }
@@ -74,6 +149,12 @@ export const gmailNewLabeledEmailTrigger = createTrigger({
   sampleData: {},
   type: TriggerStrategy.POLLING,
   onEnable: async (context) => {
+    if (
+      context.isRepublish &&
+      !isNil(await context.store.get('lastHistoryId'))
+    ) {
+      return;
+    }
     const authClient = await createGoogleClient(context.auth);
     const gmail = googleGmail({ version: 'v1', auth: authClient });
 
@@ -84,77 +165,66 @@ export const gmailNewLabeledEmailTrigger = createTrigger({
     await context.store.put('lastHistoryId', profile.data.historyId);
   },
   onDisable: async (context) => {
+    if (context.isRepublish) {
+      return;
+    }
     await context.store.delete('lastHistoryId');
   },
   run: async (context) => {
     const authClient = await createGoogleClient(context.auth);
     const gmail = googleGmail({ version: 'v1', auth: authClient });
+    const labelId = context.propsValue.label.id;
 
-    const lastHistoryId = await context.store.get('lastHistoryId');
+    const lastHistoryId = await context.store.get<string>('lastHistoryId');
 
-    const historyResponse = await gmail.users.history.list({
-      userId: 'me',
-      startHistoryId: lastHistoryId as string,
-      labelId: context.propsValue.label.id,
-      historyTypes: ['labelAdded', 'messageAdded'],
-    });
-
-    const labeledMessages = new Map<string, string>();
-    const results = [];
-
-    if (historyResponse.data.history) {
-      for (const history of historyResponse.data.history) {
-        if (history.labelsAdded) {
-          for (const labelAdded of history.labelsAdded) {
-            if (
-              labelAdded.labelIds?.includes(context.propsValue.label.id) &&
-              labelAdded.message?.id
-            ) {
-              labeledMessages.set(
-                labelAdded.message.id,
-                history.id?.toString() || ''
-              );
-            }
-          }
-        } else if (history.messagesAdded) {
-          for (const messageAdded of history.messagesAdded) {
-            if (
-              messageAdded.message?.id &&
-              messageAdded.message.labelIds?.includes(
-                context.propsValue.label.id
-              )
-            ) {
-              labeledMessages.set(
-                messageAdded.message.id,
-                history.id?.toString() || ''
-              );
-            }
-          }
-        }
-      }
-    }
-
-    for (const [messageId, historyId] of labeledMessages) {
-      const enrichedMessage = await enrichGmailMessage({
+    const { data: collected, error } = await tryCatch(() =>
+      collectLabeledMessages({
         gmail,
-        messageId,
-        files: context.files,
-        labelInfo: {
-          labelId: context.propsValue.label.id,
-          labelName: context.propsValue.label.name,
-        },
-      });
-
-      if (lastHistoryId !== historyId) {
-        results.push({
-          id: historyId,
-          data: enrichedMessage,
-        });
+        startHistoryId: lastHistoryId as string,
+        labelId,
+        collected: [],
+      })
+    );
+    if (error) {
+      if (!isNotFoundError(error)) {
+        throw error;
       }
+      const profile = await gmail.users.getProfile({ userId: 'me' });
+      await context.store.put('lastHistoryId', profile.data.historyId);
+      return [];
     }
 
-    if (historyResponse.data.historyId) {
-      await context.store.put('lastHistoryId', historyResponse.data.historyId);
+    const uniqueMessages = [
+      ...new Map(
+        collected.messages.map((message) => [message.messageId, message])
+      ).values(),
+    ];
+
+    const results = [];
+    for (const { messageId, arrivedWithLabel } of uniqueMessages) {
+      const { data: enrichedMessage, error: enrichError } = await tryCatch(() =>
+        enrichGmailMessage({
+          gmail,
+          messageId,
+          files: context.files,
+          labelInfo: {
+            labelId,
+            labelName: context.propsValue.label.name,
+          },
+          arrivedWithLabel,
+        })
+      );
+      if (enrichError) {
+        if (isNotFoundError(enrichError)) {
+          continue;
+        }
+        throw enrichError;
+      }
+      results.push({ id: messageId, data: enrichedMessage });
+    }
+
+    if (collected.nextHistoryId) {
+      await context.store.put('lastHistoryId', collected.nextHistoryId);
     }
 
     return results;
@@ -185,6 +255,7 @@ export const gmailNewLabeledEmailTrigger = createTrigger({
             labelId: context.propsValue.label.id,
             labelName: context.propsValue.label.name,
           },
+          arrivedWithLabel: false,
         });
 
         results.push({
@@ -197,3 +268,10 @@ export const gmailNewLabeledEmailTrigger = createTrigger({
     return results;
   },
 });
+
+const MAX_EMAILS_PER_CHECK = 20;
+
+type LabeledMessage = {
+  messageId: string;
+  arrivedWithLabel: boolean;
+};

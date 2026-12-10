@@ -4,10 +4,12 @@ import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client } from '@microsoft/microsoft-graph-client';
 import { List } from '@microsoft/microsoft-graph-types';
+import { microsoftSharepointCreateListOutputSchema } from '../output-schemas';
 
 export const createListAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_create_list',
+  outputSchema: microsoftSharepointCreateListOutputSchema,
   classification: 'WRITE',
   displayName: 'Create List',
   description: 'Creates a new list.',
@@ -20,6 +22,7 @@ export const createListAction = createAction({
     siteId: microsoftSharePointCommon.siteId,
     displayName: Property.ShortText({
       displayName: 'List Name',
+      placeholder: 'Projects',
       required: true,
     }),
     description: Property.ShortText({

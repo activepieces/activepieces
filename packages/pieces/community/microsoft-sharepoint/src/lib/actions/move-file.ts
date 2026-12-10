@@ -10,10 +10,12 @@ import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { microsoftSharepointMoveFileOutputSchema } from '../output-schemas';
 
 export const moveFileAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_move_file',
+  outputSchema: microsoftSharepointMoveFileOutputSchema,
   classification: 'WRITE',
   displayName: 'Move File',
   description: 'Move a file from one folder to another within the same drive.',
@@ -22,20 +24,36 @@ export const moveFileAction = createAction({
     description: 'Moves a file to a different folder within the same SharePoint drive, optionally renaming it in the process; select the root to move to the drive top level. Use to relocate an existing file rather than copy it. Idempotent: moving a file already at the destination (with the same name) leaves it where it is.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'file',
+      display: 'section',
+      label: 'File',
+      icon: 'file',
+      props: ['siteId', 'driveId', 'fileId'],
+    },
+    {
+      key: 'moveTo',
+      display: 'section',
+      label: 'Move To',
+      icon: 'send',
+      props: ['destinationFolderId', 'newName'],
+    },
+  ],
   props: {
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     fileId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'File to Move',
-      description: 'The file you want to move.',
+      description: 'Only files at the top level of the library are listed.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }
@@ -74,14 +92,14 @@ export const moveFileAction = createAction({
     destinationFolderId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'Destination Folder',
-      description: 'The folder to move the file into. Select "Root" to move to the top level of the drive.',
+      description: 'Pick "Root" for the top level of the library.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }
@@ -118,8 +136,9 @@ export const moveFileAction = createAction({
       },
     }),
     newName: Property.ShortText({
-      displayName: 'New Name (Optional)',
-      description: 'Provide a new name to rename the file during the move.',
+      displayName: 'New Name',
+      description: "Leave empty to keep the file's name.",
+      placeholder: 'report-final.docx',
       required: false,
     }),
   },

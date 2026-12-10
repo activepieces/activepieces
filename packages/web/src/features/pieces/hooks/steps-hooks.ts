@@ -3,6 +3,7 @@ import {
   FlowAction,
   FlowActionType,
   FlowTriggerType,
+  PieceAudienceFilter,
   SuggestionType,
   FlowTrigger,
 } from '@activepieces/shared';
@@ -52,7 +53,12 @@ export const stepsHooks = {
       }),
     });
   },
-  useAllStepsMetadata: ({ searchQuery, type, enabled }: UseMetadataProps) => {
+  useAllStepsMetadata: ({
+    searchQuery,
+    type,
+    enabled,
+    audience,
+  }: UseMetadataProps) => {
     const { i18n } = useTranslation();
     const projectId = authenticationSession.getProjectId() ?? undefined;
     const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
@@ -65,6 +71,7 @@ export const stepsHooks = {
         projectId,
         i18n.language,
         aiRouterEnabled,
+        audience,
       ],
       queryFn: async () => {
         const pieces = await piecesApi.list({
@@ -73,6 +80,7 @@ export const stepsHooks = {
           suggestionType:
             type === 'action' ? SuggestionType.ACTION : SuggestionType.TRIGGER,
           locale: i18n.language as LocalesEnum,
+          audience,
         });
 
         const filteredPiecesBySuggestionType = pieces.filter(
@@ -125,10 +133,27 @@ function passSearch(
   if (!searchQuery) {
     return true;
   }
-  return JSON.stringify({ data })
+  return JSON.stringify({
+    data,
+    aliases: CORE_ACTION_SEARCH_ALIASES[data.type],
+  })
     .toLowerCase()
-    .includes(searchQuery?.toLowerCase());
+    .includes(searchQuery.toLowerCase());
 }
+
+const CORE_ACTION_SEARCH_ALIASES: Partial<
+  Record<PrimitiveStepMetadata['type'], string[]>
+> = {
+  [FlowActionType.PROCESS_IN_BATCHES]: [
+    'loop',
+    'bulk',
+    'batch',
+    'parallel',
+    'iterate',
+    'foreach',
+  ],
+  [FlowActionType.LOOP_ON_ITEMS]: ['bulk', 'iterate', 'foreach', 'each'],
+};
 
 type UseStepMetadata = {
   step: FlowAction | FlowTrigger | undefined;
@@ -138,6 +163,7 @@ type UseMetadataProps = {
   searchQuery: string;
   enabled?: boolean;
   type: 'action' | 'trigger';
+  audience?: PieceAudienceFilter;
 };
 
 const getQueryKeyForStepMetadata = (

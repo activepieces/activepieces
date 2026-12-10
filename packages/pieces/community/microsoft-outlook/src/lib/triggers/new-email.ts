@@ -92,6 +92,15 @@ export const newEmailTrigger = createTrigger({
 		description: 'Fires when a new message arrives in the mailbox Inbox, optionally narrowed to a specific sender and/or recipient address. Each fire represents one newly received email.',
 	},
 	outputSchema: newEmailTriggerOutputSchema,
+	propertyGroups: [
+		{
+			key: 'filters',
+			display: 'section',
+			label: 'Filters',
+			icon: 'filter',
+			props: ['sender', 'recipient'],
+		},
+	],
 	props: {
 		sender: Property.ShortText({
 			displayName: 'From',
@@ -104,24 +113,15 @@ export const newEmailTrigger = createTrigger({
 			description: 'Only emails sent to this address.',
 			placeholder: 'you@example.com',
 			required: false,
-			advanced: true,
 		}),
 	},
 	sampleData: {},
 	type: TriggerStrategy.POLLING,
 	async onEnable(context) {
-		await pollingHelper.onEnable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onEnable(polling, context);
 	},
 	async onDisable(context) {
-		await pollingHelper.onDisable(polling, {
-			auth: context.auth,
-			store: context.store,
-			propsValue: context.propsValue,
-		});
+		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
 		return await pollingHelper.test(polling, context);

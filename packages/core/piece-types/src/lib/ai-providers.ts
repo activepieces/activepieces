@@ -1,9 +1,10 @@
-import { AIProviderName, isNil, unique } from '@activepieces/core-utils'
+import { AiProviderCredentials, AIProviderName, isNil, unique } from '@activepieces/core-utils'
 import * as z from 'zod/mini'
 
 export enum AIProviderModelType {
     IMAGE = 'image',
     TEXT = 'text',
+    EMBEDDING = 'embedding',
 }
 
 export const BaseAIProviderAuthConfig = z.object({
@@ -47,6 +48,20 @@ export const ProviderModelConfig = z.object({
     modelId: z.string(),
     modelName: z.string(),
     modelType: z.enum(AIProviderModelType),
+    discovered: z.optional(z.boolean()),
+    metadata: z.optional(z.object({
+        contextTokens: z.optional(z.number()),
+        maxOutputTokens: z.optional(z.number()),
+        releaseDate: z.optional(z.string()),
+        inputCostPerMillionTokens: z.optional(z.number()),
+        outputCostPerMillionTokens: z.optional(z.number()),
+        cacheReadCostPerMillionTokens: z.optional(z.number()),
+        cacheWriteCostPerMillionTokens: z.optional(z.number()),
+        supportsToolCalling: z.optional(z.boolean()),
+        supportsReasoning: z.optional(z.boolean()),
+        supportsVision: z.optional(z.boolean()),
+        realModelId: z.optional(z.string()),
+    })),
 })
 export type ProviderModelConfig = z.infer<typeof ProviderModelConfig>
 
@@ -382,6 +397,14 @@ const NON_CHAT_MODEL_ID_FRAGMENTS = [
     'moderation',
     'speech',
     'voice',
+    'guard',
+    'safety',
+    'reward',
+    'parse',
+    'clip',
+    'detector',
+    'calibration',
+    'deplot',
 ]
 
 const NON_CHAT_MODEL_ID_TOKENS = ['tts', 'asr']
@@ -400,6 +423,7 @@ const PROVIDER_MAX_CONTEXT_TOKENS: Partial<Record<AIProviderName, number>> = {
     [AIProviderName.OPENROUTER]: 128_000,
     [AIProviderName.ACTIVEPIECES]: 200_000,
     [AIProviderName.MISTRAL]: 128_000,
+    [AIProviderName.META]: 1_048_576,
 }
 
 function getMaxContextTokens({ provider }: { provider: AIProviderName | undefined }): number {
@@ -407,12 +431,27 @@ function getMaxContextTokens({ provider }: { provider: AIProviderName | undefine
     return PROVIDER_MAX_CONTEXT_TOKENS[provider] ?? DEFAULT_MAX_CONTEXT_TOKENS
 }
 
-const EMBEDDING_MODELS: Partial<Record<AIProviderName, readonly string[]>> = {
+const BUILT_IN_EMBEDDING_MODELS: Partial<Record<AIProviderName, readonly string[]>> = {
     [AIProviderName.OPENAI]: ['text-embedding-3-small', 'text-embedding-3-large'],
     [AIProviderName.GOOGLE]: ['text-embedding-004', 'gemini-embedding-001'],
     [AIProviderName.AZURE]: ['text-embedding-3-small', 'text-embedding-3-large'],
     [AIProviderName.ACTIVEPIECES]: ['text-embedding-3-small'],
     [AIProviderName.OPENROUTER]: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
+}
+
+const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM, AIProviderName.CLOUDFLARE_GATEWAY])
+
+function builtInEmbeddingModels({ provider }: { provider: AIProviderName }): readonly string[] {
+    return BUILT_IN_EMBEDDING_MODELS[provider] ?? []
+}
+
+function embeddingModelIds({ provider, config }: { provider: AIProviderName, config: AIProviderConfig | AiProviderCredentials['config'] }): string[] {
+    const typed = TYPED_EMBEDDING_PROVIDERS.has(provider) && 'models' in config ? (config.models ?? []).filter((model) => model.modelType === AIProviderModelType.EMBEDDING && canEmbedTypedModel({ provider, modelId: model.modelId })).map((model) => model.modelId) : []
+    return [...builtInEmbeddingModels({ provider }), ...typed]
+}
+
+function canEmbedTypedModel({ provider, modelId }: { provider: AIProviderName, modelId: string }): boolean {
+    return provider !== AIProviderName.CLOUDFLARE_GATEWAY || splitCloudflareGatewayModelId(modelId).provider === 'openai'
 }
 
 const WEB_SEARCH_MODE_BY_PROVIDER: Partial<Record<AIProviderName, AIWebSearchMode>> = {
@@ -431,6 +470,9 @@ const NO_IMAGE_GENERATION_PROVIDERS = new Set<AIProviderName>([
     AIProviderName.QWEN,
     AIProviderName.MINIMAX,
     AIProviderName.MOONSHOT,
+    AIProviderName.META,
+    AIProviderName.NVIDIA,
+    AIProviderName.COHERE,
 ])
 
 export const OPENAI_COMPATIBLE_VENDOR_BASE_URLS: Record<OpenAiCompatibleVendor, string> = {
@@ -440,15 +482,16 @@ export const OPENAI_COMPATIBLE_VENDOR_BASE_URLS: Record<OpenAiCompatibleVendor, 
     [AIProviderName.QWEN]: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
     [AIProviderName.MINIMAX]: 'https://api.minimax.io/v1',
     [AIProviderName.MOONSHOT]: 'https://api.moonshot.ai/v1',
+    [AIProviderName.META]: 'https://api.meta.ai/v1',
+    [AIProviderName.NVIDIA]: 'https://integrate.api.nvidia.com/v1',
 }
 
 function buildProviderCapabilities(provider: AIProviderName): AIProviderCapabilities {
     return {
         chatModels: ALLOWED_CHAT_MODELS_BY_PROVIDER[provider],
         maxContextTokens: getMaxContextTokens({ provider }),
-        embeddingModels: EMBEDDING_MODELS[provider] ?? [],
-        defaultEmbeddingModel: EMBEDDING_MODELS[provider]?.[0],
-        supportsEmbedding: (EMBEDDING_MODELS[provider] ?? []).length > 0,
+        supportsEmbedding: builtInEmbeddingModels({ provider }).length > 0 || TYPED_EMBEDDING_PROVIDERS.has(provider),
+        typedEmbeddingModels: TYPED_EMBEDDING_PROVIDERS.has(provider),
         supportsImageGeneration: !NO_IMAGE_GENERATION_PROVIDERS.has(provider),
         defaultImageModel: DEFAULT_IMAGE_MODELS[provider],
         webSearch: WEB_SEARCH_MODE_BY_PROVIDER[provider],
@@ -498,6 +541,10 @@ export const AI_PROVIDER_CAPABILITIES: Record<AIProviderName, AIProviderCapabili
     [AIProviderName.QWEN]: buildProviderCapabilities(AIProviderName.QWEN),
     [AIProviderName.MINIMAX]: buildProviderCapabilities(AIProviderName.MINIMAX),
     [AIProviderName.MOONSHOT]: buildProviderCapabilities(AIProviderName.MOONSHOT),
+    [AIProviderName.META]: buildProviderCapabilities(AIProviderName.META),
+    [AIProviderName.NVIDIA]: buildProviderCapabilities(AIProviderName.NVIDIA),
+    [AIProviderName.COHERE]: buildProviderCapabilities(AIProviderName.COHERE),
+    [AIProviderName.LITELLM]: buildProviderCapabilities(AIProviderName.LITELLM),
 }
 
 export const aiProviderUtils = {
@@ -509,6 +556,8 @@ export const aiProviderUtils = {
     isManagedChatModelId,
     canDisableReasoning,
     isChatModelId,
+    builtInEmbeddingModels,
+    embeddingModelIds,
 }
 
 export const AI_PROVIDER_ENTITY_TYPES = {
@@ -525,13 +574,14 @@ export type OpenAiCompatibleVendor =
     | AIProviderName.QWEN
     | AIProviderName.MINIMAX
     | AIProviderName.MOONSHOT
+    | AIProviderName.META
+    | AIProviderName.NVIDIA
 
 export type AIProviderCapabilities = {
     chatModels?: readonly string[] | undefined
     maxContextTokens: number
-    embeddingModels: readonly string[]
-    defaultEmbeddingModel: string | undefined
     supportsEmbedding: boolean
+    typedEmbeddingModels: boolean
     supportsImageGeneration: boolean
     defaultImageModel: string | undefined
     webSearch: AIWebSearchMode | undefined

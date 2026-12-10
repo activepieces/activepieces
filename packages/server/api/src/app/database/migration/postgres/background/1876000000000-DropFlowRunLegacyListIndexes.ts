@@ -8,7 +8,7 @@ import {
 
 export class DropFlowRunLegacyListIndexes1876000000000 implements BackgroundMigration {
     name = 'DropFlowRunLegacyListIndexes1876000000000'
-    release = '0.93.0'
+    release = '0.95.0'
     transaction = false as const
 
     public async up(queryRunner: QueryRunner): Promise<void> {

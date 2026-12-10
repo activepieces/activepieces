@@ -1,34 +1,20 @@
 import {
   createTrigger,
   TriggerStrategy,
-  PiecePropValueSchema,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
 import { weblingAuth } from '../auth';
 import { weblingCommon } from '../common';
-import { WeblingCalendarEvent } from '../common/types';
-import { getUpdatedOrNewEvents } from '../common/helpers';
+import {
+  carryLegacyEventChanges,
+  getNewestEventsInCalendar,
+  pollEventChanges,
+  storeCurrentRevision,
+} from '../common/helpers';
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof weblingAuth>,
-  { calendarId?: string }
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue: { calendarId }, lastFetchEpochMS }) => {
-    // implement the logic to fetch the items
-    const items: WeblingCalendarEvent[] =
-      (await getUpdatedOrNewEvents(auth, calendarId!, lastFetchEpochMS)) ?? [];
-    return items.map((item) => ({
-      epochMilliSeconds: new Date(item.meta.lastmodified).getTime(),
-      data: item,
-    }));
-  },
-};
+const STORE_KEY = 'webling_event_changed_revision';
+const PENDING_KEY = 'webling_event_changed_pending_ids';
+const DRAIN_KEY = 'webling_event_changed_drain';
+const TEST_SAMPLE_LIMIT = 5;
 
 export const onEventChanged = createTrigger({
   auth: weblingAuth,
@@ -37,55 +23,87 @@ export const onEventChanged = createTrigger({
   description: 'Triggers when an event is added or updated.',
   aiMetadata: {
     description:
-      'Fires when a calendar event in Webling is created or updated since the last poll, optionally scoped to a specific calendar. Represents a new or modified event you may want to act on.',
+      'Fires when a calendar event in the selected Webling calendar is created or updated since the last check, using Webling change revisions. Deleted events are not returned. If Webling resets its change history (for example after API key permission changes), changes from that gap are skipped. Represents a new or modified event you may want to act on.',
   },
   props: {
     calendarId: weblingCommon.calendarDropdown(),
   },
-  sampleData: {},
+  sampleData: {
+    type: 'calendarevent',
+    meta: {
+      created: '2026-01-14 16:11:22',
+      createuser: { label: 'Jane Doe', type: 'user', id: 501 },
+      lastmodified: '2026-01-14 16:13:31',
+      lastmodifieduser: { label: 'Jane Doe', type: 'user', id: 501 },
+    },
+    readonly: false,
+    properties: {
+      title: 'Annual General Meeting',
+      description: 'Yearly meeting of all club members.',
+      place: 'Club House',
+      begin: '2026-03-20 19:00:00',
+      end: '2026-03-20 21:00:00',
+      duration: null,
+      isAllDay: false,
+      isRecurring: false,
+      status: 'confirmed',
+      recurrencePattern: null,
+      enableParticipantSignup: false,
+      enableParticipantMaybeState: false,
+      isSignupBinding: false,
+      maxParticipants: null,
+      signedupParticipants: 0,
+      signupAllowedUntil: null,
+      doAutoAcceptParticipants: false,
+      questionSchema: null,
+      showParticipationsInPortal: false,
+      showAllAnswersInPortal: false,
+    },
+    parents: [9013],
+    children: {},
+    links: {},
+    id: 12070,
+  },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    const { store, auth, propsValue } = context;
-    return await pollingHelper.test(polling, {
-      store,
-      auth,
-      propsValue: {
-        calendarId: propsValue.calendarId,
-      },
-      files: context.files,
+    return await getNewestEventsInCalendar({
+      auth: context.auth,
+      calendarId: context.propsValue.calendarId,
+      limit: TEST_SAMPLE_LIMIT,
     });
   },
   async onEnable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onEnable(polling, {
-      store,
-      auth,
-      propsValue: {
-        calendarId: propsValue.calendarId,
-      },
+    const carried = await carryLegacyEventChanges({
+      auth: context.auth,
+      store: context.store,
+      storeKey: STORE_KEY,
+      pendingKey: PENDING_KEY,
+      drainKey: DRAIN_KEY,
+      isRepublish: context.isRepublish,
+    });
+    if (carried) {
+      return;
+    }
+    await storeCurrentRevision({
+      auth: context.auth,
+      store: context.store,
+      storeKey: STORE_KEY,
+      isRepublish: context.isRepublish,
+      pendingKey: PENDING_KEY,
+      drainKey: DRAIN_KEY,
     });
   },
-
-  async onDisable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onDisable(polling, {
-      store,
-      auth,
-      propsValue: {
-        calendarId: propsValue.calendarId,
-      },
-    });
+  async onDisable() {
+    return;
   },
-
   async run(context) {
-    const { store, auth, propsValue } = context;
-    return await pollingHelper.poll(polling, {
-      store,
-      auth,
-      propsValue: {
-        calendarId: propsValue.calendarId,
-      },
-      files: context.files,
+    return await pollEventChanges({
+      auth: context.auth,
+      calendarId: context.propsValue.calendarId,
+      store: context.store,
+      storeKey: STORE_KEY,
+      pendingKey: PENDING_KEY,
+      drainKey: DRAIN_KEY,
     });
   },
 });

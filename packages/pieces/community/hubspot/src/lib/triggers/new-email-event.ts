@@ -59,10 +59,11 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Pr
 			if (isTestMode) break;
 		} while (hasMore);
 
-		return emailEvents.map((item) => ({
-			epochMilliSeconds: item['created'] as number,
+		const events = emailEvents.map((item) => ({
+			epochMilliSeconds: Number(item['created']),
 			data: item,
 		}));
+		return isTestMode ? events.sort((a, b) => b.epochMilliSeconds - a.epochMilliSeconds) : events;
 	},
 };
 

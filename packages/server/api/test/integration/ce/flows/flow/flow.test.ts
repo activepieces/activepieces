@@ -1,6 +1,7 @@
 import { apId, ErrorCode } from '@activepieces/core-utils'
 import { WebhookRenewStrategy } from '@activepieces/pieces-framework'
 import {
+    FlowActionType,
     FlowOperationType,
     FlowStatus,
     FlowTrigger,
@@ -24,6 +25,7 @@ import {
     createMockFlow,
     createMockFlowVersion,
     createMockPieceMetadata,
+    createMockPieceTrigger,
 } from '../../../../helpers/mocks'
 import { createTestContext } from '../../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../../helpers/test-setup'
@@ -420,6 +422,42 @@ describe('Flow API', () => {
     })
 
     describe('List Flows endpoint', () => {
+        it('Filters connections on the published version when versionState is LOCKED', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', mockFlow)
+            const publishedVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                state: FlowVersionState.LOCKED,
+                created: '2020-01-01T00:00:00.000Z',
+                connectionIds: ['published-only-connection'],
+            })
+            const newerDraftVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                state: FlowVersionState.DRAFT,
+                created: '2020-06-01T00:00:00.000Z',
+                connectionIds: [],
+            })
+            await db.save('flow_version', [publishedVersion, newerDraftVersion])
+            mockFlow.publishedVersionId = publishedVersion.id
+            await db.save('flow', mockFlow)
+
+            const draftMatches = await ctx.get('/v1/flows', {
+                projectId: ctx.project.id,
+                connectionExternalIds: 'published-only-connection',
+            })
+            const publishedMatches = await ctx.get('/v1/flows', {
+                projectId: ctx.project.id,
+                connectionExternalIds: 'published-only-connection',
+                versionState: FlowVersionState.LOCKED,
+            })
+
+            expect(draftMatches?.json().data).toHaveLength(0)
+            expect(publishedMatches?.statusCode).toBe(StatusCodes.OK)
+            expect(publishedMatches?.json().data.map((flow: { id: string }) => flow.id)).toEqual([mockFlow.id])
+        })
+
         it('Filters Flows by status', async () => {
             const ctx = await createTestContext(app!)
 
@@ -466,6 +504,48 @@ describe('Flow API', () => {
             expect(responseBody?.data).toHaveLength(1)
             expect(responseBody?.data?.[0]?.id).toBe(mockFlow.id)
             expect(responseBody?.data?.[0]?.version?.id).toBe(mockFlowVersion.id)
+        })
+
+        it('Drops step inputs and code in summary mode and keeps them by default', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', mockFlow)
+
+            const code = 'export const code = async () => true'
+            const trigger = createMockPieceTrigger({ pieceName: '@activepieces/piece-schedule', triggerName: 'every_hour' })
+            const mockFlowVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                trigger: {
+                    ...trigger,
+                    settings: { ...trigger.settings, input: { cron: '0 * * * *' } },
+                    nextAction: {
+                        type: FlowActionType.CODE,
+                        name: 'step_1',
+                        displayName: 'Code',
+                        valid: true,
+                        skip: false,
+                        settings: { input: { a: 1 }, sourceCode: { code, packageJson: '{}' } },
+                    },
+                },
+                backupFiles: { step_1: 'backup' },
+            })
+            await db.save('flow_version', mockFlowVersion)
+
+            const full = (await ctx.get('/v1/flows', { projectId: ctx.project.id }))?.json()
+            expect(full?.data?.[0]?.version?.trigger?.settings?.input).toEqual({ cron: '0 * * * *' })
+            expect(full?.data?.[0]?.version?.trigger?.nextAction?.settings?.sourceCode?.code).toBe(code)
+
+            const response = await ctx.get('/v1/flows', { projectId: ctx.project.id, summary: 'true' })
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            const version = response?.json()?.data?.[0]?.version
+            expect(version?.id).toBe(mockFlowVersion.id)
+            expect(version?.trigger?.settings?.pieceName).toBe('@activepieces/piece-schedule')
+            expect(version?.trigger?.settings?.input).toEqual({})
+            expect(version?.trigger?.nextAction?.type).toBe(FlowActionType.CODE)
+            expect(version?.trigger?.nextAction?.settings?.input).toEqual({})
+            expect(version?.trigger?.nextAction?.settings?.sourceCode?.code).toBe('')
+            expect(version?.backupFiles).toBeNull()
         })
 
         it('Fails if a flow with no version exists', async () => {

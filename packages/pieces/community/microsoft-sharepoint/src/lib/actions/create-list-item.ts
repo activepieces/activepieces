@@ -3,10 +3,12 @@ import { createAction } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
 import { Client } from '@microsoft/microsoft-graph-client';
+import { microsoftSharepointCreateListItemOutputSchema } from '../output-schemas';
 
 export const createListItemAction = createAction({
   auth: microsoftSharePointAuth,
   name: 'microsoft_sharepoint_create_list_item',
+  outputSchema: microsoftSharepointCreateListItemOutputSchema,
   classification: 'WRITE',
   displayName: 'Create List Item',
   description: 'Creates a new item in a list.',
@@ -20,6 +22,15 @@ export const createListItemAction = createAction({
     listId: microsoftSharePointCommon.listId,
     listColumns: microsoftSharePointCommon.listColumns,
   },
+  propertyGroups: [
+    {
+      key: 'item',
+      display: 'section',
+      label: 'Item',
+      icon: 'file',
+      props: ['siteId', 'listId', 'listColumns'],
+    },
+  ],
   async run(context) {
     const { siteId, listId, listColumns } = context.propsValue;
 
@@ -30,16 +41,20 @@ export const createListItemAction = createAction({
       },
       baseUrl: getGraphBaseUrl(cloud),
     });
+    const keptColumns = Object.fromEntries(
+      Object.entries(listColumns).filter(
+        ([, value]) => value !== undefined && value !== null && value !== ''
+      )
+    );
     const fieldWithArrayValues: Record<string, string> = {};
 
-    Object.entries(listColumns).forEach(([key, value]) => {
-      // https://learn.microsoft.com/en-us/answers/questions/1517379/upload-multiple-choice-fields-item-in-sharepoint-w
+    Object.entries(keptColumns).forEach(([key, value]) => {
       if (Array.isArray(value)) {
         fieldWithArrayValues[`${key}@odata.type`] = 'Collection(Edm.String)';
       }
     });
     const itemInput = {
-      fields: { ...listColumns, ...fieldWithArrayValues },
+      fields: { ...keptColumns, ...fieldWithArrayValues },
     };
 
     return await client

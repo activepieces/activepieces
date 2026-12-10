@@ -5,7 +5,12 @@ import {
   EmbedSubdomainStatus,
   GenerateEmbedSubdomainRequest,
 } from '@activepieces/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -34,14 +39,33 @@ export const embedSubdomainQueries = {
     });
   },
   useCurrentEmbedSubdomain: () => {
-    const { data, isLoading, isError, refetch } =
-      embedSubdomainQueries.useEmbedSubdomain();
-    return { subdomain: data ?? undefined, isLoading, isError, refetch };
+    const {
+      data,
+      isLoading,
+      isLoadingError,
+      isRefetchError,
+      dataUpdatedAt,
+      refetch,
+    } = embedSubdomainQueries.useEmbedSubdomain();
+    return {
+      subdomain: data ?? undefined,
+      isLoading,
+      isLoadingError,
+      isRefetchError,
+      dataUpdatedAt,
+      refetch,
+    };
   },
 };
 
 export const embedSubdomainMutations = {
-  useUpsert: () => {
+  useUpsert: ({
+    onError,
+    meta,
+  }: {
+    onError?: (error: Error) => void;
+    meta?: MutationMeta;
+  }) => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (request: GenerateEmbedSubdomainRequest) =>
@@ -50,6 +74,14 @@ export const embedSubdomainMutations = {
         queryClient.invalidateQueries({
           queryKey: embedSubdomainKeys.current,
         });
+      },
+      onError,
+      meta: {
+        ...meta,
+        success: (_: unknown, saved: EmbedSubdomain) => ({
+          verb: 'saved',
+          name: saved.hostname,
+        }),
       },
     });
   },
