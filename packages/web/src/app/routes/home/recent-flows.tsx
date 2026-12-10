@@ -53,11 +53,13 @@ export function RecentFlows({
       }
     >
       {isLoadingError ? (
-        <DataFetchErrorState
-          entity={t('flows')}
-          onRetry={onRetry}
-          className="border-b border-gray-6 py-8"
-        />
+        <div className="flex min-h-14 items-center border-b border-gray-6 px-4 py-2">
+          <DataFetchErrorState
+            variant="inline"
+            entity={t('flows')}
+            onRetry={onRetry}
+          />
+        </div>
       ) : (
         <ul>
           {isLoading
