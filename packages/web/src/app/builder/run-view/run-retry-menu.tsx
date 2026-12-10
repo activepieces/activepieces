@@ -101,8 +101,7 @@ const RunRetryMenu = ({
       <ConfirmationDeleteDialog
         open={isBatchRetryDialogOpen}
         onOpenChange={setIsBatchRetryDialogOpen}
-        title={t('Retry from failed step')}
-        message={t('Are you sure you want to retry from the failed step?')}
+        title={t('Retry from failed step?')}
         warning={t(
           'If a batch step failed, retrying can run its batches again, including the ones that already succeeded. Anything they sent to other apps can be sent twice.',
         )}

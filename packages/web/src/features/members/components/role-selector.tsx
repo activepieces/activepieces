@@ -73,7 +73,7 @@ export const RoleSelector = ({
       onValueChange={onValueChange}
       disabled={selectDisabled}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" aria-label={t('Role')}>
         {showProjectSpinner ? (
           <span className="flex items-center gap-2 font-normal text-gray-11">
             <Loader2 className="size-4 animate-spin" />
@@ -82,7 +82,7 @@ export const RoleSelector = ({
         ) : selectedRole ? (
           <span className="font-normal">{selectedRole.label}</span>
         ) : (
-          <SelectValue placeholder={placeholder || t('Select Role')} />
+          <SelectValue placeholder={placeholder || t('Select a role')} />
         )}
       </SelectTrigger>
       <SelectContent

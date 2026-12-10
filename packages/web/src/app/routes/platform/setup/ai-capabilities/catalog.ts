@@ -62,13 +62,13 @@ const SERVICE_DISPLAY: Record<
 export const AI_TOOL_CATALOG: AiToolCapabilityInfo[] = [
   {
     capability: AiToolCapability.WEB_SEARCH,
-    name: t('Web Search'),
+    name: t('Web search'),
     description: t('Search the live web for current information.'),
     providers: servicesFor(AiToolCapability.WEB_SEARCH),
   },
   {
     capability: AiToolCapability.WEB_SCRAPING,
-    name: t('Web Scraping'),
+    name: t('Web scraping'),
     description: t(
       'Read any web page as clean text, including JavaScript pages.',
     ),
@@ -76,7 +76,7 @@ export const AI_TOOL_CATALOG: AiToolCapabilityInfo[] = [
   },
   {
     capability: AiToolCapability.IMAGE_GENERATION,
-    name: t('Image Generation'),
+    name: t('Image generation'),
     description: t('Create images, from photos to graphics with text.'),
     providers: servicesFor(AiToolCapability.IMAGE_GENERATION),
   },

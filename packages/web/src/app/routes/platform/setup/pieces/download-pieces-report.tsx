@@ -26,7 +26,7 @@ const DownloadPiecesReportButton = () => {
       anchor.click();
       URL.revokeObjectURL(url);
     },
-    meta: { errorTitle: t("Couldn't download pieces report") },
+    meta: { errorTitle: t("Couldn't download apps report") },
   });
 
   return (
@@ -38,7 +38,7 @@ const DownloadPiecesReportButton = () => {
       size={'sm'}
     >
       <Download />
-      {t('Download apps report')}
+      <span className="max-sm:sr-only">{t('Download apps report')}</span>
     </Button>
   );
 };

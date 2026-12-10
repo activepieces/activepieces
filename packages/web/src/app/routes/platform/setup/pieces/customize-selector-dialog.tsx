@@ -116,7 +116,7 @@ export const CustomizeSelectorDialog = ({
           ) : (
             <Settings2Icon />
           )}
-          {t('Customize app picker')}
+          <span className="max-sm:sr-only">{t('Customize app picker')}</span>
         </Button>
       </SheetTrigger>
       <SheetContent

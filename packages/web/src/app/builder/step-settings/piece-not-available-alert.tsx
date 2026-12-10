@@ -14,7 +14,7 @@ export const PieceNotAvailableAlert = ({
 }: PieceNotAvailableAlertProps) => (
   <Alert variant="destructive">
     <AlertTriangle className="size-4" />
-    <AlertTitle>{t('Piece not available')}</AlertTitle>
+    <AlertTitle>{t('App not available')}</AlertTitle>
     <AlertDescription>
       {t('pieceNotAvailableOnInstanceNote', {
         pieceName,

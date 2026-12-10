@@ -80,13 +80,12 @@ function DeleteTierConfirm({
         event.preventDefault();
         onReturnFocus({ target: returnFocusTo ?? null });
       }}
-      title={t('Delete {name}?', { name: shownTier.name })}
+      title={t('Delete tier?')}
+      itemName={shownTier.name}
       message={
         isLast
           ? t('This is your last tier.')
-          : t('Anything using {name} moves to the tier you pick.', {
-              name: shownTier.name,
-            })
+          : t('Anything using it moves to the tier you pick.')
       }
       body={
         isLast ? (
@@ -141,7 +140,7 @@ function DeleteTierConfirm({
           </div>
         )
       }
-      buttonText={t('Delete tier')}
+      buttonText={t('Delete')}
       pendingText={t('Deleting…')}
       confirmDisabled={!isLast && replacement === undefined}
       controlId={AdminControl.AI_TIER_DELETE_CONFIRM}

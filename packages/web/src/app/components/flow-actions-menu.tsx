@@ -94,6 +94,7 @@ const FlowActionMenu: React.FC<FlowActionMenuProps> = ({
   const hasProjectMembers = projectMembers && projectMembers.length > 0;
 
   const [isMoveOpen, setIsMoveOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [folderToMoveId, setFolderToMoveId] = useState('');
   const { folders } = foldersHooks.useFolders();
 
@@ -335,23 +336,34 @@ const FlowActionMenu: React.FC<FlowActionMenuProps> = ({
             <PermissionNeededTooltip
               hasPermission={userHasPermissionToUpdateFlow}
             >
-              <ConfirmationDeleteDialog
-                title={t('Delete flow {name}?', {
-                  name: flowVersion.displayName,
-                })}
+                <DropdownMenuItem
+                  disabled={!userHasPermissionToUpdateFlow}
+                  className="text-danger-11 focus:text-danger-11"
+                  onClick={(e) => e.stopPropagation()}
+                  onSelect={() => {
+                    setOpen(false);
+                    setIsDeleteOpen(true);
+                  }}
+                >
+                  <Trash2 className="size-4 text-danger-11" />
+                  <span>{t('Delete')}</span>
+                </DropdownMenuItem>
+            </PermissionNeededTooltip>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmationDeleteDialog
+                title={t('Delete flow?')}
+                itemName={flowVersion.displayName || t('Untitled')}
                 message={
                   <>
-                    <div>
-                      {t(
-                        'This will permanently delete the flow, all its data, and any background runs.',
-                      )}
-                    </div>
+                    {t('Its versions and run history will be deleted too.')}
                     {isDevelopmentBranch && (
-                      <div className="font-semibold mt-2">
+                      <span className="mt-2 block font-semibold">
                         {t(
-                          'You are on a development branch, this will also delete the flow from the remote repository.',
+                          'You are on a development branch, so the flow will also be deleted from the remote repository.',
                         )}
-                      </div>
+                      </span>
                     )}
                   </>
                 }
@@ -360,22 +372,11 @@ const FlowActionMenu: React.FC<FlowActionMenuProps> = ({
                   onDelete();
                 }}
                 entityName={t('flow')}
-                buttonText={t('Delete flow')}
-              >
-                <DropdownMenuItem
-                  disabled={!userHasPermissionToUpdateFlow}
-                  className="text-danger-11 focus:text-danger-11"
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Trash2 className="size-4 text-danger-11" />
-                  <span>{t('Delete')}</span>
-                </DropdownMenuItem>
-              </ConfirmationDeleteDialog>
-            </PermissionNeededTooltip>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+                buttonText={t('Delete')}
+                pendingText={t('Deleting…')}
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+      />
       <MoveToFolderDialog
         open={isMoveOpen}
         onOpenChange={setIsMoveOpen}

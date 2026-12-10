@@ -35,11 +35,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { internalErrorMessage } from '@/components/ui/sonner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { ProjectSelector } from '@/features/connections';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -51,22 +46,21 @@ import { secretManagersUtils } from './util';
 const AddEditSecretManagerConnectionDialog = ({
   children,
   connection,
+  open: controlledOpen,
+  onOpenChange,
 }: AddEditSecretManagerConnectionDialogProps) => {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>{children}</DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{t('Edit')}</TooltipContent>
-      </Tooltip>
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
           <DialogTitle>
             {connection
-              ? `${t('Edit')} ${connection.name}`
+              ? t('Edit {name}', { name: connection.name })
               : t('Connect a secret manager')}
           </DialogTitle>
         </DialogHeader>
@@ -321,5 +315,7 @@ function asSentence(text: string | undefined): string {
 
 type AddEditSecretManagerConnectionDialogProps = {
   connection?: SecretManagerConnectionWithStatus;
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };

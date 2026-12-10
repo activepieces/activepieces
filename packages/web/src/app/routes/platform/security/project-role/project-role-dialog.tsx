@@ -306,13 +306,13 @@ function RoleDialogBody({
                 </DropdownMenuItem>
                 <ConfirmationDeleteDialog
                   errorTitle={t("Couldn't delete role")}
-                  isDanger={true}
-                  title={t('Delete role')}
+                  title={t('Delete role?')}
+                  itemName={projectRole.name}
                   message={t('deleteProjectRoleMessage', {
                     count: projectRole.userCount,
                   })}
                   entityName={`${t('Project role')} ${projectRole.name}`}
-                  buttonText={t('Delete role')}
+                  buttonText={t('Delete')}
                   pendingText={t('Deleting…')}
                   mutationFn={async () => {
                     await deleteRole(projectRole.name);

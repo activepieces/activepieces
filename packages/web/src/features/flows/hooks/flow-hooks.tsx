@@ -128,7 +128,7 @@ export const flowHooks = {
           !error.response ||
           error.response.status === api.httpStatus.GatewayTimeout
         ) {
-          toast.error(t('Request Timed Out'), {
+          toast.error(t('Request timed out'), {
             description: t(
               'The operation exceeded the {timeout} second timeout. Please refresh and try again.',
               { timeout: triggerTimeout ?? 60 },

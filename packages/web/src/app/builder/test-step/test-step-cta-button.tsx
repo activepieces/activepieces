@@ -24,8 +24,6 @@ import {
 } from './test-runner-context';
 import { TestButtonTooltip } from './test-step-tooltip';
 
-const SOFT_PRIMARY_CTA_CLASSES =
-  'w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6';
 
 const TestStepCTAButton = () => {
   const [selectedStep, flowVersion, setStepDataPanelOpen, run, saving] =
@@ -139,10 +137,10 @@ const ActionCTAButton = ({
             variant="outline"
             onClick={onOpenPanel}
             disabled={saving}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
           >
-            {t('Show Data')}
+            {t('Show data')}
           </Button>
         </TestButtonTooltip>
       </CTAShell>
@@ -161,7 +159,7 @@ const ActionCTAButton = ({
           className="w-full justify-center"
           size="sm"
         >
-          {t('Show Data')}
+          {t('Show data')}
         </Button>
       )}
       {runnerBusy ? (
@@ -178,12 +176,12 @@ const ActionCTAButton = ({
             disabled={testDisabled}
             keyboardShortcut="G"
             onKeyboardShortcut={fireTest}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
             data-testid="test-step-button"
           >
             <Play className="size-4 fill-current" />
-            {sampleDataExists ? t('Retest Step') : t('Test Step')}
+            {sampleDataExists ? t('Retest step') : t('Test step')}
           </Button>
         </TestButtonTooltip>
       )}
@@ -224,10 +222,10 @@ const TriggerCTAButton = ({
           variant="outline"
           onClick={onOpenPanel}
           disabled={saving}
-          className={SOFT_PRIMARY_CTA_CLASSES}
+          className="w-full justify-center"
           size="sm"
         >
-          {t('Show Data')}
+          {t('Show data')}
         </Button>
       </CTAShell>
     );
@@ -246,12 +244,12 @@ const TriggerCTAButton = ({
           className="w-full justify-center"
           size="sm"
         >
-          {t('Show Data')}
+          {t('Show data')}
         </Button>
       )}
       {runnerBusy ? (
         <TestInProgressButton
-          label={t('Testing Trigger')}
+          label={t('Testing trigger')}
           onOpenPanel={onOpenPanel}
           testId="test-trigger-button"
         />
@@ -263,12 +261,12 @@ const TriggerCTAButton = ({
             disabled={testDisabled}
             keyboardShortcut="G"
             onKeyboardShortcut={fireTest}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
             data-testid="test-trigger-button"
           >
             <Play className="size-4 fill-current" />
-            {sampleDataExists ? t('Retest Trigger') : t('Test Trigger')}
+            {sampleDataExists ? t('Retest trigger') : t('Test trigger')}
           </Button>
         </TestButtonTooltip>
       )}
@@ -307,7 +305,7 @@ const TestInProgressButton = ({
     onClick={onOpenPanel}
     keyboardShortcut="G"
     onKeyboardShortcut={onOpenPanel}
-    className={SOFT_PRIMARY_CTA_CLASSES}
+    className="w-full justify-center"
     size="sm"
     data-testid={testId}
   >

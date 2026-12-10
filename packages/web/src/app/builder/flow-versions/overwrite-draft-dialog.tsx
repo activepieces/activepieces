@@ -58,7 +58,7 @@ const OverwriteDraftDialog = ({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Overwrite Draft')}</DialogTitle>
+          <DialogTitle>{t('Overwrite draft')}</DialogTitle>
           <DialogDescription>
             {t('Your current draft will be replaced with')}{' '}
             <span className="font-semibold">

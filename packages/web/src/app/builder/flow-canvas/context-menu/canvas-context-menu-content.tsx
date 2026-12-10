@@ -258,7 +258,7 @@ export const CanvasContextMenuContent = ({
             className="flex items-center gap-2"
           >
             <ClipboardPlus className="w-4 h-4"></ClipboardPlus>{' '}
-            {t('Paste After Last Step')}
+            {t('Paste after last step')}
           </ContextMenuItem>
         )}
 
@@ -280,8 +280,8 @@ export const CanvasContextMenuContent = ({
           >
             <ClipboardPaste className="w-4 h-4"></ClipboardPaste>{' '}
             {isSelectedStepBatch
-              ? t('Paste Inside Batch')
-              : t('Paste Inside Loop')}
+              ? t('Paste inside batch')
+              : t('Paste inside loop')}
           </ContextMenuItem>
         )}
 
@@ -301,7 +301,7 @@ export const CanvasContextMenuContent = ({
             className="flex items-center gap-2"
           >
             <ClipboardPlus className="w-4 h-4"></ClipboardPlus>{' '}
-            {t('Paste After')}
+            {t('Paste after')}
           </ContextMenuItem>
         )}
 
@@ -360,7 +360,7 @@ export const CanvasContextMenuContent = ({
                   );
                 }}
               >
-                + {t('New Branch')}
+                + {t('New branch')}
               </ContextMenuItem>
             </ContextMenuSubContent>
           </ContextMenuSub>

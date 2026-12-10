@@ -45,7 +45,7 @@ export const TimeSavedMetric = ({
     return (
       <MetricCard
         icon={Clock}
-        title={t('Time Saved')}
+        title={t('Time saved')}
         value="N/A"
         description={t(
           'Estimated hours saved through automation in the last 3 months. Each automated task saves valuable employee time that can be redirected to high-impact work.',
@@ -53,8 +53,6 @@ export const TimeSavedMetric = ({
         subtitle={t('{days} workdays saved', {
           days: 'N/A',
         })}
-        iconColor="text-swatch-8-mark"
-        iconBgColor="bg-swatch-8-surface"
       />
     );
   }
@@ -62,14 +60,12 @@ export const TimeSavedMetric = ({
   return (
     <MetricCard
       icon={Clock}
-      title={t('Time Saved')}
+      title={t('Time saved')}
       value={`${formatUtils.formatNumber(totalMinutes)} mins`}
       description={t('Total time saved by flows')}
       subtitle={t('{days} workdays saved', {
         days: equivalentWorkdays.toLocaleString(),
       })}
-      iconColor="text-success-11"
-      iconBgColor="bg-success-3"
     />
   );
 };

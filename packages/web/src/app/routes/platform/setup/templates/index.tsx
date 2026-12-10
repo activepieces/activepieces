@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Trans } from 'react-i18next';
 
 import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
+  AdminRowMenu,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
@@ -19,11 +20,6 @@ import { FormattedDate } from '@/components/custom/formatted-date';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { PieceIconList } from '@/features/pieces';
 import {
   templateKeys,
@@ -43,6 +39,9 @@ import { CreateTemplateDialog } from './create-template-dialog';
 import { UpdateTemplateDialog } from './update-template-dialog';
 
 const PlatformTemplatesPage = () => {
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(
+    null,
+  );
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.manageTemplatesEnabled;
   const {
@@ -169,10 +168,11 @@ const PlatformTemplatesPage = () => {
               errorTitle={t("Couldn't delete templates")}
               buttonText={t('Delete')}
               pendingText={t('Deleting…')}
-              title={t('Delete templates')}
-              message={t(
-                'Are you sure you want to delete the selected templates?',
+              title={t(
+                '{count, plural, =1 {Delete 1 template?} other {Delete # templates?}}',
+                { count: selectedRows.length },
               )}
+              message={t('Members will no longer see them in Templates.')}
               entityName={t('Templates')}
               controlId={AdminControl.TEMPLATES_DELETE_CONFIRM}
               mutationFn={async () => {
@@ -235,33 +235,28 @@ const PlatformTemplatesPage = () => {
         onRetry={refetch}
         bulkActions={bulkActions}
         actions={[
-          (row) => {
-            return (
-              <div className="flex items-end justify-end">
-                <Tooltip>
-                  <TooltipTrigger>
-                    <UpdateTemplateDialog
-                      onDone={() => refetch()}
-                      template={row}
-                    >
-                      <Button
-                        {...adminControl(AdminControl.TEMPLATES_EDIT_OPEN)}
-                        variant="ghost"
-                        size="icon-sm"
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                    </UpdateTemplateDialog>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    {t('Edit template')}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            );
-          },
+          (row) => (
+            <AdminRowMenu
+              items={[
+                {
+                  label: t('Edit'),
+                  icon: Pencil,
+                  onSelect: () => setEditingTemplate(row),
+                  controlId: AdminControl.TEMPLATES_EDIT_OPEN,
+                },
+              ]}
+            />
+          ),
         ]}
       />
+      {editingTemplate && (
+        <UpdateTemplateDialog
+          template={editingTemplate}
+          open={true}
+          onOpenChange={(open) => !open && setEditingTemplate(null)}
+          onDone={() => refetch()}
+        />
+      )}
     </AdminPage>
   );
 };

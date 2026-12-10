@@ -100,7 +100,7 @@ const CreatePieceSetForm = ({
             type="submit"
             loading={isPending}
           >
-            {t('Create')}
+            {t('Create app set')}
           </Button>
         </DialogFooter>
       </form>

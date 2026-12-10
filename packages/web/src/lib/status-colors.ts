@@ -8,6 +8,16 @@ import {
   StepOutputStatus,
   UserStatus,
 } from '@activepieces/shared';
+import {
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  Clock,
+  Info,
+  Loader2,
+  LucideIcon,
+} from 'lucide-react';
 
 import {
   ChatStatus,
@@ -75,6 +85,7 @@ function colorsOf(status: Status): StatusColors {
     case CreditsSeverity.WARNING:
     case HandlerFlowStatus.DRAFT:
     case FlowVersionStatus.UNPUBLISHED_CHANGES:
+    case FlowVersionStatus.WAITING_FOR_APPROVAL:
     case SignInMethodStatus.NOT_SET_UP:
     case DomainVerificationStatus.VERIFYING:
     case SaveBarStatus.UNSAVED:
@@ -93,7 +104,6 @@ function colorsOf(status: Status): StatusColors {
     case AppConnectionStatus.MISSING:
     case FlowApprovalRequestState.PENDING:
     case FlowVersionStatus.DRAFT:
-    case FlowVersionStatus.WAITING_FOR_APPROVAL:
     case UserStatus.INACTIVE:
     case PieceSelectionMode.EXCLUDE_ALL:
     case WorkerHealth.EMPTY:
@@ -129,6 +139,7 @@ const SUCCESS: StatusColors = {
   border: 'border-success-7',
   dot: 'bg-success-10',
   solid: 'text-success-9',
+  icon: CircleCheck,
 };
 
 const DANGER: StatusColors = {
@@ -137,6 +148,7 @@ const DANGER: StatusColors = {
   border: 'border-danger-7',
   dot: 'bg-danger-10',
   solid: 'text-danger-9',
+  icon: CircleAlert,
 };
 
 const WARNING: StatusColors = {
@@ -145,6 +157,7 @@ const WARNING: StatusColors = {
   border: 'border-warning-7',
   dot: 'bg-warning-10',
   solid: 'text-warning-9',
+  icon: Clock,
 };
 
 const ACCENT: StatusColors = {
@@ -153,6 +166,7 @@ const ACCENT: StatusColors = {
   border: 'border-accent-7',
   dot: 'bg-accent-10',
   solid: 'text-accent-9',
+  icon: Info,
 };
 
 const NEUTRAL: StatusColors = {
@@ -161,6 +175,7 @@ const NEUTRAL: StatusColors = {
   border: 'border-gray-7',
   dot: 'bg-gray-10',
   solid: 'text-gray-9',
+  icon: CircleDashed,
 };
 
 const PLAIN: StatusColors = {
@@ -169,6 +184,7 @@ const PLAIN: StatusColors = {
   border: 'border-gray-6',
   dot: 'bg-gray-10',
   solid: 'text-gray-9',
+  icon: Circle,
 };
 
 const RUNNING: StatusColors = {
@@ -177,6 +193,7 @@ const RUNNING: StatusColors = {
   border: 'border-gray-6',
   dot: 'bg-accent-10',
   solid: 'text-accent-9',
+  icon: Loader2,
 };
 
 export const statusColors = { of: colorsOf };
@@ -212,4 +229,6 @@ export type StatusColors = {
   border: string;
   dot: string;
   solid: string;
+  /** Icon that goes with the word in a status badge (status = icon + word + hue). */
+  icon: LucideIcon;
 };

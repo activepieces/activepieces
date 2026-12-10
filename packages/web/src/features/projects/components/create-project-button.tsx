@@ -102,8 +102,8 @@ export function CreateProjectButton({
         asChild
         aria-label={
           createProject.locked
-            ? `${t('Create Project')}, ${t('Requires a plan upgrade')}`
-            : t('Create Project')
+            ? `${t('Create project')}, ${t('Requires a plan upgrade')}`
+            : t('Create project')
         }
       >
         {trigger}
@@ -128,7 +128,7 @@ export function CreateProjectButton({
       {dialog}
       <TooltipContent side="bottom">
         <span className="flex flex-col">
-          <span>{t('Create Project')}</span>
+          <span>{t('Create project')}</span>
           {createProject.locked && (
             <span className="opacity-70">{t('Requires a plan upgrade')}</span>
           )}
@@ -172,7 +172,7 @@ function triggerFor({
           {...control}
         >
           <LockedGem />
-          {t('New Project')}
+          {t('Create project')}
         </Button>
       ) : (
         <AnimatedIconButton
@@ -182,7 +182,7 @@ function triggerFor({
           className={className}
           {...control}
         >
-          {t('New Project')}
+          {t('Create project')}
         </AnimatedIconButton>
       );
     case 'sidebar-menu':
@@ -192,7 +192,7 @@ function triggerFor({
           {...control}
         >
           <Plus className="size-4" />
-          <span>{t('Add team project')}</span>
+          <span>{t('Create project')}</span>
         </SidebarMenuButton>
       );
   }

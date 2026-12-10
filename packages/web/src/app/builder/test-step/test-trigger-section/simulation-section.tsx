@@ -21,7 +21,7 @@ export const SimulationNote = ({
     <div className="flex flex-col gap-4 w-full px-3 pt-3">
       <div className="flex gap-2 items-center justify-center w-full">
         <LoadingSpinner className="size-4"></LoadingSpinner>
-        <div>{t('Testing Trigger')}</div>
+        <div>{t('Testing trigger')}</div>
         <div className="grow"></div>
 
         <Button
@@ -41,7 +41,7 @@ export const SimulationNote = ({
         <Alert>
           <AlertCircle className="h-4 w-4 text-warning-11" />
           <div className="flex flex-col gap-1">
-            <AlertTitle>{t('Action Required')}:</AlertTitle>
+            <AlertTitle>{t('Action required')}:</AlertTitle>
             <AlertDescription>
               <div>{note}</div>
             </AlertDescription>

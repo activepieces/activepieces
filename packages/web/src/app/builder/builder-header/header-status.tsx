@@ -1,5 +1,6 @@
 import { FlowVersionState, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Pause } from 'lucide-react';
 
 import {
   Tooltip,
@@ -36,7 +37,7 @@ export const useFlowVersionStatus = (): FlowVersionStatus => {
   return FlowVersionStatus.OLD_VERSION;
 };
 
-export const HeaderStatus = ({ isNarrow }: { isNarrow: boolean }) => {
+export const HeaderStatus = () => {
   const status = useFlowVersionStatus();
   const [flowVersion] = useBuilderStateContext((state) => [state.flowVersion]);
   const pendingApproval = usePendingApproval();
@@ -52,12 +53,8 @@ export const HeaderStatus = ({ isNarrow }: { isNarrow: boolean }) => {
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex min-w-0 items-center gap-2 text-sm text-gray-12">
-            <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
-            <StatusWords
-              isNarrow={isNarrow}
-              full={t('Waiting for approval')}
-              short={t('Waiting')}
-            />
+            <Pause className={cn('size-3.5 shrink-0', colors.solid)} />
+            <StatusWords full={t('Waiting for approval')} />
             <span className="truncate text-gray-11 @max-4xl:hidden">
               {'· '}
               {t('submitted {time}', {
@@ -81,56 +78,21 @@ export const HeaderStatus = ({ isNarrow }: { isNarrow: boolean }) => {
       {status !== FlowVersionStatus.OLD_VERSION && (
         <span className={cn('size-2 shrink-0 rounded-full', colors.dot)} />
       )}
-      <StatusWords
-        isNarrow={isNarrow}
-        full={statusText(status, versionNumber)}
-        short={shortStatusText(status, versionNumber)}
-      />
+      <StatusWords full={statusText(status, versionNumber)} />
     </span>
   );
 };
 
-const StatusWords = ({
-  isNarrow,
-  full,
-  short,
-}: {
-  isNarrow: boolean;
-  full: string;
-  short: string;
-}) => {
-  if (!isNarrow || full === short) {
-    return <span className="truncate">{full}</span>;
-  }
-  return (
-    <span className="whitespace-nowrap">
-      <span aria-hidden>{short}</span>
-      <span className="sr-only">{full}</span>
-    </span>
-  );
-};
-
-function shortStatusText(
-  status: FlowVersionStatus,
-  versionNumber: number | string,
-) {
-  switch (status) {
-    case FlowVersionStatus.DRAFT:
-    case FlowVersionStatus.UNPUBLISHED_CHANGES:
-      return t('Draft');
-    case FlowVersionStatus.PUBLISHED:
-      return t('Published');
-    case FlowVersionStatus.WAITING_FOR_APPROVAL:
-      return t('Waiting');
-    case FlowVersionStatus.OLD_VERSION:
-      return t('Version {number}', { number: versionNumber });
-  }
-}
+const StatusWords = ({ full }: { full: string }) => (
+  <span className="truncate" title={full}>
+    {full}
+  </span>
+);
 
 function statusText(status: FlowVersionStatus, versionNumber: number | string) {
   switch (status) {
     case FlowVersionStatus.DRAFT:
-      return t('Draft');
+      return t('Not published');
     case FlowVersionStatus.UNPUBLISHED_CHANGES:
       return t('Unpublished changes');
     case FlowVersionStatus.PUBLISHED:

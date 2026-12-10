@@ -74,7 +74,7 @@ function LockedPreview({
             className={
               claimed
                 ? 'contents'
-                : 'pointer-events-none flex min-h-0 flex-1 select-none flex-col opacity-50 grayscale mask-b-from-40%'
+                : 'hidden'
             }
           >
             {children}

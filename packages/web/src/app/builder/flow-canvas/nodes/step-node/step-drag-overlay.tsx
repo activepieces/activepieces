@@ -51,7 +51,7 @@ const StepDragOverlay = ({ step }: { step: FlowAction | FlowTrigger }) => {
       <LogoPlate
         className="h-full w-full !cursor-grabbing"
         src={step?.settings?.customLogoUrl ?? stepMetadata?.logoUrl}
-        alt={t('Step Icon')}
+        alt={t('Step icon')}
         tint
       />
     </div>

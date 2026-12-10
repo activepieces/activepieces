@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { ChevronDown } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,8 @@ const StepNodeChevron = ({
       {...{ [flowScreenshotUtils.SCREENSHOT_EXCLUDE_ATTRIBUTE]: 'ignore-me' }}
       variant="ghost"
       size="sm"
-      className="p-1 size-7 "
+      className="p-1 size-7"
+      aria-label={t('Step actions')}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();

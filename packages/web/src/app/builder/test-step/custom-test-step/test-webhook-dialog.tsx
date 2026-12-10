@@ -151,7 +151,7 @@ const TestTriggerWebhookDialog = ({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Send Sample Data to Webhook')}</DialogTitle>
+          <DialogTitle>{t('Send sample data to webhook')}</DialogTitle>
         </DialogHeader>
         {authRequirement && (
           <Alert>
@@ -192,7 +192,7 @@ const TestWaitForNextWebhookDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Send Sample Data to Webhook')}</DialogTitle>
+          <DialogTitle>{t('Send sample data to webhook')}</DialogTitle>
         </DialogHeader>
         <TestWebhookFunctionalityForm
           showMethodDropdown={false}
@@ -263,7 +263,7 @@ const TestWebhookFunctionalityForm = (
         )}
         <Tabs defaultValue="queryParams">
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="queryParams">{t('Query Params')}</TabsTrigger>
+            <TabsTrigger value="queryParams">{t('Query params')}</TabsTrigger>
 
             <TabsTrigger value="headers">{t('Headers')}</TabsTrigger>
 
@@ -324,7 +324,7 @@ const TestWebhookFunctionalityForm = (
                           },
                           {
                             value: BodyType.FORM_DATA,
-                            label: t('Form Data'),
+                            label: t('Form data'),
                           },
                         ]}
                         onChange={(val) => {

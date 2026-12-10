@@ -11,7 +11,6 @@ import {
 } from '@/components/custom/data-table';
 
 import { adminPagination } from './admin-pagination';
-import { adminSurface } from './admin-surface';
 
 export function AdminDataTable<
   TData extends DataWithId,
@@ -68,8 +67,8 @@ export function AdminDataTable<
 
   const hideFooter =
     props.hidePagination ||
-    (hideFooterUntilNeeded &&
-      (isNil(page) || adminPagination.fitsOnOnePage(page)));
+    (hideFooterUntilNeeded && isNil(page)) ||
+    (!isNil(page) && adminPagination.fitsOnOnePage(page));
 
   const emptyStateIcon = props.emptyStateIcon && (
     <span className="flex size-10 items-center justify-center rounded-lg bg-gray-3 text-gray-11 [&_svg]:size-5">
@@ -87,14 +86,11 @@ export function AdminDataTable<
         {...(followsEmptyPages && {
           isLoading: props.isLoading || landedOnEmptyPage,
           page,
-          hidePagination: hideFooter,
           syncPagingWithPage: true,
           firstPageCursor: adminPagination.FIRST_PAGE_CURSOR,
         })}
+        hidePagination={hideFooter}
         emptyStateIcon={emptyStateIcon}
-        bordered
-        frameClassName={adminSurface.listFrame}
-        toolbarClassName="px-0 pt-0 pb-4"
       />
     </div>
   );

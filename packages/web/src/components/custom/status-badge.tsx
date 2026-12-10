@@ -4,8 +4,9 @@ import { Status, statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
 const StatusBadge = React.memo(
-  ({ status, icon: Icon, text }: StatusBadgeProps) => {
+  ({ status, icon, text }: StatusBadgeProps) => {
     const colors = statusColors.of(status);
+    const Icon = icon === 'auto' ? colors.icon : icon;
     return (
       <span
         data-slot="status-badge"
@@ -28,6 +29,7 @@ export { StatusBadge };
 
 type StatusBadgeProps = {
   status: Status;
-  icon?: React.ElementType;
+  /** 'auto' uses the icon of the status tone. */
+  icon?: React.ElementType | 'auto';
   text: string;
 };

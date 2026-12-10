@@ -70,7 +70,7 @@ const getTabsList = (
   if (replaceOrAddAction && aiAndAgentsAvailable) {
     baseTabs.splice(1, 0, {
       value: PieceSelectorTabType.AI_AND_AGENTS,
-      name: t('AI & Agents'),
+      name: t('AI & agents'),
       icon: <SparklesIcon className="size-5" />,
     });
   }

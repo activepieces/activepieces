@@ -58,7 +58,7 @@ export const Error = () => {
                 className="w-full"
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
-                {t('Try Again')}
+                {t('Try again')}
               </Button>
 
               <Button
@@ -67,7 +67,7 @@ export const Error = () => {
                 className="w-full"
               >
                 <Home className="w-4 h-4 mr-2" />
-                {t('Go to Dashboard')}
+                {t('Go to dashboard')}
               </Button>
             </div>
 

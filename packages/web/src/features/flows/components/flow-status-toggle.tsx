@@ -127,7 +127,7 @@ const FlowStatusToggle = ({
               : isFlowOn
               ? t('Flow is on')
               : t('Flow is off')
-            : t('Permission Needed')}
+            : t('Permission needed')}
         </TooltipContent>
       </Tooltip>
       {isLoading && (

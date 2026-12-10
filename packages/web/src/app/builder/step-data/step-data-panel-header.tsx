@@ -65,7 +65,7 @@ const StepDataPanelStatusBadge = ({
         <div className="flex items-center gap-1.5 text-sm">
           <StepStatusIcon status={StepOutputStatus.FAILED} size="4.5" />
           <span className="font-medium">
-            {viewMode === 'run' ? t('Failed') : t('Test Failed')}
+            {viewMode === 'run' ? t('Failed') : t('Test failed')}
           </span>
         </div>
       );
@@ -90,7 +90,7 @@ const StepDataPanelStatusBadge = ({
         <div className="flex items-center gap-1.5 text-sm">
           <StepStatusIcon status={StepOutputStatus.SUCCEEDED} size="4.5" />
           <span className="font-medium">
-            {viewMode === 'run' ? t('Success') : t('Tested Successfully')}
+            {viewMode === 'run' ? t('Succeeded') : t('Tested')}
           </span>
         </div>
       );

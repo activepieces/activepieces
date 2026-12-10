@@ -15,8 +15,6 @@ export type MetricCardProps = {
   value: React.ReactNode;
   description: string;
   subtitle?: React.ReactNode;
-  iconColor: string;
-  iconBgColor: string;
 };
 
 export const MetricCard = ({
@@ -25,8 +23,6 @@ export const MetricCard = ({
   value,
   description,
   subtitle,
-  iconColor,
-  iconBgColor,
 }: MetricCardProps) => {
   return (
     <Card className="p-5">
@@ -39,11 +35,7 @@ export const MetricCard = ({
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">{description}</TooltipContent>
           </Tooltip>
-          <div
-            className={`size-8 rounded-full ${iconBgColor} flex items-center justify-center shrink-0 ml-auto`}
-          >
-            <Icon className={`size-4 ${iconColor}`} />
-          </div>
+          <Icon className="ml-auto size-4 shrink-0 text-gray-11" />
         </div>
         <div className="flex flex-col gap-1">
           <div className="text-2xl font-semibold text-gray-12">{value}</div>

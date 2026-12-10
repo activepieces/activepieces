@@ -134,10 +134,10 @@ export function AgentPieceDialog({
         tool.toolName === editingPieceTool.toolName ? newTool : tool,
       );
       onToolsUpdate(updatedTools);
-      toast('Piece tool updated');
+      toast(t('Tool updated'));
     } else {
       onToolsUpdate([...tools, newTool]);
-      toast('Piece tool added');
+      toast(t('Tool added'));
     }
 
     closePieceDialog();
@@ -253,7 +253,7 @@ export function AgentPieceDialog({
               type="button"
               onClick={handleSave}
             >
-              {editingPieceTool ? t('Update Tool') : t('Add Tool')}
+              {editingPieceTool ? t('Update tool') : t('Add tool')}
             </Button>
           </DialogFooter>
         )}

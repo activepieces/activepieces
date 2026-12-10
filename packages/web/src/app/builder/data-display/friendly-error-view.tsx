@@ -86,7 +86,7 @@ const FriendlyErrorView = ({
       )}
       <CollapsibleJson
         json={error.raw ?? technicalPayload}
-        label={t('Technical Details')}
+        label={t('Technical details')}
         className="border-t border-gray-6 px-4 py-3"
       />
     </div>

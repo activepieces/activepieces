@@ -178,7 +178,7 @@ const ArrayPieceProperty = React.memo(
                 }}
                 type="button"
               >
-                <TextWithIcon icon={<Plus size={18} />} text={t('Add Item')} />
+                <TextWithIcon icon={<Plus size={18} />} text={t('Add item')} />
               </Button>
             )}
           </>

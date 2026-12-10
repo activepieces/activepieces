@@ -174,7 +174,6 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
     !isRunView &&
     versionStatus === FlowVersionStatus.UNPUBLISHED_CHANGES;
   const showBack = !embedState.isEmbedded;
-  const showLeft = !embedState.hidePageHeader;
 
   const historyTab =
     isRunView && canReadRuns
@@ -248,7 +247,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
       <div className="flex h-12 items-center gap-4 px-2 @max-xl:gap-2">
         <div className="flex min-w-0 grow items-center gap-1">
           {embedState.isEmbedded && <HomeButton />}
-          {showLeft && showBack && !embedState.disableNavigationInBuilder && (
+          {showBack && !embedState.disableNavigationInBuilder && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -265,8 +264,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
               </TooltipContent>
             </Tooltip>
           )}
-          {showLeft && (
-            <nav
+          <nav
               aria-label={t('Breadcrumb')}
               className="flex min-w-0 items-center gap-1 text-sm"
             >
@@ -288,7 +286,6 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
               )}
               {flowName}
             </nav>
-          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">
@@ -312,7 +309,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
                 )}
               </>
             ) : (
-              <HeaderStatus isNarrow={isNarrow} />
+              <HeaderStatus />
             )}
           </div>
           {showOnSwitch && (

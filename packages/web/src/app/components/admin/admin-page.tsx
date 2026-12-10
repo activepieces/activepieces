@@ -69,7 +69,7 @@ export function AdminPage({
                   inert
                   aria-hidden
                   data-slot="admin-page-lock-preview"
-                  className="pointer-events-none flex min-h-0 flex-1 select-none flex-col gap-6 opacity-50 grayscale mask-b-from-40%"
+                  className="hidden"
                 >
                   {children}
                 </div>

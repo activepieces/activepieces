@@ -102,13 +102,13 @@ export const ConfigurePieceOAuth2Dialog = forwardRef<
           </TooltipTrigger>
           <TooltipContent>
             {isNil(oauth2App)
-              ? t('Configure OAuth2 App')
-              : t('Delete OAuth2 App')}
+              ? t('Configure OAuth2 app')
+              : t('Delete OAuth2 app')}
           </TooltipContent>
         </Tooltip>
       </DialogTrigger>
       <DialogContent className={adminLayout.dialog.md}>
-        <DialogTitle>{t('Configure OAuth2 App')}</DialogTitle>
+        <DialogTitle>{t('Configure OAuth2 app')}</DialogTitle>
 
         <Form {...form}>
           <form
@@ -138,7 +138,7 @@ export const ConfigurePieceOAuth2Dialog = forwardRef<
               render={({ field }) => (
                 <FormItem className="grid space-y-4">
                   <Label htmlFor="clientSecret" showRequiredIndicator>
-                    {t('Client Secret')}
+                    {t('Client secret')}
                   </Label>
                   <Input
                     {...field}

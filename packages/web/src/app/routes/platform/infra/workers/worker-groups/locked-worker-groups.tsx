@@ -8,7 +8,6 @@ import {
   adminDocs,
   adminSurface,
 } from '@/app/components/admin';
-import { sampleData } from '@/app/routes/platform/sample-data';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SelfServeTrialSalesLink } from '@/features/billing';
@@ -16,8 +15,7 @@ import { WorkerGroupsLockReason } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { cn } from '@/lib/utils';
 
-import { GroupCards } from './group-cards';
-import { DOCS_URL, SearchBox } from './parts';
+import { DOCS_URL } from './parts';
 
 export function LockedWorkerGroups({
   reason,
@@ -72,33 +70,18 @@ export function LockedWorkerGroups({
           </div>
         </div>
       </div>
-      <div
-        inert
-        className="flex flex-col gap-6 opacity-50 grayscale mask-b-from-40%"
-      >
-        <SearchBox
-          value=""
-          onChange={() => undefined}
-          placeholder={t('Where does a project or flow run?')}
-        />
-        <GroupCards
-          overview={sampleData.workerGroupsOverview()}
-          onOpen={() => undefined}
-          onAdd={() => undefined}
-        />
-      </div>
     </AdminPage>
   );
 }
 
 function lockCopy(reason: WorkerGroupsLockReason): LockCopy {
-  const setupGuide = { label: t('Setup guide'), href: DOCS_URL };
+  const setupGuide = { label: t('Learn more'), href: DOCS_URL };
   switch (reason) {
     case WorkerGroupsLockReason.CLOUD:
       return {
         title: t('Worker groups run on your own servers'),
         description: t(
-          'Available on self-hosted Activepieces. Talk to sales to set it up.',
+          'Available on self-hosted Activepieces. Contact sales to set it up.',
         ),
         guide: setupGuide,
       };
@@ -109,7 +92,7 @@ function lockCopy(reason: WorkerGroupsLockReason): LockCopy {
           'Switch your Activepieces to the Enterprise edition to use them.',
         ),
         guide: {
-          label: t('How to switch'),
+          label: t('Learn more'),
           href: adminDocs.url(
             'install/configure-operate/enterprise-license#billing-page-not-showing',
           ),
@@ -119,7 +102,7 @@ function lockCopy(reason: WorkerGroupsLockReason): LockCopy {
       return {
         title: t('Your plan doesn’t include worker groups'),
         description: t(
-          'Talk to sales to add them to your plan, then follow the setup guide to start your first group.',
+          'Contact sales to add them to your plan.',
         ),
         guide: setupGuide,
       };

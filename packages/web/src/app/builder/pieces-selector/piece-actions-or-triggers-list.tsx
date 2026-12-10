@@ -83,7 +83,7 @@ export const PieceActionsOrTriggersList: React.FC<
     return (
       <div className="flex flex-col gap-2 items-center justify-center h-full w-full">
         <MoveLeft className="w-10 h-10 rtl:rotate-180" />
-        <div className="text-sm">{t('Please select a piece first')}</div>
+        <div className="text-sm">{t('Select an app first')}</div>
       </div>
     );
   }

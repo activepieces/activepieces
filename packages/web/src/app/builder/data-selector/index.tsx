@@ -405,7 +405,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
       )}
     >
       <div className="text-lg items-center px-3 py-2 flex gap-2">
-        {t('Data Selector')} <div className="grow"></div>{' '}
+        {t('Data selector')} <div className="grow"></div>{' '}
         <DataSelectorSizeTogglers
           state={dataSelectorSize}
           setListSizeState={setDataSelectorSize}
@@ -468,7 +468,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
               >
                 <TabsList size="sm" className="shrink-0">
                   <TabsTrigger value="friendly" size="sm">
-                    {t('Friendly View')}
+                    {t('Friendly view')}
                   </TabsTrigger>
                   <TabsTrigger value="advanced" size="sm">
                     {t('Advanced')}

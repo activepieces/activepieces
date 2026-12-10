@@ -301,10 +301,7 @@ function PlanTab({ platform, info }: PlanTabProps) {
           <>
             <Separator />
             <AdminSection>
-              <ProjectsUsageTable
-                platformId={platform.id}
-                frameClassName={adminSurface.listFrame}
-              />
+              <ProjectsUsageTable platformId={platform.id} />
             </AdminSection>
           </>
         )}
