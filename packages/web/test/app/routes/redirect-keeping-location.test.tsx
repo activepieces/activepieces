@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { RedirectKeepingLocation } from '@/app/routes/redirect-keeping-location';
 
+afterEach(cleanup);
 
 describe('RedirectKeepingLocation', () => {
   it('keeps the query, the chat sheet hash and state through the redirect', () => {
@@ -13,7 +15,7 @@ describe('RedirectKeepingLocation', () => {
       to: '/flows',
     });
 
-    expect(screen.getByTestId('location')).toHaveTextContent(
+    expect(screen.getByTestId('location').textContent).toBe(
       '/flows?folder=f1#chat {"chatSheet":true}',
     );
   });
@@ -24,7 +26,7 @@ describe('RedirectKeepingLocation', () => {
       to: '/connections?view=variables',
     });
 
-    expect(screen.getByTestId('location')).toHaveTextContent(
+    expect(screen.getByTestId('location').textContent).toBe(
       '/connections?name=key&view=variables {"chatSheet":true}',
     );
   });

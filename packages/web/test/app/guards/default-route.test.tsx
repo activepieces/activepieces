@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen } from '@testing-library/react';
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DefaultRoute } from '@/app/guards/default-route';
 
@@ -37,19 +38,20 @@ vi.mock('@/app/components/no-projects-state', () => ({
 }));
 
 describe('DefaultRoute', () => {
+  afterEach(cleanup);
 
   it('opens the chat when the plan has it', () => {
     embed.isEmbedded = false;
     renderAtRoot();
 
-    expect(screen.getByText('Chat page')).toBeInTheDocument();
+    expect(screen.getByText('Chat page')).toBeTruthy();
   });
 
   it('skips the chat inside an embed, where the chat is hidden', () => {
     embed.isEmbedded = true;
     renderAtRoot();
 
-    expect(screen.getByText('Flows page')).toBeInTheDocument();
+    expect(screen.getByText('Flows page')).toBeTruthy();
   });
 });
 
@@ -59,7 +61,10 @@ function renderAtRoot() {
       <Routes>
         <Route path="/" element={<DefaultRoute />} />
         <Route path="/chat" element={<p>Chat page</p>} />
-        <Route path="/projects/p1/flows" element={<p>Flows page</p>} />
+        <Route
+          path="/projects/p1/flows"
+          element={<p>Flows page</p>}
+        />
       </Routes>
     </MemoryRouter>,
   );

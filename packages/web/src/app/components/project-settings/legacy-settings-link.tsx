@@ -7,8 +7,11 @@ import { authenticationSession } from '@/lib/authentication-session';
 export function LegacySettingsLinkRedirect() {
   const [searchParams] = useSearchParams();
   const requested = searchParams.get(SETTINGS_PARAM);
+  if (isNil(requested)) {
+    return null;
+  }
   const projectId = authenticationSession.getProjectId();
-  if (isNil(requested) || isNil(projectId)) {
+  if (isNil(projectId)) {
     return null;
   }
   const section = settingsSections.resolve(requested);
